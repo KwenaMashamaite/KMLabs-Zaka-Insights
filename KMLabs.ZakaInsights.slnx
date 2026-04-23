@@ -1,0 +1,5 @@
+<Solution>
+  <Project Path="KMLabs.ZakaInsights.Api/KMLabs.ZakaInsights.Api.csproj" Id="c820d6ca-51f6-403c-9858-670edf8cf00c" />
+  <Project Path="KMLabs.ZakaInsights.DataAccess/KMLabs.ZakaInsights.DataAccess.csproj" Id="a7fd1ef9-ad52-487c-8b19-b32e0ea60881" />
+  <Project Path="KMLabs.ZakaInsights.StatementsProcessor/KMLabs.ZakaInsights.StatementsImporter.csproj" Id="a75b5fe8-beec-431c-9166-784fa064b63d" />
+</Solution>
