@@ -17,7 +17,7 @@ namespace KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Configurations
             builder.Property(x => x.Name).IsRequired();
 
             builder.HasOne(x => x.Account)
-                   .WithMany()
+                   .WithMany(x => x.Statements)
                    .HasForeignKey(x => x.AccountId)
                    .OnDelete(DeleteBehavior.Cascade);
 

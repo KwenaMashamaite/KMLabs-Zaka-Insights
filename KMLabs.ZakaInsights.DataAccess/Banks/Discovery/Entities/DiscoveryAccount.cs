@@ -10,10 +10,7 @@ namespace KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Entities
 
         public DiscoveryAccountType AccountType { get; set; }
 
-        public ICollection<DiscoveryCreditCardStatement> CreditCardStatements { get; set; }
-            = new List<DiscoveryCreditCardStatement>();
-
-        public ICollection<DiscoveryTransactionAccountStatement> TransactionAccountStatements { get; set; }
-            = new List<DiscoveryTransactionAccountStatement>();
+        public ICollection<DiscoveryStatementBase> Statements { get; set; }
+            = new List<DiscoveryStatementBase>();
     }
 }
