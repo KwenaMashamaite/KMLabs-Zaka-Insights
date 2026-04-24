@@ -7,7 +7,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Migrations
 {
     /// <inheritdoc />
-    public partial class InitialDiscovery : Migration
+    public partial class InitialCreate : Migration
     {
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
@@ -79,6 +79,7 @@ namespace KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Migrations
                     Id = table.Column<int>(type: "integer", nullable: false),
                     CreditLimit = table.Column<decimal>(type: "numeric", nullable: false),
                     MinimumAmountDue = table.Column<decimal>(type: "numeric", nullable: false),
+                    FullPaymentDue = table.Column<decimal>(type: "numeric", nullable: false),
                     PaymentDate = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
                     DiscoveryAccountId = table.Column<int>(type: "integer", nullable: true)
                 },
@@ -137,6 +138,7 @@ namespace KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Migrations
                     Date = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
                     CardNumberMasked = table.Column<string>(type: "text", nullable: true),
                     TransactionTypeId = table.Column<int>(type: "integer", nullable: false),
+                    Type = table.Column<string>(type: "text", nullable: false),
                     Details = table.Column<string>(type: "text", nullable: false),
                     Amount = table.Column<decimal>(type: "numeric", nullable: false),
                     IsCredit = table.Column<bool>(type: "boolean", nullable: false)

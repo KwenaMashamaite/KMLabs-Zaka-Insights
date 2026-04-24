@@ -109,12 +109,12 @@ namespace KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Migrations
                     b.Property<int>("StatementId")
                         .HasColumnType("integer");
 
+                    b.Property<int>("TransactionTypeId")
+                        .HasColumnType("integer");
+
                     b.Property<string>("Type")
                         .IsRequired()
                         .HasColumnType("text");
-
-                    b.Property<int>("TransactionTypeId")
-                        .HasColumnType("integer");
 
                     b.HasKey("Id");
 

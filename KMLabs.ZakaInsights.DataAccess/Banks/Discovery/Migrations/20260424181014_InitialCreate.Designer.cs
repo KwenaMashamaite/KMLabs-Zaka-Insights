@@ -12,8 +12,8 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Migrations
 {
     [DbContext(typeof(DiscoveryBankDbContext))]
-    [Migration("20260424150649_InitialDiscovery")]
-    partial class InitialDiscovery
+    [Migration("20260424181014_InitialCreate")]
+    partial class InitialCreate
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -115,6 +115,10 @@ namespace KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Migrations
                     b.Property<int>("TransactionTypeId")
                         .HasColumnType("integer");
 
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasColumnType("text");
+
                     b.HasKey("Id");
 
                     b.HasIndex("StatementId");
@@ -150,6 +154,9 @@ namespace KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Migrations
 
                     b.Property<int?>("DiscoveryAccountId")
                         .HasColumnType("integer");
+
+                    b.Property<decimal>("FullPaymentDue")
+                        .HasColumnType("numeric");
 
                     b.Property<decimal>("MinimumAmountDue")
                         .HasColumnType("numeric");
