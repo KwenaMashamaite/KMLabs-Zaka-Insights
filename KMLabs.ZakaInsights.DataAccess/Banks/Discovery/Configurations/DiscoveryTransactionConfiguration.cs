@@ -1,0 +1,26 @@
+﻿using KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Entities;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+
+namespace KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Configurations
+{
+    public class DiscoveryTransactionConfiguration : IEntityTypeConfiguration<DiscoveryTransaction>
+    {
+        public void Configure(EntityTypeBuilder<DiscoveryTransaction> builder)
+        {
+            builder.ToTable("Transactions");
+
+            builder.HasKey(x => x.Id);
+
+            builder.Property(x => x.Id).UseIdentityByDefaultColumn();
+
+            builder.Property(x => x.Amount).IsRequired();
+            builder.Property(x => x.IsCredit).IsRequired();
+
+            builder.HasOne(x => x.TransactionType)
+                   .WithMany(t => t.Transactions)
+                   .HasForeignKey(x => x.TransactionTypeId)
+                   .OnDelete(DeleteBehavior.Restrict);
+        }
+    }
+}

@@ -1,4 +1,5 @@
 ﻿using KMLabs.ZakaInsights.DataAccess.Banks.Capitec.Entities;
+using KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Context;
 using Microsoft.EntityFrameworkCore;
 
 public class CapitecBankDbContext : DbContext
@@ -20,6 +21,10 @@ public class CapitecBankDbContext : DbContext
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.HasDefaultSchema("capitec");
-        modelBuilder.ApplyConfigurationsFromAssembly(typeof(CapitecBankDbContext).Assembly);
+
+        modelBuilder.ApplyConfigurationsFromAssembly(typeof(CapitecBankDbContext).Assembly,
+                t => t.Namespace != null && t.Namespace.Contains("Capitec"));
+
+        base.OnModelCreating(modelBuilder);
     }
 }

@@ -1,3 +1,4 @@
+using KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Context;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -18,6 +19,12 @@ public static class ServiceCollectionExtensions
                 b.MigrationsHistoryTable("__EFMigrationsHistory", "capitec"));
         });
 
+        services.AddDbContext<DiscoveryBankDbContext>(options =>
+        {
+            options.UseNpgsql(connectionString, b =>
+                b.MigrationsHistoryTable("__EFMigrationsHistory", "discovery"));
+        });
+
         return services;
     }
 
@@ -28,5 +35,8 @@ public static class ServiceCollectionExtensions
         // Migrations
         var capitecDb = scope.ServiceProvider.GetRequiredService<CapitecBankDbContext>();
         await capitecDb.Database.MigrateAsync();
+
+        var discoveryDb = scope.ServiceProvider.GetRequiredService<DiscoveryBankDbContext>();
+        await discoveryDb.Database.MigrateAsync();
     }
 }
