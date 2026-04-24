@@ -153,13 +153,19 @@ namespace KMLabs.ZakaInsights.StatementsImporter.Core.Processing
             for (var i = 0; i < orderedColumns.Count; i++)
             {
                 var current = orderedColumns[i];
+                var start = current.Value - 5;
                 var end = i < orderedColumns.Count - 1
                     ? orderedColumns[i + 1].Value - 5
                     : double.MaxValue;
 
+                if (current.Key.Equals("Balance", StringComparison.OrdinalIgnoreCase))
+                {
+                    start -= 18;
+                }
+
                 ranges[current.Key] = new ColumnRange
                 {
-                    Start = current.Value - 5,
+                    Start = start,
                     End = end
                 };
             }
