@@ -1,6 +1,7 @@
 using KMLabs.ZakaInsights.StatementsImporter.Core.Models;
 using KMLabs.ZakaInsights.StatementsImporter.Core.Processing;
 using System.Globalization;
+using System.Text.RegularExpressions;
 
 namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Capitec.Parser
 {
@@ -55,13 +56,18 @@ namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Capitec.Parser
 
             if (headerIndex + 1 < rows.Count)
             {
-                var nextRowText = string.Join(" ", rows[headerIndex + 1].Select(w => w.Text));
-                var looksLikeSecondHeaderRow = nextRowText.Contains("In", StringComparison.OrdinalIgnoreCase)
-                    || nextRowText.Contains("Out", StringComparison.OrdinalIgnoreCase);
+                var nextRow = rows[headerIndex + 1];
+                var nextRowText = string.Join(" ", nextRow.Select(w => w.Text));
+                var nextTokens = nextRow
+                    .Select(w => NormalizeHeaderToken(w.Text))
+                    .Where(t => !string.IsNullOrWhiteSpace(t))
+                    .ToList();
+                var looksLikeSecondHeaderRow = !nextTokens.Any(t => t.Contains('/'))
+                    && nextTokens.All(t => t is "In" or "Out" or "Fee" or "Fee*");
 
                 if (looksLikeSecondHeaderRow)
                 {
-                    headerRows.Add(rows[headerIndex + 1]);
+                    headerRows.Add(nextRow);
                 }
             }
 
@@ -79,7 +85,8 @@ namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Capitec.Parser
 
                 return string.Join(" ",
                     row.Where(w => w.X >= range.Start && w.X < range.End)
-                        .OrderBy(w => w.X)
+                        .OrderByDescending(w => w.Y)
+                        .ThenBy(w => w.X)
                         .Select(w => w.Text));
             }
 
@@ -125,8 +132,17 @@ namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Capitec.Parser
                 return null;
             }
 
-            var normalized = value
-                .Replace("R", "", StringComparison.OrdinalIgnoreCase)
+            var matches = Regex.Matches(
+                value,
+                @"-?\d[\d,\s]*\.\d{2}-?| -?\d[\d,\s]*\.\d{2}",
+                RegexOptions.IgnorePatternWhitespace);
+
+            if (matches.Count == 0)
+            {
+                return null;
+            }
+
+            var normalized = matches[^1].Value
                 .Replace(",", "")
                 .Replace(" ", "")
                 .Trim();

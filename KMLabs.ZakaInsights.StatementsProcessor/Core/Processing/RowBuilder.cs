@@ -30,21 +30,33 @@ namespace KMLabs.ZakaInsights.StatementsImporter.Core.Processing
         public static List<List<PdfWord>> Stitch(List<List<PdfWord>> rows)
         {
             var result = new List<List<PdfWord>>();
+            var lastRowPageNumber = -1;
+            var lastRowY = double.NaN;
 
             foreach (var row in rows)
             {
                 var text = string.Join(" ", row.Select(w => w.Text)).Trim();
+                var pageNumber = row.FirstOrDefault()?.PageNumber ?? 0;
+                var rowY = row.Count == 0 ? double.NaN : row.Average(w => w.Y);
 
                 if (string.IsNullOrWhiteSpace(text) || IsHeaderRow(text))
                     continue;
 
-                if (StartsWithDate(text) || result.Count == 0)
+                if (StartsWithDate(text) || result.Count == 0 || pageNumber != lastRowPageNumber)
                 {
                     result.Add(new List<PdfWord>(row));
+                    lastRowPageNumber = pageNumber;
+                    lastRowY = rowY;
                     continue;
                 }
 
-                result[^1].AddRange(row);
+                if (IsLikelyContinuationRow(pageNumber, rowY, lastRowPageNumber, lastRowY))
+                {
+                    result[^1].AddRange(row);
+                }
+
+                lastRowPageNumber = pageNumber;
+                lastRowY = rowY;
             }
 
             return result;
@@ -59,6 +71,20 @@ namespace KMLabs.ZakaInsights.StatementsImporter.Core.Processing
         {
             return text.Contains("Date", StringComparison.OrdinalIgnoreCase)
                 && text.Contains("Description", StringComparison.OrdinalIgnoreCase);
+        }
+
+        private static bool IsLikelyContinuationRow(
+            int pageNumber,
+            double rowY,
+            int lastRowPageNumber,
+            double lastRowY)
+        {
+            const double maxContinuationGap = 18;
+
+            return pageNumber == lastRowPageNumber
+                && !double.IsNaN(rowY)
+                && !double.IsNaN(lastRowY)
+                && Math.Abs(lastRowY - rowY) <= maxContinuationGap;
         }
     }
 
