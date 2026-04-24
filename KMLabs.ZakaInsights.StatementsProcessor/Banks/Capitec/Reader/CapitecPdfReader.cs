@@ -1,0 +1,23 @@
+﻿using KMLabs.ZakaInsights.StatementsImporter.Core.Models;
+using UglyToad.PdfPig;
+
+namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Capitec.Reader
+{
+    public class CapitecPdfReader
+    {
+        public List<PdfWord> Read(Stream stream)
+        {
+            using var doc = PdfDocument.Open(stream);
+
+            return doc.GetPages()
+                .SelectMany(p => p.GetWords().Select(w => new PdfWord
+                {
+                    PageNumber = p.Number,
+                    Text = w.Text,
+                    X = w.BoundingBox.Left,
+                    Y = w.BoundingBox.Bottom
+                }))
+                .ToList();
+        }
+    }
+}

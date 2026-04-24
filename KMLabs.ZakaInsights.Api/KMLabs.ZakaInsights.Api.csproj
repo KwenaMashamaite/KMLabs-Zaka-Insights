@@ -15,10 +15,13 @@
       <PrivateAssets>all</PrivateAssets>
     </PackageReference>
     <PackageReference Include="Microsoft.VisualStudio.Azure.Containers.Tools.Targets" Version="1.23.0" />
+    <PackageReference Include="Scalar.AspNetCore" Version="2.14.4" />
+    <PackageReference Include="Swashbuckle.AspNetCore" Version="10.1.7" />
   </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\KMLabs.ZakaInsights.DataAccess\KMLabs.ZakaInsights.DataAccess.csproj" />
+    <ProjectReference Include="..\KMLabs.ZakaInsights.StatementsProcessor\KMLabs.ZakaInsights.StatementsImporter.csproj" />
   </ItemGroup>
 
 </Project>

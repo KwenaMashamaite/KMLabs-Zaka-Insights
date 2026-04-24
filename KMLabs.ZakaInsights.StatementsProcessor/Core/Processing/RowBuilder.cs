@@ -1,0 +1,146 @@
+using KMLabs.ZakaInsights.StatementsImporter.Core.Models;
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text.RegularExpressions;
+
+namespace KMLabs.ZakaInsights.StatementsImporter.Core.Processing
+{
+    public static class RowBuilder
+    {
+        public static List<List<PdfWord>> BuildRows(List<PdfWord> words)
+        {
+            const double tolerance = 2.5;
+
+            return words
+                .GroupBy(w => new
+                {
+                    w.PageNumber,
+                    RowY = Math.Round(w.Y / tolerance) * tolerance
+                })
+                .OrderBy(g => g.Key.PageNumber)
+                .ThenByDescending(g => g.Key.RowY)
+                .Select(g => g.OrderBy(w => w.X).ToList())
+                .ToList();
+        }
+    }
+
+    public static class RowStitcher
+    {
+        public static List<List<PdfWord>> Stitch(List<List<PdfWord>> rows)
+        {
+            var result = new List<List<PdfWord>>();
+
+            foreach (var row in rows)
+            {
+                var text = string.Join(" ", row.Select(w => w.Text)).Trim();
+
+                if (string.IsNullOrWhiteSpace(text) || IsHeaderRow(text))
+                    continue;
+
+                if (StartsWithDate(text) || result.Count == 0)
+                {
+                    result.Add(new List<PdfWord>(row));
+                    continue;
+                }
+
+                result[^1].AddRange(row);
+            }
+
+            return result;
+        }
+
+        private static bool StartsWithDate(string text)
+        {
+            return Regex.IsMatch(text, @"^\d{2}/\d{2}/\d{4}\b");
+        }
+
+        private static bool IsHeaderRow(string text)
+        {
+            return text.Contains("Date", StringComparison.OrdinalIgnoreCase)
+                && text.Contains("Description", StringComparison.OrdinalIgnoreCase);
+        }
+    }
+
+    public static class ColumnDetector
+    {
+        public static Dictionary<string, ColumnRange> Detect(IReadOnlyList<List<PdfWord>> headerRows)
+        {
+            var words = headerRows
+                .SelectMany(row => row)
+                .OrderBy(w => w.X)
+                .ThenByDescending(w => w.Y)
+                .ToList();
+
+            var columnStarts = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
+
+            for (var i = 0; i < words.Count; i++)
+            {
+                var current = words[i];
+                var token = Normalize(current.Text);
+
+                switch (token)
+                {
+                    case "Date":
+                    case "Description":
+                    case "Category":
+                    case "Balance":
+                        columnStarts[token] = current.X;
+                        break;
+                    case "Money":
+                    {
+                        var next = words
+                            .Skip(i + 1)
+                            .FirstOrDefault(w =>
+                                w.X > current.X &&
+                                w.X - current.X <= 40 &&
+                                Math.Abs(w.Y - current.Y) <= 18 &&
+                                (Normalize(w.Text) == "In" || Normalize(w.Text) == "Out"));
+
+                        if (next != null)
+                        {
+                            columnStarts[$"Money{Normalize(next.Text)}"] = current.X;
+                        }
+
+                        break;
+                    }
+                    default:
+                        if (token.StartsWith("Fee", StringComparison.OrdinalIgnoreCase))
+                        {
+                            columnStarts["Fee"] = current.X;
+                        }
+
+                        break;
+                }
+            }
+
+            var orderedColumns = columnStarts
+                .OrderBy(kvp => kvp.Value)
+                .ToList();
+
+            var ranges = new Dictionary<string, ColumnRange>(StringComparer.OrdinalIgnoreCase);
+            for (var i = 0; i < orderedColumns.Count; i++)
+            {
+                var current = orderedColumns[i];
+                var end = i < orderedColumns.Count - 1
+                    ? orderedColumns[i + 1].Value - 5
+                    : double.MaxValue;
+
+                ranges[current.Key] = new ColumnRange
+                {
+                    Start = current.Value - 5,
+                    End = end
+                };
+            }
+
+            return ranges;
+        }
+
+        private static string Normalize(string text)
+        {
+            return text
+                .Replace("*", "")
+                .Trim();
+        }
+    }
+}
