@@ -1,5 +1,5 @@
 ﻿using KMLabs.ZakaInsights.StatementsImporter.Banks.Discovery;
-using KMLabs.ZakaInsights.StatementsImporter.Banks.Discovery.Exceptions;
+using KMLabs.ZakaInsights.StatementsImporter.Core.Exceptions;
 using KMLabs.ZakaInsights.StatementsImporter.Interfaces;
 using Microsoft.AspNetCore.Mvc;
 
@@ -30,7 +30,14 @@ namespace KMLabs.ZakaInsights.Api.Controllers
 
             using var stream = file.OpenReadStream();
 
-            await _capitecBankImporter.ImportAsync(stream, ct);    
+            try
+            {
+                await _capitecBankImporter.ImportAsync(stream, ct);
+            }
+            catch (DuplicateStatementRangeException ex)
+            {
+                return StatementRangeConflict(ex);
+            }
 
             return Ok(new
             {
@@ -50,15 +57,25 @@ namespace KMLabs.ZakaInsights.Api.Controllers
             {
                 await _discoveryBankImporter.ImportAsync(stream);
             }
-            catch (DuplicateDiscoveryStatementException ex)
+            catch (DuplicateStatementRangeException ex)
             {
-                return Conflict(new
-                {
-                    message = ex.Message
-                });
+                return StatementRangeConflict(ex);
             }
 
             return Ok();
+        }
+
+        private IActionResult StatementRangeConflict(DuplicateStatementRangeException ex)
+        {
+            return Conflict(new
+            {
+                message = ex.Message,
+                suggestedRanges = ex.SuggestedRanges.Select(range => new
+                {
+                    fromDate = range.FromDate.ToString("dd MMM yyyy"),
+                    toDate = range.ToDate.ToString("dd MMM yyyy")
+                })
+            });
         }
 
     }

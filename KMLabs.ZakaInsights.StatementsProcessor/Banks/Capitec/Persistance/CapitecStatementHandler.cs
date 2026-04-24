@@ -1,5 +1,7 @@
 ﻿using KMLabs.ZakaInsights.DataAccess.Banks.Capitec.Entities;
+using KMLabs.ZakaInsights.StatementsImporter.Core.Exceptions;
 using KMLabs.ZakaInsights.StatementsImporter.Core.Models;
+using KMLabs.ZakaInsights.StatementsImporter.Core.Processing;
 using Microsoft.EntityFrameworkCore;
 
 namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Capitec.Persistance
@@ -45,13 +47,19 @@ namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Capitec.Persistance
                 await _db.SaveChangesAsync(ct);
             }
 
+            var fromDate = AsUtc(data.FromDate);
+            var toDate = AsUtc(data.ToDate);
+            var printDate = AsUtc(data.PrintDate);
+
+            await RejectOverlappingStatementAsync(account.Id, data.AccountNumber, fromDate, toDate, ct);
+
             // 2. STATEMENT
             var statement = new Statement
             {
                 AccountId = account.Id,
-                FromDate = AsUtc(data.FromDate),
-                ToDate = AsUtc(data.ToDate),
-                PrintDate = AsUtc(data.PrintDate),
+                FromDate = fromDate,
+                ToDate = toDate,
+                PrintDate = printDate,
                 OpeningBalance = data.OpeningBalance,
                 ClosingBalance = data.ClosingBalance,
                 AvailableBalance = data.AvailableBalance
@@ -147,6 +155,34 @@ namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Capitec.Persistance
             _db.Statements.Add(statement);
 
             await _db.SaveChangesAsync(ct);
+        }
+
+        private async Task RejectOverlappingStatementAsync(
+            int accountId,
+            string accountNumber,
+            DateTime fromDate,
+            DateTime toDate,
+            CancellationToken ct)
+        {
+            var existing = await _db.Statements
+                .Where(x => x.AccountId == accountId)
+                .Select(x => new { x.FromDate, x.ToDate })
+                .ToListAsync(ct);
+
+            var existingRanges = existing
+                .Select(x => new StatementDateRange(x.FromDate, x.ToDate))
+                .ToList();
+
+            if (!StatementRangeDetector.HasOverlap(fromDate, toDate, existingRanges))
+            {
+                return;
+            }
+
+            var suggestedRanges = StatementRangeDetector.GetSuggestedRanges(fromDate, toDate, existingRanges);
+
+            throw new DuplicateStatementRangeException(
+                $"Capitec statement for account {accountNumber} from {fromDate:dd MMM yyyy} to {toDate:dd MMM yyyy} overlaps with an already imported statement.",
+                suggestedRanges);
         }
 
         private static DateTime AsUtc(DateTime value)

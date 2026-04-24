@@ -1,10 +1,12 @@
 ﻿using KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Context;
 using KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Entities;
 using KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Enums;
-using KMLabs.ZakaInsights.StatementsImporter.Banks.Discovery.Exceptions;
 using KMLabs.ZakaInsights.StatementsImporter.Banks.Discovery.Parser;
 using KMLabs.ZakaInsights.StatementsImporter.Banks.Discovery.Reader;
 using KMLabs.ZakaInsights.StatementsImporter.Banks.Discovery.Resolver;
+using KMLabs.ZakaInsights.StatementsImporter.Core.Exceptions;
+using KMLabs.ZakaInsights.StatementsImporter.Core.Models;
+using KMLabs.ZakaInsights.StatementsImporter.Core.Processing;
 using Microsoft.EntityFrameworkCore;
 
 namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Discovery
@@ -54,11 +56,12 @@ namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Discovery
             var periodFrom = AsUtcDate(parsed.PeriodFrom);
             var periodTo = AsUtcDate(parsed.PeriodTo);
 
-            if (await StatementAlreadyImportedAsync(account.Id, parsed.IsCredit, statementDate, periodFrom, periodTo))
-            {
-                throw new DuplicateDiscoveryStatementException(
-                    $"Discovery statement for account {parsed.AccountNumber} from {parsed.PeriodFrom:dd MMM yyyy} to {parsed.PeriodTo:dd MMM yyyy} has already been imported.");
-            }
+            await RejectOverlappingStatementAsync(
+                account.Id,
+                parsed.AccountNumber,
+                parsed.IsCredit,
+                periodFrom,
+                periodTo);
 
             var transactions = new List<DiscoveryTransaction>();
 
@@ -114,27 +117,51 @@ namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Discovery
             await _db.SaveChangesAsync();
         }
 
-        private Task<bool> StatementAlreadyImportedAsync(
+        private async Task RejectOverlappingStatementAsync(
             int accountId,
+            string accountNumber,
             bool isCredit,
-            DateTime statementDate,
             DateTime periodFrom,
             DateTime periodTo)
         {
-            if (isCredit)
+            var existingRanges = await GetExistingStatementRangesAsync(accountId, isCredit);
+
+            if (!StatementRangeDetector.HasOverlap(periodFrom, periodTo, existingRanges))
             {
-                return _db.CreditCardStatements.AnyAsync(x =>
-                    x.AccountId == accountId &&
-                    x.StatementDate == statementDate &&
-                    x.PeriodFrom == periodFrom &&
-                    x.PeriodTo == periodTo);
+                return;
             }
 
-            return _db.TransactionAccountStatements.AnyAsync(x =>
-                x.AccountId == accountId &&
-                x.StatementDate == statementDate &&
-                x.PeriodFrom == periodFrom &&
-                x.PeriodTo == periodTo);
+            var suggestedRanges = StatementRangeDetector.GetSuggestedRanges(periodFrom, periodTo, existingRanges);
+
+            throw new DuplicateStatementRangeException(
+                $"Discovery statement for account {accountNumber} from {periodFrom:dd MMM yyyy} to {periodTo:dd MMM yyyy} overlaps with an already imported statement.",
+                suggestedRanges);
+        }
+
+        private async Task<List<StatementDateRange>> GetExistingStatementRangesAsync(
+            int accountId,
+            bool isCredit)
+        {
+            if (isCredit)
+            {
+                var existing = await _db.CreditCardStatements
+                    .Where(x => x.AccountId == accountId)
+                    .Select(x => new { x.PeriodFrom, x.PeriodTo })
+                    .ToListAsync();
+
+                return existing
+                    .Select(x => new StatementDateRange(x.PeriodFrom, x.PeriodTo))
+                    .ToList();
+            }
+
+            var transactionExisting = await _db.TransactionAccountStatements
+                .Where(x => x.AccountId == accountId)
+                .Select(x => new { x.PeriodFrom, x.PeriodTo })
+                .ToListAsync();
+
+            return transactionExisting
+                .Select(x => new StatementDateRange(x.PeriodFrom, x.PeriodTo))
+                .ToList();
         }
 
         private static DateTime AsUtcDate(DateTime date)
