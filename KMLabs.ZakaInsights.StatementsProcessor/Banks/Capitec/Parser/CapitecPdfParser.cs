@@ -47,12 +47,12 @@ namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Capitec.Parser
 
             data.AccountType = ExtractAccountType(lines);
             data.AccountNumber = ExtractAccountNumber(lines);
-            data.FromDate = ExtractDate(lines, "From Date:");
-            data.ToDate = ExtractDate(lines, "To Date:");
+            data.FromDate = ExtractFromDate(lines);
+            data.ToDate = ExtractToDate(lines);
             data.PrintDate = ExtractPrintDate(lines);
-            data.OpeningBalance = ExtractAmount(lines, "Opening Balance:");
-            data.ClosingBalance = ExtractAmount(lines, "Closing Balance:");
-            data.AvailableBalance = ExtractOptionalAmount(lines, "Available Balance:") ?? 0m;
+            data.OpeningBalance = ExtractAmount(lines, "Opening Balance:", "Previous Balance:", "Balance Brought Forward:");
+            data.ClosingBalance = ExtractAmount(lines, "Closing Balance:", "Current Balance:", "Total Outstanding:", "Total Amount Due:");
+            data.AvailableBalance = ExtractOptionalAmount(lines, "Available Balance:", "Available Credit:", "Available Funds:") ?? 0m;
 
             data.Summaries.AddRange(ExtractSummaries(lines));
         }
@@ -61,16 +61,33 @@ namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Capitec.Parser
         {
             var title = lines.FirstOrDefault(l => l.Text.EndsWith("Statement", StringComparison.OrdinalIgnoreCase))?.Text;
 
-            return string.IsNullOrWhiteSpace(title)
-                ? "Unknown"
-                : title.Replace("Statement", "", StringComparison.OrdinalIgnoreCase).Trim();
+            if (!string.IsNullOrWhiteSpace(title))
+            {
+                return title.Replace("Statement", "", StringComparison.OrdinalIgnoreCase).Trim();
+            }
+
+            if (lines.Any(l => l.Text.Contains("Credit Card", StringComparison.OrdinalIgnoreCase)))
+            {
+                return "Credit Card";
+            }
+
+            if (lines.Any(l => l.Text.Contains("Credit Account", StringComparison.OrdinalIgnoreCase)))
+            {
+                return "Credit Account";
+            }
+
+            return "Unknown";
         }
 
         private static string ExtractAccountNumber(List<StatementLine> lines)
         {
             foreach (var line in lines)
             {
-                var match = Regex.Match(line.Text, @"\bAccount\s+(?<account>\d+)\b", RegexOptions.IgnoreCase);
+                var match = Regex.Match(
+                    line.Text,
+                    @"\b(?:Account|Account\s+Number|Account\s+No\.?|Credit\s+Card\s+Account)\s*:?\s*(?<account>\d+)\b",
+                    RegexOptions.IgnoreCase);
+
                 if (match.Success)
                 {
                     return match.Groups["account"].Value;
@@ -80,67 +97,136 @@ namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Capitec.Parser
             throw new InvalidOperationException("Capitec account number not found.");
         }
 
-        private static DateTime ExtractDate(List<StatementLine> lines, string label)
+        private static DateTime ExtractFromDate(List<StatementLine> lines)
         {
-            var line = FindLineContaining(lines, label);
-            var match = Regex.Match(line.Text, $@"{Regex.Escape(label)}\s*(?<date>\d{{1,2}}/\d{{1,2}}/\d{{4}})", RegexOptions.IgnoreCase);
+            return ExtractDate(lines, "From Date:", "Start Date:", "Period From:", "Statement From:")
+                ?? ExtractDateRange(lines)?.FromDate
+                ?? throw new InvalidOperationException("Capitec statement from date not found.");
+        }
 
-            if (!match.Success || !TryParseDate(match.Groups["date"].Value, out var date))
+        private static DateTime ExtractToDate(List<StatementLine> lines)
+        {
+            return ExtractDate(lines, "To Date:", "End Date:", "Period To:", "Statement To:")
+                ?? ExtractDateRange(lines)?.ToDate
+                ?? throw new InvalidOperationException("Capitec statement to date not found.");
+        }
+
+        private static DateTime? ExtractDate(List<StatementLine> lines, params string[] labels)
+        {
+            foreach (var label in labels)
             {
-                throw new InvalidOperationException($"Capitec statement date not found for '{label}'.");
+                var line = lines.FirstOrDefault(l => l.Text.Contains(label, StringComparison.OrdinalIgnoreCase));
+                if (line == null)
+                {
+                    continue;
+                }
+
+                var start = line.Text.IndexOf(label, StringComparison.OrdinalIgnoreCase);
+                var value = line.Text[(start + label.Length)..];
+                var dateMatch = GetDateMatches(value).Cast<Match>().FirstOrDefault();
+
+                if (dateMatch != null && TryParseDate(dateMatch.Value, out var date))
+                {
+                    return date;
+                }
             }
 
-            return date;
+            return null;
         }
 
         private static DateTime ExtractPrintDate(List<StatementLine> lines)
         {
-            var line = FindLineContaining(lines, "Print Date:");
-            var match = Regex.Match(line.Text, @"Print Date:\s*(?<date>\d{1,2}/\d{1,2}/\d{4})(?:\s+(?<time>\d{1,2}:\d{2}))?", RegexOptions.IgnoreCase);
-            if (!match.Success)
+            var labels = new[] { "Print Date:", "Date Printed:", "Generated Date:", "Statement Date:" };
+
+            foreach (var label in labels)
             {
-                throw new InvalidOperationException("Capitec print date not found.");
+                var line = lines.FirstOrDefault(l => l.Text.Contains(label, StringComparison.OrdinalIgnoreCase));
+                if (line == null)
+                {
+                    continue;
+                }
+
+                var start = line.Text.IndexOf(label, StringComparison.OrdinalIgnoreCase);
+                var value = line.Text[(start + label.Length)..];
+                var match = Regex.Match(
+                    value,
+                    @"(?<date>\d{1,2}[/-]\d{1,2}[/-]\d{4}|\d{1,2}\s+[A-Za-z]{3,9}\s+\d{4})(?:\s+(?<time>\d{1,2}:\d{2}))?",
+                    RegexOptions.IgnoreCase);
+
+                if (!match.Success)
+                {
+                    continue;
+                }
+
+                var raw = match.Groups["time"].Success
+                    ? $"{match.Groups["date"].Value} {match.Groups["time"].Value}"
+                    : match.Groups["date"].Value;
+
+                if (TryParseDate(raw, out var date))
+                {
+                    return date;
+                }
             }
 
-            var raw = match.Groups["time"].Success
-                ? $"{match.Groups["date"].Value} {match.Groups["time"].Value}"
-                : match.Groups["date"].Value;
+            return ExtractDateRange(lines)?.ToDate
+                ?? throw new InvalidOperationException("Capitec print date not found.");
+        }
 
-            var formats = new[] { "dd/MM/yyyy HH:mm", "d/M/yyyy H:mm", "dd/MM/yyyy", "d/M/yyyy" };
+        private static decimal ExtractAmount(List<StatementLine> lines, params string[] labels)
+        {
+            return ExtractOptionalAmount(lines, labels)
+                ?? throw new InvalidOperationException($"Capitec statement amount not found for '{labels[0]}'.");
+        }
 
-            if (!DateTime.TryParseExact(raw, formats, CultureInfo.InvariantCulture, DateTimeStyles.None, out var date))
+        private static decimal? ExtractOptionalAmount(List<StatementLine> lines, params string[] labels)
+        {
+            foreach (var label in labels)
             {
-                throw new InvalidOperationException("Capitec print date is invalid.");
+                var line = lines.FirstOrDefault(l => l.Text.Contains(label, StringComparison.OrdinalIgnoreCase));
+                if (line == null)
+                {
+                    continue;
+                }
+
+                var start = line.Text.IndexOf(label, StringComparison.OrdinalIgnoreCase);
+                var value = line.Text[(start + label.Length)..];
+                var amountMatch = GetAmountMatches(value).Cast<Match>().FirstOrDefault();
+
+                if (amountMatch != null)
+                {
+                    return ParseMatchedAmount(amountMatch.Value);
+                }
             }
 
-            return date;
+            return null;
         }
 
-        private static decimal ExtractAmount(List<StatementLine> lines, string label)
+        private static StatementDateRange? ExtractDateRange(List<StatementLine> lines)
         {
-            return ExtractOptionalAmount(lines, label)
-                ?? throw new InvalidOperationException($"Capitec statement amount not found for '{label}'.");
-        }
-
-        private static decimal? ExtractOptionalAmount(List<StatementLine> lines, string label)
-        {
-            var line = lines.FirstOrDefault(l => l.Text.Contains(label, StringComparison.OrdinalIgnoreCase));
-            if (line == null)
+            foreach (var line in lines)
             {
-                return null;
+                if (!line.Text.Contains("statement", StringComparison.OrdinalIgnoreCase)
+                    && !line.Text.Contains("period", StringComparison.OrdinalIgnoreCase)
+                    && !line.Text.Contains("date range", StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
+                var dates = GetDateMatches(line.Text)
+                    .Cast<Match>()
+                    .Select(m => m.Value)
+                    .Where(d => TryParseDate(d, out _))
+                    .ToList();
+
+                if (dates.Count >= 2
+                    && TryParseDate(dates[0], out var fromDate)
+                    && TryParseDate(dates[1], out var toDate))
+                {
+                    return new StatementDateRange(fromDate, toDate);
+                }
             }
 
-            var start = line.Text.IndexOf(label, StringComparison.OrdinalIgnoreCase);
-            var value = line.Text[(start + label.Length)..];
-            var amountMatch = GetAmountMatches(value).Cast<Match>().FirstOrDefault();
-
-            return amountMatch == null ? null : ParseMatchedAmount(amountMatch.Value);
-        }
-
-        private static StatementLine FindLineContaining(List<StatementLine> lines, string value)
-        {
-            return lines.FirstOrDefault(l => l.Text.Contains(value, StringComparison.OrdinalIgnoreCase))
-                ?? throw new InvalidOperationException($"Capitec statement field not found: '{value}'.");
+            return null;
         }
 
         private static List<SummaryGroupData> ExtractSummaries(List<StatementLine> lines)
@@ -495,10 +581,16 @@ namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Capitec.Parser
         {
             var formats = new[]
             {
+                "dd/MM/yyyy HH:mm",
+                "d/M/yyyy H:mm",
                 "dd/MM/yyyy",
                 "d/M/yyyy",
                 "dd-MM-yyyy",
-                "d-M-yyyy"
+                "d-M-yyyy",
+                "dd MMM yyyy",
+                "d MMM yyyy",
+                "dd MMMM yyyy",
+                "d MMMM yyyy"
             };
 
             return DateTime.TryParseExact(
@@ -507,6 +599,19 @@ namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Capitec.Parser
                 CultureInfo.InvariantCulture,
                 DateTimeStyles.None,
                 out date);
+        }
+
+        private static MatchCollection GetDateMatches(string value)
+        {
+            if (string.IsNullOrWhiteSpace(value))
+            {
+                return Regex.Matches(string.Empty, "a^");
+            }
+
+            return Regex.Matches(
+                value,
+                @"\d{1,2}[/-]\d{1,2}[/-]\d{4}|\d{1,2}\s+[A-Za-z]{3,9}\s+\d{4}",
+                RegexOptions.IgnoreCase);
         }
 
         private static decimal? TryParseAmountToken(string value)
