@@ -1,4 +1,5 @@
-﻿using KMLabs.ZakaInsights.StatementsImporter.Interfaces;
+﻿using KMLabs.ZakaInsights.StatementsImporter.Banks.Discovery;
+using KMLabs.ZakaInsights.StatementsImporter.Interfaces;
 using Microsoft.AspNetCore.Mvc;
 
 namespace KMLabs.ZakaInsights.Api.Controllers
@@ -7,14 +8,16 @@ namespace KMLabs.ZakaInsights.Api.Controllers
     [Route("api/[controller]")]
     public class StatementsController : ControllerBase
     {
-        private readonly IStatementImporter _importer;
+        private readonly IStatementImporter _capitecBankImporter;
+        private readonly DiscoveryStatementImporter _discoveryBankImporter;
 
-        public StatementsController(IStatementImporter importer)
+        public StatementsController(IStatementImporter capitecBankImporter, DiscoveryStatementImporter discoveryBankImporter)
         {
-            _importer = importer;
+            _capitecBankImporter = capitecBankImporter;
+            _discoveryBankImporter = discoveryBankImporter;
         }
 
-        [HttpPost("import")]
+        [HttpPost("import/capitec")]
         [Consumes("multipart/form-data")]
         public async Task<IActionResult> ImportStatement(IFormFile file, CancellationToken ct)
         {
@@ -26,12 +29,26 @@ namespace KMLabs.ZakaInsights.Api.Controllers
 
             using var stream = file.OpenReadStream();
 
-            await _importer.ImportAsync(stream, ct);
+            await _capitecBankImporter.ImportAsync(stream, ct);    
 
             return Ok(new
             {
                 message = "Statement imported successfully"
             });
         }
+
+        [HttpPost("import/discovery")]
+        public async Task<IActionResult> Import(IFormFile file)
+        {
+            if (file == null || file.Length == 0)
+                return BadRequest("File is required");
+
+            using var stream = file.OpenReadStream();
+
+            await _discoveryBankImporter.ImportAsync(stream);
+
+            return Ok();
+        }
+
     }
 }
