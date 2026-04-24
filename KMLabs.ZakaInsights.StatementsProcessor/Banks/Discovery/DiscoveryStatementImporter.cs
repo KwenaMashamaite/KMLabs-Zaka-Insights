@@ -1,6 +1,7 @@
 ﻿using KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Context;
 using KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Entities;
 using KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Enums;
+using KMLabs.ZakaInsights.StatementsImporter.Banks.Discovery.Exceptions;
 using KMLabs.ZakaInsights.StatementsImporter.Banks.Discovery.Parser;
 using KMLabs.ZakaInsights.StatementsImporter.Banks.Discovery.Reader;
 using KMLabs.ZakaInsights.StatementsImporter.Banks.Discovery.Resolver;
@@ -49,6 +50,16 @@ namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Discovery
                 await _db.SaveChangesAsync();
             }
 
+            var statementDate = AsUtcDate(parsed.StatementDate);
+            var periodFrom = AsUtcDate(parsed.PeriodFrom);
+            var periodTo = AsUtcDate(parsed.PeriodTo);
+
+            if (await StatementAlreadyImportedAsync(account.Id, parsed.IsCredit, statementDate, periodFrom, periodTo))
+            {
+                throw new DuplicateDiscoveryStatementException(
+                    $"Discovery statement for account {parsed.AccountNumber} from {parsed.PeriodFrom:dd MMM yyyy} to {parsed.PeriodTo:dd MMM yyyy} has already been imported.");
+            }
+
             var transactions = new List<DiscoveryTransaction>();
 
             foreach (var t in parsed.Transactions)
@@ -73,9 +84,9 @@ namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Discovery
                 {
                     AccountId = account.Id,
                     Name = parsed.Name,
-                    StatementDate = AsUtcDate(parsed.StatementDate),
-                    PeriodFrom = AsUtcDate(parsed.PeriodFrom),
-                    PeriodTo = AsUtcDate(parsed.PeriodTo),
+                    StatementDate = statementDate,
+                    PeriodFrom = periodFrom,
+                    PeriodTo = periodTo,
                     OpeningBalance = parsed.OpeningBalance,
                     ClosingBalance = parsed.ClosingBalance,
                     CreditLimit = parsed.CreditLimit,
@@ -91,9 +102,9 @@ namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Discovery
                 {
                     AccountId = account.Id,
                     Name = parsed.Name,
-                    StatementDate = AsUtcDate(parsed.StatementDate),
-                    PeriodFrom = AsUtcDate(parsed.PeriodFrom),
-                    PeriodTo = AsUtcDate(parsed.PeriodTo),
+                    StatementDate = statementDate,
+                    PeriodFrom = periodFrom,
+                    PeriodTo = periodTo,
                     OpeningBalance = parsed.OpeningBalance,
                     ClosingBalance = parsed.ClosingBalance,
                     Transactions = transactions
@@ -101,6 +112,29 @@ namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Discovery
             }
 
             await _db.SaveChangesAsync();
+        }
+
+        private Task<bool> StatementAlreadyImportedAsync(
+            int accountId,
+            bool isCredit,
+            DateTime statementDate,
+            DateTime periodFrom,
+            DateTime periodTo)
+        {
+            if (isCredit)
+            {
+                return _db.CreditCardStatements.AnyAsync(x =>
+                    x.AccountId == accountId &&
+                    x.StatementDate == statementDate &&
+                    x.PeriodFrom == periodFrom &&
+                    x.PeriodTo == periodTo);
+            }
+
+            return _db.TransactionAccountStatements.AnyAsync(x =>
+                x.AccountId == accountId &&
+                x.StatementDate == statementDate &&
+                x.PeriodFrom == periodFrom &&
+                x.PeriodTo == periodTo);
         }
 
         private static DateTime AsUtcDate(DateTime date)

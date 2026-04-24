@@ -1,4 +1,5 @@
 ﻿using KMLabs.ZakaInsights.StatementsImporter.Banks.Discovery;
+using KMLabs.ZakaInsights.StatementsImporter.Banks.Discovery.Exceptions;
 using KMLabs.ZakaInsights.StatementsImporter.Interfaces;
 using Microsoft.AspNetCore.Mvc;
 
@@ -45,7 +46,17 @@ namespace KMLabs.ZakaInsights.Api.Controllers
 
             using var stream = file.OpenReadStream();
 
-            await _discoveryBankImporter.ImportAsync(stream);
+            try
+            {
+                await _discoveryBankImporter.ImportAsync(stream);
+            }
+            catch (DuplicateDiscoveryStatementException ex)
+            {
+                return Conflict(new
+                {
+                    message = ex.Message
+                });
+            }
 
             return Ok();
         }
