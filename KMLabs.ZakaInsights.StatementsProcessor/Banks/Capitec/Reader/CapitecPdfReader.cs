@@ -13,6 +13,7 @@ namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Capitec.Reader
                 .SelectMany(p => p.GetWords().Select(w => new PdfWord
                 {
                     PageNumber = p.Number,
+                    PageHeight = p.Height,
                     Text = w.Text,
                     X = w.BoundingBox.Left,
                     Y = w.BoundingBox.Bottom

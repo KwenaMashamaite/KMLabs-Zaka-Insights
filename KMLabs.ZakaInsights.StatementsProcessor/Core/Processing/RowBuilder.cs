@@ -37,6 +37,7 @@ namespace KMLabs.ZakaInsights.StatementsImporter.Core.Processing
             {
                 var text = string.Join(" ", row.Select(w => w.Text)).Trim();
                 var pageNumber = row.FirstOrDefault()?.PageNumber ?? 0;
+                var pageHeight = row.FirstOrDefault()?.PageHeight ?? 0;
                 var rowY = row.Count == 0 ? double.NaN : row.Average(w => w.Y);
 
                 if (string.IsNullOrWhiteSpace(text) || IsHeaderRow(text))
@@ -50,7 +51,7 @@ namespace KMLabs.ZakaInsights.StatementsImporter.Core.Processing
                     continue;
                 }
 
-                if (IsLikelyContinuationRow(pageNumber, rowY, lastRowPageNumber, lastRowY))
+                if (IsLikelyContinuationRow(pageNumber, pageHeight, rowY, lastRowPageNumber, lastRowY))
                 {
                     result[^1].AddRange(row);
                 }
@@ -75,15 +76,19 @@ namespace KMLabs.ZakaInsights.StatementsImporter.Core.Processing
 
         private static bool IsLikelyContinuationRow(
             int pageNumber,
+            double pageHeight,
             double rowY,
             int lastRowPageNumber,
             double lastRowY)
         {
             const double maxContinuationGap = 18;
+            const double bottomFooterMargin = 65;
 
             return pageNumber == lastRowPageNumber
+                && pageHeight > 0
                 && !double.IsNaN(rowY)
                 && !double.IsNaN(lastRowY)
+                && rowY > bottomFooterMargin
                 && Math.Abs(lastRowY - rowY) <= maxContinuationGap;
         }
     }

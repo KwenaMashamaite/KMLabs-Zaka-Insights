@@ -8,6 +8,7 @@ namespace KMLabs.ZakaInsights.StatementsImporter.Core.Models
     {
         public string Text { get; set; } = null!;
         public int PageNumber { get; set; }
+        public double PageHeight { get; set; }
         public double X { get; set; }
         public double Y { get; set; }
     }
