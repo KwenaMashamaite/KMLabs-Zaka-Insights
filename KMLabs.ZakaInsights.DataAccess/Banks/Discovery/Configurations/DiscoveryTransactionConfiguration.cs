@@ -16,6 +16,8 @@ namespace KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Configurations
 
             builder.Property(x => x.Amount).IsRequired();
             builder.Property(x => x.IsCredit).IsRequired();
+            builder.Property(x => x.Type).IsRequired();
+            builder.Property(x => x.Details).IsRequired();
 
             builder.HasOne(x => x.TransactionType)
                    .WithMany(t => t.Transactions)

@@ -53,11 +53,13 @@ namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Discovery
 
             foreach (var t in parsed.Transactions)
             {
-                var typeId = await _resolver.ResolveAsync(t.Details);
+                var typeId = await _resolver.ResolveAsync(t.Type);
 
                 transactions.Add(new DiscoveryTransaction
                 {
-                    Date = t.Date,
+                    Date = AsUtcDate(t.Date),
+                    Type = t.Type,
+                    CardNumberMasked = t.CardNumberMasked,
                     Details = t.Details,
                     Amount = t.Amount,
                     IsCredit = t.IsCredit,
@@ -71,14 +73,15 @@ namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Discovery
                 {
                     AccountId = account.Id,
                     Name = parsed.Name,
-                    StatementDate = parsed.StatementDate,
-                    PeriodFrom = parsed.PeriodFrom,
-                    PeriodTo = parsed.PeriodTo,
+                    StatementDate = AsUtcDate(parsed.StatementDate),
+                    PeriodFrom = AsUtcDate(parsed.PeriodFrom),
+                    PeriodTo = AsUtcDate(parsed.PeriodTo),
                     OpeningBalance = parsed.OpeningBalance,
                     ClosingBalance = parsed.ClosingBalance,
                     CreditLimit = parsed.CreditLimit,
                     MinimumAmountDue = parsed.MinimumDue,
-                    PaymentDate = parsed.PaymentDate,
+                    FullPaymentDue = parsed.FullPaymentDue,
+                    PaymentDate = AsUtcDate(parsed.PaymentDate),
                     Transactions = transactions
                 });
             }
@@ -88,9 +91,9 @@ namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Discovery
                 {
                     AccountId = account.Id,
                     Name = parsed.Name,
-                    StatementDate = parsed.StatementDate,
-                    PeriodFrom = parsed.PeriodFrom,
-                    PeriodTo = parsed.PeriodTo,
+                    StatementDate = AsUtcDate(parsed.StatementDate),
+                    PeriodFrom = AsUtcDate(parsed.PeriodFrom),
+                    PeriodTo = AsUtcDate(parsed.PeriodTo),
                     OpeningBalance = parsed.OpeningBalance,
                     ClosingBalance = parsed.ClosingBalance,
                     Transactions = transactions
@@ -98,6 +101,11 @@ namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Discovery
             }
 
             await _db.SaveChangesAsync();
+        }
+
+        private static DateTime AsUtcDate(DateTime date)
+        {
+            return DateTime.SpecifyKind(date.Date, DateTimeKind.Utc);
         }
     }
 }

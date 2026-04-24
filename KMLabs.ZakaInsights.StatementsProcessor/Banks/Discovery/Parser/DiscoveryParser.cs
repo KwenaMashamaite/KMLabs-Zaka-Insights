@@ -49,6 +49,7 @@ namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Discovery.Parser
             {
                 result.CreditLimit = ExtractAmount(lines, "Credit limit");
                 result.MinimumDue = ExtractAmount(lines, "Minimum amount due");
+                result.FullPaymentDue = ExtractOptionalAmount(lines, "Full payment due");
                 result.PaymentDate = ExtractDate(lines, "Payment date");
             }
 
@@ -82,7 +83,7 @@ namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Discovery.Parser
         {
             var line = lines.First(l => l.Contains(label));
             var match = Regex.Match(line, @"\d{1,2} \w{3,9} \d{4}");
-            return DateTime.Parse(match.Value, CultureInfo.InvariantCulture);
+            return ParseDiscoveryDate(match.Value);
         }
 
         private (DateTime, DateTime) ExtractPeriod(List<string> lines)
@@ -91,14 +92,29 @@ namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Discovery.Parser
             var match = Regex.Match(line, @"(\d{1,2} \w{3,9} \d{4}) - (\d{1,2} \w{3,9} \d{4})");
 
             return (
-                DateTime.Parse(match.Groups[1].Value, CultureInfo.InvariantCulture),
-                DateTime.Parse(match.Groups[2].Value, CultureInfo.InvariantCulture)
+                ParseDiscoveryDate(match.Groups[1].Value),
+                ParseDiscoveryDate(match.Groups[2].Value)
             );
         }
 
         private decimal ExtractAmount(List<string> lines, string label)
         {
             var line = lines.First(l => l.Contains(label));
+
+            var match = AmountRegex.Match(line);
+            if (!match.Success)
+                throw new Exception($"Amount not found for '{label}'");
+
+            return ParseAmount(match.Value);
+        }
+
+        private decimal ExtractOptionalAmount(List<string> lines, string label)
+        {
+            var line = lines.FirstOrDefault(l => l.Contains(label));
+            if (line == null)
+            {
+                return 0m;
+            }
 
             var match = AmountRegex.Match(line);
             if (!match.Success)
@@ -190,7 +206,7 @@ namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Discovery.Parser
         private static ParsedTransaction ParseTransaction(string line, List<string> pendingPrefixLines)
         {
             var dateMatch = DateRegex.Match(line);
-            var date = DateTime.Parse(dateMatch.Value, CultureInfo.InvariantCulture);
+            var date = ParseDiscoveryDate(dateMatch.Value);
 
             var amountMatches = AmountRegex.Matches(line);
             if (amountMatches.Count == 0)
@@ -198,6 +214,7 @@ namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Discovery.Parser
 
             var amountMatch = amountMatches[^1];
             var amount = ParseAmount(amountMatch.Value);
+            var cardNumberMasked = Regex.Match(line, @"\*\*\*\d{4}").Value;
 
             var details = line.Remove(amountMatch.Index, amountMatch.Length);
             details = details.Remove(dateMatch.Index, dateMatch.Length).Trim();
@@ -210,10 +227,15 @@ namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Discovery.Parser
             }
 
             details = NormalizeTransactionPrefix(details);
+            var type = FindTransactionPrefix(details)
+                ?? throw new Exception($"Transaction type not found: {line}");
+            details = details[type.Length..].Trim();
 
             return new ParsedTransaction
             {
                 Date = date,
+                Type = NormalizeType(type),
+                CardNumberMasked = string.IsNullOrWhiteSpace(cardNumberMasked) ? null : cardNumberMasked,
                 Details = NormalizeSpaces(details),
                 Amount = Math.Abs(amount),
                 IsCredit = amount > 0
@@ -246,6 +268,13 @@ namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Discovery.Parser
                 : prefix;
 
             return $"{normalizedPrefix} {details[prefix.Length..].Trim()}".Trim();
+        }
+
+        private static string NormalizeType(string type)
+        {
+            return type.Equals("Debit order", StringComparison.OrdinalIgnoreCase)
+                ? "Debit Order"
+                : type;
         }
 
         private static string? FindTransactionPrefix(string details)
@@ -312,6 +341,7 @@ namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Discovery.Parser
         private static bool IsNonTransactionLine(string line)
         {
             return line.StartsWith("Opening balance", StringComparison.OrdinalIgnoreCase)
+                || line.StartsWith("Full payment due", StringComparison.OrdinalIgnoreCase)
                 || line.Equals("Straight Budget", StringComparison.OrdinalIgnoreCase)
                 || line.StartsWith("Date Card", StringComparison.OrdinalIgnoreCase)
                 || line.StartsWith("Discovery Bank Limited", StringComparison.OrdinalIgnoreCase)
@@ -323,6 +353,15 @@ namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Discovery.Parser
         private static string NormalizeSpaces(string value)
         {
             return Regex.Replace(value, @"\s+", " ").Trim();
+        }
+
+        private static DateTime ParseDiscoveryDate(string value)
+        {
+            return DateTime.ParseExact(
+                value,
+                ["d MMM yyyy", "d MMMM yyyy", "dd MMM yyyy", "dd MMMM yyyy"],
+                CultureInfo.InvariantCulture,
+                DateTimeStyles.None);
         }
     }
 }

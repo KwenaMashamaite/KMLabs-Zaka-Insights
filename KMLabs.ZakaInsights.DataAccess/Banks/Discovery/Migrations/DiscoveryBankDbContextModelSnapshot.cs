@@ -109,6 +109,10 @@ namespace KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Migrations
                     b.Property<int>("StatementId")
                         .HasColumnType("integer");
 
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasColumnType("text");
+
                     b.Property<int>("TransactionTypeId")
                         .HasColumnType("integer");
 
@@ -147,6 +151,9 @@ namespace KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Migrations
 
                     b.Property<int?>("DiscoveryAccountId")
                         .HasColumnType("integer");
+
+                    b.Property<decimal>("FullPaymentDue")
+                        .HasColumnType("numeric");
 
                     b.Property<decimal>("MinimumAmountDue")
                         .HasColumnType("numeric");
