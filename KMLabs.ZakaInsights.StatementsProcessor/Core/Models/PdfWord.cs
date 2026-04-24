@@ -10,11 +10,13 @@ namespace KMLabs.ZakaInsights.StatementsImporter.Core.Models
         public int PageNumber { get; set; }
         public double PageHeight { get; set; }
         public double X { get; set; }
+        public double Right { get; set; }
         public double Y { get; set; }
     }
 
     public class ColumnRange
     {
+        public double Anchor { get; set; }
         public double Start { get; set; }
         public double End { get; set; }
     }

@@ -165,6 +165,7 @@ namespace KMLabs.ZakaInsights.StatementsImporter.Core.Processing
 
                 ranges[current.Key] = new ColumnRange
                 {
+                    Anchor = current.Value,
                     Start = start,
                     End = end
                 };

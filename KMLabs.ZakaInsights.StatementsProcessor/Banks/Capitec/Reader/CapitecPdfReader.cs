@@ -16,6 +16,7 @@ namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Capitec.Reader
                     PageHeight = p.Height,
                     Text = w.Text,
                     X = w.BoundingBox.Left,
+                    Right = w.BoundingBox.Right,
                     Y = w.BoundingBox.Bottom
                 }))
                 .ToList();

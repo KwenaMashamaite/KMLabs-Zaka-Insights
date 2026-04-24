@@ -76,6 +76,8 @@ namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Capitec.Parser
 
         private TransactionData? ParseRow(List<PdfWord> row, Dictionary<string, ColumnRange> ranges)
         {
+            var amounts = ExtractAmounts(row, ranges);
+
             string Get(string key)
             {
                 if (!ranges.TryGetValue(key, out var range))
@@ -100,11 +102,98 @@ namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Capitec.Parser
                 Date = date,
                 Description = Get("Description"),
                 Classification = Get("Category"),
-                MoneyIn = ParseAmount(Get("MoneyIn")),
-                MoneyOut = ParseAmount(Get("MoneyOut")),
-                Fee = ParseAmount(Get("Fee")),
-                Balance = ParseAmount(Get("Balance")) ?? 0
+                MoneyIn = amounts.TryGetValue("MoneyIn", out var moneyIn) ? moneyIn : null,
+                MoneyOut = amounts.TryGetValue("MoneyOut", out var moneyOut) ? moneyOut : null,
+                Fee = amounts.TryGetValue("Fee", out var fee) ? fee : null,
+                Balance = amounts.TryGetValue("Balance", out var balance) ? balance ?? 0 : 0
             };
+        }
+
+        private static Dictionary<string, decimal?> ExtractAmounts(
+            List<PdfWord> row,
+            Dictionary<string, ColumnRange> ranges)
+        {
+            var amountColumns = new[] { "MoneyIn", "MoneyOut", "Fee", "Balance" }
+                .Where(ranges.ContainsKey)
+                .ToDictionary(key => key, key => ranges[key], StringComparer.OrdinalIgnoreCase);
+
+            if (amountColumns.Count == 0)
+            {
+                return new Dictionary<string, decimal?>(StringComparer.OrdinalIgnoreCase);
+            }
+
+            var numericRegionStart = amountColumns.Values.Min(c => c.Start) - 10;
+            var numericWords = row
+                .Where(word => word.X >= numericRegionStart && IsAmountFragment(word.Text))
+                .OrderBy(w => w.X)
+                .ToList();
+
+            var amountCandidates = GroupAmountCandidates(numericWords);
+
+            var result = new Dictionary<string, decimal?>(StringComparer.OrdinalIgnoreCase);
+
+            foreach (var item in amountCandidates)
+            {
+                var bestColumn = amountColumns
+                    .Select(column => new
+                    {
+                        Key = column.Key,
+                        InRange = item.CenterX >= column.Value.Start && item.CenterX < column.Value.End,
+                        Distance = Math.Abs(item.CenterX - column.Value.Anchor)
+                    })
+                    .OrderByDescending(x => x.InRange)
+                    .ThenBy(x => x.Distance)
+                    .FirstOrDefault();
+
+                if (bestColumn == null)
+                {
+                    continue;
+                }
+
+                result[bestColumn.Key] = item.Amount;
+            }
+
+            return result;
+        }
+
+        private static List<(double CenterX, decimal? Amount)> GroupAmountCandidates(List<PdfWord> numericWords)
+        {
+            const double maxFragmentGap = 8;
+            var groups = new List<List<PdfWord>>();
+
+            foreach (var word in numericWords)
+            {
+                if (groups.Count == 0)
+                {
+                    groups.Add(new List<PdfWord> { word });
+                    continue;
+                }
+
+                var currentGroup = groups[^1];
+                var previous = currentGroup[^1];
+                var gap = word.X - previous.Right;
+
+                if (gap <= maxFragmentGap)
+                {
+                    currentGroup.Add(word);
+                }
+                else
+                {
+                    groups.Add(new List<PdfWord> { word });
+                }
+            }
+
+            return groups
+                .Select(group =>
+                {
+                    var combinedText = string.Concat(group.Select(w => w.Text));
+                    var amount = TryParseAmountToken(combinedText);
+                    var centerX = (group[0].X + group[^1].Right) / 2;
+
+                    return (CenterX: centerX, Amount: amount);
+                })
+                .Where(x => x.Amount.HasValue)
+                .ToList();
         }
 
         private static bool TryParseDate(string value, out DateTime date)
@@ -125,24 +214,33 @@ namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Capitec.Parser
                 out date);
         }
 
-        private static decimal? ParseAmount(string value)
+        private static decimal? TryParseAmountToken(string value)
         {
-            if (string.IsNullOrWhiteSpace(value))
-            {
-                return null;
-            }
-
-            var matches = Regex.Matches(
-                value,
-                @"-?\d[\d,\s]*\.\d{2}-?| -?\d[\d,\s]*\.\d{2}",
-                RegexOptions.IgnorePatternWhitespace);
-
+            var matches = GetAmountMatches(value);
             if (matches.Count == 0)
             {
                 return null;
             }
 
-            var normalized = matches[^1].Value
+            return ParseMatchedAmount(matches[0].Value);
+        }
+
+        private static MatchCollection GetAmountMatches(string value)
+        {
+            if (string.IsNullOrWhiteSpace(value))
+            {
+                return Regex.Matches(string.Empty, "a^");
+            }
+
+            return Regex.Matches(
+                value,
+                @"-?\d[\d,\s]*\.\d{2}-?| -?\d[\d,\s]*\.\d{2}",
+                RegexOptions.IgnorePatternWhitespace);
+        }
+
+        private static decimal? ParseMatchedAmount(string rawValue)
+        {
+            var normalized = rawValue
                 .Replace(",", "")
                 .Replace(" ", "")
                 .Trim();
@@ -159,6 +257,19 @@ namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Capitec.Parser
                 out var amount)
                 ? amount
                 : null;
+        }
+
+        private static bool IsAmountFragment(string text)
+        {
+            if (string.IsNullOrWhiteSpace(text) || text.Contains('/'))
+            {
+                return false;
+            }
+
+            return text.Any(char.IsDigit)
+                || text.Contains('-')
+                || text.Contains('.')
+                || text.Contains(',');
         }
 
         private static string NormalizeHeaderToken(string text)
