@@ -63,7 +63,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Documents.Pages
 
             isUploading = true;
             statusSeverity = Severity.Info;
-            statusMessage = "Uploading statement...";
+            statusMessage = null;
 
             try
             {

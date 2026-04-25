@@ -351,6 +351,11 @@ a {
     color: #626262;
 }
 
+.uploading-copy {
+    color: #505050;
+    font-weight: 780;
+}
+
 .insight-illustration,
 .chat-window {
     width: min(500px, 100%);

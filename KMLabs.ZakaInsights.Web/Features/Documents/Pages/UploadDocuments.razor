@@ -82,10 +82,11 @@
 
                 @if (isUploading)
                 {
+                    <MudText Typo="Typo.caption" Class="uploading-copy">Uploading statement...</MudText>
                     <MudProgressLinear Color="Color.Primary" Indeterminate="true" />
                 }
 
-                @if (!string.IsNullOrWhiteSpace(statusMessage))
+                @if (!isUploading && !string.IsNullOrWhiteSpace(statusMessage))
                 {
                     <MudAlert Severity="statusSeverity" Variant="Variant.Outlined" Dense="true">
                         @statusMessage
