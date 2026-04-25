@@ -14,10 +14,14 @@ namespace KMLabs.ZakaInsights.Api.Controllers
     public class DiscoveryBankController : ControllerBase
     {
         private readonly IDiscoveryBankService _discoveryBankService;
+        private readonly ILogger<DiscoveryBankController> _logger;
 
-        public DiscoveryBankController(IDiscoveryBankService discoveryBankService)
+        public DiscoveryBankController(
+            IDiscoveryBankService discoveryBankService,
+            ILogger<DiscoveryBankController> logger)
         {
             _discoveryBankService = discoveryBankService;
+            _logger = logger;
         }
 
         /// <summary>
@@ -31,8 +35,12 @@ namespace KMLabs.ZakaInsights.Api.Controllers
         [ValidateUploadedFile(".pdf")]
         public async Task<IActionResult> ImportStatementPdf(IFormFile file, CancellationToken ct)
         {
+            _logger.LogInformation("Discovery statement import requested.");
+
             using var stream = file.OpenReadStream();
             await _discoveryBankService.ImportStatementAsync(stream, ct);
+
+            _logger.LogInformation("Discovery statement import completed.");
 
             var result = ApiResponse<object>.SuccessResponse("Statement imported successfully.");
             return Ok(result);

@@ -2,6 +2,7 @@ using KMLabs.ZakaInsights.Application.Interfaces;
 using KMLabs.ZakaInsights.Application.Exceptions;
 using KMLabs.ZakaInsights.StatementsImporter.Banks.Capitec.Reader;
 using KMLabs.ZakaInsights.StatementsImporter.Interfaces;
+using Microsoft.Extensions.Logging;
 
 namespace KMLabs.ZakaInsights.Application.Services
 {
@@ -10,19 +11,26 @@ namespace KMLabs.ZakaInsights.Application.Services
     {
         private readonly CapitecPdfReader _reader;
         private readonly IStatementImporter _statementImporter;
+        private readonly ILogger<CapitecBankService> _logger;
 
-        public CapitecBankService(CapitecPdfReader reader, IStatementImporter statementImporter)
+        public CapitecBankService(
+            CapitecPdfReader reader,
+            IStatementImporter statementImporter,
+            ILogger<CapitecBankService> logger)
         {
             _reader = reader;
             _statementImporter = statementImporter;
+            _logger = logger;
         }
 
         /// <inheritdoc />
         public Task ImportStatementAsync(Stream stream, CancellationToken ct = default)
         {
+            _logger.LogDebug("Validating Capitec statement format.");
             EnsureCapitecStatement(stream);
             ResetStream(stream);
 
+            _logger.LogDebug("Capitec statement format validated.");
             return _statementImporter.ImportAsync(stream, ct);
         }
 

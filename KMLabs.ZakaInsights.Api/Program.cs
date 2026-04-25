@@ -1,9 +1,12 @@
 using KMLabs.ZakaInsights.Api.ExceptionHandling;
 using KMLabs.ZakaInsights.Api.Extensions;
 using KMLabs.ZakaInsights.Application.Extensions;
-using Scalar.AspNetCore;
+using NLog.Web;
 
 var builder = WebApplication.CreateBuilder(args);
+
+builder.Logging.ClearProviders();
+builder.Host.UseNLog();
 
 // Add services
 builder.Services.AddDataAccess(builder.Configuration);

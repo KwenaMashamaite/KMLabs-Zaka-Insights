@@ -2,6 +2,7 @@ using KMLabs.ZakaInsights.Application.Interfaces;
 using KMLabs.ZakaInsights.Application.Exceptions;
 using KMLabs.ZakaInsights.StatementsImporter.Banks.Discovery;
 using KMLabs.ZakaInsights.StatementsImporter.Banks.Discovery.Reader;
+using Microsoft.Extensions.Logging;
 
 namespace KMLabs.ZakaInsights.Application.Services
 {
@@ -10,19 +11,26 @@ namespace KMLabs.ZakaInsights.Application.Services
     {
         private readonly DiscoveryPdfReader _reader;
         private readonly DiscoveryStatementImporter _statementImporter;
+        private readonly ILogger<DiscoveryBankService> _logger;
 
-        public DiscoveryBankService(DiscoveryPdfReader reader, DiscoveryStatementImporter statementImporter)
+        public DiscoveryBankService(
+            DiscoveryPdfReader reader,
+            DiscoveryStatementImporter statementImporter,
+            ILogger<DiscoveryBankService> logger)
         {
             _reader = reader;
             _statementImporter = statementImporter;
+            _logger = logger;
         }
 
         /// <inheritdoc />
         public Task ImportStatementAsync(Stream stream, CancellationToken ct = default)
         {
+            _logger.LogDebug("Validating Discovery statement format.");
             EnsureDiscoveryStatement(stream);
             ResetStream(stream);
 
+            _logger.LogDebug("Discovery statement format validated.");
             return _statementImporter.ImportAsync(stream);
         }
 

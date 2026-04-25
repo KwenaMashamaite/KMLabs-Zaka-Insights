@@ -14,10 +14,14 @@ namespace KMLabs.ZakaInsights.Api.Controllers
     public class CapitecBankController : ControllerBase
     {
         private readonly ICapitecBankService _capitecBankService;
+        private readonly ILogger<CapitecBankController> _logger;
 
-        public CapitecBankController(ICapitecBankService capitecBankService)
+        public CapitecBankController(
+            ICapitecBankService capitecBankService,
+            ILogger<CapitecBankController> logger)
         {
             _capitecBankService = capitecBankService;
+            _logger = logger;
         }
 
         /// <summary>
@@ -31,8 +35,12 @@ namespace KMLabs.ZakaInsights.Api.Controllers
         [ValidateUploadedFile(".pdf")]
         public async Task<IActionResult> ImportStatementPdf(IFormFile file, CancellationToken ct)
         {
+            _logger.LogInformation("Capitec statement import requested.");
+
             using var stream = file.OpenReadStream();
             await _capitecBankService.ImportStatementAsync(stream, ct);
+
+            _logger.LogInformation("Capitec statement import completed.");
 
             var result = ApiResponse<object>.SuccessResponse("Statement imported successfully.");
             return Ok(result);
