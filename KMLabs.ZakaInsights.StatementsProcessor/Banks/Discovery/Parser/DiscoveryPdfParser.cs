@@ -1,10 +1,10 @@
-using KMLabs.ZakaInsights.StatementsImporter.Banks.Discovery.Parser.Models;
+using KMLabs.ZakaInsights.StatementsImporter.Banks.Discovery.Models.Pdf.Models;
 using System.Globalization;
 using System.Text.RegularExpressions;
 
 namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Discovery.Parser
 {
-    public class DiscoveryParser : IDiscoveryParser
+    public class DiscoveryPdfParser : IDiscoveryPdfParser
     {
         private static readonly Regex DateRegex = new(@"^\d{1,2} \w{3} \d{4}\b", RegexOptions.Compiled);
         private static readonly Regex AmountRegex = new(@"(?<sign>-)?\s?R\s?\d[\d\s]*\.\d{2}", RegexOptions.Compiled);

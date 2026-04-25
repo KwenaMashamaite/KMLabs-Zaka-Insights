@@ -1,0 +1,23 @@
+using KMLabs.ZakaInsights.StatementsImporter.Core.Enums;
+
+namespace KMLabs.ZakaInsights.StatementsImporter.Interfaces
+{
+    /// <summary>
+    /// Imports bank statements by selecting the importer that matches the requested provider and import type.
+    /// </summary>
+    public interface IStatementImportService
+    {
+        /// <summary>
+        /// Imports a statement from the supplied stream for the requested provider and import type.
+        /// </summary>
+        /// <param name="provider">The statement provider to import for.</param>
+        /// <param name="importType">The provider-supported statement import type.</param>
+        /// <param name="stream">The statement file content.</param>
+        /// <param name="ct">A token used to cancel the import.</param>
+        Task ImportAsync(
+            StatementProvider provider,
+            Enum importType,
+            Stream stream,
+            CancellationToken ct = default);
+    }
+}

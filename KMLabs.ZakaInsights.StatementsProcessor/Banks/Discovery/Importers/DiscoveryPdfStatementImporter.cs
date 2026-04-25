@@ -1,37 +1,43 @@
-﻿using KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Context;
+using KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Context;
 using KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Entities;
 using KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Enums;
 using KMLabs.ZakaInsights.StatementsImporter.Banks.Discovery.Parser;
 using KMLabs.ZakaInsights.StatementsImporter.Banks.Discovery.Reader;
-using KMLabs.ZakaInsights.StatementsImporter.Banks.Discovery.Resolver;
+using KMLabs.ZakaInsights.StatementsImporter.Banks.Discovery.Enums;
+using KMLabs.ZakaInsights.StatementsImporter.Core.Enums;
 using KMLabs.ZakaInsights.StatementsImporter.Core.Exceptions;
 using KMLabs.ZakaInsights.StatementsImporter.Core.Models;
 using KMLabs.ZakaInsights.StatementsImporter.Core.Processing;
+using KMLabs.ZakaInsights.StatementsImporter.Interfaces;
 using Microsoft.EntityFrameworkCore;
 
-namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Discovery
+namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Discovery.Importers
 {
-    public class DiscoveryStatementImporter : IDiscoveryStatementImporter
+    internal class DiscoveryPdfStatementImporter : IStatementImporter
     {
         private readonly IDiscoveryPdfReader _reader;
-        private readonly IDiscoveryParser _parser;
-        private readonly IDiscoveryTransactionTypeResolver _resolver;
+        private readonly IDiscoveryPdfParser _parser;
         private readonly DiscoveryBankDbContext _db;
 
-        public DiscoveryStatementImporter(
+        public DiscoveryPdfStatementImporter(
             IDiscoveryPdfReader reader,
-            IDiscoveryParser parser,
-            IDiscoveryTransactionTypeResolver resolver,
+            IDiscoveryPdfParser parser,
             DiscoveryBankDbContext db)
         {
             _reader = reader;
             _parser = parser;
-            _resolver = resolver;
             _db = db;
         }
 
+        public StatementProvider Provider => StatementProvider.Discovery;
+
+        public Enum ImportType => DiscoveryStatementImportType.Pdf;
+
         public async Task ImportAsync(Stream stream, CancellationToken ct = default)
         {
+            EnsureDiscoveryStatement(stream);
+            ResetStream(stream);
+
             var lines = _reader.ReadLines(stream);
             var parsed = _parser.Parse(lines);
 
@@ -68,7 +74,7 @@ namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Discovery
 
             foreach (var t in parsed.Transactions)
             {
-                var typeId = await _resolver.ResolveAsync(t.Type, ct);
+                var typeId = await FindOrCreateTransactionTypeIdAsync(t.Type, ct);
 
                 transactions.Add(new DiscoveryTransaction
                 {
@@ -118,6 +124,58 @@ namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Discovery
             await _db.SaveChangesAsync(ct);
         }
 
+        private void EnsureDiscoveryStatement(Stream stream)
+        {
+            try
+            {
+                var lines = _reader.ReadLines(stream);
+                var text = string.Join(" ", lines);
+
+                var isDiscoveryStatement =
+                    lines.Any(line =>
+                        line.StartsWith("Discovery", StringComparison.OrdinalIgnoreCase)
+                        && line.EndsWith("statement", StringComparison.OrdinalIgnoreCase))
+                    && ContainsAll(
+                        text,
+                        "TAX INVOICE",
+                        "Statement number",
+                        "Statement date",
+                        "Statement period",
+                        "Your account summary",
+                        "Transaction timeline",
+                        "Discovery Bank Limited");
+
+                if (!isDiscoveryStatement)
+                {
+                    throw new StatementImportValidationException("The uploaded PDF does not match the expected official Discovery statement format.");
+                }
+            }
+            catch (StatementImportValidationException)
+            {
+                throw;
+            }
+            catch (Exception ex)
+            {
+                throw new StatementImportValidationException($"The uploaded file could not be read as a valid Discovery PDF statement. {ex.Message}");
+            }
+        }
+
+        public async Task<int> FindOrCreateTransactionTypeIdAsync(string type, CancellationToken ct = default)
+        {
+            var name = type.Trim();
+            if (string.IsNullOrWhiteSpace(name))
+                throw new InvalidOperationException("Transaction type is required.");
+
+            var existing = await _db.TransactionTypes.FirstOrDefaultAsync(x => x.Name == name, ct);
+            if (existing != null) return existing.Id;
+
+            var transactionType = new DiscoveryTransactionType { Name = name };
+            _db.TransactionTypes.Add(transactionType);
+            await _db.SaveChangesAsync(ct);
+
+            return transactionType.Id;
+        }
+
         private async Task RejectOverlappingStatementAsync(
             int accountId,
             string accountNumber,
@@ -165,6 +223,19 @@ namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Discovery
             return transactionExisting
                 .Select(x => new StatementDateRange(x.PeriodFrom, x.PeriodTo))
                 .ToList();
+        }
+
+        private static bool ContainsAll(string text, params string[] values)
+        {
+            return values.All(value => text.Contains(value, StringComparison.OrdinalIgnoreCase));
+        }
+
+        private static void ResetStream(Stream stream)
+        {
+            if (stream.CanSeek)
+            {
+                stream.Position = 0;
+            }
         }
 
         private static DateTime AsUtcDate(DateTime date)

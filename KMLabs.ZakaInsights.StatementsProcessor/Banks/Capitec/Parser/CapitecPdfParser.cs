@@ -1,4 +1,4 @@
-using KMLabs.ZakaInsights.StatementsImporter.Banks.Capitec.Models;
+using KMLabs.ZakaInsights.StatementsImporter.Banks.Capitec.Models.Pdf;
 using KMLabs.ZakaInsights.StatementsImporter.Core.Models;
 using KMLabs.ZakaInsights.StatementsImporter.Core.Processing;
 using System.Globalization;

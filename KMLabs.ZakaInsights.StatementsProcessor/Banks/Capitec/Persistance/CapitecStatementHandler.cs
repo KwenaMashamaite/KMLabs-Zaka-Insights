@@ -3,7 +3,7 @@ using KMLabs.ZakaInsights.StatementsImporter.Core.Exceptions;
 using KMLabs.ZakaInsights.StatementsImporter.Core.Models;
 using KMLabs.ZakaInsights.StatementsImporter.Core.Processing;
 using Microsoft.EntityFrameworkCore;
-using CapitecStatement = KMLabs.ZakaInsights.StatementsImporter.Banks.Capitec.Models.Statement;
+using CapitecStatement = KMLabs.ZakaInsights.StatementsImporter.Banks.Capitec.Models.Pdf.Statement;
 using StatementEntity = KMLabs.ZakaInsights.DataAccess.Banks.Capitec.Entities.Statement;
 using SummaryGroupEntity = KMLabs.ZakaInsights.DataAccess.Banks.Capitec.Entities.SummaryGroup;
 using TransactionEntity = KMLabs.ZakaInsights.DataAccess.Banks.Capitec.Entities.Transaction;

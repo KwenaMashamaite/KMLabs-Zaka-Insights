@@ -1,4 +1,4 @@
-namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Capitec.Models
+namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Capitec.Models.Pdf
 {
     public class Transaction
     {

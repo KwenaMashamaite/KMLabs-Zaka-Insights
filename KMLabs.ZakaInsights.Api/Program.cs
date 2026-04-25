@@ -9,7 +9,6 @@ builder.Logging.ClearProviders();
 builder.Host.UseNLog();
 
 // Add services
-builder.Services.AddDataAccess(builder.Configuration);
 builder.Services.AddApplication(builder.Configuration);
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 builder.Services.AddProblemDetails();

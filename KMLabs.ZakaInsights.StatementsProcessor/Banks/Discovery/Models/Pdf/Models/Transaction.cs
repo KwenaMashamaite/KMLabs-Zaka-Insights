@@ -1,4 +1,4 @@
-namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Discovery.Parser.Models
+namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Discovery.Models.Pdf.Models
 {
     public class Transaction
     {

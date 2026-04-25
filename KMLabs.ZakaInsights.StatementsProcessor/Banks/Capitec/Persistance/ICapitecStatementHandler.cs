@@ -1,4 +1,4 @@
-using KMLabs.ZakaInsights.StatementsImporter.Banks.Capitec.Models;
+using KMLabs.ZakaInsights.StatementsImporter.Banks.Capitec.Models.Pdf;
 
 namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Capitec.Persistance
 {

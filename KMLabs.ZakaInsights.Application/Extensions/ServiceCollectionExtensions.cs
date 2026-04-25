@@ -10,6 +10,7 @@ namespace KMLabs.ZakaInsights.Application.Extensions
     {
         public static IServiceCollection AddApplication(this IServiceCollection services, IConfiguration configuration)
         {
+            services.AddDataAccess(configuration);
             services.AddStatementImporter();
 
             // Application services

@@ -1,4 +1,4 @@
-namespace KMLabs.ZakaInsights.Application.Exceptions
+namespace KMLabs.ZakaInsights.StatementsImporter.Core.Exceptions
 {
     public class StatementImportValidationException : Exception
     {
