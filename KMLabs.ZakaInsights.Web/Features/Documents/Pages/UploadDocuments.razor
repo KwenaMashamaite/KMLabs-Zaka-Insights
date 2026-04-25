@@ -48,6 +48,16 @@
                                   tabindex="0"
                                   aria-label="Choose or drop a statement"
                                   @onclick="() => fileUpload.OpenFilePickerAsync()">
+                            @if (selectedFile is not null)
+                            {
+                                <button type="button"
+                                        class="remove-file-button"
+                                        aria-label="Remove selected statement"
+                                        @onclick="() => ClearSelectedFileAsync(fileUpload)"
+                                        @onclick:stopPropagation="true">
+                                    <MudIcon Icon="@Icons.Material.Rounded.Close" Size="Size.Small" />
+                                </button>
+                            }
                             <MudStack AlignItems="AlignItems.Center" Spacing="2">
                                 <MudAvatar Size="Size.Large" Class="upload-avatar">
                                     <MudIcon Icon="@Icons.Material.Rounded.UploadFile" />
@@ -59,6 +69,7 @@
                             </MudStack>
                         </MudPaper>
                     </CustomContent>
+                    <SelectedTemplate></SelectedTemplate>
                 </MudFileUpload>
 
                 <MudButton Variant="Variant.Filled"
@@ -119,6 +130,13 @@
     {
         selectedFile = file;
         statusMessage = null;
+    }
+
+    private async Task ClearSelectedFileAsync(MudFileUpload<IBrowserFile> fileUpload)
+    {
+        selectedFile = null;
+        statusMessage = null;
+        await fileUpload.ClearAsync();
     }
 
     private async Task UploadAsync()

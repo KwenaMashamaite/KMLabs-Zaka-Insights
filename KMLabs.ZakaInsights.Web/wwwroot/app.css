@@ -262,6 +262,30 @@ a {
     box-shadow: 12px 12px 0 #050505;
 }
 
+.upload-provider-popover {
+    margin-top: 8px;
+    border: 2px solid #050505;
+    border-radius: 8px;
+    box-shadow: 8px 8px 0 rgba(5, 5, 5, 0.16);
+    overflow: hidden;
+}
+
+.upload-provider-list {
+    padding: 0;
+    background: #ffffff;
+}
+
+.upload-provider-list .mud-list-item {
+    min-height: 54px;
+    color: #050505;
+    font-size: 0.98rem;
+}
+
+.upload-provider-list .mud-list-item:hover,
+.upload-provider-list .mud-selected-item {
+    background: #f1f1f1;
+}
+
 .drop-zone-upload {
     position: relative;
     display: block;
@@ -289,6 +313,28 @@ a {
     transform: translateY(-1px);
 }
 
+.remove-file-button {
+    position: absolute;
+    top: 14px;
+    right: 14px;
+    width: 34px;
+    height: 34px;
+    display: grid;
+    place-items: center;
+    color: #050505;
+    background: #ffffff;
+    border: 2px solid #050505;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: color 160ms ease, background 160ms ease, transform 160ms ease;
+}
+
+.remove-file-button:hover {
+    color: #ffffff;
+    background: #050505;
+    transform: translateY(-1px);
+}
+
 .upload-avatar {
     color: #ffffff;
     background: #050505;
@@ -301,16 +347,8 @@ a {
     overflow-wrap: anywhere;
 }
 
-.file-help,
 .file-meta {
     color: #626262;
-}
-
-.browse-copy {
-    color: #050505;
-    font-weight: 900;
-    text-decoration: underline;
-    text-underline-offset: 3px;
 }
 
 .insight-illustration,
