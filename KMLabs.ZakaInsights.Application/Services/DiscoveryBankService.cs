@@ -7,6 +7,7 @@ using KMLabs.ZakaInsights.StatementsImporter.Core.Enums;
 using KMLabs.ZakaInsights.StatementsImporter.Interfaces;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using DiscoveryTransactionEntity = KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Entities.DiscoveryTransaction;
 
 namespace KMLabs.ZakaInsights.Application.Services
 {
@@ -40,19 +41,24 @@ namespace KMLabs.ZakaInsights.Application.Services
         }
 
         /// <inheritdoc />
-        public async Task<IReadOnlyList<DiscoveryBankTransaction>> GetTransactionsByAccountNumberAsync(
-            string accountNumber,
+        public async Task<IReadOnlyList<DiscoveryBankTransaction>> GetTransactionsAsync(
+            DiscoveryBankTransactionFilter filter,
             CancellationToken ct = default)
         {
-            _logger.LogDebug("Getting Discovery Bank transactions for account number {AccountNumber}.", accountNumber);
+            _logger.LogDebug("Getting Discovery Bank transactions.");
 
-            var requestedAccountNumber = accountNumber.Trim();
+            filter ??= new DiscoveryBankTransactionFilter();
 
-            return await _db.Transactions
-                .AsNoTracking()
-                .Where(transaction => transaction.Statement.Account.AccountNumber == requestedAccountNumber)
-                .OrderBy(transaction => transaction.Date)
-                .ThenBy(transaction => transaction.Id)
+            if (HasValue(filter.AccountType) &&
+                !TryParseAccountType(filter.AccountType, out _))
+            {
+                return Array.Empty<DiscoveryBankTransaction>();
+            }
+
+            var query = BuildQuery(filter);
+            query = ApplySort(query, filter.Sort ?? new DiscoveryBankTransactionSort());
+
+            return await query
                 .Select(transaction => new DiscoveryBankTransaction(
                     transaction.Date,
                     transaction.Type,
@@ -63,31 +69,178 @@ namespace KMLabs.ZakaInsights.Application.Services
                 .ToListAsync(ct);
         }
 
-        public async Task<IReadOnlyList<DiscoveryBankTransaction>> GetTransactionsByAccountTypeAsync(
-            string accountType,
+        /// <inheritdoc />
+        public async Task<IReadOnlyList<TransactionSummary>> GetTransactionSummariesAsync(
+            DiscoveryBankTransactionFilter filter,
             CancellationToken ct = default)
         {
-            _logger.LogDebug("Getting Discovery Bank transactions for account type {AccountType}.", accountType);
+            _logger.LogDebug("Getting Discovery Bank transaction summaries.");
 
-            if (!TryParseAccountType(accountType, out var parsedAccountType))
+            filter ??= new DiscoveryBankTransactionFilter();
+
+            if (HasValue(filter.AccountType) &&
+                !TryParseAccountType(filter.AccountType, out _))
             {
-                return Array.Empty<DiscoveryBankTransaction>();
+                return Array.Empty<TransactionSummary>();
             }
 
-            return await _db.Transactions
-                .AsNoTracking()
-                .Where(transaction =>
-                    transaction.Statement.Account.AccountType == parsedAccountType)
-                .OrderBy(transaction => transaction.Date)
-                .ThenBy(transaction => transaction.Id)
-                .Select(transaction => new DiscoveryBankTransaction(
-                    transaction.Date,
-                    transaction.Type,
-                    transaction.CardNumberMasked,
-                    transaction.Details,
-                    transaction.Amount,
-                    transaction.IsCredit))
+            var query = BuildQuery(filter);
+            var moneyIn = await BuildSummaryAsync(
+                query,
+                "Money in",
+                transaction => transaction.IsCredit,
+                ct);
+
+            var moneyOut = await BuildSummaryAsync(
+                query,
+                "Money out",
+                transaction => !transaction.IsCredit,
+                ct);
+
+            var summaries = new List<TransactionSummary>();
+            AddIfNotEmpty(summaries, moneyIn);
+            AddIfNotEmpty(summaries, moneyOut);
+
+            if (summaries.Count > 0)
+            {
+                summaries.Add(new TransactionSummary(
+                    "Net movement",
+                    moneyIn.Total - moneyOut.Total,
+                    new[]
+                    {
+                        new TransactionSummaryItem("Money in", moneyIn.Total),
+                        new TransactionSummaryItem("Money out", moneyOut.Total)
+                    }));
+            }
+
+            return summaries;
+        }
+
+        private IQueryable<DiscoveryTransactionEntity> BuildQuery(DiscoveryBankTransactionFilter filter)
+        {
+            var query = _db.Transactions.AsNoTracking();
+
+            if (HasValue(filter.AccountType) &&
+                TryParseAccountType(filter.AccountType, out var parsedAccountType))
+            {
+                query = query.Where(transaction => transaction.Statement.Account.AccountType == parsedAccountType);
+            }
+
+            if (HasValue(filter.AccountNumber))
+            {
+                var accountNumber = filter.AccountNumber.Trim();
+                query = query.Where(transaction => transaction.Statement.Account.AccountNumber == accountNumber);
+            }
+
+            if (filter.FromDate.HasValue)
+            {
+                var fromDate = AsUtcDate(filter.FromDate.Value);
+                query = query.Where(transaction => transaction.Date >= fromDate);
+            }
+
+            if (filter.ToDate.HasValue)
+            {
+                var toDateExclusive = AsUtcDate(filter.ToDate.Value).AddDays(1);
+                query = query.Where(transaction => transaction.Date < toDateExclusive);
+            }
+
+            if (HasValue(filter.Type))
+            {
+                var type = filter.Type.Trim();
+                query = query.Where(transaction => transaction.Type == type);
+            }
+
+            if (HasValue(filter.CardNumberMasked))
+            {
+                var cardNumberMasked = filter.CardNumberMasked.Trim();
+                query = query.Where(transaction => transaction.CardNumberMasked == cardNumberMasked);
+            }
+
+            if (HasValue(filter.Details))
+            {
+                var details = filter.Details.Trim();
+                query = query.Where(transaction => transaction.Details.Contains(details));
+            }
+
+            if (filter.MinimumAmount.HasValue)
+            {
+                query = query.Where(transaction => transaction.Amount >= filter.MinimumAmount.Value);
+            }
+
+            if (filter.MaximumAmount.HasValue)
+            {
+                query = query.Where(transaction => transaction.Amount <= filter.MaximumAmount.Value);
+            }
+
+            if (filter.IsCredit.HasValue)
+            {
+                query = query.Where(transaction => transaction.IsCredit == filter.IsCredit.Value);
+            }
+
+            return query;
+        }
+
+        private static IOrderedQueryable<DiscoveryTransactionEntity> ApplySort(
+            IQueryable<DiscoveryTransactionEntity> query,
+            DiscoveryBankTransactionSort sort)
+        {
+            var ordered = sort.SortBy switch
+            {
+                DiscoveryBankTransactionSortBy.Type => Sort(query, sort.Direction, transaction => transaction.Type),
+                DiscoveryBankTransactionSortBy.CardNumberMasked => Sort(query, sort.Direction, transaction => transaction.CardNumberMasked),
+                DiscoveryBankTransactionSortBy.Details => Sort(query, sort.Direction, transaction => transaction.Details),
+                DiscoveryBankTransactionSortBy.Amount => Sort(query, sort.Direction, transaction => transaction.Amount),
+                DiscoveryBankTransactionSortBy.IsCredit => Sort(query, sort.Direction, transaction => transaction.IsCredit),
+                _ => Sort(query, sort.Direction, transaction => transaction.Date)
+            };
+
+            return ordered.ThenBy(transaction => transaction.Id);
+        }
+
+        private static IOrderedQueryable<DiscoveryTransactionEntity> Sort<TKey>(
+            IQueryable<DiscoveryTransactionEntity> query,
+            TransactionSortDirection direction,
+            System.Linq.Expressions.Expression<Func<DiscoveryTransactionEntity, TKey>> keySelector)
+        {
+            return direction == TransactionSortDirection.Descending
+                ? query.OrderByDescending(keySelector)
+                : query.OrderBy(keySelector);
+        }
+
+        private static async Task<TransactionSummary> BuildSummaryAsync(
+            IQueryable<DiscoveryTransactionEntity> query,
+            string name,
+            System.Linq.Expressions.Expression<Func<DiscoveryTransactionEntity, bool>> predicate,
+            CancellationToken ct)
+        {
+            var items = await query
+                .Where(predicate)
+                .GroupBy(transaction => transaction.Type)
+                .Select(group => new TransactionSummaryItem(
+                    group.Key,
+                    group.Sum(transaction => transaction.Amount)))
+                .OrderByDescending(item => item.Amount)
                 .ToListAsync(ct);
+
+            return new TransactionSummary(name, items.Sum(item => item.Amount), items);
+        }
+
+        private static void AddIfNotEmpty(List<TransactionSummary> summaries, TransactionSummary summary)
+        {
+            if (summary.Items.Count > 0)
+            {
+                summaries.Add(summary);
+            }
+        }
+
+        private static bool HasValue(string? value)
+        {
+            return !string.IsNullOrWhiteSpace(value);
+        }
+
+        private static DateTime AsUtcDate(DateTime value)
+        {
+            return DateTime.SpecifyKind(value.Date, DateTimeKind.Utc);
         }
 
         private static bool TryParseAccountType(string accountType, out DiscoveryAccountType parsedAccountType)

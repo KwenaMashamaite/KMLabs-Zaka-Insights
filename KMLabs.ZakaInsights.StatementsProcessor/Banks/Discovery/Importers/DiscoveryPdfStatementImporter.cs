@@ -6,8 +6,6 @@ using KMLabs.ZakaInsights.StatementsImporter.Banks.Discovery.Reader;
 using KMLabs.ZakaInsights.StatementsImporter.Banks.Discovery.Enums;
 using KMLabs.ZakaInsights.StatementsImporter.Core.Enums;
 using KMLabs.ZakaInsights.StatementsImporter.Core.Exceptions;
-using KMLabs.ZakaInsights.StatementsImporter.Core.Models;
-using KMLabs.ZakaInsights.StatementsImporter.Core.Processing;
 using KMLabs.ZakaInsights.StatementsImporter.Interfaces;
 using Microsoft.EntityFrameworkCore;
 
@@ -62,9 +60,8 @@ namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Discovery.Importers
             var periodFrom = AsUtcDate(parsed.PeriodFrom);
             var periodTo = AsUtcDate(parsed.PeriodTo);
 
-            await RejectOverlappingStatementAsync(
+            var existingTransactionCounts = await GetExistingTransactionCountsAsync(
                 account.Id,
-                parsed.AccountNumber,
                 parsed.IsCredit,
                 periodFrom,
                 periodTo,
@@ -74,6 +71,14 @@ namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Discovery.Importers
 
             foreach (var t in parsed.Transactions)
             {
+                var transactionKey = CreateTransactionKey(t);
+
+                if (existingTransactionCounts.TryGetValue(transactionKey, out var existingCount) && existingCount > 0)
+                {
+                    existingTransactionCounts[transactionKey] = existingCount - 1;
+                    continue;
+                }
+
                 var typeId = await FindOrCreateTransactionTypeIdAsync(t.Type, ct);
 
                 transactions.Add(new DiscoveryTransaction
@@ -86,6 +91,11 @@ namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Discovery.Importers
                     IsCredit = t.IsCredit,
                     TransactionTypeId = typeId
                 });
+            }
+
+            if (transactions.Count == 0)
+            {
+                return;
             }
 
             if (parsed.IsCredit)
@@ -176,53 +186,60 @@ namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Discovery.Importers
             return transactionType.Id;
         }
 
-        private async Task RejectOverlappingStatementAsync(
+        private async Task<Dictionary<TransactionImportKey, int>> GetExistingTransactionCountsAsync(
             int accountId,
-            string accountNumber,
             bool isCredit,
             DateTime periodFrom,
             DateTime periodTo,
             CancellationToken ct)
         {
-            var existingRanges = await GetExistingStatementRangesAsync(accountId, isCredit, ct);
-
-            if (!StatementRangeDetector.HasOverlap(periodFrom, periodTo, existingRanges))
-            {
-                return;
-            }
-
-            var suggestedRanges = StatementRangeDetector.GetSuggestedRanges(periodFrom, periodTo, existingRanges);
-
-            throw new DuplicateStatementRangeException(
-                $"Discovery statement for account {accountNumber} from {periodFrom:dd MMM yyyy} to {periodTo:dd MMM yyyy} overlaps with an already imported statement.",
-                suggestedRanges);
-        }
-
-        private async Task<List<StatementDateRange>> GetExistingStatementRangesAsync(
-            int accountId,
-            bool isCredit,
-            CancellationToken ct)
-        {
-            if (isCredit)
-            {
-                var existing = await _db.CreditCardStatements
+            IQueryable<DiscoveryTransaction> query = isCredit
+                ? _db.CreditCardStatements
                     .Where(x => x.AccountId == accountId)
-                    .Select(x => new { x.PeriodFrom, x.PeriodTo })
-                    .ToListAsync(ct);
+                    .SelectMany(x => x.Transactions)
+                : _db.TransactionAccountStatements
+                    .Where(x => x.AccountId == accountId)
+                    .SelectMany(x => x.Transactions);
 
-                return existing
-                    .Select(x => new StatementDateRange(x.PeriodFrom, x.PeriodTo))
-                    .ToList();
-            }
-
-            var transactionExisting = await _db.TransactionAccountStatements
-                .Where(x => x.AccountId == accountId)
-                .Select(x => new { x.PeriodFrom, x.PeriodTo })
+            var existing = await query
+                .Where(x => x.Date >= periodFrom && x.Date <= periodTo)
+                .Select(x => new
+                {
+                    x.Date,
+                    x.Type,
+                    x.CardNumberMasked,
+                    x.Details,
+                    x.Amount,
+                    x.IsCredit
+                })
                 .ToListAsync(ct);
 
-            return transactionExisting
-                .Select(x => new StatementDateRange(x.PeriodFrom, x.PeriodTo))
-                .ToList();
+            return existing
+                .GroupBy(x => new TransactionImportKey(
+                    x.Date.Date,
+                    Normalize(x.Type),
+                    Normalize(x.CardNumberMasked),
+                    Normalize(x.Details),
+                    x.Amount,
+                    x.IsCredit))
+                .ToDictionary(group => group.Key, group => group.Count());
+        }
+
+        private static TransactionImportKey CreateTransactionKey(
+            KMLabs.ZakaInsights.StatementsImporter.Banks.Discovery.Models.Pdf.Models.Transaction transaction)
+        {
+            return new TransactionImportKey(
+                AsUtcDate(transaction.Date).Date,
+                Normalize(transaction.Type),
+                Normalize(transaction.CardNumberMasked),
+                Normalize(transaction.Details),
+                transaction.Amount,
+                transaction.IsCredit);
+        }
+
+        private static string Normalize(string? value)
+        {
+            return value?.Trim().ToUpperInvariant() ?? string.Empty;
         }
 
         private static bool ContainsAll(string text, params string[] values)
@@ -242,5 +259,13 @@ namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Discovery.Importers
         {
             return DateTime.SpecifyKind(date.Date, DateTimeKind.Utc);
         }
+
+        private readonly record struct TransactionImportKey(
+            DateTime Date,
+            string Type,
+            string CardNumberMasked,
+            string Details,
+            decimal Amount,
+            bool IsCredit);
     }
 }

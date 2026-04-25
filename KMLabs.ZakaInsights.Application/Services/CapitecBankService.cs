@@ -5,6 +5,7 @@ using KMLabs.ZakaInsights.StatementsImporter.Core.Enums;
 using KMLabs.ZakaInsights.StatementsImporter.Interfaces;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using CapitecTransactionEntity = KMLabs.ZakaInsights.DataAccess.Banks.Capitec.Entities.Transaction;
 
 namespace KMLabs.ZakaInsights.Application.Services
 {
@@ -38,17 +39,18 @@ namespace KMLabs.ZakaInsights.Application.Services
         }
 
         /// <inheritdoc />
-        public async Task<IReadOnlyList<CapitecBankTransaction>> GetTransactionsByAccountNumberAsync(
-            string accountNumber,
+        public async Task<IReadOnlyList<CapitecBankTransaction>> GetTransactionsAsync(
+            CapitecBankTransactionFilter filter,
             CancellationToken ct = default)
         {
-            _logger.LogDebug("Getting Capitec transactions for account number {AccountNumber}.", accountNumber);
+            _logger.LogDebug("Getting Capitec transactions.");
 
-            return await _db.Transactions
-                .AsNoTracking()
-                .Where(transaction => transaction.Statement.Account.AccountNumber == accountNumber.Trim())
-                .OrderBy(transaction => transaction.Date)
-                .ThenBy(transaction => transaction.Id)
+            filter ??= new CapitecBankTransactionFilter();
+
+            var query = BuildQuery(filter);
+            query = ApplySort(query, filter.Sort ?? new CapitecBankTransactionSort());
+
+            return await query
                 .Select(transaction => new CapitecBankTransaction(
                     transaction.Date,
                     transaction.Description,
@@ -60,26 +62,216 @@ namespace KMLabs.ZakaInsights.Application.Services
                 .ToListAsync(ct);
         }
 
-        public async Task<IReadOnlyList<CapitecBankTransaction>> GetTransactionsByAccountTypeAsync(
-            string accountType,
-            CancellationToken ct = default) 
+        /// <inheritdoc />
+        public async Task<IReadOnlyList<TransactionSummary>> GetTransactionSummariesAsync(
+            CapitecBankTransactionFilter filter,
+            CancellationToken ct = default)
         {
-            _logger.LogDebug("Getting Capitec transactions for account type {AccountType}.", accountType);
+            _logger.LogDebug("Getting Capitec transaction summaries.");
 
-            return await _db.Transactions
-                .AsNoTracking()
-                .Where(transaction => transaction.Statement.Account.AccountType.Name == accountType.Trim())
-                .OrderBy(transaction => transaction.Date)
-                .ThenBy(transaction => transaction.Id)
-                .Select(transaction => new CapitecBankTransaction(
-                    transaction.Date,
-                    transaction.Description,
-                    transaction.Classification.Name,
-                    transaction.MoneyIn,
-                    transaction.MoneyOut,
-                    transaction.Fee,
-                    transaction.Balance))
+            filter ??= new CapitecBankTransactionFilter();
+
+            var query = BuildQuery(filter);
+            var moneyIn = await BuildMoneyInSummaryAsync(query, ct);
+            var moneyOut = await BuildMoneyOutSummaryAsync(query, ct);
+            var fees = await BuildFeesSummaryAsync(query, ct);
+
+            var summaries = new List<TransactionSummary>();
+            AddIfNotEmpty(summaries, moneyIn);
+            AddIfNotEmpty(summaries, moneyOut);
+            AddIfNotEmpty(summaries, fees);
+
+            if (summaries.Count > 0)
+            {
+                summaries.Add(new TransactionSummary(
+                    "Net movement",
+                    moneyIn.Total - moneyOut.Total - fees.Total,
+                    new[]
+                    {
+                        new TransactionSummaryItem("Money in", moneyIn.Total),
+                        new TransactionSummaryItem("Money out", moneyOut.Total),
+                        new TransactionSummaryItem("Fees", fees.Total)
+                    }));
+            }
+
+            return summaries;
+        }
+
+        private IQueryable<CapitecTransactionEntity> BuildQuery(CapitecBankTransactionFilter filter)
+        {
+            var query = _db.Transactions.AsNoTracking();
+
+            if (HasValue(filter.AccountType))
+            {
+                var accountType = filter.AccountType.Trim();
+                query = query.Where(transaction => transaction.Statement.Account.AccountType.Name == accountType);
+            }
+
+            if (HasValue(filter.AccountNumber))
+            {
+                var accountNumber = filter.AccountNumber.Trim();
+                query = query.Where(transaction => transaction.Statement.Account.AccountNumber == accountNumber);
+            }
+
+            if (filter.FromDate.HasValue)
+            {
+                var fromDate = AsUtcDate(filter.FromDate.Value);
+                query = query.Where(transaction => transaction.Date >= fromDate);
+            }
+
+            if (filter.ToDate.HasValue)
+            {
+                var toDateExclusive = AsUtcDate(filter.ToDate.Value).AddDays(1);
+                query = query.Where(transaction => transaction.Date < toDateExclusive);
+            }
+
+            if (HasValue(filter.Description))
+            {
+                var description = filter.Description.Trim();
+                query = query.Where(transaction => transaction.Description.Contains(description));
+            }
+
+            if (HasValue(filter.Classification))
+            {
+                var classification = filter.Classification.Trim();
+                query = query.Where(transaction => transaction.Classification.Name == classification);
+            }
+
+            if (filter.MinimumMoneyIn.HasValue)
+            {
+                query = query.Where(transaction => transaction.MoneyIn >= filter.MinimumMoneyIn.Value);
+            }
+
+            if (filter.MaximumMoneyIn.HasValue)
+            {
+                query = query.Where(transaction => transaction.MoneyIn <= filter.MaximumMoneyIn.Value);
+            }
+
+            if (filter.MinimumMoneyOut.HasValue)
+            {
+                query = query.Where(transaction => -transaction.MoneyOut >= filter.MinimumMoneyOut.Value);
+            }
+
+            if (filter.MaximumMoneyOut.HasValue)
+            {
+                query = query.Where(transaction => -transaction.MoneyOut <= filter.MaximumMoneyOut.Value);
+            }
+
+            if (filter.MinimumFee.HasValue)
+            {
+                query = query.Where(transaction => -transaction.Fee >= filter.MinimumFee.Value);
+            }
+
+            if (filter.MaximumFee.HasValue)
+            {
+                query = query.Where(transaction => -transaction.Fee <= filter.MaximumFee.Value);
+            }
+
+            if (filter.MinimumBalance.HasValue)
+            {
+                query = query.Where(transaction => transaction.Balance >= filter.MinimumBalance.Value);
+            }
+
+            if (filter.MaximumBalance.HasValue)
+            {
+                query = query.Where(transaction => transaction.Balance <= filter.MaximumBalance.Value);
+            }
+
+            return query;
+        }
+
+        private static IOrderedQueryable<CapitecTransactionEntity> ApplySort(
+            IQueryable<CapitecTransactionEntity> query,
+            CapitecBankTransactionSort sort)
+        {
+            var ordered = sort.SortBy switch
+            {
+                CapitecBankTransactionSortBy.Description => Sort(query, sort.Direction, transaction => transaction.Description),
+                CapitecBankTransactionSortBy.Classification => Sort(query, sort.Direction, transaction => transaction.Classification.Name),
+                CapitecBankTransactionSortBy.MoneyIn => Sort(query, sort.Direction, transaction => transaction.MoneyIn),
+                CapitecBankTransactionSortBy.MoneyOut => Sort(query, sort.Direction, transaction => transaction.MoneyOut),
+                CapitecBankTransactionSortBy.Fee => Sort(query, sort.Direction, transaction => transaction.Fee),
+                CapitecBankTransactionSortBy.Balance => Sort(query, sort.Direction, transaction => transaction.Balance),
+                _ => Sort(query, sort.Direction, transaction => transaction.Date)
+            };
+
+            return ordered.ThenBy(transaction => transaction.Id);
+        }
+
+        private static IOrderedQueryable<CapitecTransactionEntity> Sort<TKey>(
+            IQueryable<CapitecTransactionEntity> query,
+            TransactionSortDirection direction,
+            System.Linq.Expressions.Expression<Func<CapitecTransactionEntity, TKey>> keySelector)
+        {
+            return direction == TransactionSortDirection.Descending
+                ? query.OrderByDescending(keySelector)
+                : query.OrderBy(keySelector);
+        }
+
+        private static async Task<TransactionSummary> BuildMoneyInSummaryAsync(
+            IQueryable<CapitecTransactionEntity> query,
+            CancellationToken ct)
+        {
+            var items = await query
+                .Where(transaction => transaction.MoneyIn.HasValue && transaction.MoneyIn.Value != 0m)
+                .GroupBy(transaction => transaction.Classification.Name)
+                .Select(group => new TransactionSummaryItem(
+                    group.Key,
+                    group.Sum(transaction => transaction.MoneyIn ?? 0m)))
+                .OrderByDescending(item => item.Amount)
                 .ToListAsync(ct);
+
+            return new TransactionSummary("Money in", items.Sum(item => item.Amount), items);
+        }
+
+        private static async Task<TransactionSummary> BuildMoneyOutSummaryAsync(
+            IQueryable<CapitecTransactionEntity> query,
+            CancellationToken ct)
+        {
+            var items = await query
+                .Where(transaction => transaction.MoneyOut.HasValue && transaction.MoneyOut.Value != 0m)
+                .GroupBy(transaction => transaction.Classification.Name)
+                .Select(group => new TransactionSummaryItem(
+                    group.Key,
+                    group.Sum(transaction => -(transaction.MoneyOut ?? 0m))))
+                .OrderByDescending(item => item.Amount)
+                .ToListAsync(ct);
+
+            return new TransactionSummary("Money out", items.Sum(item => item.Amount), items);
+        }
+
+        private static async Task<TransactionSummary> BuildFeesSummaryAsync(
+            IQueryable<CapitecTransactionEntity> query,
+            CancellationToken ct)
+        {
+            var items = await query
+                .Where(transaction => transaction.Fee.HasValue && transaction.Fee.Value != 0m)
+                .GroupBy(transaction => transaction.Classification.Name)
+                .Select(group => new TransactionSummaryItem(
+                    group.Key,
+                    group.Sum(transaction => -(transaction.Fee ?? 0m))))
+                .OrderByDescending(item => item.Amount)
+                .ToListAsync(ct);
+
+            return new TransactionSummary("Fees", items.Sum(item => item.Amount), items);
+        }
+
+        private static void AddIfNotEmpty(List<TransactionSummary> summaries, TransactionSummary summary)
+        {
+            if (summary.Items.Count > 0)
+            {
+                summaries.Add(summary);
+            }
+        }
+
+        private static bool HasValue(string? value)
+        {
+            return !string.IsNullOrWhiteSpace(value);
+        }
+
+        private static DateTime AsUtcDate(DateTime value)
+        {
+            return DateTime.SpecifyKind(value.Date, DateTimeKind.Utc);
         }
     }
 }

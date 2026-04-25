@@ -16,23 +16,23 @@ namespace KMLabs.ZakaInsights.Application.Interfaces
         Task ImportStatementAsync(Stream stream, CancellationToken ct = default);
 
         /// <summary>
-        /// Gets transactions by account number
+        /// Gets imported Discovery Bank transactions that match the supplied filter.
         /// </summary>
-        /// <param name="accountNumber">The account number to search for.</param>
+        /// <param name="filter">The transaction filter and sort options.</param>
         /// <param name="ct">A token used to cancel the request.</param>
-        /// <returns>The transactions imported for the account.</returns>
-        Task<IReadOnlyList<DiscoveryBankTransaction>> GetTransactionsByAccountNumberAsync(
-            string accountNumber,
+        /// <returns>The matching imported transactions.</returns>
+        Task<IReadOnlyList<DiscoveryBankTransaction>> GetTransactionsAsync(
+            DiscoveryBankTransactionFilter filter,
             CancellationToken ct = default);
 
         /// <summary>
-        /// Get transactions by account type across all accounts
+        /// Gets Discovery Bank transaction summaries that match the supplied filter.
         /// </summary>
-        /// <param name="accountType">The account type to search within.</param>
+        /// <param name="filter">The transaction filter used to calculate the summaries.</param>
         /// <param name="ct">A token used to cancel the request.</param>
-        /// <returns>The transactions imported for the account.</returns>
-        Task<IReadOnlyList<DiscoveryBankTransaction>> GetTransactionsByAccountTypeAsync(
-            string accountType,
+        /// <returns>The calculated transaction summaries.</returns>
+        Task<IReadOnlyList<TransactionSummary>> GetTransactionSummariesAsync(
+            DiscoveryBankTransactionFilter filter,
             CancellationToken ct = default);
     }
 }

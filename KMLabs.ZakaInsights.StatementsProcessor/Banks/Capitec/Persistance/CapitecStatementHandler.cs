@@ -1,11 +1,7 @@
 using KMLabs.ZakaInsights.DataAccess.Banks.Capitec.Entities;
-using KMLabs.ZakaInsights.StatementsImporter.Core.Exceptions;
-using KMLabs.ZakaInsights.StatementsImporter.Core.Models;
-using KMLabs.ZakaInsights.StatementsImporter.Core.Processing;
 using Microsoft.EntityFrameworkCore;
 using CapitecStatement = KMLabs.ZakaInsights.StatementsImporter.Banks.Capitec.Models.Pdf.Statement;
 using StatementEntity = KMLabs.ZakaInsights.DataAccess.Banks.Capitec.Entities.Statement;
-using SummaryGroupEntity = KMLabs.ZakaInsights.DataAccess.Banks.Capitec.Entities.SummaryGroup;
 using TransactionEntity = KMLabs.ZakaInsights.DataAccess.Banks.Capitec.Entities.Transaction;
 
 namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Capitec.Persistance
@@ -54,7 +50,7 @@ namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Capitec.Persistance
             var toDate = AsUtc(data.ToDate);
             var printDate = AsUtc(data.PrintDate);
 
-            await RejectOverlappingStatementAsync(account.Id, data.AccountNumber, fromDate, toDate, ct);
+            var existingTransactionCounts = await GetExistingTransactionCountsAsync(account.Id, fromDate, toDate, ct);
 
             var statement = new StatementEntity
             {
@@ -72,6 +68,14 @@ namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Capitec.Persistance
 
             foreach (var tx in data.Transactions)
             {
+                var transactionKey = CreateTransactionKey(tx);
+
+                if (existingTransactionCounts.TryGetValue(transactionKey, out var existingCount) && existingCount > 0)
+                {
+                    existingTransactionCounts[transactionKey] = existingCount - 1;
+                    continue;
+                }
+
                 if (!classifications.TryGetValue(tx.Classification, out var classification))
                 {
                     classification = new Classification
@@ -98,55 +102,9 @@ namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Capitec.Persistance
                 });
             }
 
-            var summaryGroups = await _db.SummaryGroups
-                .ToDictionaryAsync(g => g.Name, ct);
-
-            foreach (var group in data.Summaries)
+            if (!statement.Transactions.Any())
             {
-                if (!summaryGroups.TryGetValue(group.GroupName, out var summaryGroup))
-                {
-                    summaryGroup = new SummaryGroupEntity
-                    {
-                        Name = group.GroupName
-                    };
-
-                    _db.SummaryGroups.Add(summaryGroup);
-                    await _db.SaveChangesAsync(ct);
-
-                    summaryGroups[group.GroupName] = summaryGroup;
-                }
-
-                var issuedSummary = new StatementIssuedSummary
-                {
-                    Statement = statement,
-                    SummaryGroupId = summaryGroup.Id,
-                    Total = group.Total
-                };
-
-                foreach (var item in group.Items)
-                {
-                    if (!classifications.TryGetValue(item.Classification, out var classification))
-                    {
-                        classification = new Classification
-                        {
-                            Name = item.Classification
-                        };
-
-                        _db.Classifications.Add(classification);
-                        await _db.SaveChangesAsync(ct);
-
-                        classifications[item.Classification] = classification;
-                    }
-
-                    issuedSummary.Items.Add(new StatementIssuedSummaryItem
-                    {
-                        StatementIssuedSummary = issuedSummary,
-                        ClassificationId = classification.Id,
-                        Amount = item.Amount
-                    });
-                }
-
-                statement.IssuedSummaries.Add(issuedSummary);
+                return;
             }
 
             _db.Statements.Add(statement);
@@ -154,37 +112,71 @@ namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Capitec.Persistance
             await _db.SaveChangesAsync(ct);
         }
 
-        private async Task RejectOverlappingStatementAsync(
+        private async Task<Dictionary<TransactionImportKey, int>> GetExistingTransactionCountsAsync(
             int accountId,
-            string accountNumber,
             DateTime fromDate,
             DateTime toDate,
             CancellationToken ct)
         {
-            var existing = await _db.Statements
-                .Where(x => x.AccountId == accountId)
-                .Select(x => new { x.FromDate, x.ToDate })
+            var existing = await _db.Transactions
+                .Where(x =>
+                    x.Statement.AccountId == accountId &&
+                    x.Date >= fromDate &&
+                    x.Date <= toDate)
+                .Select(x => new
+                {
+                    x.Date,
+                    x.Description,
+                    Classification = x.Classification.Name,
+                    x.MoneyIn,
+                    x.MoneyOut,
+                    x.Fee,
+                    x.Balance
+                })
                 .ToListAsync(ct);
 
-            var existingRanges = existing
-                .Select(x => new StatementDateRange(x.FromDate, x.ToDate))
-                .ToList();
+            return existing
+                .GroupBy(x => new TransactionImportKey(
+                    x.Date.Date,
+                    Normalize(x.Description),
+                    Normalize(x.Classification),
+                    x.MoneyIn,
+                    x.MoneyOut,
+                    x.Fee,
+                    x.Balance))
+                .ToDictionary(group => group.Key, group => group.Count());
+        }
 
-            if (!StatementRangeDetector.HasOverlap(fromDate, toDate, existingRanges))
-            {
-                return;
-            }
-
-            var suggestedRanges = StatementRangeDetector.GetSuggestedRanges(fromDate, toDate, existingRanges);
-
-            throw new DuplicateStatementRangeException(
-                $"Capitec statement for account {accountNumber} from {fromDate:dd MMM yyyy} to {toDate:dd MMM yyyy} overlaps with an already imported statement.",
-                suggestedRanges);
+        private static TransactionImportKey CreateTransactionKey(
+            KMLabs.ZakaInsights.StatementsImporter.Banks.Capitec.Models.Pdf.Transaction transaction)
+        {
+            return new TransactionImportKey(
+                AsUtc(transaction.Date).Date,
+                Normalize(transaction.Description),
+                Normalize(transaction.Classification),
+                transaction.MoneyIn,
+                transaction.MoneyOut,
+                transaction.Fee,
+                transaction.Balance);
         }
 
         private static DateTime AsUtc(DateTime value)
         {
             return DateTime.SpecifyKind(value, DateTimeKind.Utc);
         }
+
+        private static string Normalize(string value)
+        {
+            return value.Trim().ToUpperInvariant();
+        }
+
+        private readonly record struct TransactionImportKey(
+            DateTime Date,
+            string Description,
+            string Classification,
+            decimal? MoneyIn,
+            decimal? MoneyOut,
+            decimal? Fee,
+            decimal Balance);
     }
 }
