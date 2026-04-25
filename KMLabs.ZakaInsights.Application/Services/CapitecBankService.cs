@@ -1,7 +1,7 @@
 using KMLabs.ZakaInsights.Application.Interfaces;
 using KMLabs.ZakaInsights.Application.Exceptions;
+using KMLabs.ZakaInsights.StatementsImporter.Banks.Capitec;
 using KMLabs.ZakaInsights.StatementsImporter.Banks.Capitec.Reader;
-using KMLabs.ZakaInsights.StatementsImporter.Interfaces;
 using Microsoft.Extensions.Logging;
 
 namespace KMLabs.ZakaInsights.Application.Services
@@ -9,13 +9,13 @@ namespace KMLabs.ZakaInsights.Application.Services
     /// <inheritdoc />
     public class CapitecBankService : ICapitecBankService
     {
-        private readonly CapitecPdfReader _reader;
-        private readonly IStatementImporter _statementImporter;
+        private readonly ICapitecPdfReader _reader;
+        private readonly ICapitecStatementImporter _statementImporter;
         private readonly ILogger<CapitecBankService> _logger;
 
         public CapitecBankService(
-            CapitecPdfReader reader,
-            IStatementImporter statementImporter,
+            ICapitecPdfReader reader,
+            ICapitecStatementImporter statementImporter,
             ILogger<CapitecBankService> logger)
         {
             _reader = reader;

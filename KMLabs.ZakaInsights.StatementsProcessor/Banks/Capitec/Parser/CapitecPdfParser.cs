@@ -1,3 +1,4 @@
+using KMLabs.ZakaInsights.StatementsImporter.Banks.Capitec.Models;
 using KMLabs.ZakaInsights.StatementsImporter.Core.Models;
 using KMLabs.ZakaInsights.StatementsImporter.Core.Processing;
 using System.Globalization;
@@ -5,11 +6,11 @@ using System.Text.RegularExpressions;
 
 namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Capitec.Parser
 {
-    public class CapitecPdfParser
+    public class CapitecPdfParser : ICapitecPdfParser
     {
-        public StatementData Parse(List<List<PdfWord>> rows)
+        public Statement Parse(List<List<PdfWord>> rows)
         {
-            var data = new StatementData();
+            var data = new Statement();
 
             var headerIndex = FindHeaderIndex(rows);
             if (headerIndex < 0)
@@ -38,7 +39,7 @@ namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Capitec.Parser
             return data;
         }
 
-        private static void PopulateStatementDetails(StatementData data, List<List<PdfWord>> rows)
+        private static void PopulateStatementDetails(Statement data, List<List<PdfWord>> rows)
         {
             var lines = rows
                 .Select(row => new StatementLine(row, NormalizeSpaces(string.Join(" ", row.Select(w => w.Text)))))
@@ -229,9 +230,9 @@ namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Capitec.Parser
             return null;
         }
 
-        private static List<SummaryGroupData> ExtractSummaries(List<StatementLine> lines)
+        private static List<SummaryGroup> ExtractSummaries(List<StatementLine> lines)
         {
-            var summaries = new List<SummaryGroupData>();
+            var summaries = new List<SummaryGroup>();
 
             ExtractTwoColumnSummary(lines, "Money In Summary", "Money Out Summary", summaries);
             ExtractSingleColumnSummary(lines, "Fee Summary", summaries);
@@ -248,7 +249,7 @@ namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Capitec.Parser
             List<StatementLine> lines,
             string leftGroupName,
             string rightGroupName,
-            List<SummaryGroupData> summaries)
+            List<SummaryGroup> summaries)
         {
             var headerIndex = lines.FindIndex(l =>
                 l.Text.Contains(leftGroupName, StringComparison.OrdinalIgnoreCase) &&
@@ -264,13 +265,13 @@ namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Capitec.Parser
             var leftHeaderText = header[..rightHeaderStart];
             var rightHeaderText = header[rightHeaderStart..];
 
-            var leftSummary = new SummaryGroupData
+            var leftSummary = new SummaryGroup
             {
                 GroupName = leftGroupName,
                 Total = ParseSummaryAmount(leftHeaderText) ?? 0m
             };
 
-            var rightSummary = new SummaryGroupData
+            var rightSummary = new SummaryGroup
             {
                 GroupName = rightGroupName,
                 Total = ParseSummaryAmount(rightHeaderText) ?? 0m
@@ -297,7 +298,7 @@ namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Capitec.Parser
         private static void ExtractSingleColumnSummary(
             List<StatementLine> lines,
             string groupName,
-            List<SummaryGroupData> summaries,
+            List<SummaryGroup> summaries,
             bool totalFromItems = false)
         {
             var headerIndex = lines.FindIndex(l => l.Text.Equals(groupName, StringComparison.OrdinalIgnoreCase)
@@ -308,7 +309,7 @@ namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Capitec.Parser
                 return;
             }
 
-            var summary = new SummaryGroupData
+            var summary = new SummaryGroup
             {
                 GroupName = groupName,
                 Total = totalFromItems ? 0m : ParseSummaryAmount(lines[headerIndex].Text) ?? 0m
@@ -353,7 +354,7 @@ namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Capitec.Parser
                     .Select(w => w.Text)));
         }
 
-        private static void ProcessSummaryItem(SummaryGroupData summary, string text, ref string? pendingItem)
+        private static void ProcessSummaryItem(SummaryGroup summary, string text, ref string? pendingItem)
         {
             if (string.IsNullOrWhiteSpace(text))
             {
@@ -377,7 +378,7 @@ namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Capitec.Parser
             AddSummaryItem(summary, text);
         }
 
-        private static void AddSummaryItem(SummaryGroupData summary, string text)
+        private static void AddSummaryItem(SummaryGroup summary, string text)
         {
             var amount = ParseSummaryAmount(text);
             if (!amount.HasValue)
@@ -392,7 +393,7 @@ namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Capitec.Parser
                 return;
             }
 
-            summary.Items.Add(new SummaryItemData
+            summary.Items.Add(new SummaryItem
             {
                 Classification = classification,
                 Amount = amount.Value
@@ -455,7 +456,7 @@ namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Capitec.Parser
             return headerRows;
         }
 
-        private TransactionData? ParseRow(List<PdfWord> row, Dictionary<string, ColumnRange> ranges)
+        private Transaction? ParseRow(List<PdfWord> row, Dictionary<string, ColumnRange> ranges)
         {
             var amounts = ExtractAmounts(row, ranges);
 
@@ -478,7 +479,7 @@ namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Capitec.Parser
                 return null;
             }
 
-            return new TransactionData
+            return new Transaction
             {
                 Date = date,
                 Description = Get("Description"),

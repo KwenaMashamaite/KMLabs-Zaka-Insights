@@ -4,7 +4,7 @@ using System.Text.RegularExpressions;
 
 namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Discovery.Parser
 {
-    public class DiscoveryParser
+    public class DiscoveryParser : IDiscoveryParser
     {
         private static readonly Regex DateRegex = new(@"^\d{1,2} \w{3} \d{4}\b", RegexOptions.Compiled);
         private static readonly Regex AmountRegex = new(@"(?<sign>-)?\s?R\s?\d[\d\s]*\.\d{2}", RegexOptions.Compiled);
@@ -28,9 +28,9 @@ namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Discovery.Parser
             "Fee"
         ];
 
-        public ParsedDiscoveryStatement Parse(List<string> lines)
+        public Statement Parse(List<string> lines)
         {
-            var result = new ParsedDiscoveryStatement
+            var result = new Statement
             {
                 AccountNumber = ExtractAccountNumber(lines),
                 Name = ExtractName(lines),
@@ -137,14 +137,14 @@ namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Discovery.Parser
             return value;
         }
 
-        private List<ParsedTransaction> ExtractTransactions(List<string> lines)
+        private List<Transaction> ExtractTransactions(List<string> lines)
         {
-            var transactions = new List<ParsedTransaction>();
+            var transactions = new List<Transaction>();
             var start = lines.FindIndex(l => l.StartsWith("Date Card"));
             if (start == -1) return transactions;
 
             var pendingPrefixLines = new List<string>();
-            ParsedTransaction? current = null;
+            Transaction? current = null;
             var currentHasLeadingContinuations = false;
 
             for (var i = start + 1; i < lines.Count; i++)
@@ -203,7 +203,7 @@ namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Discovery.Parser
             return transactions;
         }
 
-        private static ParsedTransaction ParseTransaction(string line, List<string> pendingPrefixLines)
+        private static Transaction ParseTransaction(string line, List<string> pendingPrefixLines)
         {
             var dateMatch = DateRegex.Match(line);
             var date = ParseDiscoveryDate(dateMatch.Value);
@@ -231,7 +231,7 @@ namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Discovery.Parser
                 ?? throw new Exception($"Transaction type not found: {line}");
             details = details[type.Length..].Trim();
 
-            return new ParsedTransaction
+            return new Transaction
             {
                 Date = date,
                 Type = NormalizeType(type),

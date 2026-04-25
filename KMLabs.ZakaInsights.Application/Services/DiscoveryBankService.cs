@@ -9,13 +9,13 @@ namespace KMLabs.ZakaInsights.Application.Services
     /// <inheritdoc />
     public class DiscoveryBankService : IDiscoveryBankService
     {
-        private readonly DiscoveryPdfReader _reader;
-        private readonly DiscoveryStatementImporter _statementImporter;
+        private readonly IDiscoveryPdfReader _reader;
+        private readonly IDiscoveryStatementImporter _statementImporter;
         private readonly ILogger<DiscoveryBankService> _logger;
 
         public DiscoveryBankService(
-            DiscoveryPdfReader reader,
-            DiscoveryStatementImporter statementImporter,
+            IDiscoveryPdfReader reader,
+            IDiscoveryStatementImporter statementImporter,
             ILogger<DiscoveryBankService> logger)
         {
             _reader = reader;
@@ -31,7 +31,7 @@ namespace KMLabs.ZakaInsights.Application.Services
             ResetStream(stream);
 
             _logger.LogDebug("Discovery statement format validated.");
-            return _statementImporter.ImportAsync(stream);
+            return _statementImporter.ImportAsync(stream, ct);
         }
 
         private void EnsureDiscoveryStatement(Stream stream)

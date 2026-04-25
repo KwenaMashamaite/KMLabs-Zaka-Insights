@@ -3,7 +3,7 @@ using UglyToad.PdfPig;
 
 namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Capitec.Reader
 {
-    public class CapitecPdfReader
+    public class CapitecPdfReader : ICapitecPdfReader
     {
         public List<PdfWord> Read(Stream stream)
         {

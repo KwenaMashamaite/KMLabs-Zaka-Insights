@@ -3,7 +3,7 @@ namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Discovery.Reader
     using UglyToad.PdfPig;
     using UglyToad.PdfPig.Content;
 
-    public class DiscoveryPdfReader
+    public class DiscoveryPdfReader : IDiscoveryPdfReader
     {
         public List<string> ReadLines(Stream stream)
         {

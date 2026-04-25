@@ -11,17 +11,17 @@ using Microsoft.EntityFrameworkCore;
 
 namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Discovery
 {
-    public class DiscoveryStatementImporter
+    public class DiscoveryStatementImporter : IDiscoveryStatementImporter
     {
-        private readonly DiscoveryPdfReader _reader;
-        private readonly DiscoveryParser _parser;
-        private readonly DiscoveryTransactionTypeResolver _resolver;
+        private readonly IDiscoveryPdfReader _reader;
+        private readonly IDiscoveryParser _parser;
+        private readonly IDiscoveryTransactionTypeResolver _resolver;
         private readonly DiscoveryBankDbContext _db;
 
         public DiscoveryStatementImporter(
-            DiscoveryPdfReader reader,
-            DiscoveryParser parser,
-            DiscoveryTransactionTypeResolver resolver,
+            IDiscoveryPdfReader reader,
+            IDiscoveryParser parser,
+            IDiscoveryTransactionTypeResolver resolver,
             DiscoveryBankDbContext db)
         {
             _reader = reader;
@@ -30,13 +30,13 @@ namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Discovery
             _db = db;
         }
 
-        public async Task ImportAsync(Stream stream)
+        public async Task ImportAsync(Stream stream, CancellationToken ct = default)
         {
             var lines = _reader.ReadLines(stream);
             var parsed = _parser.Parse(lines);
 
             var account = await _db.Accounts
-                .FirstOrDefaultAsync(x => x.AccountNumber == parsed.AccountNumber);
+                .FirstOrDefaultAsync(x => x.AccountNumber == parsed.AccountNumber, ct);
 
             if (account == null)
             {
@@ -49,7 +49,7 @@ namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Discovery
                 };
 
                 _db.Accounts.Add(account);
-                await _db.SaveChangesAsync();
+                await _db.SaveChangesAsync(ct);
             }
 
             var statementDate = AsUtcDate(parsed.StatementDate);
@@ -61,13 +61,14 @@ namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Discovery
                 parsed.AccountNumber,
                 parsed.IsCredit,
                 periodFrom,
-                periodTo);
+                periodTo,
+                ct);
 
             var transactions = new List<DiscoveryTransaction>();
 
             foreach (var t in parsed.Transactions)
             {
-                var typeId = await _resolver.ResolveAsync(t.Type);
+                var typeId = await _resolver.ResolveAsync(t.Type, ct);
 
                 transactions.Add(new DiscoveryTransaction
                 {
@@ -114,7 +115,7 @@ namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Discovery
                 });
             }
 
-            await _db.SaveChangesAsync();
+            await _db.SaveChangesAsync(ct);
         }
 
         private async Task RejectOverlappingStatementAsync(
@@ -122,9 +123,10 @@ namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Discovery
             string accountNumber,
             bool isCredit,
             DateTime periodFrom,
-            DateTime periodTo)
+            DateTime periodTo,
+            CancellationToken ct)
         {
-            var existingRanges = await GetExistingStatementRangesAsync(accountId, isCredit);
+            var existingRanges = await GetExistingStatementRangesAsync(accountId, isCredit, ct);
 
             if (!StatementRangeDetector.HasOverlap(periodFrom, periodTo, existingRanges))
             {
@@ -140,14 +142,15 @@ namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Discovery
 
         private async Task<List<StatementDateRange>> GetExistingStatementRangesAsync(
             int accountId,
-            bool isCredit)
+            bool isCredit,
+            CancellationToken ct)
         {
             if (isCredit)
             {
                 var existing = await _db.CreditCardStatements
                     .Where(x => x.AccountId == accountId)
                     .Select(x => new { x.PeriodFrom, x.PeriodTo })
-                    .ToListAsync();
+                    .ToListAsync(ct);
 
                 return existing
                     .Select(x => new StatementDateRange(x.PeriodFrom, x.PeriodTo))
@@ -157,7 +160,7 @@ namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Discovery
             var transactionExisting = await _db.TransactionAccountStatements
                 .Where(x => x.AccountId == accountId)
                 .Select(x => new { x.PeriodFrom, x.PeriodTo })
-                .ToListAsync();
+                .ToListAsync(ct);
 
             return transactionExisting
                 .Select(x => new StatementDateRange(x.PeriodFrom, x.PeriodTo))

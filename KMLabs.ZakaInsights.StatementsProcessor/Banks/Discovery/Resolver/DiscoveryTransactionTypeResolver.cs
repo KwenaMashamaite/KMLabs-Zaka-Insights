@@ -4,7 +4,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Discovery.Resolver
 {
-    public class DiscoveryTransactionTypeResolver
+    public class DiscoveryTransactionTypeResolver : IDiscoveryTransactionTypeResolver
     {
         private readonly DiscoveryBankDbContext _db;
 
@@ -13,18 +13,18 @@ namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Discovery.Resolver
             _db = db;
         }
 
-        public async Task<int> ResolveAsync(string type)
+        public async Task<int> ResolveAsync(string type, CancellationToken ct = default)
         {
             var name = type.Trim();
             if (string.IsNullOrWhiteSpace(name))
                 throw new InvalidOperationException("Transaction type is required.");
 
-            var existing = await _db.TransactionTypes.FirstOrDefaultAsync(x => x.Name == name);
+            var existing = await _db.TransactionTypes.FirstOrDefaultAsync(x => x.Name == name, ct);
             if (existing != null) return existing.Id;
 
             var transactionType = new DiscoveryTransactionType { Name = name };
             _db.TransactionTypes.Add(transactionType);
-            await _db.SaveChangesAsync();
+            await _db.SaveChangesAsync(ct);
 
             return transactionType.Id;
         }

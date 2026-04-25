@@ -1,12 +1,16 @@
-﻿using KMLabs.ZakaInsights.DataAccess.Banks.Capitec.Entities;
+using KMLabs.ZakaInsights.DataAccess.Banks.Capitec.Entities;
 using KMLabs.ZakaInsights.StatementsImporter.Core.Exceptions;
 using KMLabs.ZakaInsights.StatementsImporter.Core.Models;
 using KMLabs.ZakaInsights.StatementsImporter.Core.Processing;
 using Microsoft.EntityFrameworkCore;
+using CapitecStatement = KMLabs.ZakaInsights.StatementsImporter.Banks.Capitec.Models.Statement;
+using StatementEntity = KMLabs.ZakaInsights.DataAccess.Banks.Capitec.Entities.Statement;
+using SummaryGroupEntity = KMLabs.ZakaInsights.DataAccess.Banks.Capitec.Entities.SummaryGroup;
+using TransactionEntity = KMLabs.ZakaInsights.DataAccess.Banks.Capitec.Entities.Transaction;
 
 namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Capitec.Persistance
 {
-    public class CapitecStatementHandler
+    public class CapitecStatementHandler : ICapitecStatementHandler
     {
         private readonly CapitecBankDbContext _db;
 
@@ -15,9 +19,8 @@ namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Capitec.Persistance
             _db = db;
         }
 
-        public async Task HandleAsync(StatementData data, CancellationToken ct = default)
+        public async Task HandleAsync(CapitecStatement data, CancellationToken ct = default)
         {
-            // 1. ACCOUNT
             var accountType = await _db.AccountTypes
                 .FirstOrDefaultAsync(x => x.Name == data.AccountType, ct);
 
@@ -53,8 +56,7 @@ namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Capitec.Persistance
 
             await RejectOverlappingStatementAsync(account.Id, data.AccountNumber, fromDate, toDate, ct);
 
-            // 2. STATEMENT
-            var statement = new Statement
+            var statement = new StatementEntity
             {
                 AccountId = account.Id,
                 FromDate = fromDate,
@@ -65,11 +67,9 @@ namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Capitec.Persistance
                 AvailableBalance = data.AvailableBalance
             };
 
-            // 3. CLASSIFICATIONS CACHE
             var classifications = await _db.Classifications
                 .ToDictionaryAsync(c => c.Name, ct);
 
-            // 4. TRANSACTIONS
             foreach (var tx in data.Transactions)
             {
                 if (!classifications.TryGetValue(tx.Classification, out var classification))
@@ -85,7 +85,7 @@ namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Capitec.Persistance
                     classifications[tx.Classification] = classification;
                 }
 
-                statement.Transactions.Add(new Transaction
+                statement.Transactions.Add(new TransactionEntity
                 {
                     Statement = statement,
                     Date = AsUtc(tx.Date),
@@ -98,16 +98,14 @@ namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Capitec.Persistance
                 });
             }
 
-            // 5. SUMMARY GROUPS CACHE
             var summaryGroups = await _db.SummaryGroups
                 .ToDictionaryAsync(g => g.Name, ct);
 
-            // 6. SUMMARIES (GROUP → ITEMS)
             foreach (var group in data.Summaries)
             {
                 if (!summaryGroups.TryGetValue(group.GroupName, out var summaryGroup))
                 {
-                    summaryGroup = new SummaryGroup
+                    summaryGroup = new SummaryGroupEntity
                     {
                         Name = group.GroupName
                     };
@@ -151,7 +149,6 @@ namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Capitec.Persistance
                 statement.IssuedSummaries.Add(issuedSummary);
             }
 
-            // 7. SAVE EVERYTHING
             _db.Statements.Add(statement);
 
             await _db.SaveChangesAsync(ct);

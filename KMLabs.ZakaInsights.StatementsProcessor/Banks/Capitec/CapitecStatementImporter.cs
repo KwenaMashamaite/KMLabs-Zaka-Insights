@@ -6,16 +6,16 @@ using KMLabs.ZakaInsights.StatementsImporter.Interfaces;
 
 namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Capitec
 {
-    public class CapitecStatementImporter : IStatementImporter
+    public class CapitecStatementImporter : ICapitecStatementImporter
     {
-        private readonly CapitecPdfReader _reader;
-        private readonly CapitecPdfParser _parser;
-        private readonly CapitecStatementHandler _handler;
+        private readonly ICapitecPdfReader _reader;
+        private readonly ICapitecPdfParser _parser;
+        private readonly ICapitecStatementHandler _handler;
 
         public CapitecStatementImporter(
-            CapitecPdfReader reader,
-            CapitecPdfParser parser,
-            CapitecStatementHandler handler)
+            ICapitecPdfReader reader,
+            ICapitecPdfParser parser,
+            ICapitecStatementHandler handler)
         {
             _reader = reader;
             _parser = parser;

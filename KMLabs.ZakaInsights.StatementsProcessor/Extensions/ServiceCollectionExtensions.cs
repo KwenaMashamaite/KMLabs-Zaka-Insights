@@ -16,16 +16,17 @@ namespace KMLabs.ZakaInsights.StatementsImporter.Extensions
         public static IServiceCollection AddStatementImporter(this IServiceCollection services)
         {
             // Capitec Bank
-            services.AddScoped<CapitecPdfReader>();
-            services.AddScoped<CapitecPdfParser>();
-            services.AddScoped<CapitecStatementHandler>();
-            services.AddScoped<IStatementImporter, CapitecStatementImporter>();
+            services.AddScoped<ICapitecPdfReader, CapitecPdfReader>();
+            services.AddScoped<ICapitecPdfParser, CapitecPdfParser>();
+            services.AddScoped<ICapitecStatementHandler, CapitecStatementHandler>();
+            services.AddScoped<ICapitecStatementImporter, CapitecStatementImporter>();
+            services.AddScoped<IStatementImporter>(provider => provider.GetRequiredService<ICapitecStatementImporter>());
 
             // Discovery Bank
-            services.AddScoped<DiscoveryPdfReader>();
-            services.AddScoped<DiscoveryParser>();
-            services.AddScoped<DiscoveryTransactionTypeResolver>();
-            services.AddScoped<DiscoveryStatementImporter>();
+            services.AddScoped<IDiscoveryPdfReader, DiscoveryPdfReader>();
+            services.AddScoped<IDiscoveryParser, DiscoveryParser>();
+            services.AddScoped<IDiscoveryTransactionTypeResolver, DiscoveryTransactionTypeResolver>();
+            services.AddScoped<IDiscoveryStatementImporter, DiscoveryStatementImporter>();
 
             return services;
         }
