@@ -1,0 +1,42 @@
+using KMLabs.ZakaInsights.Api.Filters;
+using KMLabs.ZakaInsights.Application.Interfaces;
+using Microsoft.AspNetCore.Mvc;
+
+namespace KMLabs.ZakaInsights.Api.Controllers
+{
+    /// <summary>
+    /// Provides operations for Capitec Bank.
+    /// </summary>
+    [ApiController]
+    [Route("api/capitec-bank")]
+    [StatementImportExceptionFilter]
+    public class CapitecBankController : ControllerBase
+    {
+        private readonly ICapitecBankService _capitecBankService;
+
+        public CapitecBankController(ICapitecBankService capitecBankService)
+        {
+            _capitecBankService = capitecBankService;
+        }
+
+        /// <summary>
+        /// Imports an official Capitec PDF statement.
+        /// </summary>
+        /// <param name="file">The official Capitec PDF statement to import.</param>
+        /// <param name="ct">A token used to cancel the import request.</param>
+        /// <returns>A success response when the statement is accepted for import.</returns>
+        [HttpPost("statements/import/pdf")]
+        [Consumes("multipart/form-data")]
+        [ValidateUploadedFile(".pdf")]
+        public async Task<IActionResult> ImportStatementPdf(IFormFile file, CancellationToken ct)
+        {
+            using var stream = file.OpenReadStream();
+            await _capitecBankService.ImportStatementAsync(stream, ct);
+
+            return Ok(new
+            {
+                message = "Statement imported successfully"
+            });
+        }
+    }
+}
