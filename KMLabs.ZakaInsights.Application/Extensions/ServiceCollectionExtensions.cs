@@ -1,0 +1,18 @@
+﻿using KMLabs.ZakaInsights.Application.Interfaces;
+using KMLabs.ZakaInsights.Application.Services;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace KMLabs.ZakaInsights.Application.Extensions
+{
+    public static class ServiceCollectionExtensions
+    {
+        public static IServiceCollection AddApplication(this IServiceCollection services, IConfiguration configuration)
+        {
+            services.AddScoped<IDiscoveryBankService, DiscoveryBankService>();
+            services.AddScoped<ICapitecBankService, CapitecBankService>();  
+
+            return services;
+        }
+    }
+}
