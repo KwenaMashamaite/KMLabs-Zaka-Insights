@@ -16,6 +16,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Documents.Pages
         private string? statusMessage;
         private Severity statusSeverity = Severity.Info;
         private bool isUploading;
+        private MudFileUpload<IBrowserFile>? uploadControl;
 
         private StatementProviderOption SelectedProvider =>
             StatementUploadService.Providers.First(provider => provider.Id == selectedProviderId);
@@ -30,13 +31,10 @@ namespace KMLabs.ZakaInsights.Web.Features.Documents.Pages
 
         private bool IsUploadDisabled => isUploading || selectedFile is null;
 
-        private Task OnProviderChanged(string providerId)
+        private async Task OnProviderChanged(string providerId)
         {
             selectedProviderId = providerId;
-            selectedFile = null;
-            statusMessage = null;
-
-            return Task.CompletedTask;
+            await ClearSelectedFileAsync();
         }
 
         private void OnFileSelected(IBrowserFile file)
@@ -45,11 +43,24 @@ namespace KMLabs.ZakaInsights.Web.Features.Documents.Pages
             statusMessage = null;
         }
 
-        private async Task ClearSelectedFileAsync(MudFileUpload<IBrowserFile> fileUpload)
+        private Task ClearSelectedFileAsync()
+        {
+            return ClearSelectedFileAsync(clearStatus: true);
+        }
+
+        private async Task ClearSelectedFileAsync(bool clearStatus)
         {
             selectedFile = null;
-            statusMessage = null;
-            await fileUpload.ClearAsync();
+
+            if (clearStatus)
+            {
+                statusMessage = null;
+            }
+
+            if (uploadControl is not null)
+            {
+                await uploadControl.ClearAsync();
+            }
         }
 
         private async Task UploadAsync()
@@ -71,6 +82,11 @@ namespace KMLabs.ZakaInsights.Web.Features.Documents.Pages
 
                 statusSeverity = result.Success ? Severity.Success : Severity.Error;
                 statusMessage = result.Message;
+
+                if (result.Success)
+                {
+                    await ClearSelectedFileAsync(clearStatus: false);
+                }
             }
             catch (Exception ex)
             {

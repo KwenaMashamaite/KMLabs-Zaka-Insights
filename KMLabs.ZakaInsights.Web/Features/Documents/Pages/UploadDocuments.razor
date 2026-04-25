@@ -31,6 +31,7 @@
                 </MudSelect>
 
                 <MudFileUpload T="IBrowserFile"
+                               @ref="uploadControl"
                                Files="selectedFile"
                                FilesChanged="OnFileSelected"
                                DragAndDrop="true"
@@ -40,19 +41,19 @@
                                Hidden="true"
                                Disabled="isUploading"
                                Class="drop-zone-upload">
-                    <CustomContent Context="fileUpload">
+                    <CustomContent Context="uploadPicker">
                         <MudPaper Class="drop-zone"
                                   Elevation="0"
                                   role="button"
                                   tabindex="0"
                                   aria-label="Choose or drop a statement"
-                                  @onclick="() => fileUpload.OpenFilePickerAsync()">
+                                  @onclick="() => uploadPicker.OpenFilePickerAsync()">
                             @if (selectedFile is not null)
                             {
                                 <button type="button"
                                         class="remove-file-button"
                                         aria-label="Remove selected statement"
-                                        @onclick="() => ClearSelectedFileAsync(fileUpload)"
+                                        @onclick="ClearSelectedFileAsync"
                                         @onclick:stopPropagation="true">
                                     <MudIcon Icon="@Icons.Material.Rounded.Close" Size="Size.Small" />
                                 </button>
