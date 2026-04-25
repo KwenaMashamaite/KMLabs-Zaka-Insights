@@ -1,4 +1,5 @@
 using KMLabs.ZakaInsights.Api.Filters;
+using KMLabs.ZakaInsights.Api.Models;
 using KMLabs.ZakaInsights.Application.Interfaces;
 using Microsoft.AspNetCore.Mvc;
 
@@ -33,10 +34,8 @@ namespace KMLabs.ZakaInsights.Api.Controllers
             using var stream = file.OpenReadStream();
             await _discoveryBankService.ImportStatementAsync(stream, ct);
 
-            return Ok(new
-            {
-                message = "Statement imported successfully"
-            });
+            var result = ApiResponse<object>.SuccessResponse("Statement imported successfully.");
+            return Ok(result);
         }
     }
 }

@@ -1,3 +1,4 @@
+using KMLabs.ZakaInsights.Api.Models;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
 
@@ -20,27 +21,27 @@ namespace KMLabs.ZakaInsights.Api.Filters
         {
             if (!context.ActionArguments.TryGetValue(_parameterName, out var value) || value is not IFormFile file)
             {
-                context.Result = new BadRequestObjectResult("No file uploaded.");
+                context.Result = new BadRequestObjectResult(ApiResponse<object>.ErrorResponse("No file uploaded."));
                 return;
             }
 
             if (file.Length == 0)
             {
-                context.Result = new BadRequestObjectResult("No file uploaded.");
+                context.Result = new BadRequestObjectResult(ApiResponse<object>.ErrorResponse("No file uploaded."));
                 return;
             }
 
             var extension = Path.GetExtension(file.FileName);
             if (string.IsNullOrWhiteSpace(extension))
             {
-                context.Result = new BadRequestObjectResult($"Unsupported file type. Supported types: {FormatAllowedExtensions()}.");
+                context.Result = new BadRequestObjectResult(ApiResponse<object>.ErrorResponse($"Unsupported file type. Supported types: {FormatAllowedExtensions()}."));
                 return;
             }
 
             extension = NormalizeExtension(extension);
             if (!_allowedExtensions.Contains(extension, StringComparer.OrdinalIgnoreCase))
             {
-                context.Result = new BadRequestObjectResult($"Unsupported file type '{extension}'. Supported types: {FormatAllowedExtensions()}.");
+                context.Result = new BadRequestObjectResult(ApiResponse<object>.ErrorResponse($"Unsupported file type '{extension}'. Supported types: {FormatAllowedExtensions()}."));
             }
         }
 
