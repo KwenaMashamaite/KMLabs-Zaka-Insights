@@ -20,7 +20,11 @@
                            Variant="Variant.Outlined"
                            Value="selectedProviderId"
                            ValueChanged="OnProviderChanged"
-                           AnchorOrigin="Origin.BottomCenter">
+                           AnchorOrigin="Origin.BottomLeft"
+                           TransformOrigin="Origin.TopLeft"
+                           RelativeWidth="DropdownWidth.Relative"
+                           PopoverClass="upload-provider-popover"
+                           ListClass="upload-provider-list">
                     @foreach (var provider in StatementUploadService.Providers)
                     {
                         <MudSelectItem T="string" Value="@provider.Id">@provider.Name</MudSelectItem>
@@ -28,10 +32,14 @@
                 </MudSelect>
 
                 <MudFileUpload T="IBrowserFile"
+                               Files="selectedFile"
                                FilesChanged="OnFileSelected"
                                DragAndDrop="true"
                                Accept=".pdf,application/pdf"
+                               MaximumFileCount="1"
+                               AppendMultipleFiles="false"
                                Hidden="true"
+                               Disabled="isUploading"
                                Class="drop-zone-upload">
                     <CustomContent Context="fileUpload">
                         <MudPaper Class="drop-zone"
@@ -45,9 +53,8 @@
                                     <MudIcon Icon="@Icons.Material.Rounded.UploadFile" />
                                 </MudAvatar>
                                 <MudText Typo="Typo.h6" Class="file-name">@SelectedFileLabel</MudText>
-                                <MudText Typo="Typo.body2" Class="file-help">@SelectedProvider.Description</MudText>
                                 <MudText Typo="Typo.caption" Class="file-meta">
-                                    Drag and drop a PDF statement here, or <span class="browse-copy">click to browse</span>.
+                                    @DropZoneHelpText
                                 </MudText>
                             </MudStack>
                         </MudPaper>
@@ -91,6 +98,10 @@
 
     private string SelectedFileLabel => selectedFile?.Name ?? "Choose a statement";
 
+    private string DropZoneHelpText => selectedFile is null
+        ? "Drag and drop one PDF statement here, or click to browse."
+        : "Click or drop another PDF to replace it.";
+
     private string UploadButtonText => isUploading ? "Uploading..." : "Upload document";
 
     private bool IsUploadDisabled => isUploading || selectedFile is null;
@@ -107,8 +118,7 @@
     private void OnFileSelected(IBrowserFile file)
     {
         selectedFile = file;
-        statusSeverity = Severity.Info;
-        statusMessage = $"{selectedFile.Name} is ready to upload.";
+        statusMessage = null;
     }
 
     private async Task UploadAsync()
