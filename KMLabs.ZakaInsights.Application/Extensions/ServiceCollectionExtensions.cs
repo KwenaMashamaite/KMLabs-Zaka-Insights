@@ -1,5 +1,6 @@
-﻿using KMLabs.ZakaInsights.Application.Interfaces;
+using KMLabs.ZakaInsights.Application.Interfaces;
 using KMLabs.ZakaInsights.Application.Services;
+using KMLabs.ZakaInsights.StatementsImporter.Extensions;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -9,8 +10,11 @@ namespace KMLabs.ZakaInsights.Application.Extensions
     {
         public static IServiceCollection AddApplication(this IServiceCollection services, IConfiguration configuration)
         {
+            services.AddStatementImporter();
+
+            // Application services
             services.AddScoped<IDiscoveryBankService, DiscoveryBankService>();
-            services.AddScoped<ICapitecBankService, CapitecBankService>();  
+            services.AddScoped<ICapitecBankService, CapitecBankService>();
 
             return services;
         }

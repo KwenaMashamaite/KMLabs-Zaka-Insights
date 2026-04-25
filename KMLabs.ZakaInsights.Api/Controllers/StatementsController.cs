@@ -1,6 +1,5 @@
-﻿using KMLabs.ZakaInsights.StatementsImporter.Banks.Discovery;
+using KMLabs.ZakaInsights.Application.Interfaces;
 using KMLabs.ZakaInsights.StatementsImporter.Core.Exceptions;
-using KMLabs.ZakaInsights.StatementsImporter.Interfaces;
 using Microsoft.AspNetCore.Mvc;
 
 namespace KMLabs.ZakaInsights.Api.Controllers
@@ -9,13 +8,13 @@ namespace KMLabs.ZakaInsights.Api.Controllers
     [Route("api/[controller]")]
     public class StatementsController : ControllerBase
     {
-        private readonly IStatementImporter _capitecBankImporter;
-        private readonly DiscoveryStatementImporter _discoveryBankImporter;
+        private readonly ICapitecBankService _capitecBankService;
+        private readonly IDiscoveryBankService _discoveryBankService;
 
-        public StatementsController(IStatementImporter capitecBankImporter, DiscoveryStatementImporter discoveryBankImporter)
+        public StatementsController(ICapitecBankService capitecBankService, IDiscoveryBankService discoveryBankService)
         {
-            _capitecBankImporter = capitecBankImporter;
-            _discoveryBankImporter = discoveryBankImporter;
+            _capitecBankService = capitecBankService;
+            _discoveryBankService = discoveryBankService;
         }
 
         [HttpPost("import/capitec")]
@@ -32,7 +31,7 @@ namespace KMLabs.ZakaInsights.Api.Controllers
 
             try
             {
-                await _capitecBankImporter.ImportAsync(stream, ct);
+                await _capitecBankService.ImportStatementAsync(stream, ct);
             }
             catch (DuplicateStatementRangeException ex)
             {
@@ -46,7 +45,7 @@ namespace KMLabs.ZakaInsights.Api.Controllers
         }
 
         [HttpPost("import/discovery")]
-        public async Task<IActionResult> Import(IFormFile file)
+        public async Task<IActionResult> Import(IFormFile file, CancellationToken ct)
         {
             if (file == null || file.Length == 0)
                 return BadRequest("File is required");
@@ -55,7 +54,7 @@ namespace KMLabs.ZakaInsights.Api.Controllers
 
             try
             {
-                await _discoveryBankImporter.ImportAsync(stream);
+                await _discoveryBankService.ImportStatementAsync(stream, ct);
             }
             catch (DuplicateStatementRangeException ex)
             {
@@ -77,6 +76,5 @@ namespace KMLabs.ZakaInsights.Api.Controllers
                 })
             });
         }
-
     }
 }

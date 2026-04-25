@@ -2,5 +2,6 @@
 {
     public interface ICapitecBankService
     {
+        Task ImportStatementAsync(Stream stream, CancellationToken ct = default);
     }
 }
