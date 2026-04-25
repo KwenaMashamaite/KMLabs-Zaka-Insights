@@ -1,0 +1,15 @@
+using Microsoft.AspNetCore.Components.Forms;
+using KMLabs.ZakaInsights.Web.Features.Documents.Models;
+
+namespace KMLabs.ZakaInsights.Web.Features.Documents.Services
+{
+    public interface IStatementUploadService
+    {
+        IReadOnlyList<StatementProviderOption> Providers { get; }
+
+        Task<StatementUploadResult> UploadAsync(
+            StatementProviderOption provider,
+            IBrowserFile file,
+            CancellationToken ct = default);
+    }
+}

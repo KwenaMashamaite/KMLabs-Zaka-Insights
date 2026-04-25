@@ -1,0 +1,145 @@
+@page "/uploads"
+@inject IStatementUploadService StatementUploadService
+
+<PageTitle>ZakaInsights | Uploads</PageTitle>
+
+<section class="reference-page uploads-reference">
+    <div class="reference-copy">
+        <p class="section-kicker">Uploads</p>
+        <h1>Add your statements.</h1>
+        <p>
+            Choose your bank and add an official statement so ZakaInsights can prepare your insights.
+        </p>
+    </div>
+
+    <div class="reference-visual upload-visual">
+        <MudPaper Class="upload-card" Elevation="0">
+            <MudStack Spacing="3">
+                <MudSelect T="string"
+                           Label="Bank"
+                           Variant="Variant.Outlined"
+                           Value="selectedProviderId"
+                           ValueChanged="OnProviderChanged"
+                           AnchorOrigin="Origin.BottomCenter">
+                    @foreach (var provider in StatementUploadService.Providers)
+                    {
+                        <MudSelectItem T="string" Value="@provider.Id">@provider.Name</MudSelectItem>
+                    }
+                </MudSelect>
+
+                <MudFileUpload T="IBrowserFile"
+                               FilesChanged="OnFileSelected"
+                               DragAndDrop="true"
+                               Accept=".pdf,application/pdf"
+                               Hidden="true"
+                               Class="drop-zone-upload">
+                    <CustomContent Context="fileUpload">
+                        <MudPaper Class="drop-zone"
+                                  Elevation="0"
+                                  role="button"
+                                  tabindex="0"
+                                  aria-label="Choose or drop a statement"
+                                  @onclick="() => fileUpload.OpenFilePickerAsync()">
+                            <MudStack AlignItems="AlignItems.Center" Spacing="2">
+                                <MudAvatar Size="Size.Large" Class="upload-avatar">
+                                    <MudIcon Icon="@Icons.Material.Rounded.UploadFile" />
+                                </MudAvatar>
+                                <MudText Typo="Typo.h6" Class="file-name">@SelectedFileLabel</MudText>
+                                <MudText Typo="Typo.body2" Class="file-help">@SelectedProvider.Description</MudText>
+                                <MudText Typo="Typo.caption" Class="file-meta">
+                                    Drag and drop a PDF statement here, or <span class="browse-copy">click to browse</span>.
+                                </MudText>
+                            </MudStack>
+                        </MudPaper>
+                    </CustomContent>
+                </MudFileUpload>
+
+                <MudButton Variant="Variant.Filled"
+                           Color="Color.Primary"
+                           Size="Size.Large"
+                           FullWidth="true"
+                           Disabled="IsUploadDisabled"
+                           OnClick="UploadAsync">
+                    @UploadButtonText
+                </MudButton>
+
+                @if (isUploading)
+                {
+                    <MudProgressLinear Color="Color.Primary" Indeterminate="true" />
+                }
+
+                @if (!string.IsNullOrWhiteSpace(statusMessage))
+                {
+                    <MudAlert Severity="statusSeverity" Variant="Variant.Outlined" Dense="true">
+                        @statusMessage
+                    </MudAlert>
+                }
+            </MudStack>
+        </MudPaper>
+    </div>
+</section>
+
+@code {
+    private IBrowserFile? selectedFile;
+    private string selectedProviderId = "capitec";
+    private string? statusMessage;
+    private Severity statusSeverity = Severity.Info;
+    private bool isUploading;
+
+    private StatementProviderOption SelectedProvider =>
+        StatementUploadService.Providers.First(provider => provider.Id == selectedProviderId);
+
+    private string SelectedFileLabel => selectedFile?.Name ?? "Choose a statement";
+
+    private string UploadButtonText => isUploading ? "Uploading..." : "Upload document";
+
+    private bool IsUploadDisabled => isUploading || selectedFile is null;
+
+    private Task OnProviderChanged(string providerId)
+    {
+        selectedProviderId = providerId;
+        selectedFile = null;
+        statusMessage = null;
+
+        return Task.CompletedTask;
+    }
+
+    private void OnFileSelected(IBrowserFile file)
+    {
+        selectedFile = file;
+        statusSeverity = Severity.Info;
+        statusMessage = $"{selectedFile.Name} is ready to upload.";
+    }
+
+    private async Task UploadAsync()
+    {
+        if (selectedFile is null)
+        {
+            statusSeverity = Severity.Error;
+            statusMessage = "Choose a document before uploading.";
+            return;
+        }
+
+        isUploading = true;
+        statusSeverity = Severity.Info;
+        statusMessage = "Uploading statement...";
+
+        try
+        {
+            var result = await StatementUploadService.UploadAsync(SelectedProvider, selectedFile);
+
+            statusSeverity = result.Success ? Severity.Success : Severity.Error;
+            statusMessage = result.Message;
+        }
+        catch (Exception ex)
+        {
+            statusSeverity = Severity.Error;
+            statusMessage = ex.Message;
+        }
+        finally
+        {
+            isUploading = false;
+        }
+    }
+
+}

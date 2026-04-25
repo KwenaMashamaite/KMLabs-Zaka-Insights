@@ -1,0 +1,34 @@
+@page "/Error"
+@using System.Diagnostics
+
+<PageTitle>ZakaInsights | Error</PageTitle>
+
+<MudStack Spacing="3" Class="system-page">
+    <MudText Typo="Typo.overline" Class="eyebrow-chip">ZakaInsights</MudText>
+    <MudText Typo="Typo.h2" Class="system-title">Something went wrong</MudText>
+    <MudText Typo="Typo.body1" Class="system-copy">
+        The request could not be completed. Try again, or use the request ID when asking for support.
+    </MudText>
+
+    @if (ShowRequestId)
+    {
+        <MudPaper Elevation="0" Class="request-id">
+            <MudText Typo="Typo.caption">Request ID</MudText>
+            <MudText Typo="Typo.body2">@RequestId</MudText>
+        </MudPaper>
+    }
+</MudStack>
+
+@code {
+    [CascadingParameter]
+    private HttpContext? HttpContext { get; set; }
+
+    private string? RequestId { get; set; }
+
+    private bool ShowRequestId => !string.IsNullOrEmpty(RequestId);
+
+    protected override void OnInitialized()
+    {
+        RequestId = Activity.Current?.Id ?? HttpContext?.TraceIdentifier;
+    }
+}

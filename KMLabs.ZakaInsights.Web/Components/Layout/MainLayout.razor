@@ -1,0 +1,61 @@
+@inherits LayoutComponentBase
+
+<MudThemeProvider Theme="theme" />
+<MudPopoverProvider />
+<MudDialogProvider />
+<MudSnackbarProvider />
+
+<main class="app-stage">
+    <MudPaper Class="app-window" Elevation="0">
+        <header class="window-header">
+            <a class="brand-lockup" href="/">
+                <span class="brand-symbol" aria-hidden="true">
+                    <svg viewBox="0 0 48 48" role="img">
+                        <path class="logo-frame" d="M9 8h30v32H9z" />
+                        <path class="logo-z" d="M17 16h15L17 32h16" />
+                        <path class="logo-line" d="M16 35l7-7 5 4 7-10" />
+                    </svg>
+                </span>
+                <span>ZakaInsights</span>
+            </a>
+
+            <nav class="top-tabs" aria-label="Primary">
+                <MudNavLink Href="/" Match="NavLinkMatch.All">Home</MudNavLink>
+                <MudNavLink Href="/chat" Match="NavLinkMatch.All">Chat</MudNavLink>
+                <MudNavLink Href="/insights" Match="NavLinkMatch.All">Insights</MudNavLink>
+                <MudNavLink Href="/uploads" Match="NavLinkMatch.Prefix">Uploads</MudNavLink>
+            </nav>
+        </header>
+
+        <section class="window-content">
+            @Body
+        </section>
+    </MudPaper>
+</main>
+
+<div id="blazor-error-ui" data-nosnippet>
+    An unhandled error has occurred.
+    <a href="." class="reload">Reload</a>
+    <span class="dismiss">x</span>
+</div>
+
+@code {
+    private readonly MudTheme theme = new()
+    {
+        PaletteLight = new PaletteLight
+        {
+            Primary = "#050505",
+            PrimaryDarken = "#000000",
+            PrimaryLighten = "#2a2a2a",
+            Secondary = "#050505",
+            Background = "#ffffff",
+            Surface = "#ffffff",
+            TextPrimary = "#050505",
+            TextSecondary = "#505050"
+        },
+        LayoutProperties = new LayoutProperties
+        {
+            DefaultBorderRadius = "8px"
+        }
+    };
+}
