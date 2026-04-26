@@ -9,6 +9,9 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace KMLabs.ZakaInsights.Api.Controllers
 {
+    /// <summary>
+    /// Handles account access, profile details, and session actions.
+    /// </summary>
     [ApiController]
     [Route("api/auth")]
     [AuthExceptionFilter]
@@ -16,11 +19,21 @@ namespace KMLabs.ZakaInsights.Api.Controllers
     {
         private readonly IAuthService _authService;
 
+        /// <summary>
+        /// Creates a new authentication controller.
+        /// </summary>
+        /// <param name="authService">The service that manages account access.</param>
         public AuthController(IAuthService authService)
         {
             _authService = authService;
         }
 
+        /// <summary>
+        /// Creates an account and sends an email verification code.
+        /// </summary>
+        /// <param name="request">The account details to register.</param>
+        /// <param name="ct">Stops the request when the client disconnects.</param>
+        /// <returns>A confirmation that the verification code was sent.</returns>
         [AllowAnonymous]
         [HttpPost("register")]
         public async Task<IActionResult> Register(RegisterRequest request, CancellationToken ct)
@@ -32,6 +45,12 @@ namespace KMLabs.ZakaInsights.Api.Controllers
             return Ok(result);
         }
 
+        /// <summary>
+        /// Verifies an email address with the code sent during registration.
+        /// </summary>
+        /// <param name="request">The email address and verification code.</param>
+        /// <param name="ct">Stops the request when the client disconnects.</param>
+        /// <returns>An access token for the verified account.</returns>
         [AllowAnonymous]
         [HttpPost("verify-email")]
         public async Task<IActionResult> VerifyEmail(VerifyEmailRequest request, CancellationToken ct)
@@ -42,6 +61,12 @@ namespace KMLabs.ZakaInsights.Api.Controllers
             return Ok(result);
         }
 
+        /// <summary>
+        /// Signs in with an email address and password.
+        /// </summary>
+        /// <param name="request">The sign-in credentials.</param>
+        /// <param name="ct">Stops the request when the client disconnects.</param>
+        /// <returns>An access token for the signed-in account.</returns>
         [AllowAnonymous]
         [HttpPost("login")]
         public async Task<IActionResult> Login(LoginRequest request, CancellationToken ct)
@@ -52,6 +77,12 @@ namespace KMLabs.ZakaInsights.Api.Controllers
             return Ok(result);
         }
 
+        /// <summary>
+        /// Signs in or creates an account with a Google identity token.
+        /// </summary>
+        /// <param name="request">The Google identity token returned by Google sign-in.</param>
+        /// <param name="ct">Stops the request when the client disconnects.</param>
+        /// <returns>An access token for the signed-in account.</returns>
         [AllowAnonymous]
         [HttpPost("google")]
         public async Task<IActionResult> GoogleLogin(GoogleLoginRequest request, CancellationToken ct)
@@ -62,6 +93,11 @@ namespace KMLabs.ZakaInsights.Api.Controllers
             return Ok(result);
         }
 
+        /// <summary>
+        /// Gets the signed-in user's profile.
+        /// </summary>
+        /// <param name="ct">Stops the request when the client disconnects.</param>
+        /// <returns>The current profile details.</returns>
         [Authorize]
         [HttpGet("profile")]
         public async Task<IActionResult> GetProfile(CancellationToken ct)
@@ -72,6 +108,12 @@ namespace KMLabs.ZakaInsights.Api.Controllers
             return Ok(result);
         }
 
+        /// <summary>
+        /// Updates the signed-in user's profile.
+        /// </summary>
+        /// <param name="request">The profile details to save.</param>
+        /// <param name="ct">Stops the request when the client disconnects.</param>
+        /// <returns>The updated profile details.</returns>
         [Authorize]
         [HttpPut("profile")]
         public async Task<IActionResult> UpdateProfile(UpdateProfileRequest request, CancellationToken ct)
@@ -82,6 +124,11 @@ namespace KMLabs.ZakaInsights.Api.Controllers
             return Ok(result);
         }
 
+        /// <summary>
+        /// Signs out the current session.
+        /// </summary>
+        /// <param name="ct">Stops the request when the client disconnects.</param>
+        /// <returns>A confirmation that the session was ended.</returns>
         [Authorize]
         [HttpPost("logout")]
         public async Task<IActionResult> Logout(CancellationToken ct)
@@ -92,6 +139,14 @@ namespace KMLabs.ZakaInsights.Api.Controllers
             return Ok(result);
         }
 
+        /// <summary>
+        /// Permanently deletes the signed-in user's account.
+        /// </summary>
+        /// <remarks>
+        /// This removes the account and all data associated with it.
+        /// </remarks>
+        /// <param name="ct">Stops the request when the client disconnects.</param>
+        /// <returns>A confirmation that the account was deleted.</returns>
         [Authorize]
         [HttpDelete("account")]
         public async Task<IActionResult> DeleteAccount(CancellationToken ct)
