@@ -41,6 +41,21 @@ namespace KMLabs.ZakaInsights.Application.Services
         }
 
         /// <inheritdoc />
+        public async Task<IReadOnlyList<BankAccountInfo>> GetAccountsAsync(CancellationToken ct = default)
+        {
+            _logger.LogDebug("Getting Discovery Bank accounts.");
+
+            return await _db.Accounts
+                .AsNoTracking()
+                .OrderBy(account => account.AccountType)
+                .ThenBy(account => account.AccountNumber)
+                .Select(account => new BankAccountInfo(
+                    account.AccountNumber,
+                    account.AccountType.ToString()))
+                .ToListAsync(ct);
+        }
+
+        /// <inheritdoc />
         public async Task<IReadOnlyList<DiscoveryBankTransaction>> GetTransactionsAsync(
             DiscoveryBankTransactionFilter filter,
             CancellationToken ct = default)

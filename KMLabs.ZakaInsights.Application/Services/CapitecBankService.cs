@@ -39,6 +39,21 @@ namespace KMLabs.ZakaInsights.Application.Services
         }
 
         /// <inheritdoc />
+        public async Task<IReadOnlyList<BankAccountInfo>> GetAccountsAsync(CancellationToken ct = default)
+        {
+            _logger.LogDebug("Getting Capitec accounts.");
+
+            return await _db.Accounts
+                .AsNoTracking()
+                .OrderBy(account => account.AccountType.Name)
+                .ThenBy(account => account.AccountNumber)
+                .Select(account => new BankAccountInfo(
+                    account.AccountNumber,
+                    account.AccountType.Name))
+                .ToListAsync(ct);
+        }
+
+        /// <inheritdoc />
         public async Task<IReadOnlyList<CapitecBankTransaction>> GetTransactionsAsync(
             CapitecBankTransactionFilter filter,
             CancellationToken ct = default)
@@ -74,9 +89,17 @@ namespace KMLabs.ZakaInsights.Application.Services
 
             var query = BuildQuery(filter);
             query = RemoveDuplicateTransactions(query);
-            var moneyIn = await BuildMoneyInSummaryAsync(query, ct);
-            var moneyOut = await BuildMoneyOutSummaryAsync(query, ct);
-            var fees = await BuildFeesSummaryAsync(query, ct);
+            var summaryTransactions = await query
+                .Select(transaction => new CapitecSummaryTransaction(
+                    transaction.Classification.Name,
+                    transaction.MoneyIn,
+                    transaction.MoneyOut,
+                    transaction.Fee))
+                .ToListAsync(ct);
+
+            var moneyIn = BuildMoneyInSummary(summaryTransactions);
+            var moneyOut = BuildMoneyOutSummary(summaryTransactions);
+            var fees = BuildFeesSummary(summaryTransactions);
 
             var summaries = new List<TransactionSummary>();
             AddIfNotEmpty(summaries, moneyIn);
@@ -106,7 +129,12 @@ namespace KMLabs.ZakaInsights.Application.Services
             if (HasValue(filter.AccountType))
             {
                 var accountType = filter.AccountType.Trim();
-                query = query.Where(transaction => transaction.Statement.Account.AccountType.Name == accountType);
+
+                query = IsTransactionAccountFilter(accountType)
+                    ? query.Where(transaction =>
+                        EF.Functions.ILike(transaction.Statement.Account.AccountType.Name, "%main%") ||
+                        EF.Functions.ILike(transaction.Statement.Account.AccountType.Name, "%transa%"))
+                    : query.Where(transaction => transaction.Statement.Account.AccountType.Name == accountType);
             }
 
             if (HasValue(filter.AccountNumber))
@@ -230,50 +258,47 @@ namespace KMLabs.ZakaInsights.Application.Services
                 : query.OrderBy(keySelector);
         }
 
-        private static async Task<TransactionSummary> BuildMoneyInSummaryAsync(
-            IQueryable<CapitecTransactionEntity> query,
-            CancellationToken ct)
+        private static TransactionSummary BuildMoneyInSummary(
+            IReadOnlyList<CapitecSummaryTransaction> transactions)
         {
-            var items = await query
+            var items = transactions
                 .Where(transaction => transaction.MoneyIn.HasValue && transaction.MoneyIn.Value != 0m)
-                .GroupBy(transaction => transaction.Classification.Name)
+                .GroupBy(transaction => transaction.Classification)
                 .Select(group => new TransactionSummaryItem(
                     group.Key,
                     group.Sum(transaction => transaction.MoneyIn ?? 0m)))
                 .OrderByDescending(item => item.Amount)
-                .ToListAsync(ct);
+                .ToList();
 
             return new TransactionSummary("Money in", items.Sum(item => item.Amount), items);
         }
 
-        private static async Task<TransactionSummary> BuildMoneyOutSummaryAsync(
-            IQueryable<CapitecTransactionEntity> query,
-            CancellationToken ct)
+        private static TransactionSummary BuildMoneyOutSummary(
+            IReadOnlyList<CapitecSummaryTransaction> transactions)
         {
-            var items = await query
+            var items = transactions
                 .Where(transaction => transaction.MoneyOut.HasValue && transaction.MoneyOut.Value != 0m)
-                .GroupBy(transaction => transaction.Classification.Name)
+                .GroupBy(transaction => transaction.Classification)
                 .Select(group => new TransactionSummaryItem(
                     group.Key,
                     group.Sum(transaction => -(transaction.MoneyOut ?? 0m))))
                 .OrderByDescending(item => item.Amount)
-                .ToListAsync(ct);
+                .ToList();
 
             return new TransactionSummary("Money out", items.Sum(item => item.Amount), items);
         }
 
-        private static async Task<TransactionSummary> BuildFeesSummaryAsync(
-            IQueryable<CapitecTransactionEntity> query,
-            CancellationToken ct)
+        private static TransactionSummary BuildFeesSummary(
+            IReadOnlyList<CapitecSummaryTransaction> transactions)
         {
-            var items = await query
+            var items = transactions
                 .Where(transaction => transaction.Fee.HasValue && transaction.Fee.Value != 0m)
-                .GroupBy(transaction => transaction.Classification.Name)
+                .GroupBy(transaction => transaction.Classification)
                 .Select(group => new TransactionSummaryItem(
                     group.Key,
                     group.Sum(transaction => -(transaction.Fee ?? 0m))))
                 .OrderByDescending(item => item.Amount)
-                .ToListAsync(ct);
+                .ToList();
 
             return new TransactionSummary("Fees", items.Sum(item => item.Amount), items);
         }
@@ -291,9 +316,21 @@ namespace KMLabs.ZakaInsights.Application.Services
             return !string.IsNullOrWhiteSpace(value);
         }
 
+        private static bool IsTransactionAccountFilter(string value)
+        {
+            return value.Contains("transa", StringComparison.OrdinalIgnoreCase) ||
+                value.Contains("main", StringComparison.OrdinalIgnoreCase);
+        }
+
         private static DateTime AsUtcDate(DateTime value)
         {
             return DateTime.SpecifyKind(value.Date, DateTimeKind.Utc);
         }
+
+        private sealed record CapitecSummaryTransaction(
+            string Classification,
+            decimal? MoneyIn,
+            decimal? MoneyOut,
+            decimal? Fee);
     }
 }

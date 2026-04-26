@@ -16,6 +16,13 @@ namespace KMLabs.ZakaInsights.Application.Interfaces
         Task ImportStatementAsync(Stream stream, CancellationToken ct = default);
 
         /// <summary>
+        /// Gets Capitec accounts that have been imported.
+        /// </summary>
+        /// <param name="ct">A token used to cancel the request.</param>
+        /// <returns>The imported Capitec account information.</returns>
+        Task<IReadOnlyList<BankAccountInfo>> GetAccountsAsync(CancellationToken ct = default);
+
+        /// <summary>
         /// Gets imported Capitec transactions that match the supplied filter.
         /// </summary>
         /// <param name="filter">The transaction filter and sort options.</param>

@@ -16,6 +16,13 @@ namespace KMLabs.ZakaInsights.Application.Interfaces
         Task ImportStatementAsync(Stream stream, CancellationToken ct = default);
 
         /// <summary>
+        /// Gets Discovery Bank accounts that have been imported.
+        /// </summary>
+        /// <param name="ct">A token used to cancel the request.</param>
+        /// <returns>The imported Discovery Bank account information.</returns>
+        Task<IReadOnlyList<BankAccountInfo>> GetAccountsAsync(CancellationToken ct = default);
+
+        /// <summary>
         /// Gets imported Discovery Bank transactions that match the supplied filter.
         /// </summary>
         /// <param name="filter">The transaction filter and sort options.</param>

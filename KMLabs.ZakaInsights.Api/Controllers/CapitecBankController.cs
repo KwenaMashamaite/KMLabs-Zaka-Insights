@@ -48,6 +48,22 @@ namespace KMLabs.ZakaInsights.Api.Controllers
         }
 
         /// <summary>
+        /// Gets imported Capitec accounts.
+        /// </summary>
+        /// <param name="ct">A token used to cancel the request.</param>
+        /// <returns>The imported Capitec accounts.</returns>
+        [HttpGet("accounts")]
+        public async Task<IActionResult> GetAccounts(CancellationToken ct)
+        {
+            var accounts = await _capitecBankService.GetAccountsAsync(ct);
+            var result = ApiResponse<IReadOnlyList<BankAccountInfo>>.SuccessResponse(
+                "Accounts retrieved successfully.",
+                accounts);
+
+            return Ok(result);
+        }
+
+        /// <summary>
         /// Gets imported Capitec transactions.
         /// </summary>
         /// <param name="filter">The transaction filter and sort options.</param>

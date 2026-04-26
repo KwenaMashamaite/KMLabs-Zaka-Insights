@@ -2,44 +2,553 @@
 
 <PageTitle>ZakaInsights | Insights</PageTitle>
 
-<section class="reference-page">
-    <div class="reference-copy">
-        <p class="section-kicker">Insights</p>
-        <h1>Spot patterns faster.</h1>
-        <p>
-            See trends, categories, and changes in your financial behaviour once your statements are ready.
-        </p>
-    </div>
-
-    <div class="reference-visual insights-visual" aria-hidden="true">
-        <div class="insight-illustration">
-            <div class="chart-header">
-                <span>Monthly view</span>
-                <strong>Preview</strong>
-            </div>
-            <div class="bar-chart">
-                <span style="--value: 45%"></span>
-                <span style="--value: 68%"></span>
-                <span style="--value: 38%"></span>
-                <span style="--value: 82%"></span>
-                <span style="--value: 56%"></span>
-                <span style="--value: 74%"></span>
-            </div>
-            <div class="chart-line">
-                <i></i>
-                <i></i>
-                <i></i>
-            </div>
-            <div class="chart-summary">
-                <div>
-                    <span>Spending trend</span>
-                    <strong>Coming soon</strong>
-                </div>
-                <div>
-                    <span>Cashflow signal</span>
-                    <strong>Planned</strong>
-                </div>
-            </div>
+<section class="insights-page">
+    <div class="insights-header">
+        <div class="reference-copy insights-copy">
+            <p class="section-kicker">Insights</p>
         </div>
     </div>
+
+    @if (isLoading)
+    {
+        <section class="insights-loading">
+            <MudProgressCircular Color="Color.Primary" Indeterminate="true" />
+            <MudText Typo="Typo.body2">Loading insights...</MudText>
+        </section>
+    }
+    else if (!string.IsNullOrWhiteSpace(errorMessage))
+    {
+        <MudAlert Severity="Severity.Error" Variant="Variant.Outlined">@errorMessage</MudAlert>
+    }
+    else
+    {
+        @if (!accountOptions.Any())
+        {
+            <MudAlert Severity="Severity.Info" Variant="Variant.Outlined">
+                Import a statement to see account insights here.
+            </MudAlert>
+        }
+
+        <section class="insights-workspace-grid">
+            <div class="insights-mode-bar">
+                <div class="insight-mode-picker">
+                    <MudSelect T="InsightMode"
+                               Label="Insights view"
+                               Variant="Variant.Outlined"
+                               Margin="Margin.Dense"
+                               Dense="true"
+                               Value="insightMode"
+                               ValueChanged="OnInsightModeChanged"
+                               AnchorOrigin="Origin.BottomLeft"
+                               TransformOrigin="Origin.TopLeft"
+                               RelativeWidth="DropdownWidth.Relative"
+                               ToStringFunc="FormatInsightMode">
+                        <MudSelectItem T="InsightMode" Value="@InsightMode.BuiltIn">
+                            <span class="mode-option">
+                                Built-in view
+                                <MudTooltip Text="Calculated from imported transactions and filters.">
+                                    <MudIcon Icon="@Icons.Material.Rounded.Info" Size="Size.Small" />
+                                </MudTooltip>
+                            </span>
+                        </MudSelectItem>
+                        <MudSelectItem T="InsightMode" Value="@InsightMode.Agent">
+                            <span class="mode-option">
+                                Agent insights
+                                <MudTooltip Text="Generated dynamically by an AI agent when available.">
+                                    <MudIcon Icon="@Icons.Material.Rounded.Info" Size="Size.Small" />
+                                </MudTooltip>
+                            </span>
+                        </MudSelectItem>
+                    </MudSelect>
+                </div>
+            </div>
+
+            <MudPaper Class="insight-panel insights-workspace-panel" Elevation="0">
+                <div class="panel-heading transactions-heading">
+                    <div>
+                        <h2>@ActiveViewTitle</h2>
+                    </div>
+                    <div class="insights-actions">
+                        @if (insightMode == InsightMode.BuiltIn)
+                        {
+                                <MudButtonGroup Color="Color.Primary" Variant="Variant.Outlined" Size="Size.Medium">
+                                    <MudButton Class="@GetViewButtonClass(InsightView.Overview)" OnClick="() => SetActiveView(InsightView.Overview)">Overview</MudButton>
+                                    <MudButton Class="@GetViewButtonClass(InsightView.Transactions)" OnClick="() => SetActiveView(InsightView.Transactions)">Transactions</MudButton>
+                                    <MudButton Class="@GetViewButtonClass(InsightView.PieChart)" OnClick="() => SetActiveView(InsightView.PieChart)">Pie chart</MudButton>
+                                </MudButtonGroup>
+                        }
+                        @if (insightMode == InsightMode.BuiltIn)
+                        {
+                            <MudButton Variant="Variant.Outlined"
+                                       Color="Color.Primary"
+                                       Size="Size.Medium"
+                                       StartIcon="@Icons.Material.Rounded.Sort"
+                                       OnClick="ToggleSort">
+                                @SortButtonText
+                            </MudButton>
+                            <MudButton Variant="Variant.Outlined"
+                                       Color="Color.Primary"
+                                       Size="Size.Medium"
+                                       StartIcon="@Icons.Material.Rounded.Tune"
+                                       OnClick="ToggleFilters">
+                                @FilterButtonText
+                            </MudButton>
+                        }
+                    </div>
+                </div>
+
+                @if (sortExpanded && insightMode == InsightMode.BuiltIn)
+                {
+                    <div class="insights-sort-panel">
+                        <MudSelect T="string"
+                                   Label="Sort by"
+                                   Variant="Variant.Outlined"
+                                   Margin="Margin.Dense"
+                                   Dense="true"
+                                   Value="sortBy"
+                                   ValueChanged="OnSortByChanged">
+                            @foreach (var option in SortOptions)
+                            {
+                                <MudSelectItem T="string" Value="@option.Value">@option.Label</MudSelectItem>
+                            }
+                        </MudSelect>
+                        <MudSelect T="TransactionSortDirection"
+                                   Label="Direction"
+                                   Variant="Variant.Outlined"
+                                   Margin="Margin.Dense"
+                                   Dense="true"
+                                   Value="sortDirection"
+                                   ValueChanged="OnSortDirectionChanged">
+                            <MudSelectItem T="TransactionSortDirection" Value="@TransactionSortDirection.Ascending">Ascending</MudSelectItem>
+                            <MudSelectItem T="TransactionSortDirection" Value="@TransactionSortDirection.Descending">Descending</MudSelectItem>
+                        </MudSelect>
+                    </div>
+                }
+
+                @if (filtersExpanded && insightMode == InsightMode.BuiltIn)
+                {
+                    <div class="insights-filter-panel inline-filters">
+                        <MudStack Spacing="2">
+                            <div class="filter-grid">
+                                <MudSelect T="InsightProvider"
+                                           Label="Bank"
+                                           Variant="Variant.Outlined"
+                                           Margin="Margin.Dense"
+                                           Value="selectedProvider"
+                                           ValueChanged="OnProviderChanged"
+                                           AnchorOrigin="Origin.BottomLeft"
+                                           TransformOrigin="Origin.TopLeft"
+                                           RelativeWidth="DropdownWidth.Relative"
+                                           PopoverClass="upload-provider-popover"
+                                           ListClass="upload-provider-list">
+                                    <MudSelectItem T="InsightProvider" Value="@InsightProvider.Capitec">Capitec Bank</MudSelectItem>
+                                    <MudSelectItem T="InsightProvider" Value="@InsightProvider.Discovery">Discovery Bank</MudSelectItem>
+                                </MudSelect>
+
+                                <MudSelect T="string"
+                                           Label="Account"
+                                           Variant="Variant.Outlined"
+                                           Margin="Margin.Dense"
+                                           Value="accountNumber"
+                                           ValueChanged="OnAccountChanged"
+                                           Disabled="!accountOptions.Any()"
+                                           AnchorOrigin="Origin.BottomLeft"
+                                           TransformOrigin="Origin.TopLeft"
+                                           RelativeWidth="DropdownWidth.Relative"
+                                           PopoverClass="upload-provider-popover"
+                                           ListClass="upload-provider-list">
+                                    @foreach (var account in accountOptions)
+                                    {
+                                        <MudSelectItem T="string" Value="@account.AccountNumber">
+                                            @account.AccountNumber - @account.AccountType
+                                        </MudSelectItem>
+                                    }
+                                </MudSelect>
+
+                                <MudDatePicker Label="From" Variant="Variant.Outlined" Margin="Margin.Dense" Date="fromDate" DateChanged="OnFromDateChanged" />
+                                <MudDatePicker Label="To" Variant="Variant.Outlined" Margin="Margin.Dense" Date="toDate" DateChanged="OnToDateChanged" />
+                            </div>
+
+                            @if (selectedProvider == InsightProvider.Capitec)
+                            {
+                                <div class="filter-grid">
+                                    <MudSelect T="string"
+                                               Label="Classification"
+                                               Variant="Variant.Outlined"
+                                               Margin="Margin.Dense"
+                                               Value="classification"
+                                               ValueChanged="OnClassificationChanged"
+                                               AnchorOrigin="Origin.BottomLeft"
+                                               TransformOrigin="Origin.TopLeft"
+                                               RelativeWidth="DropdownWidth.Relative"
+                                               PopoverClass="upload-provider-popover"
+                                               ListClass="upload-provider-list">
+                                        <MudSelectItem T="string" Value="@string.Empty">All</MudSelectItem>
+                                        @foreach (var option in ClassificationOptions)
+                                        {
+                                            <MudSelectItem T="string" Value="@option">@option</MudSelectItem>
+                                        }
+                                    </MudSelect>
+                                    <MudTextField T="string" Label="Description" Variant="Variant.Outlined" Margin="Margin.Dense" @bind-Value="description" />
+                                    <MudNumericField T="decimal?" Label="Min money in" Variant="Variant.Outlined" Margin="Margin.Dense" Min="0" @bind-Value="minimumMoneyIn" />
+                                    <MudNumericField T="decimal?" Label="Max money in" Variant="Variant.Outlined" Margin="Margin.Dense" Min="0" @bind-Value="maximumMoneyIn" />
+                                </div>
+                                <div class="filter-grid">
+                                    <MudNumericField T="decimal?" Label="Min money out" Variant="Variant.Outlined" Margin="Margin.Dense" Min="0" @bind-Value="minimumMoneyOut" />
+                                    <MudNumericField T="decimal?" Label="Max money out" Variant="Variant.Outlined" Margin="Margin.Dense" Min="0" @bind-Value="maximumMoneyOut" />
+                                    <MudNumericField T="decimal?" Label="Min fees" Variant="Variant.Outlined" Margin="Margin.Dense" Min="0" @bind-Value="minimumFee" />
+                                    <MudNumericField T="decimal?" Label="Max fees" Variant="Variant.Outlined" Margin="Margin.Dense" Min="0" @bind-Value="maximumFee" />
+                                </div>
+                                <div class="filter-grid filter-grid-half">
+                                    <MudNumericField T="decimal?" Label="Min balance" Variant="Variant.Outlined" Margin="Margin.Dense" @bind-Value="minimumBalance" />
+                                    <MudNumericField T="decimal?" Label="Max balance" Variant="Variant.Outlined" Margin="Margin.Dense" @bind-Value="maximumBalance" />
+                                </div>
+                            }
+                            else
+                            {
+                                <div class="filter-grid">
+                                    <MudTextField T="string" Label="Transaction type" Variant="Variant.Outlined" Margin="Margin.Dense" @bind-Value="transactionType" />
+                                    <MudTextField T="string" Label="Details" Variant="Variant.Outlined" Margin="Margin.Dense" @bind-Value="details" />
+                                    <MudTextField T="string" Label="Card number" Variant="Variant.Outlined" Margin="Margin.Dense" @bind-Value="cardNumberMasked" />
+                                    <MudSelect T="bool?" Label="Flow" Variant="Variant.Outlined" Margin="Margin.Dense" @bind-Value="isCredit">
+                                        <MudSelectItem T="bool?" Value="@((bool?)null)">All</MudSelectItem>
+                                        <MudSelectItem T="bool?" Value="@((bool?)true)">Money in</MudSelectItem>
+                                        <MudSelectItem T="bool?" Value="@((bool?)false)">Money out</MudSelectItem>
+                                    </MudSelect>
+                                    <MudNumericField T="decimal?" Label="Min amount" Variant="Variant.Outlined" Margin="Margin.Dense" Min="0" @bind-Value="minimumAmount" />
+                                    <MudNumericField T="decimal?" Label="Max amount" Variant="Variant.Outlined" Margin="Margin.Dense" Min="0" @bind-Value="maximumAmount" />
+                                </div>
+                            }
+
+                            <div class="filter-actions">
+                                <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Medium" Disabled="isLoading" OnClick="LoadInsightsAsync">Apply</MudButton>
+                                <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Medium" Disabled="isLoading" OnClick="ClearFiltersAsync">Clear</MudButton>
+                            </div>
+                        </MudStack>
+                    </div>
+                }
+
+                @if (insightMode == InsightMode.Agent)
+                {
+                    <div class="agent-insights-view">
+                        <div class="agent-brief">
+                            <MudIcon Icon="@Icons.Material.Rounded.AutoAwesome" />
+                            <div>
+                                <h3>Agent insights</h3>
+                                <p>
+                                    Dynamic insight generation will appear here once the agent is connected. Tell it what to create, and it will prepare the requested view.
+                                </p>
+                            </div>
+                        </div>
+
+                        <MudTextField T="string"
+                                      Label="What should the agent generate?"
+                                      Variant="Variant.Outlined"
+                                      Lines="4"
+                                      @bind-Value="agentInstruction"
+                                      Placeholder="Example: Show unusual spend by category for the last three months." />
+
+                        <div class="agent-action-row">
+                            <MudButton Variant="Variant.Filled"
+                                       Color="Color.Primary"
+                                       StartIcon="@Icons.Material.Rounded.AutoGraph"
+                                       Disabled="true">
+                                Generate insight
+                            </MudButton>
+                            <span>Agent not connected yet.</span>
+                        </div>
+                    </div>
+                }
+                else if (activeView == InsightView.Overview)
+                {
+                    <div class="overview-grid">
+                        <div class="overview-summary-strip">
+                            @foreach (var metric in Metrics)
+                            {
+                                <div class="overview-metric">
+                                    <span>@metric.Label</span>
+                                    <strong>@metric.Value</strong>
+                                </div>
+                            }
+                        </div>
+
+                        <div class="cashflow-panel">
+                            <div class="panel-subheading">
+                                <span>@SelectedGraphTitle</span>
+                                <MudSelect T="InsightGraphType"
+                                           Label="Graph"
+                                           Variant="Variant.Outlined"
+                                           Margin="Margin.Dense"
+                                           Dense="true"
+                                           Value="selectedGraphType"
+                                           ValueChanged="OnGraphTypeChanged"
+                                           Class="graph-select">
+                                    <MudSelectItem T="InsightGraphType" Value="@InsightGraphType.Cashflow">Cashflow</MudSelectItem>
+                                    <MudSelectItem T="InsightGraphType" Value="@InsightGraphType.MoneyOutCategories">Money out categories</MudSelectItem>
+                                    <MudSelectItem T="InsightGraphType" Value="@InsightGraphType.MoneyInCategories">Money in categories</MudSelectItem>
+                                    <MudSelectItem T="InsightGraphType" Value="@InsightGraphType.FeeCategories">Fees by category</MudSelectItem>
+                                    <MudSelectItem T="InsightGraphType" Value="@InsightGraphType.NetMovement">Net movement</MudSelectItem>
+                                    @if (selectedProvider == InsightProvider.Capitec)
+                                    {
+                                        <MudSelectItem T="InsightGraphType" Value="@InsightGraphType.BalanceTrend">Balance trend</MudSelectItem>
+                                    }
+                                </MudSelect>
+                            </div>
+
+                            @if (selectedGraphType == InsightGraphType.Cashflow)
+                            {
+                                <div class="cashflow-chart-shell">
+                                    <div class="cashflow-axis" aria-hidden="true">
+                                        @foreach (var label in CashflowAxisLabels)
+                                        {
+                                            <span style="bottom: @label.Bottom">@label.Label</span>
+                                        }
+                                    </div>
+                                    <div class="cashflow-plot">
+                                        <div class="cashflow-chart">
+                                            @foreach (var point in CashflowPoints)
+                                            {
+                                                <div class="cashflow-month">
+                                                    <div class="cashflow-bars">
+                                                        <span class="cashflow-bar money-in-bar"
+                                                              title="@($"Money in {FormatCurrency(point.MoneyIn)}")"
+                                                              style="--height: @point.MoneyInHeight%"></span>
+                                                        <span class="cashflow-bar money-out-bar"
+                                                              title="@($"Money out {FormatCurrency(point.MoneyOut)}")"
+                                                              style="--height: @point.MoneyOutHeight%"></span>
+                                                    </div>
+                                                    <span>@point.Label</span>
+                                                </div>
+                                            }
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="chart-key">
+                                    <span><i class="money-in-dot"></i> Money in</span>
+                                    <span><i class="money-out-dot"></i> Money out</span>
+                                </div>
+                            }
+                            else if (IsCategoryGraph)
+                            {
+                                <div class="category-chart">
+                                    @foreach (var item in CategoryGraphItems)
+                                    {
+                                        <div class="category-chart-row" title="@($"{item.Name} {FormatCurrency(item.Amount)}")">
+                                            <span>@item.Name</span>
+                                            <div>
+                                                <i style="--width: @FormatCategoryBarWidth(item.Amount)%"></i>
+                                            </div>
+                                            <strong>@FormatCurrency(item.Amount)</strong>
+                                        </div>
+                                    }
+                                </div>
+                            }
+                            else if (selectedGraphType == InsightGraphType.NetMovement)
+                            {
+                                <div class="cashflow-chart-shell">
+                                    <div class="cashflow-axis" aria-hidden="true">
+                                        @foreach (var label in NetMovementAxisLabels)
+                                        {
+                                            <span style="bottom: @label.Bottom">@label.Label</span>
+                                        }
+                                    </div>
+                                    <div class="cashflow-plot">
+                                        <div class="net-chart">
+                                            @foreach (var point in CashflowPoints)
+                                            {
+                                                <div class="net-month">
+                                                    <span class="net-bar @(point.NetMovement < 0m ? "net-negative" : "net-positive")"
+                                                          title="@($"Net movement {FormatCurrency(point.NetMovement)}")"
+                                                          style="--height: @point.NetMovementHeight%"></span>
+                                                    <span>@point.Label</span>
+                                                </div>
+                                            }
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="chart-key">
+                                    <span><i class="money-in-dot"></i> Positive</span>
+                                    <span><i class="money-out-dot"></i> Negative</span>
+                                </div>
+                            }
+                            else
+                            {
+                                <div class="cashflow-chart-shell">
+                                    <div class="cashflow-axis" aria-hidden="true">
+                                        @foreach (var label in BalanceAxisLabels)
+                                        {
+                                            <span style="bottom: @label.Bottom">@label.Label</span>
+                                        }
+                                    </div>
+                                    <div class="cashflow-plot">
+                                        <div class="net-chart">
+                                            @foreach (var point in BalancePoints)
+                                            {
+                                                <div class="net-month">
+                                                    <span class="net-bar @(point.Balance < 0m ? "net-negative" : "net-positive")"
+                                                          title="@($"Balance {FormatCurrency(point.Balance)}")"
+                                                          style="--height: @point.Height%"></span>
+                                                    <span>@point.Label</span>
+                                                </div>
+                                            }
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="chart-key">
+                                    <span><i class="money-in-dot"></i> Positive balance</span>
+                                    <span><i class="money-out-dot"></i> Negative balance</span>
+                                </div>
+                            }
+                        </div>
+
+                        <div class="category-panel">
+                            <div class="panel-subheading">
+                                <span>Top categories</span>
+                                <strong>@SelectedSummaryName</strong>
+                            </div>
+                            <div class="summary-list compact-summary-list">
+                                @foreach (var item in TopSummaryItems.Take(6))
+                                {
+                                    <div class="summary-row">
+                                        <span>@item.Name</span>
+                                        <strong>@FormatCurrency(item.Amount)</strong>
+                                        <i style="--width: @FormatSummaryBarWidth(item.Amount)%"></i>
+                                    </div>
+                                }
+                            </div>
+                        </div>
+                    </div>
+                }
+                else if (activeView == InsightView.Transactions)
+                {
+                    <div class="transactions-table-shell">
+                        <div class="transactions-table-header">
+                            <table class="insights-native-table">
+                                <colgroup>
+                                    @TransactionColumnGroup
+                                </colgroup>
+                                <thead>
+                                    <tr>
+                                        <th>Date</th>
+                                        <th>Description</th>
+                                        <th>Category</th>
+                                        <th class="numeric-cell">In</th>
+                                        <th class="numeric-cell">Out</th>
+                                        @if (selectedProvider == InsightProvider.Capitec)
+                                        {
+                                            <th class="numeric-cell">Fees</th>
+                                            <th class="numeric-cell">Balance</th>
+                                        }
+                                    </tr>
+                                </thead>
+                            </table>
+                        </div>
+
+                        <div class="transactions-table-body">
+                            <table class="insights-native-table">
+                                <colgroup>
+                                    @TransactionColumnGroup
+                                </colgroup>
+                                <tbody>
+                                    @if (!transactions.Any())
+                                    {
+                                        <tr>
+                                            <td colspan="@TransactionColumnCount" class="table-empty-cell">No transactions match the current filters.</td>
+                                        </tr>
+                                    }
+                                    else
+                                    {
+                                        @foreach (var transaction in transactions)
+                                        {
+                                            <tr>
+                                                <td>@transaction.Date.ToString("dd MMM yyyy")</td>
+                                                <td>@transaction.Description</td>
+                                                <td>@transaction.Category</td>
+                                                <td class="numeric-cell">@FormatOptionalCurrency(transaction.MoneyIn)</td>
+                                                <td class="numeric-cell">@FormatOptionalCurrency(transaction.MoneyOut)</td>
+                                                @if (selectedProvider == InsightProvider.Capitec)
+                                                {
+                                                    <td class="numeric-cell">@FormatOptionalCurrency(transaction.Fee)</td>
+                                                    <td class="numeric-cell">@FormatOptionalCurrency(transaction.Balance)</td>
+                                                }
+                                            </tr>
+                                        }
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+
+                        <div class="transactions-table-footer">
+                            <table class="insights-native-table">
+                                <colgroup>
+                                    @TransactionColumnGroup
+                                </colgroup>
+                                <tfoot>
+                                    <tr>
+                                        <td colspan="3"><strong>Totals</strong></td>
+                                        <td class="numeric-cell"><strong>@FormatCurrency(TransactionMoneyInTotal)</strong></td>
+                                        <td class="numeric-cell"><strong>@FormatCurrency(TransactionMoneyOutTotal)</strong></td>
+                                        @if (selectedProvider == InsightProvider.Capitec)
+                                        {
+                                            <td class="numeric-cell"><strong>@FormatCurrency(TransactionFeeTotal)</strong></td>
+                                            <td class="numeric-cell"><strong>-</strong></td>
+                                        }
+                                    </tr>
+                                </tfoot>
+                            </table>
+                        </div>
+                    </div>
+                }
+                else
+                {
+                    <div class="pie-chart-view">
+                        <div class="panel-subheading">
+                            <span>Pie chart</span>
+                            <MudSelect T="string"
+                                       Label="Summary"
+                                       Variant="Variant.Outlined"
+                                       Margin="Margin.Dense"
+                                       Dense="true"
+                                       @bind-Value="selectedSummaryName"
+                                       Class="summary-select">
+                                @foreach (var summary in summaries)
+                                {
+                                    <MudSelectItem T="string" Value="@summary.Name">@summary.Name</MudSelectItem>
+                                }
+                            </MudSelect>
+                        </div>
+
+                        @if (SelectedSummary is null)
+                        {
+                            <div class="empty-state">
+                                <MudIcon Icon="@Icons.Material.Rounded.QueryStats" />
+                                <strong>No summary yet</strong>
+                                <span>Import statements or adjust your filters to see a chart.</span>
+                            </div>
+                        }
+                        else
+                        {
+                            <div class="pie-chart-grid">
+                                <div class="pie-chart" style="--pie: @PieChartGradient">
+                                    <span>@SelectedSummary.Name</span>
+                                    <strong>@FormatCurrency(SelectedSummary.Total)</strong>
+                                </div>
+                                <div class="pie-legend">
+                                    @foreach (var item in PieChartItems)
+                                    {
+                                        <div class="pie-legend-row">
+                                            <i style="--color: @item.Color"></i>
+                                            <span>@item.Name</span>
+                                            <strong>@FormatCurrency(item.Amount)</strong>
+                                            <em>@item.PercentageText</em>
+                                        </div>
+                                    }
+                                </div>
+                            </div>
+                        }
+                    </div>
+                }
+            </MudPaper>
+        </section>
+    }
 </section>

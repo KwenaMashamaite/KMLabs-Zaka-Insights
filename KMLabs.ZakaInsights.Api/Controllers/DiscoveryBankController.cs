@@ -48,6 +48,22 @@ namespace KMLabs.ZakaInsights.Api.Controllers
         }
 
         /// <summary>
+        /// Gets imported Discovery Bank accounts.
+        /// </summary>
+        /// <param name="ct">A token used to cancel the request.</param>
+        /// <returns>The imported Discovery Bank accounts.</returns>
+        [HttpGet("accounts")]
+        public async Task<IActionResult> GetAccounts(CancellationToken ct)
+        {
+            var accounts = await _discoveryBankService.GetAccountsAsync(ct);
+            var result = ApiResponse<IReadOnlyList<BankAccountInfo>>.SuccessResponse(
+                "Accounts retrieved successfully.",
+                accounts);
+
+            return Ok(result);
+        }
+
+        /// <summary>
         /// Gets imported Discovery Bank transactions.
         /// </summary>
         /// <param name="filter">The transaction filter and sort options.</param>

@@ -11,11 +11,15 @@ namespace KMLabs.ZakaInsights.Web.Features.Documents.Pages
         [Inject]
         private IStatementUploadService StatementUploadService { get; set; } = default!;
 
+        [Inject]
+        private ISnackbar Snackbar { get; set; } = default!;
+
         private IBrowserFile? selectedFile;
         private string selectedProviderId = "capitec";
         private string? statusMessage;
         private Severity statusSeverity = Severity.Info;
         private bool isUploading;
+        private bool isClearingPicker;
         private MudFileUpload<IBrowserFile>? uploadControl;
 
         private StatementProviderOption SelectedProvider =>
@@ -37,10 +41,20 @@ namespace KMLabs.ZakaInsights.Web.Features.Documents.Pages
             await ClearSelectedFileAsync();
         }
 
-        private void OnFileSelected(IBrowserFile file)
+        private void OnFileSelected(IBrowserFile? file)
         {
+            if (file is null)
+            {
+                selectedFile = null;
+                return;
+            }
+
             selectedFile = file;
-            statusMessage = null;
+
+            if (!isClearingPicker)
+            {
+                statusMessage = null;
+            }
         }
 
         private Task ClearSelectedFileAsync()
@@ -59,16 +73,29 @@ namespace KMLabs.ZakaInsights.Web.Features.Documents.Pages
 
             if (uploadControl is not null)
             {
-                await uploadControl.ClearAsync();
+                isClearingPicker = true;
+
+                try
+                {
+                    await uploadControl.ClearAsync();
+                }
+                finally
+                {
+                    isClearingPicker = false;
+                }
             }
+        }
+
+        private void DismissStatusMessage()
+        {
+            statusMessage = null;
         }
 
         private async Task UploadAsync()
         {
             if (selectedFile is null)
             {
-                statusSeverity = Severity.Error;
-                statusMessage = "Choose a document before uploading.";
+                ShowStatus("Choose a document before uploading.", Severity.Error);
                 return;
             }
 
@@ -80,23 +107,36 @@ namespace KMLabs.ZakaInsights.Web.Features.Documents.Pages
             {
                 var result = await StatementUploadService.UploadAsync(SelectedProvider, selectedFile);
 
-                statusSeverity = result.Success ? Severity.Success : Severity.Error;
-                statusMessage = result.Message;
-
                 if (result.Success)
                 {
                     await ClearSelectedFileAsync(clearStatus: false);
                 }
+
+                ShowStatus(result.Message, result.Success ? Severity.Success : Severity.Error);
             }
             catch (Exception ex)
             {
-                statusSeverity = Severity.Error;
-                statusMessage = ex.Message;
+                ShowStatus(ex.Message, Severity.Error);
             }
             finally
             {
                 isUploading = false;
             }
+        }
+
+        private void ShowStatus(string message, Severity severity)
+        {
+            statusSeverity = severity;
+            statusMessage = message;
+
+            Snackbar.Add(
+                message,
+                severity,
+                options =>
+                {
+                    options.RequireInteraction = true;
+                    options.ShowCloseIcon = true;
+                });
         }
     }
 }

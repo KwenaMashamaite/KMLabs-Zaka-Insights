@@ -90,7 +90,14 @@
                 @if (!isUploading && !string.IsNullOrWhiteSpace(statusMessage))
                 {
                     <MudAlert Severity="statusSeverity" Variant="Variant.Outlined" Dense="true">
-                        @statusMessage
+                        <div class="upload-status">
+                            <span>@statusMessage</span>
+                            <MudIconButton Icon="@Icons.Material.Rounded.Close"
+                                           Size="Size.Small"
+                                           Color="Color.Inherit"
+                                           Edge="Edge.End"
+                                           OnClick="DismissStatusMessage" />
+                        </div>
                     </MudAlert>
                 }
             </MudStack>

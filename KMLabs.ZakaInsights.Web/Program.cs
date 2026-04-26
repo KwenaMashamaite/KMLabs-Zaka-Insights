@@ -1,3 +1,4 @@
+using KMLabs.ZakaInsights.Application.Extensions;
 using KMLabs.ZakaInsights.Web.Components;
 using KMLabs.ZakaInsights.Web.Clients;
 using KMLabs.ZakaInsights.Web.Features.Documents.Services;
@@ -10,6 +11,7 @@ builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
 
 builder.Services.AddMudServices();
+builder.Services.AddApplication(builder.Configuration);
 builder.Services.AddScoped<IStatementUploadService, StatementUploadService>();
 
 builder.Services.AddHttpClient<IZakaInsightsClient, ZakaInsightsClient>(client =>
