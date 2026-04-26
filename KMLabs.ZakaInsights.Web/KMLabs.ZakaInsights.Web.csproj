@@ -6,6 +6,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <BlazorDisableThrowNavigationException>true</BlazorDisableThrowNavigationException>
     <DockerDefaultTargetOS>Linux</DockerDefaultTargetOS>
+    <DockerfileRunArguments>--network kmlabs-network</DockerfileRunArguments>
     <UserSecretsId>48801425-57b2-4267-84ad-7c7a87f485d5</UserSecretsId>
   </PropertyGroup>
 

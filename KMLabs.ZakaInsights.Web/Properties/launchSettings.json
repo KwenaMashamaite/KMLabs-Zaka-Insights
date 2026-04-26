@@ -22,13 +22,14 @@
       "commandName": "Docker",
       "launchBrowser": true,
       "launchUrl": "{Scheme}://{ServiceHost}:{ServicePort}",
+      "httpPort": 5098,
+      "sslPort": 7237,
       "environmentVariables": {
         "ASPNETCORE_HTTPS_PORTS": "8081",
         "ASPNETCORE_HTTP_PORTS": "8080"
       },
-      "containerName": "kmlabs-zakainsights-api",
-      "dockerRunArgs": "--network kmlabs-network",
-      "publishAllPorts": true,
+      "containerName": "kmlabs-zakainsights-web",
+      "publishAllPorts": false,
       "useSSL": true
     }
   },
