@@ -1,5 +1,7 @@
 @using Microsoft.AspNetCore.Components.Forms
 @using Microsoft.AspNetCore.Components.Web
+@using Microsoft.AspNetCore.Authorization
+@using Microsoft.AspNetCore.Components.Authorization
 @using static Microsoft.AspNetCore.Components.Web.RenderMode
 @using MudBlazor
 @using KMLabs.ZakaInsights.Application.Models
@@ -7,3 +9,5 @@
 @using KMLabs.ZakaInsights.Web.Clients
 @using KMLabs.ZakaInsights.Web.Features.Documents.Models
 @using KMLabs.ZakaInsights.Web.Features.Documents.Services
+
+@attribute [Authorize]

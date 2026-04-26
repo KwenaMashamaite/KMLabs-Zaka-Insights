@@ -1,0 +1,80 @@
+@page "/register"
+@attribute [AllowAnonymous]
+
+<PageTitle>ZakaInsights | Register</PageTitle>
+
+<section class="auth-page">
+    <div class="auth-copy">
+        <p class="section-kicker">Create account</p>
+        <h1>Start your money workspace.</h1>
+        <p>Create your account so your statements and insights stay private to you.</p>
+    </div>
+
+    <MudPaper Class="auth-card" Elevation="0">
+        @if (!string.IsNullOrWhiteSpace(Error))
+        {
+            <MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Dense="true">@Error</MudAlert>
+        }
+
+        <form method="post" action="/auth/register" class="auth-form" data-loading-form data-loading-text="Creating account...">
+            <div class="auth-two-column">
+                <label class="auth-field">
+                    <span>Name</span>
+                    <input name="Name" autocomplete="given-name" required />
+                </label>
+
+                <label class="auth-field">
+                    <span>Surname</span>
+                    <input name="Surname" autocomplete="family-name" required />
+                </label>
+            </div>
+
+            <label class="auth-field">
+                <span>Email</span>
+                <input name="Email" type="email" value="@Email" autocomplete="email" required />
+            </label>
+
+            <label class="auth-field">
+                <span>Password</span>
+                <input name="Password" type="password" autocomplete="new-password" minlength="8" required />
+            </label>
+
+            <button class="auth-submit" type="submit">Create account</button>
+        </form>
+
+        @if (!string.IsNullOrWhiteSpace(GoogleClientId))
+        {
+            <div class="auth-divider"><span>Or continue with</span></div>
+            <form id="google-auth-form" method="post" action="/auth/google">
+                <input id="google-id-token" type="hidden" name="IdToken" />
+            </form>
+            <div id="g_id_onload"
+                 data-client_id="@GoogleClientId"
+                 data-callback="zakaHandleGoogleCredential">
+            </div>
+            <div class="g_id_signin"
+                 data-type="standard"
+                 data-shape="rectangular"
+                 data-theme="outline"
+                 data-text="signup_with"
+                 data-size="large"
+                 data-logo_alignment="left">
+            </div>
+            <script src="https://accounts.google.com/gsi/client" async defer></script>
+            <script>
+                window.zakaHandleGoogleCredential = function (response) {
+                    const token = document.getElementById('google-id-token');
+                    const form = document.getElementById('google-auth-form');
+                    if (token && form && response && response.credential) {
+                        token.value = response.credential;
+                        form.submit();
+                    }
+                };
+            </script>
+        }
+
+        <p class="auth-secondary">
+            Already have an account? <a href="/login">Sign in</a>.
+        </p>
+    </MudPaper>
+</section>

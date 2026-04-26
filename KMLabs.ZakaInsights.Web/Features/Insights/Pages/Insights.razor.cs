@@ -1,5 +1,5 @@
-using KMLabs.ZakaInsights.Application.Interfaces;
 using KMLabs.ZakaInsights.Application.Models;
+using KMLabs.ZakaInsights.Web.Clients;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Rendering;
 using System.Globalization;
@@ -9,10 +9,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
     public partial class Insights
     {
         [Inject]
-        private ICapitecBankService CapitecBankService { get; set; } = default!;
-
-        [Inject]
-        private IDiscoveryBankService DiscoveryBankService { get; set; } = default!;
+        private IZakaInsightsClient ZakaInsightsClient { get; set; } = default!;
 
         private InsightProvider selectedProvider = InsightProvider.Capitec;
         private string? accountNumber;
@@ -381,8 +378,14 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
                 }
             };
 
-            var transactionResults = await CapitecBankService.GetTransactionsAsync(filter);
-            var summaryResults = await CapitecBankService.GetTransactionSummariesAsync(filter);
+            var transactionResults = await ZakaInsightsClient
+                .PostAsync<CapitecBankTransactionFilter, IReadOnlyList<CapitecBankTransaction>>(
+                    "api/capitec-bank/transactions",
+                    filter);
+            var summaryResults = await ZakaInsightsClient
+                .PostAsync<CapitecBankTransactionFilter, IReadOnlyList<TransactionSummary>>(
+                    "api/capitec-bank/transactions/summaries",
+                    filter);
 
             transactions = transactionResults
                 .Select(transaction => new InsightTransactionRow(
@@ -401,8 +404,8 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
         private async Task LoadAccountsAsync()
         {
             accountOptions = selectedProvider == InsightProvider.Capitec
-                ? await CapitecBankService.GetAccountsAsync()
-                : await DiscoveryBankService.GetAccountsAsync();
+                ? await ZakaInsightsClient.GetAsync<IReadOnlyList<BankAccountInfo>>("api/capitec-bank/accounts")
+                : await ZakaInsightsClient.GetAsync<IReadOnlyList<BankAccountInfo>>("api/discovery-bank/accounts");
 
             hasLoadedAccounts = true;
 
@@ -444,8 +447,14 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
                 }
             };
 
-            var transactionResults = await DiscoveryBankService.GetTransactionsAsync(filter);
-            var summaryResults = await DiscoveryBankService.GetTransactionSummariesAsync(filter);
+            var transactionResults = await ZakaInsightsClient
+                .PostAsync<DiscoveryBankTransactionFilter, IReadOnlyList<DiscoveryBankTransaction>>(
+                    "api/discovery-bank/transactions",
+                    filter);
+            var summaryResults = await ZakaInsightsClient
+                .PostAsync<DiscoveryBankTransactionFilter, IReadOnlyList<TransactionSummary>>(
+                    "api/discovery-bank/transactions/summaries",
+                    filter);
 
             transactions = transactionResults
                 .Select(transaction => new InsightTransactionRow(
@@ -574,16 +583,28 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
 
         private IReadOnlyList<CashflowPoint> BuildCashflowPoints()
         {
-            var monthly = transactions
+            var monthlyValues = transactions
                 .GroupBy(transaction => new DateTime(transaction.Date.Year, transaction.Date.Month, 1))
-                .OrderBy(group => group.Key)
-                .Select(group => new
+                .ToDictionary(
+                    group => group.Key,
+                    group => new
+                    {
+                        MoneyIn = group.Sum(transaction => transaction.MoneyIn ?? 0m),
+                        MoneyOut = group.Sum(transaction => transaction.MoneyOut ?? 0m)
+                    });
+
+            var monthly = GetGraphMonths()
+                .Select(month =>
                 {
-                    Month = group.Key,
-                    MoneyIn = group.Sum(transaction => transaction.MoneyIn ?? 0m),
-                    MoneyOut = group.Sum(transaction => transaction.MoneyOut ?? 0m)
+                    var hasValue = monthlyValues.TryGetValue(month, out var value);
+
+                    return new
+                    {
+                        Month = month,
+                        MoneyIn = hasValue ? value!.MoneyIn : 0m,
+                        MoneyOut = hasValue ? value!.MoneyOut : 0m
+                    };
                 })
-                .TakeLast(8)
                 .ToList();
 
             if (monthly.Count == 0)
@@ -603,7 +624,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
 
             return monthly
                 .Select(point => new CashflowPoint(
-                    point.Month.ToString("MMM", CultureInfo.InvariantCulture),
+                    FormatGraphMonth(point.Month),
                     ToChartHeight(point.MoneyIn, max),
                     ToChartHeight(point.MoneyOut, max),
                     ToChartHeight(Math.Abs(point.MoneyIn - point.MoneyOut), netMax),
@@ -657,23 +678,26 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
 
         private IReadOnlyList<BalancePoint> BuildBalancePoints()
         {
-            var monthly = transactions
+            var monthlyValues = transactions
                 .Where(transaction => transaction.Balance.HasValue)
                 .GroupBy(transaction => new DateTime(transaction.Date.Year, transaction.Date.Month, 1))
-                .OrderBy(group => group.Key)
-                .Select(group => new
+                .ToDictionary(
+                    group => group.Key,
+                    group => group.OrderBy(transaction => transaction.Date).Last().Balance ?? 0m);
+
+            var monthly = GetGraphMonths()
+                .Select(month => new
                 {
-                    Month = group.Key,
-                    Balance = group.OrderBy(transaction => transaction.Date).Last().Balance ?? 0m
+                    Month = month,
+                    Balance = monthlyValues.TryGetValue(month, out var balance) ? balance : 0m
                 })
-                .TakeLast(8)
                 .ToList();
 
             var max = monthly.Select(point => Math.Abs(point.Balance)).DefaultIfEmpty(0m).Max();
 
             return monthly
                 .Select(point => new BalancePoint(
-                    point.Month.ToString("MMM", CultureInfo.InvariantCulture),
+                    FormatGraphMonth(point.Month),
                     ToChartHeight(Math.Abs(point.Balance), max),
                     point.Balance))
                 .ToList();
@@ -681,15 +705,63 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
 
         private decimal GetMonthlyCashflowMax()
         {
-            return transactions
+            var monthlyValues = transactions
                 .GroupBy(transaction => new DateTime(transaction.Date.Year, transaction.Date.Month, 1))
-                .SelectMany(group => new[]
+                .ToDictionary(
+                    group => group.Key,
+                    group => new
+                    {
+                        MoneyIn = group.Sum(transaction => transaction.MoneyIn ?? 0m),
+                        MoneyOut = group.Sum(transaction => transaction.MoneyOut ?? 0m)
+                    });
+
+            return GetGraphMonths()
+                .SelectMany(month =>
                 {
-                    group.Sum(transaction => transaction.MoneyIn ?? 0m),
-                    group.Sum(transaction => transaction.MoneyOut ?? 0m)
+                    if (!monthlyValues.TryGetValue(month, out var value))
+                    {
+                        return [0m, 0m];
+                    }
+
+                    return new[] { value.MoneyIn, value.MoneyOut };
                 })
                 .DefaultIfEmpty(0m)
                 .Max();
+        }
+
+        private IReadOnlyList<DateTime> GetGraphMonths()
+        {
+            if (transactions.Count == 0)
+            {
+                return [];
+            }
+
+            var firstTransactionMonth = transactions.Min(transaction => transaction.Date);
+            var lastTransactionMonth = transactions.Max(transaction => transaction.Date);
+            var start = new DateTime((fromDate ?? firstTransactionMonth).Year, (fromDate ?? firstTransactionMonth).Month, 1);
+            var endSource = toDate ?? lastTransactionMonth;
+            var end = new DateTime(endSource.Year, endSource.Month, 1);
+
+            if (end < start)
+            {
+                return [];
+            }
+
+            var months = new List<DateTime>();
+            for (var month = start; month <= end; month = month.AddMonths(1))
+            {
+                months.Add(month);
+            }
+
+            return months;
+        }
+
+        private string FormatGraphMonth(DateTime month)
+        {
+            var months = GetGraphMonths();
+            var includeYear = months.Count > 12 || months.Select(item => item.Year).Distinct().Count() > 1;
+
+            return month.ToString(includeYear ? "MMM yy" : "MMM", CultureInfo.InvariantCulture);
         }
 
         private static string ToChartHeight(decimal value, decimal max)
@@ -743,8 +815,8 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
 
         private static void AddColumn(RenderTreeBuilder builder, int sequence, string width)
         {
-            builder.OpenElement(sequence, "col");
-            builder.AddAttribute(sequence + 100, "style", $"width: {width};");
+            builder.OpenElement(0, "col");
+            builder.AddAttribute(1, "style", $"width: {width};");
             builder.CloseElement();
         }
 

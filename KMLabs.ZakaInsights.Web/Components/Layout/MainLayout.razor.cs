@@ -1,9 +1,12 @@
+using System.Security.Claims;
 using MudBlazor;
 
 namespace KMLabs.ZakaInsights.Web.Components.Layout
 {
     public partial class MainLayout
     {
+        private bool isProfileMenuOpen;
+
         private readonly MudTheme theme = new()
         {
             PaletteLight = new PaletteLight
@@ -22,5 +25,51 @@ namespace KMLabs.ZakaInsights.Web.Components.Layout
                 DefaultBorderRadius = "8px"
             }
         };
+
+        private void ToggleProfileMenu()
+        {
+            isProfileMenuOpen = !isProfileMenuOpen;
+        }
+
+        private void CloseProfileMenu()
+        {
+            isProfileMenuOpen = false;
+        }
+
+        private static string GetDisplayName(ClaimsPrincipal user)
+        {
+            var name = user.FindFirstValue(ClaimTypes.GivenName);
+            var surname = user.FindFirstValue(ClaimTypes.Surname);
+            var fullName = $"{name} {surname}".Trim();
+
+            if (!string.IsNullOrWhiteSpace(fullName))
+            {
+                return fullName;
+            }
+
+            return user.FindFirstValue(ClaimTypes.Email) ?? "Account";
+        }
+
+        private static string GetInitials(ClaimsPrincipal user)
+        {
+            var name = user.FindFirstValue(ClaimTypes.GivenName);
+            var surname = user.FindFirstValue(ClaimTypes.Surname);
+
+            var initials = string.Concat(
+                GetFirstCharacter(name),
+                GetFirstCharacter(surname));
+
+            if (!string.IsNullOrWhiteSpace(initials))
+            {
+                return initials.ToUpperInvariant();
+            }
+
+            return GetFirstCharacter(user.FindFirstValue(ClaimTypes.Email))?.ToUpperInvariant() ?? "A";
+        }
+
+        private static string? GetFirstCharacter(string? value)
+        {
+            return string.IsNullOrWhiteSpace(value) ? null : value.Trim()[0].ToString();
+        }
     }
 }

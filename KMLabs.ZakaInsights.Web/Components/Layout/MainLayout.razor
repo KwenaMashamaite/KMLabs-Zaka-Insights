@@ -25,6 +25,43 @@
                 <MudNavLink Href="/insights" Match="NavLinkMatch.All">Insights</MudNavLink>
                 <MudNavLink Href="/uploads" Match="NavLinkMatch.Prefix">Uploads</MudNavLink>
             </nav>
+
+            <div class="header-account">
+                <AuthorizeView>
+                    <Authorized Context="authContext">
+                        <div class="profile-menu">
+                            <button class="profile-trigger account-trigger"
+                                    type="button"
+                                    aria-label="Account menu"
+                                    aria-expanded="@isProfileMenuOpen"
+                                    @onclick="ToggleProfileMenu">
+                                <span class="profile-avatar">@GetInitials(authContext.User)</span>
+                                <span class="profile-name">@GetDisplayName(authContext.User)</span>
+                                <MudIcon Icon="@Icons.Material.Rounded.ExpandMore" Size="Size.Small" />
+                            </button>
+
+                            @if (isProfileMenuOpen)
+                            {
+                                <div class="profile-panel">
+                                    <a href="/profile" class="profile-panel-link" @onclick="CloseProfileMenu">
+                                        <MudIcon Icon="@Icons.Material.Rounded.Person" Size="Size.Small" />
+                                        Profile
+                                    </a>
+                                    <form method="post" action="/auth/logout" class="profile-menu-form">
+                                        <button type="submit" class="profile-menu-button">
+                                            <MudIcon Icon="@Icons.Material.Rounded.Logout" Size="Size.Small" />
+                                            Sign out
+                                        </button>
+                                    </form>
+                                </div>
+                            }
+                        </div>
+                    </Authorized>
+                    <NotAuthorized>
+                        <a class="sign-in-link" href="/login">Sign in</a>
+                    </NotAuthorized>
+                </AuthorizeView>
+            </div>
         </header>
 
         <section class="window-content">
