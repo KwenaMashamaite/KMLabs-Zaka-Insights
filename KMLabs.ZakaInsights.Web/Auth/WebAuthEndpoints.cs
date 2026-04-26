@@ -18,6 +18,7 @@ namespace KMLabs.ZakaInsights.Web.Auth
             endpoints.MapPost("/auth/google", GoogleLoginAsync).DisableAntiforgery();
             endpoints.MapPost("/auth/profile", UpdateProfileAsync).DisableAntiforgery().RequireAuthorization();
             endpoints.MapPost("/auth/logout", LogoutAsync).DisableAntiforgery().RequireAuthorization();
+            endpoints.MapPost("/auth/account/delete", DeleteAccountAsync).DisableAntiforgery().RequireAuthorization();
 
             return endpoints;
         }
@@ -147,6 +148,32 @@ namespace KMLabs.ZakaInsights.Web.Auth
             return Results.Redirect("/login");
         }
 
+        private static async Task<IResult> DeleteAccountAsync(
+            IHttpClientFactory httpClientFactory,
+            HttpContext httpContext,
+            CancellationToken ct)
+        {
+            var token = httpContext.User.FindFirst("access_token")?.Value;
+            if (string.IsNullOrWhiteSpace(token))
+            {
+                return Results.Redirect("/login");
+            }
+
+            var response = await DeleteAsync<object>(
+                httpClientFactory,
+                "api/auth/account",
+                token,
+                ct);
+
+            if (!response.Success)
+            {
+                return RedirectWithError("/profile", response.Message, null);
+            }
+
+            await httpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+            return Results.Redirect("/login?accountDeleted=true");
+        }
+
         private static async Task<ApiEnvelope<TResponse>> PostAsync<TRequest, TResponse>(
             IHttpClientFactory httpClientFactory,
             string endpoint,
@@ -170,6 +197,20 @@ namespace KMLabs.ZakaInsights.Web.Auth
             {
                 Content = JsonContent.Create(request)
             };
+            message.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+
+            var response = await client.SendAsync(message, ct);
+            return await ReadEnvelopeAsync<TResponse>(response, ct);
+        }
+
+        private static async Task<ApiEnvelope<TResponse>> DeleteAsync<TResponse>(
+            IHttpClientFactory httpClientFactory,
+            string endpoint,
+            string token,
+            CancellationToken ct)
+        {
+            var client = httpClientFactory.CreateClient("ZakaInsightsApi");
+            using var message = new HttpRequestMessage(HttpMethod.Delete, endpoint);
             message.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
 
             var response = await client.SendAsync(message, ct);

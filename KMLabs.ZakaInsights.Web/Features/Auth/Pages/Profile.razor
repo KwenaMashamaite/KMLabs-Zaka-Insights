@@ -44,5 +44,22 @@
         <form method="post" action="/auth/logout" class="auth-form auth-logout-form">
             <button class="auth-secondary-button" type="submit">Sign out</button>
         </form>
+
+        <div class="auth-danger-zone">
+            <div>
+                <h2>Delete account</h2>
+                <p>This permanently removes your profile, statements, transactions, and insights data.</p>
+            </div>
+            <form method="post"
+                  action="/auth/account/delete"
+                  data-loading-form
+                  data-loading-text="Deleting...">
+                <button class="auth-danger-button"
+                        type="submit"
+                        onclick="return confirm('Delete your ZakaInsights account and all imported data permanently?');">
+                    Delete account
+                </button>
+            </form>
+        </div>
     </MudPaper>
 </section>

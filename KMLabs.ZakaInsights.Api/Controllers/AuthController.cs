@@ -92,6 +92,16 @@ namespace KMLabs.ZakaInsights.Api.Controllers
             return Ok(result);
         }
 
+        [Authorize]
+        [HttpDelete("account")]
+        public async Task<IActionResult> DeleteAccount(CancellationToken ct)
+        {
+            await _authService.DeleteAccountAsync(GetCurrentUserId(), ct);
+            var result = ApiResponse<object>.SuccessResponse("Account deleted successfully.");
+
+            return Ok(result);
+        }
+
         private string GetCurrentUserId()
         {
             return User.FindFirstValue(ClaimTypes.NameIdentifier)

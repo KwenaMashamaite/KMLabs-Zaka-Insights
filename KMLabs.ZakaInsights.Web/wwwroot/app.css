@@ -675,6 +675,50 @@ a {
     margin-top: 12px;
 }
 
+.auth-danger-zone {
+    display: grid;
+    gap: 14px;
+    margin-top: 22px;
+    padding-top: 20px;
+    border-top: 1px solid #d8d8d8;
+}
+
+.auth-danger-zone h2 {
+    margin: 0 0 6px;
+    color: #050505;
+    font-size: 1rem;
+    font-weight: 950;
+}
+
+.auth-danger-zone p {
+    margin: 0;
+    color: #4c4c4c;
+    font-size: 0.9rem;
+    line-height: 1.5;
+}
+
+.auth-danger-button {
+    min-height: 48px;
+    width: 100%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: #ffffff;
+    background: #050505;
+    border: 2px solid #050505;
+    border-radius: 8px;
+    box-shadow: 5px 5px 0 rgba(5, 5, 5, 0.16);
+    cursor: pointer;
+    font: inherit;
+    font-weight: 900;
+    transition: transform 160ms ease, box-shadow 160ms ease;
+}
+
+.auth-danger-button:hover {
+    transform: translateY(-1px);
+    box-shadow: 6px 6px 0 rgba(5, 5, 5, 0.2);
+}
+
 .auth-divider {
     display: flex;
     align-items: center;

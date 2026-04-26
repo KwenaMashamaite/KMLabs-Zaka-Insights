@@ -11,6 +11,11 @@
     </div>
 
     <MudPaper Class="auth-card" Elevation="0">
+        @if (AccountDeleted)
+        {
+            <MudAlert Severity="Severity.Success" Variant="Variant.Outlined" Dense="true">Your account has been deleted.</MudAlert>
+        }
+
         @if (!string.IsNullOrWhiteSpace(Error))
         {
             <MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Dense="true">@Error</MudAlert>

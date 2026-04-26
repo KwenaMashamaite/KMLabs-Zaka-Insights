@@ -65,6 +65,14 @@ namespace KMLabs.ZakaInsights.Application.Interfaces
         Task LogoutAsync(string accessToken, CancellationToken ct = default);
 
         /// <summary>
+        /// Permanently deletes an account and all data owned by that account.
+        /// </summary>
+        /// <param name="userId">The signed-in account identifier.</param>
+        /// <param name="ct">A token used to cancel the request.</param>
+        /// <returns>A task that completes when the account has been deleted.</returns>
+        Task DeleteAccountAsync(string userId, CancellationToken ct = default);
+
+        /// <summary>
         /// Validates a bearer token and returns the associated account profile.
         /// </summary>
         /// <param name="accessToken">The bearer token to validate.</param>
