@@ -12,7 +12,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
         private IZakaInsightsClient ZakaInsightsClient { get; set; } = default!;
 
         private InsightProvider selectedProvider = InsightProvider.Capitec;
-        private string? accountNumber;
+        private HashSet<string> selectedAccountNumbers = new(StringComparer.OrdinalIgnoreCase);
         private string? accountType;
         private DateTime? fromDate;
         private DateTime? toDate;
@@ -118,6 +118,10 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
 
         private IReadOnlyList<BalancePoint> BalancePoints => BuildBalancePoints();
 
+        private IReadOnlyList<MonthlyMetricPoint> MonthlyMetricPoints => BuildMonthlyMetricPoints();
+
+        private IReadOnlyList<ChartAxisLabel> MonthlyMetricAxisLabels => BuildMonthlyMetricAxisLabels();
+
         private IReadOnlyList<TransactionSummaryItem> CategoryGraphItems =>
             selectedGraphType switch
             {
@@ -138,6 +142,8 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
             InsightGraphType.FeeCategories => "Fees by category",
             InsightGraphType.NetMovement => "Net movement over time",
             InsightGraphType.BalanceTrend => "Balance trend",
+            InsightGraphType.TransactionVolume => "Transactions per month",
+            InsightGraphType.AverageTransaction => "Average transaction value",
             _ => "Cashflow over time"
         };
 
@@ -187,7 +193,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
         private async Task OnProviderChanged(InsightProvider provider)
         {
             selectedProvider = provider;
-            accountNumber = null;
+            selectedAccountNumbers.Clear();
             accountType = null;
             hasLoadedAccounts = false;
             sortBy = provider == InsightProvider.Capitec
@@ -215,9 +221,9 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
             await LoadInsightsAsync();
         }
 
-        private async Task OnAccountChanged(string selectedAccountNumber)
+        private async Task OnAccountsChanged(IEnumerable<string> selectedAccounts)
         {
-            SetSelectedAccount(selectedAccountNumber);
+            SetSelectedAccounts(selectedAccounts);
             await LoadInsightsAsync();
         }
 
@@ -322,7 +328,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
                     await LoadAccountsAsync();
                 }
 
-                if (!accountOptions.Any() || string.IsNullOrWhiteSpace(accountNumber))
+                if (!accountOptions.Any() || selectedAccountNumbers.Count == 0)
                 {
                     summaries = Array.Empty<TransactionSummary>();
                     transactions = Array.Empty<InsightTransactionRow>();
@@ -357,7 +363,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
         {
             var filter = new CapitecBankTransactionFilter
             {
-                AccountNumber = Clean(accountNumber),
+                AccountNumbers = Clean(selectedAccountNumbers),
                 AccountType = GetCapitecAccountTypeFilter(),
                 FromDate = fromDate,
                 ToDate = toDate,
@@ -411,26 +417,31 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
 
             if (accountOptions.Count == 0)
             {
-                accountNumber = null;
+                selectedAccountNumbers.Clear();
                 accountType = null;
                 return;
             }
 
-            if (string.IsNullOrWhiteSpace(accountNumber) ||
-                accountOptions.All(account => account.AccountNumber != accountNumber))
+            var validAccountNumbers = accountOptions
+                .Select(account => account.AccountNumber)
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+            selectedAccountNumbers.RemoveWhere(accountNumber => !validAccountNumbers.Contains(accountNumber));
+
+            if (selectedAccountNumbers.Count == 0)
             {
-                SetSelectedAccount(GetDefaultAccount().AccountNumber);
+                SetSelectedAccounts(GetDefaultAccounts().Select(account => account.AccountNumber));
                 return;
             }
 
-            SetSelectedAccount(accountNumber);
+            SetSelectedAccounts(selectedAccountNumbers);
         }
 
         private async Task LoadDiscoveryInsightsAsync()
         {
             var filter = new DiscoveryBankTransactionFilter
             {
-                AccountNumber = Clean(accountNumber),
+                AccountNumbers = Clean(selectedAccountNumbers),
                 AccountType = Clean(accountType),
                 FromDate = fromDate,
                 ToDate = toDate,
@@ -472,7 +483,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
 
         private async Task ClearFiltersAsync()
         {
-            var currentAccountNumber = accountNumber;
+            var currentAccountNumbers = selectedAccountNumbers.ToList();
             fromDate = null;
             toDate = null;
             classification = null;
@@ -496,35 +507,49 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
                 ? nameof(CapitecBankTransactionSortBy.Date)
                 : nameof(DiscoveryBankTransactionSortBy.Date);
 
-            if (!string.IsNullOrWhiteSpace(currentAccountNumber))
+            if (currentAccountNumbers.Count > 0)
             {
-                SetSelectedAccount(currentAccountNumber);
+                SetSelectedAccounts(currentAccountNumbers);
             }
             else if (accountOptions.Any())
             {
-                SetSelectedAccount(GetDefaultAccount().AccountNumber);
+                SetSelectedAccounts(GetDefaultAccounts().Select(account => account.AccountNumber));
             }
 
             await LoadInsightsAsync();
         }
 
-        private void SetSelectedAccount(string? selectedAccountNumber)
+        private void SetSelectedAccounts(IEnumerable<string> selectedAccounts)
         {
-            accountNumber = selectedAccountNumber;
+            selectedAccountNumbers = selectedAccounts
+                .Select(Clean)
+                .Where(accountNumber => accountNumber != null)
+                .Select(accountNumber => accountNumber!)
+                .Where(accountNumber => accountOptions.Any(account =>
+                    string.Equals(account.AccountNumber, accountNumber, StringComparison.OrdinalIgnoreCase)))
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
-            var account = accountOptions.FirstOrDefault(item => item.AccountNumber == selectedAccountNumber);
-            accountType = account?.AccountType;
+            var selectedAccountTypes = accountOptions
+                .Where(account => selectedAccountNumbers.Contains(account.AccountNumber))
+                .Select(account => account.AccountType)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList();
+
+            accountType = selectedAccountTypes.Count == 1 ? selectedAccountTypes[0] : null;
         }
 
-        private BankAccountInfo GetDefaultAccount()
+        private IReadOnlyList<BankAccountInfo> GetDefaultAccounts()
         {
             if (selectedProvider == InsightProvider.Capitec)
             {
-                return accountOptions.FirstOrDefault(account => IsCapitecTransactionAccount(account.AccountType))
-                    ?? accountOptions[0];
+                var transactionAccounts = accountOptions
+                    .Where(account => IsCapitecTransactionAccount(account.AccountType))
+                    .ToList();
+
+                return transactionAccounts.Count > 0 ? transactionAccounts : accountOptions;
             }
 
-            return accountOptions[0];
+            return accountOptions;
         }
 
         private string? GetCapitecAccountTypeFilter()
@@ -703,6 +728,55 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
                 .ToList();
         }
 
+        private IReadOnlyList<MonthlyMetricPoint> BuildMonthlyMetricPoints()
+        {
+            var monthlyValues = transactions
+                .GroupBy(transaction => new DateTime(transaction.Date.Year, transaction.Date.Month, 1))
+                .ToDictionary(
+                    group => group.Key,
+                    group => selectedGraphType == InsightGraphType.TransactionVolume
+                        ? group.Count()
+                        : group.Select(transaction =>
+                                Math.Abs(transaction.MoneyIn ?? 0m) +
+                                Math.Abs(transaction.MoneyOut ?? 0m) +
+                                Math.Abs(transaction.Fee ?? 0m))
+                            .DefaultIfEmpty(0m)
+                            .Average());
+
+            var monthly = GetGraphMonths()
+                .Select(month => new
+                {
+                    Month = month,
+                    Value = monthlyValues.TryGetValue(month, out var value) ? value : 0m
+                })
+                .ToList();
+
+            var max = monthly.Select(point => point.Value).DefaultIfEmpty(0m).Max();
+
+            return monthly
+                .Select(point => new MonthlyMetricPoint(
+                    FormatGraphMonth(point.Month),
+                    ToChartHeight(point.Value, max),
+                    point.Value,
+                    $"{SelectedGraphTitle} {FormatGraphMetric(point.Value)}"))
+                .ToList();
+        }
+
+        private IReadOnlyList<ChartAxisLabel> BuildMonthlyMetricAxisLabels()
+        {
+            var max = MonthlyMetricPoints
+                .Select(point => point.Value)
+                .DefaultIfEmpty(0m)
+                .Max();
+
+            return
+            [
+                new ChartAxisLabel(FormatGraphMetric(max), "100%"),
+                new ChartAxisLabel(FormatGraphMetric(max / 2m), "50%"),
+                new ChartAxisLabel(selectedGraphType == InsightGraphType.TransactionVolume ? "0" : FormatCompactCurrency(0m), "0%")
+            ];
+        }
+
         private decimal GetMonthlyCashflowMax()
         {
             var monthlyValues = transactions
@@ -801,9 +875,47 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
             return value.HasValue ? FormatCurrency(value.Value) : "-";
         }
 
+        private string FormatGraphMetric(decimal value)
+        {
+            return selectedGraphType == InsightGraphType.TransactionVolume
+                ? value.ToString("N0", CultureInfo.InvariantCulture)
+                : FormatCompactCurrency(value);
+        }
+
         private static string? Clean(string? value)
         {
             return string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+        }
+
+        private static IReadOnlyList<string> Clean(IEnumerable<string> values)
+        {
+            return values
+                .Select(Clean)
+                .Where(value => value != null)
+                .Select(value => value!)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList();
+        }
+
+        private string FormatSelectedAccounts(IReadOnlyList<string> selectedAccounts)
+        {
+            if (selectedAccounts.Count == 0)
+            {
+                return "Choose accounts";
+            }
+
+            if (selectedAccounts.Count == accountOptions.Count)
+            {
+                return "All accounts";
+            }
+
+            if (selectedAccounts.Count == 1)
+            {
+                var account = accountOptions.FirstOrDefault(item => item.AccountNumber == selectedAccounts[0]);
+                return account is null ? selectedAccounts[0] : $"{account.AccountNumber} - {account.AccountType}";
+            }
+
+            return $"{selectedAccounts.Count} accounts";
         }
 
         private static bool IsCapitecTransactionAccount(string? value)
@@ -846,7 +958,9 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
             MoneyInCategories,
             FeeCategories,
             NetMovement,
-            BalanceTrend
+            BalanceTrend,
+            TransactionVolume,
+            AverageTransaction
         }
 
         private sealed record SortOption(string Value, string Label);
@@ -868,6 +982,12 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
             string Label,
             string Height,
             decimal Balance);
+
+        private sealed record MonthlyMetricPoint(
+            string Label,
+            string Height,
+            decimal Value,
+            string Title);
 
         private sealed record InsightTransactionRow(
             DateTime Date,

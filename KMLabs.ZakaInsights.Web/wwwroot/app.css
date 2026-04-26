@@ -93,14 +93,20 @@ a {
     place-items: center;
 }
 
+.home-insight-stack {
+    width: min(540px, 100%);
+    display: grid;
+    gap: 16px;
+}
+
 .expenditure-card {
     position: relative;
-    width: min(620px, 100%);
-    padding: 28px 30px 24px;
+    width: min(520px, 100%);
+    padding: 22px 24px 20px;
     background: #ffffff;
     border: 2px solid #050505;
-    border-radius: 24px;
-    box-shadow: 14px 14px 0 #050505;
+    border-radius: 18px;
+    box-shadow: 10px 10px 0 #050505;
     overflow: hidden;
 }
 
@@ -126,7 +132,7 @@ a {
 
 .chart-heading strong {
     color: #050505;
-    font-size: clamp(1.8rem, 3vw, 2.5rem);
+    font-size: clamp(1.45rem, 2.2vw, 2rem);
     font-weight: 940;
 }
 
@@ -217,6 +223,127 @@ a {
     font-weight: 900;
 }
 
+.mini-insight-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+}
+
+.mini-insight-card {
+    min-height: 154px;
+    padding: 16px;
+    background: #ffffff;
+    border: 2px solid #050505;
+    border-radius: 16px;
+    box-shadow: 8px 8px 0 #050505;
+    overflow: hidden;
+}
+
+.mini-card-heading {
+    display: flex;
+    align-items: start;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 16px;
+}
+
+.mini-card-heading span {
+    color: #5c5c5c;
+    font-size: 0.72rem;
+    font-weight: 840;
+    text-transform: uppercase;
+}
+
+.mini-card-heading strong {
+    color: #050505;
+    font-size: 0.96rem;
+    font-weight: 940;
+}
+
+.mini-bars {
+    height: 74px;
+    display: flex;
+    align-items: end;
+    justify-content: space-between;
+    gap: 10px;
+    padding-top: 8px;
+    border-bottom: 2px solid #050505;
+}
+
+.mini-bars i {
+    width: 18%;
+    height: var(--bar-height);
+    min-height: 12px;
+    background: #050505;
+    border-radius: 999px 999px 0 0;
+    animation: miniBarPulse 3.6s ease-in-out infinite;
+}
+
+.mini-bars i:nth-child(2),
+.mini-bars i:nth-child(4) {
+    background: #ffffff;
+    border: 2px solid #050505;
+}
+
+.mini-bars i:nth-child(2) {
+    animation-delay: 180ms;
+}
+
+.mini-bars i:nth-child(3) {
+    animation-delay: 360ms;
+}
+
+.mini-bars i:nth-child(4) {
+    animation-delay: 540ms;
+}
+
+.mini-bars i:nth-child(5) {
+    animation-delay: 720ms;
+}
+
+.mini-pie-wrap {
+    display: grid;
+    grid-template-columns: 82px 1fr;
+    align-items: center;
+    gap: 14px;
+}
+
+.mini-pie {
+    width: 82px;
+    aspect-ratio: 1;
+    border: 2px solid #050505;
+    border-radius: 999px;
+    background: conic-gradient(#050505 0 54%, #ffffff 54% 78%, #d9d9d9 78% 100%);
+    box-shadow: inset 0 0 0 13px #ffffff;
+    animation: miniPieShift 4.4s ease-in-out infinite;
+}
+
+.mini-pie-legend {
+    display: grid;
+    gap: 8px;
+    color: #333333;
+    font-size: 0.78rem;
+    font-weight: 820;
+}
+
+.mini-pie-legend span {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.mini-pie-legend i {
+    width: 10px;
+    height: 10px;
+    background: #050505;
+    border-radius: 999px;
+}
+
+.mini-pie-legend span:nth-child(2) i {
+    background: #ffffff;
+    border: 2px solid #050505;
+}
+
 @keyframes drawSpendLine {
     0% {
         stroke-dashoffset: 1;
@@ -250,6 +377,26 @@ a {
     34%, 78% {
         opacity: 1;
         transform: scale(1);
+    }
+}
+
+@keyframes miniBarPulse {
+    0%, 100% {
+        transform: scaleY(0.76);
+    }
+
+    45%, 70% {
+        transform: scaleY(1);
+    }
+}
+
+@keyframes miniPieShift {
+    0%, 100% {
+        background: conic-gradient(#050505 0 54%, #ffffff 54% 78%, #d9d9d9 78% 100%);
+    }
+
+    50% {
+        background: conic-gradient(#050505 0 42%, #ffffff 42% 73%, #d9d9d9 73% 100%);
     }
 }
 
@@ -737,6 +884,15 @@ a {
     background: #d8d8d8;
 }
 
+.google-auth-button {
+    display: flex;
+    justify-content: center;
+}
+
+.google-auth-button > div {
+    margin: 0 auto;
+}
+
 .auth-secondary {
     margin: 18px 0 0;
     color: #4c4c4c;
@@ -1050,6 +1206,7 @@ a {
     background: #ffffff;
     border: 1px solid #d8d8d8;
     border-radius: 12px;
+    overflow: hidden;
 }
 
 .panel-subheading {
@@ -1107,6 +1264,9 @@ a {
 
 .cashflow-plot {
     position: relative;
+    min-width: 0;
+    overflow-x: auto;
+    overflow-y: hidden;
     background-image:
         linear-gradient(to top, #e1e1e1 1px, transparent 1px);
     background-size: 100% 25%, 100% 100%;
@@ -1117,10 +1277,13 @@ a {
     height: 220px;
     display: grid;
     grid-auto-flow: column;
-    grid-auto-columns: minmax(46px, 1fr);
+    grid-auto-columns: minmax(38px, 48px);
     align-items: end;
-    gap: 14px;
-    padding: 10px 4px 0;
+    justify-content: start;
+    gap: 10px;
+    width: max-content;
+    min-width: 100%;
+    padding: 10px 8px 0;
     border-bottom: 2px solid #050505;
 }
 
@@ -1246,10 +1409,13 @@ a {
     height: 220px;
     display: grid;
     grid-auto-flow: column;
-    grid-auto-columns: minmax(46px, 1fr);
+    grid-auto-columns: minmax(38px, 48px);
     align-items: end;
-    gap: 14px;
-    padding: 10px 4px 0;
+    justify-content: start;
+    gap: 10px;
+    width: max-content;
+    min-width: 100%;
+    padding: 10px 8px 0;
     border-bottom: 2px solid #050505;
 }
 

@@ -11,9 +11,6 @@ namespace KMLabs.ZakaInsights.Web.Features.Documents.Pages
         [Inject]
         private IStatementUploadService StatementUploadService { get; set; } = default!;
 
-        [Inject]
-        private ISnackbar Snackbar { get; set; } = default!;
-
         private IBrowserFile? selectedFile;
         private string selectedProviderId = "capitec";
         private string? statusMessage;
@@ -128,15 +125,6 @@ namespace KMLabs.ZakaInsights.Web.Features.Documents.Pages
         {
             statusSeverity = severity;
             statusMessage = message;
-
-            Snackbar.Add(
-                message,
-                severity,
-                options =>
-                {
-                    options.RequireInteraction = true;
-                    options.ShowCloseIcon = true;
-                });
         }
     }
 }

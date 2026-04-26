@@ -220,7 +220,12 @@ namespace KMLabs.ZakaInsights.Application.Services
             }
 
             var accountNumber = Clean(filter.AccountNumber);
-            if (accountNumber != null)
+            var accountNumbers = Clean(filter.AccountNumbers);
+            if (accountNumbers.Count > 0)
+            {
+                query = query.Where(transaction => accountNumbers.Contains(transaction.Statement.Account.AccountNumber));
+            }
+            else if (accountNumber != null)
             {
                 query = query.Where(transaction => transaction.Statement.Account.AccountNumber == accountNumber);
             }
@@ -396,6 +401,16 @@ namespace KMLabs.ZakaInsights.Application.Services
         private static string? Clean(string? value)
         {
             return string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+        }
+
+        private static IReadOnlyList<string> Clean(IReadOnlyCollection<string>? values)
+        {
+            return values?
+                .Select(Clean)
+                .Where(value => value != null)
+                .Select(value => value!)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList() ?? [];
         }
 
         private static bool IsTransactionAccountFilter(string value)

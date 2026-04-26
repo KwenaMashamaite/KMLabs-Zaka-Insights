@@ -4,6 +4,7 @@ namespace KMLabs.ZakaInsights.Application.Models
     {
         public string? AccountType { get; init; }
         public string? AccountNumber { get; init; }
+        public IReadOnlyCollection<string>? AccountNumbers { get; init; }
         public DateTime? FromDate { get; init; }
         public DateTime? ToDate { get; init; }
         public string? Type { get; init; }
