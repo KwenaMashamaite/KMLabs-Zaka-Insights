@@ -48,6 +48,7 @@ namespace KMLabs.ZakaInsights.Application.Services
             filter ??= new CapitecBankTransactionFilter();
 
             var query = BuildQuery(filter);
+            query = RemoveDuplicateTransactions(query);
             query = ApplySort(query, filter.Sort ?? new CapitecBankTransactionSort());
 
             return await query
@@ -72,6 +73,7 @@ namespace KMLabs.ZakaInsights.Application.Services
             filter ??= new CapitecBankTransactionFilter();
 
             var query = BuildQuery(filter);
+            query = RemoveDuplicateTransactions(query);
             var moneyIn = await BuildMoneyInSummaryAsync(query, ct);
             var moneyOut = await BuildMoneyOutSummaryAsync(query, ct);
             var fees = await BuildFeesSummaryAsync(query, ct);
@@ -178,6 +180,26 @@ namespace KMLabs.ZakaInsights.Application.Services
             }
 
             return query;
+        }
+
+        private static IQueryable<CapitecTransactionEntity> RemoveDuplicateTransactions(
+            IQueryable<CapitecTransactionEntity> query)
+        {
+            var firstTransactionIds = query
+                .GroupBy(transaction => new
+                {
+                    transaction.Statement.AccountId,
+                    transaction.Date,
+                    transaction.Description,
+                    Classification = transaction.Classification.Name,
+                    transaction.MoneyIn,
+                    transaction.MoneyOut,
+                    transaction.Fee,
+                    transaction.Balance
+                })
+                .Select(group => group.Min(transaction => transaction.Id));
+
+            return query.Where(transaction => firstTransactionIds.Contains(transaction.Id));
         }
 
         private static IOrderedQueryable<CapitecTransactionEntity> ApplySort(
