@@ -38,7 +38,15 @@ namespace KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Migrations
                     b.Property<int>("AccountType")
                         .HasColumnType("integer");
 
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
                     b.HasKey("Id");
+
+                    b.HasIndex("UserId", "AccountNumber")
+                        .IsUnique();
 
                     b.ToTable("Accounts", "discovery");
                 });

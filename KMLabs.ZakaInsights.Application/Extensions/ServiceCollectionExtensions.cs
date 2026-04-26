@@ -14,6 +14,8 @@ namespace KMLabs.ZakaInsights.Application.Extensions
             services.AddStatementImporter();
 
             // Application services
+            services.AddScoped<IAuthService, AuthService>();
+            services.AddScoped<IVerificationCodeService, VerificationCodeService>();
             services.AddScoped<IDiscoveryBankService, DiscoveryBankService>();
             services.AddScoped<ICapitecBankService, CapitecBankService>();
 

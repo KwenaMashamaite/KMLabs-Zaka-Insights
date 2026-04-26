@@ -2,6 +2,7 @@ using KMLabs.ZakaInsights.Api.Filters;
 using KMLabs.ZakaInsights.Api.Models;
 using KMLabs.ZakaInsights.Application.Interfaces;
 using KMLabs.ZakaInsights.Application.Models;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace KMLabs.ZakaInsights.Api.Controllers
@@ -11,6 +12,7 @@ namespace KMLabs.ZakaInsights.Api.Controllers
     /// </summary>
     [ApiController]
     [Route("api/capitec-bank")]
+    [Authorize]
     [StatementImportExceptionFilter]
     public class CapitecBankController : ControllerBase
     {

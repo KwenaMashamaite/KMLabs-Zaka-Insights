@@ -31,7 +31,7 @@ namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Discovery.Importers
 
         public Enum ImportType => DiscoveryStatementImportType.Pdf;
 
-        public async Task ImportAsync(Stream stream, CancellationToken ct = default)
+        public async Task ImportAsync(Stream stream, string userId, CancellationToken ct = default)
         {
             EnsureDiscoveryStatement(stream);
             ResetStream(stream);
@@ -40,13 +40,14 @@ namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Discovery.Importers
             var parsed = _parser.Parse(lines);
 
             var account = await _db.Accounts
-                .FirstOrDefaultAsync(x => x.AccountNumber == parsed.AccountNumber, ct);
+                .FirstOrDefaultAsync(x => x.UserId == userId && x.AccountNumber == parsed.AccountNumber, ct);
 
             if (account == null)
             {
                 account = new DiscoveryAccount
                 {
                     AccountNumber = parsed.AccountNumber,
+                    UserId = userId,
                     AccountType = parsed.IsCredit
                         ? DiscoveryAccountType.CreditCard
                         : DiscoveryAccountType.TransactionAccount

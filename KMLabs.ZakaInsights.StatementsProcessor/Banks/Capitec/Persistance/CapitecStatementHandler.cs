@@ -15,7 +15,7 @@ namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Capitec.Persistance
             _db = db;
         }
 
-        public async Task HandleAsync(CapitecStatement data, CancellationToken ct = default)
+        public async Task HandleAsync(CapitecStatement data, string userId, CancellationToken ct = default)
         {
             var accountType = await _db.AccountTypes
                 .FirstOrDefaultAsync(x => x.Name == data.AccountType, ct);
@@ -32,13 +32,14 @@ namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Capitec.Persistance
             }
 
             var account = await _db.Accounts
-                .FirstOrDefaultAsync(x => x.AccountNumber == data.AccountNumber, ct);
+                .FirstOrDefaultAsync(x => x.UserId == userId && x.AccountNumber == data.AccountNumber, ct);
 
             if (account == null)
             {
                 account = new Account
                 {
                     AccountNumber = data.AccountNumber,
+                    UserId = userId,
                     AccountTypeId = accountType.Id
                 };
 

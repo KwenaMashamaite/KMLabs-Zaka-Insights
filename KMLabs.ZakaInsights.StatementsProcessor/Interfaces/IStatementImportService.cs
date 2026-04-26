@@ -13,11 +13,13 @@ namespace KMLabs.ZakaInsights.StatementsImporter.Interfaces
         /// <param name="provider">The statement provider to import for.</param>
         /// <param name="importType">The provider-supported statement import type.</param>
         /// <param name="stream">The statement file content.</param>
+        /// <param name="userId">The owner of the imported statement.</param>
         /// <param name="ct">A token used to cancel the import.</param>
         Task ImportAsync(
             StatementProvider provider,
             Enum importType,
             Stream stream,
+            string userId,
             CancellationToken ct = default);
     }
 }

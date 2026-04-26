@@ -4,6 +4,6 @@ namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Capitec.Persistance
 {
     public interface ICapitecStatementHandler
     {
-        Task HandleAsync(Statement statement, CancellationToken ct = default);
+        Task HandleAsync(Statement statement, string userId, CancellationToken ct = default);
     }
 }

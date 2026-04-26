@@ -1,5 +1,6 @@
 using KMLabs.ZakaInsights.Application.Interfaces;
 using KMLabs.ZakaInsights.Application.Models;
+using KMLabs.ZakaInsights.Application.Security;
 using KMLabs.ZakaInsights.StatementsImporter.Banks.Capitec.Enums;
 using KMLabs.ZakaInsights.StatementsImporter.Core.Enums;
 using KMLabs.ZakaInsights.StatementsImporter.Interfaces;
@@ -15,15 +16,18 @@ namespace KMLabs.ZakaInsights.Application.Services
         private readonly IStatementImportService _statementImportService;
         private readonly CapitecBankDbContext _db;
         private readonly ILogger<CapitecBankService> _logger;
+        private readonly ICurrentUserContext _currentUser;
 
         public CapitecBankService(
             IStatementImportService statementImportService,
             CapitecBankDbContext db,
-            ILogger<CapitecBankService> logger)
+            ILogger<CapitecBankService> logger,
+            ICurrentUserContext currentUser)
         {
             _statementImportService = statementImportService;
             _db = db;
             _logger = logger;
+            _currentUser = currentUser;
         }
 
         /// <inheritdoc />
@@ -35,6 +39,7 @@ namespace KMLabs.ZakaInsights.Application.Services
                 StatementProvider.Capitec,
                 CapitecStatementImportType.Pdf,
                 stream,
+                _currentUser.UserId,
                 ct);
         }
 
@@ -45,6 +50,7 @@ namespace KMLabs.ZakaInsights.Application.Services
 
             return await _db.Accounts
                 .AsNoTracking()
+                .Where(account => account.UserId == _currentUser.UserId)
                 .OrderBy(account => account.AccountType.Name)
                 .ThenBy(account => account.AccountNumber)
                 .Select(account => new BankAccountInfo(
@@ -124,12 +130,14 @@ namespace KMLabs.ZakaInsights.Application.Services
 
         private IQueryable<CapitecTransactionEntity> BuildQuery(CapitecBankTransactionFilter filter)
         {
-            var query = _db.Transactions.AsNoTracking();
+            var userId = _currentUser.UserId;
+            var query = _db.Transactions
+                .AsNoTracking()
+                .Where(transaction => transaction.Statement.Account.UserId == userId);
 
-            if (HasValue(filter.AccountType))
+            var accountType = Clean(filter.AccountType);
+            if (accountType != null)
             {
-                var accountType = filter.AccountType.Trim();
-
                 query = IsTransactionAccountFilter(accountType)
                     ? query.Where(transaction =>
                         EF.Functions.ILike(transaction.Statement.Account.AccountType.Name, "%main%") ||
@@ -137,9 +145,9 @@ namespace KMLabs.ZakaInsights.Application.Services
                     : query.Where(transaction => transaction.Statement.Account.AccountType.Name == accountType);
             }
 
-            if (HasValue(filter.AccountNumber))
+            var accountNumber = Clean(filter.AccountNumber);
+            if (accountNumber != null)
             {
-                var accountNumber = filter.AccountNumber.Trim();
                 query = query.Where(transaction => transaction.Statement.Account.AccountNumber == accountNumber);
             }
 
@@ -155,15 +163,15 @@ namespace KMLabs.ZakaInsights.Application.Services
                 query = query.Where(transaction => transaction.Date < toDateExclusive);
             }
 
-            if (HasValue(filter.Description))
+            var description = Clean(filter.Description);
+            if (description != null)
             {
-                var description = filter.Description.Trim();
                 query = query.Where(transaction => transaction.Description.Contains(description));
             }
 
-            if (HasValue(filter.Classification))
+            var classification = Clean(filter.Classification);
+            if (classification != null)
             {
-                var classification = filter.Classification.Trim();
                 query = query.Where(transaction => transaction.Classification.Name == classification);
             }
 
@@ -311,9 +319,9 @@ namespace KMLabs.ZakaInsights.Application.Services
             }
         }
 
-        private static bool HasValue(string? value)
+        private static string? Clean(string? value)
         {
-            return !string.IsNullOrWhiteSpace(value);
+            return string.IsNullOrWhiteSpace(value) ? null : value.Trim();
         }
 
         private static bool IsTransactionAccountFilter(string value)

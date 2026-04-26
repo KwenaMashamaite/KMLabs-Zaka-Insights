@@ -1,5 +1,6 @@
 using KMLabs.ZakaInsights.Application.Interfaces;
 using KMLabs.ZakaInsights.Application.Models;
+using KMLabs.ZakaInsights.Application.Security;
 using KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Context;
 using KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Enums;
 using KMLabs.ZakaInsights.StatementsImporter.Banks.Discovery.Enums;
@@ -17,15 +18,18 @@ namespace KMLabs.ZakaInsights.Application.Services
         private readonly IStatementImportService _statementImportService;
         private readonly DiscoveryBankDbContext _db;
         private readonly ILogger<DiscoveryBankService> _logger;
+        private readonly ICurrentUserContext _currentUser;
 
         public DiscoveryBankService(
             IStatementImportService statementImportService,
             DiscoveryBankDbContext db,
-            ILogger<DiscoveryBankService> logger)
+            ILogger<DiscoveryBankService> logger,
+            ICurrentUserContext currentUser)
         {
             _statementImportService = statementImportService;
             _db = db;
             _logger = logger;
+            _currentUser = currentUser;
         }
 
         /// <inheritdoc />
@@ -37,6 +41,7 @@ namespace KMLabs.ZakaInsights.Application.Services
                 StatementProvider.Discovery,
                 DiscoveryStatementImportType.Pdf,
                 stream,
+                _currentUser.UserId,
                 ct);
         }
 
@@ -47,6 +52,7 @@ namespace KMLabs.ZakaInsights.Application.Services
 
             return await _db.Accounts
                 .AsNoTracking()
+                .Where(account => account.UserId == _currentUser.UserId)
                 .OrderBy(account => account.AccountType)
                 .ThenBy(account => account.AccountNumber)
                 .Select(account => new BankAccountInfo(
@@ -64,8 +70,9 @@ namespace KMLabs.ZakaInsights.Application.Services
 
             filter ??= new DiscoveryBankTransactionFilter();
 
-            if (HasValue(filter.AccountType) &&
-                !TryParseAccountType(filter.AccountType, out _))
+            var accountType = Clean(filter.AccountType);
+            if (accountType != null &&
+                !TryParseAccountType(accountType, out _))
             {
                 return Array.Empty<DiscoveryBankTransaction>();
             }
@@ -93,8 +100,9 @@ namespace KMLabs.ZakaInsights.Application.Services
 
             filter ??= new DiscoveryBankTransactionFilter();
 
-            if (HasValue(filter.AccountType) &&
-                !TryParseAccountType(filter.AccountType, out _))
+            var accountType = Clean(filter.AccountType);
+            if (accountType != null &&
+                !TryParseAccountType(accountType, out _))
             {
                 return Array.Empty<TransactionSummary>();
             }
@@ -137,17 +145,21 @@ namespace KMLabs.ZakaInsights.Application.Services
 
         private IQueryable<DiscoveryTransactionEntity> BuildQuery(DiscoveryBankTransactionFilter filter)
         {
-            var query = _db.Transactions.AsNoTracking();
+            var userId = _currentUser.UserId;
+            var query = _db.Transactions
+                .AsNoTracking()
+                .Where(transaction => transaction.Statement.Account.UserId == userId);
 
-            if (HasValue(filter.AccountType) &&
-                TryParseAccountType(filter.AccountType, out var parsedAccountType))
+            var accountType = Clean(filter.AccountType);
+            if (accountType != null &&
+                TryParseAccountType(accountType, out var parsedAccountType))
             {
                 query = query.Where(transaction => transaction.Statement.Account.AccountType == parsedAccountType);
             }
 
-            if (HasValue(filter.AccountNumber))
+            var accountNumber = Clean(filter.AccountNumber);
+            if (accountNumber != null)
             {
-                var accountNumber = filter.AccountNumber.Trim();
                 query = query.Where(transaction => transaction.Statement.Account.AccountNumber == accountNumber);
             }
 
@@ -163,21 +175,21 @@ namespace KMLabs.ZakaInsights.Application.Services
                 query = query.Where(transaction => transaction.Date < toDateExclusive);
             }
 
-            if (HasValue(filter.Type))
+            var type = Clean(filter.Type);
+            if (type != null)
             {
-                var type = filter.Type.Trim();
                 query = query.Where(transaction => transaction.Type == type);
             }
 
-            if (HasValue(filter.CardNumberMasked))
+            var cardNumberMasked = Clean(filter.CardNumberMasked);
+            if (cardNumberMasked != null)
             {
-                var cardNumberMasked = filter.CardNumberMasked.Trim();
                 query = query.Where(transaction => transaction.CardNumberMasked == cardNumberMasked);
             }
 
-            if (HasValue(filter.Details))
+            var details = Clean(filter.Details);
+            if (details != null)
             {
-                var details = filter.Details.Trim();
                 query = query.Where(transaction => transaction.Details.Contains(details));
             }
 
@@ -251,9 +263,9 @@ namespace KMLabs.ZakaInsights.Application.Services
             }
         }
 
-        private static bool HasValue(string? value)
+        private static string? Clean(string? value)
         {
-            return !string.IsNullOrWhiteSpace(value);
+            return string.IsNullOrWhiteSpace(value) ? null : value.Trim();
         }
 
         private static DateTime AsUtcDate(DateTime value)

@@ -18,6 +18,13 @@ namespace KMLabs.ZakaInsights.DataAccess.Banks.Capitec.Configurations
                 .IsRequired()
                 .HasMaxLength(50);
 
+            builder.Property(x => x.UserId)
+                .IsRequired()
+                .HasMaxLength(64);
+
+            builder.HasIndex(x => new { x.UserId, x.AccountNumber })
+                .IsUnique();
+
             builder.HasOne(x => x.AccountType)
                 .WithMany(x => x.Accounts)
                 .HasForeignKey(x => x.AccountTypeId)

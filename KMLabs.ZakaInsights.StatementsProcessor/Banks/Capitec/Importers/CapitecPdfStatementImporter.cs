@@ -29,7 +29,7 @@ namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Capitec.Importers
 
         public Enum ImportType => CapitecStatementImportType.Pdf;
 
-        public async Task ImportAsync(Stream stream, CancellationToken ct = default)
+        public async Task ImportAsync(Stream stream, string userId, CancellationToken ct = default)
         {
             EnsureCapitecStatement(stream);
             ResetStream(stream);
@@ -38,7 +38,7 @@ namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Capitec.Importers
             var rows = RowBuilder.BuildRows(words);
             var statement = _parser.Parse(rows);
 
-            await _handler.HandleAsync(statement, ct);
+            await _handler.HandleAsync(statement, userId, ct);
         }
 
         private void EnsureCapitecStatement(Stream stream)

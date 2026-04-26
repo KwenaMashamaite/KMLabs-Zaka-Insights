@@ -21,7 +21,8 @@ namespace KMLabs.ZakaInsights.StatementsImporter.Interfaces
         /// Imports a statement from the supplied stream.
         /// </summary>
         /// <param name="stream">The statement file content.</param>
+        /// <param name="userId">The owner of the imported statement.</param>
         /// <param name="ct">A token used to cancel the import.</param>
-        Task ImportAsync(Stream stream, CancellationToken ct = default);
+        Task ImportAsync(Stream stream, string userId, CancellationToken ct = default);
     }
 }

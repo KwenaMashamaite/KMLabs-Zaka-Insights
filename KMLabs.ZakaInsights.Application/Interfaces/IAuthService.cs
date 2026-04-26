@@ -1,0 +1,75 @@
+using KMLabs.ZakaInsights.Application.Models;
+
+namespace KMLabs.ZakaInsights.Application.Interfaces
+{
+    /// <summary>
+    /// Provides account authentication and profile operations.
+    /// </summary>
+    public interface IAuthService
+    {
+        /// <summary>
+        /// Creates an account and sends an email verification code.
+        /// </summary>
+        /// <param name="request">The account details to register.</param>
+        /// <param name="ct">A token used to cancel the request.</param>
+        /// <returns>A task that completes when the account has been created.</returns>
+        Task RegisterAsync(RegisterRequest request, CancellationToken ct = default);
+
+        /// <summary>
+        /// Verifies an email address using a verification code.
+        /// </summary>
+        /// <param name="request">The email and verification code.</param>
+        /// <param name="ct">A token used to cancel the request.</param>
+        /// <returns>An access token for the verified account.</returns>
+        Task<AuthTokenResponse> VerifyEmailAsync(VerifyEmailRequest request, CancellationToken ct = default);
+
+        /// <summary>
+        /// Signs in using an email address and password.
+        /// </summary>
+        /// <param name="request">The sign-in credentials.</param>
+        /// <param name="ct">A token used to cancel the request.</param>
+        /// <returns>An access token for the account.</returns>
+        Task<AuthTokenResponse> LoginAsync(LoginRequest request, CancellationToken ct = default);
+
+        /// <summary>
+        /// Signs in using a Google identity token.
+        /// </summary>
+        /// <param name="request">The Google sign-in token.</param>
+        /// <param name="ct">A token used to cancel the request.</param>
+        /// <returns>An access token for the account.</returns>
+        Task<AuthTokenResponse> GoogleLoginAsync(GoogleLoginRequest request, CancellationToken ct = default);
+
+        /// <summary>
+        /// Gets the profile for a signed-in account.
+        /// </summary>
+        /// <param name="userId">The signed-in account identifier.</param>
+        /// <param name="ct">A token used to cancel the request.</param>
+        /// <returns>The account profile.</returns>
+        Task<AuthProfile> GetProfileAsync(string userId, CancellationToken ct = default);
+
+        /// <summary>
+        /// Updates profile details for a signed-in account.
+        /// </summary>
+        /// <param name="userId">The signed-in account identifier.</param>
+        /// <param name="request">The profile details to update.</param>
+        /// <param name="ct">A token used to cancel the request.</param>
+        /// <returns>The updated account profile.</returns>
+        Task<AuthProfile> UpdateProfileAsync(string userId, UpdateProfileRequest request, CancellationToken ct = default);
+
+        /// <summary>
+        /// Ends a session represented by the supplied bearer token.
+        /// </summary>
+        /// <param name="accessToken">The bearer token to revoke.</param>
+        /// <param name="ct">A token used to cancel the request.</param>
+        /// <returns>A task that completes when the session has ended.</returns>
+        Task LogoutAsync(string accessToken, CancellationToken ct = default);
+
+        /// <summary>
+        /// Validates a bearer token and returns the associated account profile.
+        /// </summary>
+        /// <param name="accessToken">The bearer token to validate.</param>
+        /// <param name="ct">A token used to cancel the request.</param>
+        /// <returns>The account profile when the token is valid; otherwise <c>null</c>.</returns>
+        Task<AuthProfile?> ValidateAccessTokenAsync(string accessToken, CancellationToken ct = default);
+    }
+}

@@ -8,6 +8,8 @@ namespace KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Entities
 
         public string AccountNumber { get; set; } = null!;
 
+        public string UserId { get; set; } = null!;
+
         public DiscoveryAccountType AccountType { get; set; }
 
         public ICollection<DiscoveryStatementBase> Statements { get; set; }

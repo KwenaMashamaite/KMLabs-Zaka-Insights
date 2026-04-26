@@ -1,0 +1,31 @@
+namespace KMLabs.ZakaInsights.DataAccess.Auth.Entities
+{
+    public class AuthUser
+    {
+        public string Id { get; set; } = Guid.NewGuid().ToString("N");
+
+        public string Name { get; set; } = string.Empty;
+
+        public string Surname { get; set; } = string.Empty;
+
+        public string Email { get; set; } = string.Empty;
+
+        public string NormalizedEmail { get; set; } = string.Empty;
+
+        public string? PasswordHash { get; set; }
+
+        public bool EmailVerified { get; set; }
+
+        public string? EmailVerificationCodeHash { get; set; }
+
+        public DateTime? EmailVerificationCodeExpiresAt { get; set; }
+
+        public string? GoogleSubject { get; set; }
+
+        public DateTime CreatedAt { get; set; }
+
+        public DateTime UpdatedAt { get; set; }
+
+        public ICollection<AuthAccessToken> AccessTokens { get; set; } = new List<AuthAccessToken>();
+    }
+}

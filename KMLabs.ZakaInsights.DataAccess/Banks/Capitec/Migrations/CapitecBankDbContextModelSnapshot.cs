@@ -38,9 +38,17 @@ namespace KMLabs.ZakaInsights.DataAccess.Banks.Capitec.Migrations
                     b.Property<int>("AccountTypeId")
                         .HasColumnType("integer");
 
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
                     b.HasKey("Id");
 
                     b.HasIndex("AccountTypeId");
+
+                    b.HasIndex("UserId", "AccountNumber")
+                        .IsUnique();
 
                     b.ToTable("Accounts", "capitec");
                 });
