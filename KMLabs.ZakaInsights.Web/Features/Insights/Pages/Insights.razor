@@ -74,7 +74,7 @@
                                 <MudButtonGroup Color="Color.Primary" Variant="Variant.Outlined" Size="Size.Medium">
                                     <MudButton Class="@GetViewButtonClass(InsightView.Overview)" OnClick="() => SetActiveView(InsightView.Overview)">Overview</MudButton>
                                     <MudButton Class="@GetViewButtonClass(InsightView.Transactions)" OnClick="() => SetActiveView(InsightView.Transactions)">Transactions</MudButton>
-                                    <MudButton Class="@GetViewButtonClass(InsightView.PieChart)" OnClick="() => SetActiveView(InsightView.PieChart)">Pie chart</MudButton>
+                                    <MudButton Class="@GetViewButtonClass(InsightView.Breakdown)" OnClick="() => SetActiveView(InsightView.Breakdown)">Breakdown</MudButton>
                                 </MudButtonGroup>
                         }
                         @if (insightMode == InsightMode.BuiltIn)
@@ -172,23 +172,22 @@
                             @if (selectedProvider == InsightProvider.Capitec)
                             {
                                 <div class="filter-grid">
-                                    <MudSelect T="string"
-                                               Label="Classification"
-                                               Variant="Variant.Outlined"
-                                               Margin="Margin.Dense"
-                                               Value="classification"
-                                               ValueChanged="OnClassificationChanged"
-                                               AnchorOrigin="Origin.BottomLeft"
-                                               TransformOrigin="Origin.TopLeft"
-                                               RelativeWidth="DropdownWidth.Relative"
-                                               PopoverClass="upload-provider-popover"
-                                               ListClass="upload-provider-list">
-                                        <MudSelectItem T="string" Value="@string.Empty">All</MudSelectItem>
-                                        @foreach (var option in ClassificationOptions)
-                                        {
-                                            <MudSelectItem T="string" Value="@option">@option</MudSelectItem>
-                                        }
-                                    </MudSelect>
+                                    <MudAutocomplete T="string"
+                                                     Label="Classification"
+                                                     Variant="Variant.Outlined"
+                                                     Margin="Margin.Dense"
+                                                     Value="classification"
+                                                     ValueChanged="OnClassificationChanged"
+                                                     SearchFunc="SearchClassificationsAsync"
+                                                     Clearable="true"
+                                                     CoerceText="false"
+                                                     ResetValueOnEmptyText="true"
+                                                     MaxItems="100"
+                                                     AnchorOrigin="Origin.BottomLeft"
+                                                     TransformOrigin="Origin.TopLeft"
+                                                     RelativeWidth="DropdownWidth.Relative"
+                                                     PopoverClass="upload-provider-popover"
+                                                     ListClass="upload-provider-list" />
                                     <MudTextField T="string" Label="Description" Variant="Variant.Outlined" Margin="Margin.Dense" @bind-Value="description" />
                                     <MudNumericField T="decimal?" Label="Min money in" Variant="Variant.Outlined" Margin="Margin.Dense" Min="0" @bind-Value="minimumMoneyIn" />
                                     <MudNumericField T="decimal?" Label="Max money in" Variant="Variant.Outlined" Margin="Margin.Dense" Min="0" @bind-Value="maximumMoneyIn" />
@@ -207,7 +206,22 @@
                             else
                             {
                                 <div class="filter-grid">
-                                    <MudTextField T="string" Label="Transaction type" Variant="Variant.Outlined" Margin="Margin.Dense" @bind-Value="transactionType" />
+                                    <MudAutocomplete T="string"
+                                                     Label="Transaction type"
+                                                     Variant="Variant.Outlined"
+                                                     Margin="Margin.Dense"
+                                                     Value="transactionType"
+                                                     ValueChanged="OnTransactionTypeChanged"
+                                                     SearchFunc="SearchTransactionTypesAsync"
+                                                     Clearable="true"
+                                                     CoerceText="false"
+                                                     ResetValueOnEmptyText="true"
+                                                     MaxItems="100"
+                                                     AnchorOrigin="Origin.BottomLeft"
+                                                     TransformOrigin="Origin.TopLeft"
+                                                     RelativeWidth="DropdownWidth.Relative"
+                                                     PopoverClass="upload-provider-popover"
+                                                     ListClass="upload-provider-list" />
                                     <MudTextField T="string" Label="Details" Variant="Variant.Outlined" Margin="Margin.Dense" @bind-Value="details" />
                                     <MudTextField T="string" Label="Card number" Variant="Variant.Outlined" Margin="Margin.Dense" @bind-Value="cardNumberMasked" />
                                     <MudSelect T="bool?" Label="Flow" Variant="Variant.Outlined" Margin="Margin.Dense" @bind-Value="isCredit">
@@ -501,49 +515,39 @@
                 }
                 else
                 {
-                    <div class="pie-chart-view">
-                        <div class="panel-subheading">
-                            <span>Pie chart</span>
-                            <MudSelect T="string"
-                                       Label="Summary"
-                                       Variant="Variant.Outlined"
-                                       Margin="Margin.Dense"
-                                       Dense="true"
-                                       @bind-Value="selectedSummaryName"
-                                       Class="summary-select">
-                                @foreach (var summary in summaries)
-                                {
-                                    <MudSelectItem T="string" Value="@summary.Name">@summary.Name</MudSelectItem>
-                                }
-                            </MudSelect>
-                        </div>
+                    <div class="breakdown-view">
+                        <MudSelect T="string"
+                                   Label="Summary"
+                                   Variant="Variant.Outlined"
+                                   Margin="Margin.Dense"
+                                   Dense="true"
+                                   @bind-Value="selectedSummaryName"
+                                   Class="summary-select">
+                            @foreach (var summary in summaries)
+                            {
+                                <MudSelectItem T="string" Value="@summary.Name">@summary.Name</MudSelectItem>
+                            }
+                        </MudSelect>
 
                         @if (SelectedSummary is null)
                         {
                             <div class="empty-state">
                                 <MudIcon Icon="@Icons.Material.Rounded.QueryStats" />
                                 <strong>No summary yet</strong>
-                                <span>Import statements or adjust your filters to see a chart.</span>
+                                <span>Import statements or adjust your filters to see a breakdown.</span>
                             </div>
                         }
                         else
                         {
-                            <div class="pie-chart-grid">
-                                <div class="pie-chart" style="--pie: @PieChartGradient">
-                                    <span>@SelectedSummary.Name</span>
-                                    <strong>@FormatCurrency(SelectedSummary.Total)</strong>
-                                </div>
-                                <div class="pie-legend">
-                                    @foreach (var item in PieChartItems)
-                                    {
-                                        <div class="pie-legend-row">
-                                            <i style="--color: @item.Color"></i>
-                                            <span>@item.Name</span>
-                                            <strong>@FormatCurrency(item.Amount)</strong>
-                                            <em>@item.PercentageText</em>
-                                        </div>
-                                    }
-                                </div>
+                            <div class="summary-list breakdown-summary-list">
+                                @foreach (var item in SelectedSummary.Items)
+                                {
+                                    <div class="summary-row">
+                                        <span>@item.Name</span>
+                                        <strong>@FormatCurrency(item.Amount)</strong>
+                                        <i style="--width: @FormatSummaryBarWidth(item.Amount)%"></i>
+                                    </div>
+                                }
                             </div>
                         }
                     </div>

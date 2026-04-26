@@ -80,7 +80,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
         {
             _ when insightMode == InsightMode.Agent => "Agent insights",
             InsightView.Transactions => $"{transactions.Count:N0} transactions",
-            InsightView.PieChart => SelectedSummaryName,
+            InsightView.Breakdown => SelectedSummaryName,
             _ => "Built-in insights"
         };
 
@@ -88,6 +88,15 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
             SelectedSummary?.Items.OrderByDescending(item => item.Amount).ToList() ?? [];
 
         private IReadOnlyList<string> ClassificationOptions =>
+            summaries
+                .SelectMany(summary => summary.Items.Select(item => item.Name))
+                .Concat(transactions.Select(transaction => transaction.Category))
+                .Where(name => !string.IsNullOrWhiteSpace(name))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .OrderBy(name => name)
+                .ToList();
+
+        private IReadOnlyList<string> TransactionTypeOptions =>
             summaries
                 .SelectMany(summary => summary.Items.Select(item => item.Name))
                 .Concat(transactions.Select(transaction => transaction.Category))
@@ -134,10 +143,6 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
             InsightGraphType.BalanceTrend => "Balance trend",
             _ => "Cashflow over time"
         };
-
-        private IReadOnlyList<PieChartItem> PieChartItems => BuildPieChartItems();
-
-        private string PieChartGradient => BuildPieChartGradient();
 
         private int TransactionColumnCount => selectedProvider == InsightProvider.Capitec ? 7 : 5;
 
@@ -231,10 +236,42 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
             return Task.CompletedTask;
         }
 
-        private Task OnClassificationChanged(string value)
+        private Task OnClassificationChanged(string? value)
         {
             classification = Clean(value);
             return Task.CompletedTask;
+        }
+
+        private Task<IEnumerable<string>> SearchClassificationsAsync(string? value, CancellationToken ct)
+        {
+            var options = ClassificationOptions.AsEnumerable();
+
+            if (!string.IsNullOrWhiteSpace(value))
+            {
+                var search = value.Trim();
+                options = options.Where(option => option.Contains(search, StringComparison.OrdinalIgnoreCase));
+            }
+
+            return Task.FromResult(options);
+        }
+
+        private Task OnTransactionTypeChanged(string? value)
+        {
+            transactionType = Clean(value);
+            return Task.CompletedTask;
+        }
+
+        private Task<IEnumerable<string>> SearchTransactionTypesAsync(string? value, CancellationToken ct)
+        {
+            var options = TransactionTypeOptions.AsEnumerable();
+
+            if (!string.IsNullOrWhiteSpace(value))
+            {
+                var search = value.Trim();
+                options = options.Where(option => option.Contains(search, StringComparison.OrdinalIgnoreCase));
+            }
+
+            return Task.FromResult(options);
         }
 
         private void ToggleFilters()
@@ -535,52 +572,6 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
             return mode == InsightMode.Agent ? "Agent insights" : "Built-in view";
         }
 
-        private IReadOnlyList<PieChartItem> BuildPieChartItems()
-        {
-            var items = TopSummaryItems
-                .Where(item => item.Amount > 0m)
-                .Take(8)
-                .ToList();
-
-            var total = items.Sum(item => item.Amount);
-            if (total <= 0m)
-            {
-                return [];
-            }
-
-            var colors = new[] { "#050505", "#3b3b3b", "#686868", "#8f8f8f", "#b5b5b5", "#d7d7d7", "#eeeeee", "#242424" };
-
-            return items
-                .Select((item, index) => new PieChartItem(
-                    item.Name,
-                    item.Amount,
-                    colors[index % colors.Length],
-                    $"{item.Amount / total:P1}"))
-                .ToList();
-        }
-
-        private string BuildPieChartGradient()
-        {
-            var items = PieChartItems;
-            if (items.Count == 0)
-            {
-                return "#f4f4f4 0deg 360deg";
-            }
-
-            var total = items.Sum(item => item.Amount);
-            var start = 0m;
-            var segments = new List<string>();
-
-            foreach (var item in items)
-            {
-                var end = start + item.Amount / total * 360m;
-                segments.Add($"{item.Color} {start.ToString("0.##", CultureInfo.InvariantCulture)}deg {end.ToString("0.##", CultureInfo.InvariantCulture)}deg");
-                start = end;
-            }
-
-            return string.Join(", ", segments);
-        }
-
         private IReadOnlyList<CashflowPoint> BuildCashflowPoints()
         {
             var monthly = transactions
@@ -767,7 +758,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
         {
             Overview,
             Transactions,
-            PieChart
+            Breakdown
         }
 
         private enum InsightMode
@@ -805,12 +796,6 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
             string Label,
             string Height,
             decimal Balance);
-
-        private sealed record PieChartItem(
-            string Name,
-            decimal Amount,
-            string Color,
-            string PercentageText);
 
         private sealed record InsightTransactionRow(
             DateTime Date,

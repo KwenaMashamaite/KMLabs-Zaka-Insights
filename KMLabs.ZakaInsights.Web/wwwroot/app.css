@@ -1021,104 +1021,9 @@ a {
     padding-right: 4px;
 }
 
-.breakdown-view,
-.pie-chart-view {
+.breakdown-view {
     display: grid;
     gap: 18px;
-}
-
-.pie-chart-grid {
-    display: grid;
-    grid-template-columns: minmax(260px, 360px) minmax(280px, 1fr);
-    gap: 28px;
-    align-items: center;
-}
-
-.pie-chart {
-    width: min(340px, 100%);
-    aspect-ratio: 1;
-    display: grid;
-    place-items: center;
-    justify-self: center;
-    padding: 44px;
-    color: #050505;
-    text-align: center;
-    background: conic-gradient(var(--pie));
-    border: 2px solid #050505;
-    border-radius: 999px;
-    box-shadow: 8px 8px 0 #050505;
-}
-
-.pie-chart::before {
-    content: "";
-    grid-area: 1 / 1;
-    width: 58%;
-    aspect-ratio: 1;
-    background: #ffffff;
-    border: 2px solid #050505;
-    border-radius: inherit;
-}
-
-.pie-chart span,
-.pie-chart strong {
-    grid-area: 1 / 1;
-    position: relative;
-    z-index: 1;
-}
-
-.pie-chart span {
-    align-self: center;
-    margin-top: -28px;
-    font-size: 0.78rem;
-    font-weight: 900;
-    text-transform: uppercase;
-}
-
-.pie-chart strong {
-    align-self: center;
-    margin-top: 30px;
-    font-size: 1.1rem;
-    font-weight: 950;
-}
-
-.pie-legend {
-    display: grid;
-    gap: 12px;
-}
-
-.pie-legend-row {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto auto;
-    align-items: center;
-    gap: 10px;
-    padding-bottom: 10px;
-    border-bottom: 1px solid #eeeeee;
-}
-
-.pie-legend-row i {
-    width: 12px;
-    height: 12px;
-    background: var(--color);
-    border: 1px solid #050505;
-    border-radius: 999px;
-}
-
-.pie-legend-row span {
-    min-width: 0;
-    color: #050505;
-    font-size: 0.88rem;
-    font-weight: 850;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-.pie-legend-row strong,
-.pie-legend-row em {
-    color: #050505;
-    font-size: 0.84rem;
-    font-style: normal;
-    font-weight: 900;
 }
 
 .breakdown-summary-list {
@@ -1445,9 +1350,6 @@ a {
         grid-template-columns: 1fr 1fr;
     }
 
-    .pie-chart-grid {
-        grid-template-columns: 1fr;
-    }
 }
 
 @media (max-width: 640px) {
@@ -1478,8 +1380,7 @@ a {
 
     .overview-grid,
     .overview-summary-strip,
-    .insights-sort-panel,
-    .pie-chart-grid {
+    .insights-sort-panel {
         grid-template-columns: 1fr;
         width: 100%;
     }

@@ -99,18 +99,22 @@ namespace KMLabs.ZakaInsights.Application.Services
                 return Array.Empty<TransactionSummary>();
             }
 
-            var query = BuildQuery(filter);
-            var moneyIn = await BuildSummaryAsync(
-                query,
-                "Money in",
-                transaction => transaction.IsCredit,
-                ct);
+            var summaryTransactions = await BuildQuery(filter)
+                .Select(transaction => new DiscoverySummaryTransaction(
+                    transaction.Type,
+                    transaction.Amount,
+                    transaction.IsCredit))
+                .ToListAsync(ct);
 
-            var moneyOut = await BuildSummaryAsync(
-                query,
+            var moneyIn = BuildSummary(
+                summaryTransactions,
+                "Money in",
+                isCredit: true);
+
+            var moneyOut = BuildSummary(
+                summaryTransactions,
                 "Money out",
-                transaction => !transaction.IsCredit,
-                ct);
+                isCredit: false);
 
             var summaries = new List<TransactionSummary>();
             AddIfNotEmpty(summaries, moneyIn);
@@ -222,20 +226,19 @@ namespace KMLabs.ZakaInsights.Application.Services
                 : query.OrderBy(keySelector);
         }
 
-        private static async Task<TransactionSummary> BuildSummaryAsync(
-            IQueryable<DiscoveryTransactionEntity> query,
+        private static TransactionSummary BuildSummary(
+            IReadOnlyList<DiscoverySummaryTransaction> transactions,
             string name,
-            System.Linq.Expressions.Expression<Func<DiscoveryTransactionEntity, bool>> predicate,
-            CancellationToken ct)
+            bool isCredit)
         {
-            var items = await query
-                .Where(predicate)
+            var items = transactions
+                .Where(transaction => transaction.IsCredit == isCredit)
                 .GroupBy(transaction => transaction.Type)
                 .Select(group => new TransactionSummaryItem(
                     group.Key,
                     group.Sum(transaction => transaction.Amount)))
                 .OrderByDescending(item => item.Amount)
-                .ToListAsync(ct);
+                .ToList();
 
             return new TransactionSummary(name, items.Sum(item => item.Amount), items);
         }
@@ -268,5 +271,10 @@ namespace KMLabs.ZakaInsights.Application.Services
 
             return Enum.TryParse(normalized, ignoreCase: true, out parsedAccountType);
         }
+
+        private sealed record DiscoverySummaryTransaction(
+            string Type,
+            decimal Amount,
+            bool IsCredit);
     }
 }
