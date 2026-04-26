@@ -5,6 +5,7 @@ using KMLabs.ZakaInsights.Application.Security;
 using KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Context;
 using KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Enums;
 using KMLabs.ZakaInsights.StatementsImporter.Banks.Discovery.Enums;
+using KMLabs.ZakaInsights.StatementsImporter.Core.Exceptions;
 using KMLabs.ZakaInsights.StatementsImporter.Core.Enums;
 using KMLabs.ZakaInsights.StatementsImporter.Interfaces;
 using Microsoft.EntityFrameworkCore;
@@ -44,6 +45,47 @@ namespace KMLabs.ZakaInsights.Application.Services
                 stream,
                 _currentUser.UserId,
                 ct);
+        }
+
+        /// <inheritdoc />
+        public async Task<StatementImportBatchResult> ImportStatementsAsync(
+            IReadOnlyCollection<StatementImportFile> files,
+            CancellationToken ct = default)
+        {
+            _logger.LogDebug("Importing {Count} Discovery Bank PDF statements.", files.Count);
+
+            var results = new List<StatementImportFileResult>();
+
+            foreach (var file in files)
+            {
+                try
+                {
+                    await using var stream = file.OpenReadStream();
+                    await ImportStatementAsync(stream, ct);
+
+                    results.Add(new StatementImportFileResult(
+                        file.FileName,
+                        true,
+                        "Statement imported successfully."));
+                }
+                catch (StatementImportValidationException ex)
+                {
+                    results.Add(new StatementImportFileResult(file.FileName, false, ex.Message));
+                }
+                catch (DuplicateStatementRangeException ex)
+                {
+                    results.Add(new StatementImportFileResult(file.FileName, false, ex.Message));
+                }
+            }
+
+            var importedCount = results.Count(result => result.Success);
+            var failedCount = results.Count - importedCount;
+
+            return new StatementImportBatchResult(
+                results.Count,
+                importedCount,
+                failedCount,
+                results);
         }
 
         /// <inheritdoc />

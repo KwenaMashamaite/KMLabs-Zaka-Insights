@@ -50,6 +50,37 @@ namespace KMLabs.ZakaInsights.Api.Controllers
         }
 
         /// <summary>
+        /// Imports official Discovery Bank PDF statements.
+        /// </summary>
+        /// <param name="files">The official Discovery Bank PDF statements to import.</param>
+        /// <param name="ct">A token used to cancel the import request.</param>
+        /// <returns>The import result for each submitted statement.</returns>
+        [HttpPost("statements/import/pdf/bulk")]
+        [Consumes("multipart/form-data")]
+        [ValidateUploadedFile(".pdf", ParameterName = "files")]
+        public async Task<IActionResult> ImportStatementPdfs([FromForm] List<IFormFile> files, CancellationToken ct)
+        {
+            _logger.LogInformation("Bulk Discovery Bank statement import requested for {Count} files.", files.Count);
+
+            var importFiles = files
+                .Select(file => new StatementImportFile(file.FileName, file.OpenReadStream))
+                .ToList();
+
+            var importResult = await _discoveryBankService.ImportStatementsAsync(importFiles, ct);
+            var message = FormatBulkImportMessage(importResult);
+            var result = importResult.ImportedCount > 0
+                ? ApiResponse<StatementImportBatchResult>.SuccessResponse(message, importResult)
+                : ApiResponse<StatementImportBatchResult>.ErrorResponse(message, importResult);
+
+            _logger.LogInformation(
+                "Bulk Discovery Bank statement import completed. Imported: {ImportedCount}. Failed: {FailedCount}.",
+                importResult.ImportedCount,
+                importResult.FailedCount);
+
+            return importResult.ImportedCount > 0 ? Ok(result) : BadRequest(result);
+        }
+
+        /// <summary>
         /// Gets imported Discovery Bank accounts.
         /// </summary>
         /// <param name="ct">A token used to cancel the request.</param>
@@ -97,6 +128,25 @@ namespace KMLabs.ZakaInsights.Api.Controllers
                 summaries);
 
             return Ok(result);
+        }
+
+        private static string FormatBulkImportMessage(StatementImportBatchResult result)
+        {
+            if (result.FailedCount == 0)
+            {
+                return result.ImportedCount == 1
+                    ? "Statement imported successfully."
+                    : $"{result.ImportedCount} statements imported successfully.";
+            }
+
+            if (result.ImportedCount == 0)
+            {
+                return result.FailedCount == 1
+                    ? "The statement could not be imported."
+                    : "No statements could be imported.";
+            }
+
+            return $"{result.ImportedCount} of {result.TotalCount} statements imported. {result.FailedCount} failed.";
         }
     }
 }

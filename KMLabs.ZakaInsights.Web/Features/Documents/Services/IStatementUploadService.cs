@@ -9,7 +9,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Documents.Services
 
         Task<StatementUploadResult> UploadAsync(
             StatementProviderOption provider,
-            IBrowserFile file,
+            IReadOnlyCollection<IBrowserFile> files,
             CancellationToken ct = default);
     }
 }

@@ -6,12 +6,12 @@ namespace KMLabs.ZakaInsights.Api.Filters
 {
     public class ValidateUploadedFileAttribute : ActionFilterAttribute
     {
-        private readonly string _parameterName;
         private readonly string[] _allowedExtensions;
+
+        public string ParameterName { get; init; } = "file";
 
         public ValidateUploadedFileAttribute(params string[] allowedExtensions)
         {
-            _parameterName = "file";
             _allowedExtensions = allowedExtensions
                 .Select(NormalizeExtension)
                 .ToArray();
@@ -19,30 +19,56 @@ namespace KMLabs.ZakaInsights.Api.Filters
 
         public override void OnActionExecuting(ActionExecutingContext context)
         {
-            if (!context.ActionArguments.TryGetValue(_parameterName, out var value) || value is not IFormFile file)
+            if (!context.ActionArguments.TryGetValue(ParameterName, out var value) || value is null)
             {
                 context.Result = new BadRequestObjectResult(ApiResponse<object>.ErrorResponse("No file uploaded."));
                 return;
             }
 
-            if (file.Length == 0)
+            var files = value switch
+            {
+                IFormFile file => [file],
+                IEnumerable<IFormFile> uploadedFiles => uploadedFiles.ToList(),
+                _ => []
+            };
+
+            if (files.Count == 0)
             {
                 context.Result = new BadRequestObjectResult(ApiResponse<object>.ErrorResponse("No file uploaded."));
                 return;
+            }
+
+            foreach (var file in files)
+            {
+                var validationResult = ValidateFile(file);
+                if (validationResult != null)
+                {
+                    context.Result = validationResult;
+                    return;
+                }
+            }
+        }
+
+        private IActionResult? ValidateFile(IFormFile file)
+        {
+            if (file.Length == 0)
+            {
+                return new BadRequestObjectResult(ApiResponse<object>.ErrorResponse("No file uploaded."));
             }
 
             var extension = Path.GetExtension(file.FileName);
             if (string.IsNullOrWhiteSpace(extension))
             {
-                context.Result = new BadRequestObjectResult(ApiResponse<object>.ErrorResponse($"Unsupported file type. Supported types: {FormatAllowedExtensions()}."));
-                return;
+                return new BadRequestObjectResult(ApiResponse<object>.ErrorResponse($"Unsupported file type. Supported types: {FormatAllowedExtensions()}."));
             }
 
             extension = NormalizeExtension(extension);
             if (!_allowedExtensions.Contains(extension, StringComparer.OrdinalIgnoreCase))
             {
-                context.Result = new BadRequestObjectResult(ApiResponse<object>.ErrorResponse($"Unsupported file type '{extension}'. Supported types: {FormatAllowedExtensions()}."));
+                return new BadRequestObjectResult(ApiResponse<object>.ErrorResponse($"Unsupported file type '{extension}'. Supported types: {FormatAllowedExtensions()}."));
             }
+
+            return null;
         }
 
         private static string NormalizeExtension(string extension)

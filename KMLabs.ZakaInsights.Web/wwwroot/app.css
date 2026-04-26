@@ -516,6 +516,51 @@ a {
     overflow-wrap: anywhere;
 }
 
+.upload-result-list {
+    display: grid;
+    gap: 8px;
+    max-height: 180px;
+    overflow: auto;
+    padding-right: 4px;
+}
+
+.upload-result-row {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 2px 10px;
+    align-items: center;
+    padding: 10px 12px;
+    border: 1px solid #d8d8d8;
+    border-radius: 8px;
+    background: #ffffff;
+}
+
+.upload-result-row .mud-icon-root {
+    grid-row: 1 / span 2;
+    color: #050505;
+}
+
+.upload-result-row span {
+    min-width: 0;
+    color: #050505;
+    font-size: 0.86rem;
+    font-weight: 900;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.upload-result-row small {
+    color: #5c5c5c;
+    font-size: 0.76rem;
+    line-height: 1.35;
+}
+
+.upload-result-row.error {
+    border-color: #050505;
+    background: #fafafa;
+}
+
 .insight-illustration,
 .chat-window {
     width: min(500px, 100%);

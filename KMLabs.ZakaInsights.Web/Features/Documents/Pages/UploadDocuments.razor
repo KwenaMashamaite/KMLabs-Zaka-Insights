@@ -30,14 +30,14 @@
                     }
                 </MudSelect>
 
-                <MudFileUpload T="IBrowserFile"
+                <MudFileUpload T="IReadOnlyList<IBrowserFile>"
                                @ref="uploadControl"
-                               Files="selectedFile"
-                               FilesChanged="OnFileSelected"
+                               Files="selectedFiles"
+                               FilesChanged="OnFilesSelected"
                                DragAndDrop="true"
                                Accept=".pdf,application/pdf"
-                               MaximumFileCount="1"
-                               AppendMultipleFiles="false"
+                               MaximumFileCount="20"
+                               AppendMultipleFiles="true"
                                Hidden="true"
                                Disabled="isUploading"
                                Class="drop-zone-upload">
@@ -48,7 +48,7 @@
                                   tabindex="0"
                                   aria-label="Choose or drop a statement"
                                   @onclick="() => uploadPicker.OpenFilePickerAsync()">
-                            @if (selectedFile is not null)
+                            @if (selectedFiles.Count > 0)
                             {
                                 <button type="button"
                                         class="remove-file-button"
@@ -83,7 +83,7 @@
 
                 @if (isUploading)
                 {
-                    <MudText Typo="Typo.caption" Class="uploading-copy">Uploading statement...</MudText>
+                    <MudText Typo="Typo.caption" Class="uploading-copy">Uploading statements...</MudText>
                     <MudProgressLinear Color="Color.Primary" Indeterminate="true" />
                 }
 
@@ -99,6 +99,20 @@
                                            OnClick="DismissStatusMessage" />
                         </div>
                     </MudAlert>
+                }
+
+                @if (!isUploading && fileResults.Count > 0)
+                {
+                    <div class="upload-result-list">
+                        @foreach (var fileResult in fileResults)
+                        {
+                            <div class="upload-result-row @(fileResult.Success ? "success" : "error")">
+                                <MudIcon Icon="@(fileResult.Success ? Icons.Material.Rounded.CheckCircle : Icons.Material.Rounded.Error)" Size="Size.Small" />
+                                <span>@fileResult.FileName</span>
+                                <small>@fileResult.Message</small>
+                            </div>
+                        }
+                    </div>
                 }
             </MudStack>
         </MudPaper>

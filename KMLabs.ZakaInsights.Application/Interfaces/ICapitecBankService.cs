@@ -16,6 +16,16 @@ namespace KMLabs.ZakaInsights.Application.Interfaces
         Task ImportStatementAsync(Stream stream, CancellationToken ct = default);
 
         /// <summary>
+        /// Imports official Capitec PDF statements from the supplied files.
+        /// </summary>
+        /// <param name="files">The official Capitec PDF statements to import.</param>
+        /// <param name="ct">A token used to cancel the import operation.</param>
+        /// <returns>The result for each submitted statement.</returns>
+        Task<StatementImportBatchResult> ImportStatementsAsync(
+            IReadOnlyCollection<StatementImportFile> files,
+            CancellationToken ct = default);
+
+        /// <summary>
         /// Gets Capitec accounts that have been imported.
         /// </summary>
         /// <param name="ct">A token used to cancel the request.</param>

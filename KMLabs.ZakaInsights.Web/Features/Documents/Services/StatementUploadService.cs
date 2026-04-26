@@ -20,56 +20,109 @@ namespace KMLabs.ZakaInsights.Web.Features.Documents.Services
                 "capitec",
                 "Capitec Bank",
                 "Capitec statements.",
-                "api/capitec-bank/statements/import/pdf"),
+                "api/capitec-bank/statements/import/pdf/bulk"),
             new(
                 "discovery",
                 "Discovery Bank",
                 "Discovery Bank statements.",
-                "api/discovery-bank/statements/import/pdf")
+                "api/discovery-bank/statements/import/pdf/bulk")
         ];
 
         public async Task<StatementUploadResult> UploadAsync(
             StatementProviderOption provider,
-            IBrowserFile file,
+            IReadOnlyCollection<IBrowserFile> files,
             CancellationToken ct = default)
         {
-            await using var stream = file.OpenReadStream(long.MaxValue, ct);
             using var content = new MultipartFormDataContent();
-            using var fileContent = new StreamContent(stream);
+            var disposables = new List<IDisposable>();
 
-            content.Add(fileContent, "file", file.Name);
+            try
+            {
+                foreach (var file in files)
+                {
+                    var stream = file.OpenReadStream(long.MaxValue, ct);
+                    var fileContent = new StreamContent(stream);
 
-            var response = await _zakaInsightsClient.PostMultipartAsync(provider.Endpoint, content, ct);
-            var message = await ReadApiMessageAsync(response, ct);
+                    disposables.Add(fileContent);
+                    disposables.Add(stream);
 
-            return new StatementUploadResult(response.IsSuccessStatusCode, message);
+                    content.Add(fileContent, "files", file.Name);
+                }
+
+                var response = await _zakaInsightsClient.PostMultipartAsync(provider.Endpoint, content, ct);
+                var result = await ReadApiResultAsync(response, ct);
+
+                return result with { Success = response.IsSuccessStatusCode };
+            }
+            finally
+            {
+                foreach (var disposable in disposables)
+                {
+                    disposable.Dispose();
+                }
+            }
         }
 
-        private static async Task<string> ReadApiMessageAsync(HttpResponseMessage response, CancellationToken ct)
+        private static async Task<StatementUploadResult> ReadApiResultAsync(HttpResponseMessage response, CancellationToken ct)
         {
             var body = await response.Content.ReadAsStringAsync(ct);
 
             if (string.IsNullOrWhiteSpace(body))
             {
-                return response.IsSuccessStatusCode
+                var message = response.IsSuccessStatusCode
                     ? "Statement uploaded successfully."
                     : "The statement could not be uploaded.";
+
+                return new StatementUploadResult(response.IsSuccessStatusCode, message, []);
             }
 
             try
             {
                 using var document = JsonDocument.Parse(body);
+                var message = body;
 
-                if (document.RootElement.TryGetProperty("message", out var message))
+                if (document.RootElement.TryGetProperty("message", out var messageElement))
                 {
-                    return message.GetString() ?? body;
+                    message = messageElement.GetString() ?? body;
                 }
+
+                return new StatementUploadResult(
+                    response.IsSuccessStatusCode,
+                    message,
+                    ReadFileResults(document.RootElement));
             }
             catch (JsonException)
             {
             }
 
-            return body;
+            return new StatementUploadResult(response.IsSuccessStatusCode, body, []);
+        }
+
+        private static IReadOnlyList<StatementUploadFileResult> ReadFileResults(JsonElement root)
+        {
+            if (!root.TryGetProperty("data", out var data) ||
+                !data.TryGetProperty("files", out var files) ||
+                files.ValueKind != JsonValueKind.Array)
+            {
+                return [];
+            }
+
+            var results = new List<StatementUploadFileResult>();
+
+            foreach (var file in files.EnumerateArray())
+            {
+                var fileName = file.TryGetProperty("fileName", out var fileNameElement)
+                    ? fileNameElement.GetString() ?? "Statement"
+                    : "Statement";
+                var success = file.TryGetProperty("success", out var successElement) && successElement.GetBoolean();
+                var message = file.TryGetProperty("message", out var messageElement)
+                    ? messageElement.GetString() ?? string.Empty
+                    : string.Empty;
+
+                results.Add(new StatementUploadFileResult(fileName, success, message));
+            }
+
+            return results;
         }
     }
 }

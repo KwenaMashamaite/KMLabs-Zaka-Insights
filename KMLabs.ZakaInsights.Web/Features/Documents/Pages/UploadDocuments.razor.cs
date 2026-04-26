@@ -11,26 +11,34 @@ namespace KMLabs.ZakaInsights.Web.Features.Documents.Pages
         [Inject]
         private IStatementUploadService StatementUploadService { get; set; } = default!;
 
-        private IBrowserFile? selectedFile;
+        private IReadOnlyList<IBrowserFile> selectedFiles = [];
         private string selectedProviderId = "capitec";
         private string? statusMessage;
         private Severity statusSeverity = Severity.Info;
+        private IReadOnlyList<StatementUploadFileResult> fileResults = [];
         private bool isUploading;
         private bool isClearingPicker;
-        private MudFileUpload<IBrowserFile>? uploadControl;
+        private MudFileUpload<IReadOnlyList<IBrowserFile>>? uploadControl;
 
         private StatementProviderOption SelectedProvider =>
             StatementUploadService.Providers.First(provider => provider.Id == selectedProviderId);
 
-        private string SelectedFileLabel => selectedFile?.Name ?? "Choose a statement";
+        private string SelectedFileLabel => selectedFiles.Count switch
+        {
+            0 => "Choose statements",
+            1 => selectedFiles[0].Name,
+            _ => $"{selectedFiles.Count} statements selected"
+        };
 
-        private string DropZoneHelpText => selectedFile is null
-            ? "Drag and drop one PDF statement here, or click to browse."
-            : "Click or drop another PDF to replace it.";
+        private string DropZoneHelpText => selectedFiles.Count == 0
+            ? "Drag and drop PDF statements here, or click to browse."
+            : "Click or drop more PDFs to add them.";
 
-        private string UploadButtonText => isUploading ? "Uploading..." : "Upload document";
+        private string UploadButtonText => isUploading
+            ? "Uploading..."
+            : selectedFiles.Count <= 1 ? "Upload document" : "Upload documents";
 
-        private bool IsUploadDisabled => isUploading || selectedFile is null;
+        private bool IsUploadDisabled => isUploading || selectedFiles.Count == 0;
 
         private async Task OnProviderChanged(string providerId)
         {
@@ -38,19 +46,20 @@ namespace KMLabs.ZakaInsights.Web.Features.Documents.Pages
             await ClearSelectedFileAsync();
         }
 
-        private void OnFileSelected(IBrowserFile? file)
+        private void OnFilesSelected(IReadOnlyList<IBrowserFile>? files)
         {
-            if (file is null)
+            if (files is null || files.Count == 0)
             {
-                selectedFile = null;
+                selectedFiles = [];
                 return;
             }
 
-            selectedFile = file;
+            selectedFiles = files;
 
             if (!isClearingPicker)
             {
                 statusMessage = null;
+                fileResults = [];
             }
         }
 
@@ -61,11 +70,12 @@ namespace KMLabs.ZakaInsights.Web.Features.Documents.Pages
 
         private async Task ClearSelectedFileAsync(bool clearStatus)
         {
-            selectedFile = null;
+            selectedFiles = [];
 
             if (clearStatus)
             {
                 statusMessage = null;
+                fileResults = [];
             }
 
             if (uploadControl is not null)
@@ -90,9 +100,9 @@ namespace KMLabs.ZakaInsights.Web.Features.Documents.Pages
 
         private async Task UploadAsync()
         {
-            if (selectedFile is null)
+            if (selectedFiles.Count == 0)
             {
-                ShowStatus("Choose a document before uploading.", Severity.Error);
+                ShowStatus("Choose at least one document before uploading.", Severity.Error);
                 return;
             }
 
@@ -102,13 +112,14 @@ namespace KMLabs.ZakaInsights.Web.Features.Documents.Pages
 
             try
             {
-                var result = await StatementUploadService.UploadAsync(SelectedProvider, selectedFile);
+                var result = await StatementUploadService.UploadAsync(SelectedProvider, selectedFiles);
 
                 if (result.Success)
                 {
                     await ClearSelectedFileAsync(clearStatus: false);
                 }
 
+                fileResults = result.Files;
                 ShowStatus(result.Message, result.Success ? Severity.Success : Severity.Error);
             }
             catch (Exception ex)
