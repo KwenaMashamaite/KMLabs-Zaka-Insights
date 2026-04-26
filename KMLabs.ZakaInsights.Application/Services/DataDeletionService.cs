@@ -1,3 +1,4 @@
+using System.Transactions;
 using KMLabs.ZakaInsights.Application.Interfaces;
 using KMLabs.ZakaInsights.DataAccess.Auth.Context;
 using Microsoft.EntityFrameworkCore;
@@ -28,9 +29,30 @@ namespace KMLabs.ZakaInsights.Application.Services
         /// <inheritdoc />
         public async Task DeleteUserDataAsync(string userId, CancellationToken ct = default)
         {
-            await _capitecBankService.DeleteUserDataAsync(userId, ct);
-            await _discoveryBankService.DeleteUserDataAsync(userId, ct);
+            await ExecuteInTransactionAsync(async () =>
+            {
+                await _capitecBankService.DeleteUserDataAsync(userId, ct);
+                await _discoveryBankService.DeleteUserDataAsync(userId, ct);
+                await DeleteAuthenticationDataAsync(userId, ct);
+            });
 
+            _logger.LogInformation("Deleted all account-owned data for {UserId}.", userId);
+        }
+
+        private static async Task ExecuteInTransactionAsync(Func<Task> deleteOperation)
+        {
+            using var scope = new TransactionScope(
+                TransactionScopeOption.Required,
+                new TransactionOptions { IsolationLevel = IsolationLevel.ReadCommitted },
+                TransactionScopeAsyncFlowOption.Enabled);
+
+            await deleteOperation();
+
+            scope.Complete();
+        }
+
+        private async Task DeleteAuthenticationDataAsync(string userId, CancellationToken ct)
+        {
             await _authDb.AccessTokens
                 .Where(token => token.UserId == userId)
                 .ExecuteDeleteAsync(ct);
@@ -38,8 +60,6 @@ namespace KMLabs.ZakaInsights.Application.Services
             await _authDb.Users
                 .Where(user => user.Id == userId)
                 .ExecuteDeleteAsync(ct);
-
-            _logger.LogInformation("Deleted all account-owned data for {UserId}.", userId);
         }
     }
 }

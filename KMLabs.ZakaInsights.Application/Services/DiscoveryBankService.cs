@@ -1,3 +1,4 @@
+using System.Transactions;
 using KMLabs.ZakaInsights.Application.Interfaces;
 using KMLabs.ZakaInsights.Application.Models;
 using KMLabs.ZakaInsights.Application.Security;
@@ -148,6 +149,27 @@ namespace KMLabs.ZakaInsights.Application.Services
         {
             _logger.LogInformation("Deleting Discovery Bank data for {UserId}.", userId);
 
+            if (Transaction.Current != null)
+            {
+                await DeleteUserDataCoreAsync(userId, ct);
+                return;
+            }
+
+            await using var transaction = await _db.Database.BeginTransactionAsync(ct);
+            try
+            {
+                await DeleteUserDataCoreAsync(userId, ct);
+                await transaction.CommitAsync(ct);
+            }
+            catch
+            {
+                await transaction.RollbackAsync(ct);
+                throw;
+            }
+        }
+
+        private async Task DeleteUserDataCoreAsync(string userId, CancellationToken ct)
+        {
             var accountIds = await _db.Accounts
                 .Where(account => account.UserId == userId)
                 .Select(account => account.Id)
@@ -169,17 +191,12 @@ namespace KMLabs.ZakaInsights.Application.Services
                     .Where(transaction => statementIds.Contains(transaction.StatementId))
                     .ExecuteDeleteAsync(ct);
 
-                await _db.CreditCardStatements
+                var statements = await _db.Statements
                     .Where(statement => statementIds.Contains(statement.Id))
-                    .ExecuteDeleteAsync(ct);
+                    .ToListAsync(ct);
 
-                await _db.TransactionAccountStatements
-                    .Where(statement => statementIds.Contains(statement.Id))
-                    .ExecuteDeleteAsync(ct);
-
-                await _db.Statements
-                    .Where(statement => statementIds.Contains(statement.Id))
-                    .ExecuteDeleteAsync(ct);
+                _db.Statements.RemoveRange(statements);
+                await _db.SaveChangesAsync(ct);
             }
 
             await _db.Accounts

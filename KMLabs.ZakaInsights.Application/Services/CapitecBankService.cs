@@ -1,3 +1,4 @@
+using System.Transactions;
 using KMLabs.ZakaInsights.Application.Interfaces;
 using KMLabs.ZakaInsights.Application.Models;
 using KMLabs.ZakaInsights.Application.Security;
@@ -133,6 +134,27 @@ namespace KMLabs.ZakaInsights.Application.Services
         {
             _logger.LogInformation("Deleting Capitec data for {UserId}.", userId);
 
+            if (Transaction.Current != null)
+            {
+                await DeleteUserDataCoreAsync(userId, ct);
+                return;
+            }
+
+            await using var transaction = await _db.Database.BeginTransactionAsync(ct);
+            try
+            {
+                await DeleteUserDataCoreAsync(userId, ct);
+                await transaction.CommitAsync(ct);
+            }
+            catch
+            {
+                await transaction.RollbackAsync(ct);
+                throw;
+            }
+        }
+
+        private async Task DeleteUserDataCoreAsync(string userId, CancellationToken ct)
+        {
             var accountIds = await _db.Accounts
                 .Where(account => account.UserId == userId)
                 .Select(account => account.Id)
