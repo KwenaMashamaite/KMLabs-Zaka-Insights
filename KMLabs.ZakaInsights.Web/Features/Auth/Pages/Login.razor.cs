@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Components;
+using Microsoft.JSInterop;
 
 namespace KMLabs.ZakaInsights.Web.Features.Auth.Pages
 {
@@ -6,6 +7,9 @@ namespace KMLabs.ZakaInsights.Web.Features.Auth.Pages
     {
         [Inject]
         private IConfiguration Configuration { get; set; } = default!;
+
+        [Inject]
+        private IJSRuntime Js { get; set; } = default!;
 
         [SupplyParameterFromQuery(Name = "error")]
         public string? Error { get; set; }
@@ -20,5 +24,21 @@ namespace KMLabs.ZakaInsights.Web.Features.Auth.Pages
         public bool AccountDeleted { get; set; }
 
         private string? GoogleClientId => Configuration["Authentication:Google:ClientId"];
+
+        protected override async Task OnAfterRenderAsync(bool firstRender)
+        {
+            if (!firstRender || string.IsNullOrWhiteSpace(GoogleClientId))
+            {
+                return;
+            }
+
+            await Js.InvokeVoidAsync(
+                "zakaRenderGoogleSignIn",
+                GoogleClientId,
+                "login-google-id-token",
+                "login-google-auth-form",
+                "login-google-button",
+                "signin_with");
+        }
     }
 }

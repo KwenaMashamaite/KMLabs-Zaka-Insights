@@ -40,32 +40,10 @@
         @if (!string.IsNullOrWhiteSpace(GoogleClientId))
         {
             <div class="auth-divider"><span>Or continue with</span></div>
-            <form id="google-auth-form" method="post" action="/auth/google">
-                <input id="google-id-token" type="hidden" name="IdToken" />
+            <form id="login-google-auth-form" method="post" action="/auth/google">
+                <input id="login-google-id-token" type="hidden" name="IdToken" />
             </form>
-            <div id="g_id_onload"
-                 data-client_id="@GoogleClientId"
-                 data-callback="zakaHandleGoogleCredential">
-            </div>
-            <div class="g_id_signin"
-                 data-type="standard"
-                 data-shape="rectangular"
-                 data-theme="outline"
-                 data-text="signin_with"
-                 data-size="large"
-                 data-logo_alignment="left">
-            </div>
-            <script src="https://accounts.google.com/gsi/client" async defer></script>
-            <script>
-                window.zakaHandleGoogleCredential = function (response) {
-                    const token = document.getElementById('google-id-token');
-                    const form = document.getElementById('google-auth-form');
-                    if (token && form && response && response.credential) {
-                        token.value = response.credential;
-                        form.submit();
-                    }
-                };
-            </script>
+            <div id="login-google-button" class="google-auth-button"></div>
         }
 
         <p class="auth-secondary">
