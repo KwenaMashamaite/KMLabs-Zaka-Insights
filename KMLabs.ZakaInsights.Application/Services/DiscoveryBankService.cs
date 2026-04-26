@@ -143,6 +143,50 @@ namespace KMLabs.ZakaInsights.Application.Services
             return summaries;
         }
 
+        /// <inheritdoc />
+        public async Task DeleteUserDataAsync(string userId, CancellationToken ct = default)
+        {
+            _logger.LogInformation("Deleting Discovery Bank data for {UserId}.", userId);
+
+            var accountIds = await _db.Accounts
+                .Where(account => account.UserId == userId)
+                .Select(account => account.Id)
+                .ToListAsync(ct);
+
+            if (accountIds.Count == 0)
+            {
+                return;
+            }
+
+            var statementIds = await _db.Statements
+                .Where(statement => accountIds.Contains(statement.AccountId))
+                .Select(statement => statement.Id)
+                .ToListAsync(ct);
+
+            if (statementIds.Count > 0)
+            {
+                await _db.Transactions
+                    .Where(transaction => statementIds.Contains(transaction.StatementId))
+                    .ExecuteDeleteAsync(ct);
+
+                await _db.CreditCardStatements
+                    .Where(statement => statementIds.Contains(statement.Id))
+                    .ExecuteDeleteAsync(ct);
+
+                await _db.TransactionAccountStatements
+                    .Where(statement => statementIds.Contains(statement.Id))
+                    .ExecuteDeleteAsync(ct);
+
+                await _db.Statements
+                    .Where(statement => statementIds.Contains(statement.Id))
+                    .ExecuteDeleteAsync(ct);
+            }
+
+            await _db.Accounts
+                .Where(account => accountIds.Contains(account.Id))
+                .ExecuteDeleteAsync(ct);
+        }
+
         private IQueryable<DiscoveryTransactionEntity> BuildQuery(DiscoveryBankTransactionFilter filter)
         {
             var userId = _currentUser.UserId;

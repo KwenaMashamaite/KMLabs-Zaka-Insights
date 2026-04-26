@@ -1,22 +1,25 @@
 using KMLabs.ZakaInsights.Application.Interfaces;
 using KMLabs.ZakaInsights.Application.Models;
+using KMLabs.ZakaInsights.Application.Options;
+using Microsoft.Extensions.Options;
 
 namespace KMLabs.ZakaInsights.Api.Auth
 {
     public sealed class GoogleTokenValidator : IGoogleTokenValidator
     {
         private readonly IHttpClientFactory _httpClientFactory;
-        private readonly IConfiguration _configuration;
+        private readonly GoogleAuthenticationOptions _options;
 
-        public GoogleTokenValidator(IHttpClientFactory httpClientFactory, IConfiguration configuration)
+        public GoogleTokenValidator(
+            IHttpClientFactory httpClientFactory,
+            IOptions<GoogleAuthenticationOptions> options)
         {
             _httpClientFactory = httpClientFactory;
-            _configuration = configuration;
+            _options = options.Value;
         }
 
         public async Task<GoogleAuthProfile?> ValidateAsync(string idToken, CancellationToken ct = default)
         {
-            var clientId = GetRequiredString("Authentication:Google:ClientId");
             var client = _httpClientFactory.CreateClient();
             var response = await client.GetAsync(
                 $"https://oauth2.googleapis.com/tokeninfo?id_token={Uri.EscapeDataString(idToken)}",
@@ -29,7 +32,7 @@ namespace KMLabs.ZakaInsights.Api.Auth
 
             var info = await response.Content.ReadFromJsonAsync<GoogleTokenInfo>(cancellationToken: ct);
             if (info == null ||
-                !string.Equals(info.aud, clientId, StringComparison.Ordinal) ||
+                !string.Equals(info.aud, _options.ClientId, StringComparison.Ordinal) ||
                 !string.Equals(info.email_verified, "true", StringComparison.OrdinalIgnoreCase))
             {
                 return null;
@@ -40,17 +43,6 @@ namespace KMLabs.ZakaInsights.Api.Auth
                 info.email,
                 GetRequiredProfileValue(info.given_name, "given_name"),
                 GetRequiredProfileValue(info.family_name, "family_name"));
-        }
-
-        private string GetRequiredString(string key)
-        {
-            var value = _configuration[key];
-            if (string.IsNullOrWhiteSpace(value))
-            {
-                throw new InvalidOperationException($"Required configuration value '{key}' is missing.");
-            }
-
-            return value.Trim();
         }
 
         private static string GetRequiredProfileValue(string? value, string fieldName)

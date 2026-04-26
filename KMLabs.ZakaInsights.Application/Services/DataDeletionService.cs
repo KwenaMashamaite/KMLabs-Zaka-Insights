@@ -1,0 +1,45 @@
+using KMLabs.ZakaInsights.Application.Interfaces;
+using KMLabs.ZakaInsights.DataAccess.Auth.Context;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
+
+namespace KMLabs.ZakaInsights.Application.Services
+{
+    /// <inheritdoc />
+    public sealed class DataDeletionService : IDataDeletionService
+    {
+        private readonly ICapitecBankService _capitecBankService;
+        private readonly IDiscoveryBankService _discoveryBankService;
+        private readonly AuthDbContext _authDb;
+        private readonly ILogger<DataDeletionService> _logger;
+
+        public DataDeletionService(
+            ICapitecBankService capitecBankService,
+            IDiscoveryBankService discoveryBankService,
+            AuthDbContext authDb,
+            ILogger<DataDeletionService> logger)
+        {
+            _capitecBankService = capitecBankService;
+            _discoveryBankService = discoveryBankService;
+            _authDb = authDb;
+            _logger = logger;
+        }
+
+        /// <inheritdoc />
+        public async Task DeleteUserDataAsync(string userId, CancellationToken ct = default)
+        {
+            await _capitecBankService.DeleteUserDataAsync(userId, ct);
+            await _discoveryBankService.DeleteUserDataAsync(userId, ct);
+
+            await _authDb.AccessTokens
+                .Where(token => token.UserId == userId)
+                .ExecuteDeleteAsync(ct);
+
+            await _authDb.Users
+                .Where(user => user.Id == userId)
+                .ExecuteDeleteAsync(ct);
+
+            _logger.LogInformation("Deleted all account-owned data for {UserId}.", userId);
+        }
+    }
+}

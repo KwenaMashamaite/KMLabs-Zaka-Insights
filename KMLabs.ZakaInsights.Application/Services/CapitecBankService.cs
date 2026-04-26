@@ -128,6 +128,58 @@ namespace KMLabs.ZakaInsights.Application.Services
             return summaries;
         }
 
+        /// <inheritdoc />
+        public async Task DeleteUserDataAsync(string userId, CancellationToken ct = default)
+        {
+            _logger.LogInformation("Deleting Capitec data for {UserId}.", userId);
+
+            var accountIds = await _db.Accounts
+                .Where(account => account.UserId == userId)
+                .Select(account => account.Id)
+                .ToListAsync(ct);
+
+            if (accountIds.Count == 0)
+            {
+                return;
+            }
+
+            var statementIds = await _db.Statements
+                .Where(statement => accountIds.Contains(statement.AccountId))
+                .Select(statement => statement.Id)
+                .ToListAsync(ct);
+
+            if (statementIds.Count > 0)
+            {
+                var summaryIds = await _db.StatementIssuedSummaries
+                    .Where(summary => statementIds.Contains(summary.StatementId))
+                    .Select(summary => summary.Id)
+                    .ToListAsync(ct);
+
+                if (summaryIds.Count > 0)
+                {
+                    await _db.StatementIssuedSummaryItems
+                        .Where(item => summaryIds.Contains(item.StatementIssuedSummaryId))
+                        .ExecuteDeleteAsync(ct);
+                }
+
+                await _db.StatementIssuedSummaries
+                    .Where(summary => statementIds.Contains(summary.StatementId))
+                    .ExecuteDeleteAsync(ct);
+
+                await _db.Transactions
+                    .Where(transaction => statementIds.Contains(transaction.StatementId))
+                    .ExecuteDeleteAsync(ct);
+
+                await _db.Statements
+                    .Where(statement => statementIds.Contains(statement.Id))
+                    .ExecuteDeleteAsync(ct);
+            }
+
+            await _db.Accounts
+                .Where(account => accountIds.Contains(account.Id))
+                .ExecuteDeleteAsync(ct);
+        }
+
         private IQueryable<CapitecTransactionEntity> BuildQuery(CapitecBankTransactionFilter filter)
         {
             var userId = _currentUser.UserId;

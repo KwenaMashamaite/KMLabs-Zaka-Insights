@@ -41,5 +41,13 @@ namespace KMLabs.ZakaInsights.Application.Interfaces
         Task<IReadOnlyList<TransactionSummary>> GetTransactionSummariesAsync(
             DiscoveryBankTransactionFilter filter,
             CancellationToken ct = default);
+
+        /// <summary>
+        /// Permanently deletes Discovery Bank data owned by an account.
+        /// </summary>
+        /// <param name="userId">The account identifier.</param>
+        /// <param name="ct">A token used to cancel the request.</param>
+        /// <returns>A task that completes when the Discovery Bank data has been deleted.</returns>
+        Task DeleteUserDataAsync(string userId, CancellationToken ct = default);
     }
 }
