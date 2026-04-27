@@ -2041,3 +2041,104 @@ a {
     line-height: 1.5 !important;
     resize: none !important;
 }
+
+/* ── Markdown rendering inside assistant chat bubbles ── */
+.chat-bubble.assistant p {
+    margin: 0 0 8px;
+}
+
+.chat-bubble.assistant p:last-child {
+    margin-bottom: 0;
+}
+
+.chat-bubble.assistant ul,
+.chat-bubble.assistant ol {
+    margin: 4px 0 8px;
+    padding-left: 20px;
+}
+
+.chat-bubble.assistant li {
+    margin-bottom: 3px;
+    line-height: 1.5;
+}
+
+.chat-bubble.assistant strong {
+    font-weight: 900;
+}
+
+.chat-bubble.assistant em {
+    font-style: italic;
+}
+
+.chat-bubble.assistant h1,
+.chat-bubble.assistant h2,
+.chat-bubble.assistant h3 {
+    margin: 10px 0 6px;
+    font-weight: 900;
+    line-height: 1.2;
+}
+
+.chat-bubble.assistant h1 { font-size: 1rem; }
+.chat-bubble.assistant h2 { font-size: 0.95rem; }
+.chat-bubble.assistant h3 { font-size: 0.9rem; }
+
+.chat-bubble.assistant code {
+    padding: 1px 5px;
+    background: #f0f0f0;
+    border: 1px solid #d8d8d8;
+    border-radius: 4px;
+    font-family: ui-monospace, monospace;
+    font-size: 0.82rem;
+}
+
+.chat-bubble.assistant pre {
+    margin: 8px 0;
+    padding: 10px 12px;
+    background: #f5f5f5;
+    border: 1px solid #d8d8d8;
+    border-radius: 8px;
+    overflow-x: auto;
+}
+
+.chat-bubble.assistant pre code {
+    padding: 0;
+    background: none;
+    border: none;
+    font-size: 0.82rem;
+}
+
+.chat-bubble.assistant table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 8px 0;
+    font-size: 0.84rem;
+}
+
+.chat-bubble.assistant th,
+.chat-bubble.assistant td {
+    padding: 6px 10px;
+    border: 1px solid #d0d0d0;
+    text-align: left;
+}
+
+.chat-bubble.assistant th {
+    background: #f5f5f5;
+    font-weight: 900;
+}
+
+.chat-bubble.assistant tr:nth-child(even) td {
+    background: #fafafa;
+}
+
+.chat-bubble.assistant blockquote {
+    margin: 6px 0;
+    padding: 6px 12px;
+    border-left: 3px solid #d0d0d0;
+    color: #555;
+}
+
+.chat-bubble.assistant hr {
+    margin: 10px 0;
+    border: none;
+    border-top: 1px solid #e0e0e0;
+}

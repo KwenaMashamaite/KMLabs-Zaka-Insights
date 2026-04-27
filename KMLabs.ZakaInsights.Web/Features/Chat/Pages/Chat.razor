@@ -43,7 +43,7 @@
                 <MudTooltip Text="Clear conversation">
                     <MudIconButton Icon="@Icons.Material.Rounded.RestartAlt"
                                    Size="Size.Small"
-                                   OnClick="ClearConversation"
+                                   OnClick="ClearConversationAsync"
                                    Disabled="_isStreaming" />
                 </MudTooltip>
             </div>
@@ -58,9 +58,13 @@
                                 <i></i><i></i><i></i>
                             </span>
                         }
-                        else
+                        else if (message.IsUser)
                         {
                             @message.Text
+                        }
+                        else
+                        {
+                            @((MarkupString)Chat.ToHtml(message.Text))
                         }
                     </div>
                 }
