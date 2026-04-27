@@ -1,4 +1,9 @@
 @page "/chat"
+@rendermode InteractiveServer
+
+<HeadContent>
+    <script src="chat.js"></script>
+</HeadContent>
 
 <PageTitle>ZakaInsights | Chat</PageTitle>
 
@@ -7,31 +12,98 @@
         <p class="section-kicker">Chat</p>
         <h1>Ask better money questions.</h1>
         <p>
-            Ask about spending, transactions, categories, and patterns in plain language.
+            Ask about your spending, transactions, categories, and patterns to gain valuable insights.
+            
+            Note - Your financial data stays private — We do not have access to it and do not share it with third parties, only you can see it.
         </p>
     </div>
 
     <div class="reference-visual chat-visual">
         <MudPaper Class="chat-window" Elevation="0">
-            <div class="chat-messages">
-                @foreach (var message in messages)
+
+            <div class="chat-toolbar">
+                <span class="chat-status">
+                    @if (_isStreaming)
+                    {
+                        <span class="chat-status-dot streaming"></span>
+                        <span>Thinking…</span>
+                    }
+                    else if (_sessionId is not null)
+                    {
+                        <span class="chat-status-dot active"></span>
+                        <span>Active session</span>
+                    }
+                    else
+                    {
+                        <span class="chat-status-dot idle"></span>
+                        <span>Ready</span>
+                    }
+                </span>
+
+                <MudTooltip Text="Clear conversation">
+                    <MudIconButton Icon="@Icons.Material.Rounded.RestartAlt"
+                                   Size="Size.Small"
+                                   OnClick="ClearConversation"
+                                   Disabled="_isStreaming" />
+                </MudTooltip>
+            </div>
+
+            <div class="chat-messages" @ref="_messagesContainer">
+                @foreach (var message in _messages)
                 {
-                    <div class="chat-bubble @(message.IsUser ? "user" : "assistant")">@message.Text</div>
+                    <div class="chat-bubble @(message.IsUser ? "user" : "assistant")">
+                        @if (!message.IsUser && string.IsNullOrEmpty(message.Text))
+                        {
+                            <span class="chat-typing">
+                                <i></i><i></i><i></i>
+                            </span>
+                        }
+                        else
+                        {
+                            @message.Text
+                        }
+                    </div>
                 }
             </div>
 
+            @if (_errorMessage is not null)
+            {
+                <div class="chat-error">
+                    <MudIcon Icon="@Icons.Material.Rounded.ErrorOutline" Size="Size.Small" />
+                    @_errorMessage
+                </div>
+            }
+
             <div class="chat-compose">
                 <MudTextField T="string"
-                              @bind-Value="draftMessage"
-                              Placeholder="Ask ZakaInsights a question"
+                              @bind-Value="_draftMessage"
+                              Placeholder="Ask ZakaInsights a question…"
                               Variant="Variant.Outlined"
                               Margin="Margin.Dense"
-                              OnKeyDown="HandleKeyDown" />
-                <MudIconButton Icon="@Icons.Material.Rounded.ArrowUpward"
-                               Color="Color.Primary"
-                               Variant="Variant.Filled"
-                               OnClick="SendMessage" />
+                              Lines="1"
+                              Sizing="InputSizing.Auto"
+                              MaxLines="6"
+                              Disabled="_isStreaming"
+                              Class="chat-textarea"
+                              OnKeyDown="HandleKeyDownAsync" />
+
+                @if (_isStreaming)
+                {
+                    <button class="chat-send-btn stop" type="button" @onclick="CancelStream">
+                        <MudIcon Icon="@Icons.Material.Rounded.Stop" Size="Size.Small" />
+                    </button>
+                }
+                else
+                {
+                    <button class="chat-send-btn"
+                            type="button"
+                            disabled="@(string.IsNullOrWhiteSpace(_draftMessage))"
+                            @onclick="SendMessageAsync">
+                        <MudIcon Icon="@Icons.Material.Rounded.ArrowUpward" Size="Size.Small" />
+                    </button>
+                }
             </div>
+
         </MudPaper>
     </div>
 </section>

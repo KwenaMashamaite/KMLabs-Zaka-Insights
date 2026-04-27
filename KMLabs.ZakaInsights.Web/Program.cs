@@ -36,6 +36,7 @@ void ConfigureApiClient(HttpClient client)
 
 builder.Services.AddHttpClient("ZakaInsightsApi", ConfigureApiClient);
 builder.Services.AddHttpClient<IZakaInsightsClient, ZakaInsightsClient>(ConfigureApiClient);
+builder.Services.AddHttpClient<IAgentClient, AgentClient>(ConfigureApiClient);
 
 var app = builder.Build();
 
