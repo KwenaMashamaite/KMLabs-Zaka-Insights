@@ -1,3 +1,4 @@
+using KMLabs.ZakaInsights.Agents.Extensions;
 using KMLabs.ZakaInsights.Api.Auth;
 using KMLabs.ZakaInsights.Api.ExceptionHandling;
 using KMLabs.ZakaInsights.Api.Extensions;
@@ -12,6 +13,7 @@ builder.Logging.ClearProviders();
 builder.Host.UseNLog();
 
 // Add services
+builder.Services.AddAgents(builder.Configuration);
 builder.Services.AddApplication(builder.Configuration);
 builder.Services.AddApiServices();
 builder.Services.AddHttpClient();
@@ -28,7 +30,7 @@ builder.Services.AddProblemDetails();
 builder.Services.AddControllers();
 builder.Services.AddApiResponseOptions();
 
-// OpenAPI (you already have this)
+// OpenAPI
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(options =>
 {
