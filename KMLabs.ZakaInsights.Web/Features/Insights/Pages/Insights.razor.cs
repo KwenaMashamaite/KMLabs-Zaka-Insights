@@ -1,4 +1,6 @@
-using KMLabs.ZakaInsights.Application.Models;
+using KMLabs.ZakaInsights.DTOs.Banking.Common;
+using KMLabs.ZakaInsights.DTOs.Banking.Capitec;
+using KMLabs.ZakaInsights.DTOs.Banking.Discovery;
 using KMLabs.ZakaInsights.Web.Clients;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Rendering;

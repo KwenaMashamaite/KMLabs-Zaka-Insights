@@ -1,7 +1,7 @@
 using System.Net;
 using System.Net.Mail;
 using KMLabs.ZakaInsights.Application.Interfaces;
-using KMLabs.ZakaInsights.Application.Models;
+using KMLabs.ZakaInsights.DTOs.Email;
 using KMLabs.ZakaInsights.Application.Options;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;

@@ -1,9 +1,10 @@
 using System.Security.Cryptography;
 using KMLabs.ZakaInsights.Application.Exceptions;
 using KMLabs.ZakaInsights.Application.Interfaces;
-using KMLabs.ZakaInsights.Application.Models;
 using KMLabs.ZakaInsights.Application.Options;
 using KMLabs.ZakaInsights.Application.Security;
+using KMLabs.ZakaInsights.DTOs.Auth;
+using KMLabs.ZakaInsights.DTOs.Email;
 using KMLabs.ZakaInsights.Application.Templates.Emails;
 using KMLabs.ZakaInsights.DataAccess.Auth.Context;
 using KMLabs.ZakaInsights.DataAccess.Auth.Entities;

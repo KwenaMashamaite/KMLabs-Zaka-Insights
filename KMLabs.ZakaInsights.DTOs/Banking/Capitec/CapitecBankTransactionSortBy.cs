@@ -1,4 +1,4 @@
-namespace KMLabs.ZakaInsights.Application.Models
+namespace KMLabs.ZakaInsights.DTOs.Banking.Capitec
 {
     public enum CapitecBankTransactionSortBy
     {

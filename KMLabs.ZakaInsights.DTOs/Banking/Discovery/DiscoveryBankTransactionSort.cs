@@ -1,4 +1,6 @@
-namespace KMLabs.ZakaInsights.Application.Models
+using KMLabs.ZakaInsights.DTOs.Banking.Common;
+
+namespace KMLabs.ZakaInsights.DTOs.Banking.Discovery
 {
     public sealed record DiscoveryBankTransactionSort
     {

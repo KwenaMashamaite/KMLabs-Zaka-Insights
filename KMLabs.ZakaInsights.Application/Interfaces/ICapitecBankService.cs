@@ -1,4 +1,6 @@
-using KMLabs.ZakaInsights.Application.Models;
+using KMLabs.ZakaInsights.DTOs.Banking.Common;
+using KMLabs.ZakaInsights.DTOs.Banking.Capitec;
+using KMLabs.ZakaInsights.DTOs.Statements;
 
 namespace KMLabs.ZakaInsights.Application.Interfaces
 {

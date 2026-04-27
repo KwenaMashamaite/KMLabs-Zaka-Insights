@@ -3,6 +3,7 @@
   <Project Path="KMLabs.ZakaInsights.Api/KMLabs.ZakaInsights.Api.csproj" Id="c820d6ca-51f6-403c-9858-670edf8cf00c" />
   <Project Path="KMLabs.ZakaInsights.Application/KMLabs.ZakaInsights.Application.csproj" Id="ecf28b43-69b7-4283-afbb-dfde02579b06" />
   <Project Path="KMLabs.ZakaInsights.DataAccess/KMLabs.ZakaInsights.DataAccess.csproj" Id="a7fd1ef9-ad52-487c-8b19-b32e0ea60881" />
+  <Project Path="KMLabs.ZakaInsights.DTOs/KMLabs.ZakaInsights.DTOs.csproj" Id="f3a2b1c4-8d5e-4f6a-b7c8-d9e0f1a2b3c4" />
   <Project Path="KMLabs.ZakaInsights.StatementsProcessor/KMLabs.ZakaInsights.StatementsImporter.csproj" Id="a75b5fe8-beec-431c-9166-784fa064b63d" />
   <Project Path="KMLabs.ZakaInsights.Web/KMLabs.ZakaInsights.Web.csproj" Id="961dc39d-d0ac-4a69-975e-0125cab224d0" />
 </Solution>

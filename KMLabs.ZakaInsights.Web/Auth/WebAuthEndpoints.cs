@@ -1,5 +1,4 @@
 using System.Net.Http.Headers;
-using System.Net.Http.Json;
 using System.Security.Claims;
 using KMLabs.ZakaInsights.Web.Features.Auth.Models;
 using Microsoft.AspNetCore.Authentication;

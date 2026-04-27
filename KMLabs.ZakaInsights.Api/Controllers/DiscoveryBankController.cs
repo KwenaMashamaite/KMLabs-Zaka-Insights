@@ -1,7 +1,9 @@
 using KMLabs.ZakaInsights.Api.Filters;
 using KMLabs.ZakaInsights.Api.Models;
 using KMLabs.ZakaInsights.Application.Interfaces;
-using KMLabs.ZakaInsights.Application.Models;
+using KMLabs.ZakaInsights.DTOs.Banking.Common;
+using KMLabs.ZakaInsights.DTOs.Banking.Discovery;
+using KMLabs.ZakaInsights.DTOs.Statements;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 

@@ -1,6 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 
-namespace KMLabs.ZakaInsights.Application.Models
+namespace KMLabs.ZakaInsights.DTOs.Auth
 {
     public sealed record LoginRequest
     {

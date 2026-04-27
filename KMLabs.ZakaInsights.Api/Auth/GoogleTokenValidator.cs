@@ -1,6 +1,6 @@
 using KMLabs.ZakaInsights.Application.Interfaces;
-using KMLabs.ZakaInsights.Application.Models;
 using KMLabs.ZakaInsights.Application.Options;
+using KMLabs.ZakaInsights.DTOs.Auth;
 using Microsoft.Extensions.Options;
 
 namespace KMLabs.ZakaInsights.Api.Auth

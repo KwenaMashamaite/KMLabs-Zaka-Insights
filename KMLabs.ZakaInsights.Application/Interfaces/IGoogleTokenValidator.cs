@@ -1,4 +1,4 @@
-using KMLabs.ZakaInsights.Application.Models;
+using KMLabs.ZakaInsights.DTOs.Auth;
 
 namespace KMLabs.ZakaInsights.Application.Interfaces
 {

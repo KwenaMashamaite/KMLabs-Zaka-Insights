@@ -1,7 +1,9 @@
 using System.Transactions;
 using KMLabs.ZakaInsights.Application.Interfaces;
-using KMLabs.ZakaInsights.Application.Models;
 using KMLabs.ZakaInsights.Application.Security;
+using KMLabs.ZakaInsights.DTOs.Banking.Common;
+using KMLabs.ZakaInsights.DTOs.Banking.Capitec;
+using KMLabs.ZakaInsights.DTOs.Statements;
 using KMLabs.ZakaInsights.StatementsImporter.Banks.Capitec.Enums;
 using KMLabs.ZakaInsights.StatementsImporter.Core.Exceptions;
 using KMLabs.ZakaInsights.StatementsImporter.Core.Enums;
