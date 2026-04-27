@@ -4,6 +4,7 @@ using KMLabs.ZakaInsights.Api.ExceptionHandling;
 using KMLabs.ZakaInsights.Api.Extensions;
 using KMLabs.ZakaInsights.Application.Extensions;
 using Microsoft.AspNetCore.Authentication;
+using Microsoft.OpenApi;
 using NLog.Web;
 using System.Reflection;
 
@@ -37,6 +38,21 @@ builder.Services.AddSwaggerGen(options =>
     var xmlFileName = $"{Assembly.GetExecutingAssembly().GetName().Name}.xml";
     var xmlFilePath = Path.Combine(AppContext.BaseDirectory, xmlFileName);
     options.IncludeXmlComments(xmlFilePath);
+
+    options.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
+    {
+        Type = SecuritySchemeType.Http,
+        Scheme = "bearer",
+        BearerFormat = "JWT",
+        Name = "Authorization",
+        In = ParameterLocation.Header,
+        Description = "Enter: Bearer {token}"
+    });
+
+    options.AddSecurityRequirement(document => new OpenApiSecurityRequirement
+    {
+        [new OpenApiSecuritySchemeReference("bearer", document)] = []
+    });
 });
 
 var app = builder.Build();

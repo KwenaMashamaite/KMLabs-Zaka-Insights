@@ -12,7 +12,7 @@ namespace KMLabs.ZakaInsights.Api.Controllers
     /// </summary>
     [ApiController]
     [Route("api/agent")]
-    //[Authorize]
+    [Authorize]
     public sealed class AgentController : ControllerBase
     {
         private readonly IFinancialInsightsAgent _agent;
