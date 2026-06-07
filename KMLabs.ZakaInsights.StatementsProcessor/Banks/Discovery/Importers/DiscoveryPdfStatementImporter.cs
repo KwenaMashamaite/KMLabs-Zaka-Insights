@@ -1,3 +1,4 @@
+using KMLabs.ZakaInsights.StatementsImporter.Core.Models;
 using KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Context;
 using KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Entities;
 using KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Enums;
@@ -31,7 +32,11 @@ namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Discovery.Importers
 
         public Enum ImportType => DiscoveryStatementImportType.Pdf;
 
-        public async Task ImportAsync(Stream stream, string userId, CancellationToken ct = default)
+        public async Task ImportAsync(
+            Stream stream,
+            string userId,
+            StatementImportOptions? options = null,
+            CancellationToken ct = default)
         {
             EnsureDiscoveryStatement(stream);
             ResetStream(stream);
@@ -47,13 +52,22 @@ namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Discovery.Importers
                 account = new DiscoveryAccount
                 {
                     AccountNumber = parsed.AccountNumber,
+                    Name = CleanAccountName(parsed.Name, parsed.AccountNumber),
                     UserId = userId,
+                    IsSavingsAccount = options?.IsSavingsAccount ?? false,
+                    SavingsName = CleanSavingsName(options?.SavingsName),
                     AccountType = parsed.IsCredit
                         ? DiscoveryAccountType.CreditCard
                         : DiscoveryAccountType.TransactionAccount
                 };
 
                 _db.Accounts.Add(account);
+                await _db.SaveChangesAsync(ct);
+            }
+            else
+            {
+                account.Name = CleanAccountName(parsed.Name, parsed.AccountNumber);
+                ApplySavingsOptions(account, options);
                 await _db.SaveChangesAsync(ct);
             }
 
@@ -241,6 +255,27 @@ namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Discovery.Importers
         private static string Normalize(string? value)
         {
             return value?.Trim().ToUpperInvariant() ?? string.Empty;
+        }
+
+        private static void ApplySavingsOptions(DiscoveryAccount account, StatementImportOptions? options)
+        {
+            if (options == null)
+            {
+                return;
+            }
+
+            account.IsSavingsAccount = options.IsSavingsAccount;
+            account.SavingsName = CleanSavingsName(options.SavingsName);
+        }
+
+        private static string? CleanSavingsName(string? value)
+        {
+            return string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+        }
+
+        private static string CleanAccountName(string? value, string fallback)
+        {
+            return string.IsNullOrWhiteSpace(value) ? fallback.Trim() : value.Trim();
         }
 
         private static bool ContainsAll(string text, params string[] values)

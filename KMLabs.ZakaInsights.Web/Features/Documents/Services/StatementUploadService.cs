@@ -31,6 +31,8 @@ namespace KMLabs.ZakaInsights.Web.Features.Documents.Services
         public async Task<StatementUploadResult> UploadAsync(
             StatementProviderOption provider,
             IReadOnlyCollection<IBrowserFile> files,
+            bool isSavingsAccount,
+            string? savingsName,
             CancellationToken ct = default)
         {
             using var content = new MultipartFormDataContent();
@@ -38,6 +40,9 @@ namespace KMLabs.ZakaInsights.Web.Features.Documents.Services
 
             try
             {
+                content.Add(new StringContent(isSavingsAccount.ToString()), "isSavingsAccount");
+                content.Add(new StringContent(isSavingsAccount ? savingsName?.Trim() ?? string.Empty : string.Empty), "savingsName");
+
                 foreach (var file in files)
                 {
                     var stream = file.OpenReadStream(long.MaxValue, ct);

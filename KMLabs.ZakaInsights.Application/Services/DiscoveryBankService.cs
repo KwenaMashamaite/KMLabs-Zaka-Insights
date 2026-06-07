@@ -13,6 +13,7 @@ using KMLabs.ZakaInsights.StatementsImporter.Interfaces;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using DiscoveryTransactionEntity = KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Entities.DiscoveryTransaction;
+using ImporterStatementImportOptions = KMLabs.ZakaInsights.StatementsImporter.Core.Models.StatementImportOptions;
 
 namespace KMLabs.ZakaInsights.Application.Services
 {
@@ -37,7 +38,10 @@ namespace KMLabs.ZakaInsights.Application.Services
         }
 
         /// <inheritdoc />
-        public Task ImportStatementAsync(Stream stream, CancellationToken ct = default)
+        public Task ImportStatementAsync(
+            Stream stream,
+            StatementImportOptions? options = null,
+            CancellationToken ct = default)
         {
             _logger.LogDebug("Importing Discovery PDF statement.");
 
@@ -46,6 +50,7 @@ namespace KMLabs.ZakaInsights.Application.Services
                 DiscoveryStatementImportType.Pdf,
                 stream,
                 _currentUser.UserId,
+                ToImporterOptions(options),
                 ct);
         }
 
@@ -63,7 +68,7 @@ namespace KMLabs.ZakaInsights.Application.Services
                 try
                 {
                     await using var stream = file.OpenReadStream();
-                    await ImportStatementAsync(stream, ct);
+                    await ImportStatementAsync(stream, file.Options, ct);
 
                     results.Add(new StatementImportFileResult(
                         file.FileName,
@@ -102,7 +107,10 @@ namespace KMLabs.ZakaInsights.Application.Services
                 .ThenBy(account => account.AccountNumber)
                 .Select(account => new BankAccountInfo(
                     account.AccountNumber,
-                    account.AccountType.ToString()))
+                    account.AccountType.ToString(),
+                    account.Name,
+                    account.IsSavingsAccount,
+                    account.SavingsName))
                 .ToListAsync(ct);
         }
 
@@ -402,6 +410,13 @@ namespace KMLabs.ZakaInsights.Application.Services
                 .Replace("_", string.Empty);
 
             return Enum.TryParse(normalized, ignoreCase: true, out parsedAccountType);
+        }
+
+        private static ImporterStatementImportOptions? ToImporterOptions(StatementImportOptions? options)
+        {
+            return options == null
+                ? null
+                : new ImporterStatementImportOptions(options.IsSavingsAccount, options.SavingsName);
         }
 
         private sealed record DiscoverySummaryTransaction(

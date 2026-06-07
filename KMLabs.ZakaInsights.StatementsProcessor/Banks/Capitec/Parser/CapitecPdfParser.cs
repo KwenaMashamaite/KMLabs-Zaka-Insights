@@ -47,6 +47,7 @@ namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Capitec.Parser
                 .ToList();
 
             data.AccountType = ExtractAccountType(lines);
+            data.AccountName = ExtractAccountName(lines, data.AccountType);
             data.AccountNumber = ExtractAccountNumber(lines);
             data.FromDate = ExtractFromDate(lines);
             data.ToDate = ExtractToDate(lines);
@@ -78,6 +79,35 @@ namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Capitec.Parser
             }
 
             return "Unknown";
+        }
+
+        private static string ExtractAccountName(List<StatementLine> lines, string accountType)
+        {
+            var labels = new[] { "Account Name:", "Account Holder:", "Client Name:", "Name:" };
+
+            foreach (var label in labels)
+            {
+                var line = lines.FirstOrDefault(l => l.Text.Contains(label, StringComparison.OrdinalIgnoreCase));
+                if (line == null)
+                {
+                    continue;
+                }
+
+                var start = line.Text.IndexOf(label, StringComparison.OrdinalIgnoreCase);
+                var value = line.Text[(start + label.Length)..].Trim();
+                if (!string.IsNullOrWhiteSpace(value))
+                {
+                    return value;
+                }
+            }
+
+            var statementTitle = lines.FirstOrDefault(l =>
+                l.Text.EndsWith("Statement", StringComparison.OrdinalIgnoreCase) ||
+                l.Text.Contains("Transaction History", StringComparison.OrdinalIgnoreCase))?.Text;
+
+            return string.IsNullOrWhiteSpace(statementTitle)
+                ? accountType
+                : statementTitle;
         }
 
         private static string ExtractAccountNumber(List<StatementLine> lines)

@@ -1,5 +1,6 @@
 using KMLabs.ZakaInsights.StatementsImporter.Core.Enums;
 using KMLabs.ZakaInsights.StatementsImporter.Interfaces;
+using KMLabs.ZakaInsights.StatementsImporter.Core.Models;
 
 namespace KMLabs.ZakaInsights.StatementsImporter.Services
 {
@@ -17,6 +18,7 @@ namespace KMLabs.ZakaInsights.StatementsImporter.Services
             Enum importType,
             Stream stream,
             string userId,
+            StatementImportOptions? options = null,
             CancellationToken ct = default)
         {
             var importer = _importers.SingleOrDefault(x =>
@@ -28,7 +30,7 @@ namespace KMLabs.ZakaInsights.StatementsImporter.Services
                 throw new InvalidOperationException($"No statement importer is registered for provider '{provider}' and import type '{importType}'.");
             }
 
-            return importer.ImportAsync(stream, userId, ct);
+            return importer.ImportAsync(stream, userId, options, ct);
         }
     }
 }

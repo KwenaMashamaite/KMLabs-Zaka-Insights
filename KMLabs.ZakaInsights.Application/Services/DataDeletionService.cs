@@ -11,17 +11,20 @@ namespace KMLabs.ZakaInsights.Application.Services
     {
         private readonly ICapitecBankService _capitecBankService;
         private readonly IDiscoveryBankService _discoveryBankService;
+        private readonly ISavingsService _savingsService;
         private readonly AuthDbContext _authDb;
         private readonly ILogger<DataDeletionService> _logger;
 
         public DataDeletionService(
             ICapitecBankService capitecBankService,
             IDiscoveryBankService discoveryBankService,
+            ISavingsService savingsService,
             AuthDbContext authDb,
             ILogger<DataDeletionService> logger)
         {
             _capitecBankService = capitecBankService;
             _discoveryBankService = discoveryBankService;
+            _savingsService = savingsService;
             _authDb = authDb;
             _logger = logger;
         }
@@ -33,6 +36,7 @@ namespace KMLabs.ZakaInsights.Application.Services
             {
                 await _capitecBankService.DeleteUserDataAsync(userId, ct);
                 await _discoveryBankService.DeleteUserDataAsync(userId, ct);
+                await _savingsService.DeleteUserDataAsync(userId, ct);
                 await DeleteAuthenticationDataAsync(userId, ct);
             });
 

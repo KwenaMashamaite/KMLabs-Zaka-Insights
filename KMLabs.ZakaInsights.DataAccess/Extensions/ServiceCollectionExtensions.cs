@@ -1,5 +1,6 @@
 using KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Context;
 using KMLabs.ZakaInsights.DataAccess.Auth.Context;
+using KMLabs.ZakaInsights.DataAccess.Savings.Context;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -32,6 +33,12 @@ public static class ServiceCollectionExtensions
                 b.MigrationsHistoryTable("__EFMigrationsHistory", "auth"));
         });
 
+        services.AddDbContext<SavingsDbContext>(options =>
+        {
+            options.UseNpgsql(connectionString, b =>
+                b.MigrationsHistoryTable("__EFMigrationsHistory", "savings"));
+        });
+
         return services;
     }
 
@@ -47,5 +54,8 @@ public static class ServiceCollectionExtensions
 
         var authDb = scope.ServiceProvider.GetRequiredService<AuthDbContext>();
         await authDb.Database.MigrateAsync();
+
+        var savingsDb = scope.ServiceProvider.GetRequiredService<SavingsDbContext>();
+        await savingsDb.Database.MigrateAsync();
     }
 }

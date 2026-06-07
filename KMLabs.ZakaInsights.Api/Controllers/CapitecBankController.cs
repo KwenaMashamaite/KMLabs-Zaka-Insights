@@ -33,17 +33,24 @@ namespace KMLabs.ZakaInsights.Api.Controllers
         /// Imports an official Capitec PDF statement.
         /// </summary>
         /// <param name="file">The official Capitec PDF statement to import.</param>
+        /// <param name="isSavingsAccount">Indicates whether the imported bank account is used as a savings account.</param>
+        /// <param name="savingsName">The user's savings label for the imported bank account.</param>
         /// <param name="ct">A token used to cancel the import request.</param>
         /// <returns>A success response when the statement is accepted for import.</returns>
         [HttpPost("statements/import/pdf")]
         [Consumes("multipart/form-data")]
         [ValidateUploadedFile(".pdf")]
-        public async Task<IActionResult> ImportStatementPdf(IFormFile file, CancellationToken ct)
+        public async Task<IActionResult> ImportStatementPdf(
+            IFormFile file,
+            [FromForm] bool isSavingsAccount,
+            [FromForm] string? savingsName,
+            CancellationToken ct)
         {
             _logger.LogInformation("Capitec statement import requested.");
 
             using var stream = file.OpenReadStream();
-            await _capitecBankService.ImportStatementAsync(stream, ct);
+            var options = BuildImportOptions(isSavingsAccount, savingsName);
+            await _capitecBankService.ImportStatementAsync(stream, options, ct);
 
             _logger.LogInformation("Capitec statement import completed.");
 
@@ -55,17 +62,24 @@ namespace KMLabs.ZakaInsights.Api.Controllers
         /// Imports official Capitec PDF statements.
         /// </summary>
         /// <param name="files">The official Capitec PDF statements to import.</param>
+        /// <param name="isSavingsAccount">Indicates whether the imported bank account is used as a savings account.</param>
+        /// <param name="savingsName">The user's savings label for the imported bank account.</param>
         /// <param name="ct">A token used to cancel the import request.</param>
         /// <returns>The import result for each submitted statement.</returns>
         [HttpPost("statements/import/pdf/bulk")]
         [Consumes("multipart/form-data")]
         [ValidateUploadedFile(".pdf", ParameterName = "files")]
-        public async Task<IActionResult> ImportStatementPdfs([FromForm] List<IFormFile> files, CancellationToken ct)
+        public async Task<IActionResult> ImportStatementPdfs(
+            [FromForm] List<IFormFile> files,
+            [FromForm] bool isSavingsAccount,
+            [FromForm] string? savingsName,
+            CancellationToken ct)
         {
             _logger.LogInformation("Bulk Capitec statement import requested for {Count} files.", files.Count);
 
+            var options = BuildImportOptions(isSavingsAccount, savingsName);
             var importFiles = files
-                .Select(file => new StatementImportFile(file.FileName, file.OpenReadStream))
+                .Select(file => new StatementImportFile(file.FileName, file.OpenReadStream, options))
                 .ToList();
 
             var importResult = await _capitecBankService.ImportStatementsAsync(importFiles, ct);
@@ -149,6 +163,13 @@ namespace KMLabs.ZakaInsights.Api.Controllers
             }
 
             return $"{result.ImportedCount} of {result.TotalCount} statements imported. {result.FailedCount} failed.";
+        }
+
+        private static StatementImportOptions BuildImportOptions(bool isSavingsAccount, string? savingsName)
+        {
+            return new StatementImportOptions(
+                isSavingsAccount,
+                isSavingsAccount ? savingsName : null);
         }
     }
 }

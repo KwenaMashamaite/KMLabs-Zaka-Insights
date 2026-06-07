@@ -3,6 +3,7 @@ namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Capitec.Models.Pdf
     public class Statement
     {
         public string AccountNumber { get; set; } = null!;
+        public string AccountName { get; set; } = null!;
         public string AccountType { get; set; } = null!;
 
         public DateTime FromDate { get; set; }

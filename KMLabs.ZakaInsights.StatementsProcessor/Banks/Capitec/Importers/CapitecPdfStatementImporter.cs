@@ -1,3 +1,4 @@
+using KMLabs.ZakaInsights.StatementsImporter.Core.Models;
 using KMLabs.ZakaInsights.StatementsImporter.Banks.Capitec.Parser;
 using KMLabs.ZakaInsights.StatementsImporter.Banks.Capitec.Persistance;
 using KMLabs.ZakaInsights.StatementsImporter.Banks.Capitec.Reader;
@@ -29,7 +30,11 @@ namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Capitec.Importers
 
         public Enum ImportType => CapitecStatementImportType.Pdf;
 
-        public async Task ImportAsync(Stream stream, string userId, CancellationToken ct = default)
+        public async Task ImportAsync(
+            Stream stream,
+            string userId,
+            StatementImportOptions? options = null,
+            CancellationToken ct = default)
         {
             EnsureCapitecStatement(stream);
             ResetStream(stream);
@@ -38,7 +43,7 @@ namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Capitec.Importers
             var rows = RowBuilder.BuildRows(words);
             var statement = _parser.Parse(rows);
 
-            await _handler.HandleAsync(statement, userId, ct);
+            await _handler.HandleAsync(statement, userId, options, ct);
         }
 
         private void EnsureCapitecStatement(Stream stream)

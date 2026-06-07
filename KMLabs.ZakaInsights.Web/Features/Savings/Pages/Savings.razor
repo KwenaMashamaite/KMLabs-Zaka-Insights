@@ -11,6 +11,19 @@
 
     <section class="insights-workspace-grid">
         <MudPaper Class="insight-panel savings-workspace-panel" Elevation="0">
+            @if (isLoading)
+            {
+                <section class="insights-loading">
+                    <MudProgressCircular Color="Color.Primary" Indeterminate="true" />
+                    <MudText Typo="Typo.body2">Loading savings...</MudText>
+                </section>
+            }
+            else if (!string.IsNullOrWhiteSpace(errorMessage))
+            {
+                <MudAlert Severity="Severity.Error" Variant="Variant.Outlined">@errorMessage</MudAlert>
+            }
+            else
+            {
             <div class="panel-heading transactions-heading">
                 <div>
                     <h2>@ActiveViewTitle</h2>
@@ -47,11 +60,11 @@
                             {
                                 <div class="savings-account-row">
                                     <div>
-                                        <strong>@account.Name</strong>
-                                        <span>@account.BankName</span>
+                                        <strong>@account.DisplayName</strong>
+                                        <span>@account.Provider - @account.AccountName</span>
                                     </div>
-                                    <em>@FormatCurrency(account.Balance)</em>
-                                    <i style="--width: @FormatSavingsShare(account.Balance)%"></i>
+                                    <em>@FormatCurrency(account.CurrentBalance)</em>
+                                    <i style="--width: @FormatSavingsShare(account.CurrentBalance)%"></i>
                                 </div>
                             }
                         </div>
@@ -66,10 +79,10 @@
                         <div class="savings-allocation-chart" aria-label="Savings allocation">
                             @foreach (var account in SavingsAccounts)
                             {
-                                <div title="@($"{account.Name} {FormatCurrency(account.Balance)}")"
-                                     style="--height: @FormatSavingsShare(account.Balance)%">
+                                <div title="@($"{account.DisplayName} {FormatCurrency(account.CurrentBalance)}")"
+                                     style="--height: @FormatSavingsShare(account.CurrentBalance)%">
                                     <span></span>
-                                    <strong>@account.ShortName</strong>
+                                    <strong>@account.Provider</strong>
                                 </div>
                             }
                         </div>
@@ -135,14 +148,15 @@
                                     </div>
                                     <em>@FormatCurrency(target.SavedAmount) / @FormatCurrency(target.TargetAmount)</em>
                                     <div class="savings-progress-track">
-                                        <i style="--width: @target.ProgressPercentage%"></i>
+                                        <i style="--width: @GetProgressPercentage(target)%"></i>
                                     </div>
-                                    <small>@target.ProgressPercentage.ToString("0")% complete</small>
+                                    <small>@GetProgressPercentage(target).ToString("0")% complete</small>
                                 </div>
                             }
                         </div>
                     </div>
                 </div>
+            }
             }
         </MudPaper>
     </section>

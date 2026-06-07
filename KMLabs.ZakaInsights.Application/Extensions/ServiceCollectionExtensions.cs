@@ -33,6 +33,7 @@ namespace KMLabs.ZakaInsights.Application.Extensions
             services.AddScoped<IEmailSender, SmtpEmailSender>();
             services.AddScoped<IDiscoveryBankService, DiscoveryBankService>();
             services.AddScoped<ICapitecBankService, CapitecBankService>();
+            services.AddScoped<ISavingsService, SavingsService>();
 
             // Html templates
             services.AddScoped<HtmlRenderer>();

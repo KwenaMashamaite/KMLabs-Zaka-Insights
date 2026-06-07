@@ -11,6 +11,7 @@ using KMLabs.ZakaInsights.StatementsImporter.Interfaces;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using CapitecTransactionEntity = KMLabs.ZakaInsights.DataAccess.Banks.Capitec.Entities.Transaction;
+using ImporterStatementImportOptions = KMLabs.ZakaInsights.StatementsImporter.Core.Models.StatementImportOptions;
 
 namespace KMLabs.ZakaInsights.Application.Services
 {
@@ -35,7 +36,10 @@ namespace KMLabs.ZakaInsights.Application.Services
         }
 
         /// <inheritdoc />
-        public Task ImportStatementAsync(Stream stream, CancellationToken ct = default)
+        public Task ImportStatementAsync(
+            Stream stream,
+            StatementImportOptions? options = null,
+            CancellationToken ct = default)
         {
             _logger.LogDebug("Importing Capitec PDF statement.");
 
@@ -44,6 +48,7 @@ namespace KMLabs.ZakaInsights.Application.Services
                 CapitecStatementImportType.Pdf,
                 stream,
                 _currentUser.UserId,
+                ToImporterOptions(options),
                 ct);
         }
 
@@ -61,7 +66,7 @@ namespace KMLabs.ZakaInsights.Application.Services
                 try
                 {
                     await using var stream = file.OpenReadStream();
-                    await ImportStatementAsync(stream, ct);
+                    await ImportStatementAsync(stream, file.Options, ct);
 
                     results.Add(new StatementImportFileResult(
                         file.FileName,
@@ -100,7 +105,10 @@ namespace KMLabs.ZakaInsights.Application.Services
                 .ThenBy(account => account.AccountNumber)
                 .Select(account => new BankAccountInfo(
                     account.AccountNumber,
-                    account.AccountType.Name))
+                    account.AccountType.Name,
+                    account.Name,
+                    account.IsSavingsAccount,
+                    account.SavingsName))
                 .ToListAsync(ct);
         }
 
@@ -466,6 +474,13 @@ namespace KMLabs.ZakaInsights.Application.Services
         private static DateTime AsUtcDate(DateTime value)
         {
             return DateTime.SpecifyKind(value.Date, DateTimeKind.Utc);
+        }
+
+        private static ImporterStatementImportOptions? ToImporterOptions(StatementImportOptions? options)
+        {
+            return options == null
+                ? null
+                : new ImporterStatementImportOptions(options.IsSavingsAccount, options.SavingsName);
         }
 
         private sealed record CapitecSummaryTransaction(

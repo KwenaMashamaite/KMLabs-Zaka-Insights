@@ -1,3 +1,4 @@
+using KMLabs.ZakaInsights.StatementsImporter.Core.Models;
 using KMLabs.ZakaInsights.DataAccess.Banks.Capitec.Entities;
 using Microsoft.EntityFrameworkCore;
 using CapitecStatement = KMLabs.ZakaInsights.StatementsImporter.Banks.Capitec.Models.Pdf.Statement;
@@ -15,7 +16,11 @@ namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Capitec.Persistance
             _db = db;
         }
 
-        public async Task HandleAsync(CapitecStatement data, string userId, CancellationToken ct = default)
+        public async Task HandleAsync(
+            CapitecStatement data,
+            string userId,
+            StatementImportOptions? options = null,
+            CancellationToken ct = default)
         {
             var accountType = await _db.AccountTypes
                 .FirstOrDefaultAsync(x => x.Name == data.AccountType, ct);
@@ -39,11 +44,20 @@ namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Capitec.Persistance
                 account = new Account
                 {
                     AccountNumber = data.AccountNumber,
+                    Name = CleanAccountName(data.AccountName, data.AccountType),
                     UserId = userId,
+                    IsSavingsAccount = options?.IsSavingsAccount ?? false,
+                    SavingsName = CleanSavingsName(options?.SavingsName),
                     AccountTypeId = accountType.Id
                 };
 
                 _db.Accounts.Add(account);
+                await _db.SaveChangesAsync(ct);
+            }
+            else
+            {
+                account.Name = CleanAccountName(data.AccountName, data.AccountType);
+                ApplySavingsOptions(account, options);
                 await _db.SaveChangesAsync(ct);
             }
 
@@ -169,6 +183,27 @@ namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Capitec.Persistance
         private static string Normalize(string value)
         {
             return value.Trim().ToUpperInvariant();
+        }
+
+        private static void ApplySavingsOptions(Account account, StatementImportOptions? options)
+        {
+            if (options == null)
+            {
+                return;
+            }
+
+            account.IsSavingsAccount = options.IsSavingsAccount;
+            account.SavingsName = CleanSavingsName(options.SavingsName);
+        }
+
+        private static string? CleanSavingsName(string? value)
+        {
+            return string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+        }
+
+        private static string CleanAccountName(string? value, string fallback)
+        {
+            return string.IsNullOrWhiteSpace(value) ? fallback.Trim() : value.Trim();
         }
 
         private readonly record struct TransactionImportKey(

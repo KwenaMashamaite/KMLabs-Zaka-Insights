@@ -127,7 +127,11 @@ namespace KMLabs.ZakaInsights.Web.Features.Documents.Pages
 
             try
             {
-                var result = await StatementUploadService.UploadAsync(SelectedProvider, selectedFiles);
+                var result = await StatementUploadService.UploadAsync(
+                    SelectedProvider,
+                    selectedFiles,
+                    useAsSavingsAccount,
+                    savingsAccountName);
 
                 if (result.Success)
                 {

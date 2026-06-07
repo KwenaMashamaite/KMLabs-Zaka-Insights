@@ -11,6 +11,15 @@ namespace KMLabs.ZakaInsights.Web.Clients
             TRequest request,
             CancellationToken ct = default);
 
+        Task<TResponse> PutAsync<TRequest, TResponse>(
+            string endpoint,
+            TRequest request,
+            CancellationToken ct = default);
+
+        Task DeleteAsync(
+            string endpoint,
+            CancellationToken ct = default);
+
         Task<HttpResponseMessage> PostMultipartAsync(
             string endpoint,
             MultipartFormDataContent content,

@@ -40,6 +40,27 @@ namespace KMLabs.ZakaInsights.Web.Clients
             return await ReadDataAsync<TResponse>(response, ct);
         }
 
+        public async Task<TResponse> PutAsync<TRequest, TResponse>(
+            string endpoint,
+            TRequest request,
+            CancellationToken ct = default)
+        {
+            EnsureConfigured();
+            await AddBearerTokenAsync(ct);
+
+            var response = await _httpClient.PutAsJsonAsync(endpoint, request, ct);
+            return await ReadDataAsync<TResponse>(response, ct);
+        }
+
+        public async Task DeleteAsync(string endpoint, CancellationToken ct = default)
+        {
+            EnsureConfigured();
+            await AddBearerTokenAsync(ct);
+
+            var response = await _httpClient.DeleteAsync(endpoint, ct);
+            await EnsureSuccessAsync(response, ct);
+        }
+
         public Task<HttpResponseMessage> PostMultipartAsync(
             string endpoint,
             MultipartFormDataContent content,
@@ -100,6 +121,35 @@ namespace KMLabs.ZakaInsights.Web.Clients
 
             return envelope.Data
                 ?? throw new InvalidOperationException("The API response did not include data.");
+        }
+
+        private static async Task EnsureSuccessAsync(HttpResponseMessage response, CancellationToken ct)
+        {
+            var body = await response.Content.ReadAsStringAsync(ct);
+
+            if (string.IsNullOrWhiteSpace(body))
+            {
+                if (!response.IsSuccessStatusCode)
+                {
+                    throw new InvalidOperationException("The API request failed.");
+                }
+
+                return;
+            }
+
+            var envelope = JsonSerializer.Deserialize<ApiEnvelope<object>>(
+                body,
+                new JsonSerializerOptions(JsonSerializerDefaults.Web));
+
+            if (envelope == null)
+            {
+                throw new InvalidOperationException("The API response could not be read.");
+            }
+
+            if (!response.IsSuccessStatusCode || !envelope.Success)
+            {
+                throw new InvalidOperationException(envelope.Message);
+            }
         }
 
         private void EnsureConfigured()

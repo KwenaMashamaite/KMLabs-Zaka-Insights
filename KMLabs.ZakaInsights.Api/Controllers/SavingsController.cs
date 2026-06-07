@@ -1,0 +1,121 @@
+using KMLabs.ZakaInsights.Api.Models;
+using KMLabs.ZakaInsights.Application.Interfaces;
+using KMLabs.ZakaInsights.DTOs.Savings;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+
+namespace KMLabs.ZakaInsights.Api.Controllers
+{
+    /// <summary>
+    /// Provides operations for savings accounts and savings targets.
+    /// </summary>
+    [ApiController]
+    [Route("api/savings")]
+    [Authorize]
+    public sealed class SavingsController : ControllerBase
+    {
+        private readonly ISavingsService _savingsService;
+
+        public SavingsController(ISavingsService savingsService)
+        {
+            _savingsService = savingsService;
+        }
+
+        /// <summary>
+        /// Gets bank accounts that the user has marked as savings accounts.
+        /// </summary>
+        /// <param name="ct">A token used to cancel the request.</param>
+        /// <returns>The user's savings bank accounts.</returns>
+        [HttpGet("accounts")]
+        public async Task<IActionResult> GetAccounts(CancellationToken ct)
+        {
+            var accounts = await _savingsService.GetSavingsAccountsAsync(ct);
+            var result = ApiResponse<IReadOnlyList<SavingsAccountInfo>>.SuccessResponse(
+                "Savings accounts retrieved successfully.",
+                accounts);
+
+            return Ok(result);
+        }
+
+        /// <summary>
+        /// Gets savings targets created by the user.
+        /// </summary>
+        /// <param name="ct">A token used to cancel the request.</param>
+        /// <returns>The user's savings targets.</returns>
+        [HttpGet("targets")]
+        public async Task<IActionResult> GetTargets(CancellationToken ct)
+        {
+            var targets = await _savingsService.GetTargetsAsync(ct);
+            var result = ApiResponse<IReadOnlyList<SavingsTarget>>.SuccessResponse(
+                "Savings targets retrieved successfully.",
+                targets);
+
+            return Ok(result);
+        }
+
+        /// <summary>
+        /// Creates a savings target.
+        /// </summary>
+        /// <param name="request">The savings target details.</param>
+        /// <param name="ct">A token used to cancel the request.</param>
+        /// <returns>The created savings target.</returns>
+        [HttpPost("targets")]
+        public async Task<IActionResult> CreateTarget([FromBody] CreateSavingsTargetRequest request, CancellationToken ct)
+        {
+            try
+            {
+                var target = await _savingsService.CreateTargetAsync(request, ct);
+                var result = ApiResponse<SavingsTarget>.SuccessResponse("Savings target created successfully.", target);
+
+                return Ok(result);
+            }
+            catch (InvalidOperationException ex)
+            {
+                var result = ApiResponse<object>.ErrorResponse(ex.Message);
+                return BadRequest(result);
+            }
+        }
+
+        /// <summary>
+        /// Updates a savings target.
+        /// </summary>
+        /// <param name="id">The savings target identifier.</param>
+        /// <param name="request">The savings target details.</param>
+        /// <param name="ct">A token used to cancel the request.</param>
+        /// <returns>The updated savings target.</returns>
+        [HttpPut("targets/{id:int}")]
+        public async Task<IActionResult> UpdateTarget(
+            int id,
+            [FromBody] UpdateSavingsTargetRequest request,
+            CancellationToken ct)
+        {
+            try
+            {
+                var target = await _savingsService.UpdateTargetAsync(id, request, ct);
+                var result = ApiResponse<SavingsTarget>.SuccessResponse("Savings target updated successfully.", target);
+
+                return Ok(result);
+            }
+            catch (InvalidOperationException ex)
+            {
+                var result = ApiResponse<object>.ErrorResponse(ex.Message);
+                return BadRequest(result);
+            }
+        }
+
+        /// <summary>
+        /// Deletes a savings target.
+        /// </summary>
+        /// <param name="id">The savings target identifier.</param>
+        /// <param name="ct">A token used to cancel the request.</param>
+        /// <returns>A success response when the target has been deleted.</returns>
+        [HttpDelete("targets/{id:int}")]
+        public async Task<IActionResult> DeleteTarget(int id, CancellationToken ct)
+        {
+            await _savingsService.DeleteTargetAsync(id, ct);
+            var result = ApiResponse<object>.SuccessResponse("Savings target deleted successfully.");
+
+            return Ok(result);
+        }
+    }
+}
