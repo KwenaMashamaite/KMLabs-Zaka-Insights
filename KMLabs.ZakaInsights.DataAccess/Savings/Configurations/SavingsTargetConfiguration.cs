@@ -22,10 +22,11 @@ namespace KMLabs.ZakaInsights.DataAccess.Savings.Configurations
                 .IsRequired()
                 .HasMaxLength(120);
 
-            builder.Property(x => x.TargetAmount)
-                .HasPrecision(18, 2);
+            builder.Property(x => x.AccountNumber)
+                .IsRequired()
+                .HasMaxLength(64);
 
-            builder.Property(x => x.SavedAmount)
+            builder.Property(x => x.TargetAmount)
                 .HasPrecision(18, 2);
 
             builder.Property(x => x.TargetDate)
@@ -35,6 +36,7 @@ namespace KMLabs.ZakaInsights.DataAccess.Savings.Configurations
                 .IsRequired();
 
             builder.HasIndex(x => x.UserId);
+            builder.HasIndex(x => new { x.UserId, x.AccountNumber });
         }
     }
 }

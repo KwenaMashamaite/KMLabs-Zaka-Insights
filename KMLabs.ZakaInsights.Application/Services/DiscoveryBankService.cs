@@ -3,6 +3,7 @@ using KMLabs.ZakaInsights.Application.Interfaces;
 using KMLabs.ZakaInsights.Application.Security;
 using KMLabs.ZakaInsights.DTOs.Banking.Common;
 using KMLabs.ZakaInsights.DTOs.Banking.Discovery;
+using KMLabs.ZakaInsights.DTOs.Savings;
 using KMLabs.ZakaInsights.DTOs.Statements;
 using KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Context;
 using KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Enums;
@@ -111,6 +112,32 @@ namespace KMLabs.ZakaInsights.Application.Services
                     account.Name,
                     account.AccountType == DiscoveryAccountType.SavingsAccount,
                     account.SavingsName))
+                .ToListAsync(ct);
+        }
+
+        /// <inheritdoc />
+        public async Task<IReadOnlyList<SavingsAccountInfo>> GetSavingsAccountsAsync(CancellationToken ct = default)
+        {
+            _logger.LogDebug("Getting Discovery Bank savings accounts.");
+
+            return await _db.Accounts
+                .AsNoTracking()
+                .Where(account =>
+                    account.UserId == _currentUser.UserId &&
+                    account.AccountType == DiscoveryAccountType.SavingsAccount)
+                .OrderBy(account => account.Name)
+                .ThenBy(account => account.AccountNumber)
+                .Select(account => new SavingsAccountInfo(
+                    "Discovery Bank",
+                    account.AccountNumber,
+                    account.AccountType.ToString(),
+                    account.Name,
+                    account.SavingsName ?? account.Name,
+                    account.Statements
+                        .OrderByDescending(statement => statement.PeriodTo)
+                        .ThenByDescending(statement => statement.Id)
+                        .Select(statement => statement.ClosingBalance)
+                        .FirstOrDefault()))
                 .ToListAsync(ct);
         }
 

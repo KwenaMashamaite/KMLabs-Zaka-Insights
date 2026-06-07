@@ -1814,6 +1814,10 @@ a {
     min-height: min(650px, calc(100vh - 230px));
 }
 
+.savings-account-filter {
+    width: min(360px, 100%);
+}
+
 .savings-overview-grid,
 .savings-target-grid {
     display: grid;

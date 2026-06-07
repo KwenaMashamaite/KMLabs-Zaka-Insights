@@ -11,31 +11,41 @@ namespace KMLabs.ZakaInsights.Web.Features.Savings.Pages
         private IZakaInsightsClient ZakaInsightsClient { get; set; } = default!;
 
         private static readonly CultureInfo CurrencyCulture = CultureInfo.GetCultureInfo("en-ZA");
+        private const string AllAccountsValue = "";
 
         private SavingsView activeView = SavingsView.Current;
+        private string selectedAccountNumber = AllAccountsValue;
+        private string? targetAccountNumber;
         private string? targetName;
         private decimal? targetAmount;
-        private decimal? targetSavedAmount;
         private DateTime? targetDate = DateTime.Today.AddMonths(6);
         private bool isLoading;
         private string? errorMessage;
         private IReadOnlyList<SavingsAccountInfo> savingsAccounts = [];
         private IReadOnlyList<SavingsTarget> savingsTargets = [];
 
-        private IReadOnlyList<SavingsAccountInfo> SavingsAccounts => savingsAccounts;
+        private IReadOnlyList<SavingsAccountInfo> VisibleSavingsAccounts => string.IsNullOrWhiteSpace(selectedAccountNumber)
+            ? savingsAccounts
+            : savingsAccounts
+                .Where(account => string.Equals(account.AccountNumber, selectedAccountNumber, StringComparison.OrdinalIgnoreCase))
+                .ToList();
 
-        private IReadOnlyList<SavingsTarget> SavingsTargets => savingsTargets;
+        private IReadOnlyList<SavingsTarget> VisibleSavingsTargets => string.IsNullOrWhiteSpace(selectedAccountNumber)
+            ? savingsTargets
+            : savingsTargets
+                .Where(target => string.Equals(target.AccountNumber, selectedAccountNumber, StringComparison.OrdinalIgnoreCase))
+                .ToList();
 
-        private decimal TotalSavings => SavingsAccounts.Sum(account => account.CurrentBalance);
+        private decimal TotalSavings => VisibleSavingsAccounts.Sum(account => account.CurrentBalance);
 
-        private decimal TotalTargetAmount => SavingsTargets.Sum(target => target.TargetAmount);
+        private decimal TotalTargetAmount => VisibleSavingsTargets.Sum(target => target.TargetAmount);
 
-        private decimal TotalTargetSaved => SavingsTargets.Sum(target => target.SavedAmount);
+        private decimal TotalTargetSaved => VisibleSavingsTargets.Sum(target => target.SavedAmount);
 
         private IReadOnlyList<SavingsMetric> SavingsMetrics =>
         [
             new("Total savings", FormatCurrency(TotalSavings)),
-            new("Savings accounts", SavingsAccounts.Count.ToString("N0", CultureInfo.InvariantCulture)),
+            new("Savings accounts", VisibleSavingsAccounts.Count.ToString("N0", CultureInfo.InvariantCulture)),
             new("Target progress", $"{GetOverallTargetProgress():0}%"),
             new("Still needed", FormatCurrency(Math.Max(0m, TotalTargetAmount - TotalTargetSaved)))
         ];
@@ -48,9 +58,9 @@ namespace KMLabs.ZakaInsights.Web.Features.Savings.Pages
 
         private bool IsAddTargetDisabled =>
             isLoading ||
+            string.IsNullOrWhiteSpace(targetAccountNumber) ||
             string.IsNullOrWhiteSpace(targetName) ||
             targetAmount is null or <= 0m ||
-            targetSavedAmount is null or < 0m ||
             targetDate is null;
 
         protected override async Task OnInitializedAsync()
@@ -61,6 +71,12 @@ namespace KMLabs.ZakaInsights.Web.Features.Savings.Pages
         private void SetActiveView(SavingsView view)
         {
             activeView = view;
+        }
+
+        private Task OnSelectedAccountChanged(string value)
+        {
+            selectedAccountNumber = value ?? AllAccountsValue;
+            return Task.CompletedTask;
         }
 
         private string GetViewButtonClass(SavingsView view)
@@ -76,9 +92,9 @@ namespace KMLabs.ZakaInsights.Web.Features.Savings.Pages
             }
 
             var request = new CreateSavingsTargetRequest(
+                targetAccountNumber!.Trim(),
                 targetName!.Trim(),
                 targetAmount!.Value,
-                Math.Min(targetSavedAmount!.Value, targetAmount.Value),
                 targetDate!.Value);
 
             await ZakaInsightsClient.PostAsync<CreateSavingsTargetRequest, SavingsTarget>(
@@ -87,7 +103,6 @@ namespace KMLabs.ZakaInsights.Web.Features.Savings.Pages
 
             targetName = null;
             targetAmount = null;
-            targetSavedAmount = null;
             targetDate = DateTime.Today.AddMonths(6);
 
             await LoadSavingsAsync();
@@ -102,6 +117,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Savings.Pages
             {
                 savingsAccounts = await ZakaInsightsClient.GetAsync<IReadOnlyList<SavingsAccountInfo>>("api/savings/accounts");
                 savingsTargets = await ZakaInsightsClient.GetAsync<IReadOnlyList<SavingsTarget>>("api/savings/targets");
+                SyncSelectedAccounts();
             }
             catch (Exception ex)
             {
@@ -112,6 +128,25 @@ namespace KMLabs.ZakaInsights.Web.Features.Savings.Pages
             finally
             {
                 isLoading = false;
+            }
+        }
+
+        private void SyncSelectedAccounts()
+        {
+            var accountNumbers = savingsAccounts
+                .Select(account => account.AccountNumber)
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+            if (!string.IsNullOrWhiteSpace(selectedAccountNumber) &&
+                !accountNumbers.Contains(selectedAccountNumber))
+            {
+                selectedAccountNumber = AllAccountsValue;
+            }
+
+            if (string.IsNullOrWhiteSpace(targetAccountNumber) ||
+                !accountNumbers.Contains(targetAccountNumber))
+            {
+                targetAccountNumber = savingsAccounts.FirstOrDefault()?.AccountNumber;
             }
         }
 

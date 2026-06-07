@@ -31,6 +31,11 @@ namespace KMLabs.ZakaInsights.DataAccess.Savings.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
+                    b.Property<string>("AccountNumber")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
                     b.Property<DateTime>("CreatedAtUtc")
                         .HasColumnType("timestamp with time zone");
 
@@ -38,10 +43,6 @@ namespace KMLabs.ZakaInsights.DataAccess.Savings.Migrations
                         .IsRequired()
                         .HasMaxLength(120)
                         .HasColumnType("character varying(120)");
-
-                    b.Property<decimal>("SavedAmount")
-                        .HasPrecision(18, 2)
-                        .HasColumnType("numeric(18,2)");
 
                     b.Property<decimal>("TargetAmount")
                         .HasPrecision(18, 2)
@@ -58,6 +59,8 @@ namespace KMLabs.ZakaInsights.DataAccess.Savings.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("UserId");
+
+                    b.HasIndex("UserId", "AccountNumber");
 
                     b.ToTable("Targets", "savings");
                 });

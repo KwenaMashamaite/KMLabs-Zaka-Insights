@@ -8,9 +8,9 @@ namespace KMLabs.ZakaInsights.DataAccess.Savings.Entities
 
         public string Name { get; set; } = null!;
 
-        public decimal TargetAmount { get; set; }
+        public string AccountNumber { get; set; } = null!;
 
-        public decimal SavedAmount { get; set; }
+        public decimal TargetAmount { get; set; }
 
         public DateTime TargetDate { get; set; }
 

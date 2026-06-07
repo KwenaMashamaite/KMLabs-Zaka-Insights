@@ -1,5 +1,6 @@
 using KMLabs.ZakaInsights.DTOs.Banking.Common;
 using KMLabs.ZakaInsights.DTOs.Banking.Discovery;
+using KMLabs.ZakaInsights.DTOs.Savings;
 using KMLabs.ZakaInsights.DTOs.Statements;
 
 namespace KMLabs.ZakaInsights.Application.Interfaces
@@ -37,6 +38,13 @@ namespace KMLabs.ZakaInsights.Application.Interfaces
         /// <param name="ct">A token used to cancel the request.</param>
         /// <returns>The imported Discovery Bank account information.</returns>
         Task<IReadOnlyList<BankAccountInfo>> GetAccountsAsync(CancellationToken ct = default);
+
+        /// <summary>
+        /// Gets imported Discovery Bank accounts.
+        /// </summary>
+        /// <param name="ct">A token used to cancel the request.</param>
+        /// <returns>The imported Discovery Bank savings account information.</returns>
+        Task<IReadOnlyList<SavingsAccountInfo>> GetSavingsAccountsAsync(CancellationToken ct = default);
 
         /// <summary>
         /// Gets imported Discovery Bank transactions that match the supplied filter.

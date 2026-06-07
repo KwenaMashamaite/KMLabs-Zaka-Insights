@@ -29,6 +29,21 @@
                     <h2>@ActiveViewTitle</h2>
                 </div>
                 <div class="insights-actions">
+                    <MudSelect T="string"
+                               Label="Account"
+                               Variant="Variant.Outlined"
+                               Margin="Margin.Dense"
+                               Class="savings-account-filter"
+                               Value="selectedAccountNumber"
+                               ValueChanged="OnSelectedAccountChanged">
+                        <MudSelectItem T="string" Value="@AllAccountsValue">All savings accounts</MudSelectItem>
+                        @foreach (var account in savingsAccounts)
+                        {
+                            <MudSelectItem T="string" Value="@account.AccountNumber">
+                                @account.AccountNumber - @account.DisplayName
+                            </MudSelectItem>
+                        }
+                    </MudSelect>
                     <MudButtonGroup Color="Color.Primary" Variant="Variant.Outlined" Size="Size.Medium">
                         <MudButton Class="@GetViewButtonClass(SavingsView.Current)" OnClick="() => SetActiveView(SavingsView.Current)">Current savings</MudButton>
                         <MudButton Class="@GetViewButtonClass(SavingsView.Targets)" OnClick="() => SetActiveView(SavingsView.Targets)">Targets</MudButton>
@@ -52,16 +67,16 @@
                     <div class="savings-panel savings-balance-panel">
                         <div class="panel-subheading">
                             <span>Savings accounts</span>
-                            <strong>@SavingsAccounts.Count active</strong>
+                            <strong>@VisibleSavingsAccounts.Count active</strong>
                         </div>
 
                         <div class="savings-account-list">
-                            @foreach (var account in SavingsAccounts)
+                            @foreach (var account in VisibleSavingsAccounts)
                             {
                                 <div class="savings-account-row">
                                     <div>
                                         <strong>@account.DisplayName</strong>
-                                        <span>@account.Provider - @account.AccountName</span>
+                                        <span>@account.AccountNumber - @account.AccountName</span>
                                     </div>
                                     <em>@FormatCurrency(account.CurrentBalance)</em>
                                     <i style="--width: @FormatSavingsShare(account.CurrentBalance)%"></i>
@@ -77,12 +92,12 @@
                         </div>
 
                         <div class="savings-allocation-chart" aria-label="Savings allocation">
-                            @foreach (var account in SavingsAccounts)
+                            @foreach (var account in VisibleSavingsAccounts)
                             {
                                 <div title="@($"{account.DisplayName} {FormatCurrency(account.CurrentBalance)}")"
                                      style="--height: @FormatSavingsShare(account.CurrentBalance)%">
                                     <span></span>
-                                    <strong>@account.Provider</strong>
+                                    <strong>@account.DisplayName</strong>
                                 </div>
                             }
                         </div>
@@ -99,6 +114,18 @@
                         </div>
 
                         <div class="savings-target-fields">
+                            <MudSelect T="string"
+                                       Label="Savings account"
+                                       Variant="Variant.Outlined"
+                                       Margin="Margin.Dense"
+                                       @bind-Value="targetAccountNumber">
+                                @foreach (var account in savingsAccounts)
+                                {
+                                    <MudSelectItem T="string" Value="@account.AccountNumber">
+                                        @account.AccountNumber - @account.DisplayName
+                                    </MudSelectItem>
+                                }
+                            </MudSelect>
                             <MudTextField T="string"
                                           Label="Target name"
                                           Variant="Variant.Outlined"
@@ -110,12 +137,6 @@
                                              Margin="Margin.Dense"
                                              Min="0"
                                              @bind-Value="targetAmount" />
-                            <MudNumericField T="decimal?"
-                                             Label="Saved so far"
-                                             Variant="Variant.Outlined"
-                                             Margin="Margin.Dense"
-                                             Min="0"
-                                             @bind-Value="targetSavedAmount" />
                             <MudDatePicker Label="Target date"
                                            Variant="Variant.Outlined"
                                            Margin="Margin.Dense"
@@ -135,17 +156,18 @@
                     <div class="savings-panel savings-target-list-panel">
                         <div class="panel-subheading">
                             <span>Progress</span>
-                            <strong>@SavingsTargets.Count targets</strong>
+                            <strong>@VisibleSavingsTargets.Count targets</strong>
                         </div>
 
                         <div class="savings-target-list">
-                            @foreach (var target in SavingsTargets)
+                            @foreach (var target in VisibleSavingsTargets)
                             {
                                 <div class="savings-target-card">
                                     <div>
                                         <strong>@target.Name</strong>
                                         <span>@target.TargetDate.ToString("dd MMM yyyy")</span>
                                     </div>
+                                    <span>@target.AccountNumber - @target.AccountName</span>
                                     <em>@FormatCurrency(target.SavedAmount) / @FormatCurrency(target.TargetAmount)</em>
                                     <div class="savings-progress-track">
                                         <i style="--width: @GetProgressPercentage(target)%"></i>

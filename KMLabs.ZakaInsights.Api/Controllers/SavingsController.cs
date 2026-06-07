@@ -22,7 +22,7 @@ namespace KMLabs.ZakaInsights.Api.Controllers
         }
 
         /// <summary>
-        /// Gets bank accounts that the user has marked as savings accounts.
+        /// Gets savings accounts
         /// </summary>
         /// <param name="ct">A token used to cancel the request.</param>
         /// <returns>The user's savings bank accounts.</returns>
@@ -38,7 +38,7 @@ namespace KMLabs.ZakaInsights.Api.Controllers
         }
 
         /// <summary>
-        /// Gets savings targets created by the user.
+        /// Gets savings targets.
         /// </summary>
         /// <param name="ct">A token used to cancel the request.</param>
         /// <returns>The user's savings targets.</returns>
