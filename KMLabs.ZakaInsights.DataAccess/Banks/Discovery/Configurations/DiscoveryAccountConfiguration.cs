@@ -24,9 +24,6 @@ namespace KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Configurations
                 .IsRequired()
                 .HasMaxLength(64);
 
-            builder.Property(x => x.IsSavingsAccount)
-                .IsRequired();
-
             builder.Property(x => x.SavingsName)
                 .HasMaxLength(120);
 

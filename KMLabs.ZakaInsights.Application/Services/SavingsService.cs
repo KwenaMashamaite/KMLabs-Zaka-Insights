@@ -2,6 +2,7 @@ using System.Transactions;
 using KMLabs.ZakaInsights.Application.Interfaces;
 using KMLabs.ZakaInsights.Application.Security;
 using KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Context;
+using KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Enums;
 using KMLabs.ZakaInsights.DataAccess.Savings.Context;
 using KMLabs.ZakaInsights.DTOs.Savings;
 using Microsoft.EntityFrameworkCore;
@@ -57,7 +58,7 @@ namespace KMLabs.ZakaInsights.Application.Services
 
             var discoveryAccounts = await _discoveryDb.Accounts
                 .AsNoTracking()
-                .Where(account => account.UserId == userId && account.IsSavingsAccount)
+                .Where(account => account.UserId == userId && account.AccountType == DiscoveryAccountType.SavingsAccount)
                 .Select(account => new SavingsAccountInfo(
                     "Discovery Bank",
                     account.AccountNumber,

@@ -9,6 +9,7 @@ namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Discovery.Parser
         private static readonly Regex DateRegex = new(@"^\d{1,2} \w{3} \d{4}\b", RegexOptions.Compiled);
         private static readonly Regex AmountRegex = new(@"(?<sign>-)?\s?R\s?\d[\d\s]*\.\d{2}", RegexOptions.Compiled);
         private static readonly Regex AccountSummaryRegex = new(@"^Discovery .+ (?<account>\d{10,})$", RegexOptions.Compiled);
+        private static readonly Regex SavingsAccountSummaryRegex = new(@"^Discovery .+ (?<account>\d{8,})$", RegexOptions.Compiled);
         private static readonly Regex CardNumberRegex = new(@"^\*\*\*\d{4}\s+", RegexOptions.Compiled);
 
         private static readonly string[] TransactionPrefixes =
@@ -30,20 +31,27 @@ namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Discovery.Parser
 
         public Statement Parse(List<string> lines)
         {
+            var isSavings = IsSavingsStatement(lines);
             var result = new Statement
             {
-                AccountNumber = ExtractAccountNumber(lines),
-                Name = ExtractName(lines),
+                AccountNumber = ExtractAccountNumber(lines, isSavings),
+                Name = ExtractName(lines, isSavings),
                 StatementDate = ExtractDate(lines, "Statement date"),
-                IsCredit = lines.Any(l => l.Contains("Credit limit"))
+                IsCredit = lines.Any(l => l.Contains("Credit limit", StringComparison.OrdinalIgnoreCase)),
+                IsSavingsAccount = isSavings
             };
 
             var (from, to) = ExtractPeriod(lines);
             result.PeriodFrom = from;
             result.PeriodTo = to;
 
-            result.OpeningBalance = ExtractAmount(lines, "Opening balance");
-            result.ClosingBalance = ExtractAmount(lines, "Closing balance");
+            result.OpeningBalance = isSavings
+                ? ExtractAmount(lines, "Opening balance", "Opening Balance", "Balance brought forward")
+                : ExtractAmount(lines, "Opening balance");
+
+            result.ClosingBalance = isSavings
+                ? ExtractAmount(lines, "Closing balance", "Closing Balance", "Current balance", "Available balance")
+                : ExtractAmount(lines, "Closing balance");
 
             if (result.IsCredit)
             {
@@ -52,17 +60,24 @@ namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Discovery.Parser
                 result.FullPaymentDue = ExtractOptionalAmount(lines, "Full payment due");
                 result.PaymentDate = ExtractDate(lines, "Payment date");
             }
+            else if (result.IsSavingsAccount)
+            {
+                result.NoticePeriodDays = ExtractNoticePeriodDays(lines);
+                result.CreditInterestRatePercent = ExtractCreditInterestRatePercent(lines);
+            }
 
-            result.Transactions = ExtractTransactions(lines);
+            result.Transactions = ExtractTransactions(lines, isSavings);
 
             return result;
         }
 
-        private string ExtractAccountNumber(List<string> lines)
+        private string ExtractAccountNumber(List<string> lines, bool isSavings)
         {
+            var regex = isSavings ? SavingsAccountSummaryRegex : AccountSummaryRegex;
+
             foreach (var line in lines)
             {
-                var match = AccountSummaryRegex.Match(line);
+                var match = regex.Match(line);
                 if (match.Success)
                 {
                     return match.Groups["account"].Value;
@@ -72,23 +87,43 @@ namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Discovery.Parser
             throw new Exception("Discovery account number not found");
         }
 
-        private string ExtractName(List<string> lines)
+        private static bool IsSavingsStatement(List<string> lines)
         {
-            return lines.First(l => l.StartsWith("Discovery"))
+            return lines.Any(l =>
+                l.Contains("savings", StringComparison.OrdinalIgnoreCase)
+                || l.Contains("notice account", StringComparison.OrdinalIgnoreCase)
+                || l.Contains("demand account", StringComparison.OrdinalIgnoreCase));
+        }
+
+        private string ExtractName(List<string> lines, bool isSavings)
+        {
+            if (!isSavings)
+            {
+                return lines.First(l => l.StartsWith("Discovery"))
+                    .Replace("statement", "", StringComparison.OrdinalIgnoreCase)
+                    .Trim();
+            }
+
+            var line = lines.FirstOrDefault(l =>
+                    l.StartsWith("Discovery", StringComparison.OrdinalIgnoreCase)
+                    && l.EndsWith("statement", StringComparison.OrdinalIgnoreCase))
+                ?? lines.First(l => l.StartsWith("Discovery", StringComparison.OrdinalIgnoreCase));
+
+            return line
                 .Replace("statement", "", StringComparison.OrdinalIgnoreCase)
                 .Trim();
         }
 
         private DateTime ExtractDate(List<string> lines, string label)
         {
-            var line = lines.First(l => l.Contains(label));
+            var line = lines.First(l => l.Contains(label, StringComparison.OrdinalIgnoreCase));
             var match = Regex.Match(line, @"\d{1,2} \w{3,9} \d{4}");
             return ParseDiscoveryDate(match.Value);
         }
 
         private (DateTime, DateTime) ExtractPeriod(List<string> lines)
         {
-            var line = lines.First(l => l.Contains("Statement period"));
+            var line = lines.First(l => l.Contains("Statement period", StringComparison.OrdinalIgnoreCase));
             var match = Regex.Match(line, @"(\d{1,2} \w{3,9} \d{4}) - (\d{1,2} \w{3,9} \d{4})");
 
             return (
@@ -97,13 +132,13 @@ namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Discovery.Parser
             );
         }
 
-        private decimal ExtractAmount(List<string> lines, string label)
+        private decimal ExtractAmount(List<string> lines, params string[] labels)
         {
-            var line = lines.First(l => l.Contains(label));
+            var line = lines.First(l => labels.Any(label => l.Contains(label, StringComparison.OrdinalIgnoreCase)));
 
             var match = AmountRegex.Match(line);
             if (!match.Success)
-                throw new Exception($"Amount not found for '{label}'");
+                throw new Exception($"Amount not found for '{labels[0]}'");
 
             return ParseAmount(match.Value);
         }
@@ -123,6 +158,36 @@ namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Discovery.Parser
             return ParseAmount(match.Value);
         }
 
+        private static int? ExtractNoticePeriodDays(List<string> lines)
+        {
+            var line = lines.FirstOrDefault(l => l.StartsWith("Notice period", StringComparison.OrdinalIgnoreCase));
+            if (line == null)
+            {
+                return null;
+            }
+
+            var match = Regex.Match(line, @"Notice period\s+(?<days>\d+)\s+Days", RegexOptions.IgnoreCase);
+
+            return match.Success && int.TryParse(match.Groups["days"].Value, out var days)
+                ? days
+                : null;
+        }
+
+        private static decimal? ExtractCreditInterestRatePercent(List<string> lines)
+        {
+            foreach (var line in lines)
+            {
+                var match = Regex.Match(line, @"\+\s*(?<rate>\d+(?:\.\d+)?)%", RegexOptions.IgnoreCase);
+                if (match.Success &&
+                    decimal.TryParse(match.Groups["rate"].Value, NumberStyles.Number, CultureInfo.InvariantCulture, out var rate))
+                {
+                    return rate;
+                }
+            }
+
+            return null;
+        }
+
         private static decimal ParseAmount(string raw)
         {
             var cleaned = raw
@@ -137,10 +202,12 @@ namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Discovery.Parser
             return value;
         }
 
-        private List<Transaction> ExtractTransactions(List<string> lines)
+        private List<Transaction> ExtractTransactions(List<string> lines, bool isSavings)
         {
             var transactions = new List<Transaction>();
-            var start = lines.FindIndex(l => l.StartsWith("Date Card"));
+            var start = isSavings
+                ? lines.FindIndex(IsSavingsTransactionHeader)
+                : lines.FindIndex(l => l.StartsWith("Date Card"));
             if (start == -1) return transactions;
 
             var pendingPrefixLines = new List<string>();
@@ -151,12 +218,12 @@ namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Discovery.Parser
             {
                 var line = lines[i];
 
-                if (IsTransactionTableEnd(line))
+                if (IsTransactionTableEnd(line, isSavings))
                 {
                     break;
                 }
 
-                if (IsNonTransactionLine(line))
+                if (IsNonTransactionLine(line, isSavings))
                 {
                     continue;
                 }
@@ -169,7 +236,9 @@ namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Discovery.Parser
                     }
 
                     currentHasLeadingContinuations = pendingPrefixLines.Count > 0;
-                    current = ParseTransaction(line, pendingPrefixLines);
+                    current = isSavings
+                        ? ParseSavingsTransaction(line, pendingPrefixLines)
+                        : ParseTransaction(line, pendingPrefixLines);
                     pendingPrefixLines.Clear();
                     continue;
                 }
@@ -185,7 +254,7 @@ namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Discovery.Parser
                     current.Details = NormalizeSpaces($"{current.Details} {line}");
                     currentHasLeadingContinuations = false;
                 }
-                else if (ShouldCarryContinuationToNextTransaction(lines, i))
+                else if (ShouldCarryContinuationToNextTransaction(lines, i, isSavings))
                 {
                     pendingPrefixLines.Add(line);
                 }
@@ -242,6 +311,44 @@ namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Discovery.Parser
             };
         }
 
+        private static Transaction ParseSavingsTransaction(string line, List<string> pendingPrefixLines)
+        {
+            var dateMatch = DateRegex.Match(line);
+            var date = ParseDiscoveryDate(dateMatch.Value);
+
+            var amountMatches = AmountRegex.Matches(line);
+            if (amountMatches.Count == 0)
+                throw new Exception($"Amount not found: {line}");
+
+            var amountMatch = amountMatches[^1];
+            var amount = ParseAmount(amountMatch.Value);
+
+            var text = line.Remove(amountMatch.Index, amountMatch.Length);
+            text = text.Remove(dateMatch.Index, dateMatch.Length).Trim();
+            text = NormalizeSpaces(text);
+
+            var parts = text.Split(' ', 2, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            if (parts.Length == 0)
+                throw new Exception($"Savings transaction type not found: {line}");
+
+            var type = parts[0];
+            var details = parts.Length > 1 ? parts[1] : string.Empty;
+
+            if (pendingPrefixLines.Count > 0)
+            {
+                details = NormalizeSpaces($"{string.Join(" ", pendingPrefixLines)} {details}");
+            }
+
+            return new Transaction
+            {
+                Date = date,
+                Type = type,
+                Details = NormalizeSpaces(details),
+                Amount = Math.Abs(amount),
+                IsCredit = amount > 0
+            };
+        }
+
         private static string InsertLeadingContinuations(string details, List<string> pendingPrefixLines)
         {
             var prefix = FindTransactionPrefix(details);
@@ -282,18 +389,18 @@ namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Discovery.Parser
             return TransactionPrefixes.FirstOrDefault(prefix => details.StartsWith(prefix, StringComparison.OrdinalIgnoreCase));
         }
 
-        private static bool ShouldCarryContinuationToNextTransaction(List<string> lines, int currentIndex)
+        private static bool ShouldCarryContinuationToNextTransaction(List<string> lines, int currentIndex, bool isSavings)
         {
             for (var i = currentIndex + 1; i < lines.Count; i++)
             {
                 var line = lines[i];
 
-                if (IsTransactionTableEnd(line))
+                if (IsTransactionTableEnd(line, isSavings))
                 {
                     return false;
                 }
 
-                if (IsNonTransactionLine(line))
+                if (IsNonTransactionLine(line, isSavings))
                 {
                     continue;
                 }
@@ -328,26 +435,42 @@ namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Discovery.Parser
             return details is "POS Purchase" or "ATM Cash" or "Transfer" or "Fee";
         }
 
-        private static bool IsTransactionTableEnd(string line)
+        private static bool IsTransactionTableEnd(string line, bool isSavings = false)
         {
             return line.StartsWith("Closing balance", StringComparison.OrdinalIgnoreCase)
                 || line.StartsWith("Total VAT", StringComparison.OrdinalIgnoreCase)
+                || (isSavings && line.StartsWith("Total credits", StringComparison.OrdinalIgnoreCase))
+                || (isSavings && line.StartsWith("Total debits", StringComparison.OrdinalIgnoreCase))
+                || (isSavings && line.StartsWith("Important information", StringComparison.OrdinalIgnoreCase))
                 || line.StartsWith("***")
                 || line.StartsWith("!! =")
                 || line.StartsWith("Your interest rate", StringComparison.OrdinalIgnoreCase)
                 || line.StartsWith("To qualify", StringComparison.OrdinalIgnoreCase);
         }
 
-        private static bool IsNonTransactionLine(string line)
+        private static bool IsNonTransactionLine(string line, bool isSavings = false)
         {
             return line.StartsWith("Opening balance", StringComparison.OrdinalIgnoreCase)
                 || line.StartsWith("Full payment due", StringComparison.OrdinalIgnoreCase)
                 || line.Equals("Straight Budget", StringComparison.OrdinalIgnoreCase)
                 || line.StartsWith("Date Card", StringComparison.OrdinalIgnoreCase)
+                || (isSavings && IsSavingsTransactionHeader(line))
                 || line.StartsWith("Discovery Bank Limited", StringComparison.OrdinalIgnoreCase)
                 || line.StartsWith("Discovery Place", StringComparison.OrdinalIgnoreCase)
                 || line.StartsWith("1 Discovery Place", StringComparison.OrdinalIgnoreCase)
                 || line.StartsWith("FSP number", StringComparison.OrdinalIgnoreCase);
+        }
+
+        private static bool IsSavingsTransactionHeader(string line)
+        {
+            return line.StartsWith("Date", StringComparison.OrdinalIgnoreCase)
+                && (line.Contains("Details", StringComparison.OrdinalIgnoreCase)
+                    || line.Contains("Description", StringComparison.OrdinalIgnoreCase))
+                && (line.Contains("Amount", StringComparison.OrdinalIgnoreCase)
+                    || line.Contains("Balance", StringComparison.OrdinalIgnoreCase)
+                    || line.Contains("Money", StringComparison.OrdinalIgnoreCase)
+                    || line.Contains("Debit", StringComparison.OrdinalIgnoreCase)
+                    || line.Contains("Credit", StringComparison.OrdinalIgnoreCase));
         }
 
         private static string NormalizeSpaces(string value)

@@ -13,6 +13,10 @@ namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Discovery.Models.Pdf.Mode
         public decimal ClosingBalance { get; set; }
 
         public bool IsCredit { get; set; }
+        public bool IsSavingsAccount { get; set; }
+
+        public int? NoticePeriodDays { get; set; }
+        public decimal? CreditInterestRatePercent { get; set; }
 
         public decimal CreditLimit { get; set; }
         public decimal MinimumDue { get; set; }

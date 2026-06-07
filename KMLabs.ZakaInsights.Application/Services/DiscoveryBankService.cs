@@ -109,7 +109,7 @@ namespace KMLabs.ZakaInsights.Application.Services
                     account.AccountNumber,
                     account.AccountType.ToString(),
                     account.Name,
-                    account.IsSavingsAccount,
+                    account.AccountType == DiscoveryAccountType.SavingsAccount,
                     account.SavingsName))
                 .ToListAsync(ct);
         }
@@ -416,7 +416,7 @@ namespace KMLabs.ZakaInsights.Application.Services
         {
             return options == null
                 ? null
-                : new ImporterStatementImportOptions(options.IsSavingsAccount, options.SavingsName);
+                : new ImporterStatementImportOptions(false, options.SavingsName);
         }
 
         private sealed record DiscoverySummaryTransaction(

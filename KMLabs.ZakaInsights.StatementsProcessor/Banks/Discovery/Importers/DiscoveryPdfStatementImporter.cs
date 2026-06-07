@@ -43,6 +43,7 @@ namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Discovery.Importers
 
             var lines = _reader.ReadLines(stream);
             var parsed = _parser.Parse(lines);
+            var accountType = ResolveAccountType(parsed.IsCredit, parsed.IsSavingsAccount);
 
             var account = await _db.Accounts
                 .FirstOrDefaultAsync(x => x.UserId == userId && x.AccountNumber == parsed.AccountNumber, ct);
@@ -54,11 +55,10 @@ namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Discovery.Importers
                     AccountNumber = parsed.AccountNumber,
                     Name = CleanAccountName(parsed.Name, parsed.AccountNumber),
                     UserId = userId,
-                    IsSavingsAccount = options?.IsSavingsAccount ?? false,
-                    SavingsName = CleanSavingsName(options?.SavingsName),
-                    AccountType = parsed.IsCredit
-                        ? DiscoveryAccountType.CreditCard
-                        : DiscoveryAccountType.TransactionAccount
+                    SavingsName = accountType == DiscoveryAccountType.SavingsAccount
+                        ? CleanSavingsName(options?.SavingsName)
+                        : null,
+                    AccountType = accountType
                 };
 
                 _db.Accounts.Add(account);
@@ -67,7 +67,8 @@ namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Discovery.Importers
             else
             {
                 account.Name = CleanAccountName(parsed.Name, parsed.AccountNumber);
-                ApplySavingsOptions(account, options);
+                account.AccountType = accountType;
+                ApplySavingsName(account, accountType, options?.SavingsName);
                 await _db.SaveChangesAsync(ct);
             }
 
@@ -77,7 +78,7 @@ namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Discovery.Importers
 
             var existingTransactionCounts = await GetExistingTransactionCountsAsync(
                 account.Id,
-                parsed.IsCredit,
+                accountType,
                 periodFrom,
                 periodTo,
                 ct);
@@ -113,7 +114,7 @@ namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Discovery.Importers
                 return;
             }
 
-            if (parsed.IsCredit)
+            if (accountType == DiscoveryAccountType.CreditCard)
             {
                 _db.CreditCardStatements.Add(new DiscoveryCreditCardStatement
                 {
@@ -128,6 +129,22 @@ namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Discovery.Importers
                     MinimumAmountDue = parsed.MinimumDue,
                     FullPaymentDue = parsed.FullPaymentDue,
                     PaymentDate = AsUtcDate(parsed.PaymentDate),
+                    Transactions = transactions
+                });
+            }
+            else if (accountType == DiscoveryAccountType.SavingsAccount)
+            {
+                _db.SavingsAccountStatements.Add(new DiscoverySavingsAccountStatement
+                {
+                    AccountId = account.Id,
+                    Name = parsed.Name,
+                    StatementDate = statementDate,
+                    PeriodFrom = periodFrom,
+                    PeriodTo = periodTo,
+                    OpeningBalance = parsed.OpeningBalance,
+                    ClosingBalance = parsed.ClosingBalance,
+                    NoticePeriodDays = parsed.NoticePeriodDays,
+                    CreditInterestRatePercent = parsed.CreditInterestRatePercent,
                     Transactions = transactions
                 });
             }
@@ -156,7 +173,7 @@ namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Discovery.Importers
                 var lines = _reader.ReadLines(stream);
                 var text = string.Join(" ", lines);
 
-                var isDiscoveryStatement =
+                var isStandardDiscoveryStatement =
                     lines.Any(line =>
                         line.StartsWith("Discovery", StringComparison.OrdinalIgnoreCase)
                         && line.EndsWith("statement", StringComparison.OrdinalIgnoreCase))
@@ -169,6 +186,21 @@ namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Discovery.Importers
                         "Your account summary",
                         "Transaction timeline",
                         "Discovery Bank Limited");
+
+                var isSavingsDiscoveryStatement =
+                    lines.Any(line =>
+                        line.StartsWith("Discovery", StringComparison.OrdinalIgnoreCase)
+                        && line.EndsWith("statement", StringComparison.OrdinalIgnoreCase))
+                    && ContainsAll(
+                        text,
+                        "Statement number",
+                        "Statement date",
+                        "Statement period",
+                        "Discovery Bank Limited")
+                    && ContainsAny(text, "Savings", "Your savings")
+                    && ContainsAny(text, "Transaction history", "Transactions");
+
+                var isDiscoveryStatement = isStandardDiscoveryStatement || isSavingsDiscoveryStatement;
 
                 if (!isDiscoveryStatement)
                 {
@@ -201,20 +233,37 @@ namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Discovery.Importers
             return transactionType.Id;
         }
 
+        private static DiscoveryAccountType ResolveAccountType(bool isCredit, bool isSavingsAccount)
+        {
+            if (isCredit)
+            {
+                return DiscoveryAccountType.CreditCard;
+            }
+
+            return isSavingsAccount
+                ? DiscoveryAccountType.SavingsAccount
+                : DiscoveryAccountType.TransactionAccount;
+        }
+
         private async Task<Dictionary<TransactionImportKey, int>> GetExistingTransactionCountsAsync(
             int accountId,
-            bool isCredit,
+            DiscoveryAccountType accountType,
             DateTime periodFrom,
             DateTime periodTo,
             CancellationToken ct)
         {
-            IQueryable<DiscoveryTransaction> query = isCredit
-                ? _db.CreditCardStatements
+            IQueryable<DiscoveryTransaction> query = accountType switch
+            {
+                DiscoveryAccountType.CreditCard => _db.CreditCardStatements
+                    .Where(x => x.AccountId == accountId)
+                    .SelectMany(x => x.Transactions),
+                DiscoveryAccountType.SavingsAccount => _db.SavingsAccountStatements
+                    .Where(x => x.AccountId == accountId)
+                    .SelectMany(x => x.Transactions),
+                _ => _db.TransactionAccountStatements
                     .Where(x => x.AccountId == accountId)
                     .SelectMany(x => x.Transactions)
-                : _db.TransactionAccountStatements
-                    .Where(x => x.AccountId == accountId)
-                    .SelectMany(x => x.Transactions);
+            };
 
             var existing = await query
                 .Where(x => x.Date >= periodFrom && x.Date <= periodTo)
@@ -257,15 +306,18 @@ namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Discovery.Importers
             return value?.Trim().ToUpperInvariant() ?? string.Empty;
         }
 
-        private static void ApplySavingsOptions(DiscoveryAccount account, StatementImportOptions? options)
+        private static void ApplySavingsName(
+            DiscoveryAccount account,
+            DiscoveryAccountType accountType,
+            string? savingsName)
         {
-            if (options == null)
+            if (accountType != DiscoveryAccountType.SavingsAccount)
             {
+                account.SavingsName = null;
                 return;
             }
 
-            account.IsSavingsAccount = options.IsSavingsAccount;
-            account.SavingsName = CleanSavingsName(options.SavingsName);
+            account.SavingsName = CleanSavingsName(savingsName);
         }
 
         private static string? CleanSavingsName(string? value)
@@ -281,6 +333,11 @@ namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Discovery.Importers
         private static bool ContainsAll(string text, params string[] values)
         {
             return values.All(value => text.Contains(value, StringComparison.OrdinalIgnoreCase));
+        }
+
+        private static bool ContainsAny(string text, params string[] values)
+        {
+            return values.Any(value => text.Contains(value, StringComparison.OrdinalIgnoreCase));
         }
 
         private static void ResetStream(Stream stream)

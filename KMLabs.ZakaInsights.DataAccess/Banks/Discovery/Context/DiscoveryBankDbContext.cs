@@ -15,6 +15,7 @@ namespace KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Context
         public DbSet<DiscoveryStatementBase> Statements => Set<DiscoveryStatementBase>();
         public DbSet<DiscoveryCreditCardStatement> CreditCardStatements => Set<DiscoveryCreditCardStatement>();
         public DbSet<DiscoveryTransactionAccountStatement> TransactionAccountStatements => Set<DiscoveryTransactionAccountStatement>();
+        public DbSet<DiscoverySavingsAccountStatement> SavingsAccountStatements => Set<DiscoverySavingsAccountStatement>();
 
         public DbSet<DiscoveryTransaction> Transactions => Set<DiscoveryTransaction>();
         public DbSet<DiscoveryTransactionType> TransactionTypes => Set<DiscoveryTransactionType>();

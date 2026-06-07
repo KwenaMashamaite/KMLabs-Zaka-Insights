@@ -38,9 +38,6 @@ namespace KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Migrations
                     b.Property<int>("AccountType")
                         .HasColumnType("integer");
 
-                    b.Property<bool>("IsSavingsAccount")
-                        .HasColumnType("boolean");
-
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(120)
@@ -181,6 +178,19 @@ namespace KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Migrations
                     b.ToTable("CreditCardStatements", "discovery");
                 });
 
+            modelBuilder.Entity("KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Entities.DiscoverySavingsAccountStatement", b =>
+                {
+                    b.HasBaseType("KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Entities.DiscoveryStatementBase");
+
+                    b.Property<decimal?>("CreditInterestRatePercent")
+                        .HasColumnType("numeric");
+
+                    b.Property<int?>("NoticePeriodDays")
+                        .HasColumnType("integer");
+
+                    b.ToTable("SavingsAccountStatements", "discovery");
+                });
+
             modelBuilder.Entity("KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Entities.DiscoveryTransactionAccountStatement", b =>
                 {
                     b.HasBaseType("KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Entities.DiscoveryStatementBase");
@@ -223,6 +233,15 @@ namespace KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Migrations
                     b.HasOne("KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Entities.DiscoveryStatementBase", null)
                         .WithOne()
                         .HasForeignKey("KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Entities.DiscoveryCreditCardStatement", "Id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Entities.DiscoverySavingsAccountStatement", b =>
+                {
+                    b.HasOne("KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Entities.DiscoveryStatementBase", null)
+                        .WithOne()
+                        .HasForeignKey("KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Entities.DiscoverySavingsAccountStatement", "Id")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
