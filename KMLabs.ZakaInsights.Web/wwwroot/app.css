@@ -1814,6 +1814,17 @@ a {
     min-height: min(650px, calc(100vh - 230px));
 }
 
+.savings-target-page-grid {
+    grid-template-columns: minmax(340px, 420px) minmax(0, 1fr);
+    gap: clamp(28px, 3vw, 46px);
+    align-items: start;
+}
+
+.savings-target-page-grid .savings-workspace-panel {
+    min-width: 0;
+    grid-column: 2;
+}
+
 .savings-account-filter {
     width: min(360px, 100%);
 }
@@ -1827,9 +1838,11 @@ a {
 
 .savings-target-grid {
     align-items: start;
+    grid-template-columns: minmax(0, 1fr) minmax(300px, 420px);
 }
 
 .savings-panel {
+    min-width: 0;
     min-height: 300px;
     padding: 18px;
     background: #ffffff;
@@ -1938,25 +1951,184 @@ a {
     min-height: 0;
     display: grid;
     gap: 16px;
+    align-content: start;
+    overflow: hidden;
+}
+
+.savings-target-form-standalone {
+    width: 100%;
+    max-width: 420px;
+    justify-self: start;
+    grid-column: 1;
+    border: 2px solid #050505;
+    box-shadow: 10px 10px 0 #050505;
+}
+
+.savings-target-form .panel-subheading {
+    align-items: start;
+}
+
+.savings-target-form .panel-subheading strong {
+    min-width: 0;
+    text-align: right;
+    white-space: normal;
+}
+
+.savings-target-form .mud-input-control,
+.savings-target-form .mud-input-root,
+.savings-target-form .mud-input,
+.savings-target-form .mud-select,
+.savings-target-form .mud-picker,
+.savings-target-form .mud-button-root,
+.savings-target-form .mud-input-slot {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+}
+
+.savings-target-form .mud-input-slot {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.savings-target-fields {
+    min-width: 0;
 }
 
 .savings-target-list-panel {
     min-height: 420px;
+    max-height: min(620px, calc(100vh - 310px));
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
 }
 
 .savings-target-card {
+    position: relative;
     display: grid;
     gap: 8px;
-    padding: 14px;
+    padding: 14px 14px 14px 18px;
     background: #fbfbfb;
     border: 1px solid #d8d8d8;
     border-radius: 10px;
+}
+
+.savings-target-list {
+    min-height: 0;
+    overflow-y: auto;
+    padding-right: 6px;
+}
+
+.savings-target-note {
+    margin: -4px 0 0;
+    color: #4f4f4f;
+    font-size: 0.82rem;
+    font-weight: 760;
+    line-height: 1.45;
+    overflow-wrap: anywhere;
+}
+
+.savings-target-limit {
+    padding: 10px 12px;
+    color: #050505;
+    background: #f4f4f4;
+    border: 1px solid #d8d8d8;
+    border-radius: 8px;
+    font-size: 0.8rem;
+    font-weight: 900;
+    line-height: 1.35;
 }
 
 .savings-target-card > div:first-child {
     display: flex;
     justify-content: space-between;
     gap: 12px;
+    align-items: start;
+}
+
+.savings-target-dates {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.savings-target-dates span {
+    min-height: 24px;
+    display: inline-flex;
+    align-items: center;
+    padding: 0 8px;
+    color: #4f4f4f;
+    background: #ffffff;
+    border: 1px solid #dedede;
+    border-radius: 999px;
+    font-size: 0.72rem;
+    font-weight: 850;
+}
+
+.savings-target-card::before {
+    content: "";
+    position: absolute;
+    inset: 12px auto 12px 0;
+    width: 5px;
+    border-radius: 999px;
+    background: #050505;
+}
+
+.savings-target-card.target-met {
+    background: #ffffff;
+}
+
+.savings-target-card.target-met::before {
+    background: #050505;
+}
+
+.savings-target-card.target-in-progress::before {
+    background: repeating-linear-gradient(
+        to bottom,
+        #050505 0,
+        #050505 6px,
+        transparent 6px,
+        transparent 10px
+    );
+}
+
+.savings-target-card.target-failed {
+    background: #f7f7f7;
+}
+
+.savings-target-card.target-failed::before {
+    background: #8a8a8a;
+}
+
+.savings-target-card.target-failed .savings-progress-track i {
+    background: #8a8a8a;
+}
+
+.savings-target-status {
+    display: inline-flex;
+    align-items: center;
+    min-height: 24px;
+    padding: 0 9px;
+    color: #050505 !important;
+    background: #ffffff;
+    border: 1px solid #050505;
+    border-radius: 999px;
+    font-size: 0.7rem !important;
+    font-weight: 920 !important;
+    text-transform: uppercase;
+    white-space: nowrap;
+}
+
+.target-met .savings-target-status {
+    color: #ffffff !important;
+    background: #050505;
+}
+
+.target-failed .savings-target-status {
+    color: #ffffff !important;
+    background: #6a6a6a;
+    border-color: #6a6a6a;
 }
 
 .savings-progress-track {
@@ -2150,7 +2322,8 @@ a {
     .overview-grid,
     .overview-summary-strip,
     .savings-overview-grid,
-    .savings-target-grid {
+    .savings-target-grid,
+    .savings-target-page-grid {
         grid-template-columns: 1fr 1fr;
     }
 
@@ -2190,9 +2363,16 @@ a {
     .overview-summary-strip,
     .savings-overview-grid,
     .savings-target-grid,
+    .savings-target-page-grid,
     .insights-sort-panel {
         grid-template-columns: 1fr;
         width: 100%;
+    }
+
+    .savings-target-page-grid .savings-workspace-panel,
+    .savings-target-form-standalone {
+        grid-column: auto;
+        max-width: none;
     }
 
     .panel-heading {

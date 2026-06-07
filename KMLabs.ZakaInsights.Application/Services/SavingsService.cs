@@ -62,6 +62,18 @@ namespace KMLabs.ZakaInsights.Application.Services
         public async Task<SavingsTarget> CreateTargetAsync(CreateSavingsTargetRequest request, CancellationToken ct = default)
         {
             var savingsAccounts = await GetSavingsAccountLookupAsync(ct);
+            var targets = await _savingsDb.Targets
+                .AsNoTracking()
+                .Where(target => target.UserId == _currentUser.UserId)
+                .ToListAsync(ct);
+
+            if (targets
+                .Select(target => ToDto(target, savingsAccounts))
+                .Any(target => GetProgressPercentage(target) < 100m))
+            {
+                throw new InvalidOperationException("You can only have one active savings target at a time. Create a new target once the current target is met.");
+            }
+
             var accountNumber = ValidateTarget(
                 request.AccountNumber,
                 request.Name,
@@ -86,43 +98,18 @@ namespace KMLabs.ZakaInsights.Application.Services
         }
 
         /// <inheritdoc />
-        public async Task<SavingsTarget> UpdateTargetAsync(
+        public Task<SavingsTarget> UpdateTargetAsync(
             int id,
             UpdateSavingsTargetRequest request,
             CancellationToken ct = default)
         {
-            var savingsAccounts = await GetSavingsAccountLookupAsync(ct);
-            var accountNumber = ValidateTarget(
-                request.AccountNumber,
-                request.Name,
-                request.TargetAmount,
-                request.TargetDate,
-                savingsAccounts);
-
-            var target = await _savingsDb.Targets
-                .FirstOrDefaultAsync(target => target.Id == id && target.UserId == _currentUser.UserId, ct);
-
-            if (target == null)
-            {
-                throw new InvalidOperationException("Savings target not found.");
-            }
-
-            target.AccountNumber = accountNumber;
-            target.Name = request.Name.Trim();
-            target.TargetAmount = request.TargetAmount;
-            target.TargetDate = AsUtcDate(request.TargetDate);
-
-            await _savingsDb.SaveChangesAsync(ct);
-
-            return ToDto(target, savingsAccounts);
+            throw new InvalidOperationException("Savings targets cannot be updated once created.");
         }
 
         /// <inheritdoc />
-        public async Task DeleteTargetAsync(int id, CancellationToken ct = default)
+        public Task DeleteTargetAsync(int id, CancellationToken ct = default)
         {
-            await _savingsDb.Targets
-                .Where(target => target.Id == id && target.UserId == _currentUser.UserId)
-                .ExecuteDeleteAsync(ct);
+            throw new InvalidOperationException("Savings targets cannot be deleted once created.");
         }
 
         /// <inheritdoc />
@@ -216,7 +203,13 @@ namespace KMLabs.ZakaInsights.Application.Services
                 target.Name,
                 target.TargetAmount,
                 savedAmount,
+                target.CreatedAtUtc,
                 target.TargetDate);
+        }
+
+        private static decimal GetProgressPercentage(SavingsTarget target)
+        {
+            return target.TargetAmount <= 0m ? 0m : Math.Min(100m, target.SavedAmount / target.TargetAmount * 100m);
         }
 
         private static DateTime AsUtcDate(DateTime value)

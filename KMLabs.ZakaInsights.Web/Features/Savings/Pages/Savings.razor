@@ -9,7 +9,67 @@
         </div>
     </div>
 
-    <section class="insights-workspace-grid">
+    <section class="insights-workspace-grid @GetSavingsWorkspaceClass()">
+        @if (ShouldShowTargetForm)
+        {
+            <MudPaper Class="savings-panel savings-target-form savings-target-form-standalone" Elevation="0">
+                <div class="panel-subheading">
+                    <span>New target</span>
+                    <strong>Plan ahead</strong>
+                </div>
+
+                <p class="savings-target-note">
+                    Targets are locked once created and cannot be updated or deleted. You can only have one active target at a time; create the next one after the current target is met.
+                </p>
+
+                @if (HasActiveTarget)
+                {
+                    <div class="savings-target-limit">
+                        Your current target is still active.
+                    </div>
+                }
+
+                <div class="savings-target-fields">
+                    <MudSelect T="string"
+                               Label="Savings account"
+                               Variant="Variant.Outlined"
+                               Margin="Margin.Dense"
+                               @bind-Value="targetAccountNumber">
+                        @foreach (var account in savingsAccounts)
+                        {
+                            <MudSelectItem T="string" Value="@account.AccountNumber">
+                                @account.AccountNumber - @account.DisplayName
+                            </MudSelectItem>
+                        }
+                    </MudSelect>
+                    <MudTextField T="string"
+                                  Label="Target name"
+                                  Variant="Variant.Outlined"
+                                  Margin="Margin.Dense"
+                                  @bind-Value="targetName" />
+                    <MudNumericField T="decimal?"
+                                     Label="Target amount"
+                                     Variant="Variant.Outlined"
+                                     Margin="Margin.Dense"
+                                     Min="0"
+                                     @bind-Value="targetAmount" />
+                    <MudDatePicker Label="Target date"
+                                   Variant="Variant.Outlined"
+                                   Margin="Margin.Dense"
+                                   Date="targetDate"
+                                   DateChanged="value => targetDate = value" />
+                </div>
+
+                <MudButton Variant="Variant.Filled"
+                           Color="Color.Primary"
+                           Size="Size.Medium"
+                           Disabled="@IsAddTargetDisabled"
+                           OnClick="AddTarget">
+                    Add target
+                </MudButton>
+            </MudPaper>
+        }
+
         <MudPaper Class="insight-panel savings-workspace-panel" Elevation="0">
             @if (isLoading)
             {
@@ -106,76 +166,32 @@
             }
             else
             {
-                <div class="savings-target-grid">
-                    <div class="savings-panel savings-target-form">
-                        <div class="panel-subheading">
-                            <span>New target</span>
-                            <strong>Plan ahead</strong>
-                        </div>
-
-                        <div class="savings-target-fields">
-                            <MudSelect T="string"
-                                       Label="Savings account"
-                                       Variant="Variant.Outlined"
-                                       Margin="Margin.Dense"
-                                       @bind-Value="targetAccountNumber">
-                                @foreach (var account in savingsAccounts)
-                                {
-                                    <MudSelectItem T="string" Value="@account.AccountNumber">
-                                        @account.AccountNumber - @account.DisplayName
-                                    </MudSelectItem>
-                                }
-                            </MudSelect>
-                            <MudTextField T="string"
-                                          Label="Target name"
-                                          Variant="Variant.Outlined"
-                                          Margin="Margin.Dense"
-                                          @bind-Value="targetName" />
-                            <MudNumericField T="decimal?"
-                                             Label="Target amount"
-                                             Variant="Variant.Outlined"
-                                             Margin="Margin.Dense"
-                                             Min="0"
-                                             @bind-Value="targetAmount" />
-                            <MudDatePicker Label="Target date"
-                                           Variant="Variant.Outlined"
-                                           Margin="Margin.Dense"
-                                           Date="targetDate"
-                                           DateChanged="value => targetDate = value" />
-                        </div>
-
-                        <MudButton Variant="Variant.Filled"
-                                   Color="Color.Primary"
-                                   Size="Size.Medium"
-                                   Disabled="@IsAddTargetDisabled"
-                                   OnClick="AddTarget">
-                            Add target
-                        </MudButton>
+                <div class="savings-target-list-panel">
+                    <div class="panel-subheading">
+                        <span>Progress</span>
+                        <strong>@VisibleSavingsTargets.Count targets</strong>
                     </div>
 
-                    <div class="savings-panel savings-target-list-panel">
-                        <div class="panel-subheading">
-                            <span>Progress</span>
-                            <strong>@VisibleSavingsTargets.Count targets</strong>
-                        </div>
-
-                        <div class="savings-target-list">
-                            @foreach (var target in VisibleSavingsTargets)
-                            {
-                                <div class="savings-target-card">
-                                    <div>
-                                        <strong>@target.Name</strong>
-                                        <span>@target.TargetDate.ToString("dd MMM yyyy")</span>
-                                    </div>
-                                    <span>@target.AccountNumber - @target.AccountName</span>
-                                    <em>@FormatCurrency(target.SavedAmount) / @FormatCurrency(target.TargetAmount)</em>
-                                    <div class="savings-progress-track">
-                                        <i style="--width: @GetProgressPercentage(target)%"></i>
-                                    </div>
-                                    <small>@GetProgressPercentage(target).ToString("0")% complete</small>
+                    <div class="savings-target-list">
+                        @foreach (var target in VisibleSavingsTargets)
+                        {
+                            <div class="savings-target-card @GetTargetStatusClass(target)">
+                                <div>
+                                    <strong>@target.Name</strong>
+                                    <span class="savings-target-status">@GetTargetStatus(target)</span>
                                 </div>
-                            }
-                        </div>
+                                <span>@target.AccountNumber - @target.AccountName</span>
+                                <div class="savings-target-dates">
+                                    <span>Created @FormatDate(target.CreatedAtUtc)</span>
+                                    <span>Target @FormatDate(target.TargetDate)</span>
+                                </div>
+                                <em>@FormatCurrency(target.SavedAmount) / @FormatCurrency(target.TargetAmount)</em>
+                                <div class="savings-progress-track">
+                                    <i style="--width: @GetProgressPercentage(target)%"></i>
+                                </div>
+                                <small>@GetProgressPercentage(target).ToString("0")% complete</small>
+                            </div>
+                        }
                     </div>
                 </div>
             }

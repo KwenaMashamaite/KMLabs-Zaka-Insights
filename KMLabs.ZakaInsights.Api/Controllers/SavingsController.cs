@@ -77,12 +77,12 @@ namespace KMLabs.ZakaInsights.Api.Controllers
         }
 
         /// <summary>
-        /// Updates a savings target.
+        /// Attempts to update a savings target.
         /// </summary>
         /// <param name="id">The savings target identifier.</param>
         /// <param name="request">The savings target details.</param>
         /// <param name="ct">A token used to cancel the request.</param>
-        /// <returns>The updated savings target.</returns>
+        /// <returns>An error response because savings targets are locked once created.</returns>
         [HttpPut("targets/{id:int}")]
         public async Task<IActionResult> UpdateTarget(
             int id,
@@ -104,18 +104,26 @@ namespace KMLabs.ZakaInsights.Api.Controllers
         }
 
         /// <summary>
-        /// Deletes a savings target.
+        /// Attempts to delete a savings target.
         /// </summary>
         /// <param name="id">The savings target identifier.</param>
         /// <param name="ct">A token used to cancel the request.</param>
-        /// <returns>A success response when the target has been deleted.</returns>
+        /// <returns>An error response because savings targets are locked once created.</returns>
         [HttpDelete("targets/{id:int}")]
         public async Task<IActionResult> DeleteTarget(int id, CancellationToken ct)
         {
-            await _savingsService.DeleteTargetAsync(id, ct);
-            var result = ApiResponse<object>.SuccessResponse("Savings target deleted successfully.");
+            try
+            {
+                await _savingsService.DeleteTargetAsync(id, ct);
+                var result = ApiResponse<object>.SuccessResponse("Savings target deleted successfully.");
 
-            return Ok(result);
+                return Ok(result);
+            }
+            catch (InvalidOperationException ex)
+            {
+                var result = ApiResponse<object>.ErrorResponse(ex.Message);
+                return BadRequest(result);
+            }
         }
     }
 }

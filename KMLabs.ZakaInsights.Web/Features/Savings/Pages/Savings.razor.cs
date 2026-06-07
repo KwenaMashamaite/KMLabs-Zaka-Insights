@@ -42,6 +42,13 @@ namespace KMLabs.ZakaInsights.Web.Features.Savings.Pages
 
         private decimal TotalTargetSaved => VisibleSavingsTargets.Sum(target => target.SavedAmount);
 
+        private bool HasActiveTarget => savingsTargets.Any(target => GetProgressPercentage(target) < 100m);
+
+        private bool ShouldShowTargetForm =>
+            activeView == SavingsView.Targets &&
+            !isLoading &&
+            string.IsNullOrWhiteSpace(errorMessage);
+
         private IReadOnlyList<SavingsMetric> SavingsMetrics =>
         [
             new("Total savings", FormatCurrency(TotalSavings)),
@@ -58,6 +65,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Savings.Pages
 
         private bool IsAddTargetDisabled =>
             isLoading ||
+            HasActiveTarget ||
             string.IsNullOrWhiteSpace(targetAccountNumber) ||
             string.IsNullOrWhiteSpace(targetName) ||
             targetAmount is null or <= 0m ||
@@ -82,6 +90,11 @@ namespace KMLabs.ZakaInsights.Web.Features.Savings.Pages
         private string GetViewButtonClass(SavingsView view)
         {
             return activeView == view ? "active-view-button" : string.Empty;
+        }
+
+        private string GetSavingsWorkspaceClass()
+        {
+            return ShouldShowTargetForm ? "savings-target-page-grid" : string.Empty;
         }
 
         private async Task AddTarget()
@@ -166,10 +179,37 @@ namespace KMLabs.ZakaInsights.Web.Features.Savings.Pages
             return target.TargetAmount <= 0m ? 0m : Math.Min(100m, target.SavedAmount / target.TargetAmount * 100m);
         }
 
+        private static string GetTargetStatus(SavingsTarget target)
+        {
+            if (GetProgressPercentage(target) >= 100m)
+            {
+                return "Met";
+            }
+
+            return target.TargetDate.Date < DateTime.Today
+                ? "Failed"
+                : "In progress";
+        }
+
+        private static string GetTargetStatusClass(SavingsTarget target)
+        {
+            return GetTargetStatus(target) switch
+            {
+                "Met" => "target-met",
+                "Failed" => "target-failed",
+                _ => "target-in-progress"
+            };
+        }
+
         private static string FormatCurrency(decimal value)
         {
             var amount = Math.Abs(value).ToString("N2", CurrencyCulture);
             return value < 0m ? $"(R{amount})" : $"R{amount}";
+        }
+
+        private static string FormatDate(DateTime value)
+        {
+            return value == default ? "-" : value.ToString("dd MMM yyyy", CultureInfo.InvariantCulture);
         }
 
         private enum SavingsView

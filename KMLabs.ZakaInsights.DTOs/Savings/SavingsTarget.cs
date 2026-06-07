@@ -7,5 +7,6 @@ namespace KMLabs.ZakaInsights.DTOs.Savings
         string Name,
         decimal TargetAmount,
         decimal SavedAmount,
+        DateTime CreatedAtUtc,
         DateTime TargetDate);
 }
