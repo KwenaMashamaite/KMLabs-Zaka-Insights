@@ -124,6 +124,10 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
 
         private IReadOnlyList<ChartAxisLabel> MonthlyMetricAxisLabels => BuildMonthlyMetricAxisLabels();
 
+        private IReadOnlyList<MonthlyMetricPoint> DailySpendPoints => BuildDailySpendPoints();
+
+        private IReadOnlyList<ChartAxisLabel> DailySpendAxisLabels => BuildDailySpendAxisLabels();
+
         private IReadOnlyList<TransactionSummaryItem> CategoryGraphItems =>
             selectedGraphType switch
             {
@@ -143,6 +147,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
             InsightGraphType.MoneyInCategories => "Money in by category",
             InsightGraphType.FeeCategories => "Fees by category",
             InsightGraphType.NetMovement => "Net movement over time",
+            InsightGraphType.DailySpend => "Daily spend",
             InsightGraphType.BalanceTrend => "Balance trend",
             InsightGraphType.TransactionVolume => "Transactions per month",
             InsightGraphType.AverageTransaction => "Average transaction value",
@@ -779,6 +784,50 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
             ];
         }
 
+        private IReadOnlyList<MonthlyMetricPoint> BuildDailySpendPoints()
+        {
+            var dailyValues = transactions
+                .GroupBy(transaction => transaction.Date.Date)
+                .ToDictionary(
+                    group => group.Key,
+                    group => group.Sum(transaction =>
+                        Math.Abs(transaction.MoneyOut ?? 0m) +
+                        Math.Abs(transaction.Fee ?? 0m)));
+
+            var daily = GetGraphDays()
+                .Select(day => new
+                {
+                    Day = day,
+                    Value = dailyValues.TryGetValue(day, out var value) ? value : 0m
+                })
+                .ToList();
+
+            var max = daily.Select(point => point.Value).DefaultIfEmpty(0m).Max();
+
+            return daily
+                .Select(point => new MonthlyMetricPoint(
+                    FormatGraphDay(point.Day),
+                    ToChartHeight(point.Value, max),
+                    point.Value,
+                    $"Daily spend {FormatCurrency(point.Value)} on {point.Day:dd MMM yyyy}"))
+                .ToList();
+        }
+
+        private IReadOnlyList<ChartAxisLabel> BuildDailySpendAxisLabels()
+        {
+            var max = DailySpendPoints
+                .Select(point => point.Value)
+                .DefaultIfEmpty(0m)
+                .Max();
+
+            return
+            [
+                new ChartAxisLabel(FormatCompactCurrency(max), "100%"),
+                new ChartAxisLabel(FormatCompactCurrency(max / 2m), "50%"),
+                new ChartAxisLabel(FormatCompactCurrency(0m), "0%")
+            ];
+        }
+
         private decimal GetMonthlyCashflowMax()
         {
             var monthlyValues = transactions
@@ -832,12 +881,48 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
             return months;
         }
 
+        private IReadOnlyList<DateTime> GetGraphDays()
+        {
+            if (transactions.Count == 0)
+            {
+                return [];
+            }
+
+            var firstTransactionDate = transactions.Min(transaction => transaction.Date).Date;
+            var lastTransactionDate = transactions.Max(transaction => transaction.Date).Date;
+            var start = (fromDate ?? firstTransactionDate).Date;
+            var end = (toDate ?? lastTransactionDate).Date;
+
+            if (end < start)
+            {
+                return [];
+            }
+
+            var days = new List<DateTime>();
+            for (var day = start; day <= end; day = day.AddDays(1))
+            {
+                days.Add(day);
+            }
+
+            return days;
+        }
+
         private string FormatGraphMonth(DateTime month)
         {
             var months = GetGraphMonths();
             var includeYear = months.Count > 12 || months.Select(item => item.Year).Distinct().Count() > 1;
 
             return month.ToString(includeYear ? "MMM yy" : "MMM", CultureInfo.InvariantCulture);
+        }
+
+        private string FormatGraphDay(DateTime day)
+        {
+            var days = GetGraphDays();
+            var includeMonth = days.Count > DateTime.DaysInMonth(day.Year, day.Month) ||
+                days.Select(item => item.Month).Distinct().Count() > 1 ||
+                days.Select(item => item.Year).Distinct().Count() > 1;
+
+            return day.ToString(includeMonth ? "dd MMM" : "dd", CultureInfo.InvariantCulture);
         }
 
         private static string ToChartHeight(decimal value, decimal max)
@@ -960,6 +1045,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
             MoneyInCategories,
             FeeCategories,
             NetMovement,
+            DailySpend,
             BalanceTrend,
             TransactionVolume,
             AverageTransaction

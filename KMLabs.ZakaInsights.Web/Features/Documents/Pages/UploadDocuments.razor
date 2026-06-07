@@ -30,6 +30,25 @@
                     }
                 </MudSelect>
 
+                <div class="upload-savings-option">
+                    <MudSwitch T="bool"
+                               Color="Color.Primary"
+                               Value="useAsSavingsAccount"
+                               ValueChanged="OnSavingsAccountChanged">
+                        Mark imported account as savings
+                    </MudSwitch>
+
+                    @if (useAsSavingsAccount)
+                    {
+                        <MudTextField T="string"
+                                      Label="Savings name"
+                                      Variant="Variant.Outlined"
+                                      Margin="Margin.Dense"
+                                      Placeholder="Emergency fund, travel, holiday..."
+                                      @bind-Value="savingsAccountName" />
+                    }
+                </div>
+
                 <MudFileUpload T="IReadOnlyList<IBrowserFile>"
                                @ref="uploadControl"
                                Files="selectedFiles"

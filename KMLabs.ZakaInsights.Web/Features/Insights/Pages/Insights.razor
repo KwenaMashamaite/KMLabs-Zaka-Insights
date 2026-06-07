@@ -306,6 +306,7 @@
                                     <MudSelectItem T="InsightGraphType" Value="@InsightGraphType.MoneyInCategories">Money in categories</MudSelectItem>
                                     <MudSelectItem T="InsightGraphType" Value="@InsightGraphType.FeeCategories">Fees by category</MudSelectItem>
                                     <MudSelectItem T="InsightGraphType" Value="@InsightGraphType.NetMovement">Net movement</MudSelectItem>
+                                    <MudSelectItem T="InsightGraphType" Value="@InsightGraphType.DailySpend">Daily spend</MudSelectItem>
                                     <MudSelectItem T="InsightGraphType" Value="@InsightGraphType.TransactionVolume">Transaction volume</MudSelectItem>
                                     <MudSelectItem T="InsightGraphType" Value="@InsightGraphType.AverageTransaction">Average transaction</MudSelectItem>
                                     @if (selectedProvider == InsightProvider.Capitec)
@@ -389,6 +390,33 @@
                                 <div class="chart-key">
                                     <span><i class="money-in-dot"></i> Positive</span>
                                     <span><i class="money-out-dot"></i> Negative</span>
+                                </div>
+                            }
+                            else if (selectedGraphType == InsightGraphType.DailySpend)
+                            {
+                                <div class="cashflow-chart-shell">
+                                    <div class="cashflow-axis" aria-hidden="true">
+                                        @foreach (var label in DailySpendAxisLabels)
+                                        {
+                                            <span style="bottom: @label.Bottom">@label.Label</span>
+                                        }
+                                    </div>
+                                    <div class="cashflow-plot">
+                                        <div class="net-chart daily-spend-chart">
+                                            @foreach (var point in DailySpendPoints)
+                                            {
+                                                <div class="net-month">
+                                                    <span class="net-bar net-positive"
+                                                          title="@point.Title"
+                                                          style="--height: @point.Height%"></span>
+                                                    <span>@point.Label</span>
+                                                </div>
+                                            }
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="chart-key">
+                                    <span><i class="money-in-dot"></i> Daily spend</span>
                                 </div>
                             }
                             else if (selectedGraphType is InsightGraphType.TransactionVolume or InsightGraphType.AverageTransaction)

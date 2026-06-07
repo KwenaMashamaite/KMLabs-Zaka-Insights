@@ -433,6 +433,19 @@ a {
     background: #f1f1f1;
 }
 
+.upload-savings-option {
+    display: grid;
+    gap: 8px;
+    padding: 12px 14px;
+    background: #fbfbfb;
+    border: 1px solid #d8d8d8;
+    border-radius: 12px;
+}
+
+.upload-savings-option .mud-input-control {
+    margin-top: 0;
+}
+
 .drop-zone-upload {
     position: relative;
     display: block;
@@ -1601,6 +1614,11 @@ a {
     border-bottom: 2px solid #050505;
 }
 
+.daily-spend-chart {
+    grid-auto-columns: minmax(28px, 34px);
+    gap: 8px;
+}
+
 .net-month {
     height: 100%;
     display: grid;
@@ -1792,6 +1810,166 @@ a {
     font-weight: 950;
 }
 
+.savings-workspace-panel {
+    min-height: min(650px, calc(100vh - 230px));
+}
+
+.savings-overview-grid,
+.savings-target-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(320px, 0.78fr);
+    gap: 18px;
+}
+
+.savings-target-grid {
+    align-items: start;
+}
+
+.savings-panel {
+    min-height: 300px;
+    padding: 18px;
+    background: #ffffff;
+    border: 1px solid #d8d8d8;
+    border-radius: 12px;
+    overflow: hidden;
+}
+
+.savings-account-list,
+.savings-target-list,
+.savings-target-fields {
+    display: grid;
+    gap: 12px;
+}
+
+.savings-account-row {
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 12px;
+    padding: 0 0 15px;
+}
+
+.savings-account-row div {
+    min-width: 0;
+    display: grid;
+    gap: 4px;
+}
+
+.savings-account-row strong,
+.savings-target-card strong {
+    color: #050505;
+    font-size: 0.95rem;
+    font-weight: 920;
+}
+
+.savings-account-row span,
+.savings-target-card span,
+.savings-target-card small {
+    color: #5f5f5f;
+    font-size: 0.78rem;
+    font-weight: 780;
+}
+
+.savings-account-row em,
+.savings-target-card em {
+    color: #050505;
+    font-size: 0.9rem;
+    font-style: normal;
+    font-weight: 920;
+    white-space: nowrap;
+}
+
+.savings-account-row > i {
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    width: var(--width);
+    height: 5px;
+    background: #050505;
+    border-radius: 999px;
+}
+
+.savings-allocation-chart {
+    height: 230px;
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(72px, 1fr);
+    align-items: end;
+    gap: 14px;
+    padding-top: 18px;
+    border-bottom: 2px solid #050505;
+}
+
+.savings-allocation-chart div {
+    height: 100%;
+    display: grid;
+    grid-template-rows: 1fr auto;
+    gap: 10px;
+    align-items: end;
+    cursor: help;
+}
+
+.savings-allocation-chart span {
+    width: 100%;
+    min-height: 18px;
+    height: var(--height);
+    display: block;
+    background: #050505;
+    border-radius: 999px 999px 0 0;
+}
+
+.savings-allocation-chart div:nth-child(even) span {
+    background: #ffffff;
+    border: 2px solid #050505;
+}
+
+.savings-allocation-chart strong {
+    color: #5f5f5f;
+    font-size: 0.76rem;
+    font-weight: 900;
+    text-align: center;
+}
+
+.savings-target-form {
+    min-height: 0;
+    display: grid;
+    gap: 16px;
+}
+
+.savings-target-list-panel {
+    min-height: 420px;
+}
+
+.savings-target-card {
+    display: grid;
+    gap: 8px;
+    padding: 14px;
+    background: #fbfbfb;
+    border: 1px solid #d8d8d8;
+    border-radius: 10px;
+}
+
+.savings-target-card > div:first-child {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.savings-progress-track {
+    height: 10px;
+    background: #eeeeee;
+    border-radius: 999px;
+    overflow: hidden;
+}
+
+.savings-progress-track i {
+    width: var(--width);
+    height: 100%;
+    display: block;
+    background: #050505;
+    border-radius: inherit;
+}
+
 .numeric-cell {
     text-align: right !important;
     white-space: nowrap;
@@ -1966,7 +2144,9 @@ a {
     }
 
     .overview-grid,
-    .overview-summary-strip {
+    .overview-summary-strip,
+    .savings-overview-grid,
+    .savings-target-grid {
         grid-template-columns: 1fr 1fr;
     }
 
@@ -2004,6 +2184,8 @@ a {
 
     .overview-grid,
     .overview-summary-strip,
+    .savings-overview-grid,
+    .savings-target-grid,
     .insights-sort-panel {
         grid-template-columns: 1fr;
         width: 100%;

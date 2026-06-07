@@ -1,0 +1,149 @@
+@page "/savings"
+
+<PageTitle>ZakaInsights | Savings</PageTitle>
+
+<section class="insights-page savings-page">
+    <div class="insights-header">
+        <div class="reference-copy insights-copy">
+            <p class="section-kicker">Savings</p>
+        </div>
+    </div>
+
+    <section class="insights-workspace-grid">
+        <MudPaper Class="insight-panel savings-workspace-panel" Elevation="0">
+            <div class="panel-heading transactions-heading">
+                <div>
+                    <h2>@ActiveViewTitle</h2>
+                </div>
+                <div class="insights-actions">
+                    <MudButtonGroup Color="Color.Primary" Variant="Variant.Outlined" Size="Size.Medium">
+                        <MudButton Class="@GetViewButtonClass(SavingsView.Current)" OnClick="() => SetActiveView(SavingsView.Current)">Current savings</MudButton>
+                        <MudButton Class="@GetViewButtonClass(SavingsView.Targets)" OnClick="() => SetActiveView(SavingsView.Targets)">Targets</MudButton>
+                    </MudButtonGroup>
+                </div>
+            </div>
+
+            @if (activeView == SavingsView.Current)
+            {
+                <div class="savings-overview-grid">
+                    <div class="overview-summary-strip">
+                        @foreach (var metric in SavingsMetrics)
+                        {
+                            <div class="overview-metric">
+                                <span>@metric.Label</span>
+                                <strong>@metric.Value</strong>
+                            </div>
+                        }
+                    </div>
+
+                    <div class="savings-panel savings-balance-panel">
+                        <div class="panel-subheading">
+                            <span>Savings accounts</span>
+                            <strong>@SavingsAccounts.Count active</strong>
+                        </div>
+
+                        <div class="savings-account-list">
+                            @foreach (var account in SavingsAccounts)
+                            {
+                                <div class="savings-account-row">
+                                    <div>
+                                        <strong>@account.Name</strong>
+                                        <span>@account.BankName</span>
+                                    </div>
+                                    <em>@FormatCurrency(account.Balance)</em>
+                                    <i style="--width: @FormatSavingsShare(account.Balance)%"></i>
+                                </div>
+                            }
+                        </div>
+                    </div>
+
+                    <div class="savings-panel savings-visual-panel">
+                        <div class="panel-subheading">
+                            <span>Allocation</span>
+                            <strong>@FormatCurrency(TotalSavings)</strong>
+                        </div>
+
+                        <div class="savings-allocation-chart" aria-label="Savings allocation">
+                            @foreach (var account in SavingsAccounts)
+                            {
+                                <div title="@($"{account.Name} {FormatCurrency(account.Balance)}")"
+                                     style="--height: @FormatSavingsShare(account.Balance)%">
+                                    <span></span>
+                                    <strong>@account.ShortName</strong>
+                                </div>
+                            }
+                        </div>
+                    </div>
+                </div>
+            }
+            else
+            {
+                <div class="savings-target-grid">
+                    <div class="savings-panel savings-target-form">
+                        <div class="panel-subheading">
+                            <span>New target</span>
+                            <strong>Plan ahead</strong>
+                        </div>
+
+                        <div class="savings-target-fields">
+                            <MudTextField T="string"
+                                          Label="Target name"
+                                          Variant="Variant.Outlined"
+                                          Margin="Margin.Dense"
+                                          @bind-Value="targetName" />
+                            <MudNumericField T="decimal?"
+                                             Label="Target amount"
+                                             Variant="Variant.Outlined"
+                                             Margin="Margin.Dense"
+                                             Min="0"
+                                             @bind-Value="targetAmount" />
+                            <MudNumericField T="decimal?"
+                                             Label="Saved so far"
+                                             Variant="Variant.Outlined"
+                                             Margin="Margin.Dense"
+                                             Min="0"
+                                             @bind-Value="targetSavedAmount" />
+                            <MudDatePicker Label="Target date"
+                                           Variant="Variant.Outlined"
+                                           Margin="Margin.Dense"
+                                           Date="targetDate"
+                                           DateChanged="value => targetDate = value" />
+                        </div>
+
+                        <MudButton Variant="Variant.Filled"
+                                   Color="Color.Primary"
+                                   Size="Size.Medium"
+                                   Disabled="@IsAddTargetDisabled"
+                                   OnClick="AddTarget">
+                            Add target
+                        </MudButton>
+                    </div>
+
+                    <div class="savings-panel savings-target-list-panel">
+                        <div class="panel-subheading">
+                            <span>Progress</span>
+                            <strong>@SavingsTargets.Count targets</strong>
+                        </div>
+
+                        <div class="savings-target-list">
+                            @foreach (var target in SavingsTargets)
+                            {
+                                <div class="savings-target-card">
+                                    <div>
+                                        <strong>@target.Name</strong>
+                                        <span>@target.TargetDate.ToString("dd MMM yyyy")</span>
+                                    </div>
+                                    <em>@FormatCurrency(target.SavedAmount) / @FormatCurrency(target.TargetAmount)</em>
+                                    <div class="savings-progress-track">
+                                        <i style="--width: @target.ProgressPercentage%"></i>
+                                    </div>
+                                    <small>@target.ProgressPercentage.ToString("0")% complete</small>
+                                </div>
+                            }
+                        </div>
+                    </div>
+                </div>
+            }
+        </MudPaper>
+    </section>
+</section>
