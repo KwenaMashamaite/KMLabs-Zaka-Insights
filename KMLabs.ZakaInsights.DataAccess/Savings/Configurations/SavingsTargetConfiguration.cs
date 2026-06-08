@@ -14,6 +14,9 @@ namespace KMLabs.ZakaInsights.DataAccess.Savings.Configurations
 
             builder.Property(x => x.Id).UseIdentityByDefaultColumn();
 
+            builder.Property(x => x.GoalId)
+                .IsRequired();
+
             builder.Property(x => x.UserId)
                 .IsRequired()
                 .HasMaxLength(64);
@@ -36,7 +39,13 @@ namespace KMLabs.ZakaInsights.DataAccess.Savings.Configurations
                 .IsRequired();
 
             builder.HasIndex(x => x.UserId);
+            builder.HasIndex(x => x.GoalId);
             builder.HasIndex(x => new { x.UserId, x.AccountNumber });
+
+            builder.HasOne(x => x.Goal)
+                .WithMany(x => x.Targets)
+                .HasForeignKey(x => x.GoalId)
+                .OnDelete(DeleteBehavior.Cascade);
         }
     }
 }

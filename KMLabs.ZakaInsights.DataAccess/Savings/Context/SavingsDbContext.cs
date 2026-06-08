@@ -10,6 +10,8 @@ namespace KMLabs.ZakaInsights.DataAccess.Savings.Context
         {
         }
 
+        public DbSet<SavingsGoal> Goals => Set<SavingsGoal>();
+
         public DbSet<SavingsTarget> Targets => Set<SavingsTarget>();
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)

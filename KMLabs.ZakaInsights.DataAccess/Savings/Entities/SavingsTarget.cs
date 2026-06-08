@@ -4,6 +4,9 @@ namespace KMLabs.ZakaInsights.DataAccess.Savings.Entities
     {
         public int Id { get; set; }
 
+        public int GoalId { get; set; }
+        public SavingsGoal Goal { get; set; } = null!;
+
         public string UserId { get; set; } = null!;
 
         public string Name { get; set; } = null!;

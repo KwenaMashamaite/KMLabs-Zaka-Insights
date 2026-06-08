@@ -15,6 +15,21 @@ namespace KMLabs.ZakaInsights.Application.Interfaces
         Task<IReadOnlyList<SavingsAccountInfo>> GetSavingsAccountsAsync(CancellationToken ct = default);
 
         /// <summary>
+        /// Gets savings goals created by the user.
+        /// </summary>
+        /// <param name="ct">A token used to cancel the request.</param>
+        /// <returns>The user's savings goals.</returns>
+        Task<IReadOnlyList<SavingsGoal>> GetGoalsAsync(CancellationToken ct = default);
+
+        /// <summary>
+        /// Creates a locked savings goal.
+        /// </summary>
+        /// <param name="request">The goal details.</param>
+        /// <param name="ct">A token used to cancel the request.</param>
+        /// <returns>The created savings goal.</returns>
+        Task<SavingsGoal> CreateGoalAsync(CreateSavingsGoalRequest request, CancellationToken ct = default);
+
+        /// <summary>
         /// Gets savings targets created by the user.
         /// </summary>
         /// <param name="ct">A token used to cancel the request.</param>

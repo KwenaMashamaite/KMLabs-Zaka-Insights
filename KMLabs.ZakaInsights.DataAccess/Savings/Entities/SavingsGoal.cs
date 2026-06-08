@@ -1,0 +1,19 @@
+namespace KMLabs.ZakaInsights.DataAccess.Savings.Entities
+{
+    public class SavingsGoal
+    {
+        public int Id { get; set; }
+
+        public string UserId { get; set; } = null!;
+
+        public string AccountNumber { get; set; } = null!;
+
+        public string Name { get; set; } = null!;
+
+        public string Status { get; set; } = null!;
+
+        public DateTime CreatedAtUtc { get; set; }
+
+        public ICollection<SavingsTarget> Targets { get; set; } = new List<SavingsTarget>();
+    }
+}

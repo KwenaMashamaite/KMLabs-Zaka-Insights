@@ -23,7 +23,7 @@ namespace KMLabs.ZakaInsights.DataAccess.Savings.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
-            modelBuilder.Entity("KMLabs.ZakaInsights.DataAccess.Savings.Entities.SavingsTarget", b =>
+            modelBuilder.Entity("KMLabs.ZakaInsights.DataAccess.Savings.Entities.SavingsGoal", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
@@ -44,6 +44,47 @@ namespace KMLabs.ZakaInsights.DataAccess.Savings.Migrations
                         .HasMaxLength(120)
                         .HasColumnType("character varying(120)");
 
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId", "AccountNumber");
+
+                    b.ToTable("Goals", "savings");
+                });
+
+            modelBuilder.Entity("KMLabs.ZakaInsights.DataAccess.Savings.Entities.SavingsTarget", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("AccountNumber")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("GoalId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
                     b.Property<decimal>("TargetAmount")
                         .HasPrecision(18, 2)
                         .HasColumnType("numeric(18,2)");
@@ -58,11 +99,29 @@ namespace KMLabs.ZakaInsights.DataAccess.Savings.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("GoalId");
+
                     b.HasIndex("UserId");
 
                     b.HasIndex("UserId", "AccountNumber");
 
                     b.ToTable("Targets", "savings");
+                });
+
+            modelBuilder.Entity("KMLabs.ZakaInsights.DataAccess.Savings.Entities.SavingsTarget", b =>
+                {
+                    b.HasOne("KMLabs.ZakaInsights.DataAccess.Savings.Entities.SavingsGoal", "Goal")
+                        .WithMany("Targets")
+                        .HasForeignKey("GoalId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Goal");
+                });
+
+            modelBuilder.Entity("KMLabs.ZakaInsights.DataAccess.Savings.Entities.SavingsGoal", b =>
+                {
+                    b.Navigation("Targets");
                 });
 #pragma warning restore 612, 618
         }

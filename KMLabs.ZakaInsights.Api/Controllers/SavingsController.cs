@@ -7,7 +7,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace KMLabs.ZakaInsights.Api.Controllers
 {
     /// <summary>
-    /// Provides operations for savings accounts and savings targets.
+    /// Provides operations for savings accounts, goals, and targets.
     /// </summary>
     [ApiController]
     [Route("api/savings")]
@@ -38,6 +38,45 @@ namespace KMLabs.ZakaInsights.Api.Controllers
         }
 
         /// <summary>
+        /// Gets savings goals.
+        /// </summary>
+        /// <param name="ct">A token used to cancel the request.</param>
+        /// <returns>The user's savings goals.</returns>
+        [HttpGet("goals")]
+        public async Task<IActionResult> GetGoals(CancellationToken ct)
+        {
+            var goals = await _savingsService.GetGoalsAsync(ct);
+            var result = ApiResponse<IReadOnlyList<SavingsGoal>>.SuccessResponse(
+                "Savings goals retrieved successfully.",
+                goals);
+
+            return Ok(result);
+        }
+
+        /// <summary>
+        /// Creates a savings goal.
+        /// </summary>
+        /// <param name="request">The savings goal details.</param>
+        /// <param name="ct">A token used to cancel the request.</param>
+        /// <returns>The created savings goal.</returns>
+        [HttpPost("goals")]
+        public async Task<IActionResult> CreateGoal([FromBody] CreateSavingsGoalRequest request, CancellationToken ct)
+        {
+            try
+            {
+                var goal = await _savingsService.CreateGoalAsync(request, ct);
+                var result = ApiResponse<SavingsGoal>.SuccessResponse("Savings goal created successfully.", goal);
+
+                return Ok(result);
+            }
+            catch (InvalidOperationException ex)
+            {
+                var result = ApiResponse<object>.ErrorResponse(ex.Message);
+                return BadRequest(result);
+            }
+        }
+
+        /// <summary>
         /// Gets savings targets.
         /// </summary>
         /// <param name="ct">A token used to cancel the request.</param>
@@ -54,7 +93,7 @@ namespace KMLabs.ZakaInsights.Api.Controllers
         }
 
         /// <summary>
-        /// Creates a savings target.
+        /// Creates a savings target under the active goal.
         /// </summary>
         /// <param name="request">The savings target details.</param>
         /// <param name="ct">A token used to cancel the request.</param>
@@ -77,12 +116,12 @@ namespace KMLabs.ZakaInsights.Api.Controllers
         }
 
         /// <summary>
-        /// Attempts to update a savings target.
+        /// Updates a savings target.
         /// </summary>
         /// <param name="id">The savings target identifier.</param>
         /// <param name="request">The savings target details.</param>
         /// <param name="ct">A token used to cancel the request.</param>
-        /// <returns>An error response because savings targets are locked once created.</returns>
+        /// <returns>The updated savings target.</returns>
         [HttpPut("targets/{id:int}")]
         public async Task<IActionResult> UpdateTarget(
             int id,
@@ -104,11 +143,11 @@ namespace KMLabs.ZakaInsights.Api.Controllers
         }
 
         /// <summary>
-        /// Attempts to delete a savings target.
+        /// Deletes a savings target.
         /// </summary>
         /// <param name="id">The savings target identifier.</param>
         /// <param name="ct">A token used to cancel the request.</param>
-        /// <returns>An error response because savings targets are locked once created.</returns>
+        /// <returns>A success response when the target has been deleted.</returns>
         [HttpDelete("targets/{id:int}")]
         public async Task<IActionResult> DeleteTarget(int id, CancellationToken ct)
         {
