@@ -69,6 +69,8 @@ namespace KMLabs.ZakaInsights.Web.Features.Savings.Pages
 
         private decimal TotalTargetSaved => VisibleSavingsTargets.Sum(target => target.SavedAmount);
 
+        private decimal UnallocatedGoalAmount => Math.Max(0m, (SelectedGoal?.TargetAmount ?? 0m) - TotalTargetAmount);
+
         private bool CanManageTargets => SelectedGoal?.Status == "In progress";
 
         private bool ShouldShowGoalPanel =>

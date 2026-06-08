@@ -273,6 +273,10 @@
                                         <strong>@FormatCurrency(SelectedGoal.TargetAmount)</strong>
                                     </div>
                                     <div>
+                                        <span>Unallocated</span>
+                                        <strong>@FormatCurrency(UnallocatedGoalAmount)</strong>
+                                    </div>
+                                    <div>
                                         <span>Progress</span>
                                         <strong>@GetGoalProgressPercentage(SelectedGoal).ToString("0")%</strong>
                                     </div>
