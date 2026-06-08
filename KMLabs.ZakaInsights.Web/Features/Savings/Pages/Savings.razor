@@ -249,55 +249,13 @@
 
                             @if (CanManageTargets)
                             {
-                                <div class="savings-target-inline-form compact">
-                                    <div class="panel-subheading">
-                                        <span>@TargetFormTitle</span>
-                                        <strong>@SelectedGoal.Name</strong>
-                                    </div>
-
-                                    <div class="savings-target-fields">
-                                        <MudTextField T="string"
-                                                      Label="Target name"
-                                                      Variant="Variant.Outlined"
-                                                      Margin="Margin.Dense"
-                                                      @bind-Value="targetName" />
-                                        <MudNumericField T="decimal?"
-                                                         Label="Target amount"
-                                                         Variant="Variant.Outlined"
-                                                         Margin="Margin.Dense"
-                                                         Min="0"
-                                                         @bind-Value="targetAmount" />
-                                        <MudDatePicker Label="Target date"
-                                                       Variant="Variant.Outlined"
-                                                       Margin="Margin.Dense"
-                                                       Date="targetDate"
-                                                       DateChanged="value => targetDate = value" />
-                                        <MudButton Variant="Variant.Filled"
-                                                   Color="Color.Primary"
-                                                   Size="Size.Medium"
-                                                   Disabled="@IsSaveTargetDisabled"
-                                                   OnClick="SaveTarget">
-                                            @TargetSaveButtonText
-                                        </MudButton>
-                                    </div>
-
-                                    @if (editingTargetId.HasValue)
-                                    {
-                                        <div class="savings-target-form-actions">
-                                            <MudButton Variant="Variant.Outlined"
-                                                       Color="Color.Primary"
-                                                       Size="Size.Small"
-                                                       OnClick="ClearTargetForm">
-                                                Cancel edit
-                                            </MudButton>
-                                        </div>
-                                    }
-                                </div>
-                            }
-                            else
-                            {
-                                <div class="savings-target-limit">
-                                    This goal is @SelectedGoal.Status.ToLowerInvariant(), so its targets are locked.
+                                <div class="savings-goal-actions">
+                                    <MudButton Variant="Variant.Filled"
+                                               Color="Color.Primary"
+                                               Size="Size.Medium"
+                                               OnClick="OpenTargetDialog">
+                                        Add target
+                                    </MudButton>
                                 </div>
                             }
 
@@ -340,4 +298,56 @@
             }
         </MudPaper>
     </section>
+
+    @if (isTargetDialogOpen && SelectedGoal != null)
+    {
+        <div class="savings-modal-backdrop" @onclick="CloseTargetDialog">
+            <section class="savings-target-modal" @onclick:stopPropagation="true">
+                <div class="panel-subheading">
+                    <span>@TargetFormTitle</span>
+                    <strong>@SelectedGoal.Name</strong>
+                </div>
+
+                <div class="savings-selected-account">
+                    <span>Savings account</span>
+                    <strong>@SelectedGoal.AccountNumber - @SelectedGoal.AccountName</strong>
+                </div>
+
+                <div class="savings-target-dialog-fields">
+                    <MudTextField T="string"
+                                  Label="Target name"
+                                  Variant="Variant.Outlined"
+                                  Margin="Margin.Dense"
+                                  @bind-Value="targetName" />
+                    <MudNumericField T="decimal?"
+                                     Label="Target amount"
+                                     Variant="Variant.Outlined"
+                                     Margin="Margin.Dense"
+                                     Min="0"
+                                     @bind-Value="targetAmount" />
+                    <MudDatePicker Label="Target date"
+                                   Variant="Variant.Outlined"
+                                   Margin="Margin.Dense"
+                                   Date="targetDate"
+                                   DateChanged="value => targetDate = value" />
+                </div>
+
+                <div class="savings-target-modal-actions">
+                    <MudButton Variant="Variant.Outlined"
+                               Color="Color.Primary"
+                               Size="Size.Medium"
+                               OnClick="CloseTargetDialog">
+                        Cancel
+                    </MudButton>
+                    <MudButton Variant="Variant.Filled"
+                               Color="Color.Primary"
+                               Size="Size.Medium"
+                               Disabled="@IsSaveTargetDisabled"
+                               OnClick="SaveTarget">
+                        @TargetSaveButtonText
+                    </MudButton>
+                </div>
+            </section>
+        </div>
+    }
 </section>

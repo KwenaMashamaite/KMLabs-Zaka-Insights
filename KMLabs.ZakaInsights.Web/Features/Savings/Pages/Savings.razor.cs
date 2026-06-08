@@ -2,6 +2,7 @@ using System.Globalization;
 using KMLabs.ZakaInsights.DTOs.Savings;
 using KMLabs.ZakaInsights.Web.Clients;
 using Microsoft.AspNetCore.Components;
+using Microsoft.JSInterop;
 
 namespace KMLabs.ZakaInsights.Web.Features.Savings.Pages
 {
@@ -9,6 +10,9 @@ namespace KMLabs.ZakaInsights.Web.Features.Savings.Pages
     {
         [Inject]
         private IZakaInsightsClient ZakaInsightsClient { get; set; } = default!;
+
+        [Inject]
+        private IJSRuntime JsRuntime { get; set; } = default!;
 
         private static readonly CultureInfo CurrencyCulture = CultureInfo.GetCultureInfo("en-ZA");
         private const string AllAccountsValue = "";
@@ -22,6 +26,8 @@ namespace KMLabs.ZakaInsights.Web.Features.Savings.Pages
         private string? targetName;
         private decimal? targetAmount;
         private DateTime? targetDate = DateTime.Today.AddMonths(6);
+        private bool isTargetDialogOpen;
+        private bool wasTargetDialogOpen;
         private bool isLoading;
         private string? errorMessage;
         private IReadOnlyList<SavingsAccountInfo> savingsAccounts = [];
@@ -108,6 +114,20 @@ namespace KMLabs.ZakaInsights.Web.Features.Savings.Pages
             await LoadSavingsAsync();
         }
 
+        protected override async Task OnAfterRenderAsync(bool firstRender)
+        {
+            if (wasTargetDialogOpen == isTargetDialogOpen)
+            {
+                return;
+            }
+
+            wasTargetDialogOpen = isTargetDialogOpen;
+            await JsRuntime.InvokeVoidAsync(
+                "document.body.classList.toggle",
+                "modal-scroll-lock",
+                isTargetDialogOpen);
+        }
+
         private void SetActiveView(SavingsView view)
         {
             activeView = view;
@@ -142,6 +162,17 @@ namespace KMLabs.ZakaInsights.Web.Features.Savings.Pages
         private string GetSavingsWorkspaceClass()
         {
             return string.Empty;
+        }
+
+        private void OpenTargetDialog()
+        {
+            if (!CanManageTargets)
+            {
+                return;
+            }
+
+            ClearTargetForm();
+            isTargetDialogOpen = true;
         }
 
         private async Task AddGoal()
@@ -196,6 +227,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Savings.Pages
             }
 
             ClearTargetForm();
+            isTargetDialogOpen = false;
 
             await LoadSavingsAsync();
         }
@@ -207,6 +239,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Savings.Pages
             targetName = target.Name;
             targetAmount = target.TargetAmount;
             targetDate = target.TargetDate;
+            isTargetDialogOpen = true;
         }
 
         private async Task RemoveTarget(int targetId)
@@ -223,6 +256,19 @@ namespace KMLabs.ZakaInsights.Web.Features.Savings.Pages
             targetName = null;
             targetAmount = null;
             targetDate = DateTime.Today.AddMonths(6);
+        }
+
+        private void CloseTargetDialog()
+        {
+            ClearTargetForm();
+            isTargetDialogOpen = false;
+        }
+
+        public async ValueTask DisposeAsync()
+        {
+            await JsRuntime.InvokeVoidAsync(
+                "document.body.classList.remove",
+                "modal-scroll-lock");
         }
 
         private async Task LoadSavingsAsync()

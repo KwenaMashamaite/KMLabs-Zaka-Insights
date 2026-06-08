@@ -11,6 +11,10 @@ body {
     font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 }
 
+body.modal-scroll-lock {
+    overflow: hidden;
+}
+
 a {
     color: inherit;
 }
@@ -2322,6 +2326,11 @@ a {
     white-space: nowrap;
 }
 
+.savings-goal-actions {
+    display: flex;
+    justify-content: flex-end;
+}
+
 .savings-target-inline-form.compact {
     margin: 0;
     padding: 12px;
@@ -2348,6 +2357,39 @@ a {
     color: #050505;
     font-size: 0.86rem;
     font-weight: 950;
+}
+
+.savings-modal-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 1200;
+    display: grid;
+    place-items: center;
+    padding: 24px;
+    background: rgba(0, 0, 0, 0.42);
+}
+
+.savings-target-modal {
+    width: min(540px, 100%);
+    display: grid;
+    gap: 16px;
+    padding: 22px;
+    background: #ffffff;
+    border: 2px solid #050505;
+    border-radius: 14px;
+    box-shadow: 12px 12px 0 #050505;
+}
+
+.savings-target-dialog-fields {
+    display: grid;
+    gap: 12px;
+}
+
+.savings-target-modal-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+    flex-wrap: wrap;
 }
 
 .savings-empty-panel {
