@@ -344,6 +344,11 @@ namespace KMLabs.ZakaInsights.Application.Services
                 throw new InvalidOperationException("Savings target date cannot be in the past.");
             }
 
+            if (targetDate.Date > goal.TargetDate.Date)
+            {
+                throw new InvalidOperationException("Savings target date cannot be after the goal date.");
+            }
+
             var otherTargetsAmount = goal.Targets
                 .Where(target => !existingTargetId.HasValue || target.Id != existingTargetId.Value)
                 .Sum(target => target.TargetAmount);

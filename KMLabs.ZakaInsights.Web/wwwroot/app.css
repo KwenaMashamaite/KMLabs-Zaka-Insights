@@ -2213,7 +2213,7 @@ a {
     min-width: 0;
     display: grid;
     gap: 7px;
-    padding: 12px;
+    padding: 14px 16px;
     color: #050505;
     background: #ffffff;
     border: 1px solid #d8d8d8;
@@ -2247,7 +2247,8 @@ a {
 }
 
 .savings-goal-list button em,
-.savings-goal-detail-header > strong {
+.savings-goal-detail-header > strong,
+.savings-goal-header-actions > strong {
     display: inline-flex;
     align-items: center;
     min-height: 24px;
@@ -2260,6 +2261,32 @@ a {
     font-weight: 950;
     text-transform: uppercase;
     white-space: nowrap;
+}
+
+.savings-goal-header-actions {
+    display: flex;
+    align-items: flex-start;
+    justify-content: flex-end;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.savings-goal-header-actions button {
+    min-height: 28px;
+    padding: 0 10px;
+    color: #050505;
+    background: #ffffff;
+    border: 1px solid #050505;
+    border-radius: 999px;
+    cursor: pointer;
+    font: inherit;
+    font-size: 0.7rem;
+    font-weight: 900;
+}
+
+.savings-goal-header-actions button:hover {
+    color: #ffffff;
+    background: #050505;
 }
 
 .savings-goal-list button small,

@@ -39,6 +39,7 @@
                         <MudDatePicker Label="Goal date"
                                        Variant="Variant.Outlined"
                                        Margin="Margin.Dense"
+                                       MinDate="MinimumDate"
                                        Date="goalTargetDate"
                                        DateChanged="value => goalTargetDate = value" />
                     </div>
@@ -198,6 +199,7 @@
                                 <MudDatePicker Label="Goal date"
                                                Variant="Variant.Outlined"
                                                Margin="Margin.Dense"
+                                               MinDate="MinimumDate"
                                                Date="goalTargetDate"
                                                DateChanged="value => goalTargetDate = value" />
                                 <MudButton Variant="Variant.Filled"
@@ -243,35 +245,43 @@
                                     <h3>@SelectedGoal.Name</h3>
                                     <small>@SelectedGoal.AccountNumber - @SelectedGoal.AccountName · Due @FormatDate(SelectedGoal.TargetDate)</small>
                                 </div>
-                                <strong>@SelectedGoal.Status</strong>
+                                <div class="savings-goal-header-actions">
+                                    <button type="button" @onclick="ToggleGoalMetrics">
+                                        @(showGoalMetrics ? "Hide summary" : "Show summary")
+                                    </button>
+                                    <strong>@SelectedGoal.Status</strong>
+                                </div>
                             </div>
 
-                            <div class="savings-goal-stats">
-                                <div>
-                                    <span>Opening</span>
-                                    <strong>@FormatCurrency(SelectedGoal.OpeningBalance)</strong>
+                            @if (showGoalMetrics)
+                            {
+                                <div class="savings-goal-stats">
+                                    <div>
+                                        <span>Opening</span>
+                                        <strong>@FormatCurrency(SelectedGoal.OpeningBalance)</strong>
+                                    </div>
+                                    <div>
+                                        <span>Closing</span>
+                                        <strong>@(SelectedGoal.ClosingBalance.HasValue ? FormatCurrency(SelectedGoal.ClosingBalance.Value) : "-")</strong>
+                                    </div>
+                                    <div>
+                                        <span>Saved</span>
+                                        <strong>@FormatCurrency(SelectedGoal.SavedAmount)</strong>
+                                    </div>
+                                    <div>
+                                        <span>Target</span>
+                                        <strong>@FormatCurrency(SelectedGoal.TargetAmount)</strong>
+                                    </div>
+                                    <div>
+                                        <span>Progress</span>
+                                        <strong>@GetGoalProgressPercentage(SelectedGoal).ToString("0")%</strong>
+                                    </div>
+                                    <div>
+                                        <span>Targets</span>
+                                        <strong>@VisibleSavingsTargets.Count</strong>
+                                    </div>
                                 </div>
-                                <div>
-                                    <span>Closing</span>
-                                    <strong>@(SelectedGoal.ClosingBalance.HasValue ? FormatCurrency(SelectedGoal.ClosingBalance.Value) : "-")</strong>
-                                </div>
-                                <div>
-                                    <span>Saved</span>
-                                    <strong>@FormatCurrency(SelectedGoal.SavedAmount)</strong>
-                                </div>
-                                <div>
-                                    <span>Target</span>
-                                    <strong>@FormatCurrency(SelectedGoal.TargetAmount)</strong>
-                                </div>
-                                <div>
-                                    <span>Progress</span>
-                                    <strong>@GetGoalProgressPercentage(SelectedGoal).ToString("0")%</strong>
-                                </div>
-                                <div>
-                                    <span>Targets</span>
-                                    <strong>@VisibleSavingsTargets.Count</strong>
-                                </div>
-                            </div>
+                            }
 
                             <div class="savings-progress-track">
                                 <i style="--width: @GetGoalProgressPercentage(SelectedGoal)%"></i>
@@ -358,6 +368,8 @@
                     <MudDatePicker Label="Target date"
                                    Variant="Variant.Outlined"
                                    Margin="Margin.Dense"
+                                   MinDate="MinimumDate"
+                                   MaxDate="MaximumTargetDate"
                                    Date="targetDate"
                                    DateChanged="value => targetDate = value" />
                 </div>

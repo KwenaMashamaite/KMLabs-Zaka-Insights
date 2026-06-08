@@ -30,6 +30,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Savings.Pages
         private DateTime? targetDate = DateTime.Today.AddMonths(6);
         private bool isTargetDialogOpen;
         private bool wasTargetDialogOpen;
+        private bool showGoalMetrics = true;
         private bool isLoading;
         private string? errorMessage;
         private IReadOnlyList<SavingsAccountInfo> savingsAccounts = [];
@@ -79,7 +80,8 @@ namespace KMLabs.ZakaInsights.Web.Features.Savings.Pages
             string.IsNullOrWhiteSpace(selectedAccountNumber) ||
             string.IsNullOrWhiteSpace(goalName) ||
             goalTargetAmount is null or <= 0m ||
-            goalTargetDate is null;
+            goalTargetDate is null ||
+            goalTargetDate.Value.Date < DateTime.Today;
 
         private IReadOnlyList<SavingsMetric> SavingsMetrics =>
         [
@@ -102,11 +104,17 @@ namespace KMLabs.ZakaInsights.Web.Features.Savings.Pages
             string.IsNullOrWhiteSpace(targetAccountNumber) ||
             string.IsNullOrWhiteSpace(targetName) ||
             targetAmount is null or <= 0m ||
-            targetDate is null;
+            targetDate is null ||
+            targetDate.Value.Date < DateTime.Today ||
+            (MaximumTargetDate.HasValue && targetDate.Value.Date > MaximumTargetDate.Value.Date);
 
         private string TargetFormTitle => editingTargetId.HasValue ? "Update target" : "New target";
 
         private string TargetSaveButtonText => editingTargetId.HasValue ? "Update target" : "Add target";
+
+        private DateTime MinimumDate => DateTime.Today;
+
+        private DateTime? MaximumTargetDate => SelectedGoal?.TargetDate.Date;
 
         private string SelectedAccountLabel => savingsAccounts
             .FirstOrDefault(account => string.Equals(account.AccountNumber, selectedAccountNumber, StringComparison.OrdinalIgnoreCase)) is { } account
@@ -166,6 +174,11 @@ namespace KMLabs.ZakaInsights.Web.Features.Savings.Pages
         private string GetSavingsWorkspaceClass()
         {
             return string.Empty;
+        }
+
+        private void ToggleGoalMetrics()
+        {
+            showGoalMetrics = !showGoalMetrics;
         }
 
         private void OpenTargetDialog()
@@ -263,7 +276,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Savings.Pages
             targetAccountNumber = ActiveGoal?.AccountNumber ?? selectedAccountNumber;
             targetName = null;
             targetAmount = null;
-            targetDate = DateTime.Today.AddMonths(6);
+            targetDate = SelectedGoal?.TargetDate.Date ?? DateTime.Today.AddMonths(6);
         }
 
         private void CloseTargetDialog()
