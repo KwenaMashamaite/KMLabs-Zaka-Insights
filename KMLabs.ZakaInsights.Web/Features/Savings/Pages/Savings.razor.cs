@@ -63,9 +63,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Savings.Pages
         private bool CanManageTargets => SelectedGoal?.Status == "In progress";
 
         private bool ShouldShowGoalPanel =>
-            activeView == SavingsView.Targets &&
-            !isLoading &&
-            string.IsNullOrWhiteSpace(errorMessage);
+            false;
 
         private bool IsCreateGoalDisabled =>
             isLoading ||
@@ -143,7 +141,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Savings.Pages
 
         private string GetSavingsWorkspaceClass()
         {
-            return ShouldShowGoalPanel ? "savings-target-page-grid" : string.Empty;
+            return string.Empty;
         }
 
         private async Task AddGoal()

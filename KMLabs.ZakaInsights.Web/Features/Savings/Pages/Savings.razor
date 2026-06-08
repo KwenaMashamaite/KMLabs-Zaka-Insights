@@ -161,135 +161,180 @@
             }
             else
             {
-                <div class="savings-target-list-panel">
-                    <div class="panel-subheading">
-                        <span>Goal targets</span>
-                        <strong>@VisibleSavingsTargets.Count targets</strong>
-                    </div>
-
-                    @if (AccountGoals.Count > 0)
-                    {
-                        <div class="savings-goal-history">
-                            <div class="panel-subheading">
-                                <span>Goals</span>
-                                <strong>@AccountGoals.Count total</strong>
-                            </div>
-
-                            <div class="savings-goal-history-list">
-                                @foreach (var goal in AccountGoals)
-                                {
-                                    <button type="button"
-                                            class="@GetGoalCardClass(goal)"
-                                            @onclick="() => SelectGoal(goal.Id)">
-                                        <span>
-                                            <strong>@goal.Name</strong>
-                                            <em>@goal.Status</em>
-                                        </span>
-                                        <small>@FormatDate(goal.CreatedAtUtc)</small>
-                                        <i>@FormatCurrency(goal.SavedAmount) / @FormatCurrency(goal.TargetAmount)</i>
-                                    </button>
-                                }
-                            </div>
+                <div class="savings-targets-shell">
+                    <aside class="savings-goals-rail">
+                        <div class="panel-subheading">
+                            <span>Goals</span>
+                            <strong>@AccountGoals.Count total</strong>
                         </div>
-                    }
 
-                    @if (SelectedGoal == null)
-                    {
-                        <div class="savings-empty-panel">
-                            <strong>Create a goal first</strong>
-                            <span>Targets are added to the selected account's savings goal after the goal exists.</span>
-                        </div>
-                    }
-                    else
-                    {
-                        @if (CanManageTargets)
+                        @if (ActiveGoal == null)
                         {
-                        <div class="savings-target-inline-form">
-                            <div class="panel-subheading">
-                                <span>@TargetFormTitle</span>
-                                <strong>@SelectedGoal.Name</strong>
-                            </div>
-
-                            <div class="savings-target-fields">
-                                <div class="savings-selected-account">
-                                    <span>Savings account</span>
-                                    <strong>@SelectedGoal.AccountNumber - @SelectedGoal.AccountName</strong>
-                                </div>
+                            <div class="savings-create-goal-card">
+                                <strong>New goal</strong>
+                                <span>One active goal is allowed for @SelectedAccountLabel.</span>
                                 <MudTextField T="string"
-                                              Label="Target name"
+                                              Label="Goal name"
                                               Variant="Variant.Outlined"
                                               Margin="Margin.Dense"
-                                              @bind-Value="targetName" />
-                                <MudNumericField T="decimal?"
-                                                 Label="Target amount"
-                                                 Variant="Variant.Outlined"
-                                                 Margin="Margin.Dense"
-                                                 Min="0"
-                                                 @bind-Value="targetAmount" />
-                                <MudDatePicker Label="Target date"
-                                               Variant="Variant.Outlined"
-                                               Margin="Margin.Dense"
-                                               Date="targetDate"
-                                               DateChanged="value => targetDate = value" />
-                            </div>
-
-                            <div class="savings-target-form-actions">
+                                              @bind-Value="goalName" />
                                 <MudButton Variant="Variant.Filled"
                                            Color="Color.Primary"
-                                           Size="Size.Medium"
-                                           Disabled="@IsSaveTargetDisabled"
-                                           OnClick="SaveTarget">
-                                    @TargetSaveButtonText
+                                           Size="Size.Small"
+                                           Disabled="@IsCreateGoalDisabled"
+                                           OnClick="AddGoal">
+                                    Create goal
                                 </MudButton>
-
-                                @if (editingTargetId.HasValue)
-                                {
-                                    <MudButton Variant="Variant.Outlined"
-                                               Color="Color.Primary"
-                                               Size="Size.Medium"
-                                               OnClick="ClearTargetForm">
-                                        Cancel
-                                    </MudButton>
-                                }
                             </div>
+                        }
+
+                        <div class="savings-goal-list">
+                            @foreach (var goal in AccountGoals)
+                            {
+                                <button type="button"
+                                        class="@GetGoalCardClass(goal)"
+                                        @onclick="() => SelectGoal(goal.Id)">
+                                    <span>
+                                        <strong>@goal.Name</strong>
+                                        <em>@goal.Status</em>
+                                    </span>
+                                    <small>Created @FormatDate(goal.CreatedAtUtc)</small>
+                                    <i>@FormatCurrency(goal.SavedAmount) / @FormatCurrency(goal.TargetAmount)</i>
+                                </button>
+                            }
                         </div>
+                    </aside>
+
+                    <section class="savings-goal-detail-panel">
+                        @if (SelectedGoal == null)
+                        {
+                            <div class="savings-empty-panel">
+                                <strong>Create a goal first</strong>
+                                <span>Targets are added after the selected account has a savings goal.</span>
+                            </div>
                         }
                         else
                         {
-                            <div class="savings-target-limit">
-                                This goal is @SelectedGoal.Status.ToLowerInvariant(), so its targets are locked.
+                            <div class="savings-goal-detail-header">
+                                <div>
+                                    <span>Selected goal</span>
+                                    <h3>@SelectedGoal.Name</h3>
+                                    <small>@SelectedGoal.AccountNumber - @SelectedGoal.AccountName</small>
+                                </div>
+                                <strong>@SelectedGoal.Status</strong>
                             </div>
-                        }
 
-                        <div class="savings-target-list">
-                            @foreach (var target in VisibleSavingsTargets)
+                            <div class="savings-goal-stats">
+                                <div>
+                                    <span>Saved</span>
+                                    <strong>@FormatCurrency(SelectedGoal.SavedAmount)</strong>
+                                </div>
+                                <div>
+                                    <span>Target</span>
+                                    <strong>@FormatCurrency(SelectedGoal.TargetAmount)</strong>
+                                </div>
+                                <div>
+                                    <span>Progress</span>
+                                    <strong>@GetGoalProgressPercentage(SelectedGoal).ToString("0")%</strong>
+                                </div>
+                                <div>
+                                    <span>Targets</span>
+                                    <strong>@VisibleSavingsTargets.Count</strong>
+                                </div>
+                            </div>
+
+                            <div class="savings-progress-track">
+                                <i style="--width: @GetGoalProgressPercentage(SelectedGoal)%"></i>
+                            </div>
+
+                            @if (CanManageTargets)
                             {
-                                <div class="savings-target-card @GetTargetStatusClass(target)">
-                                    <div>
-                                        <strong>@target.Name</strong>
-                                        <span class="savings-target-status">@GetTargetStatus(target)</span>
+                                <div class="savings-target-inline-form compact">
+                                    <div class="panel-subheading">
+                                        <span>@TargetFormTitle</span>
+                                        <strong>@SelectedGoal.Name</strong>
                                     </div>
-                                    <span>@target.AccountNumber - @target.AccountName</span>
-                                    <div class="savings-target-dates">
-                                        <span>Created @FormatDate(target.CreatedAtUtc)</span>
-                                        <span>Target @FormatDate(target.TargetDate)</span>
+
+                                    <div class="savings-target-fields">
+                                        <MudTextField T="string"
+                                                      Label="Target name"
+                                                      Variant="Variant.Outlined"
+                                                      Margin="Margin.Dense"
+                                                      @bind-Value="targetName" />
+                                        <MudNumericField T="decimal?"
+                                                         Label="Target amount"
+                                                         Variant="Variant.Outlined"
+                                                         Margin="Margin.Dense"
+                                                         Min="0"
+                                                         @bind-Value="targetAmount" />
+                                        <MudDatePicker Label="Target date"
+                                                       Variant="Variant.Outlined"
+                                                       Margin="Margin.Dense"
+                                                       Date="targetDate"
+                                                       DateChanged="value => targetDate = value" />
+                                        <MudButton Variant="Variant.Filled"
+                                                   Color="Color.Primary"
+                                                   Size="Size.Medium"
+                                                   Disabled="@IsSaveTargetDisabled"
+                                                   OnClick="SaveTarget">
+                                            @TargetSaveButtonText
+                                        </MudButton>
                                     </div>
-                                    <em>@FormatCurrency(target.SavedAmount) / @FormatCurrency(target.TargetAmount)</em>
-                                    <div class="savings-progress-track">
-                                        <i style="--width: @GetProgressPercentage(target)%"></i>
-                                    </div>
-                                    <small>@GetProgressPercentage(target).ToString("0")% complete</small>
-                                    @if (CanManageTargets)
+
+                                    @if (editingTargetId.HasValue)
                                     {
-                                        <div class="savings-target-actions">
-                                            <button type="button" @onclick="() => EditTarget(target)">Edit</button>
-                                            <button type="button" @onclick="() => RemoveTarget(target.Id)">Remove</button>
+                                        <div class="savings-target-form-actions">
+                                            <MudButton Variant="Variant.Outlined"
+                                                       Color="Color.Primary"
+                                                       Size="Size.Small"
+                                                       OnClick="ClearTargetForm">
+                                                Cancel edit
+                                            </MudButton>
                                         </div>
                                     }
                                 </div>
                             }
-                        </div>
-                    }
+                            else
+                            {
+                                <div class="savings-target-limit">
+                                    This goal is @SelectedGoal.Status.ToLowerInvariant(), so its targets are locked.
+                                </div>
+                            }
+
+                            <div class="savings-target-section-heading">
+                                <span>Targets</span>
+                                <strong>@VisibleSavingsTargets.Count</strong>
+                            </div>
+
+                            <div class="savings-target-list">
+                                @foreach (var target in VisibleSavingsTargets)
+                                {
+                                    <div class="savings-target-card @GetTargetStatusClass(target)">
+                                        <div>
+                                            <strong>@target.Name</strong>
+                                            <span class="savings-target-status">@GetTargetStatus(target)</span>
+                                        </div>
+                                        <div class="savings-target-dates">
+                                            <span>Created @FormatDate(target.CreatedAtUtc)</span>
+                                            <span>Target @FormatDate(target.TargetDate)</span>
+                                        </div>
+                                        <em>@FormatCurrency(target.SavedAmount) / @FormatCurrency(target.TargetAmount)</em>
+                                        <div class="savings-progress-track">
+                                            <i style="--width: @GetProgressPercentage(target)%"></i>
+                                        </div>
+                                        <small>@GetProgressPercentage(target).ToString("0")% complete</small>
+                                        @if (CanManageTargets)
+                                        {
+                                            <div class="savings-target-actions">
+                                                <button type="button" @onclick="() => EditTarget(target)">Edit</button>
+                                                <button type="button" @onclick="() => RemoveTarget(target.Id)">Remove</button>
+                                            </div>
+                                        }
+                                    </div>
+                                }
+                            </div>
+                        }
+                    </section>
                 </div>
             }
             }
