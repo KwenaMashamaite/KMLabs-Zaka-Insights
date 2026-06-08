@@ -12,6 +12,8 @@ namespace KMLabs.ZakaInsights.DataAccess.Savings.Entities
 
         public string Status { get; set; } = null!;
 
+        public decimal TargetAmount { get; set; }
+
         public DateTime CreatedAtUtc { get; set; }
 
         public ICollection<SavingsTarget> Targets { get; set; } = new List<SavingsTarget>();

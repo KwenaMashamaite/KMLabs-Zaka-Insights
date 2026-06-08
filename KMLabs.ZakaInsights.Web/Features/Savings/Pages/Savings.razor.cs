@@ -20,6 +20,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Savings.Pages
         private SavingsView activeView = SavingsView.Current;
         private string selectedAccountNumber = AllAccountsValue;
         private string? goalName;
+        private decimal? goalTargetAmount;
         private int? selectedGoalId;
         private int? editingTargetId;
         private string? targetAccountNumber;
@@ -75,7 +76,8 @@ namespace KMLabs.ZakaInsights.Web.Features.Savings.Pages
             isLoading ||
             ActiveGoal != null ||
             string.IsNullOrWhiteSpace(selectedAccountNumber) ||
-            string.IsNullOrWhiteSpace(goalName);
+            string.IsNullOrWhiteSpace(goalName) ||
+            goalTargetAmount is null or <= 0m;
 
         private IReadOnlyList<SavingsMetric> SavingsMetrics =>
         [
@@ -184,13 +186,15 @@ namespace KMLabs.ZakaInsights.Web.Features.Savings.Pages
 
             var request = new CreateSavingsGoalRequest(
                 selectedAccountNumber,
-                goalName!.Trim());
+                goalName!.Trim(),
+                goalTargetAmount!.Value);
 
             await ZakaInsightsClient.PostAsync<CreateSavingsGoalRequest, SavingsGoal>(
                 "api/savings/goals",
                 request);
 
             goalName = null;
+            goalTargetAmount = null;
             await LoadSavingsAsync();
         }
 

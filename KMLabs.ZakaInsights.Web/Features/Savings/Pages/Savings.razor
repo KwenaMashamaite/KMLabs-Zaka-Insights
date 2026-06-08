@@ -30,6 +30,12 @@
                                       Variant="Variant.Outlined"
                                       Margin="Margin.Dense"
                                       @bind-Value="goalName" />
+                        <MudNumericField T="decimal?"
+                                         Label="Goal amount"
+                                         Variant="Variant.Outlined"
+                                         Margin="Margin.Dense"
+                                         Min="0"
+                                         @bind-Value="goalTargetAmount" />
                     </div>
 
                     <MudButton Variant="Variant.Filled"
@@ -178,6 +184,12 @@
                                               Variant="Variant.Outlined"
                                               Margin="Margin.Dense"
                                               @bind-Value="goalName" />
+                                <MudNumericField T="decimal?"
+                                                 Label="Goal amount"
+                                                 Variant="Variant.Outlined"
+                                                 Margin="Margin.Dense"
+                                                 Min="0"
+                                                 @bind-Value="goalTargetAmount" />
                                 <MudButton Variant="Variant.Filled"
                                            Color="Color.Primary"
                                            Size="Size.Small"

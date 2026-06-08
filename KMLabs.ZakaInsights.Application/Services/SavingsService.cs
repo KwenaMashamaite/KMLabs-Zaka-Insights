@@ -75,6 +75,11 @@ namespace KMLabs.ZakaInsights.Application.Services
                 throw new InvalidOperationException("Savings goal name is required.");
             }
 
+            if (request.TargetAmount <= 0m)
+            {
+                throw new InvalidOperationException("Savings goal amount must be greater than zero.");
+            }
+
             var goals = await _savingsDb.Goals
                 .Include(goal => goal.Targets)
                 .Where(goal =>
@@ -95,6 +100,7 @@ namespace KMLabs.ZakaInsights.Application.Services
                 AccountNumber = accountNumber,
                 Name = request.Name.Trim(),
                 Status = GoalInProgress,
+                TargetAmount = request.TargetAmount,
                 CreatedAtUtc = DateTime.UtcNow
             };
 
@@ -107,17 +113,18 @@ namespace KMLabs.ZakaInsights.Application.Services
         /// <inheritdoc />
         public async Task<IReadOnlyList<SavingsTarget>> GetTargetsAsync(CancellationToken ct = default)
         {
-            var targets = await _savingsDb.Targets
+            var goals = await _savingsDb.Goals
                 .AsNoTracking()
-                .Where(target => target.UserId == _currentUser.UserId)
-                .OrderBy(target => target.TargetDate)
-                .ThenBy(target => target.Name)
+                .Include(goal => goal.Targets)
+                .Where(goal => goal.UserId == _currentUser.UserId)
                 .ToListAsync(ct);
 
             var savingsAccounts = await GetSavingsAccountLookupAsync(ct);
 
-            return targets
-                .Select(target => ToTargetDto(target, savingsAccounts))
+            return goals
+                .SelectMany(goal => ToTargetDtos(goal, savingsAccounts))
+                .OrderBy(target => target.TargetDate)
+                .ThenBy(target => target.Name)
                 .ToList();
         }
 
@@ -136,11 +143,13 @@ namespace KMLabs.ZakaInsights.Application.Services
             ValidateTarget(
                 request.Name,
                 request.TargetAmount,
-                request.TargetDate);
+                request.TargetDate,
+                activeGoal);
 
             var target = new SavingsTargetEntity
             {
                 GoalId = activeGoal.Id,
+                Goal = activeGoal,
                 UserId = _currentUser.UserId,
                 AccountNumber = accountNumber,
                 Name = request.Name.Trim(),
@@ -149,11 +158,13 @@ namespace KMLabs.ZakaInsights.Application.Services
                 CreatedAtUtc = DateTime.UtcNow
             };
 
+            activeGoal.Targets.Add(target);
             _savingsDb.Targets.Add(target);
             await _savingsDb.SaveChangesAsync(ct);
             await RefreshGoalStatusesAsync(savingsAccounts, accountNumber, ct);
 
-            return ToTargetDto(target, savingsAccounts);
+            return ToTargetDtos(activeGoal, savingsAccounts)
+                .First(savedTarget => savedTarget.Id == target.Id);
         }
 
         /// <inheritdoc />
@@ -188,7 +199,9 @@ namespace KMLabs.ZakaInsights.Application.Services
             ValidateTarget(
                 request.Name,
                 request.TargetAmount,
-                request.TargetDate);
+                request.TargetDate,
+                target.Goal,
+                target.Id);
 
             target.AccountNumber = accountNumber;
             target.Name = request.Name.Trim();
@@ -198,7 +211,8 @@ namespace KMLabs.ZakaInsights.Application.Services
             await _savingsDb.SaveChangesAsync(ct);
             await RefreshGoalStatusesAsync(savingsAccounts, accountNumber, ct);
 
-            return ToTargetDto(target, savingsAccounts);
+            return ToTargetDtos(target.Goal, savingsAccounts)
+                .First(savedTarget => savedTarget.Id == target.Id);
         }
 
         /// <inheritdoc />
@@ -304,7 +318,9 @@ namespace KMLabs.ZakaInsights.Application.Services
         private static void ValidateTarget(
             string name,
             decimal targetAmount,
-            DateTime targetDate)
+            DateTime targetDate,
+            SavingsGoalEntity goal,
+            int? existingTargetId = null)
         {
             if (string.IsNullOrWhiteSpace(name))
             {
@@ -320,17 +336,23 @@ namespace KMLabs.ZakaInsights.Application.Services
             {
                 throw new InvalidOperationException("Savings target date cannot be in the past.");
             }
+
+            var otherTargetsAmount = goal.Targets
+                .Where(target => !existingTargetId.HasValue || target.Id != existingTargetId.Value)
+                .Sum(target => target.TargetAmount);
+
+            if (otherTargetsAmount + targetAmount > goal.TargetAmount)
+            {
+                throw new InvalidOperationException("Savings targets cannot exceed the goal amount.");
+            }
         }
 
         private static SavingsGoal ToGoalDto(
             SavingsGoalEntity goal,
             IReadOnlyDictionary<string, SavingsAccountInfo> savingsAccounts)
         {
-            var targets = goal.Targets
-                .OrderBy(target => target.TargetDate)
-                .ThenBy(target => target.Name)
-                .Select(target => ToTargetDto(target, savingsAccounts))
-                .ToList();
+            var targets = ToTargetDtos(goal, savingsAccounts);
+            var savedAmount = GetGoalSavedAmount(goal, savingsAccounts);
 
             return new SavingsGoal(
                 goal.Id,
@@ -340,8 +362,8 @@ namespace KMLabs.ZakaInsights.Application.Services
                     : goal.AccountNumber,
                 goal.Name,
                 goal.Status,
-                targets.Sum(target => target.TargetAmount),
-                targets.Sum(target => target.SavedAmount),
+                goal.TargetAmount,
+                savedAmount,
                 goal.CreatedAtUtc,
                 targets);
         }
@@ -390,20 +412,41 @@ namespace KMLabs.ZakaInsights.Application.Services
             SavingsGoalEntity goal,
             IReadOnlyDictionary<string, SavingsAccountInfo> savingsAccounts)
         {
-            var targets = goal.Targets
-                .Select(target => ToTargetDto(target, savingsAccounts))
-                .ToList();
+            var savedAmount = GetGoalSavedAmount(goal, savingsAccounts);
+            if (goal.TargetAmount > 0m && savedAmount >= goal.TargetAmount)
+            {
+                return GoalMet;
+            }
+
+            var targets = ToTargetDtos(goal, savingsAccounts);
 
             return GetGoalStatus(targets);
         }
 
+        private static List<SavingsTarget> ToTargetDtos(
+            SavingsGoalEntity goal,
+            IReadOnlyDictionary<string, SavingsAccountInfo> savingsAccounts)
+        {
+            var remainingSavedAmount = Math.Max(0m, GetGoalSavedAmount(goal, savingsAccounts));
+            var targets = new List<SavingsTarget>();
+
+            foreach (var target in GetOrderedTargets(goal))
+            {
+                var targetSavedAmount = Math.Min(target.TargetAmount, remainingSavedAmount);
+                remainingSavedAmount -= targetSavedAmount;
+                targets.Add(ToTargetDto(target, savingsAccounts, targetSavedAmount));
+            }
+
+            return targets;
+        }
+
         private static SavingsTarget ToTargetDto(
             SavingsTargetEntity target,
-            IReadOnlyDictionary<string, SavingsAccountInfo> savingsAccounts)
+            IReadOnlyDictionary<string, SavingsAccountInfo> savingsAccounts,
+            decimal savedAmount)
         {
             var accountNumber = target.AccountNumber ?? string.Empty;
             savingsAccounts.TryGetValue(accountNumber, out var account);
-            var savedAmount = account?.CurrentBalance ?? 0m;
 
             return new SavingsTarget(
                 target.Id,
@@ -415,6 +458,23 @@ namespace KMLabs.ZakaInsights.Application.Services
                 savedAmount,
                 target.CreatedAtUtc,
                 target.TargetDate);
+        }
+
+        private static IEnumerable<SavingsTargetEntity> GetOrderedTargets(SavingsGoalEntity goal)
+        {
+            return goal.Targets
+                .OrderBy(target => target.TargetDate)
+                .ThenBy(target => target.CreatedAtUtc)
+                .ThenBy(target => target.Name);
+        }
+
+        private static decimal GetGoalSavedAmount(
+            SavingsGoalEntity goal,
+            IReadOnlyDictionary<string, SavingsAccountInfo> savingsAccounts)
+        {
+            return savingsAccounts.TryGetValue(goal.AccountNumber, out var account)
+                ? account.CurrentBalance
+                : 0m;
         }
 
         private static string GetGoalStatus(IReadOnlyList<SavingsTarget> targets)

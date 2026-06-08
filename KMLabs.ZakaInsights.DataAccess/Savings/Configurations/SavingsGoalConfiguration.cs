@@ -30,6 +30,10 @@ namespace KMLabs.ZakaInsights.DataAccess.Savings.Configurations
                 .IsRequired()
                 .HasMaxLength(32);
 
+            builder.Property(x => x.TargetAmount)
+                .HasPrecision(18, 2)
+                .IsRequired();
+
             builder.Property(x => x.CreatedAtUtc)
                 .IsRequired();
 
