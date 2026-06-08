@@ -3,5 +3,6 @@ namespace KMLabs.ZakaInsights.DTOs.Savings
     public sealed record CreateSavingsGoalRequest(
         string AccountNumber,
         string Name,
-        decimal TargetAmount);
+        decimal TargetAmount,
+        DateTime TargetDate);
 }

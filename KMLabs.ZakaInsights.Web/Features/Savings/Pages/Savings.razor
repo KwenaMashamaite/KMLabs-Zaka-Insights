@@ -36,6 +36,11 @@
                                          Margin="Margin.Dense"
                                          Min="0"
                                          @bind-Value="goalTargetAmount" />
+                        <MudDatePicker Label="Goal date"
+                                       Variant="Variant.Outlined"
+                                       Margin="Margin.Dense"
+                                       Date="goalTargetDate"
+                                       DateChanged="value => goalTargetDate = value" />
                     </div>
 
                     <MudButton Variant="Variant.Filled"
@@ -190,6 +195,11 @@
                                                  Margin="Margin.Dense"
                                                  Min="0"
                                                  @bind-Value="goalTargetAmount" />
+                                <MudDatePicker Label="Goal date"
+                                               Variant="Variant.Outlined"
+                                               Margin="Margin.Dense"
+                                               Date="goalTargetDate"
+                                               DateChanged="value => goalTargetDate = value" />
                                 <MudButton Variant="Variant.Filled"
                                            Color="Color.Primary"
                                            Size="Size.Small"
@@ -210,7 +220,7 @@
                                         <strong>@goal.Name</strong>
                                         <em>@goal.Status</em>
                                     </span>
-                                    <small>Created @FormatDate(goal.CreatedAtUtc)</small>
+                                    <small>Created @FormatDate(goal.CreatedAtUtc) · Due @FormatDate(goal.TargetDate)</small>
                                     <i>@FormatCurrency(goal.SavedAmount) / @FormatCurrency(goal.TargetAmount)</i>
                                 </button>
                             }
@@ -231,12 +241,20 @@
                                 <div>
                                     <span>Selected goal</span>
                                     <h3>@SelectedGoal.Name</h3>
-                                    <small>@SelectedGoal.AccountNumber - @SelectedGoal.AccountName</small>
+                                    <small>@SelectedGoal.AccountNumber - @SelectedGoal.AccountName · Due @FormatDate(SelectedGoal.TargetDate)</small>
                                 </div>
                                 <strong>@SelectedGoal.Status</strong>
                             </div>
 
                             <div class="savings-goal-stats">
+                                <div>
+                                    <span>Opening</span>
+                                    <strong>@FormatCurrency(SelectedGoal.OpeningBalance)</strong>
+                                </div>
+                                <div>
+                                    <span>Closing</span>
+                                    <strong>@(SelectedGoal.ClosingBalance.HasValue ? FormatCurrency(SelectedGoal.ClosingBalance.Value) : "-")</strong>
+                                </div>
                                 <div>
                                     <span>Saved</span>
                                     <strong>@FormatCurrency(SelectedGoal.SavedAmount)</strong>

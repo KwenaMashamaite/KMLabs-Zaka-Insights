@@ -21,6 +21,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Savings.Pages
         private string selectedAccountNumber = AllAccountsValue;
         private string? goalName;
         private decimal? goalTargetAmount;
+        private DateTime? goalTargetDate = DateTime.Today.AddMonths(6);
         private int? selectedGoalId;
         private int? editingTargetId;
         private string? targetAccountNumber;
@@ -77,7 +78,8 @@ namespace KMLabs.ZakaInsights.Web.Features.Savings.Pages
             ActiveGoal != null ||
             string.IsNullOrWhiteSpace(selectedAccountNumber) ||
             string.IsNullOrWhiteSpace(goalName) ||
-            goalTargetAmount is null or <= 0m;
+            goalTargetAmount is null or <= 0m ||
+            goalTargetDate is null;
 
         private IReadOnlyList<SavingsMetric> SavingsMetrics =>
         [
@@ -187,7 +189,8 @@ namespace KMLabs.ZakaInsights.Web.Features.Savings.Pages
             var request = new CreateSavingsGoalRequest(
                 selectedAccountNumber,
                 goalName!.Trim(),
-                goalTargetAmount!.Value);
+                goalTargetAmount!.Value,
+                goalTargetDate!.Value);
 
             await ZakaInsightsClient.PostAsync<CreateSavingsGoalRequest, SavingsGoal>(
                 "api/savings/goals",
@@ -195,6 +198,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Savings.Pages
 
             goalName = null;
             goalTargetAmount = null;
+            goalTargetDate = DateTime.Today.AddMonths(6);
             await LoadSavingsAsync();
         }
 
@@ -369,7 +373,9 @@ namespace KMLabs.ZakaInsights.Web.Features.Savings.Pages
 
         private static decimal GetGoalProgressPercentage(SavingsGoal goal)
         {
-            return goal.TargetAmount <= 0m ? 0m : Math.Min(100m, goal.SavedAmount / goal.TargetAmount * 100m);
+            return goal.TargetAmount <= 0m
+                ? 0m
+                : Math.Clamp(goal.SavedAmount / goal.TargetAmount * 100m, 0m, 100m);
         }
 
         private static string GetTargetStatus(SavingsTarget target)

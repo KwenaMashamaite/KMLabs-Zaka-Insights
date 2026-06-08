@@ -80,6 +80,11 @@ namespace KMLabs.ZakaInsights.Application.Services
                 throw new InvalidOperationException("Savings goal amount must be greater than zero.");
             }
 
+            if (request.TargetDate.Date < DateTime.UtcNow.Date)
+            {
+                throw new InvalidOperationException("Savings goal date cannot be in the past.");
+            }
+
             var goals = await _savingsDb.Goals
                 .Include(goal => goal.Targets)
                 .Where(goal =>
@@ -101,6 +106,8 @@ namespace KMLabs.ZakaInsights.Application.Services
                 Name = request.Name.Trim(),
                 Status = GoalInProgress,
                 TargetAmount = request.TargetAmount,
+                OpeningBalance = savingsAccounts[accountNumber].CurrentBalance,
+                TargetDate = AsUtcDate(request.TargetDate),
                 CreatedAtUtc = DateTime.UtcNow
             };
 
@@ -364,7 +371,10 @@ namespace KMLabs.ZakaInsights.Application.Services
                 goal.Status,
                 goal.TargetAmount,
                 savedAmount,
+                goal.OpeningBalance,
+                goal.ClosingBalance,
                 goal.CreatedAtUtc,
+                goal.TargetDate,
                 targets);
         }
 
@@ -392,6 +402,11 @@ namespace KMLabs.ZakaInsights.Application.Services
 
             foreach (var goal in goals)
             {
+                if (CaptureClosingBalance(goal, savingsAccounts))
+                {
+                    hasChanges = true;
+                }
+
                 var status = GetGoalStatus(goal, savingsAccounts);
                 if (goal.Status == status)
                 {
@@ -413,14 +428,18 @@ namespace KMLabs.ZakaInsights.Application.Services
             IReadOnlyDictionary<string, SavingsAccountInfo> savingsAccounts)
         {
             var savedAmount = GetGoalSavedAmount(goal, savingsAccounts);
+
+            if (goal.TargetDate.Date > DateTime.UtcNow.Date)
+            {
+                return GoalInProgress;
+            }
+
             if (goal.TargetAmount > 0m && savedAmount >= goal.TargetAmount)
             {
                 return GoalMet;
             }
 
-            var targets = ToTargetDtos(goal, savingsAccounts);
-
-            return GetGoalStatus(targets);
+            return GoalFailed;
         }
 
         private static List<SavingsTarget> ToTargetDtos(
@@ -472,9 +491,31 @@ namespace KMLabs.ZakaInsights.Application.Services
             SavingsGoalEntity goal,
             IReadOnlyDictionary<string, SavingsAccountInfo> savingsAccounts)
         {
-            return savingsAccounts.TryGetValue(goal.AccountNumber, out var account)
+            if (!savingsAccounts.TryGetValue(goal.AccountNumber, out var account))
+            {
+                return 0m;
+            }
+
+            var balance = goal.ClosingBalance ?? account.CurrentBalance;
+
+            return balance - goal.OpeningBalance;
+        }
+
+        private static bool CaptureClosingBalance(
+            SavingsGoalEntity goal,
+            IReadOnlyDictionary<string, SavingsAccountInfo> savingsAccounts)
+        {
+            if (goal.ClosingBalance.HasValue ||
+                goal.TargetDate.Date > DateTime.UtcNow.Date)
+            {
+                return false;
+            }
+
+            goal.ClosingBalance = savingsAccounts.TryGetValue(goal.AccountNumber, out var account)
                 ? account.CurrentBalance
                 : 0m;
+
+            return true;
         }
 
         private static string GetGoalStatus(IReadOnlyList<SavingsTarget> targets)

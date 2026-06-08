@@ -14,7 +14,13 @@ namespace KMLabs.ZakaInsights.DataAccess.Savings.Entities
 
         public decimal TargetAmount { get; set; }
 
+        public decimal OpeningBalance { get; set; }
+
+        public decimal? ClosingBalance { get; set; }
+
         public DateTime CreatedAtUtc { get; set; }
+
+        public DateTime TargetDate { get; set; }
 
         public ICollection<SavingsTarget> Targets { get; set; } = new List<SavingsTarget>();
     }

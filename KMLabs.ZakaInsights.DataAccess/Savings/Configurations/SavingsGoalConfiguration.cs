@@ -34,7 +34,17 @@ namespace KMLabs.ZakaInsights.DataAccess.Savings.Configurations
                 .HasPrecision(18, 2)
                 .IsRequired();
 
+            builder.Property(x => x.OpeningBalance)
+                .HasPrecision(18, 2)
+                .IsRequired();
+
+            builder.Property(x => x.ClosingBalance)
+                .HasPrecision(18, 2);
+
             builder.Property(x => x.CreatedAtUtc)
+                .IsRequired();
+
+            builder.Property(x => x.TargetDate)
                 .IsRequired();
 
             builder.HasIndex(x => new { x.UserId, x.AccountNumber });

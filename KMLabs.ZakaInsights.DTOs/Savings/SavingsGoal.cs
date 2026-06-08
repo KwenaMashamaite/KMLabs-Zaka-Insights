@@ -8,6 +8,9 @@ namespace KMLabs.ZakaInsights.DTOs.Savings
         string Status,
         decimal TargetAmount,
         decimal SavedAmount,
+        decimal OpeningBalance,
+        decimal? ClosingBalance,
         DateTime CreatedAtUtc,
+        DateTime TargetDate,
         IReadOnlyList<SavingsTarget> Targets);
 }
