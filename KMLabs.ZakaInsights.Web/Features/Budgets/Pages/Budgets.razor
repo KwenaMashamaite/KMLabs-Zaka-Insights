@@ -273,7 +273,14 @@
                                      Disabled="@string.IsNullOrWhiteSpace(ruleProvider)"
                                      Value="ruleCategory"
                                      ValueChanged="value => ruleCategory = value"
-                                     SearchFunc="SearchCategoryOptions" />
+                                     SearchFunc="SearchCategoryOptions"
+                                     ResetValueOnEmptyText="true"
+                                     MaxItems="@int.MaxValue"
+                                     AnchorOrigin="Origin.BottomLeft"
+                                     TransformOrigin="Origin.TopLeft"
+                                     RelativeWidth="DropdownWidth.Relative"
+                                     PopoverClass="upload-provider-popover"
+                                     ListClass="upload-provider-list" />
                     <MudAutocomplete T="string"
                                      Label="Description"
                                      Variant="Variant.Outlined"
@@ -284,7 +291,14 @@
                                      Disabled="@string.IsNullOrWhiteSpace(ruleProvider)"
                                      Value="ruleDescription"
                                      ValueChanged="value => ruleDescription = value"
-                                     SearchFunc="SearchDescriptionOptions" />
+                                     SearchFunc="SearchDescriptionOptions"
+                                     ResetValueOnEmptyText="true"
+                                     MaxItems="@int.MaxValue"
+                                     AnchorOrigin="Origin.BottomLeft"
+                                     TransformOrigin="Origin.TopLeft"
+                                     RelativeWidth="DropdownWidth.Relative"
+                                     PopoverClass="upload-provider-popover"
+                                     ListClass="upload-provider-list" />
                     <MudButton Variant="Variant.Outlined"
                                Color="Color.Primary"
                                Size="Size.Medium"

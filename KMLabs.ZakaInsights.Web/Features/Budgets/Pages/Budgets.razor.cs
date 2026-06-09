@@ -378,12 +378,11 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
         {
             if (string.IsNullOrWhiteSpace(value))
             {
-                return options.Take(50);
+                return options;
             }
 
             return options
-                .Where(option => option.Contains(value, StringComparison.OrdinalIgnoreCase))
-                .Take(50);
+                .Where(option => option.Contains(value, StringComparison.OrdinalIgnoreCase));
         }
 
         private static string? Clean(string? value)
