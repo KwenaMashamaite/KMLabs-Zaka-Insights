@@ -321,6 +321,7 @@ namespace KMLabs.ZakaInsights.Application.Services
 
             goal.ClosingBalance = GetCurrentBalance(goal, savingsAccounts);
             goal.Status = GoalMet;
+            goal.CompletedAtUtc = DateTime.UtcNow;
 
             await _savingsDb.SaveChangesAsync(ct);
 
@@ -477,6 +478,7 @@ namespace KMLabs.ZakaInsights.Application.Services
                 GetAllocationBudget(goal, currentBalance),
                 goal.AutoCommitAllocations,
                 goal.CreatedAtUtc,
+                goal.CompletedAtUtc,
                 goal.TargetDate,
                 targets);
         }
@@ -530,6 +532,11 @@ namespace KMLabs.ZakaInsights.Application.Services
                 }
 
                 goal.Status = status;
+                if (status != GoalInProgress && !goal.CompletedAtUtc.HasValue)
+                {
+                    goal.CompletedAtUtc = DateTime.UtcNow;
+                }
+
                 hasChanges = true;
             }
 

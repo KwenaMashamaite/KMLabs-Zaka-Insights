@@ -118,6 +118,13 @@
                 </div>
             </div>
 
+            @if (!string.IsNullOrWhiteSpace(actionErrorMessage))
+            {
+                <MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Dense="true">
+                    @actionErrorMessage
+                </MudAlert>
+            }
+
             @if (activeView == SavingsView.Current)
             {
                 <div class="savings-overview-grid">
@@ -182,34 +189,14 @@
 
                         @if (ActiveGoal == null)
                         {
-                            <div class="savings-create-goal-card">
-                                <strong>New goal</strong>
-                                <span>One active goal is allowed for @SelectedAccountLabel.</span>
-                                <MudTextField T="string"
-                                              Label="Goal name"
-                                              Variant="Variant.Outlined"
-                                              Margin="Margin.Dense"
-                                              @bind-Value="goalName" />
-                                <MudNumericField T="decimal?"
-                                                 Label="Goal amount"
-                                                 Variant="Variant.Outlined"
-                                                 Margin="Margin.Dense"
-                                                 Min="0"
-                                                 @bind-Value="goalTargetAmount" />
-                                <MudDatePicker Label="Goal date"
-                                               Variant="Variant.Outlined"
-                                               Margin="Margin.Dense"
-                                               MinDate="MinimumDate"
-                                               Date="goalTargetDate"
-                                               DateChanged="value => goalTargetDate = value" />
-                                <MudButton Variant="Variant.Filled"
-                                           Color="Color.Primary"
-                                           Size="Size.Small"
-                                           Disabled="@IsCreateGoalDisabled"
-                                           OnClick="AddGoal">
-                                    Create goal
-                                </MudButton>
-                            </div>
+                            <MudButton Variant="Variant.Filled"
+                                       Color="Color.Primary"
+                                       Size="Size.Small"
+                                       Class="savings-create-goal-button"
+                                       Disabled="@string.IsNullOrWhiteSpace(selectedAccountNumber)"
+                                       OnClick="OpenGoalDialog">
+                                Add goal
+                            </MudButton>
                         }
 
                         <div class="savings-goal-list">
@@ -222,7 +209,7 @@
                                         <strong>@goal.Name</strong>
                                         <em>@goal.Status</em>
                                     </span>
-                                    <small>Created @FormatDate(goal.CreatedAtUtc) · Due @FormatDate(goal.TargetDate)</small>
+                                    <small>Created @FormatDate(goal.CreatedAtUtc) · @FormatGoalTimeline(goal)</small>
                                     <i>@FormatCurrency(goal.SavedAmount) / @FormatCurrency(goal.TargetAmount)</i>
                                 </button>
                             }
@@ -243,7 +230,7 @@
                                 <div>
                                     <span>Selected goal</span>
                                     <h3>@SelectedGoal.Name</h3>
-                                    <small>@SelectedGoal.AccountNumber - @SelectedGoal.AccountName · Due @FormatDate(SelectedGoal.TargetDate)</small>
+                                    <small>@SelectedGoal.AccountNumber - @SelectedGoal.AccountName · @FormatGoalTimeline(SelectedGoal)</small>
                                 </div>
                                 <div class="savings-goal-header-actions">
                                     <button type="button" @onclick="ToggleGoalMetrics">
@@ -278,7 +265,7 @@
                                     </div>
                                     <div class="@((NeedsAllocation ? "allocation-needed" : string.Empty))">
                                         <span>Ready to assign</span>
-                                        <strong>@FormatCurrency(AllocationBudget)</strong>
+                                        <strong>@FormatCurrency(NeedsAllocation ? AllocationBudget : 0m)</strong>
                                     </div>
                                     <div>
                                         <span>Progress</span>
@@ -314,7 +301,7 @@
                                     <MudButton Variant="Variant.Outlined"
                                                Color="Color.Primary"
                                                Size="Size.Medium"
-                                               Disabled="@(AllocationBudget <= 0m)"
+                                               Disabled="@(!NeedsAllocation)"
                                                OnClick="OpenAllocationDialog">
                                         Allocate
                                     </MudButton>
@@ -402,6 +389,13 @@
                                    DateChanged="value => targetDate = value" />
                 </div>
 
+                @if (!string.IsNullOrWhiteSpace(actionErrorMessage))
+                {
+                    <MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Dense="true">
+                        @actionErrorMessage
+                    </MudAlert>
+                }
+
                 <div class="savings-target-modal-actions">
                     <MudButton Variant="Variant.Outlined"
                                Color="Color.Primary"
@@ -415,6 +409,65 @@
                                Disabled="@IsSaveTargetDisabled"
                                OnClick="SaveTarget">
                         @TargetSaveButtonText
+                    </MudButton>
+                </div>
+            </section>
+        </div>
+    }
+
+    @if (isGoalDialogOpen)
+    {
+        <div class="savings-modal-backdrop" @onclick="CloseGoalDialog">
+            <section class="savings-target-modal" @onclick:stopPropagation="true">
+                <div class="panel-subheading">
+                    <span>New goal</span>
+                    <strong>@SelectedAccountLabel</strong>
+                </div>
+
+                <p class="savings-target-note">
+                    Create one active savings goal for this account. Targets can be added after the goal is created.
+                </p>
+
+                <div class="savings-target-dialog-fields">
+                    <MudTextField T="string"
+                                  Label="Goal name"
+                                  Variant="Variant.Outlined"
+                                  Margin="Margin.Dense"
+                                  @bind-Value="goalName" />
+                    <MudNumericField T="decimal?"
+                                     Label="Goal amount"
+                                     Variant="Variant.Outlined"
+                                     Margin="Margin.Dense"
+                                     Min="0"
+                                     @bind-Value="goalTargetAmount" />
+                    <MudDatePicker Label="Goal date"
+                                   Variant="Variant.Outlined"
+                                   Margin="Margin.Dense"
+                                   MinDate="MinimumDate"
+                                   Date="goalTargetDate"
+                                   DateChanged="value => goalTargetDate = value" />
+                </div>
+
+                @if (!string.IsNullOrWhiteSpace(actionErrorMessage))
+                {
+                    <MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Dense="true">
+                        @actionErrorMessage
+                    </MudAlert>
+                }
+
+                <div class="savings-target-modal-actions">
+                    <MudButton Variant="Variant.Outlined"
+                               Color="Color.Primary"
+                               Size="Size.Medium"
+                               OnClick="CloseGoalDialog">
+                        Cancel
+                    </MudButton>
+                    <MudButton Variant="Variant.Filled"
+                               Color="Color.Primary"
+                               Size="Size.Medium"
+                               Disabled="@IsCreateGoalDisabled"
+                               OnClick="AddGoal">
+                        Create goal
                     </MudButton>
                 </div>
             </section>
@@ -475,6 +528,13 @@
                         </div>
                     }
                 </div>
+
+                @if (!string.IsNullOrWhiteSpace(actionErrorMessage))
+                {
+                    <MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Dense="true">
+                        @actionErrorMessage
+                    </MudAlert>
+                }
 
                 <div class="savings-target-modal-actions">
                     <MudButton Variant="Variant.Outlined"

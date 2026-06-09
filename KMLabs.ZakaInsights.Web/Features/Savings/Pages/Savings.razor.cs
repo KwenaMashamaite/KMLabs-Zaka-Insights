@@ -30,6 +30,8 @@ namespace KMLabs.ZakaInsights.Web.Features.Savings.Pages
         private DateTime? targetDate = DateTime.Today.AddMonths(6);
         private bool isTargetDialogOpen;
         private bool wasTargetDialogOpen;
+        private bool isGoalDialogOpen;
+        private bool wasGoalDialogOpen;
         private bool isAllocationDialogOpen;
         private bool wasAllocationDialogOpen;
         private bool commitAutomaticAllocation;
@@ -37,6 +39,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Savings.Pages
         private bool showGoalMetrics = true;
         private bool isLoading;
         private string? errorMessage;
+        private string? actionErrorMessage;
         private Dictionary<int, decimal?> allocationAmounts = [];
         private IReadOnlyList<SavingsAccountInfo> savingsAccounts = [];
         private IReadOnlyList<SavingsGoal> savingsGoals = [];
@@ -82,7 +85,9 @@ namespace KMLabs.ZakaInsights.Web.Features.Savings.Pages
 
         private decimal RemainingAllocationAmount => Math.Max(0m, AllocationBudget - ManualAllocatedAmount);
 
-        private bool NeedsAllocation => CanManageTargets && AllocationBudget > 0m;
+        private bool HasUnmetTargets => VisibleSavingsTargets.Any(target => target.SavedAmount < target.TargetAmount);
+
+        private bool NeedsAllocation => CanManageTargets && AllocationBudget > 0m && HasUnmetTargets;
 
         private bool CanManageTargets => SelectedGoal?.Status == "In progress";
 
@@ -155,17 +160,19 @@ namespace KMLabs.ZakaInsights.Web.Features.Savings.Pages
 
         protected override async Task OnAfterRenderAsync(bool firstRender)
         {
-            var isAnyDialogOpen = isTargetDialogOpen || isAllocationDialogOpen;
-            var wasAnyDialogOpen = wasTargetDialogOpen || wasAllocationDialogOpen;
+            var isAnyDialogOpen = isTargetDialogOpen || isAllocationDialogOpen || isGoalDialogOpen;
+            var wasAnyDialogOpen = wasTargetDialogOpen || wasAllocationDialogOpen || wasGoalDialogOpen;
 
             if (wasAnyDialogOpen == isAnyDialogOpen &&
                 wasTargetDialogOpen == isTargetDialogOpen &&
+                wasGoalDialogOpen == isGoalDialogOpen &&
                 wasAllocationDialogOpen == isAllocationDialogOpen)
             {
                 return;
             }
 
             wasTargetDialogOpen = isTargetDialogOpen;
+            wasGoalDialogOpen = isGoalDialogOpen;
             wasAllocationDialogOpen = isAllocationDialogOpen;
             await JsRuntime.InvokeVoidAsync(
                 "document.body.classList.toggle",
@@ -213,6 +220,28 @@ namespace KMLabs.ZakaInsights.Web.Features.Savings.Pages
         private void ToggleGoalMetrics()
         {
             showGoalMetrics = !showGoalMetrics;
+        }
+
+        private void OpenGoalDialog()
+        {
+            if (string.IsNullOrWhiteSpace(selectedAccountNumber) || ActiveGoal != null)
+            {
+                return;
+            }
+
+            goalName = null;
+            goalTargetAmount = null;
+            goalTargetDate = DateTime.Today.AddMonths(6);
+            actionErrorMessage = null;
+            isGoalDialogOpen = true;
+        }
+
+        private void CloseGoalDialog()
+        {
+            isGoalDialogOpen = false;
+            goalName = null;
+            goalTargetAmount = null;
+            goalTargetDate = DateTime.Today.AddMonths(6);
         }
 
         private void OpenAllocationDialog()
@@ -275,20 +304,24 @@ namespace KMLabs.ZakaInsights.Web.Features.Savings.Pages
                 return;
             }
 
-            var request = new CreateSavingsGoalRequest(
-                selectedAccountNumber,
-                goalName!.Trim(),
-                goalTargetAmount!.Value,
-                goalTargetDate!.Value);
+            await ExecuteSavingsActionAsync(async () =>
+            {
+                var request = new CreateSavingsGoalRequest(
+                    selectedAccountNumber,
+                    goalName!.Trim(),
+                    goalTargetAmount!.Value,
+                    goalTargetDate!.Value);
 
-            await ZakaInsightsClient.PostAsync<CreateSavingsGoalRequest, SavingsGoal>(
-                "api/savings/goals",
-                request);
+                await ZakaInsightsClient.PostAsync<CreateSavingsGoalRequest, SavingsGoal>(
+                    "api/savings/goals",
+                    request);
 
-            goalName = null;
-            goalTargetAmount = null;
-            goalTargetDate = DateTime.Today.AddMonths(6);
-            await LoadSavingsAsync();
+                goalName = null;
+                goalTargetAmount = null;
+                goalTargetDate = DateTime.Today.AddMonths(6);
+                isGoalDialogOpen = false;
+                await LoadSavingsAsync();
+            });
         }
 
         private async Task SaveTarget()
@@ -298,35 +331,38 @@ namespace KMLabs.ZakaInsights.Web.Features.Savings.Pages
                 return;
             }
 
-            var request = new CreateSavingsTargetRequest(
-                ActiveGoal!.AccountNumber,
-                targetName!.Trim(),
-                targetAmount!.Value,
-                targetDate!.Value);
-
-            if (editingTargetId.HasValue)
+            await ExecuteSavingsActionAsync(async () =>
             {
-                var updateRequest = new UpdateSavingsTargetRequest(
-                    request.AccountNumber,
-                    request.Name,
-                    request.TargetAmount,
-                    request.TargetDate);
+                var request = new CreateSavingsTargetRequest(
+                    ActiveGoal!.AccountNumber,
+                    targetName!.Trim(),
+                    targetAmount!.Value,
+                    targetDate!.Value);
 
-                await ZakaInsightsClient.PutAsync<UpdateSavingsTargetRequest, SavingsTarget>(
-                    $"api/savings/targets/{editingTargetId.Value}",
-                    updateRequest);
-            }
-            else
-            {
-                await ZakaInsightsClient.PostAsync<CreateSavingsTargetRequest, SavingsTarget>(
-                    "api/savings/targets",
-                    request);
-            }
+                if (editingTargetId.HasValue)
+                {
+                    var updateRequest = new UpdateSavingsTargetRequest(
+                        request.AccountNumber,
+                        request.Name,
+                        request.TargetAmount,
+                        request.TargetDate);
 
-            ClearTargetForm();
-            isTargetDialogOpen = false;
+                    await ZakaInsightsClient.PutAsync<UpdateSavingsTargetRequest, SavingsTarget>(
+                        $"api/savings/targets/{editingTargetId.Value}",
+                        updateRequest);
+                }
+                else
+                {
+                    await ZakaInsightsClient.PostAsync<CreateSavingsTargetRequest, SavingsTarget>(
+                        "api/savings/targets",
+                        request);
+                }
 
-            await LoadSavingsAsync();
+                ClearTargetForm();
+                isTargetDialogOpen = false;
+
+                await LoadSavingsAsync();
+            });
         }
 
         private async Task CommitAllocation()
@@ -336,20 +372,23 @@ namespace KMLabs.ZakaInsights.Web.Features.Savings.Pages
                 return;
             }
 
-            var request = new CommitSavingsAllocationRequest(
-                commitAutomaticAllocation,
-                autoCommitAllocations,
-                allocationAmounts
-                    .Where(item => (item.Value ?? 0m) > 0m)
-                    .Select(item => new SavingsTargetAllocation(item.Key, item.Value!.Value))
-                    .ToList());
+            await ExecuteSavingsActionAsync(async () =>
+            {
+                var request = new CommitSavingsAllocationRequest(
+                    commitAutomaticAllocation,
+                    autoCommitAllocations,
+                    allocationAmounts
+                        .Where(item => (item.Value ?? 0m) > 0m)
+                        .Select(item => new SavingsTargetAllocation(item.Key, item.Value!.Value))
+                        .ToList());
 
-            await ZakaInsightsClient.PostAsync<CommitSavingsAllocationRequest, SavingsGoal>(
-                $"api/savings/goals/{SelectedGoal.Id}/allocation-commits",
-                request);
+                await ZakaInsightsClient.PostAsync<CommitSavingsAllocationRequest, SavingsGoal>(
+                    $"api/savings/goals/{SelectedGoal.Id}/allocation-commits",
+                    request);
 
-            CloseAllocationDialog();
-            await LoadSavingsAsync();
+                CloseAllocationDialog();
+                await LoadSavingsAsync();
+            });
         }
 
         private async Task CloseGoal()
@@ -359,11 +398,14 @@ namespace KMLabs.ZakaInsights.Web.Features.Savings.Pages
                 return;
             }
 
-            await ZakaInsightsClient.PostAsync<object, SavingsGoal>(
-                $"api/savings/goals/{SelectedGoal.Id}/close",
-                new { });
+            await ExecuteSavingsActionAsync(async () =>
+            {
+                await ZakaInsightsClient.PostAsync<object, SavingsGoal>(
+                    $"api/savings/goals/{SelectedGoal.Id}/close",
+                    new { });
 
-            await LoadSavingsAsync();
+                await LoadSavingsAsync();
+            });
         }
 
         private void EditTarget(SavingsTarget target)
@@ -378,9 +420,26 @@ namespace KMLabs.ZakaInsights.Web.Features.Savings.Pages
 
         private async Task RemoveTarget(int targetId)
         {
-            await ZakaInsightsClient.DeleteAsync($"api/savings/targets/{targetId}");
-            ClearTargetForm();
-            await LoadSavingsAsync();
+            await ExecuteSavingsActionAsync(async () =>
+            {
+                await ZakaInsightsClient.DeleteAsync($"api/savings/targets/{targetId}");
+                ClearTargetForm();
+                await LoadSavingsAsync();
+            });
+        }
+
+        private async Task ExecuteSavingsActionAsync(Func<Task> action)
+        {
+            actionErrorMessage = null;
+
+            try
+            {
+                await action();
+            }
+            catch (Exception ex)
+            {
+                actionErrorMessage = ex.Message;
+            }
         }
 
         private void ClearTargetForm()
@@ -409,6 +468,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Savings.Pages
         {
             isLoading = true;
             errorMessage = null;
+            actionErrorMessage = null;
 
             try
             {
@@ -574,6 +634,13 @@ namespace KMLabs.ZakaInsights.Web.Features.Savings.Pages
         private static string FormatDate(DateTime value)
         {
             return value == default ? "-" : value.ToString("dd MMM yyyy", CultureInfo.InvariantCulture);
+        }
+
+        private static string FormatGoalTimeline(SavingsGoal goal)
+        {
+            return goal.CompletedAtUtc.HasValue
+                ? $"Completed {FormatDate(goal.CompletedAtUtc.Value)}"
+                : $"Due {FormatDate(goal.TargetDate)}";
         }
 
         private enum SavingsView
