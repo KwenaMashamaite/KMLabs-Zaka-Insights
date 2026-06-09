@@ -28,7 +28,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
         private decimal? budgetAmount;
         private DateTime? budgetFromDate = DateTime.Today.AddDays(1 - DateTime.Today.Day);
         private DateTime? budgetToDate = DateTime.Today.AddDays(1 - DateTime.Today.Day).AddMonths(1).AddDays(-1);
-        private HashSet<string> ruleProviders = [];
+        private string? ruleProvider;
         private string? ruleCategory;
         private string? ruleDescription;
         private List<CreateBudgetRuleRequest> budgetRules = [];
@@ -46,7 +46,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
         private string BudgetSaveButtonText => editingBudgetId.HasValue ? "Update budget" : "Create budget";
 
         private bool IsAddRuleDisabled =>
-            ruleProviders.Count == 0 ||
+            string.IsNullOrWhiteSpace(ruleProvider) ||
             (string.IsNullOrWhiteSpace(ruleCategory) &&
                 string.IsNullOrWhiteSpace(ruleDescription));
 
@@ -57,14 +57,14 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
             budgetRules.Count == 0;
 
         private IReadOnlyList<string> CategoryOptions => ruleOptions
-            .Where(option => ruleProviders.Contains(option.Provider))
+            .Where(option => string.Equals(option.Provider, ruleProvider, StringComparison.OrdinalIgnoreCase))
             .SelectMany(option => option.Categories)
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .OrderBy(category => category)
             .ToList();
 
         private IReadOnlyList<string> DescriptionOptions => ruleOptions
-            .Where(option => ruleProviders.Contains(option.Provider))
+            .Where(option => string.Equals(option.Provider, ruleProvider, StringComparison.OrdinalIgnoreCase))
             .SelectMany(option => option.Descriptions)
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .OrderBy(description => description)
@@ -217,13 +217,10 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
                 return;
             }
 
-            foreach (var provider in ruleProviders.OrderBy(provider => provider))
-            {
-                budgetRules.Add(new CreateBudgetRuleRequest(
-                    Clean(provider),
-                    Clean(ruleCategory),
-                    Clean(ruleDescription)));
-            }
+            budgetRules.Add(new CreateBudgetRuleRequest(
+                Clean(ruleProvider),
+                Clean(ruleCategory),
+                Clean(ruleDescription)));
 
             ClearRuleForm();
         }
@@ -354,28 +351,39 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
 
         private void ClearRuleForm()
         {
-            ruleProviders = [];
+            ruleProvider = null;
             ruleCategory = null;
             ruleDescription = null;
         }
 
-        private Task OnRuleProvidersChanged(IEnumerable<string> values)
+        private Task OnRuleProviderChanged(string value)
         {
-            ruleProviders = values
-                .Where(value => !string.IsNullOrWhiteSpace(value))
-                .ToHashSet(StringComparer.OrdinalIgnoreCase);
-
-            if (!CategoryOptions.Contains(ruleCategory, StringComparer.OrdinalIgnoreCase))
-            {
-                ruleCategory = null;
-            }
-
-            if (!DescriptionOptions.Contains(ruleDescription, StringComparer.OrdinalIgnoreCase))
-            {
-                ruleDescription = null;
-            }
-
+            ruleProvider = Clean(value);
+            ruleCategory = null;
+            ruleDescription = null;
             return Task.CompletedTask;
+        }
+
+        private Task<IEnumerable<string>> SearchCategoryOptions(string? value, CancellationToken ct)
+        {
+            return Task.FromResult(SearchOptions(CategoryOptions, value));
+        }
+
+        private Task<IEnumerable<string>> SearchDescriptionOptions(string? value, CancellationToken ct)
+        {
+            return Task.FromResult(SearchOptions(DescriptionOptions, value));
+        }
+
+        private static IEnumerable<string> SearchOptions(IEnumerable<string> options, string? value)
+        {
+            if (string.IsNullOrWhiteSpace(value))
+            {
+                return options.Take(50);
+            }
+
+            return options
+                .Where(option => option.Contains(value, StringComparison.OrdinalIgnoreCase))
+                .Take(50);
         }
 
         private static string? Clean(string? value)
