@@ -18,5 +18,7 @@ namespace KMLabs.ZakaInsights.DataAccess.Savings.Entities
         public DateTime TargetDate { get; set; }
 
         public DateTime CreatedAtUtc { get; set; }
+
+        public ICollection<SavingsAllocation> Allocations { get; set; } = new List<SavingsAllocation>();
     }
 }

@@ -18,10 +18,14 @@ namespace KMLabs.ZakaInsights.DataAccess.Savings.Entities
 
         public decimal? ClosingBalance { get; set; }
 
+        public bool AutoCommitAllocations { get; set; }
+
         public DateTime CreatedAtUtc { get; set; }
 
         public DateTime TargetDate { get; set; }
 
         public ICollection<SavingsTarget> Targets { get; set; } = new List<SavingsTarget>();
+
+        public ICollection<SavingsAllocationCommit> AllocationCommits { get; set; } = new List<SavingsAllocationCommit>();
     }
 }

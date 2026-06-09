@@ -41,6 +41,9 @@ namespace KMLabs.ZakaInsights.DataAccess.Savings.Configurations
             builder.Property(x => x.ClosingBalance)
                 .HasPrecision(18, 2);
 
+            builder.Property(x => x.AutoCommitAllocations)
+                .IsRequired();
+
             builder.Property(x => x.CreatedAtUtc)
                 .IsRequired();
 

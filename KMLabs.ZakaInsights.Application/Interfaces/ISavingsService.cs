@@ -61,6 +61,15 @@ namespace KMLabs.ZakaInsights.Application.Interfaces
         Task DeleteTargetAsync(int id, CancellationToken ct = default);
 
         /// <summary>
+        /// Commits available savings movement to goal targets.
+        /// </summary>
+        /// <param name="goalId">The goal identifier.</param>
+        /// <param name="request">The allocation details.</param>
+        /// <param name="ct">A token used to cancel the request.</param>
+        /// <returns>The updated savings goal.</returns>
+        Task<SavingsGoal> CommitAllocationAsync(int goalId, CommitSavingsAllocationRequest request, CancellationToken ct = default);
+
+        /// <summary>
         /// Permanently deletes savings data owned by an account.
         /// </summary>
         /// <param name="userId">The account identifier.</param>

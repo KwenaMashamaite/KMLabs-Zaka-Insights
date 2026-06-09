@@ -164,5 +164,32 @@ namespace KMLabs.ZakaInsights.Api.Controllers
                 return BadRequest(result);
             }
         }
+
+        /// <summary>
+        /// Commits available savings movement to goal targets.
+        /// </summary>
+        /// <param name="id">The savings goal identifier.</param>
+        /// <param name="request">The allocation details.</param>
+        /// <param name="ct">A token used to cancel the request.</param>
+        /// <returns>The updated savings goal.</returns>
+        [HttpPost("goals/{id:int}/allocation-commits")]
+        public async Task<IActionResult> CommitAllocation(
+            int id,
+            [FromBody] CommitSavingsAllocationRequest request,
+            CancellationToken ct)
+        {
+            try
+            {
+                var goal = await _savingsService.CommitAllocationAsync(id, request, ct);
+                var result = ApiResponse<SavingsGoal>.SuccessResponse("Savings allocation committed successfully.", goal);
+
+                return Ok(result);
+            }
+            catch (InvalidOperationException ex)
+            {
+                var result = ApiResponse<object>.ErrorResponse(ex.Message);
+                return BadRequest(result);
+            }
+        }
     }
 }

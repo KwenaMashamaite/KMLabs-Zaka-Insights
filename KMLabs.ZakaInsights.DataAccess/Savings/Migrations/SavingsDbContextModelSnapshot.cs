@@ -23,6 +23,87 @@ namespace KMLabs.ZakaInsights.DataAccess.Savings.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("KMLabs.ZakaInsights.DataAccess.Savings.Entities.SavingsAllocation", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<int>("CommitId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("TargetId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CommitId");
+
+                    b.HasIndex("TargetId");
+
+                    b.HasIndex("UserId", "TargetId");
+
+                    b.ToTable("Allocations", "savings");
+                });
+
+            modelBuilder.Entity("KMLabs.ZakaInsights.DataAccess.Savings.Entities.SavingsAllocationCommit", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("AccountNumber")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<decimal>("CommittedBalance")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("GoalId")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("IsAutomatic")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("GoalId");
+
+                    b.HasIndex("UserId", "GoalId");
+
+                    b.ToTable("AllocationCommits", "savings");
+                });
+
             modelBuilder.Entity("KMLabs.ZakaInsights.DataAccess.Savings.Entities.SavingsGoal", b =>
                 {
                     b.Property<int>("Id")
@@ -35,6 +116,9 @@ namespace KMLabs.ZakaInsights.DataAccess.Savings.Migrations
                         .IsRequired()
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)");
+
+                    b.Property<bool>("AutoCommitAllocations")
+                        .HasColumnType("boolean");
 
                     b.Property<decimal?>("ClosingBalance")
                         .HasPrecision(18, 2)
@@ -123,6 +207,36 @@ namespace KMLabs.ZakaInsights.DataAccess.Savings.Migrations
                     b.ToTable("Targets", "savings");
                 });
 
+            modelBuilder.Entity("KMLabs.ZakaInsights.DataAccess.Savings.Entities.SavingsAllocation", b =>
+                {
+                    b.HasOne("KMLabs.ZakaInsights.DataAccess.Savings.Entities.SavingsAllocationCommit", "Commit")
+                        .WithMany("Allocations")
+                        .HasForeignKey("CommitId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("KMLabs.ZakaInsights.DataAccess.Savings.Entities.SavingsTarget", "Target")
+                        .WithMany("Allocations")
+                        .HasForeignKey("TargetId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Commit");
+
+                    b.Navigation("Target");
+                });
+
+            modelBuilder.Entity("KMLabs.ZakaInsights.DataAccess.Savings.Entities.SavingsAllocationCommit", b =>
+                {
+                    b.HasOne("KMLabs.ZakaInsights.DataAccess.Savings.Entities.SavingsGoal", "Goal")
+                        .WithMany("AllocationCommits")
+                        .HasForeignKey("GoalId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Goal");
+                });
+
             modelBuilder.Entity("KMLabs.ZakaInsights.DataAccess.Savings.Entities.SavingsTarget", b =>
                 {
                     b.HasOne("KMLabs.ZakaInsights.DataAccess.Savings.Entities.SavingsGoal", "Goal")
@@ -134,9 +248,21 @@ namespace KMLabs.ZakaInsights.DataAccess.Savings.Migrations
                     b.Navigation("Goal");
                 });
 
+            modelBuilder.Entity("KMLabs.ZakaInsights.DataAccess.Savings.Entities.SavingsAllocationCommit", b =>
+                {
+                    b.Navigation("Allocations");
+                });
+
             modelBuilder.Entity("KMLabs.ZakaInsights.DataAccess.Savings.Entities.SavingsGoal", b =>
                 {
+                    b.Navigation("AllocationCommits");
+
                     b.Navigation("Targets");
+                });
+
+            modelBuilder.Entity("KMLabs.ZakaInsights.DataAccess.Savings.Entities.SavingsTarget", b =>
+                {
+                    b.Navigation("Allocations");
                 });
 #pragma warning restore 612, 618
         }

@@ -276,6 +276,10 @@
                                         <span>Unallocated</span>
                                         <strong>@FormatCurrency(UnallocatedGoalAmount)</strong>
                                     </div>
+                                    <div class="@((NeedsAllocation ? "allocation-needed" : string.Empty))">
+                                        <span>To allocate</span>
+                                        <strong>@FormatCurrency(AllocationBudget)</strong>
+                                    </div>
                                     <div>
                                         <span>Progress</span>
                                         <strong>@GetGoalProgressPercentage(SelectedGoal).ToString("0")%</strong>
@@ -294,6 +298,17 @@
                             @if (CanManageTargets)
                             {
                                 <div class="savings-goal-actions">
+                                    @if (NeedsAllocation)
+                                    {
+                                        <span class="allocation-indicator">Allocation needed</span>
+                                    }
+                                    <MudButton Variant="Variant.Outlined"
+                                               Color="Color.Primary"
+                                               Size="Size.Medium"
+                                               Disabled="@(AllocationBudget <= 0m)"
+                                               OnClick="OpenAllocationDialog">
+                                        Allocate
+                                    </MudButton>
                                     <MudButton Variant="Variant.Filled"
                                                Color="Color.Primary"
                                                Size="Size.Medium"
@@ -391,6 +406,80 @@
                                Disabled="@IsSaveTargetDisabled"
                                OnClick="SaveTarget">
                         @TargetSaveButtonText
+                    </MudButton>
+                </div>
+            </section>
+        </div>
+    }
+
+    @if (isAllocationDialogOpen && SelectedGoal != null)
+    {
+        <div class="savings-modal-backdrop" @onclick="CloseAllocationDialog">
+            <section class="savings-target-modal savings-allocation-modal" @onclick:stopPropagation="true">
+                <div class="panel-subheading">
+                    <span>Allocate savings</span>
+                    <strong>@FormatCurrency(AllocationBudget) available</strong>
+                </div>
+
+                <div class="allocation-budget-row">
+                    <div>
+                        <span>Allocated</span>
+                        <strong>@FormatCurrency(ManualAllocatedAmount)</strong>
+                    </div>
+                    <div>
+                        <span>Remaining</span>
+                        <strong>@FormatCurrency(RemainingAllocationAmount)</strong>
+                    </div>
+                </div>
+
+                <MudCheckBox T="bool"
+                             Label="Commit the automatic allocation"
+                             Value="commitAutomaticAllocation"
+                             ValueChanged="value => { commitAutomaticAllocation = value; if (value) { UseAutomaticAllocation(); } }" />
+
+                <MudCheckBox T="bool"
+                             Label="Automatically commit future default allocations for this goal"
+                             @bind-Value="autoCommitAllocations" />
+
+                <div class="allocation-target-list">
+                    @foreach (var target in SelectedGoal.Targets
+                        .OrderBy(target => target.TargetAmount)
+                        .ThenBy(target => target.TargetDate)
+                        .ThenBy(target => target.CreatedAtUtc)
+                        .ThenBy(target => target.Name))
+                    {
+                        var remainingTarget = Math.Max(0m, target.TargetAmount - target.SavedAmount);
+                        <div class="allocation-target-row">
+                            <div>
+                                <strong>@target.Name</strong>
+                                <span>@FormatCurrency(target.SavedAmount) / @FormatCurrency(target.TargetAmount)</span>
+                                <small>@FormatCurrency(remainingTarget) remaining</small>
+                            </div>
+                            <MudNumericField T="decimal?"
+                                             Label="Allocate"
+                                             Variant="Variant.Outlined"
+                                             Margin="Margin.Dense"
+                                             Min="0"
+                                             Max="remainingTarget"
+                                             Value="GetAllocationAmount(target.Id)"
+                                             ValueChanged="value => SetAllocationAmount(target.Id, value)" />
+                        </div>
+                    }
+                </div>
+
+                <div class="savings-target-modal-actions">
+                    <MudButton Variant="Variant.Outlined"
+                               Color="Color.Primary"
+                               Size="Size.Medium"
+                               OnClick="CloseAllocationDialog">
+                        Cancel
+                    </MudButton>
+                    <MudButton Variant="Variant.Filled"
+                               Color="Color.Primary"
+                               Size="Size.Medium"
+                               Disabled="@IsCommitAllocationDisabled"
+                               OnClick="CommitAllocation">
+                        Commit allocation
                     </MudButton>
                 </div>
             </section>

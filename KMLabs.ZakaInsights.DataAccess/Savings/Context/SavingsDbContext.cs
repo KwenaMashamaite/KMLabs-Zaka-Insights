@@ -14,6 +14,10 @@ namespace KMLabs.ZakaInsights.DataAccess.Savings.Context
 
         public DbSet<SavingsTarget> Targets => Set<SavingsTarget>();
 
+        public DbSet<SavingsAllocationCommit> AllocationCommits => Set<SavingsAllocationCommit>();
+
+        public DbSet<SavingsAllocation> Allocations => Set<SavingsAllocation>();
+
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             modelBuilder.HasDefaultSchema("savings");

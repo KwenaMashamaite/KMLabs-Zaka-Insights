@@ -5,6 +5,8 @@ using KMLabs.ZakaInsights.DataAccess.Savings.Context;
 using KMLabs.ZakaInsights.DTOs.Savings;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using SavingsAllocationCommitEntity = KMLabs.ZakaInsights.DataAccess.Savings.Entities.SavingsAllocationCommit;
+using SavingsAllocationEntity = KMLabs.ZakaInsights.DataAccess.Savings.Entities.SavingsAllocation;
 using SavingsGoalEntity = KMLabs.ZakaInsights.DataAccess.Savings.Entities.SavingsGoal;
 using SavingsTargetEntity = KMLabs.ZakaInsights.DataAccess.Savings.Entities.SavingsTarget;
 
@@ -51,6 +53,9 @@ namespace KMLabs.ZakaInsights.Application.Services
         {
             var goals = await _savingsDb.Goals
                 .Include(goal => goal.Targets)
+                .ThenInclude(target => target.Allocations)
+                .Include(goal => goal.AllocationCommits)
+                .ThenInclude(commit => commit.Allocations)
                 .Where(goal => goal.UserId == _currentUser.UserId)
                 .OrderByDescending(goal => goal.CreatedAtUtc)
                 .ThenBy(goal => goal.Name)
@@ -87,6 +92,9 @@ namespace KMLabs.ZakaInsights.Application.Services
 
             var goals = await _savingsDb.Goals
                 .Include(goal => goal.Targets)
+                .ThenInclude(target => target.Allocations)
+                .Include(goal => goal.AllocationCommits)
+                .ThenInclude(commit => commit.Allocations)
                 .Where(goal =>
                     goal.UserId == _currentUser.UserId &&
                     goal.AccountNumber == accountNumber)
@@ -107,6 +115,7 @@ namespace KMLabs.ZakaInsights.Application.Services
                 Status = GoalInProgress,
                 TargetAmount = request.TargetAmount,
                 OpeningBalance = savingsAccounts[accountNumber].CurrentBalance,
+                AutoCommitAllocations = false,
                 TargetDate = AsUtcDate(request.TargetDate),
                 CreatedAtUtc = DateTime.UtcNow
             };
@@ -123,6 +132,9 @@ namespace KMLabs.ZakaInsights.Application.Services
             var goals = await _savingsDb.Goals
                 .AsNoTracking()
                 .Include(goal => goal.Targets)
+                .ThenInclude(target => target.Allocations)
+                .Include(goal => goal.AllocationCommits)
+                .ThenInclude(commit => commit.Allocations)
                 .Where(goal => goal.UserId == _currentUser.UserId)
                 .ToListAsync(ct);
 
@@ -184,6 +196,10 @@ namespace KMLabs.ZakaInsights.Application.Services
             var target = await _savingsDb.Targets
                 .Include(target => target.Goal)
                 .ThenInclude(goal => goal.Targets)
+                .ThenInclude(goalTarget => goalTarget.Allocations)
+                .Include(target => target.Goal)
+                .ThenInclude(goal => goal.AllocationCommits)
+                .ThenInclude(commit => commit.Allocations)
                 .FirstOrDefaultAsync(target => target.Id == id && target.UserId == _currentUser.UserId, ct);
 
             if (target == null)
@@ -229,6 +245,10 @@ namespace KMLabs.ZakaInsights.Application.Services
             var target = await _savingsDb.Targets
                 .Include(target => target.Goal)
                 .ThenInclude(goal => goal.Targets)
+                .ThenInclude(goalTarget => goalTarget.Allocations)
+                .Include(target => target.Goal)
+                .ThenInclude(goal => goal.AllocationCommits)
+                .ThenInclude(commit => commit.Allocations)
                 .FirstOrDefaultAsync(target => target.Id == id && target.UserId == _currentUser.UserId, ct);
 
             if (target == null)
@@ -245,6 +265,42 @@ namespace KMLabs.ZakaInsights.Application.Services
             _savingsDb.Targets.Remove(target);
             await _savingsDb.SaveChangesAsync(ct);
             await RefreshGoalStatusesAsync(savingsAccounts, target.Goal.AccountNumber, ct);
+        }
+
+        /// <inheritdoc />
+        public async Task<SavingsGoal> CommitAllocationAsync(
+            int goalId,
+            CommitSavingsAllocationRequest request,
+            CancellationToken ct = default)
+        {
+            var savingsAccounts = await GetSavingsAccountLookupAsync(ct);
+            var goal = await GetGoalForAllocationAsync(goalId, ct);
+
+            if (goal.Status != GoalInProgress)
+            {
+                throw new InvalidOperationException("Allocations can only be committed while the savings goal is in progress.");
+            }
+
+            var currentBalance = GetCurrentBalance(goal, savingsAccounts);
+            var budget = GetAllocationBudget(goal, currentBalance);
+            if (budget <= 0m)
+            {
+                goal.AutoCommitAllocations = request.AutoCommitAllocations;
+                await _savingsDb.SaveChangesAsync(ct);
+                return ToGoalDto(goal, savingsAccounts);
+            }
+
+            var allocations = request.UseAutomaticAllocation
+                ? GetAutomaticAllocations(goal, budget)
+                : ValidateManualAllocations(goal, request.Allocations, budget);
+
+            goal.AutoCommitAllocations = request.AutoCommitAllocations;
+            AddAllocationCommit(goal, allocations, budget, currentBalance, request.UseAutomaticAllocation);
+
+            await _savingsDb.SaveChangesAsync(ct);
+            await RefreshGoalStatusesAsync(savingsAccounts, goal.AccountNumber, ct);
+
+            return ToGoalDto(goal, savingsAccounts);
         }
 
         /// <inheritdoc />
@@ -278,6 +334,18 @@ namespace KMLabs.ZakaInsights.Application.Services
                 .ExecuteDeleteAsync(ct);
         }
 
+        private async Task<SavingsGoalEntity> GetGoalForAllocationAsync(int goalId, CancellationToken ct)
+        {
+            var goal = await _savingsDb.Goals
+                .Include(goal => goal.Targets)
+                .ThenInclude(target => target.Allocations)
+                .Include(goal => goal.AllocationCommits)
+                .ThenInclude(commit => commit.Allocations)
+                .FirstOrDefaultAsync(goal => goal.Id == goalId && goal.UserId == _currentUser.UserId, ct);
+
+            return goal ?? throw new InvalidOperationException("Savings goal not found.");
+        }
+
         private async Task<SavingsGoalEntity?> GetActiveGoalEntityAsync(
             string accountNumber,
             IReadOnlyDictionary<string, SavingsAccountInfo> savingsAccounts,
@@ -285,6 +353,9 @@ namespace KMLabs.ZakaInsights.Application.Services
         {
             var goals = await _savingsDb.Goals
                 .Include(goal => goal.Targets)
+                .ThenInclude(target => target.Allocations)
+                .Include(goal => goal.AllocationCommits)
+                .ThenInclude(commit => commit.Allocations)
                 .Where(goal =>
                     goal.UserId == _currentUser.UserId &&
                     goal.AccountNumber == accountNumber)
@@ -365,6 +436,7 @@ namespace KMLabs.ZakaInsights.Application.Services
         {
             var targets = ToTargetDtos(goal, savingsAccounts);
             var savedAmount = GetGoalSavedAmount(goal, savingsAccounts);
+            var currentBalance = GetCurrentBalance(goal, savingsAccounts);
 
             return new SavingsGoal(
                 goal.Id,
@@ -378,6 +450,8 @@ namespace KMLabs.ZakaInsights.Application.Services
                 savedAmount,
                 goal.OpeningBalance,
                 goal.ClosingBalance,
+                GetAllocationBudget(goal, currentBalance),
+                goal.AutoCommitAllocations,
                 goal.CreatedAtUtc,
                 goal.TargetDate,
                 targets);
@@ -390,6 +464,9 @@ namespace KMLabs.ZakaInsights.Application.Services
         {
             var goals = await _savingsDb.Goals
                 .Include(goal => goal.Targets)
+                .ThenInclude(target => target.Allocations)
+                .Include(goal => goal.AllocationCommits)
+                .ThenInclude(commit => commit.Allocations)
                 .Where(goal =>
                     goal.UserId == _currentUser.UserId &&
                     goal.AccountNumber == accountNumber)
@@ -407,6 +484,11 @@ namespace KMLabs.ZakaInsights.Application.Services
 
             foreach (var goal in goals)
             {
+                if (AutoCommitAllocationIfEnabled(goal, savingsAccounts))
+                {
+                    hasChanges = true;
+                }
+
                 if (CaptureClosingBalance(goal, savingsAccounts))
                 {
                     hasChanges = true;
@@ -451,17 +533,9 @@ namespace KMLabs.ZakaInsights.Application.Services
             SavingsGoalEntity goal,
             IReadOnlyDictionary<string, SavingsAccountInfo> savingsAccounts)
         {
-            var remainingSavedAmount = Math.Max(0m, GetGoalSavedAmount(goal, savingsAccounts));
-            var targets = new List<SavingsTarget>();
-
-            foreach (var target in GetOrderedTargets(goal))
-            {
-                var targetSavedAmount = Math.Min(target.TargetAmount, remainingSavedAmount);
-                remainingSavedAmount -= targetSavedAmount;
-                targets.Add(ToTargetDto(target, savingsAccounts, targetSavedAmount));
-            }
-
-            return targets;
+            return GetOrderedTargets(goal)
+                .Select(target => ToTargetDto(target, savingsAccounts, GetTargetAllocatedAmount(target)))
+                .ToList();
         }
 
         private static SavingsTarget ToTargetDto(
@@ -487,7 +561,8 @@ namespace KMLabs.ZakaInsights.Application.Services
         private static IEnumerable<SavingsTargetEntity> GetOrderedTargets(SavingsGoalEntity goal)
         {
             return goal.Targets
-                .OrderBy(target => target.TargetDate)
+                .OrderBy(target => target.TargetAmount)
+                .ThenBy(target => target.TargetDate)
                 .ThenBy(target => target.CreatedAtUtc)
                 .ThenBy(target => target.Name);
         }
@@ -501,9 +576,173 @@ namespace KMLabs.ZakaInsights.Application.Services
                 return 0m;
             }
 
-            var balance = goal.ClosingBalance ?? account.CurrentBalance;
+            return goal.Targets.Sum(GetTargetAllocatedAmount);
+        }
 
-            return balance - goal.OpeningBalance;
+        private static decimal GetTargetAllocatedAmount(SavingsTargetEntity target)
+        {
+            return target.Allocations.Sum(allocation => allocation.Amount);
+        }
+
+        private static decimal GetCurrentBalance(
+            SavingsGoalEntity goal,
+            IReadOnlyDictionary<string, SavingsAccountInfo> savingsAccounts)
+        {
+            return savingsAccounts.TryGetValue(goal.AccountNumber, out var account)
+                ? account.CurrentBalance
+                : goal.OpeningBalance;
+        }
+
+        private static decimal GetLastCommittedBalance(SavingsGoalEntity goal)
+        {
+            return goal.AllocationCommits
+                .OrderByDescending(commit => commit.CreatedAtUtc)
+                .ThenByDescending(commit => commit.Id)
+                .FirstOrDefault()?.CommittedBalance ?? goal.OpeningBalance;
+        }
+
+        private static decimal GetAllocationBudget(SavingsGoalEntity goal, decimal currentBalance)
+        {
+            return Math.Max(0m, currentBalance - GetLastCommittedBalance(goal));
+        }
+
+        private static IReadOnlyList<SavingsTargetAllocation> GetAutomaticAllocations(
+            SavingsGoalEntity goal,
+            decimal budget)
+        {
+            var remainingBudget = budget;
+            var allocations = new List<SavingsTargetAllocation>();
+
+            foreach (var target in GetOrderedTargets(goal))
+            {
+                if (remainingBudget <= 0m)
+                {
+                    break;
+                }
+
+                var remainingTargetAmount = Math.Max(0m, target.TargetAmount - GetTargetAllocatedAmount(target));
+                if (remainingTargetAmount <= 0m)
+                {
+                    continue;
+                }
+
+                var amount = Math.Min(remainingBudget, remainingTargetAmount);
+                allocations.Add(new SavingsTargetAllocation(target.Id, amount));
+                remainingBudget -= amount;
+            }
+
+            return allocations;
+        }
+
+        private static IReadOnlyList<SavingsTargetAllocation> ValidateManualAllocations(
+            SavingsGoalEntity goal,
+            IReadOnlyList<SavingsTargetAllocation> allocations,
+            decimal budget)
+        {
+            var targetLookup = goal.Targets.ToDictionary(target => target.Id);
+            var cleanAllocations = allocations
+                .Where(allocation => allocation.Amount > 0m)
+                .GroupBy(allocation => allocation.TargetId)
+                .Select(group => new SavingsTargetAllocation(group.Key, group.Sum(allocation => allocation.Amount)))
+                .ToList();
+
+            var allocatedAmount = cleanAllocations.Sum(allocation => allocation.Amount);
+            if (allocatedAmount <= 0m)
+            {
+                throw new InvalidOperationException("Allocate an amount before committing.");
+            }
+
+            if (allocatedAmount > budget)
+            {
+                throw new InvalidOperationException("Allocated amount cannot exceed the available allocation amount.");
+            }
+
+            foreach (var allocation in cleanAllocations)
+            {
+                if (!targetLookup.TryGetValue(allocation.TargetId, out var target))
+                {
+                    throw new InvalidOperationException("Allocation contains an unknown savings target.");
+                }
+
+                var remainingTargetAmount = target.TargetAmount - GetTargetAllocatedAmount(target);
+                if (allocation.Amount > remainingTargetAmount)
+                {
+                    throw new InvalidOperationException("Allocation cannot exceed the remaining target amount.");
+                }
+            }
+
+            return cleanAllocations;
+        }
+
+        private static void AddAllocationCommit(
+            SavingsGoalEntity goal,
+            IReadOnlyList<SavingsTargetAllocation> allocations,
+            decimal budget,
+            decimal currentBalance,
+            bool isAutomatic)
+        {
+            var committedAmount = allocations.Sum(allocation => allocation.Amount);
+            if (committedAmount <= 0m)
+            {
+                return;
+            }
+
+            var commit = new SavingsAllocationCommitEntity
+            {
+                GoalId = goal.Id,
+                Goal = goal,
+                UserId = goal.UserId,
+                AccountNumber = goal.AccountNumber,
+                Amount = committedAmount,
+                CommittedBalance = currentBalance - (budget - committedAmount),
+                IsAutomatic = isAutomatic,
+                CreatedAtUtc = DateTime.UtcNow
+            };
+
+            foreach (var allocation in allocations)
+            {
+                var allocationEntity = new SavingsAllocationEntity
+                {
+                    Commit = commit,
+                    TargetId = allocation.TargetId,
+                    UserId = goal.UserId,
+                    Amount = allocation.Amount,
+                    CreatedAtUtc = commit.CreatedAtUtc
+                };
+
+                commit.Allocations.Add(allocationEntity);
+
+                var target = goal.Targets.FirstOrDefault(goalTarget => goalTarget.Id == allocation.TargetId);
+                target?.Allocations.Add(allocationEntity);
+            }
+
+            goal.AllocationCommits.Add(commit);
+        }
+
+        private static bool AutoCommitAllocationIfEnabled(
+            SavingsGoalEntity goal,
+            IReadOnlyDictionary<string, SavingsAccountInfo> savingsAccounts)
+        {
+            if (!goal.AutoCommitAllocations || goal.Status != GoalInProgress)
+            {
+                return false;
+            }
+
+            var currentBalance = GetCurrentBalance(goal, savingsAccounts);
+            var budget = GetAllocationBudget(goal, currentBalance);
+            if (budget <= 0m)
+            {
+                return false;
+            }
+
+            var allocations = GetAutomaticAllocations(goal, budget);
+            if (allocations.Count == 0)
+            {
+                return false;
+            }
+
+            AddAllocationCommit(goal, allocations, budget, currentBalance, isAutomatic: true);
+            return true;
         }
 
         private static bool CaptureClosingBalance(

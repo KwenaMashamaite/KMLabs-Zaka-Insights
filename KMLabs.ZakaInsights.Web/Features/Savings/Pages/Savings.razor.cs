@@ -30,9 +30,14 @@ namespace KMLabs.ZakaInsights.Web.Features.Savings.Pages
         private DateTime? targetDate = DateTime.Today.AddMonths(6);
         private bool isTargetDialogOpen;
         private bool wasTargetDialogOpen;
+        private bool isAllocationDialogOpen;
+        private bool wasAllocationDialogOpen;
+        private bool commitAutomaticAllocation;
+        private bool autoCommitAllocations;
         private bool showGoalMetrics = true;
         private bool isLoading;
         private string? errorMessage;
+        private Dictionary<int, decimal?> allocationAmounts = [];
         private IReadOnlyList<SavingsAccountInfo> savingsAccounts = [];
         private IReadOnlyList<SavingsGoal> savingsGoals = [];
         private IReadOnlyList<SavingsTarget> savingsTargets = [];
@@ -70,6 +75,14 @@ namespace KMLabs.ZakaInsights.Web.Features.Savings.Pages
         private decimal TotalTargetSaved => VisibleSavingsTargets.Sum(target => target.SavedAmount);
 
         private decimal UnallocatedGoalAmount => Math.Max(0m, (SelectedGoal?.TargetAmount ?? 0m) - TotalTargetAmount);
+
+        private decimal AllocationBudget => SelectedGoal?.AllocationBudget ?? 0m;
+
+        private decimal ManualAllocatedAmount => allocationAmounts.Values.Sum(amount => amount ?? 0m);
+
+        private decimal RemainingAllocationAmount => Math.Max(0m, AllocationBudget - ManualAllocatedAmount);
+
+        private bool NeedsAllocation => CanManageTargets && AllocationBudget > 0m;
 
         private bool CanManageTargets => SelectedGoal?.Status == "In progress";
 
@@ -110,6 +123,14 @@ namespace KMLabs.ZakaInsights.Web.Features.Savings.Pages
             targetDate.Value.Date < DateTime.Today ||
             (MaximumTargetDate.HasValue && targetDate.Value.Date > MaximumTargetDate.Value.Date);
 
+        private bool IsCommitAllocationDisabled =>
+            isLoading ||
+            SelectedGoal == null ||
+            AllocationBudget <= 0m ||
+            (!commitAutomaticAllocation && ManualAllocatedAmount <= 0m) ||
+            ManualAllocatedAmount > AllocationBudget ||
+            HasInvalidManualAllocation();
+
         private string TargetFormTitle => editingTargetId.HasValue ? "Update target" : "New target";
 
         private string TargetSaveButtonText => editingTargetId.HasValue ? "Update target" : "Add target";
@@ -130,16 +151,22 @@ namespace KMLabs.ZakaInsights.Web.Features.Savings.Pages
 
         protected override async Task OnAfterRenderAsync(bool firstRender)
         {
-            if (wasTargetDialogOpen == isTargetDialogOpen)
+            var isAnyDialogOpen = isTargetDialogOpen || isAllocationDialogOpen;
+            var wasAnyDialogOpen = wasTargetDialogOpen || wasAllocationDialogOpen;
+
+            if (wasAnyDialogOpen == isAnyDialogOpen &&
+                wasTargetDialogOpen == isTargetDialogOpen &&
+                wasAllocationDialogOpen == isAllocationDialogOpen)
             {
                 return;
             }
 
             wasTargetDialogOpen = isTargetDialogOpen;
+            wasAllocationDialogOpen = isAllocationDialogOpen;
             await JsRuntime.InvokeVoidAsync(
                 "document.body.classList.toggle",
                 "modal-scroll-lock",
-                isTargetDialogOpen);
+                isAnyDialogOpen);
         }
 
         private void SetActiveView(SavingsView view)
@@ -161,6 +188,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Savings.Pages
         {
             selectedGoalId = goalId;
             ClearTargetForm();
+            CloseAllocationDialog();
         }
 
         private string GetGoalCardClass(SavingsGoal goal)
@@ -181,6 +209,48 @@ namespace KMLabs.ZakaInsights.Web.Features.Savings.Pages
         private void ToggleGoalMetrics()
         {
             showGoalMetrics = !showGoalMetrics;
+        }
+
+        private void OpenAllocationDialog()
+        {
+            if (SelectedGoal == null)
+            {
+                return;
+            }
+
+            autoCommitAllocations = SelectedGoal.AutoCommitAllocations;
+            commitAutomaticAllocation = false;
+            allocationAmounts = GetDefaultManualAllocations(SelectedGoal);
+            isAllocationDialogOpen = true;
+        }
+
+        private void CloseAllocationDialog()
+        {
+            isAllocationDialogOpen = false;
+            commitAutomaticAllocation = false;
+            allocationAmounts = [];
+        }
+
+        private void UseAutomaticAllocation()
+        {
+            if (SelectedGoal == null)
+            {
+                return;
+            }
+
+            allocationAmounts = GetDefaultManualAllocations(SelectedGoal);
+            commitAutomaticAllocation = true;
+        }
+
+        private decimal? GetAllocationAmount(int targetId)
+        {
+            return allocationAmounts.TryGetValue(targetId, out var amount) ? amount : null;
+        }
+
+        private void SetAllocationAmount(int targetId, decimal? amount)
+        {
+            allocationAmounts[targetId] = amount;
+            commitAutomaticAllocation = false;
         }
 
         private void OpenTargetDialog()
@@ -252,6 +322,29 @@ namespace KMLabs.ZakaInsights.Web.Features.Savings.Pages
             ClearTargetForm();
             isTargetDialogOpen = false;
 
+            await LoadSavingsAsync();
+        }
+
+        private async Task CommitAllocation()
+        {
+            if (SelectedGoal == null || IsCommitAllocationDisabled)
+            {
+                return;
+            }
+
+            var request = new CommitSavingsAllocationRequest(
+                commitAutomaticAllocation,
+                autoCommitAllocations,
+                allocationAmounts
+                    .Where(item => (item.Value ?? 0m) > 0m)
+                    .Select(item => new SavingsTargetAllocation(item.Key, item.Value!.Value))
+                    .ToList());
+
+            await ZakaInsightsClient.PostAsync<CommitSavingsAllocationRequest, SavingsGoal>(
+                $"api/savings/goals/{SelectedGoal.Id}/allocation-commits",
+                request);
+
+            CloseAllocationDialog();
             await LoadSavingsAsync();
         }
 
@@ -391,6 +484,45 @@ namespace KMLabs.ZakaInsights.Web.Features.Savings.Pages
             return goal.TargetAmount <= 0m
                 ? 0m
                 : Math.Clamp(goal.SavedAmount / goal.TargetAmount * 100m, 0m, 100m);
+        }
+
+        private Dictionary<int, decimal?> GetDefaultManualAllocations(SavingsGoal goal)
+        {
+            var remainingBudget = goal.AllocationBudget;
+            var allocations = new Dictionary<int, decimal?>();
+
+            foreach (var target in goal.Targets
+                         .OrderBy(target => target.TargetAmount)
+                         .ThenBy(target => target.TargetDate)
+                         .ThenBy(target => target.CreatedAtUtc)
+                         .ThenBy(target => target.Name))
+            {
+                var remainingTargetAmount = Math.Max(0m, target.TargetAmount - target.SavedAmount);
+                var allocation = remainingBudget <= 0m
+                    ? 0m
+                    : Math.Min(remainingBudget, remainingTargetAmount);
+
+                allocations[target.Id] = allocation <= 0m ? null : allocation;
+                remainingBudget -= allocation;
+            }
+
+            return allocations;
+        }
+
+        private bool HasInvalidManualAllocation()
+        {
+            if (SelectedGoal == null || commitAutomaticAllocation)
+            {
+                return false;
+            }
+
+            return SelectedGoal.Targets.Any(target =>
+            {
+                var amount = allocationAmounts.TryGetValue(target.Id, out var value) ? value ?? 0m : 0m;
+                var remainingTargetAmount = target.TargetAmount - target.SavedAmount;
+
+                return amount < 0m || amount > remainingTargetAmount;
+            });
         }
 
         private static string GetTargetStatus(SavingsTarget target)

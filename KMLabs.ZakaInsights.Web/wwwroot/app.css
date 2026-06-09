@@ -2336,6 +2336,11 @@ a {
     border-radius: 10px;
 }
 
+.savings-goal-stats div.allocation-needed {
+    border-color: #050505;
+    box-shadow: inset 0 0 0 1px #050505;
+}
+
 .savings-goal-stats span {
     color: #5f5f5f;
     font-size: 0.68rem;
@@ -2355,7 +2360,24 @@ a {
 
 .savings-goal-actions {
     display: flex;
+    align-items: center;
     justify-content: flex-end;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.allocation-indicator {
+    min-height: 30px;
+    display: inline-flex;
+    align-items: center;
+    padding: 0 10px;
+    color: #050505;
+    background: #ffffff;
+    border: 1px solid #050505;
+    border-radius: 999px;
+    font-size: 0.72rem;
+    font-weight: 950;
+    text-transform: uppercase;
 }
 
 .savings-target-inline-form.compact {
@@ -2405,6 +2427,80 @@ a {
     border: 2px solid #050505;
     border-radius: 14px;
     box-shadow: 12px 12px 0 #050505;
+}
+
+.savings-allocation-modal {
+    width: min(720px, 100%);
+}
+
+.allocation-budget-row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+}
+
+.allocation-budget-row div {
+    display: grid;
+    gap: 5px;
+    padding: 12px;
+    background: #fbfbfb;
+    border: 1px solid #d8d8d8;
+    border-radius: 10px;
+}
+
+.allocation-budget-row span {
+    color: #5f5f5f;
+    font-size: 0.68rem;
+    font-weight: 900;
+    text-transform: uppercase;
+}
+
+.allocation-budget-row strong {
+    color: #050505;
+    font-size: 1rem;
+    font-weight: 950;
+}
+
+.allocation-target-list {
+    max-height: min(360px, 50vh);
+    display: grid;
+    gap: 10px;
+    overflow-y: auto;
+    padding-right: 4px;
+}
+
+.allocation-target-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(150px, 0.34fr);
+    gap: 12px;
+    align-items: center;
+    padding: 12px;
+    background: #fbfbfb;
+    border: 1px solid #d8d8d8;
+    border-radius: 10px;
+}
+
+.allocation-target-row > div:first-child {
+    min-width: 0;
+    display: grid;
+    gap: 4px;
+}
+
+.allocation-target-row strong {
+    min-width: 0;
+    color: #050505;
+    font-size: 0.92rem;
+    font-weight: 950;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.allocation-target-row span,
+.allocation-target-row small {
+    color: #5f5f5f;
+    font-size: 0.78rem;
+    font-weight: 820;
 }
 
 .savings-target-dialog-fields {

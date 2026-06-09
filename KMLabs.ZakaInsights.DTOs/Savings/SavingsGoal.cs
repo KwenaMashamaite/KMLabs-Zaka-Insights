@@ -10,6 +10,8 @@ namespace KMLabs.ZakaInsights.DTOs.Savings
         decimal SavedAmount,
         decimal OpeningBalance,
         decimal? ClosingBalance,
+        decimal AllocationBudget,
+        bool AutoCommitAllocations,
         DateTime CreatedAtUtc,
         DateTime TargetDate,
         IReadOnlyList<SavingsTarget> Targets);
