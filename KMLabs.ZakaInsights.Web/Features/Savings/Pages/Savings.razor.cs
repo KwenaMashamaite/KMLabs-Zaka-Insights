@@ -86,6 +86,10 @@ namespace KMLabs.ZakaInsights.Web.Features.Savings.Pages
 
         private bool CanManageTargets => SelectedGoal?.Status == "In progress";
 
+        private bool CanCloseGoalEarly => SelectedGoal?.Status == "In progress" &&
+            SelectedGoal.TargetAmount > 0m &&
+            SelectedGoal.SavedAmount >= SelectedGoal.TargetAmount;
+
         private bool ShouldShowGoalPanel =>
             false;
 
@@ -345,6 +349,20 @@ namespace KMLabs.ZakaInsights.Web.Features.Savings.Pages
                 request);
 
             CloseAllocationDialog();
+            await LoadSavingsAsync();
+        }
+
+        private async Task CloseGoal()
+        {
+            if (!CanCloseGoalEarly || SelectedGoal == null)
+            {
+                return;
+            }
+
+            await ZakaInsightsClient.PostAsync<object, SavingsGoal>(
+                $"api/savings/goals/{SelectedGoal.Id}/close",
+                new { });
+
             await LoadSavingsAsync();
         }
 

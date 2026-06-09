@@ -191,5 +191,28 @@ namespace KMLabs.ZakaInsights.Api.Controllers
                 return BadRequest(result);
             }
         }
+
+        /// <summary>
+        /// Closes a savings goal that has already been met.
+        /// </summary>
+        /// <param name="id">The savings goal identifier.</param>
+        /// <param name="ct">A token used to cancel the request.</param>
+        /// <returns>The closed savings goal.</returns>
+        [HttpPost("goals/{id:int}/close")]
+        public async Task<IActionResult> CloseGoal(int id, CancellationToken ct)
+        {
+            try
+            {
+                var goal = await _savingsService.CloseGoalAsync(id, ct);
+                var result = ApiResponse<SavingsGoal>.SuccessResponse("Savings goal closed successfully.", goal);
+
+                return Ok(result);
+            }
+            catch (InvalidOperationException ex)
+            {
+                var result = ApiResponse<object>.ErrorResponse(ex.Message);
+                return BadRequest(result);
+            }
+        }
     }
 }

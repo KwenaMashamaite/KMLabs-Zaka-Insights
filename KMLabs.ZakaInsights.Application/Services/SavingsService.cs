@@ -304,6 +304,30 @@ namespace KMLabs.ZakaInsights.Application.Services
         }
 
         /// <inheritdoc />
+        public async Task<SavingsGoal> CloseGoalAsync(int goalId, CancellationToken ct = default)
+        {
+            var savingsAccounts = await GetSavingsAccountLookupAsync(ct);
+            var goal = await GetGoalForAllocationAsync(goalId, ct);
+
+            if (goal.Status != GoalInProgress)
+            {
+                throw new InvalidOperationException("Only an in-progress savings goal can be closed.");
+            }
+
+            if (GetGoalSavedAmount(goal, savingsAccounts) < goal.TargetAmount)
+            {
+                throw new InvalidOperationException("A savings goal can only be closed once its target amount has been met.");
+            }
+
+            goal.ClosingBalance = GetCurrentBalance(goal, savingsAccounts);
+            goal.Status = GoalMet;
+
+            await _savingsDb.SaveChangesAsync(ct);
+
+            return ToGoalDto(goal, savingsAccounts);
+        }
+
+        /// <inheritdoc />
         public async Task DeleteUserDataAsync(string userId, CancellationToken ct = default)
         {
             _logger.LogInformation("Deleting savings data for {UserId}.", userId);
@@ -484,6 +508,11 @@ namespace KMLabs.ZakaInsights.Application.Services
 
             foreach (var goal in goals)
             {
+                if (goal.Status != GoalInProgress)
+                {
+                    continue;
+                }
+
                 if (AutoCommitAllocationIfEnabled(goal, savingsAccounts))
                 {
                     hasChanges = true;

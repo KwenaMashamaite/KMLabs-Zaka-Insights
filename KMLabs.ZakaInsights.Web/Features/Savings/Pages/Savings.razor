@@ -273,11 +273,11 @@
                                         <strong>@FormatCurrency(SelectedGoal.TargetAmount)</strong>
                                     </div>
                                     <div>
-                                        <span>Unallocated</span>
+                                        <span>Unplanned</span>
                                         <strong>@FormatCurrency(UnallocatedGoalAmount)</strong>
                                     </div>
                                     <div class="@((NeedsAllocation ? "allocation-needed" : string.Empty))">
-                                        <span>To allocate</span>
+                                        <span>Ready to assign</span>
                                         <strong>@FormatCurrency(AllocationBudget)</strong>
                                     </div>
                                     <div>
@@ -300,7 +300,16 @@
                                 <div class="savings-goal-actions">
                                     @if (NeedsAllocation)
                                     {
-                                        <span class="allocation-indicator">Allocation needed</span>
+                                        <span class="allocation-indicator">Savings ready to assign</span>
+                                    }
+                                    @if (CanCloseGoalEarly)
+                                    {
+                                        <MudButton Variant="Variant.Outlined"
+                                                   Color="Color.Primary"
+                                                   Size="Size.Medium"
+                                                   OnClick="CloseGoal">
+                                            Close goal
+                                        </MudButton>
                                     }
                                     <MudButton Variant="Variant.Outlined"
                                                Color="Color.Primary"
