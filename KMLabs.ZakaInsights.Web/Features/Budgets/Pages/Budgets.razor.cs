@@ -38,6 +38,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
         private bool wasBudgetDialogOpen;
         private string? errorMessage;
         private string? actionErrorMessage;
+        private BudgetDetailView budgetDetailView = BudgetDetailView.Transactions;
 
         private Budget? SelectedBudget => budgets.FirstOrDefault(budget => budget.Id == selectedBudgetId) ?? budgets.FirstOrDefault();
 
@@ -69,6 +70,26 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .OrderBy(description => description)
             .ToList();
+
+        private string BudgetDetailViewTitle => budgetDetailView == BudgetDetailView.Transactions
+            ? "Contributing transactions"
+            : "Daily spend";
+
+        private IReadOnlyList<DailySpendPoint> DailySpendPoints => budgetTransactions
+            .GroupBy(transaction => transaction.Date.Date)
+            .Select(group => new DailySpendPoint(
+                group.Key,
+                group.Sum(transaction => transaction.Amount)))
+            .OrderBy(point => point.Date)
+            .ToList();
+
+        private decimal MaxDailySpend => DailySpendPoints.Count == 0
+            ? 0m
+            : DailySpendPoints.Max(point => point.Amount);
+
+        private IReadOnlyList<decimal> DailySpendAxisTicks => MaxDailySpend <= 0m
+            ? [0m]
+            : [MaxDailySpend, MaxDailySpend / 2m, 0m];
 
         protected override async Task OnInitializedAsync()
         {
@@ -167,6 +188,11 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
             selectedBudgetId = budgetId;
             actionErrorMessage = null;
             await LoadBudgetTransactionsAsync();
+        }
+
+        private void SetBudgetDetailView(BudgetDetailView view)
+        {
+            budgetDetailView = view;
         }
 
         private void OpenCreateDialog()
@@ -301,6 +327,11 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
             return budget.Id == SelectedBudget?.Id ? "selected" : string.Empty;
         }
 
+        private string GetBudgetViewButtonClass(BudgetDetailView view)
+        {
+            return budgetDetailView == view ? "active-view-button" : string.Empty;
+        }
+
         private static decimal GetBudgetProgress(Budget budget)
         {
             if (budget.Amount <= 0m)
@@ -344,9 +375,34 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
             return amount.ToString("C", CurrencyCulture);
         }
 
+        private static string FormatCompactCurrency(decimal amount)
+        {
+            if (amount >= 1000m)
+            {
+                return $"R{amount / 1000m:0.#}k";
+            }
+
+            return amount.ToString("C0", CurrencyCulture);
+        }
+
+        private decimal GetDailySpendHeight(decimal amount)
+        {
+            if (MaxDailySpend <= 0m)
+            {
+                return 0m;
+            }
+
+            return Math.Clamp(amount / MaxDailySpend * 100m, 4m, 100m);
+        }
+
         private static string FormatDate(DateTime date)
         {
             return date.ToString("dd MMM yyyy", CultureInfo.InvariantCulture);
+        }
+
+        private static string FormatShortDate(DateTime date)
+        {
+            return date.ToString("dd MMM", CultureInfo.InvariantCulture);
         }
 
         private void ClearRuleForm()
@@ -389,5 +445,13 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
         {
             return string.IsNullOrWhiteSpace(value) ? null : value.Trim();
         }
+
+        private enum BudgetDetailView
+        {
+            Transactions,
+            DailySpend
+        }
+
+        private sealed record DailySpendPoint(DateTime Date, decimal Amount);
     }
 }

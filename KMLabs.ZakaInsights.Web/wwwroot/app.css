@@ -3225,6 +3225,21 @@ a {
     margin-top: 18px;
 }
 
+.budget-transactions-heading {
+    align-items: center;
+}
+
+.budget-view-tabs {
+    display: inline-flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.budget-view-tabs strong {
+    color: #000;
+    font-weight: 950;
+}
+
 .budget-rules {
     display: flex;
     flex-wrap: wrap;
@@ -3287,6 +3302,76 @@ a {
 
 .budget-table tbody tr:nth-child(even) {
     background: #f7f7f7;
+}
+
+.budget-daily-chart {
+    min-height: 320px;
+    display: grid;
+    grid-template-columns: 72px minmax(0, 1fr);
+    gap: 12px;
+    border: 1px solid #d8d8d8;
+    border-radius: 10px;
+    padding: 18px 18px 14px;
+    overflow-x: auto;
+    background:
+        linear-gradient(to bottom, transparent 0, transparent calc(50% - 1px), #e5e5e5 calc(50% - 1px), #e5e5e5 calc(50% + 1px), transparent calc(50% + 1px)),
+        linear-gradient(to bottom, transparent 0, transparent calc(100% - 2px), #050505 calc(100% - 2px), #050505 100%);
+}
+
+.budget-chart-axis {
+    display: grid;
+    grid-template-rows: 1fr 1fr 1fr;
+    align-items: start;
+    min-height: 250px;
+    color: #555;
+    font-size: 0.78rem;
+    font-weight: 900;
+}
+
+.budget-chart-axis span:nth-child(2) {
+    align-self: center;
+}
+
+.budget-chart-axis span:last-child {
+    align-self: end;
+}
+
+.budget-chart-bars {
+    min-width: max(100%, 720px);
+    min-height: 250px;
+    display: flex;
+    align-items: end;
+    gap: 12px;
+    padding: 0 8px;
+}
+
+.budget-chart-day {
+    flex: 1 0 34px;
+    min-width: 34px;
+    height: 250px;
+    display: grid;
+    grid-template-rows: 1fr auto;
+    align-items: end;
+    justify-items: center;
+    gap: 8px;
+}
+
+.budget-chart-day span {
+    width: 100%;
+    height: var(--height);
+    min-height: 4px;
+    border: 2px solid #050505;
+    border-radius: 8px 8px 0 0;
+    background: #050505;
+}
+
+.budget-chart-day strong {
+    writing-mode: vertical-rl;
+    transform: rotate(180deg);
+    color: #555;
+    font-size: 0.72rem;
+    font-weight: 900;
+    white-space: nowrap;
 }
 
 .budget-empty-state {
