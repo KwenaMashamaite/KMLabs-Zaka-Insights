@@ -59,6 +59,20 @@ namespace KMLabs.ZakaInsights.Application.Interfaces
             CancellationToken ct = default);
 
         /// <summary>
+        /// Provides Capitec transaction categories for spend matching.
+        /// </summary>
+        /// <param name="ct">A token used to cancel the request.</param>
+        /// <returns>The imported Capitec transaction categories.</returns>
+        Task<IReadOnlyList<string>> GetTransactionCategoriesAsync(CancellationToken ct = default);
+
+        /// <summary>
+        /// Provides Capitec transaction descriptions for spend matching.
+        /// </summary>
+        /// <param name="ct">A token used to cancel the request.</param>
+        /// <returns>The imported Capitec transaction descriptions.</returns>
+        Task<IReadOnlyList<string>> GetTransactionDescriptionsAsync(CancellationToken ct = default);
+
+        /// <summary>
         /// Permanently deletes Capitec data owned by an account.
         /// </summary>
         /// <param name="userId">The account identifier.</param>

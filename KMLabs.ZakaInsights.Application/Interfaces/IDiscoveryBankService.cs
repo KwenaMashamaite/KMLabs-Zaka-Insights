@@ -67,6 +67,20 @@ namespace KMLabs.ZakaInsights.Application.Interfaces
             CancellationToken ct = default);
 
         /// <summary>
+        /// Provides Discovery Bank transaction types for spend matching.
+        /// </summary>
+        /// <param name="ct">A token used to cancel the request.</param>
+        /// <returns>The imported Discovery Bank transaction types.</returns>
+        Task<IReadOnlyList<string>> GetTransactionCategoriesAsync(CancellationToken ct = default);
+
+        /// <summary>
+        /// Provides Discovery Bank transaction descriptions for spend matching.
+        /// </summary>
+        /// <param name="ct">A token used to cancel the request.</param>
+        /// <returns>The imported Discovery Bank transaction descriptions.</returns>
+        Task<IReadOnlyList<string>> GetTransactionDescriptionsAsync(CancellationToken ct = default);
+
+        /// <summary>
         /// Permanently deletes Discovery Bank data owned by an account.
         /// </summary>
         /// <param name="userId">The account identifier.</param>

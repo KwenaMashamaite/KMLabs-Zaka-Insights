@@ -182,6 +182,34 @@ namespace KMLabs.ZakaInsights.Application.Services
         }
 
         /// <inheritdoc />
+        public async Task<IReadOnlyList<string>> GetTransactionCategoriesAsync(CancellationToken ct = default)
+        {
+            var userId = _currentUser.UserId;
+
+            return await _db.Transactions
+                .AsNoTracking()
+                .Where(transaction => transaction.Statement.Account.UserId == userId)
+                .Select(transaction => transaction.Classification.Name)
+                .Distinct()
+                .OrderBy(classification => classification)
+                .ToListAsync(ct);
+        }
+
+        /// <inheritdoc />
+        public async Task<IReadOnlyList<string>> GetTransactionDescriptionsAsync(CancellationToken ct = default)
+        {
+            var userId = _currentUser.UserId;
+
+            return await _db.Transactions
+                .AsNoTracking()
+                .Where(transaction => transaction.Statement.Account.UserId == userId)
+                .Select(transaction => transaction.Description)
+                .Distinct()
+                .OrderBy(description => description)
+                .ToListAsync(ct);
+        }
+
+        /// <inheritdoc />
         public async Task DeleteUserDataAsync(string userId, CancellationToken ct = default)
         {
             _logger.LogInformation("Deleting Capitec data for {UserId}.", userId);

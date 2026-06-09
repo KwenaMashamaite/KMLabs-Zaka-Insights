@@ -20,6 +20,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
         private IJSRuntime JsRuntime { get; set; } = default!;
 
         private IReadOnlyList<Budget> budgets = [];
+        private IReadOnlyList<BudgetRuleOptions> ruleOptions = [];
         private IReadOnlyList<BudgetTransaction> budgetTransactions = [];
         private int? selectedBudgetId;
         private int? editingBudgetId;
@@ -27,7 +28,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
         private decimal? budgetAmount;
         private DateTime? budgetFromDate = DateTime.Today.AddDays(1 - DateTime.Today.Day);
         private DateTime? budgetToDate = DateTime.Today.AddDays(1 - DateTime.Today.Day).AddMonths(1).AddDays(-1);
-        private string ruleProvider = EmptyValue;
+        private HashSet<string> ruleProviders = [];
         private string? ruleCategory;
         private string? ruleDescription;
         private List<CreateBudgetRuleRequest> budgetRules = [];
@@ -45,15 +46,29 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
         private string BudgetSaveButtonText => editingBudgetId.HasValue ? "Update budget" : "Create budget";
 
         private bool IsAddRuleDisabled =>
-            string.IsNullOrWhiteSpace(ruleProvider) &&
-            string.IsNullOrWhiteSpace(ruleCategory) &&
-            string.IsNullOrWhiteSpace(ruleDescription);
+            ruleProviders.Count == 0 ||
+            (string.IsNullOrWhiteSpace(ruleCategory) &&
+                string.IsNullOrWhiteSpace(ruleDescription));
 
         private bool IsSaveBudgetDisabled =>
             isLoading ||
             string.IsNullOrWhiteSpace(budgetName) ||
             budgetAmount is null or <= 0m ||
             budgetRules.Count == 0;
+
+        private IReadOnlyList<string> CategoryOptions => ruleOptions
+            .Where(option => ruleProviders.Contains(option.Provider))
+            .SelectMany(option => option.Categories)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .OrderBy(category => category)
+            .ToList();
+
+        private IReadOnlyList<string> DescriptionOptions => ruleOptions
+            .Where(option => ruleProviders.Contains(option.Provider))
+            .SelectMany(option => option.Descriptions)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .OrderBy(description => description)
+            .ToList();
 
         protected override async Task OnInitializedAsync()
         {
@@ -94,6 +109,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
             {
                 budgets = await ZakaInsightsClient.GetAsync<IReadOnlyList<Budget>>("api/budgets");
                 selectedBudgetId ??= budgets.FirstOrDefault()?.Id;
+                await LoadRuleOptionsAsync();
                 await LoadBudgetTransactionsAsync();
             }
             catch (Exception ex)
@@ -103,6 +119,21 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
             finally
             {
                 isLoading = false;
+            }
+        }
+
+        private async Task LoadRuleOptionsAsync()
+        {
+            try
+            {
+                ruleOptions = await ZakaInsightsClient.PostAsync<object, IReadOnlyList<BudgetRuleOptions>>(
+                    "api/budgets/rule-options",
+                    new { });
+            }
+            catch (Exception ex)
+            {
+                ruleOptions = [];
+                actionErrorMessage = $"Budget matching options could not be loaded. {ex.Message}";
             }
         }
 
@@ -186,10 +217,14 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
                 return;
             }
 
-            budgetRules.Add(new CreateBudgetRuleRequest(
-                Clean(ruleProvider),
-                Clean(ruleCategory),
-                Clean(ruleDescription)));
+            foreach (var provider in ruleProviders.OrderBy(provider => provider))
+            {
+                budgetRules.Add(new CreateBudgetRuleRequest(
+                    Clean(provider),
+                    Clean(ruleCategory),
+                    Clean(ruleDescription)));
+            }
+
             ClearRuleForm();
         }
 
@@ -319,9 +354,28 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
 
         private void ClearRuleForm()
         {
-            ruleProvider = EmptyValue;
+            ruleProviders = [];
             ruleCategory = null;
             ruleDescription = null;
+        }
+
+        private Task OnRuleProvidersChanged(IEnumerable<string> values)
+        {
+            ruleProviders = values
+                .Where(value => !string.IsNullOrWhiteSpace(value))
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+            if (!CategoryOptions.Contains(ruleCategory, StringComparer.OrdinalIgnoreCase))
+            {
+                ruleCategory = null;
+            }
+
+            if (!DescriptionOptions.Contains(ruleDescription, StringComparer.OrdinalIgnoreCase))
+            {
+                ruleDescription = null;
+            }
+
+            return Task.CompletedTask;
         }
 
         private static string? Clean(string? value)

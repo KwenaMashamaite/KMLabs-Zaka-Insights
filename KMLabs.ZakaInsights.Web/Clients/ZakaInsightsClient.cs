@@ -102,7 +102,7 @@ namespace KMLabs.ZakaInsights.Web.Clients
             {
                 throw new InvalidOperationException(response.IsSuccessStatusCode
                     ? "The API returned an empty response."
-                    : "The API request failed.");
+                    : $"The API request failed with status {(int)response.StatusCode} ({response.ReasonPhrase}).");
             }
 
             var envelope = JsonSerializer.Deserialize<ApiEnvelope<T>>(
@@ -131,7 +131,8 @@ namespace KMLabs.ZakaInsights.Web.Clients
             {
                 if (!response.IsSuccessStatusCode)
                 {
-                    throw new InvalidOperationException("The API request failed.");
+                    throw new InvalidOperationException(
+                        $"The API request failed with status {(int)response.StatusCode} ({response.ReasonPhrase}).");
                 }
 
                 return;

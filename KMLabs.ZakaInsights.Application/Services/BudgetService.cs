@@ -52,6 +52,27 @@ namespace KMLabs.ZakaInsights.Application.Services
         }
 
         /// <inheritdoc />
+        public async Task<IReadOnlyList<BudgetRuleOptions>> GetRuleOptionsAsync(CancellationToken ct = default)
+        {
+            var capitecCategories = await _capitecBankService.GetTransactionCategoriesAsync(ct);
+            var capitecDescriptions = await _capitecBankService.GetTransactionDescriptionsAsync(ct);
+            var discoveryCategories = await _discoveryBankService.GetTransactionCategoriesAsync(ct);
+            var discoveryDescriptions = await _discoveryBankService.GetTransactionDescriptionsAsync(ct);
+
+            return
+            [
+                new BudgetRuleOptions(
+                    CapitecProvider,
+                    capitecCategories,
+                    capitecDescriptions),
+                new BudgetRuleOptions(
+                    DiscoveryProvider,
+                    discoveryCategories,
+                    discoveryDescriptions)
+            ];
+        }
+
+        /// <inheritdoc />
         public async Task<Budget> CreateBudgetAsync(CreateBudgetRequest request, CancellationToken ct = default)
         {
             ValidateBudget(request.Name, request.Amount, request.FromDate, request.ToDate, request.Rules);

@@ -7,7 +7,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace KMLabs.ZakaInsights.Api.Controllers
 {
     /// <summary>
-    /// Provides operations for budget planning and tracking.
+    /// Provides budget planning and spend tracking capabilities.
     /// </summary>
     [ApiController]
     [Route("api/budgets")]
@@ -22,7 +22,7 @@ namespace KMLabs.ZakaInsights.Api.Controllers
         }
 
         /// <summary>
-        /// Gets budgets.
+        /// Budget plans with spend progress.
         /// </summary>
         /// <param name="ct">A token used to cancel the request.</param>
         /// <returns>The user's budgets.</returns>
@@ -38,11 +38,28 @@ namespace KMLabs.ZakaInsights.Api.Controllers
         }
 
         /// <summary>
-        /// Creates a budget.
+        /// Provider-specific transaction values used for budget matching.
+        /// </summary>
+        /// <param name="ct">A token used to cancel the request.</param>
+        /// <returns>The transaction values available for budget matching.</returns>
+        [HttpGet("rule-options")]
+        [HttpPost("rule-options")]
+        public async Task<IActionResult> GetRuleOptions(CancellationToken ct)
+        {
+            var options = await _budgetService.GetRuleOptionsAsync(ct);
+            var result = ApiResponse<IReadOnlyList<BudgetRuleOptions>>.SuccessResponse(
+                "Budget rule options retrieved successfully.",
+                options);
+
+            return Ok(result);
+        }
+
+        /// <summary>
+        /// A budget plan defined by spend-matching rules.
         /// </summary>
         /// <param name="request">The budget details.</param>
         /// <param name="ct">A token used to cancel the request.</param>
-        /// <returns>The created budget.</returns>
+        /// <returns>The budget with its calculated spend progress.</returns>
         [HttpPost]
         public async Task<IActionResult> CreateBudget([FromBody] CreateBudgetRequest request, CancellationToken ct)
         {
@@ -61,12 +78,12 @@ namespace KMLabs.ZakaInsights.Api.Controllers
         }
 
         /// <summary>
-        /// Updates a budget.
+        /// A revised budget plan and its spend-matching rules.
         /// </summary>
         /// <param name="id">The budget identifier.</param>
         /// <param name="request">The budget details.</param>
         /// <param name="ct">A token used to cancel the request.</param>
-        /// <returns>The updated budget.</returns>
+        /// <returns>The budget with its calculated spend progress.</returns>
         [HttpPut("{id:int}")]
         public async Task<IActionResult> UpdateBudget(
             int id,
@@ -88,11 +105,11 @@ namespace KMLabs.ZakaInsights.Api.Controllers
         }
 
         /// <summary>
-        /// Deletes a budget.
+        /// Budget plan removal.
         /// </summary>
         /// <param name="id">The budget identifier.</param>
         /// <param name="ct">A token used to cancel the request.</param>
-        /// <returns>A success response when the budget has been deleted.</returns>
+        /// <returns>A success response.</returns>
         [HttpDelete("{id:int}")]
         public async Task<IActionResult> DeleteBudget(int id, CancellationToken ct)
         {
@@ -103,7 +120,7 @@ namespace KMLabs.ZakaInsights.Api.Controllers
         }
 
         /// <summary>
-        /// Gets transactions contributing to a budget.
+        /// Transactions that contribute to a budget's spend progress.
         /// </summary>
         /// <param name="id">The budget identifier.</param>
         /// <param name="ct">A token used to cancel the request.</param>

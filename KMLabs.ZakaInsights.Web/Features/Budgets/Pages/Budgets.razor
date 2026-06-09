@@ -255,24 +255,39 @@
 
                 <div class="budget-form-grid">
                     <MudSelect T="string"
-                               Label="Provider"
+                               Label="Providers"
                                Variant="Variant.Outlined"
                                Margin="Margin.Dense"
-                               @bind-Value="ruleProvider">
-                        <MudSelectItem T="string" Value="@EmptyValue">Any provider</MudSelectItem>
+                               MultiSelection="true"
+                               SelectedValues="ruleProviders"
+                               SelectedValuesChanged="OnRuleProvidersChanged">
                         <MudSelectItem T="string" Value="@CapitecProvider">Capitec</MudSelectItem>
                         <MudSelectItem T="string" Value="@DiscoveryProvider">Discovery</MudSelectItem>
                     </MudSelect>
-                    <MudTextField T="string"
-                                  Label="Category or type"
-                                  Variant="Variant.Outlined"
-                                  Margin="Margin.Dense"
-                                  @bind-Value="ruleCategory" />
-                    <MudTextField T="string"
-                                  Label="Description contains"
-                                  Variant="Variant.Outlined"
-                                  Margin="Margin.Dense"
-                                  @bind-Value="ruleDescription" />
+                    <MudSelect T="string"
+                               Label="Category or type"
+                               Variant="Variant.Outlined"
+                               Margin="Margin.Dense"
+                               Clearable="true"
+                               Disabled="@(!ruleProviders.Any())"
+                               @bind-Value="ruleCategory">
+                        @foreach (var category in CategoryOptions)
+                        {
+                            <MudSelectItem T="string" Value="@category">@category</MudSelectItem>
+                        }
+                    </MudSelect>
+                    <MudSelect T="string"
+                               Label="Description"
+                               Variant="Variant.Outlined"
+                               Margin="Margin.Dense"
+                               Clearable="true"
+                               Disabled="@(!ruleProviders.Any())"
+                               @bind-Value="ruleDescription">
+                        @foreach (var description in DescriptionOptions)
+                        {
+                            <MudSelectItem T="string" Value="@description">@description</MudSelectItem>
+                        }
+                    </MudSelect>
                     <MudButton Variant="Variant.Outlined"
                                Color="Color.Primary"
                                Size="Size.Medium"
