@@ -1,0 +1,311 @@
+@page "/budgets"
+
+<PageTitle>ZakaInsights | Budgets</PageTitle>
+
+<section class="insights-page budgets-page">
+    <div class="insights-header">
+        <div class="reference-copy insights-copy">
+            <p class="section-kicker">Budgets</p>
+        </div>
+    </div>
+
+    <MudPaper Class="insight-panel budgets-workspace" Elevation="0">
+        @if (isLoading)
+        {
+            <section class="insights-loading">
+                <MudProgressCircular Color="Color.Primary" Indeterminate="true" />
+                <MudText Typo="Typo.body2">Loading budgets...</MudText>
+            </section>
+        }
+        else if (!string.IsNullOrWhiteSpace(errorMessage))
+        {
+            <MudAlert Severity="Severity.Error" Variant="Variant.Outlined">@errorMessage</MudAlert>
+        }
+        else
+        {
+            <div class="panel-heading transactions-heading">
+                <div>
+                    <h2>Budgets</h2>
+                </div>
+                <MudButton Variant="Variant.Filled"
+                           Color="Color.Primary"
+                           Size="Size.Medium"
+                           OnClick="OpenCreateDialog">
+                    Add budget
+                </MudButton>
+            </div>
+
+            @if (!string.IsNullOrWhiteSpace(actionErrorMessage))
+            {
+                <MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Dense="true">
+                    @actionErrorMessage
+                </MudAlert>
+            }
+
+            <div class="budgets-shell">
+                <aside class="budgets-list-panel">
+                    <div class="panel-subheading">
+                        <span>Budget list</span>
+                        <strong>@budgets.Count total</strong>
+                    </div>
+
+                    @if (budgets.Count == 0)
+                    {
+                        <div class="budget-empty-state">
+                            <strong>No budgets yet</strong>
+                            <span>Create a budget and choose which categories or descriptions should count towards it.</span>
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="budget-list">
+                            @foreach (var budget in budgets)
+                            {
+                                <button type="button"
+                                        class="@GetBudgetCardClass(budget)"
+                                        @onclick="() => SelectBudget(budget.Id)">
+                                    <span>
+                                        <strong>@budget.Name</strong>
+                                        <em>@GetBudgetPeriodLabel(budget)</em>
+                                    </span>
+                                    <i>@FormatCurrency(budget.SpentAmount) / @FormatCurrency(budget.Amount)</i>
+                                    <div class="budget-progress">
+                                        <b style="--width: @GetBudgetProgress(budget)%"></b>
+                                    </div>
+                                </button>
+                            }
+                        </div>
+                    }
+                </aside>
+
+                <section class="budget-detail-panel">
+                    @if (SelectedBudget == null)
+                    {
+                        <div class="savings-empty-panel">
+                            <strong>Select a budget</strong>
+                            <span>Your budget performance and matching transactions will appear here.</span>
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="budget-detail-header">
+                            <div>
+                                <span>Selected budget</span>
+                                <h3>@SelectedBudget.Name</h3>
+                                <small>@GetBudgetPeriodLabel(SelectedBudget)</small>
+                            </div>
+                            <div class="budget-detail-actions">
+                                <MudButton Variant="Variant.Outlined"
+                                           Color="Color.Primary"
+                                           Size="Size.Small"
+                                           OnClick="OpenEditDialog">
+                                    Edit
+                                </MudButton>
+                                <MudButton Variant="Variant.Outlined"
+                                           Color="Color.Error"
+                                           Size="Size.Small"
+                                           OnClick="DeleteSelectedBudget">
+                                    Remove
+                                </MudButton>
+                            </div>
+                        </div>
+
+                        <div class="budget-stats">
+                            <div>
+                                <span>Budget</span>
+                                <strong>@FormatCurrency(SelectedBudget.Amount)</strong>
+                            </div>
+                            <div>
+                                <span>Spent</span>
+                                <strong>@FormatCurrency(SelectedBudget.SpentAmount)</strong>
+                            </div>
+                            <div>
+                                <span>Remaining</span>
+                                <strong>@FormatCurrency(SelectedBudget.RemainingAmount)</strong>
+                            </div>
+                            <div>
+                                <span>Transactions</span>
+                                <strong>@SelectedBudget.TransactionCount.ToString("N0")</strong>
+                            </div>
+                        </div>
+
+                        <div class="budget-progress budget-detail-progress">
+                            <b style="--width: @GetBudgetProgress(SelectedBudget)%"></b>
+                        </div>
+
+                        <div class="budget-rule-summary">
+                            <div class="panel-subheading">
+                                <span>Rules</span>
+                                <strong>@SelectedBudget.Rules.Count</strong>
+                            </div>
+                            <div class="budget-rules">
+                                @foreach (var rule in SelectedBudget.Rules)
+                                {
+                                    <span>@GetRuleLabel(rule)</span>
+                                }
+                            </div>
+                        </div>
+
+                        <div class="budget-transactions">
+                            <div class="panel-subheading">
+                                <span>Contributing transactions</span>
+                                <strong>@budgetTransactions.Count</strong>
+                            </div>
+
+                            @if (isLoadingTransactions)
+                            {
+                                <section class="insights-loading compact-loading">
+                                    <MudProgressCircular Color="Color.Primary" Indeterminate="true" Size="Size.Small" />
+                                    <MudText Typo="Typo.body2">Loading transactions...</MudText>
+                                </section>
+                            }
+                            else if (budgetTransactions.Count == 0)
+                            {
+                                <div class="budget-empty-state">
+                                    <strong>No matching transactions</strong>
+                                    <span>Adjust the budget rules or date range to include spending.</span>
+                                </div>
+                            }
+                            else
+                            {
+                                <div class="budget-table">
+                                    <table>
+                                        <thead>
+                                            <tr>
+                                                <th>Date</th>
+                                                <th>Provider</th>
+                                                <th>Description</th>
+                                                <th>Category</th>
+                                                <th>Amount</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            @foreach (var transaction in budgetTransactions)
+                                            {
+                                                <tr>
+                                                    <td>@FormatDate(transaction.Date)</td>
+                                                    <td>@transaction.Provider</td>
+                                                    <td>@transaction.Description</td>
+                                                    <td>@transaction.Category</td>
+                                                    <td>@FormatCurrency(transaction.Amount)</td>
+                                                </tr>
+                                            }
+                                        </tbody>
+                                    </table>
+                                </div>
+                            }
+                        </div>
+                    }
+                </section>
+            </div>
+        }
+    </MudPaper>
+</section>
+
+@if (isBudgetDialogOpen)
+{
+    <div class="savings-modal-backdrop" role="presentation" @onclick="CloseBudgetDialog">
+        <MudPaper Class="savings-target-modal budget-dialog" Elevation="0" @onclick:stopPropagation="true">
+            <div class="modal-header">
+                <div>
+                    <span>Budget</span>
+                    <h3>@BudgetDialogTitle</h3>
+                </div>
+                <button type="button" @onclick="CloseBudgetDialog" aria-label="Close budget dialog">
+                    <MudIcon Icon="@Icons.Material.Rounded.Close" Size="Size.Small" />
+                </button>
+            </div>
+
+            @if (!string.IsNullOrWhiteSpace(actionErrorMessage))
+            {
+                <MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Dense="true">
+                    @actionErrorMessage
+                </MudAlert>
+            }
+
+            <div class="budget-form-grid">
+                <MudTextField T="string"
+                              Label="Budget name"
+                              Variant="Variant.Outlined"
+                              Margin="Margin.Dense"
+                              @bind-Value="budgetName" />
+                <MudNumericField T="decimal?"
+                                 Label="Budget amount"
+                                 Variant="Variant.Outlined"
+                                 Margin="Margin.Dense"
+                                 Min="0"
+                                 @bind-Value="budgetAmount" />
+                <MudDatePicker Label="From"
+                               Variant="Variant.Outlined"
+                               Margin="Margin.Dense"
+                               Date="budgetFromDate"
+                               DateChanged="value => budgetFromDate = value" />
+                <MudDatePicker Label="To"
+                               Variant="Variant.Outlined"
+                               Margin="Margin.Dense"
+                               Date="budgetToDate"
+                               DateChanged="value => budgetToDate = value" />
+            </div>
+
+            <div class="budget-rule-builder">
+                <div class="panel-subheading">
+                    <span>Rules</span>
+                    <strong>@budgetRules.Count</strong>
+                </div>
+
+                <div class="budget-form-grid">
+                    <MudSelect T="string"
+                               Label="Provider"
+                               Variant="Variant.Outlined"
+                               Margin="Margin.Dense"
+                               @bind-Value="ruleProvider">
+                        <MudSelectItem T="string" Value="@EmptyValue">Any provider</MudSelectItem>
+                        <MudSelectItem T="string" Value="@CapitecProvider">Capitec</MudSelectItem>
+                        <MudSelectItem T="string" Value="@DiscoveryProvider">Discovery</MudSelectItem>
+                    </MudSelect>
+                    <MudTextField T="string"
+                                  Label="Category or type"
+                                  Variant="Variant.Outlined"
+                                  Margin="Margin.Dense"
+                                  @bind-Value="ruleCategory" />
+                    <MudTextField T="string"
+                                  Label="Description contains"
+                                  Variant="Variant.Outlined"
+                                  Margin="Margin.Dense"
+                                  @bind-Value="ruleDescription" />
+                    <MudButton Variant="Variant.Outlined"
+                               Color="Color.Primary"
+                               Size="Size.Medium"
+                               OnClick="AddRule"
+                               Disabled="@IsAddRuleDisabled">
+                        Add rule
+                    </MudButton>
+                </div>
+
+                <div class="budget-rules">
+                    @foreach (var rule in budgetRules)
+                    {
+                        <span>
+                            @GetRuleLabel(rule)
+                            <button type="button" @onclick="() => RemoveRule(rule)">
+                                <MudIcon Icon="@Icons.Material.Rounded.Close" Size="Size.Small" />
+                            </button>
+                        </span>
+                    }
+                </div>
+            </div>
+
+            <div class="modal-actions">
+                <MudButton Variant="Variant.Outlined" Color="Color.Primary" OnClick="CloseBudgetDialog">
+                    Cancel
+                </MudButton>
+                <MudButton Variant="Variant.Filled"
+                           Color="Color.Primary"
+                           Disabled="@IsSaveBudgetDisabled"
+                           OnClick="SaveBudget">
+                    @BudgetSaveButtonText
+                </MudButton>
+            </div>
+        </MudPaper>
+    </div>
+}

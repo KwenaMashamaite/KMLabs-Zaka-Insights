@@ -1,10 +1,19 @@
 using System.Security.Claims;
+using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Routing;
+using Microsoft.JSInterop;
 using MudBlazor;
 
 namespace KMLabs.ZakaInsights.Web.Components.Layout
 {
-    public partial class MainLayout
+    public partial class MainLayout : IDisposable
     {
+        [Inject]
+        private NavigationManager Navigation { get; set; } = default!;
+
+        [Inject]
+        private IJSRuntime JsRuntime { get; set; } = default!;
+
         private bool isProfileMenuOpen;
 
         private readonly MudTheme theme = new()
@@ -25,6 +34,27 @@ namespace KMLabs.ZakaInsights.Web.Components.Layout
                 DefaultBorderRadius = "8px"
             }
         };
+
+        protected override void OnInitialized()
+        {
+            Navigation.LocationChanged += OnLocationChanged;
+        }
+
+        public void Dispose()
+        {
+            Navigation.LocationChanged -= OnLocationChanged;
+        }
+
+        private void OnLocationChanged(object? sender, LocationChangedEventArgs e)
+        {
+            isProfileMenuOpen = false;
+            _ = InvokeAsync(async () =>
+            {
+                await JsRuntime.InvokeVoidAsync(
+                    "document.body.classList.remove",
+                    "modal-scroll-lock");
+            });
+        }
 
         private void ToggleProfileMenu()
         {

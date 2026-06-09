@@ -1,0 +1,21 @@
+namespace KMLabs.ZakaInsights.DataAccess.Budgets.Entities
+{
+    public sealed class Budget
+    {
+        public int Id { get; set; }
+
+        public string UserId { get; set; } = string.Empty;
+
+        public string Name { get; set; } = string.Empty;
+
+        public decimal Amount { get; set; }
+
+        public DateTime? FromDate { get; set; }
+
+        public DateTime? ToDate { get; set; }
+
+        public DateTime CreatedAtUtc { get; set; }
+
+        public ICollection<BudgetRule> Rules { get; set; } = new List<BudgetRule>();
+    }
+}

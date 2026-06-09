@@ -3075,3 +3075,258 @@ a {
     border: none;
     border-top: 1px solid #e0e0e0;
 }
+
+.budgets-workspace {
+    padding: 24px;
+}
+
+.budgets-shell {
+    display: grid;
+    grid-template-columns: minmax(280px, 0.34fr) minmax(0, 1fr);
+    gap: 22px;
+    min-height: 560px;
+}
+
+.budgets-list-panel,
+.budget-detail-panel {
+    border: 1px solid #d8d8d8;
+    border-radius: 10px;
+    padding: 20px;
+    background: #fff;
+}
+
+.budget-list {
+    display: grid;
+    gap: 14px;
+    max-height: 500px;
+    overflow-y: auto;
+    padding-right: 6px;
+}
+
+.budget-list button {
+    display: grid;
+    gap: 10px;
+    width: 100%;
+    border: 1px solid #d8d8d8;
+    border-radius: 10px;
+    background: #fff;
+    color: #000;
+    padding: 16px;
+    text-align: left;
+    cursor: pointer;
+}
+
+.budget-list button.selected {
+    border-color: #000;
+    box-shadow: 4px 4px 0 #000;
+}
+
+.budget-list span,
+.budget-detail-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 14px;
+}
+
+.budget-list strong,
+.budget-detail-header h3 {
+    color: #000;
+    font-weight: 900;
+}
+
+.budget-list em {
+    color: #4f4f4f;
+    font-size: 0.8rem;
+    font-style: normal;
+    font-weight: 800;
+}
+
+.budget-list i {
+    color: #000;
+    font-style: normal;
+    font-weight: 900;
+}
+
+.budget-progress {
+    height: 10px;
+    overflow: hidden;
+    border-radius: 999px;
+    background: #ececec;
+}
+
+.budget-progress b {
+    display: block;
+    width: var(--width);
+    height: 100%;
+    min-width: 4px;
+    border-radius: inherit;
+    background: #000;
+}
+
+.budget-detail-header {
+    margin-bottom: 20px;
+}
+
+.budget-detail-header span,
+.budget-detail-header small,
+.budget-stats span,
+.budget-rule-summary .panel-subheading span,
+.budget-transactions .panel-subheading span {
+    color: #555;
+    font-size: 0.82rem;
+    font-weight: 900;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+.budget-detail-header h3 {
+    margin: 4px 0;
+    font-size: clamp(1.8rem, 3vw, 2.8rem);
+    letter-spacing: 0;
+}
+
+.budget-detail-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.budget-stats {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+    margin-bottom: 16px;
+}
+
+.budget-stats div {
+    border: 1px solid #d8d8d8;
+    border-radius: 10px;
+    padding: 14px;
+    background: #fbfbfb;
+}
+
+.budget-stats strong {
+    display: block;
+    margin-top: 8px;
+    color: #000;
+    font-size: 1.25rem;
+    font-weight: 900;
+}
+
+.budget-detail-progress {
+    margin-bottom: 20px;
+}
+
+.budget-rule-summary,
+.budget-transactions {
+    display: grid;
+    gap: 12px;
+    margin-top: 18px;
+}
+
+.budget-rules {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.budget-rules span {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    max-width: 100%;
+    border: 1px solid #000;
+    border-radius: 999px;
+    padding: 8px 12px;
+    color: #000;
+    font-size: 0.86rem;
+    font-weight: 800;
+}
+
+.budget-rules button {
+    display: inline-grid;
+    place-items: center;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+    padding: 0;
+}
+
+.budget-table {
+    max-height: 320px;
+    overflow: auto;
+    border: 1px solid #d8d8d8;
+    border-radius: 10px;
+}
+
+.budget-table table {
+    width: 100%;
+    min-width: 820px;
+    border-collapse: separate;
+    border-spacing: 0;
+}
+
+.budget-table thead th {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    border-bottom: 1px solid #d8d8d8;
+    background: #fff;
+    color: #000;
+    font-weight: 900;
+    text-align: left;
+}
+
+.budget-table th,
+.budget-table td {
+    padding: 13px 16px;
+    vertical-align: top;
+}
+
+.budget-table tbody tr:nth-child(even) {
+    background: #f7f7f7;
+}
+
+.budget-empty-state {
+    display: grid;
+    gap: 8px;
+    border: 1px dashed #bdbdbd;
+    border-radius: 10px;
+    padding: 18px;
+    color: #555;
+}
+
+.budget-empty-state strong {
+    color: #000;
+    font-weight: 900;
+}
+
+.budget-dialog {
+    width: min(920px, calc(100vw - 36px));
+}
+
+.budget-form-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+}
+
+.budget-rule-builder {
+    display: grid;
+    gap: 14px;
+    margin-top: 18px;
+}
+
+.compact-loading {
+    min-height: 160px;
+}
+
+@media (max-width: 1100px) {
+    .budgets-shell,
+    .budget-stats,
+    .budget-form-grid {
+        grid-template-columns: 1fr;
+    }
+}

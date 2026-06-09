@@ -1,0 +1,332 @@
+using System.Globalization;
+using KMLabs.ZakaInsights.DTOs.Budgets;
+using KMLabs.ZakaInsights.Web.Clients;
+using Microsoft.AspNetCore.Components;
+using Microsoft.JSInterop;
+
+namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
+{
+    public partial class Budgets : IAsyncDisposable
+    {
+        private const string EmptyValue = "";
+        private const string CapitecProvider = "Capitec";
+        private const string DiscoveryProvider = "Discovery";
+        private static readonly CultureInfo CurrencyCulture = CultureInfo.GetCultureInfo("en-ZA");
+
+        [Inject]
+        private IZakaInsightsClient ZakaInsightsClient { get; set; } = default!;
+
+        [Inject]
+        private IJSRuntime JsRuntime { get; set; } = default!;
+
+        private IReadOnlyList<Budget> budgets = [];
+        private IReadOnlyList<BudgetTransaction> budgetTransactions = [];
+        private int? selectedBudgetId;
+        private int? editingBudgetId;
+        private string? budgetName;
+        private decimal? budgetAmount;
+        private DateTime? budgetFromDate = DateTime.Today.AddDays(1 - DateTime.Today.Day);
+        private DateTime? budgetToDate = DateTime.Today.AddDays(1 - DateTime.Today.Day).AddMonths(1).AddDays(-1);
+        private string ruleProvider = EmptyValue;
+        private string? ruleCategory;
+        private string? ruleDescription;
+        private List<CreateBudgetRuleRequest> budgetRules = [];
+        private bool isLoading;
+        private bool isLoadingTransactions;
+        private bool isBudgetDialogOpen;
+        private bool wasBudgetDialogOpen;
+        private string? errorMessage;
+        private string? actionErrorMessage;
+
+        private Budget? SelectedBudget => budgets.FirstOrDefault(budget => budget.Id == selectedBudgetId) ?? budgets.FirstOrDefault();
+
+        private string BudgetDialogTitle => editingBudgetId.HasValue ? "Edit budget" : "New budget";
+
+        private string BudgetSaveButtonText => editingBudgetId.HasValue ? "Update budget" : "Create budget";
+
+        private bool IsAddRuleDisabled =>
+            string.IsNullOrWhiteSpace(ruleProvider) &&
+            string.IsNullOrWhiteSpace(ruleCategory) &&
+            string.IsNullOrWhiteSpace(ruleDescription);
+
+        private bool IsSaveBudgetDisabled =>
+            isLoading ||
+            string.IsNullOrWhiteSpace(budgetName) ||
+            budgetAmount is null or <= 0m ||
+            budgetRules.Count == 0;
+
+        protected override async Task OnInitializedAsync()
+        {
+            await LoadBudgetsAsync();
+        }
+
+        protected override async Task OnAfterRenderAsync(bool firstRender)
+        {
+            if (wasBudgetDialogOpen == isBudgetDialogOpen)
+            {
+                return;
+            }
+
+            wasBudgetDialogOpen = isBudgetDialogOpen;
+            await JsRuntime.InvokeVoidAsync(
+                "document.body.classList.toggle",
+                "modal-scroll-lock",
+                isBudgetDialogOpen);
+        }
+
+        public async ValueTask DisposeAsync()
+        {
+            if (wasBudgetDialogOpen || isBudgetDialogOpen)
+            {
+                await JsRuntime.InvokeVoidAsync(
+                    "document.body.classList.remove",
+                    "modal-scroll-lock");
+            }
+        }
+
+        private async Task LoadBudgetsAsync()
+        {
+            isLoading = true;
+            errorMessage = null;
+            actionErrorMessage = null;
+
+            try
+            {
+                budgets = await ZakaInsightsClient.GetAsync<IReadOnlyList<Budget>>("api/budgets");
+                selectedBudgetId ??= budgets.FirstOrDefault()?.Id;
+                await LoadBudgetTransactionsAsync();
+            }
+            catch (Exception ex)
+            {
+                errorMessage = ex.Message;
+            }
+            finally
+            {
+                isLoading = false;
+            }
+        }
+
+        private async Task LoadBudgetTransactionsAsync()
+        {
+            if (SelectedBudget == null)
+            {
+                budgetTransactions = [];
+                return;
+            }
+
+            isLoadingTransactions = true;
+            try
+            {
+                budgetTransactions = await ZakaInsightsClient.GetAsync<IReadOnlyList<BudgetTransaction>>(
+                    $"api/budgets/{SelectedBudget.Id}/transactions");
+            }
+            catch (Exception ex)
+            {
+                actionErrorMessage = ex.Message;
+                budgetTransactions = [];
+            }
+            finally
+            {
+                isLoadingTransactions = false;
+            }
+        }
+
+        private async Task SelectBudget(int budgetId)
+        {
+            selectedBudgetId = budgetId;
+            actionErrorMessage = null;
+            await LoadBudgetTransactionsAsync();
+        }
+
+        private void OpenCreateDialog()
+        {
+            editingBudgetId = null;
+            budgetName = null;
+            budgetAmount = null;
+            budgetFromDate = DateTime.Today.AddDays(1 - DateTime.Today.Day);
+            budgetToDate = DateTime.Today.AddDays(1 - DateTime.Today.Day).AddMonths(1).AddDays(-1);
+            budgetRules = [];
+            ClearRuleForm();
+            actionErrorMessage = null;
+            isBudgetDialogOpen = true;
+        }
+
+        private void OpenEditDialog()
+        {
+            if (SelectedBudget == null)
+            {
+                return;
+            }
+
+            editingBudgetId = SelectedBudget.Id;
+            budgetName = SelectedBudget.Name;
+            budgetAmount = SelectedBudget.Amount;
+            budgetFromDate = SelectedBudget.FromDate;
+            budgetToDate = SelectedBudget.ToDate;
+            budgetRules = SelectedBudget.Rules
+                .Select(rule => new CreateBudgetRuleRequest(rule.Provider, rule.Category, rule.DescriptionContains))
+                .ToList();
+            ClearRuleForm();
+            actionErrorMessage = null;
+            isBudgetDialogOpen = true;
+        }
+
+        private void CloseBudgetDialog()
+        {
+            isBudgetDialogOpen = false;
+            editingBudgetId = null;
+            actionErrorMessage = null;
+            ClearRuleForm();
+        }
+
+        private void AddRule()
+        {
+            if (IsAddRuleDisabled)
+            {
+                return;
+            }
+
+            budgetRules.Add(new CreateBudgetRuleRequest(
+                Clean(ruleProvider),
+                Clean(ruleCategory),
+                Clean(ruleDescription)));
+            ClearRuleForm();
+        }
+
+        private void RemoveRule(CreateBudgetRuleRequest rule)
+        {
+            budgetRules.Remove(rule);
+        }
+
+        private async Task SaveBudget()
+        {
+            await ExecuteBudgetActionAsync(async () =>
+            {
+                if (editingBudgetId.HasValue)
+                {
+                    var request = new UpdateBudgetRequest(
+                        budgetName?.Trim() ?? string.Empty,
+                        budgetAmount ?? 0m,
+                        budgetFromDate,
+                        budgetToDate,
+                        budgetRules);
+
+                    var budget = await ZakaInsightsClient.PutAsync<UpdateBudgetRequest, Budget>(
+                        $"api/budgets/{editingBudgetId.Value}",
+                        request);
+                    selectedBudgetId = budget.Id;
+                }
+                else
+                {
+                    var request = new CreateBudgetRequest(
+                        budgetName?.Trim() ?? string.Empty,
+                        budgetAmount ?? 0m,
+                        budgetFromDate,
+                        budgetToDate,
+                        budgetRules);
+
+                    var budget = await ZakaInsightsClient.PostAsync<CreateBudgetRequest, Budget>(
+                        "api/budgets",
+                        request);
+                    selectedBudgetId = budget.Id;
+                }
+
+                isBudgetDialogOpen = false;
+                await LoadBudgetsAsync();
+            });
+        }
+
+        private async Task DeleteSelectedBudget()
+        {
+            if (SelectedBudget == null)
+            {
+                return;
+            }
+
+            await ExecuteBudgetActionAsync(async () =>
+            {
+                await ZakaInsightsClient.DeleteAsync($"api/budgets/{SelectedBudget.Id}");
+                selectedBudgetId = null;
+                await LoadBudgetsAsync();
+            });
+        }
+
+        private async Task ExecuteBudgetActionAsync(Func<Task> action)
+        {
+            actionErrorMessage = null;
+            try
+            {
+                await action();
+            }
+            catch (Exception ex)
+            {
+                actionErrorMessage = ex.Message;
+            }
+        }
+
+        private string GetBudgetCardClass(Budget budget)
+        {
+            return budget.Id == SelectedBudget?.Id ? "selected" : string.Empty;
+        }
+
+        private static decimal GetBudgetProgress(Budget budget)
+        {
+            if (budget.Amount <= 0m)
+            {
+                return 0m;
+            }
+
+            return Math.Min(100m, Math.Max(0m, budget.SpentAmount / budget.Amount * 100m));
+        }
+
+        private static string GetBudgetPeriodLabel(Budget budget)
+        {
+            return (budget.FromDate, budget.ToDate) switch
+            {
+                ({ } from, { } to) => $"{FormatDate(from)} - {FormatDate(to)}",
+                ({ } from, null) => $"From {FormatDate(from)}",
+                (null, { } to) => $"Until {FormatDate(to)}",
+                _ => "All imported transactions"
+            };
+        }
+
+        private static string GetRuleLabel(BudgetRule rule)
+        {
+            return GetRuleLabel(new CreateBudgetRuleRequest(rule.Provider, rule.Category, rule.DescriptionContains));
+        }
+
+        private static string GetRuleLabel(CreateBudgetRuleRequest rule)
+        {
+            var parts = new[]
+            {
+                string.IsNullOrWhiteSpace(rule.Provider) ? null : rule.Provider,
+                string.IsNullOrWhiteSpace(rule.Category) ? null : rule.Category,
+                string.IsNullOrWhiteSpace(rule.DescriptionContains) ? null : $"contains \"{rule.DescriptionContains}\""
+            }.Where(part => !string.IsNullOrWhiteSpace(part));
+
+            return string.Join(" + ", parts);
+        }
+
+        private static string FormatCurrency(decimal amount)
+        {
+            return amount.ToString("C", CurrencyCulture);
+        }
+
+        private static string FormatDate(DateTime date)
+        {
+            return date.ToString("dd MMM yyyy", CultureInfo.InvariantCulture);
+        }
+
+        private void ClearRuleForm()
+        {
+            ruleProvider = EmptyValue;
+            ruleCategory = null;
+            ruleDescription = null;
+        }
+
+        private static string? Clean(string? value)
+        {
+            return string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+        }
+    }
+}
