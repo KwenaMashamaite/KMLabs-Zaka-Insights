@@ -298,42 +298,74 @@
                         <MudSelectItem T="string" Value="@CapitecProvider">Capitec</MudSelectItem>
                         <MudSelectItem T="string" Value="@DiscoveryProvider">Discovery</MudSelectItem>
                     </MudSelect>
-                    <MudAutocomplete T="string"
-                                     Label="Category or type"
-                                     Variant="Variant.Outlined"
-                                     Margin="Margin.Dense"
-                                     Clearable="true"
-                                     CoerceText="false"
-                                     CoerceValue="false"
-                                     Disabled="@string.IsNullOrWhiteSpace(ruleProvider)"
-                                     Value="ruleCategory"
-                                     ValueChanged="value => ruleCategory = value"
-                                     SearchFunc="SearchCategoryOptions"
-                                     ResetValueOnEmptyText="true"
-                                     MaxItems="@int.MaxValue"
-                                     AnchorOrigin="Origin.BottomLeft"
-                                     TransformOrigin="Origin.TopLeft"
-                                     RelativeWidth="DropdownWidth.Relative"
-                                     PopoverClass="upload-provider-popover"
-                                     ListClass="upload-provider-list" />
-                    <MudAutocomplete T="string"
-                                     Label="Description"
-                                     Variant="Variant.Outlined"
-                                     Margin="Margin.Dense"
-                                     Clearable="true"
-                                     CoerceText="false"
-                                     CoerceValue="false"
-                                     Disabled="@string.IsNullOrWhiteSpace(ruleProvider)"
-                                     Value="ruleDescription"
-                                     ValueChanged="value => ruleDescription = value"
-                                     SearchFunc="SearchDescriptionOptions"
-                                     ResetValueOnEmptyText="true"
-                                     MaxItems="@int.MaxValue"
-                                     AnchorOrigin="Origin.BottomLeft"
-                                     TransformOrigin="Origin.TopLeft"
-                                     RelativeWidth="DropdownWidth.Relative"
-                                     PopoverClass="upload-provider-popover"
-                                     ListClass="upload-provider-list" />
+                    <div class="budget-search-select">
+                        <span class="budget-search-label">Category or type</span>
+                        <button type="button"
+                                class="budget-search-trigger"
+                                disabled="@string.IsNullOrWhiteSpace(ruleProvider)"
+                                aria-expanded="@isCategoryDropdownOpen"
+                                @onclick="ToggleCategoryDropdown">
+                            <span>@(ruleCategory ?? "Select category or type")</span>
+                            <span aria-hidden="true">v</span>
+                        </button>
+                        @if (isCategoryDropdownOpen)
+                        {
+                            <div class="budget-search-panel">
+                                <MudTextField T="string"
+                                              Placeholder="Search categories"
+                                              Variant="Variant.Outlined"
+                                              Margin="Margin.Dense"
+                                              Immediate="true"
+                                              @bind-Value="categorySearch" />
+                                <div class="budget-search-options">
+                                    @foreach (var category in FilteredCategoryOptions)
+                                    {
+                                        <button type="button" @onclick="() => SelectCategory(category)">
+                                            @category
+                                        </button>
+                                    }
+                                    @if (FilteredCategoryOptions.Count == 0)
+                                    {
+                                        <p>No categories found.</p>
+                                    }
+                                </div>
+                            </div>
+                        }
+                    </div>
+                    <div class="budget-search-select">
+                        <span class="budget-search-label">Description</span>
+                        <button type="button"
+                                class="budget-search-trigger"
+                                disabled="@string.IsNullOrWhiteSpace(ruleProvider)"
+                                aria-expanded="@isDescriptionDropdownOpen"
+                                @onclick="ToggleDescriptionDropdown">
+                            <span>@(ruleDescription ?? "Select description")</span>
+                            <span aria-hidden="true">v</span>
+                        </button>
+                        @if (isDescriptionDropdownOpen)
+                        {
+                            <div class="budget-search-panel">
+                                <MudTextField T="string"
+                                              Placeholder="Search descriptions"
+                                              Variant="Variant.Outlined"
+                                              Margin="Margin.Dense"
+                                              Immediate="true"
+                                              @bind-Value="descriptionSearch" />
+                                <div class="budget-search-options">
+                                    @foreach (var description in FilteredDescriptionOptions)
+                                    {
+                                        <button type="button" @onclick="() => SelectDescription(description)">
+                                            @description
+                                        </button>
+                                    }
+                                    @if (FilteredDescriptionOptions.Count == 0)
+                                    {
+                                        <p>No descriptions found.</p>
+                                    }
+                                </div>
+                            </div>
+                        }
+                    </div>
                     <MudButton Variant="Variant.Outlined"
                                Color="Color.Primary"
                                Size="Size.Medium"

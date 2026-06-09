@@ -1336,6 +1336,11 @@ a {
     background: #050505 !important;
 }
 
+.active-view-button .mud-button-label,
+.active-view-button span {
+    color: #ffffff !important;
+}
+
 .insights-sort-panel {
     display: grid;
     grid-template-columns: minmax(130px, 160px) minmax(130px, 160px);
@@ -3238,6 +3243,100 @@ a {
 .budget-view-tabs strong {
     color: #000;
     font-weight: 950;
+}
+
+.budget-search-select {
+    position: relative;
+    min-width: 0;
+}
+
+.budget-search-label {
+    position: absolute;
+    top: -8px;
+    left: 12px;
+    z-index: 1;
+    padding: 0 5px;
+    background: #fff;
+    color: #000;
+    font-size: 0.75rem;
+    line-height: 1;
+}
+
+.budget-search-trigger {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    width: 100%;
+    min-height: 50px;
+    border: 1px solid #000;
+    border-radius: 8px;
+    padding: 11px 14px;
+    background: #fff;
+    color: #000;
+    font: inherit;
+    font-weight: 500;
+    text-align: left;
+    cursor: pointer;
+}
+
+.budget-search-trigger span:first-child {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.budget-search-trigger:disabled {
+    border-color: #d8d8d8;
+    color: #9a9a9a;
+    cursor: not-allowed;
+}
+
+.budget-search-panel {
+    position: absolute;
+    top: calc(100% + 6px);
+    left: 0;
+    right: 0;
+    z-index: 1500;
+    display: grid;
+    gap: 8px;
+    border: 1px solid #000;
+    border-radius: 10px;
+    padding: 10px;
+    background: #fff;
+    box-shadow: 8px 10px 0 #050505;
+}
+
+.budget-search-options {
+    max-height: 230px;
+    overflow-y: auto;
+}
+
+.budget-search-options button {
+    display: block;
+    width: 100%;
+    border: 0;
+    border-radius: 7px;
+    padding: 10px 12px;
+    background: transparent;
+    color: #000;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+.budget-search-options button:hover,
+.budget-search-options button:focus-visible {
+    background: #f0f0f0;
+    outline: none;
+}
+
+.budget-search-options p {
+    margin: 0;
+    padding: 10px 12px;
+    color: #555;
+    font-size: 0.9rem;
 }
 
 .budget-rules {

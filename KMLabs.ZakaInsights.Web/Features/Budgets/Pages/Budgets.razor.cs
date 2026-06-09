@@ -31,11 +31,15 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
         private string? ruleProvider;
         private string? ruleCategory;
         private string? ruleDescription;
+        private string? categorySearch;
+        private string? descriptionSearch;
         private List<CreateBudgetRuleRequest> budgetRules = [];
         private bool isLoading;
         private bool isLoadingTransactions;
         private bool isBudgetDialogOpen;
         private bool wasBudgetDialogOpen;
+        private bool isCategoryDropdownOpen;
+        private bool isDescriptionDropdownOpen;
         private string? errorMessage;
         private string? actionErrorMessage;
         private BudgetDetailView budgetDetailView = BudgetDetailView.Transactions;
@@ -70,6 +74,10 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .OrderBy(description => description)
             .ToList();
+
+        private IReadOnlyList<string> FilteredCategoryOptions => FilterOptions(CategoryOptions, categorySearch).ToList();
+
+        private IReadOnlyList<string> FilteredDescriptionOptions => FilterOptions(DescriptionOptions, descriptionSearch).ToList();
 
         private string BudgetDetailViewTitle => budgetDetailView == BudgetDetailView.Transactions
             ? "Contributing transactions"
@@ -410,6 +418,10 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
             ruleProvider = null;
             ruleCategory = null;
             ruleDescription = null;
+            categorySearch = null;
+            descriptionSearch = null;
+            isCategoryDropdownOpen = false;
+            isDescriptionDropdownOpen = false;
         }
 
         private Task OnRuleProviderChanged(string value)
@@ -417,20 +429,50 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
             ruleProvider = Clean(value);
             ruleCategory = null;
             ruleDescription = null;
+            categorySearch = null;
+            descriptionSearch = null;
+            isCategoryDropdownOpen = false;
+            isDescriptionDropdownOpen = false;
             return Task.CompletedTask;
         }
 
-        private Task<IEnumerable<string>> SearchCategoryOptions(string? value, CancellationToken ct)
+        private void ToggleCategoryDropdown()
         {
-            return Task.FromResult(SearchOptions(CategoryOptions, value));
+            if (string.IsNullOrWhiteSpace(ruleProvider))
+            {
+                return;
+            }
+
+            isCategoryDropdownOpen = !isCategoryDropdownOpen;
+            isDescriptionDropdownOpen = false;
         }
 
-        private Task<IEnumerable<string>> SearchDescriptionOptions(string? value, CancellationToken ct)
+        private void ToggleDescriptionDropdown()
         {
-            return Task.FromResult(SearchOptions(DescriptionOptions, value));
+            if (string.IsNullOrWhiteSpace(ruleProvider))
+            {
+                return;
+            }
+
+            isDescriptionDropdownOpen = !isDescriptionDropdownOpen;
+            isCategoryDropdownOpen = false;
         }
 
-        private static IEnumerable<string> SearchOptions(IEnumerable<string> options, string? value)
+        private void SelectCategory(string category)
+        {
+            ruleCategory = category;
+            categorySearch = null;
+            isCategoryDropdownOpen = false;
+        }
+
+        private void SelectDescription(string description)
+        {
+            ruleDescription = description;
+            descriptionSearch = null;
+            isDescriptionDropdownOpen = false;
+        }
+
+        private static IEnumerable<string> FilterOptions(IEnumerable<string> options, string? value)
         {
             if (string.IsNullOrWhiteSpace(value))
             {
