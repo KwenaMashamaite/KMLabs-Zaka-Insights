@@ -10,5 +10,7 @@ namespace KMLabs.ZakaInsights.DTOs.Budgets
         decimal RemainingAmount,
         int TransactionCount,
         DateTime CreatedAtUtc,
+        int? TransactionCategoryId,
+        string? TransactionCategoryName,
         IReadOnlyList<BudgetRule> Rules);
 }

@@ -20,12 +20,10 @@ namespace KMLabs.ZakaInsights.DataAccess.Categorization.Configurations
                 .IsRequired()
                 .HasMaxLength(40);
 
-            builder.Property(rule => rule.MatchType)
-                .IsRequired()
+            builder.Property(rule => rule.Category)
                 .HasMaxLength(40);
 
-            builder.Property(rule => rule.MatchValue)
-                .IsRequired()
+            builder.Property(rule => rule.DescriptionContains)
                 .HasMaxLength(240);
         }
     }

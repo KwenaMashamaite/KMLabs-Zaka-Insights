@@ -1,5 +1,6 @@
 using System.Globalization;
 using KMLabs.ZakaInsights.DTOs.Budgets;
+using KMLabs.ZakaInsights.DTOs.Categorization;
 using KMLabs.ZakaInsights.Web.Clients;
 using Microsoft.AspNetCore.Components;
 using Microsoft.JSInterop;
@@ -21,9 +22,11 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
 
         private IReadOnlyList<Budget> budgets = [];
         private IReadOnlyList<BudgetRuleOptions> ruleOptions = [];
+        private IReadOnlyList<TransactionCategory> transactionCategories = [];
         private IReadOnlyList<BudgetTransaction> budgetTransactions = [];
         private int? selectedBudgetId;
         private int? editingBudgetId;
+        private int? selectedTransactionCategoryId;
         private string? budgetName;
         private decimal? budgetAmount;
         private DateTime? budgetFromDate = DateTime.Today.AddDays(1 - DateTime.Today.Day);
@@ -34,12 +37,14 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
         private string? categorySearch;
         private string? descriptionSearch;
         private List<CreateBudgetRuleRequest> budgetRules = [];
+        private BudgetBasis budgetBasis = BudgetBasis.CustomRules;
         private bool isLoading;
         private bool isLoadingTransactions;
         private bool isBudgetDialogOpen;
         private bool wasBudgetDialogOpen;
         private bool isCategoryDropdownOpen;
         private bool isDescriptionDropdownOpen;
+        private bool showBudgetRules = true;
         private string? errorMessage;
         private string? actionErrorMessage;
         private BudgetDetailView budgetDetailView = BudgetDetailView.Transactions;
@@ -50,7 +55,12 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
 
         private string BudgetSaveButtonText => editingBudgetId.HasValue ? "Update budget" : "Create budget";
 
+        private bool IsCategoryBudget => budgetBasis == BudgetBasis.Category;
+
+        private bool IsCustomRuleBudget => budgetBasis == BudgetBasis.CustomRules;
+
         private bool IsAddRuleDisabled =>
+            !IsCustomRuleBudget ||
             string.IsNullOrWhiteSpace(ruleProvider) ||
             (string.IsNullOrWhiteSpace(ruleCategory) &&
                 string.IsNullOrWhiteSpace(ruleDescription));
@@ -59,7 +69,8 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
             isLoading ||
             string.IsNullOrWhiteSpace(budgetName) ||
             budgetAmount is null or <= 0m ||
-            budgetRules.Count == 0;
+            (IsCategoryBudget && !selectedTransactionCategoryId.HasValue) ||
+            (IsCustomRuleBudget && budgetRules.Count == 0);
 
         private IReadOnlyList<string> CategoryOptions => ruleOptions
             .Where(option => string.Equals(option.Provider, ruleProvider, StringComparison.OrdinalIgnoreCase))
@@ -139,6 +150,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
                 budgets = await ZakaInsightsClient.GetAsync<IReadOnlyList<Budget>>("api/budgets");
                 selectedBudgetId ??= budgets.FirstOrDefault()?.Id;
                 await LoadRuleOptionsAsync();
+                await LoadTransactionCategoriesAsync();
                 await LoadBudgetTransactionsAsync();
             }
             catch (Exception ex)
@@ -163,6 +175,20 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
             {
                 ruleOptions = [];
                 actionErrorMessage = $"Budget matching options could not be loaded. {ex.Message}";
+            }
+        }
+
+        private async Task LoadTransactionCategoriesAsync()
+        {
+            try
+            {
+                transactionCategories = await ZakaInsightsClient
+                    .GetAsync<IReadOnlyList<TransactionCategory>>("api/transaction-categories");
+            }
+            catch (Exception ex)
+            {
+                transactionCategories = [];
+                actionErrorMessage = $"Transaction categories could not be loaded. {ex.Message}";
             }
         }
 
@@ -210,7 +236,9 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
             budgetAmount = null;
             budgetFromDate = DateTime.Today.AddDays(1 - DateTime.Today.Day);
             budgetToDate = DateTime.Today.AddDays(1 - DateTime.Today.Day).AddMonths(1).AddDays(-1);
+            selectedTransactionCategoryId = null;
             budgetRules = [];
+            budgetBasis = BudgetBasis.CustomRules;
             ClearRuleForm();
             actionErrorMessage = null;
             isBudgetDialogOpen = true;
@@ -228,9 +256,15 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
             budgetAmount = SelectedBudget.Amount;
             budgetFromDate = SelectedBudget.FromDate;
             budgetToDate = SelectedBudget.ToDate;
-            budgetRules = SelectedBudget.Rules
-                .Select(rule => new CreateBudgetRuleRequest(rule.Provider, rule.Category, rule.DescriptionContains))
-                .ToList();
+            selectedTransactionCategoryId = SelectedBudget.TransactionCategoryId;
+            budgetBasis = selectedTransactionCategoryId.HasValue
+                ? BudgetBasis.Category
+                : BudgetBasis.CustomRules;
+            budgetRules = IsCategoryBudget
+                ? []
+                : SelectedBudget.Rules
+                    .Select(rule => new CreateBudgetRuleRequest(rule.Provider, rule.Category, rule.DescriptionContains))
+                    .ToList();
             ClearRuleForm();
             actionErrorMessage = null;
             isBudgetDialogOpen = true;
@@ -240,6 +274,8 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
         {
             isBudgetDialogOpen = false;
             editingBudgetId = null;
+            selectedTransactionCategoryId = null;
+            budgetBasis = BudgetBasis.CustomRules;
             actionErrorMessage = null;
             ClearRuleForm();
         }
@@ -256,7 +292,35 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
                 Clean(ruleCategory),
                 Clean(ruleDescription)));
 
+            selectedTransactionCategoryId = null;
+            budgetBasis = BudgetBasis.CustomRules;
             ClearRuleForm();
+        }
+
+        private void OnBudgetBasisChanged(BudgetBasis basis)
+        {
+            budgetBasis = basis;
+            actionErrorMessage = null;
+            ClearRuleForm();
+
+            if (IsCategoryBudget)
+            {
+                budgetRules = [];
+                return;
+            }
+
+            selectedTransactionCategoryId = null;
+        }
+
+        private void OnBudgetCategoryChanged(int? categoryId)
+        {
+            selectedTransactionCategoryId = categoryId;
+
+            if (selectedTransactionCategoryId.HasValue)
+            {
+                budgetRules = [];
+                ClearRuleForm();
+            }
         }
 
         private void RemoveRule(CreateBudgetRuleRequest rule)
@@ -268,6 +332,9 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
         {
             await ExecuteBudgetActionAsync(async () =>
             {
+                var transactionCategoryId = IsCategoryBudget ? selectedTransactionCategoryId : null;
+                var rules = IsCustomRuleBudget ? budgetRules : [];
+
                 if (editingBudgetId.HasValue)
                 {
                     var request = new UpdateBudgetRequest(
@@ -275,7 +342,8 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
                         budgetAmount ?? 0m,
                         budgetFromDate,
                         budgetToDate,
-                        budgetRules);
+                        transactionCategoryId,
+                        rules);
 
                     var budget = await ZakaInsightsClient.PutAsync<UpdateBudgetRequest, Budget>(
                         $"api/budgets/{editingBudgetId.Value}",
@@ -289,7 +357,8 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
                         budgetAmount ?? 0m,
                         budgetFromDate,
                         budgetToDate,
-                        budgetRules);
+                        transactionCategoryId,
+                        rules);
 
                     var budget = await ZakaInsightsClient.PostAsync<CreateBudgetRequest, Budget>(
                         "api/budgets",
@@ -340,6 +409,16 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
             return budgetDetailView == view ? "active-view-button" : string.Empty;
         }
 
+        private string GetBudgetBasisButtonClass(BudgetBasis basis)
+        {
+            return budgetBasis == basis ? "active-view-button" : string.Empty;
+        }
+
+        private void ToggleBudgetRules()
+        {
+            showBudgetRules = !showBudgetRules;
+        }
+
         private static decimal GetBudgetProgress(Budget budget)
         {
             if (budget.Amount <= 0m)
@@ -373,16 +452,24 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
 
         private static string FormatRuleMatch(BudgetRule rule)
         {
-            return !string.IsNullOrWhiteSpace(rule.Category)
-                ? "Category"
-                : "Description";
+            return (string.IsNullOrWhiteSpace(rule.Category), string.IsNullOrWhiteSpace(rule.DescriptionContains)) switch
+            {
+                (false, false) => "Category + description",
+                (false, true) => "Category",
+                (true, false) => "Description",
+                _ => "Rule"
+            };
         }
 
         private static string FormatRuleValue(BudgetRule rule)
         {
-            return !string.IsNullOrWhiteSpace(rule.Category)
-                ? rule.Category
-                : $"contains \"{rule.DescriptionContains}\"";
+            var parts = new[]
+            {
+                string.IsNullOrWhiteSpace(rule.Category) ? null : rule.Category,
+                string.IsNullOrWhiteSpace(rule.DescriptionContains) ? null : $"contains \"{rule.DescriptionContains}\""
+            }.Where(part => !string.IsNullOrWhiteSpace(part));
+
+            return string.Join(" + ", parts);
         }
 
         private static string GetRuleLabel(CreateBudgetRuleRequest rule)
@@ -511,6 +598,12 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
         {
             Transactions,
             DailySpend
+        }
+
+        private enum BudgetBasis
+        {
+            CustomRules,
+            Category
         }
 
         private sealed record DailySpendPoint(DateTime Date, decimal Amount);

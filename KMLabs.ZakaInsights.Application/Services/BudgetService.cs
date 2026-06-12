@@ -2,9 +2,11 @@ using System.Transactions;
 using KMLabs.ZakaInsights.Application.Interfaces;
 using KMLabs.ZakaInsights.Application.Security;
 using KMLabs.ZakaInsights.DataAccess.Budgets.Context;
+using KMLabs.ZakaInsights.DataAccess.Categorization.Context;
 using KMLabs.ZakaInsights.DTOs.Banking.Capitec;
 using KMLabs.ZakaInsights.DTOs.Banking.Discovery;
 using KMLabs.ZakaInsights.DTOs.Budgets;
+using KMLabs.ZakaInsights.DTOs.Categorization;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using BudgetEntity = KMLabs.ZakaInsights.DataAccess.Budgets.Entities.Budget;
@@ -19,6 +21,7 @@ namespace KMLabs.ZakaInsights.Application.Services
         private const string DiscoveryProvider = "Discovery";
 
         private readonly BudgetsDbContext _budgetsDb;
+        private readonly CategorizationDbContext _categorizationDb;
         private readonly ICapitecBankService _capitecBankService;
         private readonly IDiscoveryBankService _discoveryBankService;
         private readonly ICurrentUserContext _currentUser;
@@ -26,12 +29,14 @@ namespace KMLabs.ZakaInsights.Application.Services
 
         public BudgetService(
             BudgetsDbContext budgetsDb,
+            CategorizationDbContext categorizationDb,
             ICapitecBankService capitecBankService,
             IDiscoveryBankService discoveryBankService,
             ICurrentUserContext currentUser,
             ILogger<BudgetService> logger)
         {
             _budgetsDb = budgetsDb;
+            _categorizationDb = categorizationDb;
             _capitecBankService = capitecBankService;
             _discoveryBankService = discoveryBankService;
             _currentUser = currentUser;
@@ -75,7 +80,14 @@ namespace KMLabs.ZakaInsights.Application.Services
         /// <inheritdoc />
         public async Task<Budget> CreateBudgetAsync(CreateBudgetRequest request, CancellationToken ct = default)
         {
-            ValidateBudget(request.Name, request.Amount, request.FromDate, request.ToDate, request.Rules);
+            ValidateBudget(
+                request.Name,
+                request.Amount,
+                request.FromDate,
+                request.ToDate,
+                request.TransactionCategoryId,
+                request.Rules);
+            var category = await GetBudgetCategoryAsync(request.TransactionCategoryId, ct);
 
             var budget = new BudgetEntity
             {
@@ -84,10 +96,14 @@ namespace KMLabs.ZakaInsights.Application.Services
                 Amount = request.Amount,
                 FromDate = AsUtcDate(request.FromDate),
                 ToDate = AsUtcDate(request.ToDate),
+                TransactionCategoryId = category?.Id,
+                TransactionCategoryName = category?.Name,
                 CreatedAtUtc = DateTime.UtcNow
             };
 
-            foreach (var rule in request.Rules.Select(ToRuleEntity))
+            foreach (var rule in request.TransactionCategoryId.HasValue
+                ? []
+                : request.Rules.Select(ToRuleEntity))
             {
                 rule.UserId = _currentUser.UserId;
                 budget.Rules.Add(rule);
@@ -102,7 +118,14 @@ namespace KMLabs.ZakaInsights.Application.Services
         /// <inheritdoc />
         public async Task<Budget> UpdateBudgetAsync(int id, UpdateBudgetRequest request, CancellationToken ct = default)
         {
-            ValidateBudget(request.Name, request.Amount, request.FromDate, request.ToDate, request.Rules);
+            ValidateBudget(
+                request.Name,
+                request.Amount,
+                request.FromDate,
+                request.ToDate,
+                request.TransactionCategoryId,
+                request.Rules);
+            var category = await GetBudgetCategoryAsync(request.TransactionCategoryId, ct);
 
             var budget = await _budgetsDb.Budgets
                 .Include(budget => budget.Rules)
@@ -117,11 +140,15 @@ namespace KMLabs.ZakaInsights.Application.Services
             budget.Amount = request.Amount;
             budget.FromDate = AsUtcDate(request.FromDate);
             budget.ToDate = AsUtcDate(request.ToDate);
+            budget.TransactionCategoryId = category?.Id;
+            budget.TransactionCategoryName = category?.Name;
 
             _budgetsDb.BudgetRules.RemoveRange(budget.Rules);
             budget.Rules.Clear();
 
-            foreach (var rule in request.Rules.Select(ToRuleEntity))
+            foreach (var rule in request.TransactionCategoryId.HasValue
+                ? []
+                : request.Rules.Select(ToRuleEntity))
             {
                 rule.UserId = _currentUser.UserId;
                 budget.Rules.Add(rule);
@@ -203,6 +230,7 @@ namespace KMLabs.ZakaInsights.Application.Services
             foreach (var budget in budgets)
             {
                 var transactions = await GetMatchingTransactionsAsync(budget, ct);
+                var rules = await GetEffectiveRulesAsync(budget, ct);
                 var spent = transactions.Sum(transaction => transaction.Amount);
 
                 result.Add(new Budget(
@@ -215,11 +243,9 @@ namespace KMLabs.ZakaInsights.Application.Services
                     budget.Amount - spent,
                     transactions.Count,
                     budget.CreatedAtUtc,
-                    budget.Rules
-                        .OrderBy(rule => rule.Provider)
-                        .ThenBy(rule => rule.Category)
-                        .ThenBy(rule => rule.DescriptionContains)
-                        .Select(rule => new BudgetRule(
+                    budget.TransactionCategoryId,
+                    budget.TransactionCategoryName,
+                    rules.Select(rule => new BudgetRule(
                             rule.Id,
                             rule.Provider,
                             rule.Category,
@@ -235,8 +261,9 @@ namespace KMLabs.ZakaInsights.Application.Services
             CancellationToken ct)
         {
             var transactions = new List<BudgetTransaction>();
+            var rules = await GetEffectiveRulesAsync(budget, ct);
 
-            if (ShouldIncludeProvider(budget, CapitecProvider))
+            if (ShouldIncludeProvider(rules, CapitecProvider))
             {
                 var capitecTransactions = await _capitecBankService.GetTransactionsAsync(
                     new CapitecBankTransactionFilter
@@ -255,7 +282,7 @@ namespace KMLabs.ZakaInsights.Application.Services
                     Math.Abs(transaction.MoneyOut ?? 0m) + Math.Abs(transaction.Fee ?? 0m))));
             }
 
-            if (ShouldIncludeProvider(budget, DiscoveryProvider))
+            if (ShouldIncludeProvider(rules, DiscoveryProvider))
             {
                 var discoveryTransactions = await _discoveryBankService.GetTransactionsAsync(
                     new DiscoveryBankTransactionFilter
@@ -275,29 +302,70 @@ namespace KMLabs.ZakaInsights.Application.Services
             }
 
             return transactions
-                .Where(transaction => MatchesAnyRule(budget, transaction))
+                .Where(transaction => MatchesAnyRule(rules, transaction))
                 .Where(transaction => transaction.Amount > 0m)
                 .OrderByDescending(transaction => transaction.Date)
                 .ThenBy(transaction => transaction.Description)
                 .ToList();
         }
 
-        private static bool ShouldIncludeProvider(BudgetEntity budget, string provider)
+        private async Task<IReadOnlyList<BudgetRuleEntity>> GetEffectiveRulesAsync(
+            BudgetEntity budget,
+            CancellationToken ct)
         {
-            return budget.Rules.Count == 0 ||
-                budget.Rules.Any(rule =>
+            if (!budget.TransactionCategoryId.HasValue)
+            {
+                return budget.Rules
+                    .OrderBy(rule => rule.Provider)
+                    .ThenBy(rule => rule.Category)
+                    .ThenBy(rule => rule.DescriptionContains)
+                    .ToList();
+            }
+
+            var category = await _categorizationDb.TransactionCategories
+                .AsNoTracking()
+                .Include(item => item.Rules)
+                .FirstOrDefaultAsync(
+                    item => item.Id == budget.TransactionCategoryId.Value &&
+                        item.UserId == budget.UserId,
+                    ct);
+
+            if (category == null)
+            {
+                return [];
+            }
+
+            return category.Rules
+                .OrderBy(rule => rule.Provider)
+                .ThenBy(rule => rule.Category)
+                .ThenBy(rule => rule.DescriptionContains)
+                .Select(rule => new BudgetRuleEntity
+                {
+                    Id = rule.Id,
+                    UserId = rule.UserId,
+                    Provider = rule.Provider,
+                    Category = rule.Category,
+                    DescriptionContains = rule.DescriptionContains
+                })
+                .ToList();
+        }
+
+        private static bool ShouldIncludeProvider(IReadOnlyList<BudgetRuleEntity> rules, string provider)
+        {
+            return rules.Count == 0 ||
+                rules.Any(rule =>
                     string.IsNullOrWhiteSpace(rule.Provider) ||
                     string.Equals(rule.Provider, provider, StringComparison.OrdinalIgnoreCase));
         }
 
-        private static bool MatchesAnyRule(BudgetEntity budget, BudgetTransaction transaction)
+        private static bool MatchesAnyRule(IReadOnlyList<BudgetRuleEntity> rules, BudgetTransaction transaction)
         {
-            if (budget.Rules.Count == 0)
+            if (rules.Count == 0)
             {
                 return true;
             }
 
-            return budget.Rules.Any(rule => MatchesRule(rule, transaction));
+            return rules.Any(rule => MatchesRule(rule, transaction));
         }
 
         private static bool MatchesRule(BudgetRuleEntity rule, BudgetTransaction transaction)
@@ -328,6 +396,7 @@ namespace KMLabs.ZakaInsights.Application.Services
             decimal amount,
             DateTime? fromDate,
             DateTime? toDate,
+            int? transactionCategoryId,
             IReadOnlyList<CreateBudgetRuleRequest> rules)
         {
             if (string.IsNullOrWhiteSpace(name))
@@ -345,18 +414,47 @@ namespace KMLabs.ZakaInsights.Application.Services
                 throw new InvalidOperationException("Budget start date cannot be after the end date.");
             }
 
-            if (rules.Count == 0)
+            if (transactionCategoryId.HasValue && rules.Count > 0)
             {
-                throw new InvalidOperationException("Add at least one budget rule.");
+                throw new InvalidOperationException("A budget can use a category or custom rules, not both.");
             }
 
-            if (rules.Any(rule =>
+            if (!transactionCategoryId.HasValue && rules.Count == 0)
+            {
+                throw new InvalidOperationException("Choose a category or add at least one budget rule.");
+            }
+
+            if (!transactionCategoryId.HasValue && rules.Any(rule =>
                     string.IsNullOrWhiteSpace(rule.Provider) &&
                     string.IsNullOrWhiteSpace(rule.Category) &&
                     string.IsNullOrWhiteSpace(rule.DescriptionContains)))
             {
                 throw new InvalidOperationException("Each budget rule must match a provider, category, or description.");
             }
+        }
+
+        private async Task<KMLabs.ZakaInsights.DataAccess.Categorization.Entities.TransactionCategory?> GetBudgetCategoryAsync(
+            int? transactionCategoryId,
+            CancellationToken ct)
+        {
+            if (!transactionCategoryId.HasValue)
+            {
+                return null;
+            }
+
+            var category = await _categorizationDb.TransactionCategories
+                .AsNoTracking()
+                .FirstOrDefaultAsync(
+                    item => item.Id == transactionCategoryId.Value &&
+                        item.UserId == _currentUser.UserId,
+                    ct);
+
+            if (category == null)
+            {
+                throw new InvalidOperationException("Transaction category not found.");
+            }
+
+            return category;
         }
 
         private static BudgetRuleEntity ToRuleEntity(CreateBudgetRuleRequest request)

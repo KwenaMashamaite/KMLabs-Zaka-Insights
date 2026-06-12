@@ -14,6 +14,10 @@ namespace KMLabs.ZakaInsights.DataAccess.Budgets.Entities
 
         public DateTime? ToDate { get; set; }
 
+        public int? TransactionCategoryId { get; set; }
+
+        public string? TransactionCategoryName { get; set; }
+
         public DateTime CreatedAtUtc { get; set; }
 
         public ICollection<BudgetRule> Rules { get; set; } = new List<BudgetRule>();

@@ -49,6 +49,13 @@ namespace KMLabs.ZakaInsights.DataAccess.Budgets.Migrations
                     b.Property<DateTime?>("ToDate")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<int?>("TransactionCategoryId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("TransactionCategoryName")
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
                     b.Property<string>("UserId")
                         .IsRequired()
                         .HasMaxLength(128)

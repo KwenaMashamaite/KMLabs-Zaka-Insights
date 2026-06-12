@@ -5,5 +5,6 @@ namespace KMLabs.ZakaInsights.DTOs.Budgets
         decimal Amount,
         DateTime? FromDate,
         DateTime? ToDate,
+        int? TransactionCategoryId,
         IReadOnlyList<CreateBudgetRuleRequest> Rules);
 }

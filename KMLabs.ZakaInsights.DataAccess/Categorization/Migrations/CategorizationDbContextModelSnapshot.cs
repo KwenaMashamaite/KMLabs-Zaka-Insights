@@ -60,13 +60,11 @@ namespace KMLabs.ZakaInsights.DataAccess.Categorization.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
-                    b.Property<string>("MatchType")
-                        .IsRequired()
+                    b.Property<string>("Category")
                         .HasMaxLength(40)
                         .HasColumnType("character varying(40)");
 
-                    b.Property<string>("MatchValue")
-                        .IsRequired()
+                    b.Property<string>("DescriptionContains")
                         .HasMaxLength(240)
                         .HasColumnType("character varying(240)");
 

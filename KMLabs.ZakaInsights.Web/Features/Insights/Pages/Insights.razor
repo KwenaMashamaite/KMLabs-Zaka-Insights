@@ -680,30 +680,38 @@
 
                                     <div class="savings-target-section-heading">
                                         <span>Rules</span>
-                                        <strong>@SelectedTransactionCategory.Rules.Count</strong>
+                                        <div class="budget-view-tabs">
+                                            <button type="button" class="plain-panel-action" @onclick="ToggleCategoryRules">
+                                                @(showCategoryRules ? "Hide rules" : "Show rules")
+                                            </button>
+                                            <strong>@SelectedTransactionCategory.Rules.Count</strong>
+                                        </div>
                                     </div>
 
-                                    <div class="category-rules-table">
-                                        <table class="insights-native-table">
-                                            <thead>
-                                                <tr>
-                                                    <th>Provider</th>
-                                                    <th>Match</th>
-                                                    <th>Value</th>
-                                                </tr>
-                                            </thead>
-                                            <tbody>
-                                                @foreach (var rule in SelectedTransactionCategory.Rules)
-                                                {
+                                    @if (showCategoryRules)
+                                    {
+                                        <div class="category-rules-table">
+                                            <table class="insights-native-table">
+                                                <thead>
+                                                    <tr>
+                                                        <th>Provider</th>
+                                                        <th>Category</th>
+                                                        <th>Description</th>
+                                                    </tr>
+                                                </thead>
+                                                <tbody>
+                                                    @foreach (var rule in SelectedTransactionCategory.Rules)
+                                                    {
                                                     <tr>
                                                         <td>@rule.Provider</td>
-                                                        <td>@FormatMatchType(rule.MatchType)</td>
-                                                        <td>@rule.MatchValue</td>
+                                                        <td>@(rule.Category ?? "-")</td>
+                                                        <td>@(string.IsNullOrWhiteSpace(rule.DescriptionContains) ? "-" : $"contains \"{rule.DescriptionContains}\"")</td>
                                                     </tr>
-                                                }
-                                            </tbody>
-                                        </table>
-                                    </div>
+                                                    }
+                                                </tbody>
+                                            </table>
+                                        </div>
+                                    }
 
                                     <div class="savings-target-section-heading">
                                         <span>Transactions</span>
@@ -871,44 +879,69 @@
                             <MudSelectItem T="string" Value="@("Capitec")">Capitec</MudSelectItem>
                             <MudSelectItem T="string" Value="@("Discovery")">Discovery</MudSelectItem>
                         </MudSelect>
-                        <MudSelect T="TransactionCategoryRuleMatchType"
-                                   Label="Match"
-                                   Variant="Variant.Outlined"
-                                   Margin="Margin.Dense"
-                                   Value="categoryRuleMatchType"
-                                   ValueChanged="OnCategoryRuleMatchTypeChanged">
-                            <MudSelectItem T="TransactionCategoryRuleMatchType" Value="@TransactionCategoryRuleMatchType.TransactionType">Transaction type</MudSelectItem>
-                            <MudSelectItem T="TransactionCategoryRuleMatchType" Value="@TransactionCategoryRuleMatchType.Description">Description</MudSelectItem>
-                        </MudSelect>
                         <div class="budget-search-select">
-                            <span class="budget-search-label">Value</span>
+                            <span class="budget-search-label">Category</span>
                             <button type="button"
                                     class="budget-search-trigger"
                                     disabled="@string.IsNullOrWhiteSpace(categoryRuleProvider)"
-                                    aria-expanded="@isCategoryRuleValueDropdownOpen"
-                                    @onclick="ToggleCategoryRuleValueDropdown">
-                                <span>@(categoryRuleValue ?? "Select value")</span>
+                                    aria-expanded="@isCategoryRuleCategoryDropdownOpen"
+                                    @onclick="ToggleCategoryRuleCategoryDropdown">
+                                <span>@(categoryRuleCategory ?? "Select category")</span>
                                 <span aria-hidden="true">v</span>
                             </button>
-                            @if (isCategoryRuleValueDropdownOpen)
+                            @if (isCategoryRuleCategoryDropdownOpen)
                             {
                                 <div class="budget-search-panel">
                                     <MudTextField T="string"
-                                                  Placeholder="Search values"
+                                                  Placeholder="Search categories"
                                                   Variant="Variant.Outlined"
                                                   Margin="Margin.Dense"
                                                   Immediate="true"
-                                                  @bind-Value="categoryRuleSearch" />
+                                                  @bind-Value="categoryRuleCategorySearch" />
                                     <div class="budget-search-options">
-                                        @foreach (var value in FilteredCategoryRuleValueOptions)
+                                        @foreach (var value in FilteredCategoryRuleCategoryOptions)
                                         {
-                                            <button type="button" @onclick="() => SelectCategoryRuleValue(value)">
+                                            <button type="button" @onclick="() => SelectCategoryRuleCategory(value)">
                                                 @value
                                             </button>
                                         }
-                                        @if (FilteredCategoryRuleValueOptions.Count == 0)
+                                        @if (FilteredCategoryRuleCategoryOptions.Count == 0)
                                         {
-                                            <p>No values found.</p>
+                                            <p>No categories found.</p>
+                                        }
+                                    </div>
+                                </div>
+                            }
+                        </div>
+                        <div class="budget-search-select">
+                            <span class="budget-search-label">Description</span>
+                            <button type="button"
+                                    class="budget-search-trigger"
+                                    disabled="@string.IsNullOrWhiteSpace(categoryRuleProvider)"
+                                    aria-expanded="@isCategoryRuleDescriptionDropdownOpen"
+                                    @onclick="ToggleCategoryRuleDescriptionDropdown">
+                                <span>@(categoryRuleDescription ?? "Select description")</span>
+                                <span aria-hidden="true">v</span>
+                            </button>
+                            @if (isCategoryRuleDescriptionDropdownOpen)
+                            {
+                                <div class="budget-search-panel">
+                                    <MudTextField T="string"
+                                                  Placeholder="Search descriptions"
+                                                  Variant="Variant.Outlined"
+                                                  Margin="Margin.Dense"
+                                                  Immediate="true"
+                                                  @bind-Value="categoryRuleDescriptionSearch" />
+                                    <div class="budget-search-options">
+                                        @foreach (var value in FilteredCategoryRuleDescriptionOptions)
+                                        {
+                                            <button type="button" @onclick="() => SelectCategoryRuleDescription(value)">
+                                                @value
+                                            </button>
+                                        }
+                                        @if (FilteredCategoryRuleDescriptionOptions.Count == 0)
+                                        {
+                                            <p>No descriptions found.</p>
                                         }
                                     </div>
                                 </div>

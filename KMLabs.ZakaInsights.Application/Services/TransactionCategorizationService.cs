@@ -191,9 +191,10 @@ namespace KMLabs.ZakaInsights.Application.Services
                     throw new InvalidOperationException("Each category rule must have a provider.");
                 }
 
-                if (string.IsNullOrWhiteSpace(rule.MatchValue))
+                if (string.IsNullOrWhiteSpace(rule.Category) &&
+                    string.IsNullOrWhiteSpace(rule.DescriptionContains))
                 {
-                    throw new InvalidOperationException("Each category rule must have a value.");
+                    throw new InvalidOperationException("Each category rule must have a category, description, or both.");
                 }
             }
         }
@@ -203,8 +204,8 @@ namespace KMLabs.ZakaInsights.Application.Services
             return new RuleEntity
             {
                 Provider = request.Provider.Trim(),
-                MatchType = request.MatchType.ToString(),
-                MatchValue = request.MatchValue.Trim()
+                Category = Clean(request.Category),
+                DescriptionContains = Clean(request.DescriptionContains)
             };
         }
 
@@ -216,23 +217,24 @@ namespace KMLabs.ZakaInsights.Application.Services
                 category.CreatedAtUtc,
                 category.Rules
                     .OrderBy(rule => rule.Provider)
-                    .ThenBy(rule => rule.MatchType)
-                    .ThenBy(rule => rule.MatchValue)
+                    .ThenBy(rule => rule.Category)
+                    .ThenBy(rule => rule.DescriptionContains)
                     .Select(ToRuleDto)
                     .ToList());
         }
 
         private static TransactionCategoryRule ToRuleDto(RuleEntity rule)
         {
-            var matchType = Enum.TryParse<TransactionCategoryRuleMatchType>(rule.MatchType, out var parsed)
-                ? parsed
-                : TransactionCategoryRuleMatchType.TransactionType;
-
             return new TransactionCategoryRule(
                 rule.Id,
                 rule.Provider,
-                matchType,
-                rule.MatchValue);
+                rule.Category,
+                rule.DescriptionContains);
+        }
+
+        private static string? Clean(string? value)
+        {
+            return string.IsNullOrWhiteSpace(value) ? null : value.Trim();
         }
     }
 }

@@ -3328,6 +3328,18 @@ a {
     font-weight: 950;
 }
 
+.plain-panel-action {
+    border: 1px solid #050505;
+    border-radius: 999px;
+    padding: 6px 10px;
+    background: #ffffff;
+    color: #050505;
+    font: inherit;
+    font-size: 0.82rem;
+    font-weight: 900;
+    cursor: pointer;
+}
+
 .budget-search-select {
     position: relative;
     min-width: 0;
@@ -3584,6 +3596,35 @@ a {
     display: grid;
     gap: 14px;
     margin-top: 18px;
+}
+
+.budget-basis-switch {
+    display: inline-flex;
+    width: fit-content;
+    max-width: 100%;
+    overflow: hidden;
+    border: 1px solid #000;
+    border-radius: 8px;
+    background: #fff;
+}
+
+.budget-basis-switch button {
+    border: 0;
+    border-right: 1px solid #000;
+    background: #fff;
+    color: #000;
+    padding: 10px 18px;
+    font-weight: 900;
+    cursor: pointer;
+}
+
+.budget-basis-switch button:last-child {
+    border-right: 0;
+}
+
+.budget-basis-switch button.active-view-button {
+    background: #000;
+    color: #fff;
 }
 
 .compact-loading {

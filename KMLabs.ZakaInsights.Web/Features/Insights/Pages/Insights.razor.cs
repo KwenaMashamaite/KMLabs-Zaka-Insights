@@ -44,7 +44,9 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
         private bool filtersExpanded;
         private bool sortExpanded;
         private bool isCategoryDialogOpen;
-        private bool isCategoryRuleValueDropdownOpen;
+        private bool isCategoryRuleCategoryDropdownOpen;
+        private bool isCategoryRuleDescriptionDropdownOpen;
+        private bool showCategoryRules = true;
         private InsightMode insightMode = InsightMode.BuiltIn;
         private InsightView activeView = InsightView.Overview;
         private TransactionSubView transactionSubView = TransactionSubView.List;
@@ -54,9 +56,10 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
         private int? editingCategoryId;
         private string? categoryName;
         private string? categoryRuleProvider;
-        private TransactionCategoryRuleMatchType categoryRuleMatchType = TransactionCategoryRuleMatchType.TransactionType;
-        private string? categoryRuleValue;
-        private string? categoryRuleSearch;
+        private string? categoryRuleCategory;
+        private string? categoryRuleDescription;
+        private string? categoryRuleCategorySearch;
+        private string? categoryRuleDescriptionSearch;
         private string? categoryActionErrorMessage;
 
         private static readonly CultureInfo CurrencyCulture = CultureInfo.GetCultureInfo("en-ZA");
@@ -175,24 +178,34 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
 
         private bool IsAddCategoryRuleDisabled =>
             string.IsNullOrWhiteSpace(categoryRuleProvider) ||
-            string.IsNullOrWhiteSpace(categoryRuleValue);
+            (string.IsNullOrWhiteSpace(categoryRuleCategory) &&
+                string.IsNullOrWhiteSpace(categoryRuleDescription));
 
         private bool IsSaveCategoryDisabled =>
             string.IsNullOrWhiteSpace(categoryName) ||
             categoryRules.Count == 0;
 
-        private IReadOnlyList<string> CategoryRuleValueOptions => categoryRuleOptions
+        private IReadOnlyList<string> CategoryRuleCategoryOptions => categoryRuleOptions
             .Where(option => string.Equals(option.Provider, categoryRuleProvider, StringComparison.OrdinalIgnoreCase))
-            .SelectMany(option => categoryRuleMatchType == TransactionCategoryRuleMatchType.TransactionType
-                ? option.TransactionTypes
-                : option.Descriptions)
+            .SelectMany(option => option.TransactionTypes)
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .OrderBy(value => value)
             .ToList();
 
-        private IReadOnlyList<string> FilteredCategoryRuleValueOptions => FilterOptions(
-            CategoryRuleValueOptions,
-            categoryRuleSearch).ToList();
+        private IReadOnlyList<string> CategoryRuleDescriptionOptions => categoryRuleOptions
+            .Where(option => string.Equals(option.Provider, categoryRuleProvider, StringComparison.OrdinalIgnoreCase))
+            .SelectMany(option => option.Descriptions)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .OrderBy(value => value)
+            .ToList();
+
+        private IReadOnlyList<string> FilteredCategoryRuleCategoryOptions => FilterOptions(
+            CategoryRuleCategoryOptions,
+            categoryRuleCategorySearch).ToList();
+
+        private IReadOnlyList<string> FilteredCategoryRuleDescriptionOptions => FilterOptions(
+            CategoryRuleDescriptionOptions,
+            categoryRuleDescriptionSearch).ToList();
 
         private string SelectedGraphTitle => selectedGraphType switch
         {
@@ -728,18 +741,35 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
 
         private static string FormatCategoryRuleLabel(SaveTransactionCategoryRuleRequest rule)
         {
-            var match = rule.MatchType == TransactionCategoryRuleMatchType.Description
-                ? $"contains \"{rule.MatchValue}\""
-                : rule.MatchValue;
+            var parts = new[]
+            {
+                string.IsNullOrWhiteSpace(rule.Category) ? null : rule.Category,
+                string.IsNullOrWhiteSpace(rule.DescriptionContains) ? null : $"contains \"{rule.DescriptionContains}\""
+            }.Where(part => !string.IsNullOrWhiteSpace(part));
 
-            return $"{rule.Provider} + {match}";
+            return $"{rule.Provider} + {string.Join(" + ", parts)}";
         }
 
-        private static string FormatMatchType(TransactionCategoryRuleMatchType matchType)
+        private static string FormatCategoryRuleMatch(TransactionCategoryRule rule)
         {
-            return matchType == TransactionCategoryRuleMatchType.Description
-                ? "Description"
-                : "Transaction type";
+            return (string.IsNullOrWhiteSpace(rule.Category), string.IsNullOrWhiteSpace(rule.DescriptionContains)) switch
+            {
+                (false, false) => "Category + description",
+                (false, true) => "Category",
+                (true, false) => "Description",
+                _ => "Rule"
+            };
+        }
+
+        private static string FormatCategoryRuleValue(TransactionCategoryRule rule)
+        {
+            var parts = new[]
+            {
+                string.IsNullOrWhiteSpace(rule.Category) ? null : rule.Category,
+                string.IsNullOrWhiteSpace(rule.DescriptionContains) ? null : $"contains \"{rule.DescriptionContains}\""
+            }.Where(part => !string.IsNullOrWhiteSpace(part));
+
+            return string.Join(" + ", parts);
         }
 
         private void OpenCreateCategoryDialog()
@@ -759,8 +789,8 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
             categoryRules = category.Rules
                 .Select(rule => new SaveTransactionCategoryRuleRequest(
                     rule.Provider,
-                    rule.MatchType,
-                    rule.MatchValue))
+                    rule.Category,
+                    rule.DescriptionContains))
                 .ToList();
             ClearCategoryRuleForm();
             categoryActionErrorMessage = null;
@@ -840,8 +870,8 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
 
             categoryRules.Add(new SaveTransactionCategoryRuleRequest(
                 categoryRuleProvider?.Trim() ?? string.Empty,
-                categoryRuleMatchType,
-                categoryRuleValue?.Trim() ?? string.Empty));
+                Clean(categoryRuleCategory),
+                Clean(categoryRuleDescription)));
 
             ClearCategoryRuleForm();
         }
@@ -854,43 +884,64 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
         private void OnCategoryRuleProviderChanged(string value)
         {
             categoryRuleProvider = Clean(value);
-            categoryRuleValue = null;
-            categoryRuleSearch = null;
-            isCategoryRuleValueDropdownOpen = false;
+            categoryRuleCategory = null;
+            categoryRuleDescription = null;
+            categoryRuleCategorySearch = null;
+            categoryRuleDescriptionSearch = null;
+            isCategoryRuleCategoryDropdownOpen = false;
+            isCategoryRuleDescriptionDropdownOpen = false;
         }
 
-        private void OnCategoryRuleMatchTypeChanged(TransactionCategoryRuleMatchType value)
-        {
-            categoryRuleMatchType = value;
-            categoryRuleValue = null;
-            categoryRuleSearch = null;
-            isCategoryRuleValueDropdownOpen = false;
-        }
-
-        private void ToggleCategoryRuleValueDropdown()
+        private void ToggleCategoryRuleCategoryDropdown()
         {
             if (string.IsNullOrWhiteSpace(categoryRuleProvider))
             {
                 return;
             }
 
-            isCategoryRuleValueDropdownOpen = !isCategoryRuleValueDropdownOpen;
+            isCategoryRuleCategoryDropdownOpen = !isCategoryRuleCategoryDropdownOpen;
+            isCategoryRuleDescriptionDropdownOpen = false;
         }
 
-        private void SelectCategoryRuleValue(string value)
+        private void ToggleCategoryRuleDescriptionDropdown()
         {
-            categoryRuleValue = value;
-            categoryRuleSearch = null;
-            isCategoryRuleValueDropdownOpen = false;
+            if (string.IsNullOrWhiteSpace(categoryRuleProvider))
+            {
+                return;
+            }
+
+            isCategoryRuleDescriptionDropdownOpen = !isCategoryRuleDescriptionDropdownOpen;
+            isCategoryRuleCategoryDropdownOpen = false;
+        }
+
+        private void SelectCategoryRuleCategory(string value)
+        {
+            categoryRuleCategory = value;
+            categoryRuleCategorySearch = null;
+            isCategoryRuleCategoryDropdownOpen = false;
+        }
+
+        private void SelectCategoryRuleDescription(string value)
+        {
+            categoryRuleDescription = value;
+            categoryRuleDescriptionSearch = null;
+            isCategoryRuleDescriptionDropdownOpen = false;
+        }
+
+        private void ToggleCategoryRules()
+        {
+            showCategoryRules = !showCategoryRules;
         }
 
         private void ClearCategoryRuleForm()
         {
             categoryRuleProvider = null;
-            categoryRuleMatchType = TransactionCategoryRuleMatchType.TransactionType;
-            categoryRuleValue = null;
-            categoryRuleSearch = null;
-            isCategoryRuleValueDropdownOpen = false;
+            categoryRuleCategory = null;
+            categoryRuleDescription = null;
+            categoryRuleCategorySearch = null;
+            categoryRuleDescriptionSearch = null;
+            isCategoryRuleCategoryDropdownOpen = false;
+            isCategoryRuleDescriptionDropdownOpen = false;
         }
 
         private IReadOnlyList<CategoryTransactionGroup> BuildCategoryTransactionGroups()
@@ -958,12 +1009,8 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
                     {
                         FromDate = fromDate,
                         ToDate = toDate,
-                        Classification = rule.MatchType == TransactionCategoryRuleMatchType.TransactionType
-                            ? rule.MatchValue
-                            : null,
-                        Description = rule.MatchType == TransactionCategoryRuleMatchType.Description
-                            ? rule.MatchValue
-                            : null,
+                        Classification = rule.Category,
+                        Description = rule.DescriptionContains,
                         Sort = new CapitecBankTransactionSort
                         {
                             SortBy = CapitecBankTransactionSortBy.Date,
@@ -992,12 +1039,8 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
                     {
                         FromDate = fromDate,
                         ToDate = toDate,
-                        Type = rule.MatchType == TransactionCategoryRuleMatchType.TransactionType
-                            ? rule.MatchValue
-                            : null,
-                        Details = rule.MatchType == TransactionCategoryRuleMatchType.Description
-                            ? rule.MatchValue
-                            : null,
+                        Type = rule.Category,
+                        Details = rule.DescriptionContains,
                         Sort = new DiscoveryBankTransactionSort
                         {
                             SortBy = DiscoveryBankTransactionSortBy.Date,
@@ -1051,12 +1094,19 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
                 return false;
             }
 
-            return rule.MatchType switch
+            if (!string.IsNullOrWhiteSpace(rule.Category) &&
+                !string.Equals(transaction.Category, rule.Category, StringComparison.OrdinalIgnoreCase))
             {
-                TransactionCategoryRuleMatchType.Description =>
-                    transaction.Description.Contains(rule.MatchValue, StringComparison.OrdinalIgnoreCase),
-                _ => string.Equals(transaction.Category, rule.MatchValue, StringComparison.OrdinalIgnoreCase)
-            };
+                return false;
+            }
+
+            if (!string.IsNullOrWhiteSpace(rule.DescriptionContains) &&
+                !transaction.Description.Contains(rule.DescriptionContains, StringComparison.OrdinalIgnoreCase))
+            {
+                return false;
+            }
+
+            return true;
         }
 
         private static IEnumerable<string> FilterOptions(IEnumerable<string> options, string? value)

@@ -23,6 +23,9 @@ namespace KMLabs.ZakaInsights.DataAccess.Budgets.Configurations
             builder.Property(budget => budget.Amount)
                 .HasPrecision(18, 2);
 
+            builder.Property(budget => budget.TransactionCategoryName)
+                .HasMaxLength(120);
+
             builder.HasMany(budget => budget.Rules)
                 .WithOne(rule => rule.Budget)
                 .HasForeignKey(rule => rule.BudgetId)

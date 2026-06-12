@@ -136,29 +136,37 @@
                         <div class="budget-rule-summary">
                             <div class="panel-subheading">
                                 <span>Rules</span>
-                                <strong>@SelectedBudget.Rules.Count</strong>
+                                <div class="budget-view-tabs">
+                                    <button type="button" class="plain-panel-action" @onclick="ToggleBudgetRules">
+                                        @(showBudgetRules ? "Hide rules" : "Show rules")
+                                    </button>
+                                    <strong>@SelectedBudget.Rules.Count</strong>
+                                </div>
                             </div>
-                            <div class="budget-rules-table">
-                                <table class="insights-native-table">
-                                    <thead>
-                                        <tr>
-                                            <th>Provider</th>
-                                            <th>Match</th>
-                                            <th>Value</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        @foreach (var rule in SelectedBudget.Rules)
-                                        {
-                                            <tr>
-                                                <td>@FormatRuleProvider(rule)</td>
-                                                <td>@FormatRuleMatch(rule)</td>
-                                                <td>@FormatRuleValue(rule)</td>
-                                            </tr>
-                                        }
-                                    </tbody>
-                                </table>
-                            </div>
+                            @if (showBudgetRules)
+                            {
+                                <div class="budget-rules-table">
+                                    <table class="insights-native-table">
+                                        <thead>
+                                                <tr>
+                                                    <th>Provider</th>
+                                                    <th>Category</th>
+                                                    <th>Description</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                @foreach (var rule in SelectedBudget.Rules)
+                                                {
+                                                    <tr>
+                                                        <td>@FormatRuleProvider(rule)</td>
+                                                        <td>@(rule.Category ?? "-")</td>
+                                                        <td>@(string.IsNullOrWhiteSpace(rule.DescriptionContains) ? "-" : $"contains \"{rule.DescriptionContains}\"")</td>
+                                                    </tr>
+                                                }
+                                            </tbody>
+                                    </table>
+                                </div>
+                            }
                         </div>
 
                         <div class="budget-transactions">
@@ -299,108 +307,145 @@
 
             <div class="budget-rule-builder">
                 <div class="panel-subheading">
-                    <span>Rules</span>
-                    <strong>@budgetRules.Count</strong>
+                    <span>Base budget on</span>
+                    <strong>@(IsCategoryBudget ? "Category" : $"{budgetRules.Count} rules")</strong>
                 </div>
 
-                <div class="budget-form-grid">
-                    <MudSelect T="string"
-                               Label="Provider"
+                <div class="budget-basis-switch">
+                    <button type="button"
+                            class="@GetBudgetBasisButtonClass(BudgetBasis.CustomRules)"
+                            @onclick="() => OnBudgetBasisChanged(BudgetBasis.CustomRules)">
+                        Custom rules
+                    </button>
+                    <button type="button"
+                            class="@GetBudgetBasisButtonClass(BudgetBasis.Category)"
+                            @onclick="() => OnBudgetBasisChanged(BudgetBasis.Category)">
+                        Category
+                    </button>
+                </div>
+
+                @if (IsCategoryBudget)
+                {
+                    <MudSelect T="int?"
+                               Label="Category"
                                Variant="Variant.Outlined"
                                Margin="Margin.Dense"
-                               Value="ruleProvider"
-                               ValueChanged="OnRuleProviderChanged">
-                        <MudSelectItem T="string" Value="@CapitecProvider">Capitec</MudSelectItem>
-                        <MudSelectItem T="string" Value="@DiscoveryProvider">Discovery</MudSelectItem>
+                               Value="selectedTransactionCategoryId"
+                               ValueChanged="OnBudgetCategoryChanged">
+                        @foreach (var category in transactionCategories)
+                        {
+                            <MudSelectItem T="int?" Value="@((int?)category.Id)">@category.Name</MudSelectItem>
+                        }
                     </MudSelect>
-                    <div class="budget-search-select">
-                        <span class="budget-search-label">Category or type</span>
-                        <button type="button"
-                                class="budget-search-trigger"
-                                disabled="@string.IsNullOrWhiteSpace(ruleProvider)"
-                                aria-expanded="@isCategoryDropdownOpen"
-                                @onclick="ToggleCategoryDropdown">
-                            <span>@(ruleCategory ?? "Select category or type")</span>
-                            <span aria-hidden="true">v</span>
-                        </button>
-                        @if (isCategoryDropdownOpen)
-                        {
-                            <div class="budget-search-panel">
-                                <MudTextField T="string"
-                                              Placeholder="Search categories"
-                                              Variant="Variant.Outlined"
-                                              Margin="Margin.Dense"
-                                              Immediate="true"
-                                              @bind-Value="categorySearch" />
-                                <div class="budget-search-options">
-                                    @foreach (var category in FilteredCategoryOptions)
-                                    {
-                                        <button type="button" @onclick="() => SelectCategory(category)">
-                                            @category
-                                        </button>
-                                    }
-                                    @if (FilteredCategoryOptions.Count == 0)
-                                    {
-                                        <p>No categories found.</p>
-                                    }
-                                </div>
-                            </div>
-                        }
-                    </div>
-                    <div class="budget-search-select">
-                        <span class="budget-search-label">Description</span>
-                        <button type="button"
-                                class="budget-search-trigger"
-                                disabled="@string.IsNullOrWhiteSpace(ruleProvider)"
-                                aria-expanded="@isDescriptionDropdownOpen"
-                                @onclick="ToggleDescriptionDropdown">
-                            <span>@(ruleDescription ?? "Select description")</span>
-                            <span aria-hidden="true">v</span>
-                        </button>
-                        @if (isDescriptionDropdownOpen)
-                        {
-                            <div class="budget-search-panel">
-                                <MudTextField T="string"
-                                              Placeholder="Search descriptions"
-                                              Variant="Variant.Outlined"
-                                              Margin="Margin.Dense"
-                                              Immediate="true"
-                                              @bind-Value="descriptionSearch" />
-                                <div class="budget-search-options">
-                                    @foreach (var description in FilteredDescriptionOptions)
-                                    {
-                                        <button type="button" @onclick="() => SelectDescription(description)">
-                                            @description
-                                        </button>
-                                    }
-                                    @if (FilteredDescriptionOptions.Count == 0)
-                                    {
-                                        <p>No descriptions found.</p>
-                                    }
-                                </div>
-                            </div>
-                        }
-                    </div>
-                    <MudButton Variant="Variant.Outlined"
-                               Color="Color.Primary"
-                               Size="Size.Medium"
-                               OnClick="AddRule"
-                               Disabled="@IsAddRuleDisabled">
-                        Add rule
-                    </MudButton>
-                </div>
 
-                <div class="budget-rules">
-                    @foreach (var rule in budgetRules)
+                    @if (transactionCategories.Count == 0)
                     {
-                        <span>
-                            @GetRuleLabel(rule)
-                            <button type="button" @onclick="() => RemoveRule(rule)">
-                                <MudIcon Icon="@Icons.Material.Rounded.Close" Size="Size.Small" />
-                            </button>
-                        </span>
+                        <MudAlert Severity="Severity.Info" Dense="true">
+                            No transaction categories are available yet.
+                        </MudAlert>
                     }
-                </div>
+                }
+                else
+                {
+                    <div class="budget-form-grid">
+                        <MudSelect T="string"
+                                   Label="Provider"
+                                   Variant="Variant.Outlined"
+                                   Margin="Margin.Dense"
+                                   Value="ruleProvider"
+                                   ValueChanged="OnRuleProviderChanged">
+                            <MudSelectItem T="string" Value="@CapitecProvider">Capitec</MudSelectItem>
+                            <MudSelectItem T="string" Value="@DiscoveryProvider">Discovery</MudSelectItem>
+                        </MudSelect>
+                        <div class="budget-search-select">
+                            <span class="budget-search-label">Category</span>
+                            <button type="button"
+                                    class="budget-search-trigger"
+                                    disabled="@string.IsNullOrWhiteSpace(ruleProvider)"
+                                    aria-expanded="@isCategoryDropdownOpen"
+                                    @onclick="ToggleCategoryDropdown">
+                                <span>@(ruleCategory ?? "Select category")</span>
+                                <span aria-hidden="true">v</span>
+                            </button>
+                            @if (isCategoryDropdownOpen)
+                            {
+                                <div class="budget-search-panel">
+                                    <MudTextField T="string"
+                                                  Placeholder="Search categories"
+                                                  Variant="Variant.Outlined"
+                                                  Margin="Margin.Dense"
+                                                  Immediate="true"
+                                                  @bind-Value="categorySearch" />
+                                    <div class="budget-search-options">
+                                        @foreach (var category in FilteredCategoryOptions)
+                                        {
+                                            <button type="button" @onclick="() => SelectCategory(category)">
+                                                @category
+                                            </button>
+                                        }
+                                        @if (FilteredCategoryOptions.Count == 0)
+                                        {
+                                            <p>No categories found.</p>
+                                        }
+                                    </div>
+                                </div>
+                            }
+                        </div>
+                        <div class="budget-search-select">
+                            <span class="budget-search-label">Description</span>
+                            <button type="button"
+                                    class="budget-search-trigger"
+                                    disabled="@string.IsNullOrWhiteSpace(ruleProvider)"
+                                    aria-expanded="@isDescriptionDropdownOpen"
+                                    @onclick="ToggleDescriptionDropdown">
+                                <span>@(ruleDescription ?? "Select description")</span>
+                                <span aria-hidden="true">v</span>
+                            </button>
+                            @if (isDescriptionDropdownOpen)
+                            {
+                                <div class="budget-search-panel">
+                                    <MudTextField T="string"
+                                                  Placeholder="Search descriptions"
+                                                  Variant="Variant.Outlined"
+                                                  Margin="Margin.Dense"
+                                                  Immediate="true"
+                                                  @bind-Value="descriptionSearch" />
+                                    <div class="budget-search-options">
+                                        @foreach (var description in FilteredDescriptionOptions)
+                                        {
+                                            <button type="button" @onclick="() => SelectDescription(description)">
+                                                @description
+                                            </button>
+                                        }
+                                        @if (FilteredDescriptionOptions.Count == 0)
+                                        {
+                                            <p>No descriptions found.</p>
+                                        }
+                                    </div>
+                                </div>
+                            }
+                        </div>
+                        <MudButton Variant="Variant.Outlined"
+                                   Color="Color.Primary"
+                                   Size="Size.Medium"
+                                   OnClick="AddRule"
+                                   Disabled="@IsAddRuleDisabled">
+                            Add rule
+                        </MudButton>
+                    </div>
+
+                    <div class="budget-rules">
+                        @foreach (var rule in budgetRules)
+                        {
+                            <span>
+                                @GetRuleLabel(rule)
+                                <button type="button" @onclick="() => RemoveRule(rule)">
+                                    <MudIcon Icon="@Icons.Material.Rounded.Close" Size="Size.Small" />
+                                </button>
+                            </span>
+                        }
+                    </div>
+                }
             </div>
 
             <div class="modal-actions">

@@ -12,8 +12,8 @@ namespace KMLabs.ZakaInsights.DataAccess.Categorization.Entities
 
         public string Provider { get; set; } = string.Empty;
 
-        public string MatchType { get; set; } = string.Empty;
+        public string? Category { get; set; }
 
-        public string MatchValue { get; set; } = string.Empty;
+        public string? DescriptionContains { get; set; }
     }
 }
