@@ -1,0 +1,6 @@
+namespace KMLabs.ZakaInsights.DTOs.Categorization
+{
+    public sealed record SaveTransactionCategoryRequest(
+        string Name,
+        IReadOnlyList<SaveTransactionCategoryRuleRequest> Rules);
+}

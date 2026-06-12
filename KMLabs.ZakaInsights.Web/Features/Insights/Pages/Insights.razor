@@ -1,4 +1,5 @@
 @page "/insights"
+@using KMLabs.ZakaInsights.DTOs.Categorization
 
 <PageTitle>ZakaInsights | Insights</PageTitle>
 
@@ -496,83 +497,294 @@
                 }
                 else if (activeView == InsightView.Transactions)
                 {
-                    <div class="transactions-table-shell">
-                        <div class="transactions-table-header">
-                            <table class="insights-native-table">
-                                <colgroup>
-                                    @TransactionColumnGroup
-                                </colgroup>
-                                <thead>
-                                    <tr>
-                                        <th>Date</th>
-                                        <th>Description</th>
-                                        <th>Category</th>
-                                        <th class="numeric-cell">In</th>
-                                        <th class="numeric-cell">Out</th>
-                                        @if (selectedProvider == InsightProvider.Capitec)
-                                        {
-                                            <th class="numeric-cell">Fees</th>
-                                            <th class="numeric-cell">Balance</th>
-                                        }
-                                    </tr>
-                                </thead>
-                            </table>
+                    <div class="transaction-view-toolbar">
+                        <div>
+                            @if (transactionSubView == TransactionSubView.Categories)
+                            {
+                                <MudButton Variant="Variant.Filled"
+                                           Color="Color.Primary"
+                                           Size="Size.Medium"
+                                           StartIcon="@Icons.Material.Rounded.Add"
+                                           OnClick="OpenCreateCategoryDialog">
+                                    Add category
+                                </MudButton>
+                            }
                         </div>
+                        <MudButtonGroup Color="Color.Primary" Variant="Variant.Outlined" Size="Size.Medium">
+                            <MudButton Class="@GetTransactionSubViewButtonClass(TransactionSubView.List)"
+                                       OnClick="() => SetTransactionSubView(TransactionSubView.List)">
+                                Transactions
+                            </MudButton>
+                            <MudButton Class="@GetTransactionSubViewButtonClass(TransactionSubView.Categories)"
+                                       OnClick="() => SetTransactionSubView(TransactionSubView.Categories)">
+                                Category view
+                            </MudButton>
+                        </MudButtonGroup>
+                    </div>
 
-                        <div class="transactions-table-body">
-                            <table class="insights-native-table">
-                                <colgroup>
-                                    @TransactionColumnGroup
-                                </colgroup>
-                                <tbody>
-                                    @if (!transactions.Any())
-                                    {
+                    @if (!string.IsNullOrWhiteSpace(categoryActionErrorMessage))
+                    {
+                        <MudAlert Severity="Severity.Error" Variant="Variant.Outlined">
+                            @categoryActionErrorMessage
+                        </MudAlert>
+                    }
+
+                    @if (transactionSubView == TransactionSubView.List)
+                    {
+                        <div class="transactions-table-shell">
+                            <div class="transactions-table-header">
+                                <table class="insights-native-table">
+                                    <colgroup>
+                                        @TransactionColumnGroup
+                                    </colgroup>
+                                    <thead>
                                         <tr>
-                                            <td colspan="@TransactionColumnCount" class="table-empty-cell">No transactions match the current filters.</td>
+                                            <th>Date</th>
+                                            <th>Description</th>
+                                            <th>Category</th>
+                                            <th class="numeric-cell">In</th>
+                                            <th class="numeric-cell">Out</th>
+                                            @if (selectedProvider == InsightProvider.Capitec)
+                                            {
+                                                <th class="numeric-cell">Fees</th>
+                                                <th class="numeric-cell">Balance</th>
+                                            }
                                         </tr>
-                                    }
-                                    else
-                                    {
-                                        @foreach (var transaction in transactions)
+                                    </thead>
+                                </table>
+                            </div>
+
+                            <div class="transactions-table-body">
+                                <table class="insights-native-table">
+                                    <colgroup>
+                                        @TransactionColumnGroup
+                                    </colgroup>
+                                    <tbody>
+                                        @if (!transactions.Any())
                                         {
                                             <tr>
-                                                <td>@transaction.Date.ToString("dd MMM yyyy")</td>
-                                                <td>@transaction.Description</td>
-                                                <td>@transaction.Category</td>
-                                                <td class="numeric-cell">@FormatOptionalCurrency(transaction.MoneyIn)</td>
-                                                <td class="numeric-cell">@FormatOptionalCurrency(transaction.MoneyOut)</td>
-                                                @if (selectedProvider == InsightProvider.Capitec)
-                                                {
-                                                    <td class="numeric-cell">@FormatOptionalCurrency(transaction.Fee)</td>
-                                                    <td class="numeric-cell">@FormatOptionalCurrency(transaction.Balance)</td>
-                                                }
+                                                <td colspan="@TransactionColumnCount" class="table-empty-cell">No transactions match the current filters.</td>
                                             </tr>
                                         }
-                                    }
-                                </tbody>
-                            </table>
-                        </div>
-
-                        <div class="transactions-table-footer">
-                            <table class="insights-native-table">
-                                <colgroup>
-                                    @TransactionColumnGroup
-                                </colgroup>
-                                <tfoot>
-                                    <tr>
-                                        <td colspan="3"><strong>Totals</strong></td>
-                                        <td class="numeric-cell"><strong>@FormatCurrency(TransactionMoneyInTotal)</strong></td>
-                                        <td class="numeric-cell"><strong>@FormatCurrency(TransactionMoneyOutTotal)</strong></td>
-                                        @if (selectedProvider == InsightProvider.Capitec)
+                                        else
                                         {
-                                            <td class="numeric-cell"><strong>@FormatCurrency(TransactionFeeTotal)</strong></td>
-                                            <td class="numeric-cell"><strong>-</strong></td>
+                                            @foreach (var transaction in transactions)
+                                            {
+                                                <tr>
+                                                    <td>@transaction.Date.ToString("dd MMM yyyy")</td>
+                                                    <td>@transaction.Description</td>
+                                                    <td>@transaction.Category</td>
+                                                    <td class="numeric-cell">@FormatOptionalCurrency(transaction.MoneyIn)</td>
+                                                    <td class="numeric-cell">@FormatOptionalCurrency(transaction.MoneyOut)</td>
+                                                    @if (selectedProvider == InsightProvider.Capitec)
+                                                    {
+                                                        <td class="numeric-cell">@FormatOptionalCurrency(transaction.Fee)</td>
+                                                        <td class="numeric-cell">@FormatOptionalCurrency(transaction.Balance)</td>
+                                                    }
+                                                </tr>
+                                            }
                                         }
-                                    </tr>
-                                </tfoot>
-                            </table>
+                                    </tbody>
+                                </table>
+                            </div>
+
+                            <div class="transactions-table-footer">
+                                <table class="insights-native-table">
+                                    <colgroup>
+                                        @TransactionColumnGroup
+                                    </colgroup>
+                                    <tfoot>
+                                        <tr>
+                                            <td colspan="3"><strong>Totals</strong></td>
+                                            <td class="numeric-cell"><strong>@FormatCurrency(TransactionMoneyInTotal)</strong></td>
+                                            <td class="numeric-cell"><strong>@FormatCurrency(TransactionMoneyOutTotal)</strong></td>
+                                            @if (selectedProvider == InsightProvider.Capitec)
+                                            {
+                                                <td class="numeric-cell"><strong>@FormatCurrency(TransactionFeeTotal)</strong></td>
+                                                <td class="numeric-cell"><strong>-</strong></td>
+                                            }
+                                        </tr>
+                                    </tfoot>
+                                </table>
+                            </div>
                         </div>
-                    </div>
+                    }
+                    else
+                    {
+                        <div class="transaction-category-layout savings-targets-shell">
+                            <aside class="transaction-category-list savings-goals-rail">
+                                <div class="panel-subheading">
+                                    <span>Categories</span>
+                                    <strong>@transactionCategories.Count</strong>
+                                </div>
+                                @if (!transactionCategories.Any())
+                                {
+                                    <div class="budget-empty-state">
+                                        <strong>No categories yet</strong>
+                                        <span>Create categories to group transactions across banks.</span>
+                                    </div>
+                                }
+                                else
+                                {
+                                    <div class="savings-goal-list">
+                                    @foreach (var category in transactionCategories)
+                                    {
+                                        <button type="button"
+                                                class="@GetCategoryCardClass(category)"
+                                                @onclick="() => SelectTransactionCategory(category.Id)">
+                                            <span>
+                                                <strong>@category.Name</strong>
+                                            </span>
+                                            <small>Created @category.CreatedAtUtc.ToString("dd MMM yyyy")</small>
+                                        </button>
+                                    }
+                                    </div>
+                                }
+                            </aside>
+
+                            <section class="transaction-category-detail savings-goal-detail-panel">
+                                @if (SelectedTransactionCategory == null || SelectedCategoryTransactionGroup == null)
+                                {
+                                    <div class="savings-empty-panel">
+                                        <strong>Create a category first</strong>
+                                        <span>Categories group matching transactions across banks.</span>
+                                    </div>
+                                }
+                                else
+                                {
+                                    <div class="savings-goal-detail-header">
+                                        <div>
+                                            <span>Selected category</span>
+                                            <h3>@SelectedTransactionCategory.Name</h3>
+                                        </div>
+                                        <div class="savings-goal-header-actions">
+                                            <button type="button" @onclick="() => OpenEditCategoryDialog(SelectedTransactionCategory)">Edit</button>
+                                            <button type="button" @onclick="() => DeleteCategoryAsync(SelectedTransactionCategory)">Delete</button>
+                                        </div>
+                                    </div>
+
+                                    <div class="savings-goal-stats">
+                                        <div>
+                                            <span>Money in</span>
+                                            <strong>@FormatCurrency(SelectedCategoryTransactionGroup.MoneyInTotal)</strong>
+                                        </div>
+                                        <div>
+                                            <span>Money out</span>
+                                            <strong>@FormatCurrency(SelectedCategoryTransactionGroup.MoneyOutTotal)</strong>
+                                        </div>
+                                        <div>
+                                            <span>Fees</span>
+                                            <strong>@FormatCurrency(SelectedCategoryTransactionGroup.FeeTotal)</strong>
+                                        </div>
+                                    </div>
+
+                                    <div class="savings-target-section-heading">
+                                        <span>Rules</span>
+                                        <strong>@SelectedTransactionCategory.Rules.Count</strong>
+                                    </div>
+
+                                    <div class="category-rules-table">
+                                        <table class="insights-native-table">
+                                            <thead>
+                                                <tr>
+                                                    <th>Provider</th>
+                                                    <th>Match</th>
+                                                    <th>Value</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                @foreach (var rule in SelectedTransactionCategory.Rules)
+                                                {
+                                                    <tr>
+                                                        <td>@rule.Provider</td>
+                                                        <td>@FormatMatchType(rule.MatchType)</td>
+                                                        <td>@rule.MatchValue</td>
+                                                    </tr>
+                                                }
+                                            </tbody>
+                                        </table>
+                                    </div>
+
+                                    <div class="savings-target-section-heading">
+                                        <span>Transactions</span>
+                                        <strong>@SelectedCategoryTransactionGroup.Transactions.Count</strong>
+                                    </div>
+
+                                    <div class="transactions-table-shell category-transactions-table">
+                                        @if (!SelectedCategoryTransactionGroup.Transactions.Any())
+                                        {
+                                            <div class="budget-empty-state">
+                                                <strong>No matching transactions</strong>
+                                                <span>Adjust filters or category rules to see matching transactions.</span>
+                                            </div>
+                                        }
+                                        else
+                                        {
+                                            <div class="transactions-table-header">
+                                                <table class="insights-native-table">
+                                                    <colgroup>
+                                                        @CategoryTransactionColumnGroup
+                                                    </colgroup>
+                                                    <thead>
+                                                        <tr>
+                                                            <th>Provider</th>
+                                                            <th>Date</th>
+                                                            <th>Description</th>
+                                                            <th>Category</th>
+                                                            <th class="numeric-cell">In</th>
+                                                            <th class="numeric-cell">Out</th>
+                                                            <th class="numeric-cell">Fees</th>
+                                                            <th class="numeric-cell">Balance</th>
+                                                        </tr>
+                                                    </thead>
+                                                </table>
+                                            </div>
+
+                                            <div class="transactions-table-body">
+                                                <table class="insights-native-table">
+                                                    <colgroup>
+                                                        @CategoryTransactionColumnGroup
+                                                    </colgroup>
+                                                    <tbody>
+                                                        @foreach (var transaction in SelectedCategoryTransactionGroup.Transactions)
+                                                        {
+                                                            <tr>
+                                                                <td>@transaction.Provider</td>
+                                                                <td>@transaction.Date.ToString("dd MMM yyyy")</td>
+                                                                <td>@transaction.Description</td>
+                                                                <td>@transaction.Category</td>
+                                                                <td class="numeric-cell">@FormatOptionalCurrency(transaction.MoneyIn)</td>
+                                                                <td class="numeric-cell">@FormatOptionalCurrency(transaction.MoneyOut)</td>
+                                                                <td class="numeric-cell">@FormatOptionalCurrency(transaction.Fee)</td>
+                                                                <td class="numeric-cell">@FormatOptionalCurrency(transaction.Balance)</td>
+                                                            </tr>
+                                                        }
+                                                    </tbody>
+                                                </table>
+                                            </div>
+
+                                            <div class="transactions-table-footer">
+                                                <table class="insights-native-table">
+                                                    <colgroup>
+                                                        @CategoryTransactionColumnGroup
+                                                    </colgroup>
+                                                    <tfoot>
+                                                        <tr>
+                                                            <td colspan="4"><strong>Totals</strong></td>
+                                                            <td class="numeric-cell"><strong>@FormatCurrency(SelectedCategoryTransactionGroup.MoneyInTotal)</strong></td>
+                                                            <td class="numeric-cell"><strong>@FormatCurrency(SelectedCategoryTransactionGroup.MoneyOutTotal)</strong></td>
+                                                            <td class="numeric-cell"><strong>@FormatCurrency(SelectedCategoryTransactionGroup.FeeTotal)</strong></td>
+                                                            <td class="numeric-cell"><strong>-</strong></td>
+                                                        </tr>
+                                                    </tfoot>
+                                                </table>
+                                            </div>
+                                        }
+                                    </div>
+                                }
+                            </section>
+                        </div>
+                    }
                 }
                 else
                 {
@@ -615,5 +827,127 @@
                 }
             </MudPaper>
         </section>
+    }
+
+    @if (isCategoryDialogOpen)
+    {
+        <div class="savings-modal-backdrop" @onclick="CloseCategoryDialog">
+            <div class="savings-target-modal transaction-category-modal" @onclick:stopPropagation>
+                <div class="panel-heading">
+                    <div>
+                        <h3>@CategoryDialogTitle</h3>
+                    </div>
+                    <MudIconButton Icon="@Icons.Material.Rounded.Close"
+                                   Size="Size.Small"
+                                   Color="Color.Primary"
+                                   OnClick="CloseCategoryDialog" />
+                </div>
+
+                @if (!string.IsNullOrWhiteSpace(categoryActionErrorMessage))
+                {
+                    <MudAlert Severity="Severity.Error" Variant="Variant.Outlined">
+                        @categoryActionErrorMessage
+                    </MudAlert>
+                }
+
+                <MudTextField T="string"
+                              Label="Category name"
+                              Variant="Variant.Outlined"
+                              Margin="Margin.Dense"
+                              @bind-Value="categoryName" />
+
+                <div class="category-rule-builder">
+                    <div class="panel-subheading">
+                        <span>Rules</span>
+                        <strong>@categoryRules.Count</strong>
+                    </div>
+                    <div class="category-rule-grid">
+                        <MudSelect T="string"
+                                   Label="Bank"
+                                   Variant="Variant.Outlined"
+                                   Margin="Margin.Dense"
+                                   Value="categoryRuleProvider"
+                                   ValueChanged="OnCategoryRuleProviderChanged">
+                            <MudSelectItem T="string" Value="@("Capitec")">Capitec</MudSelectItem>
+                            <MudSelectItem T="string" Value="@("Discovery")">Discovery</MudSelectItem>
+                        </MudSelect>
+                        <MudSelect T="TransactionCategoryRuleMatchType"
+                                   Label="Match"
+                                   Variant="Variant.Outlined"
+                                   Margin="Margin.Dense"
+                                   Value="categoryRuleMatchType"
+                                   ValueChanged="OnCategoryRuleMatchTypeChanged">
+                            <MudSelectItem T="TransactionCategoryRuleMatchType" Value="@TransactionCategoryRuleMatchType.TransactionType">Transaction type</MudSelectItem>
+                            <MudSelectItem T="TransactionCategoryRuleMatchType" Value="@TransactionCategoryRuleMatchType.Description">Description</MudSelectItem>
+                        </MudSelect>
+                        <div class="budget-search-select">
+                            <span class="budget-search-label">Value</span>
+                            <button type="button"
+                                    class="budget-search-trigger"
+                                    disabled="@string.IsNullOrWhiteSpace(categoryRuleProvider)"
+                                    aria-expanded="@isCategoryRuleValueDropdownOpen"
+                                    @onclick="ToggleCategoryRuleValueDropdown">
+                                <span>@(categoryRuleValue ?? "Select value")</span>
+                                <span aria-hidden="true">v</span>
+                            </button>
+                            @if (isCategoryRuleValueDropdownOpen)
+                            {
+                                <div class="budget-search-panel">
+                                    <MudTextField T="string"
+                                                  Placeholder="Search values"
+                                                  Variant="Variant.Outlined"
+                                                  Margin="Margin.Dense"
+                                                  Immediate="true"
+                                                  @bind-Value="categoryRuleSearch" />
+                                    <div class="budget-search-options">
+                                        @foreach (var value in FilteredCategoryRuleValueOptions)
+                                        {
+                                            <button type="button" @onclick="() => SelectCategoryRuleValue(value)">
+                                                @value
+                                            </button>
+                                        }
+                                        @if (FilteredCategoryRuleValueOptions.Count == 0)
+                                        {
+                                            <p>No values found.</p>
+                                        }
+                                    </div>
+                                </div>
+                            }
+                        </div>
+                        <MudButton Variant="Variant.Outlined"
+                                   Color="Color.Primary"
+                                   Size="Size.Medium"
+                                   Disabled="@IsAddCategoryRuleDisabled"
+                                   OnClick="AddCategoryRule">
+                            Add rule
+                        </MudButton>
+                    </div>
+
+                    <div class="budget-rules">
+                        @foreach (var rule in categoryRules)
+                        {
+                            <span>
+                                @FormatCategoryRuleLabel(rule)
+                                <button type="button" @onclick="() => RemoveCategoryRule(rule)" aria-label="Remove rule">x</button>
+                            </span>
+                        }
+                    </div>
+                </div>
+
+                <div class="modal-actions">
+                    <MudButton Variant="Variant.Filled"
+                               Color="Color.Primary"
+                               Disabled="@IsSaveCategoryDisabled"
+                               OnClick="SaveCategoryAsync">
+                        Save category
+                    </MudButton>
+                    <MudButton Variant="Variant.Outlined"
+                               Color="Color.Primary"
+                               OnClick="CloseCategoryDialog">
+                        Cancel
+                    </MudButton>
+                </div>
+            </div>
+        </div>
     }
 </section>

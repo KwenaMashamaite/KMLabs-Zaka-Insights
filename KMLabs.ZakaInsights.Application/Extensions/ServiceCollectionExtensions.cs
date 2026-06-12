@@ -35,6 +35,7 @@ namespace KMLabs.ZakaInsights.Application.Extensions
             services.AddScoped<ICapitecBankService, CapitecBankService>();
             services.AddScoped<ISavingsService, SavingsService>();
             services.AddScoped<IBudgetService, BudgetService>();
+            services.AddScoped<ITransactionCategorizationService, TransactionCategorizationService>();
 
             // Html templates
             services.AddScoped<HtmlRenderer>();

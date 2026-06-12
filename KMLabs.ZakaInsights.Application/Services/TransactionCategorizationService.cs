@@ -1,0 +1,238 @@
+using System.Transactions;
+using KMLabs.ZakaInsights.Application.Interfaces;
+using KMLabs.ZakaInsights.Application.Security;
+using KMLabs.ZakaInsights.DataAccess.Categorization.Context;
+using KMLabs.ZakaInsights.DTOs.Categorization;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
+using CategoryEntity = KMLabs.ZakaInsights.DataAccess.Categorization.Entities.TransactionCategory;
+using RuleEntity = KMLabs.ZakaInsights.DataAccess.Categorization.Entities.TransactionCategoryRule;
+
+namespace KMLabs.ZakaInsights.Application.Services
+{
+    /// <inheritdoc />
+    public sealed class TransactionCategorizationService : ITransactionCategorizationService
+    {
+        private const string CapitecProvider = "Capitec";
+        private const string DiscoveryProvider = "Discovery";
+
+        private readonly CategorizationDbContext _categorizationDb;
+        private readonly ICapitecBankService _capitecBankService;
+        private readonly IDiscoveryBankService _discoveryBankService;
+        private readonly ICurrentUserContext _currentUser;
+        private readonly ILogger<TransactionCategorizationService> _logger;
+
+        public TransactionCategorizationService(
+            CategorizationDbContext categorizationDb,
+            ICapitecBankService capitecBankService,
+            IDiscoveryBankService discoveryBankService,
+            ICurrentUserContext currentUser,
+            ILogger<TransactionCategorizationService> logger)
+        {
+            _categorizationDb = categorizationDb;
+            _capitecBankService = capitecBankService;
+            _discoveryBankService = discoveryBankService;
+            _currentUser = currentUser;
+            _logger = logger;
+        }
+
+        /// <inheritdoc />
+        public async Task<IReadOnlyList<TransactionCategory>> GetCategoriesAsync(CancellationToken ct = default)
+        {
+            var categories = await _categorizationDb.TransactionCategories
+                .AsNoTracking()
+                .Include(category => category.Rules)
+                .Where(category => category.UserId == _currentUser.UserId)
+                .OrderBy(category => category.Name)
+                .ToListAsync(ct);
+
+            return categories.Select(ToDto).ToList();
+        }
+
+        /// <inheritdoc />
+        public async Task<IReadOnlyList<TransactionCategoryRuleOptions>> GetRuleOptionsAsync(CancellationToken ct = default)
+        {
+            var capitecTypes = await _capitecBankService.GetTransactionCategoriesAsync(ct);
+            var capitecDescriptions = await _capitecBankService.GetTransactionDescriptionsAsync(ct);
+            var discoveryTypes = await _discoveryBankService.GetTransactionCategoriesAsync(ct);
+            var discoveryDescriptions = await _discoveryBankService.GetTransactionDescriptionsAsync(ct);
+
+            return
+            [
+                new TransactionCategoryRuleOptions(CapitecProvider, capitecTypes, capitecDescriptions),
+                new TransactionCategoryRuleOptions(DiscoveryProvider, discoveryTypes, discoveryDescriptions)
+            ];
+        }
+
+        /// <inheritdoc />
+        public async Task<TransactionCategory> CreateCategoryAsync(
+            SaveTransactionCategoryRequest request,
+            CancellationToken ct = default)
+        {
+            Validate(request);
+
+            var category = new CategoryEntity
+            {
+                UserId = _currentUser.UserId,
+                Name = request.Name.Trim(),
+                CreatedAtUtc = DateTime.UtcNow
+            };
+
+            foreach (var rule in request.Rules.Select(ToRuleEntity))
+            {
+                rule.UserId = _currentUser.UserId;
+                category.Rules.Add(rule);
+            }
+
+            _categorizationDb.TransactionCategories.Add(category);
+            await _categorizationDb.SaveChangesAsync(ct);
+
+            return ToDto(category);
+        }
+
+        /// <inheritdoc />
+        public async Task<TransactionCategory> UpdateCategoryAsync(
+            int id,
+            SaveTransactionCategoryRequest request,
+            CancellationToken ct = default)
+        {
+            Validate(request);
+
+            var category = await _categorizationDb.TransactionCategories
+                .Include(category => category.Rules)
+                .FirstOrDefaultAsync(
+                    category => category.Id == id && category.UserId == _currentUser.UserId,
+                    ct);
+
+            if (category == null)
+            {
+                throw new InvalidOperationException("Transaction category not found.");
+            }
+
+            category.Name = request.Name.Trim();
+            _categorizationDb.TransactionCategoryRules.RemoveRange(category.Rules);
+            category.Rules.Clear();
+
+            foreach (var rule in request.Rules.Select(ToRuleEntity))
+            {
+                rule.UserId = _currentUser.UserId;
+                category.Rules.Add(rule);
+            }
+
+            await _categorizationDb.SaveChangesAsync(ct);
+
+            return ToDto(category);
+        }
+
+        /// <inheritdoc />
+        public async Task DeleteCategoryAsync(int id, CancellationToken ct = default)
+        {
+            var category = await _categorizationDb.TransactionCategories
+                .FirstOrDefaultAsync(
+                    category => category.Id == id && category.UserId == _currentUser.UserId,
+                    ct);
+
+            if (category == null)
+            {
+                return;
+            }
+
+            _categorizationDb.TransactionCategories.Remove(category);
+            await _categorizationDb.SaveChangesAsync(ct);
+        }
+
+        /// <inheritdoc />
+        public async Task DeleteUserDataAsync(string userId, CancellationToken ct = default)
+        {
+            _logger.LogInformation("Deleting transaction categorization data for {UserId}.", userId);
+
+            if (Transaction.Current != null)
+            {
+                await DeleteUserDataCoreAsync(userId, ct);
+                return;
+            }
+
+            await using var transaction = await _categorizationDb.Database.BeginTransactionAsync(ct);
+            try
+            {
+                await DeleteUserDataCoreAsync(userId, ct);
+                await transaction.CommitAsync(ct);
+            }
+            catch
+            {
+                await transaction.RollbackAsync(ct);
+                throw;
+            }
+        }
+
+        private async Task DeleteUserDataCoreAsync(string userId, CancellationToken ct)
+        {
+            await _categorizationDb.TransactionCategories
+                .Where(category => category.UserId == userId)
+                .ExecuteDeleteAsync(ct);
+        }
+
+        private static void Validate(SaveTransactionCategoryRequest request)
+        {
+            if (string.IsNullOrWhiteSpace(request.Name))
+            {
+                throw new InvalidOperationException("Category name is required.");
+            }
+
+            if (request.Rules.Count == 0)
+            {
+                throw new InvalidOperationException("Add at least one category rule.");
+            }
+
+            foreach (var rule in request.Rules)
+            {
+                if (string.IsNullOrWhiteSpace(rule.Provider))
+                {
+                    throw new InvalidOperationException("Each category rule must have a provider.");
+                }
+
+                if (string.IsNullOrWhiteSpace(rule.MatchValue))
+                {
+                    throw new InvalidOperationException("Each category rule must have a value.");
+                }
+            }
+        }
+
+        private static RuleEntity ToRuleEntity(SaveTransactionCategoryRuleRequest request)
+        {
+            return new RuleEntity
+            {
+                Provider = request.Provider.Trim(),
+                MatchType = request.MatchType.ToString(),
+                MatchValue = request.MatchValue.Trim()
+            };
+        }
+
+        private static TransactionCategory ToDto(CategoryEntity category)
+        {
+            return new TransactionCategory(
+                category.Id,
+                category.Name,
+                category.CreatedAtUtc,
+                category.Rules
+                    .OrderBy(rule => rule.Provider)
+                    .ThenBy(rule => rule.MatchType)
+                    .ThenBy(rule => rule.MatchValue)
+                    .Select(ToRuleDto)
+                    .ToList());
+        }
+
+        private static TransactionCategoryRule ToRuleDto(RuleEntity rule)
+        {
+            var matchType = Enum.TryParse<TransactionCategoryRuleMatchType>(rule.MatchType, out var parsed)
+                ? parsed
+                : TransactionCategoryRuleMatchType.TransactionType;
+
+            return new TransactionCategoryRule(
+                rule.Id,
+                rule.Provider,
+                matchType,
+                rule.MatchValue);
+        }
+    }
+}

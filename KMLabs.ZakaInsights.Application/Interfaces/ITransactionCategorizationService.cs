@@ -1,0 +1,58 @@
+using KMLabs.ZakaInsights.DTOs.Categorization;
+
+namespace KMLabs.ZakaInsights.Application.Interfaces
+{
+    /// <summary>
+    /// Manages user-defined transaction categories and the rules that assign transactions to them.
+    /// </summary>
+    public interface ITransactionCategorizationService
+    {
+        /// <summary>
+        /// Transaction categories owned by the signed-in user.
+        /// </summary>
+        /// <param name="ct">A token used to cancel the request.</param>
+        /// <returns>The user's transaction categories.</returns>
+        Task<IReadOnlyList<TransactionCategory>> GetCategoriesAsync(CancellationToken ct = default);
+
+        /// <summary>
+        /// Provider-specific transaction values that can be used in category rules.
+        /// </summary>
+        /// <param name="ct">A token used to cancel the request.</param>
+        /// <returns>The values available for category rules.</returns>
+        Task<IReadOnlyList<TransactionCategoryRuleOptions>> GetRuleOptionsAsync(CancellationToken ct = default);
+
+        /// <summary>
+        /// A transaction category with assignment rules.
+        /// </summary>
+        /// <param name="request">The category details.</param>
+        /// <param name="ct">A token used to cancel the request.</param>
+        /// <returns>The saved category.</returns>
+        Task<TransactionCategory> CreateCategoryAsync(SaveTransactionCategoryRequest request, CancellationToken ct = default);
+
+        /// <summary>
+        /// A revised transaction category and its assignment rules.
+        /// </summary>
+        /// <param name="id">The category identifier.</param>
+        /// <param name="request">The category details.</param>
+        /// <param name="ct">A token used to cancel the request.</param>
+        /// <returns>The saved category.</returns>
+        Task<TransactionCategory> UpdateCategoryAsync(
+            int id,
+            SaveTransactionCategoryRequest request,
+            CancellationToken ct = default);
+
+        /// <summary>
+        /// Transaction category removal.
+        /// </summary>
+        /// <param name="id">The category identifier.</param>
+        /// <param name="ct">A token used to cancel the request.</param>
+        Task DeleteCategoryAsync(int id, CancellationToken ct = default);
+
+        /// <summary>
+        /// Permanently deletes transaction categorization data owned by an account.
+        /// </summary>
+        /// <param name="userId">The account identifier.</param>
+        /// <param name="ct">A token used to cancel the request.</param>
+        Task DeleteUserDataAsync(string userId, CancellationToken ct = default);
+    }
+}

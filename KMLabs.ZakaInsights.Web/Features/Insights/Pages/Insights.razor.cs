@@ -1,6 +1,7 @@
 using KMLabs.ZakaInsights.DTOs.Banking.Common;
 using KMLabs.ZakaInsights.DTOs.Banking.Capitec;
 using KMLabs.ZakaInsights.DTOs.Banking.Discovery;
+using KMLabs.ZakaInsights.DTOs.Categorization;
 using KMLabs.ZakaInsights.Web.Clients;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Rendering;
@@ -42,16 +43,31 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
         private bool hasLoadedAccounts;
         private bool filtersExpanded;
         private bool sortExpanded;
+        private bool isCategoryDialogOpen;
+        private bool isCategoryRuleValueDropdownOpen;
         private InsightMode insightMode = InsightMode.BuiltIn;
         private InsightView activeView = InsightView.Overview;
+        private TransactionSubView transactionSubView = TransactionSubView.List;
         private InsightGraphType selectedGraphType = InsightGraphType.Cashflow;
         private string? agentInstruction;
+        private int? selectedCategoryId;
+        private int? editingCategoryId;
+        private string? categoryName;
+        private string? categoryRuleProvider;
+        private TransactionCategoryRuleMatchType categoryRuleMatchType = TransactionCategoryRuleMatchType.TransactionType;
+        private string? categoryRuleValue;
+        private string? categoryRuleSearch;
+        private string? categoryActionErrorMessage;
 
         private static readonly CultureInfo CurrencyCulture = CultureInfo.GetCultureInfo("en-ZA");
 
         private IReadOnlyList<BankAccountInfo> accountOptions = Array.Empty<BankAccountInfo>();
         private IReadOnlyList<TransactionSummary> summaries = Array.Empty<TransactionSummary>();
         private IReadOnlyList<InsightTransactionRow> transactions = Array.Empty<InsightTransactionRow>();
+        private IReadOnlyList<InsightTransactionRow> selectedCategoryTransactions = Array.Empty<InsightTransactionRow>();
+        private IReadOnlyList<TransactionCategory> transactionCategories = Array.Empty<TransactionCategory>();
+        private IReadOnlyList<TransactionCategoryRuleOptions> categoryRuleOptions = Array.Empty<TransactionCategoryRuleOptions>();
+        private List<SaveTransactionCategoryRuleRequest> categoryRules = [];
 
         private IReadOnlyList<InsightMetric> Metrics =>
             new[]
@@ -141,6 +157,43 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
                 InsightGraphType.MoneyInCategories or
                 InsightGraphType.FeeCategories;
 
+        private IReadOnlyList<CategoryTransactionGroup> CategoryTransactionGroups => BuildCategoryTransactionGroups();
+
+        private TransactionCategory? SelectedTransactionCategory =>
+            transactionCategories.FirstOrDefault(category => category.Id == selectedCategoryId) ??
+            transactionCategories.FirstOrDefault();
+
+        private CategoryTransactionGroup? SelectedCategoryTransactionGroup =>
+            SelectedTransactionCategory == null
+                ? null
+                : new CategoryTransactionGroup(
+                    SelectedTransactionCategory,
+                    SelectedTransactionCategory.Name,
+                    selectedCategoryTransactions.ToList());
+
+        private string CategoryDialogTitle => editingCategoryId.HasValue ? "Edit category" : "New category";
+
+        private bool IsAddCategoryRuleDisabled =>
+            string.IsNullOrWhiteSpace(categoryRuleProvider) ||
+            string.IsNullOrWhiteSpace(categoryRuleValue);
+
+        private bool IsSaveCategoryDisabled =>
+            string.IsNullOrWhiteSpace(categoryName) ||
+            categoryRules.Count == 0;
+
+        private IReadOnlyList<string> CategoryRuleValueOptions => categoryRuleOptions
+            .Where(option => string.Equals(option.Provider, categoryRuleProvider, StringComparison.OrdinalIgnoreCase))
+            .SelectMany(option => categoryRuleMatchType == TransactionCategoryRuleMatchType.TransactionType
+                ? option.TransactionTypes
+                : option.Descriptions)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .OrderBy(value => value)
+            .ToList();
+
+        private IReadOnlyList<string> FilteredCategoryRuleValueOptions => FilterOptions(
+            CategoryRuleValueOptions,
+            categoryRuleSearch).ToList();
+
         private string SelectedGraphTitle => selectedGraphType switch
         {
             InsightGraphType.MoneyOutCategories => "Money out by category",
@@ -171,6 +224,18 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
             }
         };
 
+        private RenderFragment CategoryTransactionColumnGroup => builder =>
+        {
+            AddColumn(builder, 0, "120px");
+            AddColumn(builder, 1, "110px");
+            AddColumn(builder, 2, "34%");
+            AddColumn(builder, 3, "17%");
+            AddColumn(builder, 4, "130px");
+            AddColumn(builder, 5, "130px");
+            AddColumn(builder, 6, "120px");
+            AddColumn(builder, 7, "140px");
+        };
+
         private static readonly IReadOnlyList<SortOption> CapitecSortOptions =
         [
             new(nameof(CapitecBankTransactionSortBy.Date), "Date"),
@@ -194,6 +259,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
         protected override async Task OnInitializedAsync()
         {
             await LoadAccountsAsync();
+            await LoadCategorizationAsync();
             await LoadInsightsAsync();
         }
 
@@ -299,6 +365,16 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
             activeView = view;
         }
 
+        private async Task SetTransactionSubView(TransactionSubView view)
+        {
+            transactionSubView = view;
+
+            if (transactionSubView == TransactionSubView.Categories)
+            {
+                await LoadSelectedCategoryTransactionsAsync();
+            }
+        }
+
         private Task OnInsightModeChanged(InsightMode mode)
         {
             insightMode = mode;
@@ -402,6 +478,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
 
             transactions = transactionResults
                 .Select(transaction => new InsightTransactionRow(
+                    "Capitec",
                     transaction.Date,
                     transaction.Description,
                     transaction.Classification,
@@ -476,6 +553,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
 
             transactions = transactionResults
                 .Select(transaction => new InsightTransactionRow(
+                    "Discovery",
                     transaction.Date,
                     transaction.Details,
                     transaction.Type,
@@ -486,6 +564,30 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
                 .ToList();
 
             summaries = summaryResults;
+        }
+
+        private async Task LoadCategorizationAsync()
+        {
+            try
+            {
+                transactionCategories = await ZakaInsightsClient
+                    .GetAsync<IReadOnlyList<TransactionCategory>>("api/transaction-categories");
+                categoryRuleOptions = await ZakaInsightsClient
+                    .GetAsync<IReadOnlyList<TransactionCategoryRuleOptions>>("api/transaction-categories/rule-options");
+
+                if (selectedCategoryId.HasValue &&
+                    transactionCategories.All(category => category.Id != selectedCategoryId.Value))
+                {
+                    selectedCategoryId = null;
+                }
+
+                selectedCategoryId ??= transactionCategories.FirstOrDefault()?.Id;
+                await LoadSelectedCategoryTransactionsAsync();
+            }
+            catch (Exception ex)
+            {
+                categoryActionErrorMessage = ex.Message;
+            }
         }
 
         private async Task ClearFiltersAsync()
@@ -606,6 +708,365 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
         private string GetViewButtonClass(InsightView view)
         {
             return activeView == view ? "active-view-button" : string.Empty;
+        }
+
+        private string GetTransactionSubViewButtonClass(TransactionSubView view)
+        {
+            return transactionSubView == view ? "active-view-button" : string.Empty;
+        }
+
+        private string GetCategoryCardClass(TransactionCategory category)
+        {
+            return SelectedTransactionCategory?.Id == category.Id ? "selected" : string.Empty;
+        }
+
+        private async Task SelectTransactionCategory(int categoryId)
+        {
+            selectedCategoryId = categoryId;
+            await LoadSelectedCategoryTransactionsAsync();
+        }
+
+        private static string FormatCategoryRuleLabel(SaveTransactionCategoryRuleRequest rule)
+        {
+            var match = rule.MatchType == TransactionCategoryRuleMatchType.Description
+                ? $"contains \"{rule.MatchValue}\""
+                : rule.MatchValue;
+
+            return $"{rule.Provider} + {match}";
+        }
+
+        private static string FormatMatchType(TransactionCategoryRuleMatchType matchType)
+        {
+            return matchType == TransactionCategoryRuleMatchType.Description
+                ? "Description"
+                : "Transaction type";
+        }
+
+        private void OpenCreateCategoryDialog()
+        {
+            editingCategoryId = null;
+            categoryName = null;
+            categoryRules = [];
+            ClearCategoryRuleForm();
+            categoryActionErrorMessage = null;
+            isCategoryDialogOpen = true;
+        }
+
+        private void OpenEditCategoryDialog(TransactionCategory category)
+        {
+            editingCategoryId = category.Id;
+            categoryName = category.Name;
+            categoryRules = category.Rules
+                .Select(rule => new SaveTransactionCategoryRuleRequest(
+                    rule.Provider,
+                    rule.MatchType,
+                    rule.MatchValue))
+                .ToList();
+            ClearCategoryRuleForm();
+            categoryActionErrorMessage = null;
+            isCategoryDialogOpen = true;
+        }
+
+        private void CloseCategoryDialog()
+        {
+            isCategoryDialogOpen = false;
+            editingCategoryId = null;
+            categoryActionErrorMessage = null;
+            ClearCategoryRuleForm();
+        }
+
+        private async Task SaveCategoryAsync()
+        {
+            if (IsSaveCategoryDisabled)
+            {
+                return;
+            }
+
+            categoryActionErrorMessage = null;
+
+            try
+            {
+                var request = new SaveTransactionCategoryRequest(
+                    categoryName?.Trim() ?? string.Empty,
+                    categoryRules);
+
+                if (editingCategoryId.HasValue)
+                {
+                    await ZakaInsightsClient.PutAsync<SaveTransactionCategoryRequest, TransactionCategory>(
+                        $"api/transaction-categories/{editingCategoryId.Value}",
+                        request);
+                }
+                else
+                {
+                    await ZakaInsightsClient.PostAsync<SaveTransactionCategoryRequest, TransactionCategory>(
+                        "api/transaction-categories",
+                        request);
+                }
+
+                isCategoryDialogOpen = false;
+                await LoadCategorizationAsync();
+                selectedCategoryId = transactionCategories
+                    .FirstOrDefault(category => string.Equals(category.Name, request.Name, StringComparison.OrdinalIgnoreCase))
+                    ?.Id ?? selectedCategoryId;
+            }
+            catch (Exception ex)
+            {
+                categoryActionErrorMessage = ex.Message;
+            }
+        }
+
+        private async Task DeleteCategoryAsync(TransactionCategory category)
+        {
+            categoryActionErrorMessage = null;
+
+            try
+            {
+                await ZakaInsightsClient.DeleteAsync($"api/transaction-categories/{category.Id}");
+                await LoadCategorizationAsync();
+                await LoadSelectedCategoryTransactionsAsync();
+            }
+            catch (Exception ex)
+            {
+                categoryActionErrorMessage = ex.Message;
+            }
+        }
+
+        private void AddCategoryRule()
+        {
+            if (IsAddCategoryRuleDisabled)
+            {
+                return;
+            }
+
+            categoryRules.Add(new SaveTransactionCategoryRuleRequest(
+                categoryRuleProvider?.Trim() ?? string.Empty,
+                categoryRuleMatchType,
+                categoryRuleValue?.Trim() ?? string.Empty));
+
+            ClearCategoryRuleForm();
+        }
+
+        private void RemoveCategoryRule(SaveTransactionCategoryRuleRequest rule)
+        {
+            categoryRules.Remove(rule);
+        }
+
+        private void OnCategoryRuleProviderChanged(string value)
+        {
+            categoryRuleProvider = Clean(value);
+            categoryRuleValue = null;
+            categoryRuleSearch = null;
+            isCategoryRuleValueDropdownOpen = false;
+        }
+
+        private void OnCategoryRuleMatchTypeChanged(TransactionCategoryRuleMatchType value)
+        {
+            categoryRuleMatchType = value;
+            categoryRuleValue = null;
+            categoryRuleSearch = null;
+            isCategoryRuleValueDropdownOpen = false;
+        }
+
+        private void ToggleCategoryRuleValueDropdown()
+        {
+            if (string.IsNullOrWhiteSpace(categoryRuleProvider))
+            {
+                return;
+            }
+
+            isCategoryRuleValueDropdownOpen = !isCategoryRuleValueDropdownOpen;
+        }
+
+        private void SelectCategoryRuleValue(string value)
+        {
+            categoryRuleValue = value;
+            categoryRuleSearch = null;
+            isCategoryRuleValueDropdownOpen = false;
+        }
+
+        private void ClearCategoryRuleForm()
+        {
+            categoryRuleProvider = null;
+            categoryRuleMatchType = TransactionCategoryRuleMatchType.TransactionType;
+            categoryRuleValue = null;
+            categoryRuleSearch = null;
+            isCategoryRuleValueDropdownOpen = false;
+        }
+
+        private IReadOnlyList<CategoryTransactionGroup> BuildCategoryTransactionGroups()
+        {
+            var groups = transactionCategories
+                .Select(category => new CategoryTransactionGroup(
+                    category,
+                    category.Name,
+                    new List<InsightTransactionRow>()))
+                .ToList();
+
+            var uncategorized = new List<InsightTransactionRow>();
+
+            foreach (var transaction in transactions)
+            {
+                var group = groups.FirstOrDefault(item => MatchesCategory(item.Category!, transaction));
+
+                if (group == null)
+                {
+                    uncategorized.Add(transaction);
+                }
+                else
+                {
+                    group.Transactions.Add(transaction);
+                }
+            }
+
+            var result = groups
+                .Where(group => group.Transactions.Count > 0)
+                .OrderBy(group => group.Name)
+                .ToList();
+
+            if (uncategorized.Count > 0)
+            {
+                result.Add(new CategoryTransactionGroup(null, "Uncategorized", uncategorized));
+            }
+
+            return result;
+        }
+
+        private CategoryTransactionGroup BuildCategoryTransactionGroup(TransactionCategory category)
+        {
+            var categoryTransactions = transactions
+                .Where(transaction => MatchesCategory(category, transaction))
+                .ToList();
+
+            return new CategoryTransactionGroup(category, category.Name, categoryTransactions);
+        }
+
+        private async Task LoadSelectedCategoryTransactionsAsync()
+        {
+            if (SelectedTransactionCategory == null)
+            {
+                selectedCategoryTransactions = [];
+                return;
+            }
+
+            var categoryTransactions = new List<InsightTransactionRow>();
+
+            foreach (var rule in SelectedTransactionCategory.Rules)
+            {
+                if (string.Equals(rule.Provider, "Capitec", StringComparison.OrdinalIgnoreCase))
+                {
+                    var filter = new CapitecBankTransactionFilter
+                    {
+                        FromDate = fromDate,
+                        ToDate = toDate,
+                        Classification = rule.MatchType == TransactionCategoryRuleMatchType.TransactionType
+                            ? rule.MatchValue
+                            : null,
+                        Description = rule.MatchType == TransactionCategoryRuleMatchType.Description
+                            ? rule.MatchValue
+                            : null,
+                        Sort = new CapitecBankTransactionSort
+                        {
+                            SortBy = CapitecBankTransactionSortBy.Date,
+                            Direction = TransactionSortDirection.Descending
+                        }
+                    };
+
+                    var capitecTransactions = await ZakaInsightsClient
+                        .PostAsync<CapitecBankTransactionFilter, IReadOnlyList<CapitecBankTransaction>>(
+                            "api/capitec-bank/transactions",
+                            filter);
+
+                    categoryTransactions.AddRange(capitecTransactions.Select(transaction => new InsightTransactionRow(
+                        "Capitec",
+                        transaction.Date,
+                        transaction.Description,
+                        transaction.Classification,
+                        transaction.MoneyIn,
+                        transaction.MoneyOut.HasValue ? -transaction.MoneyOut.Value : null,
+                        transaction.Fee.HasValue ? -transaction.Fee.Value : null,
+                        transaction.Balance)));
+                }
+                else if (string.Equals(rule.Provider, "Discovery", StringComparison.OrdinalIgnoreCase))
+                {
+                    var filter = new DiscoveryBankTransactionFilter
+                    {
+                        FromDate = fromDate,
+                        ToDate = toDate,
+                        Type = rule.MatchType == TransactionCategoryRuleMatchType.TransactionType
+                            ? rule.MatchValue
+                            : null,
+                        Details = rule.MatchType == TransactionCategoryRuleMatchType.Description
+                            ? rule.MatchValue
+                            : null,
+                        Sort = new DiscoveryBankTransactionSort
+                        {
+                            SortBy = DiscoveryBankTransactionSortBy.Date,
+                            Direction = TransactionSortDirection.Descending
+                        }
+                    };
+
+                    var discoveryTransactions = await ZakaInsightsClient
+                        .PostAsync<DiscoveryBankTransactionFilter, IReadOnlyList<DiscoveryBankTransaction>>(
+                            "api/discovery-bank/transactions",
+                            filter);
+
+                    categoryTransactions.AddRange(discoveryTransactions.Select(transaction => new InsightTransactionRow(
+                        "Discovery",
+                        transaction.Date,
+                        transaction.Details,
+                        transaction.Type,
+                        transaction.IsCredit ? transaction.Amount : null,
+                        transaction.IsCredit ? null : transaction.Amount,
+                        null,
+                        null)));
+                }
+            }
+
+            selectedCategoryTransactions = categoryTransactions
+                .DistinctBy(transaction => new
+                {
+                    transaction.Provider,
+                    transaction.Date,
+                    transaction.Description,
+                    transaction.Category,
+                    transaction.MoneyIn,
+                    transaction.MoneyOut,
+                    transaction.Fee,
+                    transaction.Balance
+                })
+                .OrderByDescending(transaction => transaction.Date)
+                .ThenBy(transaction => transaction.Description)
+                .ToList();
+        }
+
+        private static bool MatchesCategory(TransactionCategory category, InsightTransactionRow transaction)
+        {
+            return category.Rules.Any(rule => MatchesCategoryRule(rule, transaction));
+        }
+
+        private static bool MatchesCategoryRule(TransactionCategoryRule rule, InsightTransactionRow transaction)
+        {
+            if (!string.Equals(rule.Provider, transaction.Provider, StringComparison.OrdinalIgnoreCase))
+            {
+                return false;
+            }
+
+            return rule.MatchType switch
+            {
+                TransactionCategoryRuleMatchType.Description =>
+                    transaction.Description.Contains(rule.MatchValue, StringComparison.OrdinalIgnoreCase),
+                _ => string.Equals(transaction.Category, rule.MatchValue, StringComparison.OrdinalIgnoreCase)
+            };
+        }
+
+        private static IEnumerable<string> FilterOptions(IEnumerable<string> options, string? value)
+        {
+            if (string.IsNullOrWhiteSpace(value))
+            {
+                return options;
+            }
+
+            return options.Where(option => option.Contains(value.Trim(), StringComparison.OrdinalIgnoreCase));
         }
 
         private static string FormatInsightMode(InsightMode mode)
@@ -1032,6 +1493,12 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
             Breakdown
         }
 
+        private enum TransactionSubView
+        {
+            List,
+            Categories
+        }
+
         private enum InsightMode
         {
             BuiltIn,
@@ -1077,7 +1544,20 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
             decimal Value,
             string Title);
 
+        private sealed record CategoryTransactionGroup(
+            TransactionCategory? Category,
+            string Name,
+            List<InsightTransactionRow> Transactions)
+        {
+            public decimal MoneyInTotal => Transactions.Sum(transaction => transaction.MoneyIn ?? 0m);
+
+            public decimal MoneyOutTotal => Transactions.Sum(transaction => transaction.MoneyOut ?? 0m);
+
+            public decimal FeeTotal => Transactions.Sum(transaction => transaction.Fee ?? 0m);
+        }
+
         private sealed record InsightTransactionRow(
+            string Provider,
             DateTime Date,
             string Description,
             string Category,
