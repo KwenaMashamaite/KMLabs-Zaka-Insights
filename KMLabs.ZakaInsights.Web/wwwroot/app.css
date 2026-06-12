@@ -3302,6 +3302,17 @@ a {
     margin-top: 18px;
 }
 
+.budget-rules-table {
+    max-height: 190px;
+    overflow: auto;
+    border: 1px solid #e3e3e3;
+    border-radius: 12px;
+}
+
+.budget-rules-table .insights-native-table {
+    min-width: 620px;
+}
+
 .budget-transactions-heading {
     align-items: center;
 }

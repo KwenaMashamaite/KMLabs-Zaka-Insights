@@ -138,11 +138,26 @@
                                 <span>Rules</span>
                                 <strong>@SelectedBudget.Rules.Count</strong>
                             </div>
-                            <div class="budget-rules">
-                                @foreach (var rule in SelectedBudget.Rules)
-                                {
-                                    <span>@GetRuleLabel(rule)</span>
-                                }
+                            <div class="budget-rules-table">
+                                <table class="insights-native-table">
+                                    <thead>
+                                        <tr>
+                                            <th>Provider</th>
+                                            <th>Match</th>
+                                            <th>Value</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        @foreach (var rule in SelectedBudget.Rules)
+                                        {
+                                            <tr>
+                                                <td>@FormatRuleProvider(rule)</td>
+                                                <td>@FormatRuleMatch(rule)</td>
+                                                <td>@FormatRuleValue(rule)</td>
+                                            </tr>
+                                        }
+                                    </tbody>
+                                </table>
                             </div>
                         </div>
 

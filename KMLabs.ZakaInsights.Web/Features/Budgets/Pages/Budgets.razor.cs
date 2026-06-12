@@ -366,6 +366,25 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
             return GetRuleLabel(new CreateBudgetRuleRequest(rule.Provider, rule.Category, rule.DescriptionContains));
         }
 
+        private static string FormatRuleProvider(BudgetRule rule)
+        {
+            return string.IsNullOrWhiteSpace(rule.Provider) ? "All providers" : rule.Provider;
+        }
+
+        private static string FormatRuleMatch(BudgetRule rule)
+        {
+            return !string.IsNullOrWhiteSpace(rule.Category)
+                ? "Category"
+                : "Description";
+        }
+
+        private static string FormatRuleValue(BudgetRule rule)
+        {
+            return !string.IsNullOrWhiteSpace(rule.Category)
+                ? rule.Category
+                : $"contains \"{rule.DescriptionContains}\"";
+        }
+
         private static string GetRuleLabel(CreateBudgetRuleRequest rule)
         {
             var parts = new[]
