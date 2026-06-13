@@ -14,6 +14,7 @@ using BudgetComponentEntity = KMLabs.ZakaInsights.DataAccess.Budgets.Entities.Bu
 using BudgetEntity = KMLabs.ZakaInsights.DataAccess.Budgets.Entities.Budget;
 using BudgetRuleEntity = KMLabs.ZakaInsights.DataAccess.Budgets.Entities.BudgetRule;
 using BudgetSalaryEntity = KMLabs.ZakaInsights.DataAccess.Budgets.Entities.BudgetSalary;
+using TransactionCategoryEntity = KMLabs.ZakaInsights.DataAccess.Categorization.Entities.TransactionCategory;
 
 namespace KMLabs.ZakaInsights.Application.Services
 {
@@ -226,6 +227,17 @@ namespace KMLabs.ZakaInsights.Application.Services
                 request.ToDate,
                 null,
                 ct);
+            var proposedRules = BuildEffectiveRulesForRequest(category, request.Rules);
+            EnsureBudgetRulesAreUnique(request.Name, proposedRules);
+            await EnsureBudgetDoesNotOverlapExistingBudgetsAsync(
+                request.Name,
+                proposedRules,
+                request.SalaryId,
+                request.SalaryMonth,
+                request.FromDate,
+                request.ToDate,
+                null,
+                ct);
 
             var budget = new BudgetEntity
             {
@@ -244,7 +256,7 @@ namespace KMLabs.ZakaInsights.Application.Services
 
             foreach (var rule in request.TransactionCategoryId.HasValue
                 ? []
-                : request.Rules.Select(ToRuleEntity))
+                : proposedRules)
             {
                 rule.UserId = _currentUser.UserId;
                 budget.Rules.Add(rule);
@@ -296,6 +308,17 @@ namespace KMLabs.ZakaInsights.Application.Services
                 request.ToDate,
                 id,
                 ct);
+            var proposedRules = BuildEffectiveRulesForRequest(category, request.Rules);
+            EnsureBudgetRulesAreUnique(request.Name, proposedRules);
+            await EnsureBudgetDoesNotOverlapExistingBudgetsAsync(
+                request.Name,
+                proposedRules,
+                request.SalaryId,
+                request.SalaryMonth,
+                request.FromDate,
+                request.ToDate,
+                id,
+                ct);
 
             var budget = await _budgetsDb.Budgets
                 .Include(budget => budget.Rules)
@@ -340,7 +363,7 @@ namespace KMLabs.ZakaInsights.Application.Services
 
             foreach (var rule in request.TransactionCategoryId.HasValue
                 ? []
-                : request.Rules.Select(ToRuleEntity))
+                : proposedRules)
             {
                 rule.UserId = _currentUser.UserId;
                 budget.Rules.Add(rule);
@@ -889,6 +912,154 @@ namespace KMLabs.ZakaInsights.Application.Services
             return result;
         }
 
+        private async Task EnsureBudgetDoesNotOverlapExistingBudgetsAsync(
+            string budgetName,
+            IReadOnlyList<BudgetRuleEntity> proposedRules,
+            int salaryId,
+            DateTime salaryMonth,
+            DateTime? fromDate,
+            DateTime? toDate,
+            int? excludeBudgetId,
+            CancellationToken ct)
+        {
+            if (proposedRules.Count == 0)
+            {
+                return;
+            }
+
+            var month = AsUtcMonth(salaryMonth);
+            var existingBudgets = await _budgetsDb.Budgets
+                .AsNoTracking()
+                .Include(budget => budget.Rules)
+                .Include(budget => budget.Components)
+                    .ThenInclude(component => component.ChildBudget)
+                .Where(budget => budget.UserId == _currentUser.UserId)
+                .Where(budget => budget.SalaryId == salaryId)
+                .Where(budget => budget.SalaryMonth == month)
+                .Where(budget => !budget.IsSystemGenerated)
+                .Where(budget => budget.Components.Count == 0)
+                .Where(budget => !excludeBudgetId.HasValue || budget.Id != excludeBudgetId.Value)
+                .ToListAsync(ct);
+
+            foreach (var existingBudget in existingBudgets)
+            {
+                var existingRules = await GetEffectiveRulesAsync(existingBudget, ct);
+                var overlappingRule = FindOverlappingRule(proposedRules, existingRules);
+                if (overlappingRule != null)
+                {
+                    throw new InvalidOperationException(
+                        $"'{budgetName.Trim()}' overlaps with '{existingBudget.Name}' because {FormatRule(overlappingRule)} can match the same transactions. A transaction can only belong to one budget.");
+                }
+            }
+
+            var proposedTransactions = await GetTransactionsForRulesAsync(
+                proposedRules,
+                fromDate,
+                toDate,
+                ct);
+            if (proposedTransactions.Count == 0)
+            {
+                return;
+            }
+
+            var proposedTransactionSet = proposedTransactions.ToHashSet();
+            foreach (var existingBudget in existingBudgets)
+            {
+                var existingTransactions = await GetMatchingTransactionsAsync(existingBudget, ct);
+                if (!existingTransactions.Any(transaction => proposedTransactionSet.Contains(transaction)))
+                {
+                    continue;
+                }
+
+                throw new InvalidOperationException(
+                    $"'{budgetName.Trim()}' overlaps with '{existingBudget.Name}'. A transaction can only belong to one budget.");
+            }
+        }
+
+        private static void EnsureBudgetRulesAreUnique(
+            string budgetName,
+            IReadOnlyList<BudgetRuleEntity> rules)
+        {
+            for (var outerIndex = 0; outerIndex < rules.Count; outerIndex++)
+            {
+                for (var innerIndex = outerIndex + 1; innerIndex < rules.Count; innerIndex++)
+                {
+                    if (!RulesOverlap(rules[outerIndex], rules[innerIndex]))
+                    {
+                        continue;
+                    }
+
+                    throw new InvalidOperationException(
+                        $"'{budgetName.Trim()}' contains overlapping rules. Each rule must point to a distinct set of transactions.");
+                }
+            }
+        }
+
+        private static BudgetRuleEntity? FindOverlappingRule(
+            IReadOnlyList<BudgetRuleEntity> proposedRules,
+            IReadOnlyList<BudgetRuleEntity> existingRules)
+        {
+            foreach (var proposedRule in proposedRules)
+            {
+                if (existingRules.Any(existingRule => RulesOverlap(proposedRule, existingRule)))
+                {
+                    return proposedRule;
+                }
+            }
+
+            return null;
+        }
+
+        private static bool RulesOverlap(BudgetRuleEntity left, BudgetRuleEntity right)
+        {
+            return RuleValueOverlaps(left.Provider, right.Provider) &&
+                RuleValueOverlaps(left.Category, right.Category) &&
+                DescriptionRuleOverlaps(left.DescriptionContains, right.DescriptionContains);
+        }
+
+        private static bool RuleValueOverlaps(string? left, string? right)
+        {
+            return string.IsNullOrWhiteSpace(left) ||
+                string.IsNullOrWhiteSpace(right) ||
+                string.Equals(left.Trim(), right.Trim(), StringComparison.OrdinalIgnoreCase);
+        }
+
+        private static bool DescriptionRuleOverlaps(string? left, string? right)
+        {
+            if (string.IsNullOrWhiteSpace(left) || string.IsNullOrWhiteSpace(right))
+            {
+                return true;
+            }
+
+            var normalizedLeft = left.Trim();
+            var normalizedRight = right.Trim();
+            return normalizedLeft.Contains(normalizedRight, StringComparison.OrdinalIgnoreCase) ||
+                normalizedRight.Contains(normalizedLeft, StringComparison.OrdinalIgnoreCase);
+        }
+
+        private static string FormatRule(BudgetRuleEntity rule)
+        {
+            var parts = new List<string>();
+            if (!string.IsNullOrWhiteSpace(rule.Provider))
+            {
+                parts.Add(rule.Provider.Trim());
+            }
+
+            if (!string.IsNullOrWhiteSpace(rule.Category))
+            {
+                parts.Add(rule.Category.Trim());
+            }
+
+            if (!string.IsNullOrWhiteSpace(rule.DescriptionContains))
+            {
+                parts.Add($"contains \"{rule.DescriptionContains.Trim()}\"");
+            }
+
+            return parts.Count == 0
+                ? "a broad rule"
+                : $"the rule '{string.Join(" + ", parts)}'";
+        }
+
         private async Task EnsureComponentUpdateFitsParentAsync(
             BudgetEntity budget,
             decimal amount,
@@ -1153,7 +1324,7 @@ namespace KMLabs.ZakaInsights.Application.Services
                 .CountAsync(ct);
         }
 
-        private async Task<KMLabs.ZakaInsights.DataAccess.Categorization.Entities.TransactionCategory?> GetBudgetCategoryAsync(
+        private async Task<TransactionCategoryEntity?> GetBudgetCategoryAsync(
             int? transactionCategoryId,
             CancellationToken ct)
         {
@@ -1164,6 +1335,7 @@ namespace KMLabs.ZakaInsights.Application.Services
 
             var category = await _categorizationDb.TransactionCategories
                 .AsNoTracking()
+                .Include(item => item.Rules)
                 .FirstOrDefaultAsync(
                     item => item.Id == transactionCategoryId.Value &&
                         item.UserId == _currentUser.UserId,
@@ -1175,6 +1347,26 @@ namespace KMLabs.ZakaInsights.Application.Services
             }
 
             return category;
+        }
+
+        private static IReadOnlyList<BudgetRuleEntity> BuildEffectiveRulesForRequest(
+            TransactionCategoryEntity? category,
+            IReadOnlyList<CreateBudgetRuleRequest> rules)
+        {
+            if (category != null)
+            {
+                return category.Rules
+                    .Select(rule => new BudgetRuleEntity
+                    {
+                        UserId = rule.UserId,
+                        Provider = rule.Provider,
+                        Category = rule.Category,
+                        DescriptionContains = rule.DescriptionContains
+                    })
+                    .ToList();
+            }
+
+            return rules.Select(ToRuleEntity).ToList();
         }
 
         private static BudgetRuleEntity ToRuleEntity(CreateBudgetRuleRequest request)
