@@ -3205,6 +3205,7 @@ a {
     display: flex;
     align-items: center;
     justify-content: space-between;
+    flex-wrap: wrap;
     gap: 16px;
     border: 1px solid #d8d8d8;
     border-radius: 10px;
@@ -3213,9 +3214,13 @@ a {
     background: #fbfbfb;
 }
 
-.budget-salary-strip div {
+.budget-salary-strip > div {
     display: grid;
     gap: 4px;
+}
+
+.budget-salary-strip > div:first-child {
+    flex: 1.2 1 260px;
 }
 
 .budget-salary-strip span,
@@ -3228,9 +3233,14 @@ a {
 }
 
 .budget-salary-strip strong,
+.budget-salary-strip b,
 .budget-salary-meter strong {
     color: #000;
     font-weight: 950;
+}
+
+.budget-salary-strip b {
+    font-size: 1.1rem;
 }
 
 .budget-salary-strip small {
@@ -3239,7 +3249,23 @@ a {
 }
 
 .budget-salary-meter {
-    text-align: right;
+    min-width: 170px;
+    text-align: left;
+}
+
+.budget-summary-pill {
+    border: 1px solid rgba(0, 0, 0, 0.12);
+    border-radius: 8px;
+    padding: 12px 14px;
+    min-height: 104px;
+}
+
+.budget-month-filter {
+    min-width: 210px;
+}
+
+.budget-unbudgeted-meter {
+    min-width: 190px;
 }
 
 .budget-salary-meter small {
@@ -3759,6 +3785,59 @@ a {
     color: #fff;
 }
 
+.budget-component-picker {
+    display: grid;
+    gap: 14px;
+}
+
+.budget-component-list {
+    display: grid;
+    gap: 10px;
+    max-height: 240px;
+    overflow-y: auto;
+    padding-right: 6px;
+}
+
+.budget-component-list button {
+    align-items: center;
+    background: #fff;
+    border: 1px solid rgba(0, 0, 0, 0.14);
+    border-radius: 8px;
+    color: #000;
+    cursor: pointer;
+    display: flex;
+    justify-content: space-between;
+    padding: 14px 16px;
+    text-align: left;
+}
+
+.budget-component-list button.selected {
+    border-color: #000;
+    box-shadow: inset 0 0 0 2px #000;
+}
+
+.budget-component-list span {
+    display: grid;
+    gap: 4px;
+}
+
+.budget-component-list strong,
+.budget-component-list i {
+    font-style: normal;
+    font-weight: 900;
+}
+
+.budget-component-list em {
+    color: #555;
+    font-size: 0.82rem;
+    font-style: normal;
+    font-weight: 800;
+}
+
+.compact-empty-state {
+    min-height: auto;
+}
+
 .settings-page {
     display: grid;
     gap: 28px;
@@ -3919,6 +3998,7 @@ body.dark-mode .budget-basis-switch button.active-view-button {
 
 body.dark-mode .profile-panel-link,
 body.dark-mode .profile-menu-button,
+body.dark-mode .budget-component-list button,
 body.dark-mode .budget-search-options button,
 body.dark-mode .budget-basis-switch button,
 body.dark-mode .insights-native-table th,
@@ -3932,9 +4012,19 @@ body.dark-mode .transactions-table-body {
 
 body.dark-mode .insights-native-table tbody tr:nth-child(even) td,
 body.dark-mode .budget-search-options button:hover,
+body.dark-mode .budget-component-list button:hover,
 body.dark-mode .profile-panel-link:hover,
 body.dark-mode .profile-menu-button:hover {
     background: #242424 !important;
+}
+
+body.dark-mode .budget-component-list button.selected {
+    border-color: #f4f4f4 !important;
+    box-shadow: inset 0 0 0 2px #f4f4f4 !important;
+}
+
+body.dark-mode .budget-component-list em {
+    color: #c8c8c8 !important;
 }
 
 body.dark-mode .settings-panel-header p,
@@ -4322,6 +4412,11 @@ body.dark-mode .budget-dialog-salary-note {
     border-color: #454545 !important;
 }
 
+body.dark-mode .budget-summary-pill {
+    background: #1b1b1b !important;
+    border-color: #3a3a3a !important;
+}
+
 body.dark-mode .budget-salary-strip span,
 body.dark-mode .budget-salary-strip small,
 body.dark-mode .budget-current-salary span,
@@ -4332,6 +4427,7 @@ body.dark-mode .budget-salary-meter small {
 }
 
 body.dark-mode .budget-salary-strip strong,
+body.dark-mode .budget-salary-strip b,
 body.dark-mode .budget-current-salary strong,
 body.dark-mode .budget-salary-meter strong {
     color: #f4f4f4 !important;

@@ -185,10 +185,18 @@ namespace KMLabs.ZakaInsights.Api.Controllers
         [HttpDelete("{id:int}")]
         public async Task<IActionResult> DeleteBudget(int id, CancellationToken ct)
         {
-            await _budgetService.DeleteBudgetAsync(id, ct);
-            var result = ApiResponse<object>.SuccessResponse("Budget deleted successfully.");
+            try
+            {
+                await _budgetService.DeleteBudgetAsync(id, ct);
+                var result = ApiResponse<object>.SuccessResponse("Budget deleted successfully.");
 
-            return Ok(result);
+                return Ok(result);
+            }
+            catch (InvalidOperationException ex)
+            {
+                var result = ApiResponse<object>.ErrorResponse(ex.Message);
+                return BadRequest(result);
+            }
         }
 
         /// <summary>

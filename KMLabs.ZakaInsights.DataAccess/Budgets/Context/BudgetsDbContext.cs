@@ -16,6 +16,8 @@ namespace KMLabs.ZakaInsights.DataAccess.Budgets.Context
 
         public DbSet<BudgetRule> BudgetRules => Set<BudgetRule>();
 
+        public DbSet<BudgetComponent> BudgetComponents => Set<BudgetComponent>();
+
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             modelBuilder.HasDefaultSchema("budgets");

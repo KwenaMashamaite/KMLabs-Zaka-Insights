@@ -10,6 +10,7 @@ using KMLabs.ZakaInsights.DTOs.Categorization;
 using KMLabs.ZakaInsights.DTOs.Rules;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using BudgetComponentEntity = KMLabs.ZakaInsights.DataAccess.Budgets.Entities.BudgetComponent;
 using BudgetEntity = KMLabs.ZakaInsights.DataAccess.Budgets.Entities.Budget;
 using BudgetRuleEntity = KMLabs.ZakaInsights.DataAccess.Budgets.Entities.BudgetRule;
 using BudgetSalaryEntity = KMLabs.ZakaInsights.DataAccess.Budgets.Entities.BudgetSalary;
@@ -21,6 +22,7 @@ namespace KMLabs.ZakaInsights.Application.Services
     {
         private const string CapitecProvider = "Capitec";
         private const string DiscoveryProvider = "Discovery";
+        private const string SystemBudgetName = "Uncategorised spend";
 
         private readonly BudgetsDbContext _budgetsDb;
         private readonly CategorizationDbContext _categorizationDb;
@@ -52,8 +54,11 @@ namespace KMLabs.ZakaInsights.Application.Services
                 .AsNoTracking()
                 .Include(budget => budget.Salary)
                 .Include(budget => budget.Rules)
+                .Include(budget => budget.Components)
+                    .ThenInclude(component => component.ChildBudget)
                 .Where(budget => budget.UserId == _currentUser.UserId)
-                .OrderBy(budget => budget.Name)
+                .OrderBy(budget => budget.IsSystemGenerated)
+                .ThenBy(budget => budget.Name)
                 .ToListAsync(ct);
 
             return await ToBudgetDtosAsync(budgets, ct);
@@ -81,8 +86,14 @@ namespace KMLabs.ZakaInsights.Application.Services
                 request.PayDay,
                 request.FromMonth,
                 request.ToMonth);
+            if (!request.Confirmed)
+            {
+                throw new InvalidOperationException("Confirm the salary before saving it.");
+            }
+
             await EnsureSalaryMonthsAreAvailableAsync(fromMonth, toMonth, null, ct);
 
+            await using var transaction = await _budgetsDb.Database.BeginTransactionAsync(ct);
             var salary = new BudgetSalaryEntity
             {
                 UserId = _currentUser.UserId,
@@ -90,11 +101,15 @@ namespace KMLabs.ZakaInsights.Application.Services
                 PayDay = request.PayDay,
                 FromMonth = fromMonth,
                 ToMonth = toMonth,
+                IsCommitted = true,
                 CreatedAtUtc = DateTime.UtcNow
             };
 
             _budgetsDb.BudgetSalaries.Add(salary);
             await _budgetsDb.SaveChangesAsync(ct);
+            await CreateSystemBudgetsAsync(salary, ct);
+            await _budgetsDb.SaveChangesAsync(ct);
+            await transaction.CommitAsync(ct);
 
             return await ToSalaryDtosAsync(new[] { salary }, ct);
         }
@@ -191,12 +206,22 @@ namespace KMLabs.ZakaInsights.Application.Services
                 request.FromDate,
                 request.ToDate,
                 request.TransactionCategoryId,
-                request.Rules);
+                request.Rules,
+                request.ComponentBudgetIds);
             var category = await GetBudgetCategoryAsync(request.TransactionCategoryId, ct);
             var salary = await ValidateSalaryAllocationAsync(
                 request.SalaryId,
                 request.SalaryMonth,
                 request.Amount,
+                request.FromDate,
+                request.ToDate,
+                null,
+                ct);
+            var components = await GetValidatedComponentsAsync(
+                request.ComponentBudgetIds,
+                request.Amount,
+                request.SalaryId,
+                request.SalaryMonth,
                 request.FromDate,
                 request.ToDate,
                 null,
@@ -225,6 +250,15 @@ namespace KMLabs.ZakaInsights.Application.Services
                 budget.Rules.Add(rule);
             }
 
+            foreach (var childBudget in components)
+            {
+                budget.Components.Add(new BudgetComponentEntity
+                {
+                    UserId = _currentUser.UserId,
+                    ChildBudgetId = childBudget.Id
+                });
+            }
+
             _budgetsDb.Budgets.Add(budget);
             await _budgetsDb.SaveChangesAsync(ct);
 
@@ -242,7 +276,8 @@ namespace KMLabs.ZakaInsights.Application.Services
                 request.FromDate,
                 request.ToDate,
                 request.TransactionCategoryId,
-                request.Rules);
+                request.Rules,
+                request.ComponentBudgetIds);
             var category = await GetBudgetCategoryAsync(request.TransactionCategoryId, ct);
             var salary = await ValidateSalaryAllocationAsync(
                 request.SalaryId,
@@ -252,14 +287,31 @@ namespace KMLabs.ZakaInsights.Application.Services
                 request.ToDate,
                 id,
                 ct);
+            var components = await GetValidatedComponentsAsync(
+                request.ComponentBudgetIds,
+                request.Amount,
+                request.SalaryId,
+                request.SalaryMonth,
+                request.FromDate,
+                request.ToDate,
+                id,
+                ct);
 
             var budget = await _budgetsDb.Budgets
                 .Include(budget => budget.Rules)
+                .Include(budget => budget.Components)
+                .Include(budget => budget.ParentComponents)
+                    .ThenInclude(component => component.ParentBudget)
                 .FirstOrDefaultAsync(budget => budget.Id == id && budget.UserId == _currentUser.UserId, ct);
 
             if (budget == null)
             {
                 throw new InvalidOperationException("Budget not found.");
+            }
+
+            if (budget.IsSystemGenerated)
+            {
+                throw new InvalidOperationException("This budget is managed by ZakaInsights and cannot be changed.");
             }
 
             budget.Name = request.Name.Trim();
@@ -272,8 +324,19 @@ namespace KMLabs.ZakaInsights.Application.Services
             budget.TransactionCategoryId = category?.Id;
             budget.TransactionCategoryName = category?.Name;
 
+            await EnsureComponentUpdateFitsParentAsync(
+                budget,
+                request.Amount,
+                request.SalaryId,
+                request.SalaryMonth,
+                request.FromDate,
+                request.ToDate,
+                ct);
+
             _budgetsDb.BudgetRules.RemoveRange(budget.Rules);
             budget.Rules.Clear();
+            _budgetsDb.BudgetComponents.RemoveRange(budget.Components);
+            budget.Components.Clear();
 
             foreach (var rule in request.TransactionCategoryId.HasValue
                 ? []
@@ -281,6 +344,15 @@ namespace KMLabs.ZakaInsights.Application.Services
             {
                 rule.UserId = _currentUser.UserId;
                 budget.Rules.Add(rule);
+            }
+
+            foreach (var childBudget in components)
+            {
+                budget.Components.Add(new BudgetComponentEntity
+                {
+                    UserId = _currentUser.UserId,
+                    ChildBudgetId = childBudget.Id
+                });
             }
 
             await _budgetsDb.SaveChangesAsync(ct);
@@ -299,6 +371,19 @@ namespace KMLabs.ZakaInsights.Application.Services
                 return;
             }
 
+            if (budget.IsSystemGenerated)
+            {
+                throw new InvalidOperationException("This budget is managed by ZakaInsights and cannot be removed.");
+            }
+
+            var isComponent = await _budgetsDb.BudgetComponents
+                .AsNoTracking()
+                .AnyAsync(component => component.ChildBudgetId == budget.Id, ct);
+            if (isComponent)
+            {
+                throw new InvalidOperationException("This budget is used by another budget and cannot be removed.");
+            }
+
             _budgetsDb.Budgets.Remove(budget);
             await _budgetsDb.SaveChangesAsync(ct);
         }
@@ -309,6 +394,8 @@ namespace KMLabs.ZakaInsights.Application.Services
             var budget = await _budgetsDb.Budgets
                 .AsNoTracking()
                 .Include(budget => budget.Rules)
+                .Include(budget => budget.Components)
+                    .ThenInclude(component => component.ChildBudget)
                 .FirstOrDefaultAsync(budget => budget.Id == id && budget.UserId == _currentUser.UserId, ct);
 
             if (budget == null)
@@ -364,33 +451,37 @@ namespace KMLabs.ZakaInsights.Application.Services
             {
                 var transactions = await GetMatchingTransactionsAsync(budget, ct);
                 var rules = await GetEffectiveRulesAsync(budget, ct);
+                var components = await GetComponentDtosAsync(budget, ct);
                 var spent = transactions.Sum(transaction => transaction.Amount);
+                var allocatedAmount = budget.SalaryId.HasValue && budget.SalaryMonth.HasValue
+                    ? await GetAllocatedSalaryAmountAsync(
+                        budget.SalaryId.Value,
+                        budget.SalaryMonth.Value,
+                        budget.Id,
+                        ct)
+                    : 0m;
+                var budgetAmount = budget.IsSystemGenerated && budget.Salary != null
+                    ? Math.Max(0m, budget.Salary.Amount - allocatedAmount)
+                    : budget.Amount;
 
                 result.Add(new Budget(
                     budget.Id,
-                    budget.Name,
-                    budget.Amount,
+                    budget.IsSystemGenerated ? SystemBudgetName : budget.Name,
+                    budgetAmount,
+                    budget.IsSystemGenerated,
                     budget.SalaryId,
                     budget.SalaryMonth,
                     budget.Salary?.Amount,
                     budget.SalaryId.HasValue && budget.SalaryMonth.HasValue
-                        ? await GetAllocatedSalaryAmountAsync(
-                            budget.SalaryId.Value,
-                            budget.SalaryMonth.Value,
-                            budget.Id,
-                            ct) + budget.Amount
+                        ? allocatedAmount + budgetAmount
                         : null,
                     budget.SalaryId.HasValue && budget.SalaryMonth.HasValue && budget.Salary != null
-                        ? budget.Salary.Amount - await GetAllocatedSalaryAmountAsync(
-                            budget.SalaryId.Value,
-                            budget.SalaryMonth.Value,
-                            budget.Id,
-                            ct) - budget.Amount
+                        ? budget.Salary.Amount - allocatedAmount - budgetAmount
                         : null,
                     budget.FromDate,
                     budget.ToDate,
                     spent,
-                    budget.Amount - spent,
+                    budgetAmount - spent,
                     transactions.Count,
                     budget.CreatedAtUtc,
                     budget.TransactionCategoryId,
@@ -400,7 +491,8 @@ namespace KMLabs.ZakaInsights.Application.Services
                             rule.Provider,
                             rule.Category,
                             rule.DescriptionContains))
-                        .ToList()));
+                        .ToList(),
+                    components));
             }
 
             return result;
@@ -410,16 +502,62 @@ namespace KMLabs.ZakaInsights.Application.Services
             BudgetEntity budget,
             CancellationToken ct)
         {
-            var transactions = new List<BudgetTransaction>();
             var rules = await GetEffectiveRulesAsync(budget, ct);
+            if (budget.IsSystemGenerated)
+            {
+                return await GetUnbudgetedTransactionsAsync(budget, ct);
+            }
+
+            if (budget.Components.Count > 0)
+            {
+                var transactions = new HashSet<BudgetTransaction>();
+                foreach (var component in budget.Components)
+                {
+                    var childBudget = component.ChildBudget;
+                    if (childBudget.UserId != budget.UserId)
+                    {
+                        continue;
+                    }
+
+                    childBudget.Rules = await _budgetsDb.BudgetRules
+                        .AsNoTracking()
+                        .Where(rule => rule.BudgetId == childBudget.Id)
+                        .ToListAsync(ct);
+
+                    foreach (var transaction in await GetMatchingTransactionsAsync(childBudget, ct))
+                    {
+                        transactions.Add(transaction);
+                    }
+                }
+
+                return transactions
+                    .OrderByDescending(transaction => transaction.Date)
+                    .ThenBy(transaction => transaction.Description)
+                    .ToList();
+            }
+
+            return await GetTransactionsForRulesAsync(
+                rules,
+                budget.FromDate,
+                budget.ToDate,
+                ct);
+        }
+
+        private async Task<IReadOnlyList<BudgetTransaction>> GetTransactionsForRulesAsync(
+            IReadOnlyList<BudgetRuleEntity> rules,
+            DateTime? fromDate,
+            DateTime? toDate,
+            CancellationToken ct)
+        {
+            var transactions = new List<BudgetTransaction>();
 
             if (ShouldIncludeProvider(rules, CapitecProvider))
             {
                 var capitecTransactions = await _capitecBankService.GetTransactionsAsync(
                     new CapitecBankTransactionFilter
                     {
-                        FromDate = budget.FromDate,
-                        ToDate = budget.ToDate,
+                        FromDate = fromDate,
+                        ToDate = toDate,
                         MinimumMoneyOut = 0.01m
                     },
                     ct);
@@ -437,8 +575,8 @@ namespace KMLabs.ZakaInsights.Application.Services
                 var discoveryTransactions = await _discoveryBankService.GetTransactionsAsync(
                     new DiscoveryBankTransactionFilter
                     {
-                        FromDate = budget.FromDate,
-                        ToDate = budget.ToDate,
+                        FromDate = fromDate,
+                        ToDate = toDate,
                         IsCredit = false
                     },
                     ct);
@@ -454,6 +592,46 @@ namespace KMLabs.ZakaInsights.Application.Services
             return transactions
                 .Where(transaction => MatchesAnyRule(rules, transaction))
                 .Where(transaction => transaction.Amount > 0m)
+                .OrderByDescending(transaction => transaction.Date)
+                .ThenBy(transaction => transaction.Description)
+                .ToList();
+        }
+
+        private async Task<IReadOnlyList<BudgetTransaction>> GetUnbudgetedTransactionsAsync(
+            BudgetEntity budget,
+            CancellationToken ct)
+        {
+            var allTransactions = await GetTransactionsForRulesAsync(
+                [],
+                budget.FromDate,
+                budget.ToDate,
+                ct);
+
+            var allocatedTransactions = new HashSet<BudgetTransaction>();
+            if (budget.SalaryId.HasValue && budget.SalaryMonth.HasValue)
+            {
+                var siblingBudgets = await _budgetsDb.Budgets
+                    .AsNoTracking()
+                    .Include(item => item.Rules)
+                    .Include(item => item.Components)
+                        .ThenInclude(component => component.ChildBudget)
+                    .Where(item => item.UserId == budget.UserId)
+                    .Where(item => item.SalaryId == budget.SalaryId)
+                    .Where(item => item.SalaryMonth == budget.SalaryMonth)
+                    .Where(item => !item.IsSystemGenerated)
+                    .ToListAsync(ct);
+
+                foreach (var sibling in siblingBudgets)
+                {
+                    foreach (var transaction in await GetMatchingTransactionsAsync(sibling, ct))
+                    {
+                        allocatedTransactions.Add(transaction);
+                    }
+                }
+            }
+
+            return allTransactions
+                .Where(transaction => !allocatedTransactions.Contains(transaction))
                 .OrderByDescending(transaction => transaction.Date)
                 .ThenBy(transaction => transaction.Description)
                 .ToList();
@@ -549,8 +727,11 @@ namespace KMLabs.ZakaInsights.Application.Services
             DateTime? fromDate,
             DateTime? toDate,
             int? transactionCategoryId,
-            IReadOnlyList<CreateBudgetRuleRequest> rules)
+            IReadOnlyList<CreateBudgetRuleRequest> rules,
+            IReadOnlyList<int> componentBudgetIds)
         {
+            componentBudgetIds ??= [];
+
             if (string.IsNullOrWhiteSpace(name))
             {
                 throw new InvalidOperationException("Budget name is required.");
@@ -583,12 +764,17 @@ namespace KMLabs.ZakaInsights.Application.Services
 
             if (transactionCategoryId.HasValue && rules.Count > 0)
             {
-                throw new InvalidOperationException("A budget can use a category or custom rules, not both.");
+                throw new InvalidOperationException("A budget can use a category, custom rules, or other budgets, not more than one.");
             }
 
-            if (!transactionCategoryId.HasValue && rules.Count == 0)
+            if (componentBudgetIds.Count > 0 && (transactionCategoryId.HasValue || rules.Count > 0))
             {
-                throw new InvalidOperationException("Choose a category or add at least one budget rule.");
+                throw new InvalidOperationException("A budget can use a category, custom rules, or other budgets, not more than one.");
+            }
+
+            if (!transactionCategoryId.HasValue && rules.Count == 0 && componentBudgetIds.Count == 0)
+            {
+                throw new InvalidOperationException("Choose a category, add at least one budget rule, or select one or more budgets.");
             }
 
             if (!transactionCategoryId.HasValue && rules.Any(rule =>
@@ -597,6 +783,151 @@ namespace KMLabs.ZakaInsights.Application.Services
                     string.IsNullOrWhiteSpace(rule.DescriptionContains)))
             {
                 throw new InvalidOperationException("Each budget rule must match a provider, category, or description.");
+            }
+        }
+
+        private async Task<IReadOnlyList<BudgetEntity>> GetValidatedComponentsAsync(
+            IReadOnlyList<int>? componentBudgetIds,
+            decimal parentAmount,
+            int salaryId,
+            DateTime salaryMonth,
+            DateTime? fromDate,
+            DateTime? toDate,
+            int? parentBudgetId,
+            CancellationToken ct)
+        {
+            if (componentBudgetIds == null || componentBudgetIds.Count == 0)
+            {
+                return [];
+            }
+
+            var distinctIds = componentBudgetIds
+                .Distinct()
+                .ToList();
+            if (parentBudgetId.HasValue && distinctIds.Contains(parentBudgetId.Value))
+            {
+                throw new InvalidOperationException("A budget cannot be based on itself.");
+            }
+
+            var month = AsUtcMonth(salaryMonth);
+            var components = await _budgetsDb.Budgets
+                .AsNoTracking()
+                .Include(budget => budget.Components)
+                .Include(budget => budget.ParentComponents)
+                .Where(budget => budget.UserId == _currentUser.UserId)
+                .Where(budget => distinctIds.Contains(budget.Id))
+                .ToListAsync(ct);
+
+            if (components.Count != distinctIds.Count)
+            {
+                throw new InvalidOperationException("One or more selected budgets could not be found.");
+            }
+
+            if (components.Any(budget => budget.IsSystemGenerated))
+            {
+                throw new InvalidOperationException("System budgets cannot be used to build another budget.");
+            }
+
+            if (components.Any(budget => budget.Components.Count > 0))
+            {
+                throw new InvalidOperationException("A budget that is already based on other budgets cannot be used as a component.");
+            }
+
+            if (components.Any(budget => budget.ParentComponents.Any(component =>
+                    !parentBudgetId.HasValue || component.ParentBudgetId != parentBudgetId.Value)))
+            {
+                throw new InvalidOperationException("One or more selected budgets already belong to another budget.");
+            }
+
+            if (components.Any(budget => budget.SalaryId != salaryId || budget.SalaryMonth != month))
+            {
+                throw new InvalidOperationException("Selected budgets must use the same salary month as the parent budget.");
+            }
+
+            var normalizedFromDate = AsUtcDate(fromDate)!.Value;
+            var normalizedToDate = AsUtcDate(toDate)!.Value;
+            if (components.Any(budget => budget.FromDate!.Value.Date < normalizedFromDate.Date ||
+                    budget.ToDate!.Value.Date > normalizedToDate.Date))
+            {
+                throw new InvalidOperationException("Selected budgets must fall within the parent budget period.");
+            }
+
+            var componentTotal = components.Sum(budget => budget.Amount);
+            if (componentTotal > parentAmount)
+            {
+                throw new InvalidOperationException("Selected budgets cannot exceed the parent budget amount.");
+            }
+
+            return components;
+        }
+
+        private async Task<IReadOnlyList<BudgetComponent>> GetComponentDtosAsync(
+            BudgetEntity budget,
+            CancellationToken ct)
+        {
+            if (budget.Components.Count == 0)
+            {
+                return [];
+            }
+
+            var result = new List<BudgetComponent>();
+            foreach (var component in budget.Components.OrderBy(component => component.ChildBudget.Name))
+            {
+                component.ChildBudget.Rules = await _budgetsDb.BudgetRules
+                    .AsNoTracking()
+                    .Where(rule => rule.BudgetId == component.ChildBudget.Id)
+                    .ToListAsync(ct);
+                var transactions = await GetMatchingTransactionsAsync(component.ChildBudget, ct);
+                result.Add(new BudgetComponent(
+                    component.ChildBudget.Id,
+                    component.ChildBudget.Name,
+                    component.ChildBudget.Amount,
+                    transactions.Sum(transaction => transaction.Amount),
+                    transactions.Count));
+            }
+
+            return result;
+        }
+
+        private async Task EnsureComponentUpdateFitsParentAsync(
+            BudgetEntity budget,
+            decimal amount,
+            int salaryId,
+            DateTime salaryMonth,
+            DateTime? fromDate,
+            DateTime? toDate,
+            CancellationToken ct)
+        {
+            if (budget.ParentComponents.Count == 0)
+            {
+                return;
+            }
+
+            var parent = budget.ParentComponents.First().ParentBudget;
+            var month = AsUtcMonth(salaryMonth);
+            if (parent.SalaryId != salaryId || parent.SalaryMonth != month)
+            {
+                throw new InvalidOperationException("A component budget must stay in the same salary month as its parent budget.");
+            }
+
+            var normalizedFromDate = AsUtcDate(fromDate)!.Value;
+            var normalizedToDate = AsUtcDate(toDate)!.Value;
+            if (normalizedFromDate.Date < parent.FromDate!.Value.Date ||
+                normalizedToDate.Date > parent.ToDate!.Value.Date)
+            {
+                throw new InvalidOperationException("A component budget must stay within its parent budget period.");
+            }
+
+            var siblingTotal = await _budgetsDb.BudgetComponents
+                .AsNoTracking()
+                .Where(component => component.ParentBudgetId == parent.Id)
+                .Where(component => component.ChildBudgetId != budget.Id)
+                .Select(component => component.ChildBudget.Amount)
+                .SumAsync(ct);
+
+            if (siblingTotal + amount > parent.Amount)
+            {
+                throw new InvalidOperationException("Component budgets cannot exceed the parent budget amount.");
             }
         }
 
@@ -611,18 +942,22 @@ namespace KMLabs.ZakaInsights.Application.Services
                 for (var month = salary.FromMonth; month <= salary.ToMonth; month = month.AddMonths(1))
                 {
                     var period = GetSalaryPeriod(month, salary.PayDay);
-                    var allocated = await GetAllocatedSalaryAmountAsync(salary.Id, month, null, ct);
+                    var userAllocated = await GetAllocatedSalaryAmountAsync(salary.Id, month, null, ct);
+                    var systemAllocated = salary.IsCommitted
+                        ? Math.Max(0m, salary.Amount - userAllocated)
+                        : 0m;
                     result.Add(new BudgetSalary(
                         salary.Id,
                         salary.Amount,
                         salary.PayDay,
                         salary.FromMonth,
                         salary.ToMonth,
+                        salary.IsCommitted,
                         month,
                         period.Start,
                         period.End,
-                        allocated,
-                        salary.Amount - allocated,
+                        userAllocated + systemAllocated,
+                        salary.Amount - userAllocated,
                         await GetBudgetCountForSalaryMonthAsync(salary.Id, month, ct)));
                 }
             }
@@ -695,7 +1030,43 @@ namespace KMLabs.ZakaInsights.Application.Services
             if (hasBudgetAllocations)
             {
                 throw new InvalidOperationException(
-                    "This salary already funds one or more budgets and can no longer be changed.");
+                    "This salary has already been confirmed and can no longer be changed.");
+            }
+        }
+
+        private async Task CreateSystemBudgetsAsync(BudgetSalaryEntity salary, CancellationToken ct)
+        {
+            for (var month = salary.FromMonth; month <= salary.ToMonth; month = month.AddMonths(1))
+            {
+                var normalizedMonth = AsUtcMonth(month);
+                var period = GetSalaryPeriod(normalizedMonth, salary.PayDay);
+                var exists = await _budgetsDb.Budgets
+                    .AsNoTracking()
+                    .AnyAsync(
+                        budget => budget.UserId == salary.UserId &&
+                            budget.SalaryId == salary.Id &&
+                            budget.SalaryMonth == normalizedMonth &&
+                            budget.IsSystemGenerated,
+                        ct);
+
+                if (exists)
+                {
+                    continue;
+                }
+
+                _budgetsDb.Budgets.Add(new BudgetEntity
+                {
+                    UserId = salary.UserId,
+                    Name = SystemBudgetName,
+                    Amount = 0m,
+                    IsSystemGenerated = true,
+                    SalaryId = salary.Id,
+                    Salary = salary,
+                    SalaryMonth = normalizedMonth,
+                    FromDate = period.Start,
+                    ToDate = period.End,
+                    CreatedAtUtc = DateTime.UtcNow
+                });
             }
         }
 
@@ -723,6 +1094,11 @@ namespace KMLabs.ZakaInsights.Application.Services
             if (month < salary.FromMonth || month > salary.ToMonth)
             {
                 throw new InvalidOperationException("Budget salary month is outside the salary date range.");
+            }
+
+            if (!salary.IsCommitted)
+            {
+                throw new InvalidOperationException("Confirm the salary before creating budgets for it.");
             }
 
             var period = GetSalaryPeriod(month, salary.PayDay);
@@ -756,6 +1132,8 @@ namespace KMLabs.ZakaInsights.Application.Services
                 .Where(budget => budget.UserId == _currentUser.UserId)
                 .Where(budget => budget.SalaryId == salaryId)
                 .Where(budget => budget.SalaryMonth == month)
+                .Where(budget => !budget.IsSystemGenerated)
+                .Where(budget => !budget.ParentComponents.Any())
                 .Where(budget => !excludeBudgetId.HasValue || budget.Id != excludeBudgetId.Value)
                 .SumAsync(budget => budget.Amount, ct);
         }
@@ -771,6 +1149,7 @@ namespace KMLabs.ZakaInsights.Application.Services
                 .Where(budget => budget.UserId == _currentUser.UserId)
                 .Where(budget => budget.SalaryId == salaryId)
                 .Where(budget => budget.SalaryMonth == month)
+                .Where(budget => !budget.IsSystemGenerated)
                 .CountAsync(ct);
         }
 

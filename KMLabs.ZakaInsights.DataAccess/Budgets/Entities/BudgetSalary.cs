@@ -14,6 +14,8 @@ namespace KMLabs.ZakaInsights.DataAccess.Budgets.Entities
 
         public DateTime ToMonth { get; set; }
 
+        public bool IsCommitted { get; set; }
+
         public DateTime CreatedAtUtc { get; set; }
 
         public ICollection<Budget> Budgets { get; set; } = new List<Budget>();

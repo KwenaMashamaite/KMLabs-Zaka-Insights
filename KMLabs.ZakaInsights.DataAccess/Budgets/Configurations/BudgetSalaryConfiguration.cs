@@ -22,6 +22,9 @@ namespace KMLabs.ZakaInsights.DataAccess.Budgets.Configurations
             builder.Property(salary => salary.PayDay)
                 .IsRequired();
 
+            builder.Property(salary => salary.IsCommitted)
+                .IsRequired();
+
             builder.HasIndex(salary => new
             {
                 salary.UserId,

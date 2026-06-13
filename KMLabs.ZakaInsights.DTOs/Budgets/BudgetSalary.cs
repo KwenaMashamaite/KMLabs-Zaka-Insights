@@ -6,6 +6,7 @@ namespace KMLabs.ZakaInsights.DTOs.Budgets
         int PayDay,
         DateTime FromMonth,
         DateTime ToMonth,
+        bool IsCommitted,
         DateTime Month,
         DateTime PeriodStartDate,
         DateTime PeriodEndDate,

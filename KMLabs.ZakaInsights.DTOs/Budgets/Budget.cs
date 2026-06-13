@@ -4,6 +4,7 @@ namespace KMLabs.ZakaInsights.DTOs.Budgets
         int Id,
         string Name,
         decimal Amount,
+        bool IsSystemGenerated,
         int? SalaryId,
         DateTime? SalaryMonth,
         decimal? SalaryAmount,
@@ -17,5 +18,6 @@ namespace KMLabs.ZakaInsights.DTOs.Budgets
         DateTime CreatedAtUtc,
         int? TransactionCategoryId,
         string? TransactionCategoryName,
-        IReadOnlyList<BudgetRule> Rules);
+        IReadOnlyList<BudgetRule> Rules,
+        IReadOnlyList<BudgetComponent> Components);
 }

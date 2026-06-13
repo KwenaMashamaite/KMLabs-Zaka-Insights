@@ -23,6 +23,9 @@ namespace KMLabs.ZakaInsights.DataAccess.Budgets.Configurations
             builder.Property(budget => budget.Amount)
                 .HasPrecision(18, 2);
 
+            builder.Property(budget => budget.IsSystemGenerated)
+                .IsRequired();
+
             builder.Property(budget => budget.SalaryMonth);
 
             builder.Property(budget => budget.TransactionCategoryName)

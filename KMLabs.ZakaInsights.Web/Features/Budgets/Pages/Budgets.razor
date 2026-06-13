@@ -52,17 +52,48 @@
             }
 
             <section class="budget-salary-strip">
-                <div>
+                <div class="budget-summary-pill salary-pill">
                     <span>Salary</span>
                     <strong>@SalarySummaryTitle</strong>
+                    @if (SelectedSalary != null)
+                    {
+                        <b>@FormatCurrency(SelectedSalary.Amount)</b>
+                    }
                     <small>@SalarySummaryDetail</small>
                 </div>
+                @if (salaries.Count > 0)
+                {
+                    <div class="budget-month-filter">
+                        <MudSelect T="string"
+                                   Label="Budget month"
+                                   Variant="Variant.Outlined"
+                                   Margin="Margin.Dense"
+                                   Value="selectedSalaryKey"
+                                   ValueChanged="OnSalaryMonthChanged">
+                            @foreach (var salary in salaries)
+                            {
+                                <MudSelectItem T="string" Value="@GetSalaryKey(salary)">
+                                    @FormatMonth(salary.Month)
+                                </MudSelectItem>
+                            }
+                        </MudSelect>
+                    </div>
+                }
                 @if (SelectedSalary != null)
                 {
-                    <div class="budget-salary-meter">
-                        <span>@GetSalaryUsage(SelectedSalary).ToString("0.#")% allocated</span>
-                        <strong>@FormatCurrency(SelectedSalary.AllocatedAmount)</strong>
-                        <small>Paid on day @SelectedSalary.PayDay</small>
+                    <div class="budget-summary-pill budget-salary-meter">
+                        <span>Budgets</span>
+                        <strong>@FormatCurrency(SelectedSalaryBudgetedAmount)</strong>
+                        <small>@GetSalaryUsage(SelectedSalary).ToString("0.#")% budgeted</small>
+                        <strong>@FormatCurrency(SelectedSalaryRemainingAmount)</strong>
+                        <small>@GetSalaryRemainingUsage(SelectedSalary).ToString("0.#")% remaining</small>
+                    </div>
+                    <div class="budget-summary-pill budget-salary-meter budget-unbudgeted-meter">
+                        <span>Uncategorised</span>
+                        <strong>@FormatCurrency(SelectedUnbudgetedSpentAmount)</strong>
+                        <small>@GetUnbudgetedContribution().ToString("0.#")% of spend</small>
+                        <strong>@SelectedUnbudgetedTransactionCount.ToString("N0")</strong>
+                        <small>transactions</small>
                     </div>
                 }
             </section>
@@ -71,20 +102,20 @@
                 <aside class="budgets-list-panel">
                     <div class="panel-subheading">
                         <span>Budget list</span>
-                        <strong>@budgets.Count total</strong>
+                        <strong>@FilteredBudgets.Count total</strong>
                     </div>
 
-                    @if (budgets.Count == 0)
+                    @if (FilteredBudgets.Count == 0)
                     {
                         <div class="budget-empty-state">
                             <strong>No budgets yet</strong>
-                            <span>Create a budget and choose which categories or descriptions should count towards it.</span>
+                            <span>No budgets exist for the selected salary month.</span>
                         </div>
                     }
                     else
                     {
                         <div class="budget-list">
-                            @foreach (var budget in budgets)
+                            @foreach (var budget in FilteredBudgets)
                             {
                                 <button type="button"
                                         class="@GetBudgetCardClass(budget)"
@@ -93,9 +124,13 @@
                                         <strong>@budget.Name</strong>
                                         <em>@GetBudgetPeriodLabel(budget)</em>
                                     </span>
-                                    <i>@FormatCurrency(budget.SpentAmount) / @FormatCurrency(budget.Amount)</i>
+                                    <i>@FormatBudgetListAmount(budget)</i>
+                                    @if (budget.IsSystemGenerated)
+                                    {
+                                        <small>System budget</small>
+                                    }
                                     <div class="budget-progress">
-                                        <b style="--width: @GetBudgetProgress(budget)%"></b>
+                                        <b style="--width: @GetBudgetUsage(budget)%"></b>
                                     </div>
                                 </button>
                             }
@@ -108,7 +143,7 @@
                     {
                         <div class="savings-empty-panel">
                             <strong>Select a budget</strong>
-                            <span>Once you add the first budget for the active pay period, that salary amount is committed and can no longer be edited.</span>
+                            <span>Once salary is confirmed, ZakaInsights creates a protected uncategorised spend item for transactions that do not belong to any budget.</span>
                         </div>
                     }
                     else
@@ -119,30 +154,33 @@
                                 <h3>@SelectedBudget.Name</h3>
                                 <small>@GetBudgetPeriodLabel(SelectedBudget)</small>
                             </div>
-                            <div class="budget-detail-actions">
-                                <MudButton Variant="Variant.Outlined"
-                                           Color="Color.Primary"
-                                           Size="Size.Small"
-                                           OnClick="OpenEditDialog">
-                                    Edit
-                                </MudButton>
-                                <MudButton Variant="Variant.Outlined"
-                                           Color="Color.Error"
-                                           Size="Size.Small"
-                                           OnClick="DeleteSelectedBudget">
-                                    Remove
-                                </MudButton>
-                            </div>
+                            @if (!SelectedBudget.IsSystemGenerated)
+                            {
+                                <div class="budget-detail-actions">
+                                    <MudButton Variant="Variant.Outlined"
+                                               Color="Color.Primary"
+                                               Size="Size.Small"
+                                               OnClick="OpenEditDialog">
+                                        Edit
+                                    </MudButton>
+                                    <MudButton Variant="Variant.Outlined"
+                                               Color="Color.Error"
+                                               Size="Size.Small"
+                                               OnClick="DeleteSelectedBudget">
+                                        Remove
+                                    </MudButton>
+                                </div>
+                            }
                         </div>
 
                         <div class="budget-stats">
                             <div>
                                 <span>Budget</span>
-                                <strong>@FormatCurrency(SelectedBudget.Amount)</strong>
+                                <strong>@(SelectedBudget.IsSystemGenerated ? "N/A" : FormatCurrency(SelectedBudget.Amount))</strong>
                             </div>
                             <div>
                                 <span>Used</span>
-                                <strong>@GetBudgetProgress(SelectedBudget).ToString("0.#")%</strong>
+                                <strong>@GetBudgetUsage(SelectedBudget).ToString("0.#")%</strong>
                             </div>
                             <div>
                                 <span>Spent</span>
@@ -150,7 +188,7 @@
                             </div>
                             <div>
                                 <span>Remaining</span>
-                                <strong>@FormatCurrency(SelectedBudget.RemainingAmount)</strong>
+                                <strong>@(SelectedBudget.IsSystemGenerated ? "N/A" : FormatCurrency(SelectedBudget.RemainingAmount))</strong>
                             </div>
                             <div>
                                 <span>Transactions</span>
@@ -160,37 +198,66 @@
 
                         <div class="budget-rule-summary">
                             <div class="panel-subheading">
-                                <span>Rules</span>
+                                <span>@(SelectedBudget.Components.Count > 0 ? "Budgets" : "Rules")</span>
                                 <div class="budget-view-tabs">
                                     <button type="button" class="plain-panel-action" @onclick="ToggleBudgetRules">
-                                        @(showBudgetRules ? "Hide rules" : "Show rules")
+                                        @(showBudgetRules ? "Hide" : "Show")
                                     </button>
-                                    <strong>@SelectedBudget.Rules.Count</strong>
+                                    <strong>@(SelectedBudget.Components.Count > 0 ? SelectedBudget.Components.Count : SelectedBudget.Rules.Count)</strong>
                                 </div>
                             </div>
                             @if (showBudgetRules)
                             {
-                                <div class="budget-rules-table">
-                                    <table class="insights-native-table">
-                                        <thead>
+                                @if (SelectedBudget.Components.Count > 0)
+                                {
+                                    <div class="budget-rules-table">
+                                        <table class="insights-native-table">
+                                            <thead>
                                                 <tr>
-                                                    <th>Provider</th>
-                                                    <th>Category</th>
-                                                    <th>Description</th>
+                                                    <th>Budget</th>
+                                                    <th>Slice</th>
+                                                    <th>Spent</th>
+                                                    <th>Transactions</th>
                                                 </tr>
                                             </thead>
                                             <tbody>
-                                                @foreach (var rule in SelectedBudget.Rules)
+                                                @foreach (var component in SelectedBudget.Components)
                                                 {
                                                     <tr>
-                                                        <td>@FormatRuleProvider(rule)</td>
-                                                        <td>@(rule.Category ?? "-")</td>
-                                                        <td>@(string.IsNullOrWhiteSpace(rule.DescriptionContains) ? "-" : $"contains \"{rule.DescriptionContains}\"")</td>
+                                                        <td>@component.Name</td>
+                                                        <td>@FormatCurrency(component.Amount)</td>
+                                                        <td>@FormatCurrency(component.SpentAmount)</td>
+                                                        <td>@component.TransactionCount.ToString("N0")</td>
                                                     </tr>
                                                 }
                                             </tbody>
-                                    </table>
-                                </div>
+                                        </table>
+                                    </div>
+                                }
+                                else
+                                {
+                                    <div class="budget-rules-table">
+                                        <table class="insights-native-table">
+                                            <thead>
+                                                    <tr>
+                                                        <th>Provider</th>
+                                                        <th>Category</th>
+                                                        <th>Description</th>
+                                                    </tr>
+                                                </thead>
+                                                <tbody>
+                                                    @foreach (var rule in SelectedBudget.Rules)
+                                                    {
+                                                        <tr>
+                                                            <td>@FormatRuleProvider(rule)</td>
+                                                            <td>@(rule.Category ?? "-")</td>
+                                                            <td>@(string.IsNullOrWhiteSpace(rule.DescriptionContains) ? "-" : $"contains \"{rule.DescriptionContains}\"")</td>
+                                                        </tr>
+                                                    }
+                                                </tbody>
+                                        </table>
+                                    </div>
+                                }
                             }
                         </div>
 
@@ -312,7 +379,7 @@
                     <div class="budget-current-salary">
                         <span>Current salary period</span>
                         <strong>@FormatMonth(SelectedSalary.Month)</strong>
-                        <small>@FormatDate(SelectedSalary.PeriodStartDate) to @FormatDate(SelectedSalary.PeriodEndDate) · @FormatCurrency(SelectedSalary.AvailableAmount) available</small>
+                        <small>@FormatDate(SelectedSalary.PeriodStartDate) to @FormatDate(SelectedSalary.PeriodEndDate) · @FormatCurrency(SelectedSalary.AvailableAmount) in uncategorised spend</small>
                     </div>
                 }
                 <MudTextField T="string"
@@ -341,7 +408,7 @@
             <div class="budget-rule-builder">
                 <div class="panel-subheading">
                     <span>Base budget on</span>
-                    <strong>@(IsCategoryBudget ? "Category" : $"{budgetRules.Count} rules")</strong>
+                    <strong>@(IsComponentBudget ? $"{componentBudgetIds.Count} budgets" : IsCategoryBudget ? "Category" : $"{budgetRules.Count} rules")</strong>
                 </div>
 
                 <div class="budget-basis-switch">
@@ -354,6 +421,11 @@
                             class="@GetBudgetBasisButtonClass(BudgetBasis.Category)"
                             @onclick="() => OnBudgetBasisChanged(BudgetBasis.Category)">
                         Category
+                    </button>
+                    <button type="button"
+                            class="@GetBudgetBasisButtonClass(BudgetBasis.Budgets)"
+                            @onclick="() => OnBudgetBasisChanged(BudgetBasis.Budgets)">
+                        Budgets
                     </button>
                 </div>
 
@@ -377,6 +449,47 @@
                             No transaction categories are available yet.
                         </MudAlert>
                     }
+                }
+                else if (IsComponentBudget)
+                {
+                    <div class="budget-component-picker">
+                        <div class="panel-subheading">
+                            <span>Selected budget slices</span>
+                            <strong>@FormatCurrency(SelectedComponentBudgetTotal) / @FormatCurrency(budgetAmount ?? 0m)</strong>
+                        </div>
+
+                        @if (ComponentBudgetOptions.Count == 0)
+                        {
+                            <div class="budget-empty-state compact-empty-state">
+                                <strong>No budgets available</strong>
+                                <span>Create budgets in the same salary month before using them here.</span>
+                            </div>
+                        }
+                        else
+                        {
+                            <div class="budget-component-list">
+                                @foreach (var budget in ComponentBudgetOptions)
+                                {
+                                    <button type="button"
+                                            class="@(componentBudgetIds.Contains(budget.Id) ? "selected" : string.Empty)"
+                                            @onclick="() => ToggleComponentBudget(budget.Id)">
+                                        <span>
+                                            <strong>@budget.Name</strong>
+                                            <em>@GetBudgetPeriodLabel(budget)</em>
+                                        </span>
+                                        <i>@FormatCurrency(budget.Amount)</i>
+                                    </button>
+                                }
+                            </div>
+                        }
+
+                        @if (SelectedComponentBudgetTotal > (budgetAmount ?? 0m))
+                        {
+                            <MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Dense="true">
+                                Selected budgets exceed the parent budget amount.
+                            </MudAlert>
+                        }
+                    </div>
                 }
                 else
                 {
@@ -544,7 +657,7 @@
             </div>
 
             <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true">
-                The monthly amount applies to each covered month. ZakaInsights derives each pay period from your payday.
+                The monthly amount applies to each covered month. Saving this salary will create a protected uncategorised spend item for each month.
             </MudAlert>
 
             <div class="modal-actions">
@@ -556,6 +669,52 @@
                            Disabled="@IsSaveSalaryDisabled"
                            OnClick="SaveSalary">
                     @SalarySaveButtonText
+                </MudButton>
+            </div>
+        </MudPaper>
+    </div>
+}
+
+@if (isSalaryConfirmationOpen)
+{
+    <div class="savings-modal-backdrop" role="presentation" @onclick="CloseSalaryConfirmation">
+        <MudPaper Class="savings-target-modal budget-dialog compact-budget-dialog" Elevation="0" @onclick:stopPropagation="true">
+            <div class="modal-header">
+                <div>
+                    <span>Salary confirmation</span>
+                    <h3>Confirm salary</h3>
+                </div>
+                <button type="button" @onclick="CloseSalaryConfirmation" aria-label="Close salary confirmation">
+                    <MudIcon Icon="@Icons.Material.Rounded.Close" Size="Size.Small" />
+                </button>
+            </div>
+
+            @if (!string.IsNullOrWhiteSpace(actionErrorMessage))
+            {
+                <MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Dense="true">
+                    @actionErrorMessage
+                </MudAlert>
+            }
+
+            <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Dense="true">
+                Once saved, this salary is committed and cannot be changed. ZakaInsights will create an uncategorised spend item for transactions that do not belong to any budget.
+            </MudAlert>
+
+            <div class="budget-current-salary">
+                <span>Salary coverage</span>
+                <strong>@FormatCurrency(salaryAmount ?? 0m)</strong>
+                <small>Paid on day @(salaryPayDay ?? 1) · @FormatMonth(salaryFromMonth ?? DateTime.Today) to @FormatMonth(salaryToMonth ?? DateTime.Today)</small>
+            </div>
+
+            <div class="modal-actions">
+                <MudButton Variant="Variant.Outlined" Color="Color.Primary" OnClick="CloseSalaryConfirmation">
+                    Back
+                </MudButton>
+                <MudButton Variant="Variant.Filled"
+                           Color="Color.Primary"
+                           Disabled="@IsSaveSalaryDisabled"
+                           OnClick="ConfirmSalary">
+                    Confirm and save
                 </MudButton>
             </div>
         </MudPaper>

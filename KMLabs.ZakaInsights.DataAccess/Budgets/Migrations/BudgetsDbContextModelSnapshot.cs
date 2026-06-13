@@ -41,6 +41,9 @@ namespace KMLabs.ZakaInsights.DataAccess.Budgets.Migrations
                     b.Property<DateTime?>("FromDate")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<bool>("IsSystemGenerated")
+                        .HasColumnType("boolean");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(120)
@@ -72,6 +75,35 @@ namespace KMLabs.ZakaInsights.DataAccess.Budgets.Migrations
                     b.HasIndex("SalaryId");
 
                     b.ToTable("Budgets", "budgets");
+                });
+
+            modelBuilder.Entity("KMLabs.ZakaInsights.DataAccess.Budgets.Entities.BudgetComponent", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("ChildBudgetId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("ParentBudgetId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ChildBudgetId")
+                        .IsUnique();
+
+                    b.HasIndex("ParentBudgetId");
+
+                    b.ToTable("BudgetComponents", "budgets");
                 });
 
             modelBuilder.Entity("KMLabs.ZakaInsights.DataAccess.Budgets.Entities.BudgetRule", b =>
@@ -127,6 +159,9 @@ namespace KMLabs.ZakaInsights.DataAccess.Budgets.Migrations
                     b.Property<DateTime>("FromMonth")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<bool>("IsCommitted")
+                        .HasColumnType("boolean");
+
                     b.Property<int>("PayDay")
                         .HasColumnType("integer");
 
@@ -155,6 +190,25 @@ namespace KMLabs.ZakaInsights.DataAccess.Budgets.Migrations
                     b.Navigation("Salary");
                 });
 
+            modelBuilder.Entity("KMLabs.ZakaInsights.DataAccess.Budgets.Entities.BudgetComponent", b =>
+                {
+                    b.HasOne("KMLabs.ZakaInsights.DataAccess.Budgets.Entities.Budget", "ChildBudget")
+                        .WithMany("ParentComponents")
+                        .HasForeignKey("ChildBudgetId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("KMLabs.ZakaInsights.DataAccess.Budgets.Entities.Budget", "ParentBudget")
+                        .WithMany("Components")
+                        .HasForeignKey("ParentBudgetId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("ChildBudget");
+
+                    b.Navigation("ParentBudget");
+                });
+
             modelBuilder.Entity("KMLabs.ZakaInsights.DataAccess.Budgets.Entities.BudgetRule", b =>
                 {
                     b.HasOne("KMLabs.ZakaInsights.DataAccess.Budgets.Entities.Budget", "Budget")
@@ -168,6 +222,10 @@ namespace KMLabs.ZakaInsights.DataAccess.Budgets.Migrations
 
             modelBuilder.Entity("KMLabs.ZakaInsights.DataAccess.Budgets.Entities.Budget", b =>
                 {
+                    b.Navigation("Components");
+
+                    b.Navigation("ParentComponents");
+
                     b.Navigation("Rules");
                 });
 

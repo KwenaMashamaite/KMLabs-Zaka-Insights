@@ -4,5 +4,6 @@ namespace KMLabs.ZakaInsights.DTOs.Budgets
         decimal Amount,
         int PayDay,
         DateTime FromMonth,
-        DateTime ToMonth);
+        DateTime ToMonth,
+        bool Confirmed);
 }

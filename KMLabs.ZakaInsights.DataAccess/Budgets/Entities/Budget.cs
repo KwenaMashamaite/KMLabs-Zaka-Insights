@@ -10,6 +10,8 @@ namespace KMLabs.ZakaInsights.DataAccess.Budgets.Entities
 
         public decimal Amount { get; set; }
 
+        public bool IsSystemGenerated { get; set; }
+
         public int? SalaryId { get; set; }
 
         public BudgetSalary? Salary { get; set; }
@@ -27,5 +29,9 @@ namespace KMLabs.ZakaInsights.DataAccess.Budgets.Entities
         public DateTime CreatedAtUtc { get; set; }
 
         public ICollection<BudgetRule> Rules { get; set; } = new List<BudgetRule>();
+
+        public ICollection<BudgetComponent> Components { get; set; } = new List<BudgetComponent>();
+
+        public ICollection<BudgetComponent> ParentComponents { get; set; } = new List<BudgetComponent>();
     }
 }

@@ -8,5 +8,6 @@ namespace KMLabs.ZakaInsights.DTOs.Budgets
         DateTime? FromDate,
         DateTime? ToDate,
         int? TransactionCategoryId,
-        IReadOnlyList<CreateBudgetRuleRequest> Rules);
+        IReadOnlyList<CreateBudgetRuleRequest> Rules,
+        IReadOnlyList<int> ComponentBudgetIds);
 }
