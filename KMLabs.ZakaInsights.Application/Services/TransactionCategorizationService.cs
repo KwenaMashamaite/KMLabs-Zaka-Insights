@@ -226,6 +226,52 @@ namespace KMLabs.ZakaInsights.Application.Services
                     throw new InvalidOperationException("Each category rule must have a category, description, or both.");
                 }
             }
+
+            EnsureCategoryRulesAreDistinct(request.Rules);
+        }
+
+        private static void EnsureCategoryRulesAreDistinct(
+            IReadOnlyList<SaveTransactionCategoryRuleRequest> rules)
+        {
+            for (var outerIndex = 0; outerIndex < rules.Count; outerIndex++)
+            {
+                for (var innerIndex = outerIndex + 1; innerIndex < rules.Count; innerIndex++)
+                {
+                    if (!RulesOverlap(rules[outerIndex], rules[innerIndex]))
+                    {
+                        continue;
+                    }
+
+                    throw new InvalidOperationException(
+                        "Category rules must be distinct. Remove duplicate or overlapping category rules.");
+                }
+            }
+        }
+
+        private static bool RulesOverlap(
+            SaveTransactionCategoryRuleRequest left,
+            SaveTransactionCategoryRuleRequest right)
+        {
+            return RuleValueOverlaps(left.Provider, right.Provider) &&
+                RuleValueOverlaps(left.Category, right.Category) &&
+                DescriptionRuleOverlaps(left.DescriptionContains, right.DescriptionContains);
+        }
+
+        private static bool RuleValueOverlaps(string? left, string? right)
+        {
+            return string.IsNullOrWhiteSpace(left) ||
+                string.IsNullOrWhiteSpace(right) ||
+                string.Equals(left.Trim(), right.Trim(), StringComparison.OrdinalIgnoreCase);
+        }
+
+        private static bool DescriptionRuleOverlaps(string? left, string? right)
+        {
+            if (string.IsNullOrWhiteSpace(left) || string.IsNullOrWhiteSpace(right))
+            {
+                return true;
+            }
+
+            return string.Equals(left.Trim(), right.Trim(), StringComparison.OrdinalIgnoreCase);
         }
 
         private static RuleEntity ToRuleEntity(SaveTransactionCategoryRuleRequest request)

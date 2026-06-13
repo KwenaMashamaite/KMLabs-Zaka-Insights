@@ -59,6 +59,8 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
         private string? actionErrorMessage;
         private BudgetDetailView budgetDetailView = BudgetDetailView.Transactions;
 
+        private bool IsAnyDialogOpen => isBudgetDialogOpen || isSalaryDialogOpen || isSalaryConfirmationOpen;
+
         private IReadOnlyList<Budget> FilteredBudgets => SelectedSalary == null
             ? []
             : budgets
@@ -215,19 +217,18 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
 
         protected override async Task OnAfterRenderAsync(bool firstRender)
         {
-            var isAnyDialogOpen = isBudgetDialogOpen || isSalaryDialogOpen || isSalaryConfirmationOpen;
-            if (wasBudgetDialogOpen == isAnyDialogOpen)
+            if (wasBudgetDialogOpen == IsAnyDialogOpen)
             {
                 return;
             }
 
-            wasBudgetDialogOpen = isAnyDialogOpen;
+            wasBudgetDialogOpen = IsAnyDialogOpen;
             try
             {
                 await JsRuntime.InvokeVoidAsync(
                     "document.body.classList.toggle",
                     "modal-scroll-lock",
-                    isAnyDialogOpen);
+                    IsAnyDialogOpen);
             }
             catch
             {

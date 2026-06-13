@@ -44,7 +44,7 @@
                 </div>
             </div>
 
-            @if (!string.IsNullOrWhiteSpace(actionErrorMessage))
+            @if (!IsAnyDialogOpen && !string.IsNullOrWhiteSpace(actionErrorMessage))
             {
                 <MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Dense="true">
                     @actionErrorMessage
@@ -354,7 +354,7 @@
 
 @if (isBudgetDialogOpen)
 {
-    <div class="savings-modal-backdrop" role="presentation" @onclick="CloseBudgetDialog">
+    <div class="savings-modal-backdrop" role="presentation">
         <MudPaper Class="savings-target-modal budget-dialog" Elevation="0" @onclick:stopPropagation="true">
             <div class="modal-header">
                 <div>
@@ -611,7 +611,7 @@
 
 @if (isSalaryDialogOpen)
 {
-    <div class="savings-modal-backdrop" role="presentation" @onclick="CloseSalaryDialog">
+    <div class="savings-modal-backdrop" role="presentation">
         <MudPaper Class="savings-target-modal budget-dialog" Elevation="0" @onclick:stopPropagation="true">
             <div class="modal-header">
                 <div>
@@ -677,7 +677,7 @@
 
 @if (isSalaryConfirmationOpen)
 {
-    <div class="savings-modal-backdrop" role="presentation" @onclick="CloseSalaryConfirmation">
+    <div class="savings-modal-backdrop" role="presentation">
         <MudPaper Class="savings-target-modal budget-dialog compact-budget-dialog" Elevation="0" @onclick:stopPropagation="true">
             <div class="modal-header">
                 <div>

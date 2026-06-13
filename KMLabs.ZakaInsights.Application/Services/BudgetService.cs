@@ -943,6 +943,11 @@ namespace KMLabs.ZakaInsights.Application.Services
 
             foreach (var existingBudget in existingBudgets)
             {
+                if (!DateRangesOverlap(fromDate, toDate, existingBudget.FromDate, existingBudget.ToDate))
+                {
+                    continue;
+                }
+
                 var existingRules = await GetEffectiveRulesAsync(existingBudget, ct);
                 var overlappingRule = FindOverlappingRule(proposedRules, existingRules);
                 if (overlappingRule != null)
@@ -965,6 +970,11 @@ namespace KMLabs.ZakaInsights.Application.Services
             var proposedTransactionSet = proposedTransactions.ToHashSet();
             foreach (var existingBudget in existingBudgets)
             {
+                if (!DateRangesOverlap(fromDate, toDate, existingBudget.FromDate, existingBudget.ToDate))
+                {
+                    continue;
+                }
+
                 var existingTransactions = await GetMatchingTransactionsAsync(existingBudget, ct);
                 if (!existingTransactions.Any(transaction => proposedTransactionSet.Contains(transaction)))
                 {
@@ -974,6 +984,21 @@ namespace KMLabs.ZakaInsights.Application.Services
                 throw new InvalidOperationException(
                     $"'{budgetName.Trim()}' overlaps with '{existingBudget.Name}'. A transaction can only belong to one budget.");
             }
+        }
+
+        private static bool DateRangesOverlap(
+            DateTime? leftFrom,
+            DateTime? leftTo,
+            DateTime? rightFrom,
+            DateTime? rightTo)
+        {
+            if (!leftFrom.HasValue || !leftTo.HasValue || !rightFrom.HasValue || !rightTo.HasValue)
+            {
+                return true;
+            }
+
+            return leftFrom.Value.Date <= rightTo.Value.Date &&
+                rightFrom.Value.Date <= leftTo.Value.Date;
         }
 
         private static void EnsureBudgetRulesAreUnique(
@@ -990,7 +1015,7 @@ namespace KMLabs.ZakaInsights.Application.Services
                     }
 
                     throw new InvalidOperationException(
-                        $"'{budgetName.Trim()}' contains overlapping rules. Each rule must point to a distinct set of transactions.");
+                        $"'{budgetName.Trim()}' contains duplicate or overlapping rules. Each rule must point to a distinct set of transactions.");
                 }
             }
         }
@@ -1031,10 +1056,7 @@ namespace KMLabs.ZakaInsights.Application.Services
                 return true;
             }
 
-            var normalizedLeft = left.Trim();
-            var normalizedRight = right.Trim();
-            return normalizedLeft.Contains(normalizedRight, StringComparison.OrdinalIgnoreCase) ||
-                normalizedRight.Contains(normalizedLeft, StringComparison.OrdinalIgnoreCase);
+            return string.Equals(left.Trim(), right.Trim(), StringComparison.OrdinalIgnoreCase);
         }
 
         private static string FormatRule(BudgetRuleEntity rule)

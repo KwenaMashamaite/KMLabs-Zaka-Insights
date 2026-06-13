@@ -523,7 +523,7 @@
                         </MudButtonGroup>
                     </div>
 
-                    @if (!string.IsNullOrWhiteSpace(categoryActionErrorMessage))
+                    @if (!isCategoryDialogOpen && !string.IsNullOrWhiteSpace(categoryActionErrorMessage))
                     {
                         <MudAlert Severity="Severity.Error" Variant="Variant.Outlined">
                             @categoryActionErrorMessage
@@ -840,7 +840,7 @@
 
     @if (isCategoryDialogOpen)
     {
-        <div class="savings-modal-backdrop" @onclick="CloseCategoryDialog">
+        <div class="savings-modal-backdrop">
             <div class="savings-target-modal transaction-category-modal" @onclick:stopPropagation>
                 <div class="panel-heading">
                     <div>

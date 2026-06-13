@@ -45,6 +45,8 @@ namespace KMLabs.ZakaInsights.Web.Features.Savings.Pages
         private IReadOnlyList<SavingsGoal> savingsGoals = [];
         private IReadOnlyList<SavingsTarget> savingsTargets = [];
 
+        private bool IsAnyDialogOpen => isTargetDialogOpen || isAllocationDialogOpen || isGoalDialogOpen;
+
         private IReadOnlyList<SavingsAccountInfo> VisibleSavingsAccounts => string.IsNullOrWhiteSpace(selectedAccountNumber)
             ? savingsAccounts
             : savingsAccounts
@@ -160,10 +162,9 @@ namespace KMLabs.ZakaInsights.Web.Features.Savings.Pages
 
         protected override async Task OnAfterRenderAsync(bool firstRender)
         {
-            var isAnyDialogOpen = isTargetDialogOpen || isAllocationDialogOpen || isGoalDialogOpen;
             var wasAnyDialogOpen = wasTargetDialogOpen || wasAllocationDialogOpen || wasGoalDialogOpen;
 
-            if (wasAnyDialogOpen == isAnyDialogOpen &&
+            if (wasAnyDialogOpen == IsAnyDialogOpen &&
                 wasTargetDialogOpen == isTargetDialogOpen &&
                 wasGoalDialogOpen == isGoalDialogOpen &&
                 wasAllocationDialogOpen == isAllocationDialogOpen)
@@ -179,7 +180,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Savings.Pages
                 await JsRuntime.InvokeVoidAsync(
                     "document.body.classList.toggle",
                     "modal-scroll-lock",
-                    isAnyDialogOpen);
+                    IsAnyDialogOpen);
             }
             catch
             {

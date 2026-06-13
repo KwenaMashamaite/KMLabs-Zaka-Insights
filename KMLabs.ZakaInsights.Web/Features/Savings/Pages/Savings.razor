@@ -118,7 +118,7 @@
                 </div>
             </div>
 
-            @if (!string.IsNullOrWhiteSpace(actionErrorMessage))
+            @if (!IsAnyDialogOpen && !string.IsNullOrWhiteSpace(actionErrorMessage))
             {
                 <MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Dense="true">
                     @actionErrorMessage
@@ -356,7 +356,7 @@
 
     @if (isTargetDialogOpen && SelectedGoal != null)
     {
-        <div class="savings-modal-backdrop" @onclick="CloseTargetDialog">
+        <div class="savings-modal-backdrop">
             <section class="savings-target-modal" @onclick:stopPropagation="true">
                 <div class="panel-subheading">
                     <span>@TargetFormTitle</span>
@@ -417,7 +417,7 @@
 
     @if (isGoalDialogOpen)
     {
-        <div class="savings-modal-backdrop" @onclick="CloseGoalDialog">
+        <div class="savings-modal-backdrop">
             <section class="savings-target-modal" @onclick:stopPropagation="true">
                 <div class="panel-subheading">
                     <span>New goal</span>
@@ -476,7 +476,7 @@
 
     @if (isAllocationDialogOpen && SelectedGoal != null)
     {
-        <div class="savings-modal-backdrop" @onclick="CloseAllocationDialog">
+        <div class="savings-modal-backdrop">
             <section class="savings-target-modal savings-allocation-modal" @onclick:stopPropagation="true">
                 <div class="panel-subheading">
                     <span>Allocate savings</span>
