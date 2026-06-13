@@ -3,6 +3,8 @@ namespace KMLabs.ZakaInsights.DTOs.Budgets
     public sealed record UpdateBudgetRequest(
         string Name,
         decimal Amount,
+        int SalaryId,
+        DateTime SalaryMonth,
         DateTime? FromDate,
         DateTime? ToDate,
         int? TransactionCategoryId,

@@ -3,6 +3,7 @@ using KMLabs.ZakaInsights.Application.Interfaces;
 using KMLabs.ZakaInsights.Application.Security;
 using KMLabs.ZakaInsights.DataAccess.Categorization.Context;
 using KMLabs.ZakaInsights.DTOs.Categorization;
+using KMLabs.ZakaInsights.DTOs.Rules;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using CategoryEntity = KMLabs.ZakaInsights.DataAccess.Categorization.Entities.TransactionCategory;
@@ -52,15 +53,43 @@ namespace KMLabs.ZakaInsights.Application.Services
         /// <inheritdoc />
         public async Task<IReadOnlyList<TransactionCategoryRuleOptions>> GetRuleOptionsAsync(CancellationToken ct = default)
         {
-            var capitecTypes = await _capitecBankService.GetTransactionCategoriesAsync(ct);
-            var capitecDescriptions = await _capitecBankService.GetTransactionDescriptionsAsync(ct);
-            var discoveryTypes = await _discoveryBankService.GetTransactionCategoriesAsync(ct);
-            var discoveryDescriptions = await _discoveryBankService.GetTransactionDescriptionsAsync(ct);
+            var capitecTransactions = await _capitecBankService.GetTransactionsAsync(new KMLabs.ZakaInsights.DTOs.Banking.Capitec.CapitecBankTransactionFilter(), ct);
+            var discoveryTransactions = await _discoveryBankService.GetTransactionsAsync(new KMLabs.ZakaInsights.DTOs.Banking.Discovery.DiscoveryBankTransactionFilter(), ct);
 
             return
             [
-                new TransactionCategoryRuleOptions(CapitecProvider, capitecTypes, capitecDescriptions),
-                new TransactionCategoryRuleOptions(DiscoveryProvider, discoveryTypes, discoveryDescriptions)
+                new TransactionCategoryRuleOptions(
+                    CapitecProvider,
+                    capitecTransactions
+                        .Select(transaction => transaction.Classification)
+                        .Distinct(StringComparer.OrdinalIgnoreCase)
+                        .OrderBy(type => type)
+                        .ToList(),
+                    capitecTransactions
+                        .Select(transaction => transaction.Description)
+                        .Distinct(StringComparer.OrdinalIgnoreCase)
+                        .OrderBy(description => description)
+                        .ToList(),
+                    BuildDescriptionGroups(
+                        capitecTransactions.Select(transaction => new TransactionRuleOptionSource(
+                            transaction.Classification,
+                            transaction.Description)))),
+                new TransactionCategoryRuleOptions(
+                    DiscoveryProvider,
+                    discoveryTransactions
+                        .Select(transaction => transaction.Type)
+                        .Distinct(StringComparer.OrdinalIgnoreCase)
+                        .OrderBy(type => type)
+                        .ToList(),
+                    discoveryTransactions
+                        .Select(transaction => transaction.Details)
+                        .Distinct(StringComparer.OrdinalIgnoreCase)
+                        .OrderBy(description => description)
+                        .ToList(),
+                    BuildDescriptionGroups(
+                        discoveryTransactions.Select(transaction => new TransactionRuleOptionSource(
+                            transaction.Type,
+                            transaction.Details))))
             ];
         }
 
@@ -208,6 +237,26 @@ namespace KMLabs.ZakaInsights.Application.Services
                 DescriptionContains = Clean(request.DescriptionContains)
             };
         }
+
+        private static IReadOnlyList<TransactionDescriptionGroup> BuildDescriptionGroups(
+            IEnumerable<TransactionRuleOptionSource> values)
+        {
+            return values
+                .Where(value => !string.IsNullOrWhiteSpace(value.Category) &&
+                    !string.IsNullOrWhiteSpace(value.Description))
+                .GroupBy(value => value.Category, StringComparer.OrdinalIgnoreCase)
+                .Select(group => new TransactionDescriptionGroup(
+                    group.Key,
+                    group
+                        .Select(value => value.Description)
+                        .Distinct(StringComparer.OrdinalIgnoreCase)
+                        .OrderBy(description => description)
+                        .ToList()))
+                .OrderBy(group => group.Category)
+                .ToList();
+        }
+
+        private sealed record TransactionRuleOptionSource(string Category, string Description);
 
         private static TransactionCategory ToDto(CategoryEntity category)
         {

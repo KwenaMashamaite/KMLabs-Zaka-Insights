@@ -196,7 +196,12 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
 
         private IReadOnlyList<string> CategoryRuleDescriptionOptions => categoryRuleOptions
             .Where(option => string.Equals(option.Provider, categoryRuleProvider, StringComparison.OrdinalIgnoreCase))
-            .SelectMany(option => option.Descriptions)
+            .SelectMany(option =>
+                string.IsNullOrWhiteSpace(categoryRuleCategory)
+                    ? option.Descriptions
+                    : option.DescriptionsByTransactionType
+                        .Where(group => string.Equals(group.Category, categoryRuleCategory, StringComparison.OrdinalIgnoreCase))
+                        .SelectMany(group => group.Descriptions))
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .OrderBy(value => value)
             .ToList();
@@ -918,7 +923,9 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
         private void SelectCategoryRuleCategory(string value)
         {
             categoryRuleCategory = value;
+            categoryRuleDescription = null;
             categoryRuleCategorySearch = null;
+            categoryRuleDescriptionSearch = null;
             isCategoryRuleCategoryDropdownOpen = false;
         }
 

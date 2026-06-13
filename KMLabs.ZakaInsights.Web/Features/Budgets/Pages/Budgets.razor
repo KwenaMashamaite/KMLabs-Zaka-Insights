@@ -27,12 +27,21 @@
                 <div>
                     <h2>Budgets</h2>
                 </div>
-                <MudButton Variant="Variant.Filled"
-                           Color="Color.Primary"
-                           Size="Size.Medium"
-                           OnClick="OpenCreateDialog">
-                    Add budget
-                </MudButton>
+                <div class="budget-heading-actions">
+                    <MudButton Variant="Variant.Outlined"
+                               Color="Color.Primary"
+                               Size="Size.Medium"
+                               OnClick="OpenSalaryDialog">
+                        @(SelectedSalary == null || !CanEditSelectedSalary ? "Add salary" : "Edit salary")
+                    </MudButton>
+                    <MudButton Variant="Variant.Filled"
+                               Color="Color.Primary"
+                               Size="Size.Medium"
+                               Disabled="@(salaries.Count == 0)"
+                               OnClick="OpenCreateDialog">
+                        Add budget
+                    </MudButton>
+                </div>
             </div>
 
             @if (!string.IsNullOrWhiteSpace(actionErrorMessage))
@@ -41,6 +50,22 @@
                     @actionErrorMessage
                 </MudAlert>
             }
+
+            <section class="budget-salary-strip">
+                <div>
+                    <span>Salary</span>
+                    <strong>@SalarySummaryTitle</strong>
+                    <small>@SalarySummaryDetail</small>
+                </div>
+                @if (SelectedSalary != null)
+                {
+                    <div class="budget-salary-meter">
+                        <span>@GetSalaryUsage(SelectedSalary).ToString("0.#")% allocated</span>
+                        <strong>@FormatCurrency(SelectedSalary.AllocatedAmount)</strong>
+                        <small>Paid on day @SelectedSalary.PayDay</small>
+                    </div>
+                }
+            </section>
 
             <div class="budgets-shell">
                 <aside class="budgets-list-panel">
@@ -83,7 +108,7 @@
                     {
                         <div class="savings-empty-panel">
                             <strong>Select a budget</strong>
-                            <span>Your budget performance and matching transactions will appear here.</span>
+                            <span>Once you add the first budget for the active pay period, that salary amount is committed and can no longer be edited.</span>
                         </div>
                     }
                     else
@@ -116,6 +141,10 @@
                                 <strong>@FormatCurrency(SelectedBudget.Amount)</strong>
                             </div>
                             <div>
+                                <span>Used</span>
+                                <strong>@GetBudgetProgress(SelectedBudget).ToString("0.#")%</strong>
+                            </div>
+                            <div>
                                 <span>Spent</span>
                                 <strong>@FormatCurrency(SelectedBudget.SpentAmount)</strong>
                             </div>
@@ -127,10 +156,6 @@
                                 <span>Transactions</span>
                                 <strong>@SelectedBudget.TransactionCount.ToString("N0")</strong>
                             </div>
-                        </div>
-
-                        <div class="budget-progress budget-detail-progress">
-                            <b style="--width: @GetBudgetProgress(SelectedBudget)%"></b>
                         </div>
 
                         <div class="budget-rule-summary">
@@ -282,13 +307,21 @@
             }
 
             <div class="budget-form-grid">
+                @if (SelectedSalary != null)
+                {
+                    <div class="budget-current-salary">
+                        <span>Current salary period</span>
+                        <strong>@FormatMonth(SelectedSalary.Month)</strong>
+                        <small>@FormatDate(SelectedSalary.PeriodStartDate) to @FormatDate(SelectedSalary.PeriodEndDate) · @FormatCurrency(SelectedSalary.AvailableAmount) available</small>
+                    </div>
+                }
                 <MudTextField T="string"
                               Label="Budget name"
                               Variant="Variant.Outlined"
                               Margin="Margin.Dense"
                               @bind-Value="budgetName" />
                 <MudNumericField T="decimal?"
-                                 Label="Budget amount"
+                                 Label="Salary slice"
                                  Variant="Variant.Outlined"
                                  Margin="Margin.Dense"
                                  Min="0"
@@ -457,6 +490,72 @@
                            Disabled="@IsSaveBudgetDisabled"
                            OnClick="SaveBudget">
                     @BudgetSaveButtonText
+                </MudButton>
+            </div>
+        </MudPaper>
+    </div>
+}
+
+@if (isSalaryDialogOpen)
+{
+    <div class="savings-modal-backdrop" role="presentation" @onclick="CloseSalaryDialog">
+        <MudPaper Class="savings-target-modal budget-dialog" Elevation="0" @onclick:stopPropagation="true">
+            <div class="modal-header">
+                <div>
+                    <span>Salary</span>
+                    <h3>@SalaryDialogTitle</h3>
+                </div>
+                <button type="button" @onclick="CloseSalaryDialog" aria-label="Close salary dialog">
+                    <MudIcon Icon="@Icons.Material.Rounded.Close" Size="Size.Small" />
+                </button>
+            </div>
+
+            @if (!string.IsNullOrWhiteSpace(actionErrorMessage))
+            {
+                <MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Dense="true">
+                    @actionErrorMessage
+                </MudAlert>
+            }
+
+            <div class="budget-form-grid">
+                <MudNumericField T="decimal?"
+                                 Label="Monthly salary"
+                                 Variant="Variant.Outlined"
+                                 Margin="Margin.Dense"
+                                 Min="0"
+                                 @bind-Value="salaryAmount" />
+                <MudNumericField T="int?"
+                                 Label="Pay day"
+                                 Variant="Variant.Outlined"
+                                 Margin="Margin.Dense"
+                                 Min="1"
+                                 Max="31"
+                                 @bind-Value="salaryPayDay" />
+                <MudDatePicker Label="From month"
+                               Variant="Variant.Outlined"
+                               Margin="Margin.Dense"
+                               Date="salaryFromMonth"
+                               DateChanged="value => salaryFromMonth = value" />
+                <MudDatePicker Label="Until month"
+                               Variant="Variant.Outlined"
+                               Margin="Margin.Dense"
+                               Date="salaryToMonth"
+                               DateChanged="value => salaryToMonth = value" />
+            </div>
+
+            <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true">
+                The monthly amount applies to each covered month. ZakaInsights derives each pay period from your payday.
+            </MudAlert>
+
+            <div class="modal-actions">
+                <MudButton Variant="Variant.Outlined" Color="Color.Primary" OnClick="CloseSalaryDialog">
+                    Cancel
+                </MudButton>
+                <MudButton Variant="Variant.Filled"
+                           Color="Color.Primary"
+                           Disabled="@IsSaveSalaryDisabled"
+                           OnClick="SaveSalary">
+                    @SalarySaveButtonText
                 </MudButton>
             </div>
         </MudPaper>

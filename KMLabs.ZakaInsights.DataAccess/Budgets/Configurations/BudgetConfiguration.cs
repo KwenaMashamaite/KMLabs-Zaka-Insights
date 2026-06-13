@@ -23,8 +23,15 @@ namespace KMLabs.ZakaInsights.DataAccess.Budgets.Configurations
             builder.Property(budget => budget.Amount)
                 .HasPrecision(18, 2);
 
+            builder.Property(budget => budget.SalaryMonth);
+
             builder.Property(budget => budget.TransactionCategoryName)
                 .HasMaxLength(120);
+
+            builder.HasOne(budget => budget.Salary)
+                .WithMany(salary => salary.Budgets)
+                .HasForeignKey(budget => budget.SalaryId)
+                .OnDelete(DeleteBehavior.Restrict);
 
             builder.HasMany(budget => budget.Rules)
                 .WithOne(rule => rule.Budget)

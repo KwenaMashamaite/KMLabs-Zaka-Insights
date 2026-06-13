@@ -21,16 +21,23 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
         private IJSRuntime JsRuntime { get; set; } = default!;
 
         private IReadOnlyList<Budget> budgets = [];
+        private IReadOnlyList<BudgetSalary> salaries = [];
         private IReadOnlyList<BudgetRuleOptions> ruleOptions = [];
         private IReadOnlyList<TransactionCategory> transactionCategories = [];
         private IReadOnlyList<BudgetTransaction> budgetTransactions = [];
         private int? selectedBudgetId;
         private int? editingBudgetId;
+        private int? editingSalaryId;
         private int? selectedTransactionCategoryId;
+        private string? selectedSalaryKey;
         private string? budgetName;
         private decimal? budgetAmount;
         private DateTime? budgetFromDate = DateTime.Today.AddDays(1 - DateTime.Today.Day);
         private DateTime? budgetToDate = DateTime.Today.AddDays(1 - DateTime.Today.Day).AddMonths(1).AddDays(-1);
+        private decimal? salaryAmount;
+        private int? salaryPayDay = DateTime.Today.Day;
+        private DateTime? salaryFromMonth = DateTime.Today.AddDays(1 - DateTime.Today.Day);
+        private DateTime? salaryToMonth = DateTime.Today.AddDays(1 - DateTime.Today.Day);
         private string? ruleProvider;
         private string? ruleCategory;
         private string? ruleDescription;
@@ -41,6 +48,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
         private bool isLoading;
         private bool isLoadingTransactions;
         private bool isBudgetDialogOpen;
+        private bool isSalaryDialogOpen;
         private bool wasBudgetDialogOpen;
         private bool isCategoryDropdownOpen;
         private bool isDescriptionDropdownOpen;
@@ -51,9 +59,25 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
 
         private Budget? SelectedBudget => budgets.FirstOrDefault(budget => budget.Id == selectedBudgetId) ?? budgets.FirstOrDefault();
 
+        private BudgetSalary? SelectedSalary => salaries.FirstOrDefault(salary => GetSalaryKey(salary) == selectedSalaryKey);
+
         private string BudgetDialogTitle => editingBudgetId.HasValue ? "Edit budget" : "New budget";
 
         private string BudgetSaveButtonText => editingBudgetId.HasValue ? "Update budget" : "Create budget";
+
+        private string SalarySummaryTitle => SelectedSalary == null
+            ? "No salary added"
+            : $"{FormatMonth(SelectedSalary.Month)} salary";
+
+        private string SalarySummaryDetail => SelectedSalary == null
+            ? "Add salary coverage for the months you want to budget. ZakaInsights will use the salary that covers the active pay period."
+            : $"{FormatCurrency(SelectedSalary.AvailableAmount)} available of {FormatCurrency(SelectedSalary.Amount)} - {FormatDate(SelectedSalary.PeriodStartDate)} to {FormatDate(SelectedSalary.PeriodEndDate)}";
+
+        private string SalaryDialogTitle => editingSalaryId.HasValue ? "Edit salary" : "New salary";
+
+        private string SalarySaveButtonText => editingSalaryId.HasValue ? "Update salary" : "Save salary";
+
+        private bool CanEditSelectedSalary => SelectedSalary is { BudgetCount: 0 };
 
         private bool IsCategoryBudget => budgetBasis == BudgetBasis.Category;
 
@@ -69,8 +93,15 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
             isLoading ||
             string.IsNullOrWhiteSpace(budgetName) ||
             budgetAmount is null or <= 0m ||
+            SelectedSalary == null ||
             (IsCategoryBudget && !selectedTransactionCategoryId.HasValue) ||
             (IsCustomRuleBudget && budgetRules.Count == 0);
+
+        private bool IsSaveSalaryDisabled =>
+            salaryAmount is null or <= 0m ||
+            salaryPayDay is null or < 1 or > 31 ||
+            !salaryFromMonth.HasValue ||
+            !salaryToMonth.HasValue;
 
         private IReadOnlyList<string> CategoryOptions => ruleOptions
             .Where(option => string.Equals(option.Provider, ruleProvider, StringComparison.OrdinalIgnoreCase))
@@ -81,7 +112,12 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
 
         private IReadOnlyList<string> DescriptionOptions => ruleOptions
             .Where(option => string.Equals(option.Provider, ruleProvider, StringComparison.OrdinalIgnoreCase))
-            .SelectMany(option => option.Descriptions)
+            .SelectMany(option =>
+                string.IsNullOrWhiteSpace(ruleCategory)
+                    ? option.Descriptions
+                    : option.DescriptionsByCategory
+                        .Where(group => string.Equals(group.Category, ruleCategory, StringComparison.OrdinalIgnoreCase))
+                        .SelectMany(group => group.Descriptions))
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .OrderBy(description => description)
             .ToList();
@@ -117,18 +153,19 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
 
         protected override async Task OnAfterRenderAsync(bool firstRender)
         {
-            if (wasBudgetDialogOpen == isBudgetDialogOpen)
+            var isAnyDialogOpen = isBudgetDialogOpen || isSalaryDialogOpen;
+            if (wasBudgetDialogOpen == isAnyDialogOpen)
             {
                 return;
             }
 
-            wasBudgetDialogOpen = isBudgetDialogOpen;
+            wasBudgetDialogOpen = isAnyDialogOpen;
             try
             {
                 await JsRuntime.InvokeVoidAsync(
                     "document.body.classList.toggle",
                     "modal-scroll-lock",
-                    isBudgetDialogOpen);
+                    isAnyDialogOpen);
             }
             catch
             {
@@ -162,6 +199,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
             try
             {
                 budgets = await ZakaInsightsClient.GetAsync<IReadOnlyList<Budget>>("api/budgets");
+                await LoadSalariesAsync();
                 selectedBudgetId ??= budgets.FirstOrDefault()?.Id;
                 await LoadRuleOptionsAsync();
                 await LoadTransactionCategoriesAsync();
@@ -174,6 +212,20 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
             finally
             {
                 isLoading = false;
+            }
+        }
+
+        private async Task LoadSalariesAsync()
+        {
+            try
+            {
+                salaries = await ZakaInsightsClient.GetAsync<IReadOnlyList<BudgetSalary>>("api/budgets/salaries");
+                selectedSalaryKey = GetActiveSalaryKey();
+            }
+            catch (Exception ex)
+            {
+                salaries = [];
+                actionErrorMessage = $"Budget salaries could not be loaded. {ex.Message}";
             }
         }
 
@@ -248,14 +300,59 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
             editingBudgetId = null;
             budgetName = null;
             budgetAmount = null;
-            budgetFromDate = DateTime.Today.AddDays(1 - DateTime.Today.Day);
-            budgetToDate = DateTime.Today.AddDays(1 - DateTime.Today.Day).AddMonths(1).AddDays(-1);
+            selectedSalaryKey = GetActiveSalaryKey();
+            ApplySelectedSalaryMonthToBudgetDates();
             selectedTransactionCategoryId = null;
             budgetRules = [];
             budgetBasis = BudgetBasis.CustomRules;
             ClearRuleForm();
             actionErrorMessage = null;
             isBudgetDialogOpen = true;
+        }
+
+        private void OpenCreateSalaryDialog()
+        {
+            editingSalaryId = null;
+            salaryAmount = null;
+            salaryPayDay = SelectedSalary?.PayDay ?? DateTime.Today.Day;
+            salaryFromMonth = GetNextUncoveredSalaryMonth();
+            salaryToMonth = salaryFromMonth;
+            actionErrorMessage = null;
+            isSalaryDialogOpen = true;
+        }
+
+        private void OpenSalaryDialog()
+        {
+            if (SelectedSalary == null || !CanEditSelectedSalary)
+            {
+                OpenCreateSalaryDialog();
+                return;
+            }
+
+            OpenEditSalaryDialog();
+        }
+
+        private void OpenEditSalaryDialog()
+        {
+            if (SelectedSalary == null)
+            {
+                return;
+            }
+
+            editingSalaryId = SelectedSalary.Id;
+            salaryAmount = SelectedSalary.Amount;
+            salaryPayDay = SelectedSalary.PayDay;
+            salaryFromMonth = SelectedSalary.FromMonth;
+            salaryToMonth = SelectedSalary.ToMonth;
+            actionErrorMessage = null;
+            isSalaryDialogOpen = true;
+        }
+
+        private void CloseSalaryDialog()
+        {
+            isSalaryDialogOpen = false;
+            editingSalaryId = null;
+            actionErrorMessage = null;
         }
 
         private void OpenEditDialog()
@@ -268,6 +365,9 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
             editingBudgetId = SelectedBudget.Id;
             budgetName = SelectedBudget.Name;
             budgetAmount = SelectedBudget.Amount;
+            selectedSalaryKey = SelectedBudget.SalaryId.HasValue && SelectedBudget.SalaryMonth.HasValue
+                ? GetSalaryKey(SelectedBudget.SalaryId.Value, SelectedBudget.SalaryMonth.Value)
+                : GetActiveSalaryKey();
             budgetFromDate = SelectedBudget.FromDate;
             budgetToDate = SelectedBudget.ToDate;
             selectedTransactionCategoryId = SelectedBudget.TransactionCategoryId;
@@ -348,12 +448,15 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
             {
                 var transactionCategoryId = IsCategoryBudget ? selectedTransactionCategoryId : null;
                 var rules = IsCustomRuleBudget ? budgetRules : [];
+                var salary = SelectedSalary ?? throw new InvalidOperationException("Choose a salary month.");
 
                 if (editingBudgetId.HasValue)
                 {
                     var request = new UpdateBudgetRequest(
                         budgetName?.Trim() ?? string.Empty,
                         budgetAmount ?? 0m,
+                        salary.Id,
+                        salary.Month,
                         budgetFromDate,
                         budgetToDate,
                         transactionCategoryId,
@@ -369,6 +472,8 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
                     var request = new CreateBudgetRequest(
                         budgetName?.Trim() ?? string.Empty,
                         budgetAmount ?? 0m,
+                        salary.Id,
+                        salary.Month,
                         budgetFromDate,
                         budgetToDate,
                         transactionCategoryId,
@@ -382,6 +487,43 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
 
                 isBudgetDialogOpen = false;
                 await LoadBudgetsAsync();
+            });
+        }
+
+        private async Task SaveSalary()
+        {
+            await ExecuteBudgetActionAsync(async () =>
+            {
+                var request = new CreateBudgetSalaryRequest(
+                    salaryAmount ?? 0m,
+                    salaryPayDay ?? 1,
+                    salaryFromMonth ?? DateTime.Today,
+                    salaryToMonth ?? DateTime.Today);
+
+                IReadOnlyList<BudgetSalary> created;
+                if (editingSalaryId.HasValue)
+                {
+                    var updateRequest = new UpdateBudgetSalaryRequest(
+                        request.Amount,
+                        request.PayDay,
+                        request.FromMonth,
+                        request.ToMonth);
+                    created = await ZakaInsightsClient.PutAsync<UpdateBudgetSalaryRequest, IReadOnlyList<BudgetSalary>>(
+                        $"api/budgets/salaries/{editingSalaryId.Value}",
+                        updateRequest);
+                }
+                else
+                {
+                    created = await ZakaInsightsClient.PostAsync<CreateBudgetSalaryRequest, IReadOnlyList<BudgetSalary>>(
+                        "api/budgets/salaries",
+                        request);
+                }
+
+                await LoadSalariesAsync();
+                selectedSalaryKey = GetActiveSalaryKey();
+                ApplySelectedSalaryMonthToBudgetDates();
+                isSalaryDialogOpen = false;
+                editingSalaryId = null;
             });
         }
 
@@ -441,6 +583,29 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
             }
 
             return Math.Min(100m, Math.Max(0m, budget.SpentAmount / budget.Amount * 100m));
+        }
+
+        private static decimal GetSalaryUsage(BudgetSalary salary)
+        {
+            if (salary.Amount <= 0m)
+            {
+                return 0m;
+            }
+
+            return Math.Min(100m, Math.Max(0m, salary.AllocatedAmount / salary.Amount * 100m));
+        }
+
+        private void ApplySelectedSalaryMonthToBudgetDates()
+        {
+            if (SelectedSalary == null)
+            {
+                budgetFromDate = DateTime.Today.AddDays(1 - DateTime.Today.Day);
+                budgetToDate = DateTime.Today.AddDays(1 - DateTime.Today.Day).AddMonths(1).AddDays(-1);
+                return;
+            }
+
+            budgetFromDate = SelectedSalary.PeriodStartDate;
+            budgetToDate = SelectedSalary.PeriodEndDate;
         }
 
         private static string GetBudgetPeriodLabel(Budget budget)
@@ -528,6 +693,11 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
             return date.ToString("dd MMM yyyy", CultureInfo.InvariantCulture);
         }
 
+        private static string FormatMonth(DateTime date)
+        {
+            return date.ToString("MMM yyyy", CultureInfo.InvariantCulture);
+        }
+
         private static string FormatShortDate(DateTime date)
         {
             return date.ToString("dd MMM", CultureInfo.InvariantCulture);
@@ -581,7 +751,9 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
         private void SelectCategory(string category)
         {
             ruleCategory = category;
+            ruleDescription = null;
             categorySearch = null;
+            descriptionSearch = null;
             isCategoryDropdownOpen = false;
         }
 
@@ -606,6 +778,43 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
         private static string? Clean(string? value)
         {
             return string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+        }
+
+        private static string GetSalaryKey(BudgetSalary salary)
+        {
+            return GetSalaryKey(salary.Id, salary.Month);
+        }
+
+        private static string GetSalaryKey(int salaryId, DateTime month)
+        {
+            return $"{salaryId}:{month.Year:D4}-{month.Month:D2}";
+        }
+
+        private DateTime GetNextUncoveredSalaryMonth()
+        {
+            var month = new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1);
+
+            while (salaries.Any(salary => salary.FromMonth.Date <= month.Date && salary.ToMonth.Date >= month.Date))
+            {
+                month = month.AddMonths(1);
+            }
+
+            return month;
+        }
+
+        private string? GetActiveSalaryKey()
+        {
+            var today = DateTime.Today.Date;
+            var currentSalary = salaries.FirstOrDefault(salary =>
+                salary.PeriodStartDate.Date <= today &&
+                today <= salary.PeriodEndDate.Date);
+
+            if (currentSalary != null)
+            {
+                return GetSalaryKey(currentSalary);
+            }
+
+            return null;
         }
 
         private enum BudgetDetailView

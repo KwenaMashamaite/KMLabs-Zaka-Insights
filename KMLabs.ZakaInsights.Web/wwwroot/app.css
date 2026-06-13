@@ -3195,6 +3195,59 @@ a {
     padding: 24px;
 }
 
+.budget-heading-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.budget-salary-strip {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    border: 1px solid #d8d8d8;
+    border-radius: 10px;
+    padding: 16px 18px;
+    margin-bottom: 18px;
+    background: #fbfbfb;
+}
+
+.budget-salary-strip div {
+    display: grid;
+    gap: 4px;
+}
+
+.budget-salary-strip span,
+.budget-salary-meter span {
+    color: #555;
+    font-size: 0.78rem;
+    font-weight: 900;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+.budget-salary-strip strong,
+.budget-salary-meter strong {
+    color: #000;
+    font-weight: 950;
+}
+
+.budget-salary-strip small {
+    color: #555;
+    font-size: 0.92rem;
+}
+
+.budget-salary-meter {
+    text-align: right;
+}
+
+.budget-salary-meter small {
+    color: #555;
+    font-size: 0.8rem;
+    font-weight: 800;
+}
+
 .budgets-shell {
     display: grid;
     grid-template-columns: minmax(280px, 0.34fr) minmax(0, 1fr);
@@ -3331,6 +3384,47 @@ a {
 
 .budget-detail-progress {
     margin-bottom: 20px;
+}
+
+.budget-dialog-salary-note {
+    display: flex;
+    align-items: center;
+    min-height: 48px;
+    border: 1px solid #d8d8d8;
+    border-radius: 8px;
+    padding: 10px 12px;
+    background: #fbfbfb;
+    color: #555;
+    font-weight: 800;
+}
+
+.budget-current-salary {
+    grid-column: 1 / -1;
+    display: grid;
+    gap: 4px;
+    border: 1px solid #d8d8d8;
+    border-radius: 10px;
+    padding: 14px;
+    background: #fbfbfb;
+}
+
+.budget-current-salary span {
+    color: #555;
+    font-size: 0.78rem;
+    font-weight: 900;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+.budget-current-salary strong {
+    color: #000;
+    font-size: 1.15rem;
+    font-weight: 950;
+}
+
+.budget-current-salary small {
+    color: #555;
+    font-weight: 800;
 }
 
 .budget-rule-summary,
@@ -4218,6 +4312,29 @@ body.dark-mode .upload-empty-state {
     background: #1f1f1f !important;
     color: #d8d8d8 !important;
     border-color: #454545 !important;
+}
+
+body.dark-mode .budget-salary-strip,
+body.dark-mode .budget-current-salary,
+body.dark-mode .budget-dialog-salary-note {
+    background: #1f1f1f !important;
+    color: #cfcfcf !important;
+    border-color: #454545 !important;
+}
+
+body.dark-mode .budget-salary-strip span,
+body.dark-mode .budget-salary-strip small,
+body.dark-mode .budget-current-salary span,
+body.dark-mode .budget-current-salary small,
+body.dark-mode .budget-salary-meter span,
+body.dark-mode .budget-salary-meter small {
+    color: #c8c8c8 !important;
+}
+
+body.dark-mode .budget-salary-strip strong,
+body.dark-mode .budget-current-salary strong,
+body.dark-mode .budget-salary-meter strong {
+    color: #f4f4f4 !important;
 }
 
 body.dark-mode .budget-empty-state strong,

@@ -38,6 +38,78 @@ namespace KMLabs.ZakaInsights.Api.Controllers
         }
 
         /// <summary>
+        /// Salary allocations available for budget planning.
+        /// </summary>
+        /// <param name="ct">A token used to cancel the request.</param>
+        /// <returns>The user's salary allocations.</returns>
+        [HttpGet("salaries")]
+        public async Task<IActionResult> GetSalaries(CancellationToken ct)
+        {
+            var salaries = await _budgetService.GetSalariesAsync(ct);
+            var result = ApiResponse<IReadOnlyList<BudgetSalary>>.SuccessResponse(
+                "Budget salaries retrieved successfully.",
+                salaries);
+
+            return Ok(result);
+        }
+
+        /// <summary>
+        /// A salary allocation used to constrain budget planning.
+        /// </summary>
+        /// <param name="request">The salary details.</param>
+        /// <param name="ct">A token used to cancel the request.</param>
+        /// <returns>The created salary allocations.</returns>
+        [HttpPost("salaries")]
+        public async Task<IActionResult> CreateSalary(
+            [FromBody] CreateBudgetSalaryRequest request,
+            CancellationToken ct)
+        {
+            try
+            {
+                var salaries = await _budgetService.CreateSalaryAsync(request, ct);
+                var result = ApiResponse<IReadOnlyList<BudgetSalary>>.SuccessResponse(
+                    "Budget salary created successfully.",
+                    salaries);
+
+                return Ok(result);
+            }
+            catch (InvalidOperationException ex)
+            {
+                var result = ApiResponse<object>.ErrorResponse(ex.Message);
+                return BadRequest(result);
+            }
+        }
+
+        /// <summary>
+        /// A revised salary allocation used for budget planning.
+        /// </summary>
+        /// <param name="id">The salary allocation identifier.</param>
+        /// <param name="request">The salary details.</param>
+        /// <param name="ct">A token used to cancel the request.</param>
+        /// <returns>The revised salary allocations.</returns>
+        [HttpPut("salaries/{id:int}")]
+        public async Task<IActionResult> UpdateSalary(
+            int id,
+            [FromBody] UpdateBudgetSalaryRequest request,
+            CancellationToken ct)
+        {
+            try
+            {
+                var salaries = await _budgetService.UpdateSalaryAsync(id, request, ct);
+                var result = ApiResponse<IReadOnlyList<BudgetSalary>>.SuccessResponse(
+                    "Budget salary updated successfully.",
+                    salaries);
+
+                return Ok(result);
+            }
+            catch (InvalidOperationException ex)
+            {
+                var result = ApiResponse<object>.ErrorResponse(ex.Message);
+                return BadRequest(result);
+            }
+        }
+
+        /// <summary>
         /// Provider-specific transaction values used for budget matching.
         /// </summary>
         /// <param name="ct">A token used to cancel the request.</param>

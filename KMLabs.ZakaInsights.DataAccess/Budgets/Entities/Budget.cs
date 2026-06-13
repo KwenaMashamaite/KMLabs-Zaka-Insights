@@ -10,6 +10,12 @@ namespace KMLabs.ZakaInsights.DataAccess.Budgets.Entities
 
         public decimal Amount { get; set; }
 
+        public int? SalaryId { get; set; }
+
+        public BudgetSalary? Salary { get; set; }
+
+        public DateTime? SalaryMonth { get; set; }
+
         public DateTime? FromDate { get; set; }
 
         public DateTime? ToDate { get; set; }

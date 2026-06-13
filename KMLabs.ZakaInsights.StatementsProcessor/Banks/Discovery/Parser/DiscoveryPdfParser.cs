@@ -20,13 +20,15 @@ namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Discovery.Parser
             "Debit order",
             "Group Payment",
             "RPP PayShap",
+            "RPP",
             "ATM Cash",
             "Transfer",
             "Interest",
             "Reward",
             "Online",
             "EFT",
-            "Fee"
+            "Fee",
+            "Adjustment"
         ];
 
         public Statement Parse(List<string> lines)

@@ -7,10 +7,12 @@ using KMLabs.ZakaInsights.DTOs.Banking.Capitec;
 using KMLabs.ZakaInsights.DTOs.Banking.Discovery;
 using KMLabs.ZakaInsights.DTOs.Budgets;
 using KMLabs.ZakaInsights.DTOs.Categorization;
+using KMLabs.ZakaInsights.DTOs.Rules;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using BudgetEntity = KMLabs.ZakaInsights.DataAccess.Budgets.Entities.Budget;
 using BudgetRuleEntity = KMLabs.ZakaInsights.DataAccess.Budgets.Entities.BudgetRule;
+using BudgetSalaryEntity = KMLabs.ZakaInsights.DataAccess.Budgets.Entities.BudgetSalary;
 
 namespace KMLabs.ZakaInsights.Application.Services
 {
@@ -48,6 +50,7 @@ namespace KMLabs.ZakaInsights.Application.Services
         {
             var budgets = await _budgetsDb.Budgets
                 .AsNoTracking()
+                .Include(budget => budget.Salary)
                 .Include(budget => budget.Rules)
                 .Where(budget => budget.UserId == _currentUser.UserId)
                 .OrderBy(budget => budget.Name)
@@ -57,23 +60,123 @@ namespace KMLabs.ZakaInsights.Application.Services
         }
 
         /// <inheritdoc />
+        public async Task<IReadOnlyList<BudgetSalary>> GetSalariesAsync(CancellationToken ct = default)
+        {
+            var salaries = await _budgetsDb.BudgetSalaries
+                .AsNoTracking()
+                .Where(salary => salary.UserId == _currentUser.UserId)
+                .OrderByDescending(salary => salary.FromMonth)
+                .ToListAsync(ct);
+
+            return await ToSalaryDtosAsync(salaries, ct);
+        }
+
+        /// <inheritdoc />
+        public async Task<IReadOnlyList<BudgetSalary>> CreateSalaryAsync(
+            CreateBudgetSalaryRequest request,
+            CancellationToken ct = default)
+        {
+            var (fromMonth, toMonth) = ValidateSalaryRequest(
+                request.Amount,
+                request.PayDay,
+                request.FromMonth,
+                request.ToMonth);
+            await EnsureSalaryMonthsAreAvailableAsync(fromMonth, toMonth, null, ct);
+
+            var salary = new BudgetSalaryEntity
+            {
+                UserId = _currentUser.UserId,
+                Amount = request.Amount,
+                PayDay = request.PayDay,
+                FromMonth = fromMonth,
+                ToMonth = toMonth,
+                CreatedAtUtc = DateTime.UtcNow
+            };
+
+            _budgetsDb.BudgetSalaries.Add(salary);
+            await _budgetsDb.SaveChangesAsync(ct);
+
+            return await ToSalaryDtosAsync(new[] { salary }, ct);
+        }
+
+        /// <inheritdoc />
+        public async Task<IReadOnlyList<BudgetSalary>> UpdateSalaryAsync(
+            int id,
+            UpdateBudgetSalaryRequest request,
+            CancellationToken ct = default)
+        {
+            var (fromMonth, toMonth) = ValidateSalaryRequest(
+                request.Amount,
+                request.PayDay,
+                request.FromMonth,
+                request.ToMonth);
+            await EnsureSalaryMonthsAreAvailableAsync(fromMonth, toMonth, id, ct);
+
+            var salary = await _budgetsDb.BudgetSalaries
+                .FirstOrDefaultAsync(
+                    item => item.Id == id &&
+                        item.UserId == _currentUser.UserId,
+                    ct);
+
+            if (salary == null)
+            {
+                throw new InvalidOperationException("Salary allocation not found.");
+            }
+
+            await EnsureSalaryCanBeUpdatedAsync(
+                salary.Id,
+                ct);
+
+            salary.Amount = request.Amount;
+            salary.PayDay = request.PayDay;
+            salary.FromMonth = fromMonth;
+            salary.ToMonth = toMonth;
+
+            await _budgetsDb.SaveChangesAsync(ct);
+
+            return await ToSalaryDtosAsync(new[] { salary }, ct);
+        }
+
+        /// <inheritdoc />
         public async Task<IReadOnlyList<BudgetRuleOptions>> GetRuleOptionsAsync(CancellationToken ct = default)
         {
-            var capitecCategories = await _capitecBankService.GetTransactionCategoriesAsync(ct);
-            var capitecDescriptions = await _capitecBankService.GetTransactionDescriptionsAsync(ct);
-            var discoveryCategories = await _discoveryBankService.GetTransactionCategoriesAsync(ct);
-            var discoveryDescriptions = await _discoveryBankService.GetTransactionDescriptionsAsync(ct);
+            var capitecTransactions = await _capitecBankService.GetTransactionsAsync(new CapitecBankTransactionFilter(), ct);
+            var discoveryTransactions = await _discoveryBankService.GetTransactionsAsync(new DiscoveryBankTransactionFilter(), ct);
 
             return
             [
                 new BudgetRuleOptions(
                     CapitecProvider,
-                    capitecCategories,
-                    capitecDescriptions),
+                    capitecTransactions
+                        .Select(transaction => transaction.Classification)
+                        .Distinct(StringComparer.OrdinalIgnoreCase)
+                        .OrderBy(category => category)
+                        .ToList(),
+                    capitecTransactions
+                        .Select(transaction => transaction.Description)
+                        .Distinct(StringComparer.OrdinalIgnoreCase)
+                        .OrderBy(description => description)
+                        .ToList(),
+                    BuildDescriptionGroups(
+                        capitecTransactions.Select(transaction => new TransactionRuleOptionSource(
+                            transaction.Classification,
+                            transaction.Description)))),
                 new BudgetRuleOptions(
                     DiscoveryProvider,
-                    discoveryCategories,
-                    discoveryDescriptions)
+                    discoveryTransactions
+                        .Select(transaction => transaction.Type)
+                        .Distinct(StringComparer.OrdinalIgnoreCase)
+                        .OrderBy(category => category)
+                        .ToList(),
+                    discoveryTransactions
+                        .Select(transaction => transaction.Details)
+                        .Distinct(StringComparer.OrdinalIgnoreCase)
+                        .OrderBy(description => description)
+                        .ToList(),
+                    BuildDescriptionGroups(
+                        discoveryTransactions.Select(transaction => new TransactionRuleOptionSource(
+                            transaction.Type,
+                            transaction.Details))))
             ];
         }
 
@@ -83,17 +186,30 @@ namespace KMLabs.ZakaInsights.Application.Services
             ValidateBudget(
                 request.Name,
                 request.Amount,
+                request.SalaryId,
+                request.SalaryMonth,
                 request.FromDate,
                 request.ToDate,
                 request.TransactionCategoryId,
                 request.Rules);
             var category = await GetBudgetCategoryAsync(request.TransactionCategoryId, ct);
+            var salary = await ValidateSalaryAllocationAsync(
+                request.SalaryId,
+                request.SalaryMonth,
+                request.Amount,
+                request.FromDate,
+                request.ToDate,
+                null,
+                ct);
 
             var budget = new BudgetEntity
             {
                 UserId = _currentUser.UserId,
                 Name = request.Name.Trim(),
                 Amount = request.Amount,
+                SalaryId = salary.Id,
+                Salary = salary,
+                SalaryMonth = AsUtcMonth(request.SalaryMonth),
                 FromDate = AsUtcDate(request.FromDate),
                 ToDate = AsUtcDate(request.ToDate),
                 TransactionCategoryId = category?.Id,
@@ -121,11 +237,21 @@ namespace KMLabs.ZakaInsights.Application.Services
             ValidateBudget(
                 request.Name,
                 request.Amount,
+                request.SalaryId,
+                request.SalaryMonth,
                 request.FromDate,
                 request.ToDate,
                 request.TransactionCategoryId,
                 request.Rules);
             var category = await GetBudgetCategoryAsync(request.TransactionCategoryId, ct);
+            var salary = await ValidateSalaryAllocationAsync(
+                request.SalaryId,
+                request.SalaryMonth,
+                request.Amount,
+                request.FromDate,
+                request.ToDate,
+                id,
+                ct);
 
             var budget = await _budgetsDb.Budgets
                 .Include(budget => budget.Rules)
@@ -138,6 +264,9 @@ namespace KMLabs.ZakaInsights.Application.Services
 
             budget.Name = request.Name.Trim();
             budget.Amount = request.Amount;
+            budget.SalaryId = salary.Id;
+            budget.Salary = salary;
+            budget.SalaryMonth = AsUtcMonth(request.SalaryMonth);
             budget.FromDate = AsUtcDate(request.FromDate);
             budget.ToDate = AsUtcDate(request.ToDate);
             budget.TransactionCategoryId = category?.Id;
@@ -219,6 +348,10 @@ namespace KMLabs.ZakaInsights.Application.Services
             await _budgetsDb.Budgets
                 .Where(budget => budget.UserId == userId)
                 .ExecuteDeleteAsync(ct);
+
+            await _budgetsDb.BudgetSalaries
+                .Where(salary => salary.UserId == userId)
+                .ExecuteDeleteAsync(ct);
         }
 
         private async Task<IReadOnlyList<Budget>> ToBudgetDtosAsync(
@@ -237,6 +370,23 @@ namespace KMLabs.ZakaInsights.Application.Services
                     budget.Id,
                     budget.Name,
                     budget.Amount,
+                    budget.SalaryId,
+                    budget.SalaryMonth,
+                    budget.Salary?.Amount,
+                    budget.SalaryId.HasValue && budget.SalaryMonth.HasValue
+                        ? await GetAllocatedSalaryAmountAsync(
+                            budget.SalaryId.Value,
+                            budget.SalaryMonth.Value,
+                            budget.Id,
+                            ct) + budget.Amount
+                        : null,
+                    budget.SalaryId.HasValue && budget.SalaryMonth.HasValue && budget.Salary != null
+                        ? budget.Salary.Amount - await GetAllocatedSalaryAmountAsync(
+                            budget.SalaryId.Value,
+                            budget.SalaryMonth.Value,
+                            budget.Id,
+                            ct) - budget.Amount
+                        : null,
                     budget.FromDate,
                     budget.ToDate,
                     spent,
@@ -394,6 +544,8 @@ namespace KMLabs.ZakaInsights.Application.Services
         private static void ValidateBudget(
             string name,
             decimal amount,
+            int salaryId,
+            DateTime salaryMonth,
             DateTime? fromDate,
             DateTime? toDate,
             int? transactionCategoryId,
@@ -407,6 +559,21 @@ namespace KMLabs.ZakaInsights.Application.Services
             if (amount <= 0m)
             {
                 throw new InvalidOperationException("Budget amount must be greater than zero.");
+            }
+
+            if (salaryId <= 0)
+            {
+                throw new InvalidOperationException("Choose the salary month that funds this budget.");
+            }
+
+            if (salaryMonth == default)
+            {
+                throw new InvalidOperationException("Choose the salary month that funds this budget.");
+            }
+
+            if (!fromDate.HasValue || !toDate.HasValue)
+            {
+                throw new InvalidOperationException("Budget start and end dates are required.");
             }
 
             if (fromDate.HasValue && toDate.HasValue && fromDate.Value.Date > toDate.Value.Date)
@@ -431,6 +598,180 @@ namespace KMLabs.ZakaInsights.Application.Services
             {
                 throw new InvalidOperationException("Each budget rule must match a provider, category, or description.");
             }
+        }
+
+        private async Task<IReadOnlyList<BudgetSalary>> ToSalaryDtosAsync(
+            IReadOnlyCollection<BudgetSalaryEntity> salaries,
+            CancellationToken ct)
+        {
+            var result = new List<BudgetSalary>();
+
+            foreach (var salary in salaries)
+            {
+                for (var month = salary.FromMonth; month <= salary.ToMonth; month = month.AddMonths(1))
+                {
+                    var period = GetSalaryPeriod(month, salary.PayDay);
+                    var allocated = await GetAllocatedSalaryAmountAsync(salary.Id, month, null, ct);
+                    result.Add(new BudgetSalary(
+                        salary.Id,
+                        salary.Amount,
+                        salary.PayDay,
+                        salary.FromMonth,
+                        salary.ToMonth,
+                        month,
+                        period.Start,
+                        period.End,
+                        allocated,
+                        salary.Amount - allocated,
+                        await GetBudgetCountForSalaryMonthAsync(salary.Id, month, ct)));
+                }
+            }
+
+            return result
+                .OrderByDescending(salary => salary.Month)
+                .ThenByDescending(salary => salary.Id)
+                .ToList();
+        }
+
+        private static (DateTime FromMonth, DateTime ToMonth) ValidateSalaryRequest(
+            decimal amount,
+            int payDay,
+            DateTime fromMonthValue,
+            DateTime toMonthValue)
+        {
+            var fromMonth = AsUtcMonth(fromMonthValue);
+            var toMonth = AsUtcMonth(toMonthValue);
+
+            if (amount <= 0m)
+            {
+                throw new InvalidOperationException("Salary amount must be greater than zero.");
+            }
+
+            if (payDay is < 1 or > 31)
+            {
+                throw new InvalidOperationException("Pay day must be a valid day of the month.");
+            }
+
+            if (fromMonth > toMonth)
+            {
+                throw new InvalidOperationException("Salary start month cannot be after the end month.");
+            }
+
+            return (fromMonth, toMonth);
+        }
+
+        private async Task EnsureSalaryMonthsAreAvailableAsync(
+            DateTime fromMonth,
+            DateTime toMonth,
+            int? excludeSalaryId,
+            CancellationToken ct)
+        {
+            var hasOverlap = await _budgetsDb.BudgetSalaries
+                .AsNoTracking()
+                .Where(salary => salary.UserId == _currentUser.UserId)
+                .Where(salary => !excludeSalaryId.HasValue || salary.Id != excludeSalaryId.Value)
+                .AnyAsync(
+                    salary => salary.FromMonth <= toMonth &&
+                        salary.ToMonth >= fromMonth,
+                    ct);
+
+            if (hasOverlap)
+            {
+                throw new InvalidOperationException(
+                    "A salary is already set for one or more selected months. Edit the existing salary instead.");
+            }
+        }
+
+        private async Task EnsureSalaryCanBeUpdatedAsync(
+            int salaryId,
+            CancellationToken ct)
+        {
+            var hasBudgetAllocations = await _budgetsDb.Budgets
+                .AsNoTracking()
+                .Where(budget => budget.UserId == _currentUser.UserId)
+                .Where(budget => budget.SalaryId == salaryId)
+                .AnyAsync(ct);
+
+            if (hasBudgetAllocations)
+            {
+                throw new InvalidOperationException(
+                    "This salary already funds one or more budgets and can no longer be changed.");
+            }
+        }
+
+        private async Task<BudgetSalaryEntity> ValidateSalaryAllocationAsync(
+            int salaryId,
+            DateTime salaryMonth,
+            decimal amount,
+            DateTime? fromDate,
+            DateTime? toDate,
+            int? excludeBudgetId,
+            CancellationToken ct)
+        {
+            var month = AsUtcMonth(salaryMonth);
+            var salary = await _budgetsDb.BudgetSalaries
+                .FirstOrDefaultAsync(
+                    item => item.Id == salaryId &&
+                        item.UserId == _currentUser.UserId,
+                    ct);
+
+            if (salary == null)
+            {
+                throw new InvalidOperationException("Salary month not found.");
+            }
+
+            if (month < salary.FromMonth || month > salary.ToMonth)
+            {
+                throw new InvalidOperationException("Budget salary month is outside the salary date range.");
+            }
+
+            var period = GetSalaryPeriod(month, salary.PayDay);
+            if (fromDate!.Value.Date < period.Start.Date || toDate!.Value.Date > period.End.Date)
+            {
+                throw new InvalidOperationException(
+                    $"Budget period must fall within the selected salary period ({period.Start:dd MMM yyyy} - {period.End:dd MMM yyyy}).");
+            }
+
+            var allocated = await GetAllocatedSalaryAmountAsync(salary.Id, month, excludeBudgetId, ct);
+            var available = salary.Amount - allocated;
+
+            if (amount > available)
+            {
+                throw new InvalidOperationException(
+                    $"Only {available:C} is available from the selected salary month.");
+            }
+
+            return salary;
+        }
+
+        private async Task<decimal> GetAllocatedSalaryAmountAsync(
+            int salaryId,
+            DateTime salaryMonth,
+            int? excludeBudgetId,
+            CancellationToken ct)
+        {
+            var month = AsUtcMonth(salaryMonth);
+            return await _budgetsDb.Budgets
+                .AsNoTracking()
+                .Where(budget => budget.UserId == _currentUser.UserId)
+                .Where(budget => budget.SalaryId == salaryId)
+                .Where(budget => budget.SalaryMonth == month)
+                .Where(budget => !excludeBudgetId.HasValue || budget.Id != excludeBudgetId.Value)
+                .SumAsync(budget => budget.Amount, ct);
+        }
+
+        private async Task<int> GetBudgetCountForSalaryMonthAsync(
+            int salaryId,
+            DateTime salaryMonth,
+            CancellationToken ct)
+        {
+            var month = AsUtcMonth(salaryMonth);
+            return await _budgetsDb.Budgets
+                .AsNoTracking()
+                .Where(budget => budget.UserId == _currentUser.UserId)
+                .Where(budget => budget.SalaryId == salaryId)
+                .Where(budget => budget.SalaryMonth == month)
+                .CountAsync(ct);
         }
 
         private async Task<KMLabs.ZakaInsights.DataAccess.Categorization.Entities.TransactionCategory?> GetBudgetCategoryAsync(
@@ -478,5 +819,54 @@ namespace KMLabs.ZakaInsights.Application.Services
                 ? DateTime.SpecifyKind(value.Value.Date, DateTimeKind.Utc)
                 : null;
         }
+
+        private static DateTime AsUtcMonth(DateTime value)
+        {
+            return DateTime.SpecifyKind(new DateTime(value.Year, value.Month, 1), DateTimeKind.Utc);
+        }
+
+        private static (DateTime Start, DateTime End) GetSalaryPeriod(DateTime salaryMonth, int payDay)
+        {
+            var end = DateTime.SpecifyKind(
+                new DateTime(
+                    salaryMonth.Year,
+                    salaryMonth.Month,
+                    GetClampedDay(salaryMonth.Year, salaryMonth.Month, payDay)),
+                DateTimeKind.Utc);
+            var previousMonth = salaryMonth.AddMonths(-1);
+            var start = DateTime.SpecifyKind(
+                new DateTime(
+                    previousMonth.Year,
+                    previousMonth.Month,
+                    GetClampedDay(previousMonth.Year, previousMonth.Month, payDay)),
+                DateTimeKind.Utc);
+
+            return (start, end);
+        }
+
+        private static int GetClampedDay(int year, int month, int day)
+        {
+            return Math.Min(day, DateTime.DaysInMonth(year, month));
+        }
+
+        private static IReadOnlyList<TransactionDescriptionGroup> BuildDescriptionGroups(
+            IEnumerable<TransactionRuleOptionSource> values)
+        {
+            return values
+                .Where(value => !string.IsNullOrWhiteSpace(value.Category) &&
+                    !string.IsNullOrWhiteSpace(value.Description))
+                .GroupBy(value => value.Category, StringComparer.OrdinalIgnoreCase)
+                .Select(group => new TransactionDescriptionGroup(
+                    group.Key,
+                    group
+                        .Select(value => value.Description)
+                        .Distinct(StringComparer.OrdinalIgnoreCase)
+                        .OrderBy(description => description)
+                        .ToList()))
+                .OrderBy(group => group.Category)
+                .ToList();
+        }
+
+        private sealed record TransactionRuleOptionSource(string Category, string Description);
     }
 }

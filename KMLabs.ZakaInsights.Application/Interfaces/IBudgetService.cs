@@ -15,6 +15,30 @@ namespace KMLabs.ZakaInsights.Application.Interfaces
         Task<IReadOnlyList<Budget>> GetBudgetsAsync(CancellationToken ct = default);
 
         /// <summary>
+        /// Salary allocations available for budget planning.
+        /// </summary>
+        /// <param name="ct">A token used to cancel the request.</param>
+        /// <returns>The user's monthly salary allocations.</returns>
+        Task<IReadOnlyList<BudgetSalary>> GetSalariesAsync(CancellationToken ct = default);
+
+        /// <summary>
+        /// A salary allocation used to constrain budget planning.
+        /// </summary>
+        /// <param name="request">The salary details.</param>
+        /// <param name="ct">A token used to cancel the request.</param>
+        /// <returns>The created salary allocation.</returns>
+        Task<IReadOnlyList<BudgetSalary>> CreateSalaryAsync(CreateBudgetSalaryRequest request, CancellationToken ct = default);
+
+        /// <summary>
+        /// A revised salary allocation used for budget planning.
+        /// </summary>
+        /// <param name="id">The salary allocation identifier.</param>
+        /// <param name="request">The salary details.</param>
+        /// <param name="ct">A token used to cancel the request.</param>
+        /// <returns>The revised salary allocations.</returns>
+        Task<IReadOnlyList<BudgetSalary>> UpdateSalaryAsync(int id, UpdateBudgetSalaryRequest request, CancellationToken ct = default);
+
+        /// <summary>
         /// Provider-specific transaction values used for budget matching.
         /// </summary>
         /// <param name="ct">A token used to cancel the request.</param>

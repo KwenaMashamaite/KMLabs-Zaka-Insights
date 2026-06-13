@@ -12,6 +12,8 @@ namespace KMLabs.ZakaInsights.DataAccess.Budgets.Context
 
         public DbSet<Budget> Budgets => Set<Budget>();
 
+        public DbSet<BudgetSalary> BudgetSalaries => Set<BudgetSalary>();
+
         public DbSet<BudgetRule> BudgetRules => Set<BudgetRule>();
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
