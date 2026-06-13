@@ -9,6 +9,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Settings.Pages
         private IThemePreferenceService ThemePreferenceService { get; set; } = default!;
 
         private bool isDarkMode;
+        private string? errorMessage;
 
         protected override void OnInitialized()
         {
@@ -23,7 +24,15 @@ namespace KMLabs.ZakaInsights.Web.Features.Settings.Pages
 
         private async Task SetDarkModeAsync(bool enabled)
         {
-            await ThemePreferenceService.SetDarkModeAsync(enabled);
+            try
+            {
+                errorMessage = null;
+                await ThemePreferenceService.SetDarkModeAsync(enabled);
+            }
+            catch (Exception ex)
+            {
+                errorMessage = ex.Message;
+            }
         }
 
         private void OnThemeChanged()

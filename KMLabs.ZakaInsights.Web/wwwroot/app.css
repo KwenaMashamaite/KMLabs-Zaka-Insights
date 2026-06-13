@@ -1643,7 +1643,6 @@ a {
 .net-bar {
     display: block;
     width: 26px;
-    min-height: 10px;
     height: var(--height);
     margin: 0 auto;
     border-radius: 999px 999px 0 0;
@@ -1688,6 +1687,14 @@ a {
     color: #050505;
     font-size: 1.05rem;
     font-weight: 900;
+}
+
+.insights-date-range {
+    display: block;
+    margin-top: 6px;
+    color: #5f5f5f;
+    font-size: 0.82rem;
+    font-weight: 760;
 }
 
 .section-kicker.compact {
@@ -2904,6 +2911,33 @@ a {
     padding: 1rem;
     color: #ffffff;
     background: #050505;
+}
+
+.app-error-panel {
+    width: min(620px, 100%);
+    margin: 80px auto;
+    padding: 30px;
+    color: #050505;
+    background: #ffffff;
+    border: 2px solid #050505;
+    border-radius: 18px;
+    box-shadow: 12px 12px 0 #050505;
+}
+
+.app-error-panel h1 {
+    margin: 0 0 12px;
+    color: #050505;
+    font-size: clamp(2rem, 5vw, 4rem);
+    font-weight: 950;
+    line-height: 1;
+    letter-spacing: 0;
+}
+
+.app-error-panel p:not(.section-kicker) {
+    max-width: 520px;
+    margin: 0 0 22px;
+    color: #333333;
+    line-height: 1.6;
 }
 
 .system-page {
@@ -4409,6 +4443,10 @@ html.dark-mode body.dark-mode .savings-target-modal h3 {
     color: #f4f4f4 !important;
 }
 
+html.dark-mode body.dark-mode .insights-date-range {
+    color: #c8c8c8 !important;
+}
+
 html.dark-mode body.dark-mode .category-rule-builder,
 html.dark-mode body.dark-mode .category-rule-grid,
 html.dark-mode body.dark-mode .budget-rule-builder {
@@ -4598,6 +4636,21 @@ html.dark-mode body.dark-mode .remove-file-button .mud-icon-root {
 html.dark-mode body.dark-mode .reference-copy h1,
 html.dark-mode body.dark-mode .settings-heading h1 {
     color: #d8d8d8 !important;
+}
+
+html.dark-mode body.dark-mode .app-error-panel {
+    color: #f4f4f4 !important;
+    background: #171717 !important;
+    border-color: #4a4a4a !important;
+    box-shadow: 12px 12px 0 #050505 !important;
+}
+
+html.dark-mode body.dark-mode .app-error-panel h1 {
+    color: #f4f4f4 !important;
+}
+
+html.dark-mode body.dark-mode .app-error-panel p:not(.section-kicker) {
+    color: #d0d0d0 !important;
 }
 
 .compact-loading {

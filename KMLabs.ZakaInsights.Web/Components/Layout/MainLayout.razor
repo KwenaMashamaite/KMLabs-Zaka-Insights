@@ -78,7 +78,21 @@
         </header>
 
         <section class="window-content">
-            @Body
+            <ErrorBoundary @ref="errorBoundary">
+                <ChildContent>
+                    @Body
+                </ChildContent>
+                <ErrorContent Context="exception">
+                    <section class="app-error-panel">
+                        <p class="section-kicker">Error</p>
+                        <h1>Something went wrong.</h1>
+                        <p>@GetErrorMessage(exception)</p>
+                        <button type="button" class="auth-primary-link" @onclick="RecoverFromError">
+                            Try again
+                        </button>
+                    </section>
+                </ErrorContent>
+            </ErrorBoundary>
         </section>
     </MudPaper>
 </main>

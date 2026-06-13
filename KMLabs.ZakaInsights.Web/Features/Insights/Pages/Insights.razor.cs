@@ -102,6 +102,8 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
             _ => "Built-in insights"
         };
 
+        private string DateRangeLabel => BuildDateRangeLabel();
+
         private IReadOnlyList<TransactionSummaryItem> TopSummaryItems =>
             SelectedSummary?.Items.OrderByDescending(item => item.Amount).ToList() ?? [];
 
@@ -271,9 +273,8 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
 
         protected override async Task OnInitializedAsync()
         {
-            await LoadAccountsAsync();
-            await LoadCategorizationAsync();
             await LoadInsightsAsync();
+            await LoadCategorizationAsync();
         }
 
         private async Task OnProviderChanged(InsightProvider provider)
@@ -993,93 +994,101 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
 
         private async Task LoadSelectedCategoryTransactionsAsync()
         {
-            if (SelectedTransactionCategory == null)
+            try
             {
-                selectedCategoryTransactions = [];
-                return;
-            }
-
-            var categoryTransactions = new List<InsightTransactionRow>();
-
-            foreach (var rule in SelectedTransactionCategory.Rules)
-            {
-                if (string.Equals(rule.Provider, "Capitec", StringComparison.OrdinalIgnoreCase))
+                if (SelectedTransactionCategory == null)
                 {
-                    var filter = new CapitecBankTransactionFilter
+                    selectedCategoryTransactions = [];
+                    return;
+                }
+
+                var categoryTransactions = new List<InsightTransactionRow>();
+
+                foreach (var rule in SelectedTransactionCategory.Rules)
+                {
+                    if (string.Equals(rule.Provider, "Capitec", StringComparison.OrdinalIgnoreCase))
                     {
-                        FromDate = fromDate,
-                        ToDate = toDate,
-                        Classification = rule.Category,
-                        Description = rule.DescriptionContains,
-                        Sort = new CapitecBankTransactionSort
+                        var filter = new CapitecBankTransactionFilter
                         {
-                            SortBy = CapitecBankTransactionSortBy.Date,
-                            Direction = TransactionSortDirection.Descending
-                        }
-                    };
+                            FromDate = fromDate,
+                            ToDate = toDate,
+                            Classification = rule.Category,
+                            Description = rule.DescriptionContains,
+                            Sort = new CapitecBankTransactionSort
+                            {
+                                SortBy = CapitecBankTransactionSortBy.Date,
+                                Direction = TransactionSortDirection.Descending
+                            }
+                        };
 
-                    var capitecTransactions = await ZakaInsightsClient
-                        .PostAsync<CapitecBankTransactionFilter, IReadOnlyList<CapitecBankTransaction>>(
-                            "api/capitec-bank/transactions",
-                            filter);
+                        var capitecTransactions = await ZakaInsightsClient
+                            .PostAsync<CapitecBankTransactionFilter, IReadOnlyList<CapitecBankTransaction>>(
+                                "api/capitec-bank/transactions",
+                                filter);
 
-                    categoryTransactions.AddRange(capitecTransactions.Select(transaction => new InsightTransactionRow(
-                        "Capitec",
+                        categoryTransactions.AddRange(capitecTransactions.Select(transaction => new InsightTransactionRow(
+                            "Capitec",
+                            transaction.Date,
+                            transaction.Description,
+                            transaction.Classification,
+                            transaction.MoneyIn,
+                            transaction.MoneyOut.HasValue ? -transaction.MoneyOut.Value : null,
+                            transaction.Fee.HasValue ? -transaction.Fee.Value : null,
+                            transaction.Balance)));
+                    }
+                    else if (string.Equals(rule.Provider, "Discovery", StringComparison.OrdinalIgnoreCase))
+                    {
+                        var filter = new DiscoveryBankTransactionFilter
+                        {
+                            FromDate = fromDate,
+                            ToDate = toDate,
+                            Type = rule.Category,
+                            Details = rule.DescriptionContains,
+                            Sort = new DiscoveryBankTransactionSort
+                            {
+                                SortBy = DiscoveryBankTransactionSortBy.Date,
+                                Direction = TransactionSortDirection.Descending
+                            }
+                        };
+
+                        var discoveryTransactions = await ZakaInsightsClient
+                            .PostAsync<DiscoveryBankTransactionFilter, IReadOnlyList<DiscoveryBankTransaction>>(
+                                "api/discovery-bank/transactions",
+                                filter);
+
+                        categoryTransactions.AddRange(discoveryTransactions.Select(transaction => new InsightTransactionRow(
+                            "Discovery",
+                            transaction.Date,
+                            transaction.Details,
+                            transaction.Type,
+                            transaction.IsCredit ? transaction.Amount : null,
+                            transaction.IsCredit ? null : transaction.Amount,
+                            null,
+                            null)));
+                    }
+                }
+
+                selectedCategoryTransactions = categoryTransactions
+                    .DistinctBy(transaction => new
+                    {
+                        transaction.Provider,
                         transaction.Date,
                         transaction.Description,
-                        transaction.Classification,
+                        transaction.Category,
                         transaction.MoneyIn,
-                        transaction.MoneyOut.HasValue ? -transaction.MoneyOut.Value : null,
-                        transaction.Fee.HasValue ? -transaction.Fee.Value : null,
-                        transaction.Balance)));
-                }
-                else if (string.Equals(rule.Provider, "Discovery", StringComparison.OrdinalIgnoreCase))
-                {
-                    var filter = new DiscoveryBankTransactionFilter
-                    {
-                        FromDate = fromDate,
-                        ToDate = toDate,
-                        Type = rule.Category,
-                        Details = rule.DescriptionContains,
-                        Sort = new DiscoveryBankTransactionSort
-                        {
-                            SortBy = DiscoveryBankTransactionSortBy.Date,
-                            Direction = TransactionSortDirection.Descending
-                        }
-                    };
-
-                    var discoveryTransactions = await ZakaInsightsClient
-                        .PostAsync<DiscoveryBankTransactionFilter, IReadOnlyList<DiscoveryBankTransaction>>(
-                            "api/discovery-bank/transactions",
-                            filter);
-
-                    categoryTransactions.AddRange(discoveryTransactions.Select(transaction => new InsightTransactionRow(
-                        "Discovery",
-                        transaction.Date,
-                        transaction.Details,
-                        transaction.Type,
-                        transaction.IsCredit ? transaction.Amount : null,
-                        transaction.IsCredit ? null : transaction.Amount,
-                        null,
-                        null)));
-                }
+                        transaction.MoneyOut,
+                        transaction.Fee,
+                        transaction.Balance
+                    })
+                    .OrderByDescending(transaction => transaction.Date)
+                    .ThenBy(transaction => transaction.Description)
+                    .ToList();
             }
-
-            selectedCategoryTransactions = categoryTransactions
-                .DistinctBy(transaction => new
-                {
-                    transaction.Provider,
-                    transaction.Date,
-                    transaction.Description,
-                    transaction.Category,
-                    transaction.MoneyIn,
-                    transaction.MoneyOut,
-                    transaction.Fee,
-                    transaction.Balance
-                })
-                .OrderByDescending(transaction => transaction.Date)
-                .ThenBy(transaction => transaction.Description)
-                .ToList();
+            catch (Exception ex)
+            {
+                selectedCategoryTransactions = [];
+                categoryActionErrorMessage = ex.Message;
+            }
         }
 
         private static bool MatchesCategory(TransactionCategory category, InsightTransactionRow transaction)
@@ -1436,14 +1445,41 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
             return day.ToString(includeMonth ? "dd MMM" : "dd", CultureInfo.InvariantCulture);
         }
 
+        private string BuildDateRangeLabel()
+        {
+            DateTime? inferredFromDate = transactions.Count == 0
+                ? null
+                : transactions.Min(transaction => transaction.Date).Date;
+            DateTime? inferredToDate = transactions.Count == 0
+                ? null
+                : transactions.Max(transaction => transaction.Date).Date;
+
+            var effectiveFromDate = fromDate?.Date ?? inferredFromDate;
+            var effectiveToDate = toDate?.Date ?? inferredToDate;
+
+            return (effectiveFromDate, effectiveToDate) switch
+            {
+                ({ } from, { } to) when from == to => FormatDateRangeDate(from),
+                ({ } from, { } to) => $"{FormatDateRangeDate(from)} - {FormatDateRangeDate(to)}",
+                ({ } from, null) => $"From {FormatDateRangeDate(from)}",
+                (null, { } to) => $"Until {FormatDateRangeDate(to)}",
+                _ => "No transaction date range yet"
+            };
+        }
+
+        private static string FormatDateRangeDate(DateTime date)
+        {
+            return date.ToString("dd MMM yyyy", CultureInfo.InvariantCulture);
+        }
+
         private static string ToChartHeight(decimal value, decimal max)
         {
             if (max <= 0m || value <= 0m)
             {
-                return "4";
+                return "0";
             }
 
-            var height = Math.Max(8m, Math.Round(value / max * 100m, 2));
+            var height = Math.Round(value / max * 100m, 2);
             return height.ToString(CultureInfo.InvariantCulture);
         }
 

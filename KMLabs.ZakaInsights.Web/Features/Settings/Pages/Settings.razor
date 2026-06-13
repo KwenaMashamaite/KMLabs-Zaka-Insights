@@ -16,6 +16,11 @@
             </div>
         </div>
 
+        @if (!string.IsNullOrWhiteSpace(errorMessage))
+        {
+            <MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Dense="true">@errorMessage</MudAlert>
+        }
+
         <div class="settings-row">
             <div>
                 <strong>Dark mode</strong>

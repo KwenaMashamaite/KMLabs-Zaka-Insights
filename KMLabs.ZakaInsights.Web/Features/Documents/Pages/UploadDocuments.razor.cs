@@ -101,6 +101,13 @@ namespace KMLabs.ZakaInsights.Web.Features.Documents.Pages
                 {
                     await uploadControl.ClearAsync();
                 }
+                catch (Exception ex)
+                {
+                    if (clearStatus)
+                    {
+                        ShowStatus($"The file picker could not be cleared. {ex.Message}", Severity.Warning);
+                    }
+                }
                 finally
                 {
                     isClearingPicker = false;

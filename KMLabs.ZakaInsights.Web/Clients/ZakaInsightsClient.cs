@@ -24,7 +24,7 @@ namespace KMLabs.ZakaInsights.Web.Clients
             EnsureConfigured();
             await AddBearerTokenAsync(ct);
 
-            var response = await _httpClient.GetAsync(endpoint, ct);
+            using var response = await SendAsync(() => _httpClient.GetAsync(endpoint, ct), ct);
             return await ReadDataAsync<T>(response, ct);
         }
 
@@ -36,7 +36,7 @@ namespace KMLabs.ZakaInsights.Web.Clients
             EnsureConfigured();
             await AddBearerTokenAsync(ct);
 
-            var response = await _httpClient.PostAsJsonAsync(endpoint, request, ct);
+            using var response = await SendAsync(() => _httpClient.PostAsJsonAsync(endpoint, request, ct), ct);
             return await ReadDataAsync<TResponse>(response, ct);
         }
 
@@ -48,7 +48,7 @@ namespace KMLabs.ZakaInsights.Web.Clients
             EnsureConfigured();
             await AddBearerTokenAsync(ct);
 
-            var response = await _httpClient.PutAsJsonAsync(endpoint, request, ct);
+            using var response = await SendAsync(() => _httpClient.PutAsJsonAsync(endpoint, request, ct), ct);
             return await ReadDataAsync<TResponse>(response, ct);
         }
 
@@ -57,7 +57,7 @@ namespace KMLabs.ZakaInsights.Web.Clients
             EnsureConfigured();
             await AddBearerTokenAsync(ct);
 
-            var response = await _httpClient.DeleteAsync(endpoint, ct);
+            using var response = await SendAsync(() => _httpClient.DeleteAsync(endpoint, ct), ct);
             await EnsureSuccessAsync(response, ct);
         }
 
@@ -77,7 +77,29 @@ namespace KMLabs.ZakaInsights.Web.Clients
             CancellationToken ct)
         {
             await AddBearerTokenAsync(ct);
-            return await _httpClient.PostAsync(endpoint, content, ct);
+            return await SendAsync(() => _httpClient.PostAsync(endpoint, content, ct), ct);
+        }
+
+        private static async Task<HttpResponseMessage> SendAsync(
+            Func<Task<HttpResponseMessage>> request,
+            CancellationToken ct)
+        {
+            try
+            {
+                return await request();
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (TaskCanceledException ex)
+            {
+                throw new InvalidOperationException("The request timed out. Check your connection and try again.", ex);
+            }
+            catch (HttpRequestException ex)
+            {
+                throw new InvalidOperationException("ZakaInsights could not reach the API. Check your connection and try again.", ex);
+            }
         }
 
         private async Task AddBearerTokenAsync(CancellationToken ct)
@@ -96,7 +118,7 @@ namespace KMLabs.ZakaInsights.Web.Clients
 
         private static async Task<T> ReadDataAsync<T>(HttpResponseMessage response, CancellationToken ct)
         {
-            var body = await response.Content.ReadAsStringAsync(ct);
+            var body = await ReadBodyAsync(response, ct);
 
             if (string.IsNullOrWhiteSpace(body))
             {
@@ -105,9 +127,18 @@ namespace KMLabs.ZakaInsights.Web.Clients
                     : $"The API request failed with status {(int)response.StatusCode} ({response.ReasonPhrase}).");
             }
 
-            var envelope = JsonSerializer.Deserialize<ApiEnvelope<T>>(
-                body,
-                new JsonSerializerOptions(JsonSerializerDefaults.Web));
+            ApiEnvelope<T>? envelope;
+
+            try
+            {
+                envelope = JsonSerializer.Deserialize<ApiEnvelope<T>>(
+                    body,
+                    new JsonSerializerOptions(JsonSerializerDefaults.Web));
+            }
+            catch (JsonException ex)
+            {
+                throw new InvalidOperationException("The API returned a response that could not be read.", ex);
+            }
 
             if (envelope == null)
             {
@@ -125,7 +156,7 @@ namespace KMLabs.ZakaInsights.Web.Clients
 
         private static async Task EnsureSuccessAsync(HttpResponseMessage response, CancellationToken ct)
         {
-            var body = await response.Content.ReadAsStringAsync(ct);
+            var body = await ReadBodyAsync(response, ct);
 
             if (string.IsNullOrWhiteSpace(body))
             {
@@ -138,9 +169,18 @@ namespace KMLabs.ZakaInsights.Web.Clients
                 return;
             }
 
-            var envelope = JsonSerializer.Deserialize<ApiEnvelope<object>>(
-                body,
-                new JsonSerializerOptions(JsonSerializerDefaults.Web));
+            ApiEnvelope<object>? envelope;
+
+            try
+            {
+                envelope = JsonSerializer.Deserialize<ApiEnvelope<object>>(
+                    body,
+                    new JsonSerializerOptions(JsonSerializerDefaults.Web));
+            }
+            catch (JsonException ex)
+            {
+                throw new InvalidOperationException("The API returned a response that could not be read.", ex);
+            }
 
             if (envelope == null)
             {
@@ -158,6 +198,26 @@ namespace KMLabs.ZakaInsights.Web.Clients
             if (_httpClient.BaseAddress is null)
             {
                 throw new InvalidOperationException("The API base URL is not configured.");
+            }
+        }
+
+        private static async Task<string> ReadBodyAsync(HttpResponseMessage response, CancellationToken ct)
+        {
+            try
+            {
+                return await response.Content.ReadAsStringAsync(ct);
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (TaskCanceledException ex)
+            {
+                throw new InvalidOperationException("The API response timed out. Check your connection and try again.", ex);
+            }
+            catch (HttpRequestException ex)
+            {
+                throw new InvalidOperationException("The API response could not be read. Check your connection and try again.", ex);
             }
         }
     }

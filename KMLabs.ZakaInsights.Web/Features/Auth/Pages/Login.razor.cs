@@ -25,6 +25,8 @@ namespace KMLabs.ZakaInsights.Web.Features.Auth.Pages
 
         private string? GoogleClientId => Configuration["Authentication:Google:ClientId"];
 
+        private string? googleErrorMessage;
+
         protected override async Task OnAfterRenderAsync(bool firstRender)
         {
             if (!firstRender || string.IsNullOrWhiteSpace(GoogleClientId))
@@ -32,13 +34,21 @@ namespace KMLabs.ZakaInsights.Web.Features.Auth.Pages
                 return;
             }
 
-            await Js.InvokeVoidAsync(
-                "zakaRenderGoogleSignIn",
-                GoogleClientId,
-                "login-google-id-token",
-                "login-google-auth-form",
-                "login-google-button",
-                "signin_with");
+            try
+            {
+                await Js.InvokeVoidAsync(
+                    "zakaRenderGoogleSignIn",
+                    GoogleClientId,
+                    "login-google-id-token",
+                    "login-google-auth-form",
+                    "login-google-button",
+                    "signin_with");
+            }
+            catch
+            {
+                googleErrorMessage = "Google sign-in is currently unavailable. Use email and password, or try again later.";
+                StateHasChanged();
+            }
         }
     }
 }

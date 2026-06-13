@@ -123,19 +123,33 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
             }
 
             wasBudgetDialogOpen = isBudgetDialogOpen;
-            await JsRuntime.InvokeVoidAsync(
-                "document.body.classList.toggle",
-                "modal-scroll-lock",
-                isBudgetDialogOpen);
+            try
+            {
+                await JsRuntime.InvokeVoidAsync(
+                    "document.body.classList.toggle",
+                    "modal-scroll-lock",
+                    isBudgetDialogOpen);
+            }
+            catch
+            {
+                // Scroll locking is progressive enhancement; failures should not crash the page.
+            }
         }
 
         public async ValueTask DisposeAsync()
         {
             if (wasBudgetDialogOpen || isBudgetDialogOpen)
             {
-                await JsRuntime.InvokeVoidAsync(
-                    "document.body.classList.remove",
-                    "modal-scroll-lock");
+                try
+                {
+                    await JsRuntime.InvokeVoidAsync(
+                        "document.body.classList.remove",
+                        "modal-scroll-lock");
+                }
+                catch
+                {
+                    // Ignore cleanup failures during circuit shutdown.
+                }
             }
         }
 

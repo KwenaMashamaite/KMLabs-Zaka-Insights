@@ -2,6 +2,7 @@ using System.Security.Claims;
 using KMLabs.ZakaInsights.Web.Features.Settings.Services;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Routing;
+using Microsoft.AspNetCore.Components.Web;
 using Microsoft.JSInterop;
 using MudBlazor;
 
@@ -20,6 +21,7 @@ namespace KMLabs.ZakaInsights.Web.Components.Layout
 
         private bool isProfileMenuOpen;
         private bool isDarkMode;
+        private ErrorBoundary? errorBoundary;
 
         private readonly MudTheme theme = new()
         {
@@ -76,11 +78,19 @@ namespace KMLabs.ZakaInsights.Web.Components.Layout
         private void OnLocationChanged(object? sender, LocationChangedEventArgs e)
         {
             isProfileMenuOpen = false;
+            errorBoundary?.Recover();
             _ = InvokeAsync(async () =>
             {
-                await JsRuntime.InvokeVoidAsync(
-                    "document.body.classList.remove",
-                    "modal-scroll-lock");
+                try
+                {
+                    await JsRuntime.InvokeVoidAsync(
+                        "document.body.classList.remove",
+                        "modal-scroll-lock");
+                }
+                catch
+                {
+                    // Navigation cleanup should never take down the circuit.
+                }
             });
         }
 
@@ -98,6 +108,18 @@ namespace KMLabs.ZakaInsights.Web.Components.Layout
         {
             isDarkMode = ThemePreferenceService.IsDarkMode;
             _ = InvokeAsync(StateHasChanged);
+        }
+
+        private void RecoverFromError()
+        {
+            errorBoundary?.Recover();
+        }
+
+        private static string GetErrorMessage(Exception exception)
+        {
+            return string.IsNullOrWhiteSpace(exception.Message)
+                ? "The page could not complete the last action. Try again in a moment."
+                : exception.Message;
         }
 
         private static string GetDisplayName(ClaimsPrincipal user)

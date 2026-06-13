@@ -174,10 +174,17 @@ namespace KMLabs.ZakaInsights.Web.Features.Savings.Pages
             wasTargetDialogOpen = isTargetDialogOpen;
             wasGoalDialogOpen = isGoalDialogOpen;
             wasAllocationDialogOpen = isAllocationDialogOpen;
-            await JsRuntime.InvokeVoidAsync(
-                "document.body.classList.toggle",
-                "modal-scroll-lock",
-                isAnyDialogOpen);
+            try
+            {
+                await JsRuntime.InvokeVoidAsync(
+                    "document.body.classList.toggle",
+                    "modal-scroll-lock",
+                    isAnyDialogOpen);
+            }
+            catch
+            {
+                // Scroll locking is progressive enhancement; failures should not crash the page.
+            }
         }
 
         private void SetActiveView(SavingsView view)
@@ -459,9 +466,16 @@ namespace KMLabs.ZakaInsights.Web.Features.Savings.Pages
 
         public async ValueTask DisposeAsync()
         {
-            await JsRuntime.InvokeVoidAsync(
-                "document.body.classList.remove",
-                "modal-scroll-lock");
+            try
+            {
+                await JsRuntime.InvokeVoidAsync(
+                    "document.body.classList.remove",
+                    "modal-scroll-lock");
+            }
+            catch
+            {
+                // Ignore cleanup failures during circuit shutdown.
+            }
         }
 
         private async Task LoadSavingsAsync()

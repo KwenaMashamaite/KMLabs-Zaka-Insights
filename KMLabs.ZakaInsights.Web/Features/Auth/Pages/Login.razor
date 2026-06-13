@@ -21,6 +21,11 @@
             <MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Dense="true">@Error</MudAlert>
         }
 
+        @if (!string.IsNullOrWhiteSpace(googleErrorMessage))
+        {
+            <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Dense="true">@googleErrorMessage</MudAlert>
+        }
+
         <form method="post" action="/auth/login" class="auth-form" data-loading-form data-loading-text="Signing in...">
             <input type="hidden" name="ReturnUrl" value="@ReturnUrl" />
 
