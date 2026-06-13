@@ -4,5 +4,6 @@ namespace KMLabs.ZakaInsights.Web.Features.Documents.Models
         string Id,
         string Name,
         string Description,
-        string Endpoint);
+        string Endpoint,
+        string SingleFileEndpoint);
 }
