@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using KMLabs.ZakaInsights.Web.Features.Settings.Services;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Routing;
 using Microsoft.JSInterop;
@@ -14,7 +15,11 @@ namespace KMLabs.ZakaInsights.Web.Components.Layout
         [Inject]
         private IJSRuntime JsRuntime { get; set; } = default!;
 
+        [Inject]
+        private IThemePreferenceService ThemePreferenceService { get; set; } = default!;
+
         private bool isProfileMenuOpen;
+        private bool isDarkMode;
 
         private readonly MudTheme theme = new()
         {
@@ -29,6 +34,19 @@ namespace KMLabs.ZakaInsights.Web.Components.Layout
                 TextPrimary = "#050505",
                 TextSecondary = "#505050"
             },
+            PaletteDark = new PaletteDark
+            {
+                Primary = "#ffffff",
+                PrimaryDarken = "#d7d7d7",
+                PrimaryLighten = "#ffffff",
+                Secondary = "#ffffff",
+                Background = "#0f0f0f",
+                Surface = "#171717",
+                TextPrimary = "#f7f7f7",
+                TextSecondary = "#b8b8b8",
+                DrawerBackground = "#111111",
+                AppbarBackground = "#111111"
+            },
             LayoutProperties = new LayoutProperties
             {
                 DefaultBorderRadius = "8px"
@@ -38,11 +56,21 @@ namespace KMLabs.ZakaInsights.Web.Components.Layout
         protected override void OnInitialized()
         {
             Navigation.LocationChanged += OnLocationChanged;
+            ThemePreferenceService.ThemeChanged += OnThemeChanged;
         }
 
         public void Dispose()
         {
             Navigation.LocationChanged -= OnLocationChanged;
+            ThemePreferenceService.ThemeChanged -= OnThemeChanged;
+        }
+
+        protected override async Task OnAfterRenderAsync(bool firstRender)
+        {
+            if (firstRender)
+            {
+                await ThemePreferenceService.InitializeAsync();
+            }
         }
 
         private void OnLocationChanged(object? sender, LocationChangedEventArgs e)
@@ -64,6 +92,12 @@ namespace KMLabs.ZakaInsights.Web.Components.Layout
         private void CloseProfileMenu()
         {
             isProfileMenuOpen = false;
+        }
+
+        private void OnThemeChanged()
+        {
+            isDarkMode = ThemePreferenceService.IsDarkMode;
+            _ = InvokeAsync(StateHasChanged);
         }
 
         private static string GetDisplayName(ClaimsPrincipal user)

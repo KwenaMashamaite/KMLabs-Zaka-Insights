@@ -1,6 +1,6 @@
 @inherits LayoutComponentBase
 
-<MudThemeProvider Theme="theme" />
+<MudThemeProvider Theme="theme" IsDarkMode="isDarkMode" />
 <MudPopoverProvider />
 <MudDialogProvider />
 <MudSnackbarProvider />
@@ -27,6 +27,7 @@
                         <MudNavLink Href="/budgets" Match="NavLinkMatch.All">Budgets</MudNavLink>
                         <MudNavLink Href="/savings" Match="NavLinkMatch.All">Savings</MudNavLink>
                         <MudNavLink Href="/uploads" Match="NavLinkMatch.Prefix">Uploads</MudNavLink>
+                        <MudNavLink Href="/settings" Match="NavLinkMatch.All">Settings</MudNavLink>
                     </nav>
                 </Authorized>
                 <NotAuthorized>
@@ -54,6 +55,10 @@
                                     <a href="/profile" class="profile-panel-link" @onclick="CloseProfileMenu">
                                         <MudIcon Icon="@Icons.Material.Rounded.Person" Size="Size.Small" />
                                         Profile
+                                    </a>
+                                    <a href="/settings" class="profile-panel-link" @onclick="CloseProfileMenu">
+                                        <MudIcon Icon="@Icons.Material.Rounded.Settings" Size="Size.Small" />
+                                        Settings
                                     </a>
                                     <form method="post" action="/auth/logout" class="profile-menu-form">
                                         <button type="submit" class="profile-menu-button">

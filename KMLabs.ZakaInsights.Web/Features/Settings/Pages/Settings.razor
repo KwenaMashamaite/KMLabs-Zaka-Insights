@@ -1,0 +1,30 @@
+@page "/settings"
+
+<PageTitle>ZakaInsights | Settings</PageTitle>
+
+<section class="settings-page">
+    <div class="settings-heading">
+        <p class="section-kicker">Settings</p>
+        <h1>Workspace preferences.</h1>
+    </div>
+
+    <MudPaper Class="settings-panel" Elevation="0">
+        <div class="settings-panel-header">
+            <div>
+                <h2>Appearance</h2>
+                <p>Choose how ZakaInsights looks on this device.</p>
+            </div>
+        </div>
+
+        <div class="settings-row">
+            <div>
+                <strong>Dark mode</strong>
+                <span>Use a darker interface across the app.</span>
+            </div>
+            <MudSwitch T="bool"
+                       Value="isDarkMode"
+                       ValueChanged="SetDarkModeAsync"
+                       Color="Color.Primary" />
+        </div>
+    </MudPaper>
+</section>

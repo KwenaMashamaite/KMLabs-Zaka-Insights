@@ -140,7 +140,15 @@ namespace KMLabs.ZakaInsights.Web.Features.Documents.Pages
                 }
 
                 fileResults = result.Files;
-                ShowStatus(result.Message, result.Success ? Severity.Success : Severity.Error);
+
+                if (result.Success)
+                {
+                    statusMessage = null;
+                }
+                else
+                {
+                    ShowStatus(result.Message, Severity.Error);
+                }
             }
             catch (Exception ex)
             {

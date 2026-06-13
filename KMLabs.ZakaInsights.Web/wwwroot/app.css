@@ -499,6 +499,10 @@ a {
     transform: translateY(-1px);
 }
 
+.remove-file-button .mud-icon-root {
+    color: inherit;
+}
+
 .upload-avatar {
     color: #ffffff;
     background: #050505;
@@ -3625,6 +3629,975 @@ a {
 .budget-basis-switch button.active-view-button {
     background: #000;
     color: #fff;
+}
+
+.settings-page {
+    display: grid;
+    gap: 28px;
+    max-width: 980px;
+}
+
+.settings-heading {
+    display: grid;
+    gap: 10px;
+}
+
+.settings-heading h1 {
+    margin: 0;
+    color: #050505;
+    font-size: clamp(2rem, 3vw, 3.2rem);
+    font-weight: 950;
+    line-height: 1.05;
+}
+
+.settings-panel {
+    display: grid;
+    gap: 22px;
+    padding: 28px;
+    background: #ffffff;
+    border: 2px solid #050505;
+    border-radius: 14px;
+    box-shadow: 10px 10px 0 #050505;
+}
+
+.settings-panel-header h2 {
+    margin: 0 0 6px;
+    color: #050505;
+    font-size: 1.1rem;
+    font-weight: 950;
+}
+
+.settings-panel-header p {
+    margin: 0;
+    color: #505050;
+    font-size: 0.92rem;
+}
+
+.settings-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 18px;
+    padding: 18px;
+    background: #fbfbfb;
+    border: 1px solid #d8d8d8;
+    border-radius: 10px;
+}
+
+.settings-row > div {
+    display: grid;
+    gap: 4px;
+}
+
+.settings-row strong {
+    color: #050505;
+    font-weight: 950;
+}
+
+.settings-row span {
+    color: #505050;
+    font-size: 0.9rem;
+}
+
+html.dark-mode {
+    color-scheme: dark;
+}
+
+body.dark-mode {
+    background: #0f0f0f !important;
+    color: #f4f4f4 !important;
+}
+
+body.dark-mode .app-stage,
+body.dark-mode .app-window,
+body.dark-mode .window-content {
+    background: #0f0f0f !important;
+    color: #f4f4f4 !important;
+}
+
+body.dark-mode .brand-lockup,
+body.dark-mode .top-tabs .mud-nav-link,
+body.dark-mode .top-tabs .mud-nav-link:hover,
+body.dark-mode .top-tabs .mud-nav-link.active,
+body.dark-mode .section-kicker,
+body.dark-mode .reference-copy h1,
+body.dark-mode .reference-copy p,
+body.dark-mode .settings-heading h1,
+body.dark-mode .settings-panel-header h2,
+body.dark-mode .settings-row strong,
+body.dark-mode .insights-native-table th,
+body.dark-mode .insights-native-table td,
+body.dark-mode .summary-row,
+body.dark-mode .panel-heading,
+body.dark-mode .panel-subheading,
+body.dark-mode .savings-target-section-heading,
+body.dark-mode .budget-empty-state,
+body.dark-mode .mud-typography {
+    color: #f4f4f4 !important;
+}
+
+body.dark-mode .profile-trigger,
+body.dark-mode .sign-in-link,
+body.dark-mode .brand-symbol,
+body.dark-mode .expenditure-card,
+body.dark-mode .mini-insight-card,
+body.dark-mode .settings-panel,
+body.dark-mode .settings-row,
+body.dark-mode .mud-paper,
+body.dark-mode .transactions-table-shell,
+body.dark-mode .category-rules-table,
+body.dark-mode .profile-panel,
+body.dark-mode .budget-search-panel,
+body.dark-mode .budget-search-trigger,
+body.dark-mode .savings-target-modal {
+    background: #171717 !important;
+    color: #f4f4f4 !important;
+    border-color: #3a3a3a !important;
+    box-shadow: 8px 8px 0 #050505 !important;
+}
+
+body.dark-mode .mud-input,
+body.dark-mode .mud-select,
+body.dark-mode .mud-input-slot,
+body.dark-mode .mud-input-control,
+body.dark-mode .mud-input-label,
+body.dark-mode .mud-select-input,
+body.dark-mode .mud-picker-input-button,
+body.dark-mode .mud-icon-root {
+    color: #f4f4f4 !important;
+}
+
+body.dark-mode .mud-input-outlined-border {
+    border-color: #f4f4f4 !important;
+}
+
+body.dark-mode .top-tabs .mud-nav-link.active::after,
+body.dark-mode .section-kicker::before,
+body.dark-mode .logo-line,
+body.dark-mode .logo-z,
+body.dark-mode .chart-line-primary,
+body.dark-mode .chart-axis,
+body.dark-mode .chart-grid {
+    background: #f4f4f4 !important;
+    stroke: #f4f4f4 !important;
+}
+
+body.dark-mode .profile-avatar,
+body.dark-mode .active-view-button,
+body.dark-mode .budget-basis-switch button.active-view-button {
+    background: #f4f4f4 !important;
+    color: #050505 !important;
+}
+
+body.dark-mode .profile-panel-link,
+body.dark-mode .profile-menu-button,
+body.dark-mode .budget-search-options button,
+body.dark-mode .budget-basis-switch button,
+body.dark-mode .insights-native-table th,
+body.dark-mode .insights-native-table td,
+body.dark-mode .transactions-table-header,
+body.dark-mode .transactions-table-footer,
+body.dark-mode .transactions-table-body {
+    background: #171717 !important;
+    color: #f4f4f4 !important;
+}
+
+body.dark-mode .insights-native-table tbody tr:nth-child(even) td,
+body.dark-mode .budget-search-options button:hover,
+body.dark-mode .profile-panel-link:hover,
+body.dark-mode .profile-menu-button:hover {
+    background: #242424 !important;
+}
+
+body.dark-mode .settings-panel-header p,
+body.dark-mode .settings-row span,
+body.dark-mode .reference-copy p:last-child,
+body.dark-mode .chart-heading span,
+body.dark-mode .chart-metrics span,
+body.dark-mode .mini-card-heading span {
+    color: #c8c8c8 !important;
+}
+
+body.dark-mode .chart-area {
+    fill: rgba(244, 244, 244, 0.08) !important;
+}
+
+body.dark-mode .mini-pie {
+    background: conic-gradient(#f4f4f4 0 54%, #171717 54% 78%, #777777 78% 100%) !important;
+    box-shadow: inset 0 0 0 13px #171717 !important;
+}
+
+body.dark-mode .insights-mode-bar,
+body.dark-mode .insight-panel,
+body.dark-mode .insights-filter-panel,
+body.dark-mode .insights-sort-panel,
+body.dark-mode .overview-metric,
+body.dark-mode .cashflow-panel,
+body.dark-mode .category-panel,
+body.dark-mode .savings-panel,
+body.dark-mode .savings-goal-summary-card,
+body.dark-mode .savings-target-card,
+body.dark-mode .budget-detail-panel,
+body.dark-mode .budget-rule-builder,
+body.dark-mode .budget-daily-chart,
+body.dark-mode .budget-table,
+body.dark-mode .budget-rules-table,
+body.dark-mode .auth-card,
+body.dark-mode .profile-card,
+body.dark-mode .chat-shell,
+body.dark-mode .chat-thread,
+body.dark-mode .chat-input-panel,
+body.dark-mode .upload-card,
+body.dark-mode .statement-drop-zone {
+    background: #171717 !important;
+    color: #f4f4f4 !important;
+    border-color: #3a3a3a !important;
+}
+
+body.dark-mode .mud-table,
+body.dark-mode .mud-table-container,
+body.dark-mode .mud-table-root,
+body.dark-mode .mud-table-head,
+body.dark-mode .mud-table-body,
+body.dark-mode .mud-table-foot,
+body.dark-mode .mud-table-row,
+body.dark-mode .mud-table-cell,
+body.dark-mode .insights-table,
+body.dark-mode .insights-table table,
+body.dark-mode .insights-table th,
+body.dark-mode .insights-table td,
+body.dark-mode .insights-table .mud-table-head .mud-table-cell,
+body.dark-mode .insights-table .mud-table-foot .mud-table-cell,
+body.dark-mode .budget-table,
+body.dark-mode .budget-table table,
+body.dark-mode .budget-table th,
+body.dark-mode .budget-table td,
+body.dark-mode .budget-table thead th,
+body.dark-mode .transactions-table-shell,
+body.dark-mode .transactions-table-header,
+body.dark-mode .transactions-table-footer,
+body.dark-mode .transactions-table-body,
+body.dark-mode .transactions-table-footer td,
+body.dark-mode .insights-native-table,
+body.dark-mode .insights-native-table th,
+body.dark-mode .insights-native-table td,
+body.dark-mode .category-rules-table,
+body.dark-mode .category-rules-table table,
+body.dark-mode .category-transactions-table,
+body.dark-mode .category-transactions-table table {
+    background: #171717 !important;
+    color: #f4f4f4 !important;
+    border-color: #3a3a3a !important;
+}
+
+body.dark-mode .mud-table-body .mud-table-row:nth-child(even) .mud-table-cell,
+body.dark-mode .insights-table .mud-table-body .mud-table-row:nth-child(even) .mud-table-cell,
+body.dark-mode .budget-table tbody tr:nth-child(even),
+body.dark-mode .budget-table tbody tr:nth-child(even) td,
+body.dark-mode .insights-native-table tbody tr:nth-child(even) td {
+    background: #222222 !important;
+}
+
+body.dark-mode .mud-table-body .mud-table-row:nth-child(odd) .mud-table-cell,
+body.dark-mode .insights-table .mud-table-body .mud-table-row:nth-child(odd) .mud-table-cell,
+body.dark-mode .budget-table tbody tr:nth-child(odd),
+body.dark-mode .budget-table tbody tr:nth-child(odd) td,
+body.dark-mode .insights-native-table tbody tr:nth-child(odd) td {
+    background: #171717 !important;
+}
+
+body.dark-mode .mud-table-head .mud-table-cell,
+body.dark-mode .mud-table-foot .mud-table-cell,
+body.dark-mode .insights-table .mud-table-head .mud-table-cell,
+body.dark-mode .insights-table .mud-table-foot .mud-table-cell,
+body.dark-mode .budget-table thead th,
+body.dark-mode .transactions-table-header th,
+body.dark-mode .transactions-table-footer td,
+body.dark-mode .insights-native-table th {
+    background: #111111 !important;
+    color: #ffffff !important;
+    border-color: #3a3a3a !important;
+}
+
+body.dark-mode .budget-view-tabs,
+body.dark-mode .budget-basis-switch {
+    background: #171717 !important;
+    border-color: #f4f4f4 !important;
+}
+
+body.dark-mode .budget-view-tabs button,
+body.dark-mode .budget-view-tabs .mud-button-root,
+body.dark-mode .budget-basis-switch button,
+body.dark-mode .plain-panel-action,
+body.dark-mode .mud-button-outlined,
+body.dark-mode .mud-button-outlined-primary {
+    background: #171717 !important;
+    color: #f4f4f4 !important;
+    border-color: #f4f4f4 !important;
+}
+
+body.dark-mode .budget-view-tabs button.active-view-button,
+body.dark-mode .budget-view-tabs .active-view-button,
+body.dark-mode .budget-basis-switch button.active-view-button,
+body.dark-mode .active-view-button,
+body.dark-mode .active-view-button .mud-button-label,
+body.dark-mode .active-view-button span {
+    background: #f4f4f4 !important;
+    color: #050505 !important;
+    border-color: #f4f4f4 !important;
+}
+
+body.dark-mode .budget-view-tabs strong,
+body.dark-mode .overview-metric strong,
+body.dark-mode .insight-metric-card strong,
+body.dark-mode .panel-subheading strong,
+body.dark-mode .category-chart-row span,
+body.dark-mode .category-chart-row strong,
+body.dark-mode .summary-row span,
+body.dark-mode .summary-row strong,
+body.dark-mode .savings-account-row strong,
+body.dark-mode .savings-target-card strong,
+body.dark-mode .savings-account-row em,
+body.dark-mode .savings-target-card em,
+body.dark-mode .savings-goal-summary-card strong,
+body.dark-mode .savings-goal-summary-card em,
+body.dark-mode .budget-empty-state strong,
+body.dark-mode .table-empty-cell {
+    color: #f4f4f4 !important;
+}
+
+body.dark-mode .overview-metric span,
+body.dark-mode .panel-subheading span,
+body.dark-mode .cashflow-axis span,
+body.dark-mode .cashflow-month span,
+body.dark-mode .net-month > span,
+body.dark-mode .chart-key,
+body.dark-mode .budget-chart-axis,
+body.dark-mode .budget-chart-day strong,
+body.dark-mode .savings-account-row span,
+body.dark-mode .savings-target-card span,
+body.dark-mode .savings-target-card small,
+body.dark-mode .savings-goal-summary-card span,
+body.dark-mode .savings-goal-summary-card small,
+body.dark-mode .table-empty,
+body.dark-mode .empty-state,
+body.dark-mode .budget-empty-state {
+    color: #c8c8c8 !important;
+}
+
+body.dark-mode .money-in-bar,
+body.dark-mode .net-positive,
+body.dark-mode .category-chart-row i,
+body.dark-mode .summary-row i,
+body.dark-mode .savings-account-row > i,
+body.dark-mode .savings-allocation-chart span,
+body.dark-mode .budget-chart-day span,
+body.dark-mode .money-in-dot {
+    background: #f4f4f4 !important;
+}
+
+body.dark-mode .money-out-bar,
+body.dark-mode .net-negative,
+body.dark-mode .money-out-dot,
+body.dark-mode .savings-allocation-chart div:nth-child(even) span {
+    background: #171717 !important;
+    border-color: #f4f4f4 !important;
+}
+
+body.dark-mode .cashflow-chart,
+body.dark-mode .net-chart,
+body.dark-mode .savings-allocation-chart {
+    border-bottom-color: #f4f4f4 !important;
+}
+
+body.dark-mode .cashflow-plot {
+    background-image:
+        linear-gradient(to top, #353535 1px, transparent 1px) !important;
+}
+
+body.dark-mode .category-chart-row div,
+body.dark-mode .savings-goal-summary-card,
+body.dark-mode .savings-target-card,
+body.dark-mode .budget-rules span,
+body.dark-mode .table-empty-cell {
+    background: #222222 !important;
+    border-color: #3a3a3a !important;
+}
+
+body.dark-mode .mud-popover,
+body.dark-mode .mud-list,
+body.dark-mode .mud-list-item,
+body.dark-mode .mud-picker,
+body.dark-mode .mud-picker-container,
+body.dark-mode .mud-picker-calendar,
+body.dark-mode .mud-picker-content {
+    background: #171717 !important;
+    color: #f4f4f4 !important;
+}
+
+body.dark-mode .savings-targets-shell,
+body.dark-mode .savings-goals-rail,
+body.dark-mode .savings-goal-detail-panel,
+body.dark-mode .savings-empty-panel,
+body.dark-mode .transaction-category-list,
+body.dark-mode .transaction-category-detail {
+    background: #171717 !important;
+    color: #f4f4f4 !important;
+    border-color: #3a3a3a !important;
+}
+
+body.dark-mode .savings-empty-panel strong,
+body.dark-mode .savings-goals-rail strong,
+body.dark-mode .savings-goal-detail-panel strong,
+body.dark-mode .transaction-category-list strong,
+body.dark-mode .transaction-category-detail strong {
+    color: #f4f4f4 !important;
+}
+
+body.dark-mode .savings-empty-panel span,
+body.dark-mode .savings-empty-panel p,
+body.dark-mode .savings-goals-rail span,
+body.dark-mode .savings-goals-rail small,
+body.dark-mode .savings-goal-detail-panel span,
+body.dark-mode .savings-goal-detail-panel small,
+body.dark-mode .transaction-category-list span,
+body.dark-mode .transaction-category-list small,
+body.dark-mode .transaction-category-detail span,
+body.dark-mode .transaction-category-detail small {
+    color: #c8c8c8 !important;
+}
+
+body.dark-mode .savings-empty-panel .budget-empty-state,
+body.dark-mode .savings-goals-rail .budget-empty-state,
+body.dark-mode .transaction-category-list .budget-empty-state {
+    background: #171717 !important;
+    color: #c8c8c8 !important;
+    border-color: #555555 !important;
+}
+
+body.dark-mode .budgets-list-panel,
+body.dark-mode .budget-detail-panel,
+body.dark-mode .budget-list,
+body.dark-mode .budget-list button,
+body.dark-mode .budget-stats div,
+body.dark-mode .budget-progress,
+body.dark-mode .upload-card,
+body.dark-mode .drop-zone,
+body.dark-mode .drop-zone-upload,
+body.dark-mode .upload-status,
+body.dark-mode .upload-result-list,
+body.dark-mode .upload-result-row,
+body.dark-mode .upload-savings-option,
+body.dark-mode .upload-provider-popover,
+body.dark-mode .upload-provider-list,
+body.dark-mode .upload-provider-list .mud-list-item {
+    background: #171717 !important;
+    color: #f4f4f4 !important;
+    border-color: #3a3a3a !important;
+}
+
+body.dark-mode .budget-list button.selected {
+    border-color: #f4f4f4 !important;
+    box-shadow: 4px 4px 0 #f4f4f4 !important;
+}
+
+body.dark-mode .budget-list strong,
+body.dark-mode .budget-list i,
+body.dark-mode .budget-detail-header h3,
+body.dark-mode .budget-stats strong,
+body.dark-mode .upload-card strong,
+body.dark-mode .drop-zone strong,
+body.dark-mode .upload-result-row span {
+    color: #f4f4f4 !important;
+}
+
+body.dark-mode .budget-list em,
+body.dark-mode .budget-detail-header span,
+body.dark-mode .budget-detail-header small,
+body.dark-mode .budget-stats span,
+body.dark-mode .upload-card span,
+body.dark-mode .upload-card small,
+body.dark-mode .drop-zone span,
+body.dark-mode .drop-zone small,
+body.dark-mode .uploading-copy,
+body.dark-mode .upload-result-row small {
+    color: #c8c8c8 !important;
+}
+
+body.dark-mode .budget-progress {
+    background: #303030 !important;
+}
+
+body.dark-mode .budget-progress b {
+    background: #f4f4f4 !important;
+}
+
+body.dark-mode .mud-button-filled-primary,
+body.dark-mode .mud-button-root.mud-button-filled-primary,
+body.dark-mode .mud-button-filled.mud-button-filled-primary {
+    background: #171717 !important;
+    color: #f4f4f4 !important;
+    border: 1px solid #f4f4f4 !important;
+    box-shadow: 4px 4px 0 #f4f4f4 !important;
+}
+
+body.dark-mode .mud-button-filled-primary:hover,
+body.dark-mode .mud-button-root.mud-button-filled-primary:hover,
+body.dark-mode .mud-button-filled.mud-button-filled-primary:hover {
+    background: #f4f4f4 !important;
+    color: #050505 !important;
+}
+
+body.dark-mode .upload-avatar {
+    background: #f4f4f4 !important;
+    color: #050505 !important;
+}
+
+body.dark-mode .upload-provider-list .mud-list-item:hover,
+body.dark-mode .upload-provider-list .mud-selected-item {
+    background: #242424 !important;
+}
+
+body.dark-mode .window-content,
+body.dark-mode .budgets-page,
+body.dark-mode .uploads-page,
+body.dark-mode .insights-page {
+    background: #121212 !important;
+}
+
+body.dark-mode .budgets-workspace,
+body.dark-mode .budgets-shell,
+body.dark-mode .transaction-category-layout,
+body.dark-mode .uploads-shell,
+body.dark-mode .uploads-reference,
+body.dark-mode .upload-visual {
+    background: #171717 !important;
+    color: #f4f4f4 !important;
+    border-color: #3a3a3a !important;
+}
+
+body.dark-mode .budget-empty-state,
+body.dark-mode .savings-empty-panel,
+body.dark-mode .table-empty-cell,
+body.dark-mode .empty-state,
+body.dark-mode .upload-empty-state {
+    background: #1f1f1f !important;
+    color: #d8d8d8 !important;
+    border-color: #454545 !important;
+}
+
+body.dark-mode .budget-empty-state strong,
+body.dark-mode .savings-empty-panel strong,
+body.dark-mode .empty-state strong,
+body.dark-mode .upload-empty-state strong {
+    color: #f4f4f4 !important;
+}
+
+body.dark-mode .budget-empty-state span,
+body.dark-mode .savings-empty-panel span,
+body.dark-mode .savings-empty-panel p,
+body.dark-mode .empty-state span,
+body.dark-mode .upload-empty-state span {
+    color: #c8c8c8 !important;
+}
+
+body.dark-mode .mud-button-root:disabled,
+body.dark-mode .mud-button-root.mud-disabled,
+body.dark-mode .mud-button-root:disabled .mud-button-label,
+body.dark-mode .mud-button-root.mud-disabled .mud-button-label {
+    background: #2a2a2a !important;
+    color: #8a8a8a !important;
+    border-color: #444444 !important;
+    box-shadow: none !important;
+}
+
+body.dark-mode .mud-picker-container,
+body.dark-mode .mud-picker-container .mud-toolbar,
+body.dark-mode .mud-picker-toolbar,
+body.dark-mode .mud-picker-calendar,
+body.dark-mode .mud-picker-calendar-header,
+body.dark-mode .mud-picker-calendar-content,
+body.dark-mode .mud-picker-calendar-week,
+body.dark-mode .mud-picker-calendar-days,
+body.dark-mode .mud-picker-calendar-month,
+body.dark-mode .mud-picker-calendar-year {
+    background: #171717 !important;
+    color: #f4f4f4 !important;
+    border-color: #3a3a3a !important;
+}
+
+body.dark-mode .mud-picker-container .mud-toolbar .mud-button-root,
+body.dark-mode .mud-picker-container .mud-toolbar .mud-button-label,
+body.dark-mode .mud-picker-calendar-header .mud-button-root,
+body.dark-mode .mud-picker-calendar-header .mud-button-label,
+body.dark-mode .mud-picker-calendar .mud-button-root,
+body.dark-mode .mud-picker-calendar .mud-button-label,
+body.dark-mode .mud-picker-calendar .mud-typography {
+    background: transparent !important;
+    color: #f4f4f4 !important;
+    box-shadow: none !important;
+}
+
+body.dark-mode .mud-picker-calendar .mud-button-root:hover,
+body.dark-mode .mud-picker-container .mud-toolbar .mud-button-root:hover {
+    background: #242424 !important;
+}
+
+body.dark-mode .mud-picker-calendar .mud-picker-calendar-day,
+body.dark-mode .mud-picker-calendar .mud-picker-calendar-day button,
+body.dark-mode .mud-picker-calendar .mud-picker-calendar-day .mud-button-root {
+    color: #f4f4f4 !important;
+}
+
+body.dark-mode .mud-picker-calendar .mud-picker-calendar-day.mud-picker-calendar-day-selected,
+body.dark-mode .mud-picker-calendar .mud-picker-calendar-day.mud-picker-calendar-day-selected button,
+body.dark-mode .mud-picker-calendar .mud-picker-calendar-day.mud-picker-calendar-day-selected .mud-button-root,
+body.dark-mode .mud-picker-calendar .mud-selected,
+body.dark-mode .mud-picker-calendar .mud-selected .mud-button-label {
+    background: #f4f4f4 !important;
+    color: #050505 !important;
+}
+
+body.dark-mode .mud-picker-calendar .mud-picker-calendar-day-disabled,
+body.dark-mode .mud-picker-calendar .mud-disabled,
+body.dark-mode .mud-picker-calendar .mud-disabled .mud-button-label {
+    color: #777777 !important;
+}
+
+html.dark-mode body.dark-mode main.app-stage,
+html.dark-mode body.dark-mode .app-window,
+html.dark-mode body.dark-mode .app-window.mud-paper,
+html.dark-mode body.dark-mode .window-header,
+html.dark-mode body.dark-mode .window-content {
+    background: #121212 !important;
+    color: #f4f4f4 !important;
+}
+
+html.dark-mode body.dark-mode .app-window,
+html.dark-mode body.dark-mode .app-window.mud-paper {
+    box-shadow: none !important;
+    border: 0 !important;
+}
+
+html.dark-mode body.dark-mode .brand-lockup {
+    color: #f4f4f4 !important;
+    background: #1b1b1b !important;
+    border: 1px solid #3f3f3f !important;
+    border-radius: 14px !important;
+    padding: 4px 12px 4px 4px !important;
+}
+
+html.dark-mode body.dark-mode .brand-symbol,
+html.dark-mode body.dark-mode .profile-trigger,
+html.dark-mode body.dark-mode .sign-in-link {
+    color: #f4f4f4 !important;
+    background: #1b1b1b !important;
+    border-color: #4a4a4a !important;
+    box-shadow: 5px 5px 0 #050505 !important;
+}
+
+html.dark-mode body.dark-mode .profile-trigger:hover,
+html.dark-mode body.dark-mode .sign-in-link:hover,
+html.dark-mode body.dark-mode .brand-lockup:hover {
+    background: #242424 !important;
+    color: #ffffff !important;
+}
+
+html.dark-mode body.dark-mode .profile-avatar {
+    color: #050505 !important;
+    background: #f4f4f4 !important;
+}
+
+html.dark-mode body.dark-mode .profile-name {
+    color: #f4f4f4 !important;
+}
+
+html.dark-mode body.dark-mode button.profile-trigger.account-trigger,
+html.dark-mode body.dark-mode a.brand-lockup {
+    background: #1b1b1b !important;
+    color: #f4f4f4 !important;
+    border-color: #4a4a4a !important;
+    box-shadow: 5px 5px 0 #050505 !important;
+}
+
+html.dark-mode body.dark-mode button.profile-trigger.account-trigger:hover,
+html.dark-mode body.dark-mode a.brand-lockup:hover {
+    background: #242424 !important;
+    color: #ffffff !important;
+}
+
+html.dark-mode body.dark-mode .savings-goal-stats div,
+html.dark-mode body.dark-mode .savings-goal-list button,
+html.dark-mode body.dark-mode .savings-create-goal-card,
+html.dark-mode body.dark-mode .overview-metric,
+html.dark-mode body.dark-mode .budget-stats div,
+html.dark-mode body.dark-mode .budget-list button {
+    background: #1f1f1f !important;
+    color: #f4f4f4 !important;
+    border-color: #454545 !important;
+}
+
+html.dark-mode body.dark-mode .savings-goal-list button.selected,
+html.dark-mode body.dark-mode .budget-list button.selected {
+    background: #242424 !important;
+    border-color: #f4f4f4 !important;
+    box-shadow: inset 0 0 0 2px #f4f4f4 !important;
+}
+
+html.dark-mode body.dark-mode .savings-goal-stats span,
+html.dark-mode body.dark-mode .savings-goal-list button small,
+html.dark-mode body.dark-mode .savings-goal-list button i,
+html.dark-mode body.dark-mode .savings-create-goal-card > span {
+    color: #c8c8c8 !important;
+}
+
+html.dark-mode body.dark-mode .savings-goal-stats strong,
+html.dark-mode body.dark-mode .savings-goal-list button strong,
+html.dark-mode body.dark-mode .savings-create-goal-card > strong {
+    color: #f4f4f4 !important;
+}
+
+html.dark-mode body.dark-mode .savings-goal-header-actions button,
+html.dark-mode body.dark-mode .plain-panel-action,
+html.dark-mode body.dark-mode .mud-button-root,
+html.dark-mode body.dark-mode .mud-button-outlined,
+html.dark-mode body.dark-mode .mud-button-outlined-primary {
+    background: #1b1b1b !important;
+    color: #f4f4f4 !important;
+    border-color: #4a4a4a !important;
+}
+
+html.dark-mode body.dark-mode .savings-goal-header-actions button:hover,
+html.dark-mode body.dark-mode .plain-panel-action:hover,
+html.dark-mode body.dark-mode .mud-button-root:hover {
+    background: #242424 !important;
+    color: #ffffff !important;
+}
+
+html.dark-mode body.dark-mode .mud-button-filled-primary,
+html.dark-mode body.dark-mode .mud-button-root.mud-button-filled-primary,
+html.dark-mode body.dark-mode .mud-button-filled.mud-button-filled-primary {
+    background: #1b1b1b !important;
+    color: #f4f4f4 !important;
+    border-color: #4a4a4a !important;
+    box-shadow: 4px 4px 0 #050505 !important;
+}
+
+html.dark-mode body.dark-mode .active-view-button,
+html.dark-mode body.dark-mode .active-view-button .mud-button-label,
+html.dark-mode body.dark-mode .active-view-button span,
+html.dark-mode body.dark-mode .budget-view-tabs button.active-view-button,
+html.dark-mode body.dark-mode .budget-basis-switch button.active-view-button {
+    background: #f4f4f4 !important;
+    color: #050505 !important;
+    border-color: #f4f4f4 !important;
+}
+
+html.dark-mode body.dark-mode .mud-button-group-root,
+html.dark-mode body.dark-mode .budget-view-tabs,
+html.dark-mode body.dark-mode .budget-basis-switch {
+    background: #171717 !important;
+    border-color: #4a4a4a !important;
+}
+
+html.dark-mode body.dark-mode .panel-heading h2,
+html.dark-mode body.dark-mode .transactions-heading h2,
+html.dark-mode body.dark-mode .savings-goal-detail-header h3,
+html.dark-mode body.dark-mode .budget-detail-header h3,
+html.dark-mode body.dark-mode .savings-target-modal h2,
+html.dark-mode body.dark-mode .savings-target-modal h3 {
+    color: #f4f4f4 !important;
+}
+
+html.dark-mode body.dark-mode .category-rule-builder,
+html.dark-mode body.dark-mode .category-rule-grid,
+html.dark-mode body.dark-mode .budget-rule-builder {
+    background: #171717 !important;
+    color: #f4f4f4 !important;
+    border-color: #3a3a3a !important;
+}
+
+html.dark-mode body.dark-mode .budget-rules span,
+html.dark-mode body.dark-mode .category-rule-builder .budget-rules span,
+html.dark-mode body.dark-mode .budget-rule-builder .budget-rules span {
+    background: #242424 !important;
+    color: #f4f4f4 !important;
+    border: 1px solid #4a4a4a !important;
+}
+
+html.dark-mode body.dark-mode .budget-rules button,
+html.dark-mode body.dark-mode .category-rule-builder .budget-rules button,
+html.dark-mode body.dark-mode .budget-rule-builder .budget-rules button {
+    color: #f4f4f4 !important;
+    background: transparent !important;
+}
+
+html.dark-mode body.dark-mode .budget-rules button:hover,
+html.dark-mode body.dark-mode .category-rule-builder .budget-rules button:hover,
+html.dark-mode body.dark-mode .budget-rule-builder .budget-rules button:hover {
+    color: #ffffff !important;
+}
+
+html.dark-mode body.dark-mode .savings-target-modal label,
+html.dark-mode body.dark-mode .category-rule-builder label,
+html.dark-mode body.dark-mode .budget-rule-builder label {
+    color: #f4f4f4 !important;
+    background: #171717 !important;
+}
+
+html.dark-mode body.dark-mode .mud-input-root,
+html.dark-mode body.dark-mode .mud-input,
+html.dark-mode body.dark-mode .mud-select,
+html.dark-mode body.dark-mode .mud-select-input,
+html.dark-mode body.dark-mode .mud-input-control,
+html.dark-mode body.dark-mode .mud-input-slot,
+html.dark-mode body.dark-mode .mud-picker-input-button,
+html.dark-mode body.dark-mode .insight-mode-picker .mud-input-root {
+    background: #171717 !important;
+    color: #f4f4f4 !important;
+}
+
+html.dark-mode body.dark-mode .mud-input-outlined-border,
+html.dark-mode body.dark-mode .mud-input-root-outlined .mud-input-outlined-border,
+html.dark-mode body.dark-mode .mud-input:hover .mud-input-outlined-border,
+html.dark-mode body.dark-mode .mud-input:focus-within .mud-input-outlined-border {
+    border-color: #d6d6d6 !important;
+}
+
+html.dark-mode body.dark-mode .mud-popover,
+html.dark-mode body.dark-mode .mud-list,
+html.dark-mode body.dark-mode .mud-list-padding,
+html.dark-mode body.dark-mode .mud-list-item,
+html.dark-mode body.dark-mode .mud-list-item .mud-list-item-text,
+html.dark-mode body.dark-mode .mud-list-item .mud-typography {
+    background: #171717 !important;
+    color: #f4f4f4 !important;
+    border-color: #4a4a4a !important;
+}
+
+html.dark-mode body.dark-mode .mud-popover {
+    border: 1px solid #4a4a4a !important;
+    box-shadow: 8px 8px 0 #050505 !important;
+}
+
+html.dark-mode body.dark-mode .mud-list-item:hover,
+html.dark-mode body.dark-mode .mud-list-item:focus,
+html.dark-mode body.dark-mode .mud-list-item.mud-selected-item,
+html.dark-mode body.dark-mode .mud-selected-item {
+    background: #242424 !important;
+    color: #ffffff !important;
+}
+
+html.dark-mode body.dark-mode .budget-search-label {
+    background: #171717 !important;
+    color: #f4f4f4 !important;
+}
+
+html.dark-mode body.dark-mode .budget-search-trigger,
+html.dark-mode body.dark-mode .budget-search-panel {
+    background: #171717 !important;
+    color: #f4f4f4 !important;
+    border-color: #d6d6d6 !important;
+}
+
+html.dark-mode body.dark-mode .budget-search-trigger:hover,
+html.dark-mode body.dark-mode .budget-search-trigger:focus-visible {
+    background: #1f1f1f !important;
+    border-color: #ffffff !important;
+}
+
+html.dark-mode body.dark-mode .budget-search-trigger:disabled {
+    background: #242424 !important;
+    color: #8a8a8a !important;
+    border-color: #444444 !important;
+}
+
+html.dark-mode body.dark-mode .budget-search-options button {
+    background: transparent !important;
+    color: #f4f4f4 !important;
+}
+
+html.dark-mode body.dark-mode .budget-search-options button:hover,
+html.dark-mode body.dark-mode .budget-search-options button:focus-visible {
+    background: #242424 !important;
+    color: #ffffff !important;
+}
+
+html.dark-mode body.dark-mode .budget-search-options p {
+    color: #c8c8c8 !important;
+}
+
+html.dark-mode body.dark-mode .mud-button-root:not(.active-view-button):hover,
+html.dark-mode body.dark-mode .mud-button-root:not(.active-view-button):focus-visible,
+html.dark-mode body.dark-mode .mud-button-group-root .mud-button-root:not(.active-view-button):hover,
+html.dark-mode body.dark-mode .budget-view-tabs button:not(.active-view-button):hover,
+html.dark-mode body.dark-mode .budget-basis-switch button:not(.active-view-button):hover {
+    background: #242424 !important;
+    color: #ffffff !important;
+}
+
+html.dark-mode body.dark-mode .mud-switch-span,
+html.dark-mode body.dark-mode .mud-switch-button,
+html.dark-mode body.dark-mode .mud-switch-span .mud-icon-button,
+html.dark-mode body.dark-mode .mud-switch-span .mud-button-root,
+html.dark-mode body.dark-mode .mud-switch-span .mud-button-root:hover,
+html.dark-mode body.dark-mode .mud-switch-span .mud-button-root:focus-visible {
+    background: transparent !important;
+    box-shadow: none !important;
+}
+
+html.dark-mode body.dark-mode .mud-switch-track {
+    background: #3a3a3a !important;
+    opacity: 1 !important;
+}
+
+html.dark-mode body.dark-mode .mud-switch-button .mud-switch-thumb,
+html.dark-mode body.dark-mode .mud-switch-thumb {
+    background: #d6d6d6 !important;
+    color: #050505 !important;
+}
+
+html.dark-mode body.dark-mode .mud-switch-base.mud-checked + .mud-switch-track,
+html.dark-mode body.dark-mode .mud-switch-span .mud-checked ~ .mud-switch-track {
+    background: #f4f4f4 !important;
+}
+
+html.dark-mode body.dark-mode .mud-switch-base.mud-checked .mud-switch-thumb,
+html.dark-mode body.dark-mode .mud-switch-span .mud-checked .mud-switch-thumb {
+    background: #050505 !important;
+}
+
+html.dark-mode body.dark-mode .upload-avatar,
+html.dark-mode body.dark-mode .drop-zone .mud-avatar,
+html.dark-mode body.dark-mode .drop-zone-upload .mud-avatar,
+html.dark-mode body.dark-mode .mud-file-upload-custom-content .mud-avatar {
+    background: #242424 !important;
+    color: #f4f4f4 !important;
+    border: 1px solid #4a4a4a !important;
+    box-shadow: 4px 4px 0 #050505 !important;
+}
+
+html.dark-mode body.dark-mode .remove-file-button {
+    color: #f4f4f4 !important;
+    background: #242424 !important;
+    border-color: #d6d6d6 !important;
+    box-shadow: 4px 4px 0 #050505 !important;
+}
+
+html.dark-mode body.dark-mode .remove-file-button:hover,
+html.dark-mode body.dark-mode .remove-file-button:focus-visible {
+    color: #050505 !important;
+    background: #f4f4f4 !important;
+    border-color: #f4f4f4 !important;
+}
+
+html.dark-mode body.dark-mode .remove-file-button .mud-icon-root {
+    color: inherit !important;
+}
+
+html.dark-mode body.dark-mode .reference-copy h1,
+html.dark-mode body.dark-mode .settings-heading h1 {
+    color: #d8d8d8 !important;
 }
 
 .compact-loading {

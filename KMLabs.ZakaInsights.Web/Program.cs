@@ -2,12 +2,12 @@ using KMLabs.ZakaInsights.Web.Auth;
 using KMLabs.ZakaInsights.Web.Components;
 using KMLabs.ZakaInsights.Web.Clients;
 using KMLabs.ZakaInsights.Web.Features.Documents.Services;
+using KMLabs.ZakaInsights.Web.Features.Settings.Services;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using MudBlazor.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// Add services to the container.
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
 
@@ -23,6 +23,7 @@ builder.Services
     });
 builder.Services.AddAuthorization();
 builder.Services.AddScoped<IStatementUploadService, StatementUploadService>();
+builder.Services.AddScoped<IThemePreferenceService, ThemePreferenceService>();
 
 void ConfigureApiClient(HttpClient client)
 {
@@ -40,13 +41,12 @@ builder.Services.AddHttpClient<IAgentClient, AgentClient>(ConfigureApiClient);
 
 var app = builder.Build();
 
-// Configure the HTTP request pipeline.
 if (!app.Environment.IsDevelopment())
 {
     app.UseExceptionHandler("/Error", createScopeForErrors: true);
-    // The default HSTS value is 30 days. You may want to change this for production scenarios, see https://aka.ms/aspnetcore-hsts.
     app.UseHsts();
 }
+
 app.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages: true);
 app.UseHttpsRedirection();
 
