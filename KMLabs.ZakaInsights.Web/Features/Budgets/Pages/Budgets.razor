@@ -28,19 +28,40 @@
                     <h2>Budgets</h2>
                 </div>
                 <div class="budget-heading-actions">
+                    <MudButtonGroup Color="Color.Primary" Variant="Variant.Outlined" Size="Size.Medium">
+                        <MudButton Class="@GetBudgetWorkspaceButtonClass(BudgetWorkspaceView.Budgets)"
+                                   OnClick="() => SetBudgetWorkspaceView(BudgetWorkspaceView.Budgets)">
+                            Budgets
+                        </MudButton>
+                        <MudButton Class="@GetBudgetWorkspaceButtonClass(BudgetWorkspaceView.Breakdown)"
+                                   OnClick="() => SetBudgetWorkspaceView(BudgetWorkspaceView.Breakdown)">
+                            Breakdown
+                        </MudButton>
+                    </MudButtonGroup>
                     <MudButton Variant="Variant.Outlined"
                                Color="Color.Primary"
                                Size="Size.Medium"
                                OnClick="OpenSalaryDialog">
                         @(SelectedSalary == null || !CanEditSelectedSalary ? "Add salary" : "Edit salary")
                     </MudButton>
-                    <MudButton Variant="Variant.Filled"
-                               Color="Color.Primary"
-                               Size="Size.Medium"
-                               Disabled="@(salaries.Count == 0)"
-                               OnClick="OpenCreateDialog">
-                        Add budget
-                    </MudButton>
+                    @if (salaries.Count > 0)
+                    {
+                        <div class="budget-month-filter">
+                            <MudSelect T="string"
+                                       Label="Budget month"
+                                       Variant="Variant.Outlined"
+                                       Margin="Margin.Dense"
+                                       Value="selectedSalaryKey"
+                                       ValueChanged="OnSalaryMonthChanged">
+                                @foreach (var salary in salaries)
+                                {
+                                    <MudSelectItem T="string" Value="@GetSalaryKey(salary)">
+                                        @FormatMonth(salary.Month)
+                                    </MudSelectItem>
+                                }
+                            </MudSelect>
+                        </div>
+                    }
                 </div>
             </div>
 
@@ -61,24 +82,6 @@
                     }
                     <small>@SalarySummaryDetail</small>
                 </div>
-                @if (salaries.Count > 0)
-                {
-                    <div class="budget-month-filter">
-                        <MudSelect T="string"
-                                   Label="Budget month"
-                                   Variant="Variant.Outlined"
-                                   Margin="Margin.Dense"
-                                   Value="selectedSalaryKey"
-                                   ValueChanged="OnSalaryMonthChanged">
-                            @foreach (var salary in salaries)
-                            {
-                                <MudSelectItem T="string" Value="@GetSalaryKey(salary)">
-                                    @FormatMonth(salary.Month)
-                                </MudSelectItem>
-                            }
-                        </MudSelect>
-                    </div>
-                }
                 @if (SelectedSalary != null)
                 {
                     <div class="budget-summary-pill budget-salary-meter">
@@ -98,12 +101,105 @@
                 }
             </section>
 
+            @if (budgetWorkspaceView == BudgetWorkspaceView.Breakdown)
+            {
+                <section class="budget-breakdown-view salary-breakdown-view">
+                    <div class="budget-breakdown-toolbar">
+                        <div>
+                            <span>Salary breakdown</span>
+                            <strong>@(SelectedSalary == null ? "No salary selected" : FormatCurrency(BudgetBreakdownTotal))</strong>
+                        </div>
+                        <MudSelect T="BudgetBreakdownChartView"
+                                   Label="Graph"
+                                   Variant="Variant.Outlined"
+                                   Margin="Margin.Dense"
+                                   Value="budgetBreakdownChartView"
+                                   ValueChanged="SetBudgetBreakdownChartView">
+                            <MudSelectItem T="BudgetBreakdownChartView" Value="BudgetBreakdownChartView.Pie">Pie chart</MudSelectItem>
+                            <MudSelectItem T="BudgetBreakdownChartView" Value="BudgetBreakdownChartView.Bar">Bar graph</MudSelectItem>
+                            <MudSelectItem T="BudgetBreakdownChartView" Value="BudgetBreakdownChartView.Column">Column graph</MudSelectItem>
+                        </MudSelect>
+                    </div>
+
+                    @if (SelectedSalary == null)
+                    {
+                        <div class="budget-empty-state">
+                            <strong>Add a salary first</strong>
+                            <span>The salary breakdown is available once a salary month exists.</span>
+                        </div>
+                    }
+                    else if (BudgetBreakdownItems.Count == 0)
+                    {
+                        <div class="budget-empty-state">
+                            <strong>No salary allocation yet</strong>
+                            <span>Add budgets or import transactions so ZakaInsights can show how this salary is being used.</span>
+                        </div>
+                    }
+                    else if (budgetBreakdownChartView == BudgetBreakdownChartView.Pie)
+                    {
+                        <div class="budget-breakdown-pie-layout">
+                            <div class="budget-breakdown-pie" style="@GetBudgetBreakdownPieStyle()"></div>
+                            <div class="budget-breakdown-list">
+                                @foreach (var item in BudgetBreakdownItems)
+                                {
+                                    <div>
+                                        <span>@item.Name</span>
+                                        <strong>@FormatCurrency(item.Amount)</strong>
+                                        <small>@GetBudgetBreakdownPercent(item.Amount).ToString("0.#")% of salary@(item.TransactionCount > 0 ? $" - {item.TransactionCount:N0} transactions" : string.Empty)</small>
+                                    </div>
+                                }
+                            </div>
+                        </div>
+                    }
+                    else if (budgetBreakdownChartView == BudgetBreakdownChartView.Bar)
+                    {
+                        <div class="budget-breakdown-bars">
+                            @foreach (var item in BudgetBreakdownItems)
+                            {
+                                <div title="@($"{item.Name} - {FormatCurrency(item.Amount)}")">
+                                    <span>
+                                        <strong>@item.Name</strong>
+                                        <small>@FormatCurrency(item.Amount)</small>
+                                    </span>
+                                    <i style="--width: @GetBudgetBreakdownHeight(item.Amount)%"></i>
+                                    <em>@GetBudgetBreakdownPercent(item.Amount).ToString("0.#")%</em>
+                                </div>
+                            }
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="budget-breakdown-columns">
+                            @foreach (var item in BudgetBreakdownItems)
+                            {
+                                <div title="@($"{item.Name} - {FormatCurrency(item.Amount)}")">
+                                    <span>@FormatCurrency(item.Amount)</span>
+                                    <i style="--height: @GetBudgetBreakdownHeight(item.Amount)%"></i>
+                                    <strong>@item.Name</strong>
+                                    <em>@GetBudgetBreakdownPercent(item.Amount).ToString("0.#")%</em>
+                                </div>
+                            }
+                        </div>
+                    }
+                </section>
+            }
+            else
+            {
             <div class="budgets-shell">
                 <aside class="budgets-list-panel">
                     <div class="panel-subheading">
                         <span>Budget list</span>
                         <strong>@FilteredBudgets.Count total</strong>
                     </div>
+
+                    <MudButton Variant="Variant.Filled"
+                               Color="Color.Primary"
+                               Size="Size.Small"
+                               Class="savings-create-goal-button"
+                               Disabled="@(salaries.Count == 0)"
+                               OnClick="OpenCreateDialog">
+                        Add budget
+                    </MudButton>
 
                     @if (FilteredBudgets.Count == 0)
                     {
@@ -274,6 +370,10 @@
                                                    OnClick="() => SetBudgetDetailView(BudgetDetailView.DailySpend)">
                                             Daily spend
                                         </MudButton>
+                                        <MudButton Class="@GetBudgetViewButtonClass(BudgetDetailView.Breakdown)"
+                                                   OnClick="() => SetBudgetDetailView(BudgetDetailView.Breakdown)">
+                                            Breakdown
+                                        </MudButton>
                                     </MudButtonGroup>
                                     <strong>@budgetTransactions.Count</strong>
                                 </div>
@@ -323,6 +423,81 @@
                                         </table>
                                     </div>
                                 }
+                                else if (budgetDetailView == BudgetDetailView.Breakdown)
+                                {
+                                    <div class="budget-breakdown-view">
+                                        <div class="budget-breakdown-toolbar">
+                                            <div>
+                                                <span>Total spend</span>
+                                                <strong>@FormatCurrency(SelectedBudgetBreakdownTotal)</strong>
+                                            </div>
+                                            <MudSelect T="BudgetBreakdownChartView"
+                                                       Label="Graph"
+                                                       Variant="Variant.Outlined"
+                                                       Margin="Margin.Dense"
+                                                       Value="budgetBreakdownChartView"
+                                                       ValueChanged="SetBudgetBreakdownChartView">
+                                                <MudSelectItem T="BudgetBreakdownChartView" Value="BudgetBreakdownChartView.Pie">Pie chart</MudSelectItem>
+                                                <MudSelectItem T="BudgetBreakdownChartView" Value="BudgetBreakdownChartView.Bar">Bar graph</MudSelectItem>
+                                                <MudSelectItem T="BudgetBreakdownChartView" Value="BudgetBreakdownChartView.Column">Column graph</MudSelectItem>
+                                            </MudSelect>
+                                        </div>
+
+                                        @if (SelectedBudgetBreakdownItems.Count == 0)
+                                        {
+                                            <div class="budget-empty-state">
+                                                <strong>No breakdown available</strong>
+                                                <span>Matching transactions need categories before a breakdown can be shown.</span>
+                                            </div>
+                                        }
+                                        else if (budgetBreakdownChartView == BudgetBreakdownChartView.Pie)
+                                        {
+                                            <div class="budget-breakdown-pie-layout">
+                                                <div class="budget-breakdown-pie" style="@GetSelectedBudgetBreakdownPieStyle()"></div>
+                                                <div class="budget-breakdown-list">
+                                                    @foreach (var item in SelectedBudgetBreakdownItems)
+                                                    {
+                                                        <div>
+                                                            <span>@item.Name</span>
+                                                            <strong>@FormatCurrency(item.Amount)</strong>
+                                                            <small>@GetSelectedBudgetBreakdownPercent(item.Amount).ToString("0.#")% - @item.TransactionCount.ToString("N0") transactions</small>
+                                                        </div>
+                                                    }
+                                                </div>
+                                            </div>
+                                        }
+                                        else if (budgetBreakdownChartView == BudgetBreakdownChartView.Bar)
+                                        {
+                                            <div class="budget-breakdown-bars">
+                                                @foreach (var item in SelectedBudgetBreakdownItems)
+                                                {
+                                                    <div title="@($"{item.Name} - {FormatCurrency(item.Amount)}")">
+                                                        <span>
+                                                            <strong>@item.Name</strong>
+                                                            <small>@FormatCurrency(item.Amount)</small>
+                                                        </span>
+                                                        <i style="--width: @GetSelectedBudgetBreakdownHeight(item.Amount)%"></i>
+                                                        <em>@GetSelectedBudgetBreakdownPercent(item.Amount).ToString("0.#")%</em>
+                                                    </div>
+                                                }
+                                            </div>
+                                        }
+                                        else
+                                        {
+                                            <div class="budget-breakdown-columns">
+                                                @foreach (var item in SelectedBudgetBreakdownItems)
+                                                {
+                                                    <div title="@($"{item.Name} - {FormatCurrency(item.Amount)}")">
+                                                        <span>@FormatCurrency(item.Amount)</span>
+                                                        <i style="--height: @GetSelectedBudgetBreakdownHeight(item.Amount)%"></i>
+                                                        <strong>@item.Name</strong>
+                                                        <em>@GetSelectedBudgetBreakdownPercent(item.Amount).ToString("0.#")%</em>
+                                                    </div>
+                                                }
+                                            </div>
+                                        }
+                                    </div>
+                                }
                                 else
                                 {
                                     <div class="budget-daily-chart">
@@ -348,6 +523,7 @@
                     }
                 </section>
             </div>
+            }
         }
     </MudPaper>
 </section>

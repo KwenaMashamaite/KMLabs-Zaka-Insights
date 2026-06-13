@@ -3264,6 +3264,12 @@ a {
     min-width: 210px;
 }
 
+.budget-list-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
 .budget-unbudgeted-meter {
     min-width: 190px;
 }
@@ -3726,6 +3732,206 @@ a {
     white-space: nowrap;
 }
 
+.budget-breakdown-view {
+    display: grid;
+    gap: 16px;
+    border: 1px solid #d8d8d8;
+    border-radius: 10px;
+    padding: 18px;
+}
+
+.budget-breakdown-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+}
+
+.budget-breakdown-toolbar > div {
+    display: grid;
+    gap: 3px;
+}
+
+.budget-breakdown-toolbar > .mud-input-control {
+    width: min(220px, 100%);
+}
+
+.budget-breakdown-toolbar span,
+.budget-breakdown-list span,
+.budget-breakdown-bars span strong {
+    color: #555;
+    font-size: 0.78rem;
+    font-weight: 950;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+.budget-breakdown-toolbar strong {
+    color: #000;
+    font-size: 1.2rem;
+    font-weight: 950;
+}
+
+.budget-breakdown-pie-layout {
+    display: grid;
+    grid-template-columns: minmax(180px, 260px) minmax(0, 1fr);
+    gap: 22px;
+    align-items: center;
+}
+
+.budget-breakdown-pie {
+    width: min(100%, 250px);
+    aspect-ratio: 1;
+    display: grid;
+    place-items: center;
+    justify-self: center;
+    border: 2px solid #050505;
+    border-radius: 50%;
+    background:
+        conic-gradient(
+            #050505 0 var(--slice-1),
+            #777777 var(--slice-1) var(--slice-2),
+            #cfcfcf var(--slice-2) var(--slice-3),
+            #efefef var(--slice-3) 100%);
+    box-shadow: 8px 10px 0 #050505;
+}
+
+.budget-breakdown-pie span {
+    display: grid;
+    place-items: center;
+    width: 50%;
+    aspect-ratio: 1;
+    border: 2px solid #050505;
+    border-radius: 50%;
+    background: #ffffff;
+    color: #000;
+    font-size: 0.95rem;
+    font-weight: 950;
+    text-align: center;
+}
+
+.budget-breakdown-list {
+    display: grid;
+    gap: 10px;
+}
+
+.budget-breakdown-list div {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 2px 12px;
+    border-bottom: 1px solid #e3e3e3;
+    padding-bottom: 10px;
+}
+
+.budget-breakdown-list strong {
+    color: #000;
+    font-weight: 950;
+}
+
+.budget-breakdown-list small {
+    grid-column: 1 / -1;
+    color: #555;
+    font-weight: 700;
+}
+
+.budget-breakdown-bars {
+    display: grid;
+    gap: 12px;
+}
+
+.budget-breakdown-bars div {
+    display: grid;
+    grid-template-columns: minmax(140px, 220px) minmax(0, 1fr) 52px;
+    gap: 12px;
+    align-items: center;
+}
+
+.budget-breakdown-bars span {
+    display: grid;
+    gap: 2px;
+}
+
+.budget-breakdown-bars span strong {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.budget-breakdown-bars span small,
+.budget-breakdown-bars em {
+    color: #555;
+    font-style: normal;
+    font-weight: 900;
+}
+
+.budget-breakdown-bars i {
+    display: block;
+    width: var(--width);
+    min-width: 4px;
+    height: 12px;
+    border-radius: 999px;
+    background: #050505;
+}
+
+.budget-breakdown-columns {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(78px, 1fr);
+    align-items: end;
+    gap: 14px;
+    min-height: 310px;
+    overflow-x: auto;
+    border-left: 1px solid #d8d8d8;
+    border-bottom: 2px solid #050505;
+    padding: 18px 10px 10px 16px;
+    background-image:
+        linear-gradient(to top, #eeeeee 1px, transparent 1px);
+    background-size: 100% 25%;
+}
+
+.budget-breakdown-columns div {
+    display: grid;
+    grid-template-rows: auto 220px auto auto;
+    align-items: end;
+    gap: 7px;
+    min-width: 78px;
+    text-align: center;
+}
+
+.budget-breakdown-columns i {
+    align-self: end;
+    justify-self: center;
+    display: block;
+    width: min(42px, 70%);
+    height: var(--height);
+    min-height: 4px;
+    border: 2px solid #050505;
+    border-bottom: 0;
+    border-radius: 8px 8px 0 0;
+    background: #050505;
+}
+
+.budget-breakdown-columns span,
+.budget-breakdown-columns strong,
+.budget-breakdown-columns em {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-weight: 900;
+}
+
+.budget-breakdown-columns span,
+.budget-breakdown-columns em {
+    color: #555;
+    font-size: 0.78rem;
+    font-style: normal;
+}
+
+.budget-breakdown-columns strong {
+    color: #000;
+    font-size: 0.82rem;
+}
+
 .budget-empty-state {
     display: grid;
     gap: 8px;
@@ -4058,6 +4264,7 @@ body.dark-mode .savings-target-card,
 body.dark-mode .budget-detail-panel,
 body.dark-mode .budget-rule-builder,
 body.dark-mode .budget-daily-chart,
+body.dark-mode .budget-breakdown-view,
 body.dark-mode .budget-table,
 body.dark-mode .budget-rules-table,
 body.dark-mode .auth-card,
@@ -4192,6 +4399,13 @@ body.dark-mode .net-month > span,
 body.dark-mode .chart-key,
 body.dark-mode .budget-chart-axis,
 body.dark-mode .budget-chart-day strong,
+body.dark-mode .budget-breakdown-toolbar span,
+body.dark-mode .budget-breakdown-list span,
+body.dark-mode .budget-breakdown-bars span strong,
+body.dark-mode .budget-breakdown-bars span small,
+body.dark-mode .budget-breakdown-bars em,
+body.dark-mode .budget-breakdown-columns span,
+body.dark-mode .budget-breakdown-columns em,
 body.dark-mode .savings-account-row span,
 body.dark-mode .savings-target-card span,
 body.dark-mode .savings-target-card small,
@@ -4210,6 +4424,8 @@ body.dark-mode .summary-row i,
 body.dark-mode .savings-account-row > i,
 body.dark-mode .savings-allocation-chart span,
 body.dark-mode .budget-chart-day span,
+body.dark-mode .budget-breakdown-bars i,
+body.dark-mode .budget-breakdown-columns i,
 body.dark-mode .money-in-dot {
     background: #f4f4f4 !important;
 }
@@ -4237,9 +4453,44 @@ body.dark-mode .category-chart-row div,
 body.dark-mode .savings-goal-summary-card,
 body.dark-mode .savings-target-card,
 body.dark-mode .budget-rules span,
+body.dark-mode .budget-breakdown-list div,
 body.dark-mode .table-empty-cell {
     background: #222222 !important;
     border-color: #3a3a3a !important;
+}
+
+body.dark-mode .budget-breakdown-toolbar strong,
+body.dark-mode .budget-breakdown-list strong,
+body.dark-mode .budget-breakdown-columns strong {
+    color: #f4f4f4 !important;
+}
+
+body.dark-mode .budget-breakdown-columns {
+    border-left-color: #3a3a3a !important;
+    border-bottom-color: #f4f4f4 !important;
+    background-image:
+        linear-gradient(to top, #353535 1px, transparent 1px) !important;
+}
+
+body.dark-mode .budget-breakdown-columns i {
+    border-color: #f4f4f4 !important;
+}
+
+body.dark-mode .budget-breakdown-pie {
+    border-color: #f4f4f4 !important;
+    background:
+        conic-gradient(
+            #f4f4f4 0 var(--slice-1),
+            #9f9f9f var(--slice-1) var(--slice-2),
+            #555555 var(--slice-2) var(--slice-3),
+            #252525 var(--slice-3) 100%) !important;
+    box-shadow: 8px 10px 0 #050505 !important;
+}
+
+body.dark-mode .budget-breakdown-pie span {
+    background: #171717 !important;
+    border-color: #f4f4f4 !important;
+    color: #f4f4f4 !important;
 }
 
 body.dark-mode .mud-popover,

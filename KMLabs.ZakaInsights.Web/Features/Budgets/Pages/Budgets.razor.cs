@@ -57,7 +57,9 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
         private bool showBudgetRules = true;
         private string? errorMessage;
         private string? actionErrorMessage;
+        private BudgetWorkspaceView budgetWorkspaceView = BudgetWorkspaceView.Budgets;
         private BudgetDetailView budgetDetailView = BudgetDetailView.Transactions;
+        private BudgetBreakdownChartView budgetBreakdownChartView = BudgetBreakdownChartView.Pie;
 
         private bool IsAnyDialogOpen => isBudgetDialogOpen || isSalaryDialogOpen || isSalaryConfirmationOpen;
 
@@ -95,11 +97,11 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
 
         private string SalarySummaryTitle => SelectedSalary == null
             ? "No salary added"
-            : $"{FormatMonth(SelectedSalary.Month)} salary";
+            : FormatMonth(SelectedSalary.Month);
 
         private string SalarySummaryDetail => SelectedSalary == null
             ? "Add salary coverage for the months you want to budget. ZakaInsights will use the salary that covers the active pay period."
-            : $"{FormatDate(SelectedSalary.PeriodStartDate)} to {FormatDate(SelectedSalary.PeriodEndDate)}";
+            : $"{FormatDate(SelectedSalary.PeriodStartDate)} to {FormatDate(SelectedSalary.PeriodEndDate)}. Pay day: {SelectedSalary.PayDay}";
 
         private string SalaryDialogTitle => editingSalaryId.HasValue ? "Edit salary" : "New salary";
 
@@ -190,9 +192,12 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
             .Where(budget => componentBudgetIds.Contains(budget.Id))
             .Sum(budget => budget.Amount);
 
-        private string BudgetDetailViewTitle => budgetDetailView == BudgetDetailView.Transactions
-            ? "Contributing transactions"
-            : "Daily spend";
+        private string BudgetDetailViewTitle => budgetDetailView switch
+        {
+            BudgetDetailView.DailySpend => "Daily spend",
+            BudgetDetailView.Breakdown => "Budget breakdown",
+            _ => "Contributing transactions"
+        };
 
         private IReadOnlyList<DailySpendPoint> DailySpendPoints => budgetTransactions
             .GroupBy(transaction => transaction.Date.Date)
@@ -209,6 +214,69 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
         private IReadOnlyList<decimal> DailySpendAxisTicks => MaxDailySpend <= 0m
             ? [0m]
             : [MaxDailySpend, MaxDailySpend / 2m, 0m];
+
+        private IReadOnlyList<BudgetBreakdownItem> SelectedBudgetBreakdownItems => budgetTransactions
+            .GroupBy(transaction => string.IsNullOrWhiteSpace(transaction.Category)
+                ? "Uncategorised"
+                : transaction.Category.Trim())
+            .Select(group => new BudgetBreakdownItem(
+                group.Key,
+                group.Sum(transaction => transaction.Amount),
+                group.Sum(transaction => transaction.Amount),
+                group.Count(),
+                false))
+            .Where(item => item.Amount > 0m)
+            .OrderByDescending(item => item.Amount)
+            .ThenBy(item => item.Name)
+            .ToList();
+
+        private decimal SelectedBudgetBreakdownTotal => SelectedBudgetBreakdownItems.Sum(item => item.Amount);
+
+        private decimal MaxSelectedBudgetBreakdownAmount => SelectedBudgetBreakdownItems.Count == 0
+            ? 0m
+            : SelectedBudgetBreakdownItems.Max(item => item.Amount);
+
+        private IReadOnlyList<BudgetBreakdownItem> BudgetBreakdownItems
+        {
+            get
+            {
+                if (SelectedSalary == null)
+                {
+                    return [];
+                }
+
+                var items = FilteredBudgets
+                    .Select(budget => new BudgetBreakdownItem(
+                        budget.Name,
+                        budget.IsSystemGenerated ? budget.SpentAmount : budget.Amount,
+                        budget.SpentAmount,
+                        budget.TransactionCount,
+                        budget.IsSystemGenerated))
+                    .Where(item => item.Amount > 0m)
+                    .ToList();
+
+                if (SelectedSalaryRemainingAmount > 0m)
+                {
+                    items.Add(new BudgetBreakdownItem(
+                        "Remaining salary",
+                        SelectedSalaryRemainingAmount,
+                        0m,
+                        0,
+                        false));
+                }
+
+                return items
+                    .OrderByDescending(item => item.Amount)
+                    .ThenBy(item => item.Name)
+                    .ToList();
+            }
+        }
+
+        private decimal BudgetBreakdownTotal => SelectedSalary?.Amount ?? BudgetBreakdownItems.Sum(item => item.Amount);
+
+        private decimal MaxBudgetBreakdownAmount => BudgetBreakdownItems.Count == 0
+            ? 0m
+            : BudgetBreakdownItems.Max(item => item.Amount);
 
         protected override async Task OnInitializedAsync()
         {
@@ -365,6 +433,16 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
         private void SetBudgetDetailView(BudgetDetailView view)
         {
             budgetDetailView = view;
+        }
+
+        private void SetBudgetWorkspaceView(BudgetWorkspaceView view)
+        {
+            budgetWorkspaceView = view;
+        }
+
+        private void SetBudgetBreakdownChartView(BudgetBreakdownChartView view)
+        {
+            budgetBreakdownChartView = view;
         }
 
         private void OpenCreateDialog()
@@ -719,6 +797,11 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
             return budgetDetailView == view ? "active-view-button" : string.Empty;
         }
 
+        private string GetBudgetWorkspaceButtonClass(BudgetWorkspaceView view)
+        {
+            return budgetWorkspaceView == view ? "active-view-button" : string.Empty;
+        }
+
         private string GetBudgetBasisButtonClass(BudgetBasis basis)
         {
             return budgetBasis == basis ? "active-view-button" : string.Empty;
@@ -876,6 +959,86 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
             return Math.Clamp(amount / MaxDailySpend * 100m, 4m, 100m);
         }
 
+        private decimal GetBudgetBreakdownHeight(decimal amount)
+        {
+            if (MaxBudgetBreakdownAmount <= 0m)
+            {
+                return 0m;
+            }
+
+            return Math.Clamp(amount / MaxBudgetBreakdownAmount * 100m, 4m, 100m);
+        }
+
+        private decimal GetSelectedBudgetBreakdownHeight(decimal amount)
+        {
+            if (MaxSelectedBudgetBreakdownAmount <= 0m)
+            {
+                return 0m;
+            }
+
+            return Math.Clamp(amount / MaxSelectedBudgetBreakdownAmount * 100m, 4m, 100m);
+        }
+
+        private decimal GetBudgetBreakdownPercent(decimal amount)
+        {
+            if (BudgetBreakdownTotal <= 0m)
+            {
+                return 0m;
+            }
+
+            return Math.Max(0m, amount / BudgetBreakdownTotal * 100m);
+        }
+
+        private decimal GetSelectedBudgetBreakdownPercent(decimal amount)
+        {
+            if (SelectedBudgetBreakdownTotal <= 0m)
+            {
+                return 0m;
+            }
+
+            return Math.Max(0m, amount / SelectedBudgetBreakdownTotal * 100m);
+        }
+
+        private string GetBudgetBreakdownPieStyle()
+        {
+            if (BudgetBreakdownTotal <= 0m)
+            {
+                return "--slice-1: 0%; --slice-2: 0%; --slice-3: 0%;";
+            }
+
+            var topItems = BudgetBreakdownItems.Take(3).ToList();
+            var first = topItems.ElementAtOrDefault(0)?.Amount ?? 0m;
+            var second = topItems.ElementAtOrDefault(1)?.Amount ?? 0m;
+            var third = topItems.ElementAtOrDefault(2)?.Amount ?? 0m;
+            var firstEnd = GetBudgetBreakdownPercent(first);
+            var secondEnd = firstEnd + GetBudgetBreakdownPercent(second);
+            var thirdEnd = secondEnd + GetBudgetBreakdownPercent(third);
+
+            return $"--slice-1: {firstEnd.ToString("0.##", CultureInfo.InvariantCulture)}%; " +
+                $"--slice-2: {secondEnd.ToString("0.##", CultureInfo.InvariantCulture)}%; " +
+                $"--slice-3: {thirdEnd.ToString("0.##", CultureInfo.InvariantCulture)}%;";
+        }
+
+        private string GetSelectedBudgetBreakdownPieStyle()
+        {
+            if (SelectedBudgetBreakdownTotal <= 0m)
+            {
+                return "--slice-1: 0%; --slice-2: 0%; --slice-3: 0%;";
+            }
+
+            var topItems = SelectedBudgetBreakdownItems.Take(3).ToList();
+            var first = topItems.ElementAtOrDefault(0)?.Amount ?? 0m;
+            var second = topItems.ElementAtOrDefault(1)?.Amount ?? 0m;
+            var third = topItems.ElementAtOrDefault(2)?.Amount ?? 0m;
+            var firstEnd = GetSelectedBudgetBreakdownPercent(first);
+            var secondEnd = firstEnd + GetSelectedBudgetBreakdownPercent(second);
+            var thirdEnd = secondEnd + GetSelectedBudgetBreakdownPercent(third);
+
+            return $"--slice-1: {firstEnd.ToString("0.##", CultureInfo.InvariantCulture)}%; " +
+                $"--slice-2: {secondEnd.ToString("0.##", CultureInfo.InvariantCulture)}%; " +
+                $"--slice-3: {thirdEnd.ToString("0.##", CultureInfo.InvariantCulture)}%;";
+        }
+
         private static string FormatDate(DateTime date)
         {
             return date.ToString("dd MMM yyyy", CultureInfo.InvariantCulture);
@@ -1020,7 +1183,21 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
         private enum BudgetDetailView
         {
             Transactions,
-            DailySpend
+            DailySpend,
+            Breakdown
+        }
+
+        private enum BudgetWorkspaceView
+        {
+            Budgets,
+            Breakdown
+        }
+
+        private enum BudgetBreakdownChartView
+        {
+            Pie,
+            Bar,
+            Column
         }
 
         private enum BudgetBasis
@@ -1031,5 +1208,12 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
         }
 
         private sealed record DailySpendPoint(DateTime Date, decimal Amount);
+
+        private sealed record BudgetBreakdownItem(
+            string Name,
+            decimal Amount,
+            decimal SpentAmount,
+            int TransactionCount,
+            bool IsSystemGenerated);
     }
 }
