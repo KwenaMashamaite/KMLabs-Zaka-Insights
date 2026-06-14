@@ -1,5 +1,6 @@
 :root {
     color-scheme: light;
+    --budget-expectation-marker: #111827;
 }
 
 html,
@@ -1657,6 +1658,85 @@ a {
     font-weight: 900;
 }
 
+.apex-chart-panel {
+    min-height: 300px;
+    width: 100%;
+}
+
+.apex-chart-scroll {
+    width: 100%;
+    overflow-x: auto;
+    overflow-y: hidden;
+}
+
+.apex-chart-scroll .apex-chart-panel {
+    min-width: var(--apex-min-width, 620px);
+}
+
+.apex-chart-panel .apexcharts-canvas,
+.apex-chart-panel svg {
+    max-width: 100%;
+}
+
+.apex-chart-panel .apexcharts-toolbar {
+    display: none !important;
+}
+
+body.dark-mode .apex-chart-panel,
+body.dark-mode .apexcharts-canvas,
+body.dark-mode .apexcharts-svg {
+    background: transparent !important;
+}
+
+body.dark-mode .apexcharts-canvas text,
+body.dark-mode .apexcharts-canvas tspan,
+body.dark-mode .apexcharts-svg text,
+body.dark-mode .apexcharts-svg tspan,
+body.dark-mode .apexcharts-inner text,
+body.dark-mode .apexcharts-inner tspan,
+body.dark-mode .apexcharts-text,
+body.dark-mode .apexcharts-legend-text,
+body.dark-mode .apexcharts-title-text,
+body.dark-mode .apexcharts-xaxis-label,
+body.dark-mode .apexcharts-yaxis-label {
+    fill: #d8d8d8 !important;
+    color: #d8d8d8 !important;
+}
+
+body.dark-mode .apexcharts-legend-marker {
+    border-color: #4a4a4a !important;
+}
+
+body.dark-mode .apexcharts-gridline,
+body.dark-mode .apexcharts-xaxis-tick,
+body.dark-mode .apexcharts-xaxis line,
+body.dark-mode .apexcharts-yaxis line,
+body.dark-mode .apexcharts-grid-borders line {
+    stroke: #343434 !important;
+}
+
+body.dark-mode .apexcharts-tooltip,
+body.dark-mode .apexcharts-tooltip-title {
+    color: #f4f4f4 !important;
+    background: #171717 !important;
+    border-color: #3a3a3a !important;
+}
+
+body.dark-mode .apexcharts-menu {
+    background: #171717 !important;
+    border-color: #3a3a3a !important;
+    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45) !important;
+}
+
+body.dark-mode .apexcharts-menu-item {
+    color: #f4f4f4 !important;
+    background: transparent !important;
+}
+
+body.dark-mode .apexcharts-menu-item:hover {
+    background: #242424 !important;
+}
+
 .net-chart {
     height: 220px;
     display: grid;
@@ -1889,6 +1969,9 @@ a {
 
 .transaction-category-layout {
     grid-template-columns: minmax(340px, 395px) minmax(0, 1fr);
+    align-items: stretch;
+    height: clamp(560px, calc(100vh - 300px), 780px);
+    min-height: 560px;
 }
 
 .transaction-category-list {
@@ -1897,6 +1980,22 @@ a {
 
 .transaction-category-detail {
     min-width: 0;
+    min-height: 0;
+    height: 100%;
+    overflow: hidden;
+    align-content: stretch;
+}
+
+.transaction-category-detail-scroll {
+    min-height: 0;
+    height: 100%;
+    display: grid;
+    align-content: start;
+    gap: 14px;
+    overflow-y: auto;
+    overflow-x: hidden;
+    padding-right: 4px;
+    scrollbar-gutter: stable;
 }
 
 .category-rules-table,
@@ -1913,6 +2012,15 @@ a {
 
 .category-rules-table .insights-native-table {
     min-width: 620px;
+    border-collapse: separate;
+    border-spacing: 0;
+}
+
+.category-rules-table .insights-native-table thead th {
+    position: sticky;
+    top: 0;
+    z-index: 3;
+    background: #ffffff;
 }
 
 .category-transactions-table .transactions-table-header,
@@ -1923,7 +2031,10 @@ a {
 }
 
 .category-transactions-table .transactions-table-body {
-    max-height: min(330px, calc(100vh - 590px));
+    height: clamp(300px, calc(100vh - 390px), 460px);
+    max-height: 460px;
+    overflow-y: auto;
+    overflow-x: auto;
 }
 
 .category-transactions-table .budget-empty-state {
@@ -3873,9 +3984,21 @@ a {
 
 .budget-breakdown-pie-layout {
     display: grid;
-    grid-template-columns: minmax(180px, 260px) minmax(0, 1fr);
+    grid-template-columns: minmax(300px, 42%) minmax(0, 1fr);
     gap: 22px;
-    align-items: center;
+    align-items: start;
+    min-height: 320px;
+}
+
+.budget-breakdown-pie-layout > .apex-chart-panel {
+    position: sticky;
+    top: 0;
+    align-self: start;
+    min-height: 300px;
+}
+
+.budget-breakdown-pie-layout .apexcharts-legend {
+    display: none !important;
 }
 
 .budget-breakdown-pie {
@@ -3912,6 +4035,20 @@ a {
 .budget-breakdown-list {
     display: grid;
     gap: 10px;
+    max-height: 320px;
+    overflow-y: auto;
+    padding-right: 6px;
+    align-content: start;
+}
+
+@media (max-width: 900px) {
+    .budget-breakdown-pie-layout {
+        grid-template-columns: 1fr;
+    }
+
+    .budget-breakdown-pie-layout > .apex-chart-panel {
+        position: static;
+    }
 }
 
 .budget-breakdown-list div {
@@ -4048,13 +4185,24 @@ a {
 .budget-dialog {
     width: min(920px, calc(100vw - 36px));
     max-height: calc(100dvh - 48px);
-    overflow-y: auto;
-    overflow-x: hidden;
+    overflow: hidden;
     scrollbar-gutter: stable;
 }
 
-.budget-dialog > .budget-form-grid,
-.budget-dialog > .budget-rule-builder {
+.modal-scroll-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+    display: grid;
+    gap: 16px;
+    padding-right: 8px;
+    margin-right: -8px;
+}
+
+.budget-dialog > .modal-scroll-body,
+.budget-dialog .budget-form-grid,
+.budget-dialog .budget-rule-builder {
     min-height: 0;
 }
 
@@ -4087,10 +4235,18 @@ a {
     min-height: 0;
 }
 
+.budget-dialog .budget-rule-builder {
+    margin-top: 0;
+    padding-top: 14px;
+    border-top: 1px solid #e1e1e1;
+}
+
 .budget-basis-switch {
     display: inline-flex;
+    align-items: stretch;
     width: fit-content;
     max-width: 100%;
+    min-height: 44px;
     overflow: hidden;
     border: 1px solid #000;
     border-radius: 8px;
@@ -4098,13 +4254,19 @@ a {
 }
 
 .budget-basis-switch button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     border: 0;
     border-right: 1px solid #000;
     background: #fff;
     color: #000;
     padding: 10px 18px;
+    min-height: 42px;
+    line-height: 1.2;
     font-weight: 900;
     cursor: pointer;
+    white-space: nowrap;
 }
 
 .budget-basis-switch button:last-child {
@@ -4124,7 +4286,7 @@ a {
 .budget-component-list {
     display: grid;
     gap: 10px;
-    max-height: 240px;
+    max-height: min(300px, 38dvh);
     overflow-y: auto;
     padding-right: 6px;
 }
@@ -4239,6 +4401,7 @@ a {
 
 html.dark-mode {
     color-scheme: dark;
+    --budget-expectation-marker: #38bdf8;
 }
 
 body.dark-mode {

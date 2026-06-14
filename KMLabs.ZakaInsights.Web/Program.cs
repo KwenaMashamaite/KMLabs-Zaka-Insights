@@ -4,6 +4,7 @@ using KMLabs.ZakaInsights.Web.Clients;
 using KMLabs.ZakaInsights.Web.Features.Documents.Services;
 using KMLabs.ZakaInsights.Web.Features.Settings.Services;
 using Microsoft.AspNetCore.Authentication.Cookies;
+using ApexCharts;
 using MudBlazor.Services;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -12,6 +13,7 @@ builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
 
 builder.Services.AddMudServices();
+builder.Services.AddApexCharts();
 builder.Services.AddCascadingAuthenticationState();
 builder.Services
     .AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)

@@ -8,6 +8,8 @@ namespace KMLabs.ZakaInsights.DTOs.Budgets
         bool IsComponent,
         int? ParentBudgetId,
         string? ParentBudgetName,
+        decimal? ParentBudgetAmount,
+        decimal? ParentBudgetSpentAmount,
         int? SalaryId,
         DateTime? SalaryMonth,
         decimal? SalaryAmount,

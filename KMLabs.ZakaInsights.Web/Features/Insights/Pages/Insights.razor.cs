@@ -3,6 +3,7 @@ using KMLabs.ZakaInsights.DTOs.Banking.Capitec;
 using KMLabs.ZakaInsights.DTOs.Banking.Discovery;
 using KMLabs.ZakaInsights.DTOs.Categorization;
 using KMLabs.ZakaInsights.Web.Clients;
+using KMLabs.ZakaInsights.Web.Shared.Charts;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Rendering;
 using System.Globalization;
@@ -51,6 +52,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
         private InsightView activeView = InsightView.Overview;
         private TransactionSubView transactionSubView = TransactionSubView.List;
         private InsightGraphType selectedGraphType = InsightGraphType.Cashflow;
+        private DailySpendGraphView dailySpendGraphView = DailySpendGraphView.Bar;
         private string? agentInstruction;
         private int? selectedCategoryId;
         private int? editingCategoryId;
@@ -63,6 +65,14 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
         private string? categoryActionErrorMessage;
 
         private static readonly CultureInfo CurrencyCulture = CultureInfo.GetCultureInfo("en-ZA");
+
+        private readonly ApexCharts.ApexChartOptions<CashflowPoint> cashflowChartOptions = ZakaApexChartOptions.Currency<CashflowPoint>();
+        private readonly ApexCharts.ApexChartOptions<TransactionSummaryItem> categoryChartOptions = ZakaApexChartOptions.Currency<TransactionSummaryItem>();
+        private readonly ApexCharts.ApexChartOptions<TransactionSummaryItem> topCategoriesChartOptions = ZakaApexChartOptions.Currency<TransactionSummaryItem>();
+        private readonly ApexCharts.ApexChartOptions<TransactionSummaryItem> breakdownChartOptions = ZakaApexChartOptions.Currency<TransactionSummaryItem>();
+        private readonly ApexCharts.ApexChartOptions<MonthlyMetricPoint> dailySpendChartOptions = ZakaApexChartOptions.Currency<MonthlyMetricPoint>();
+        private readonly ApexCharts.ApexChartOptions<MonthlyMetricPoint> averageTransactionChartOptions = ZakaApexChartOptions.Currency<MonthlyMetricPoint>();
+        private readonly ApexCharts.ApexChartOptions<BalancePoint> balanceChartOptions = ZakaApexChartOptions.Currency<BalancePoint>();
 
         private IReadOnlyList<BankAccountInfo> accountOptions = Array.Empty<BankAccountInfo>();
         private IReadOnlyList<TransactionSummary> summaries = Array.Empty<TransactionSummary>();
@@ -105,6 +115,12 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
         private string DateRangeLabel => BuildDateRangeLabel();
 
         private IReadOnlyList<TransactionSummaryItem> TopSummaryItems =>
+            SelectedSummary?.Items.OrderByDescending(item => item.Amount).ToList() ?? [];
+
+        private IReadOnlyList<TransactionSummaryItem> TopSummaryChartItems =>
+            TopSummaryItems.Take(6).ToList();
+
+        private IReadOnlyList<TransactionSummaryItem> BreakdownChartItems =>
             SelectedSummary?.Items.OrderByDescending(item => item.Amount).ToList() ?? [];
 
         private IReadOnlyList<string> ClassificationOptions =>
@@ -226,6 +242,21 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
             InsightGraphType.AverageTransaction => "Average transaction value",
             _ => "Cashflow over time"
         };
+
+        private string GetInsightGraphMinWidth()
+        {
+            var pointCount = selectedGraphType switch
+            {
+                InsightGraphType.DailySpend => DailySpendPoints.Count,
+                InsightGraphType.TransactionVolume or InsightGraphType.AverageTransaction => MonthlyMetricPoints.Count,
+                InsightGraphType.BalanceTrend => BalancePoints.Count,
+                _ when IsCategoryGraph => CategoryGraphItems.Count,
+                _ => CashflowPoints.Count
+            };
+
+            var widthPerPoint = selectedGraphType == InsightGraphType.DailySpend ? 42 : 56;
+            return $"{Math.Max(620, pointCount * widthPerPoint)}px";
+        }
 
         private int TransactionColumnCount => selectedProvider == InsightProvider.Capitec ? 7 : 5;
 
@@ -404,6 +435,11 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
         {
             selectedGraphType = graphType;
             return Task.CompletedTask;
+        }
+
+        private void SetDailySpendGraphView(DailySpendGraphView view)
+        {
+            dailySpendGraphView = view;
         }
 
         private async Task OnSortByChanged(string value)
@@ -727,6 +763,11 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
         private string GetViewButtonClass(InsightView view)
         {
             return activeView == view ? "active-view-button" : string.Empty;
+        }
+
+        private string GetDailySpendGraphButtonClass(DailySpendGraphView view)
+        {
+            return dailySpendGraphView == view ? "active-view-button" : string.Empty;
         }
 
         private string GetTransactionSubViewButtonClass(TransactionSubView view)
@@ -1609,6 +1650,12 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
             BalanceTrend,
             TransactionVolume,
             AverageTransaction
+        }
+
+        private enum DailySpendGraphView
+        {
+            Bar,
+            Movement
         }
 
         private sealed record SortOption(string Value, string Label);

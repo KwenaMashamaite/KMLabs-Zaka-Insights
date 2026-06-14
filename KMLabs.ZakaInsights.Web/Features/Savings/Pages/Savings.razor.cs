@@ -1,6 +1,7 @@
 using System.Globalization;
 using KMLabs.ZakaInsights.DTOs.Savings;
 using KMLabs.ZakaInsights.Web.Clients;
+using KMLabs.ZakaInsights.Web.Shared.Charts;
 using Microsoft.AspNetCore.Components;
 using Microsoft.JSInterop;
 
@@ -16,6 +17,8 @@ namespace KMLabs.ZakaInsights.Web.Features.Savings.Pages
 
         private static readonly CultureInfo CurrencyCulture = CultureInfo.GetCultureInfo("en-ZA");
         private const string AllAccountsValue = "";
+
+        private readonly ApexCharts.ApexChartOptions<SavingsAllocationPoint> savingsAllocationChartOptions = ZakaApexChartOptions.Currency<SavingsAllocationPoint>();
 
         private SavingsView activeView = SavingsView.Current;
         private string selectedAccountNumber = AllAccountsValue;
@@ -52,6 +55,10 @@ namespace KMLabs.ZakaInsights.Web.Features.Savings.Pages
             : savingsAccounts
                 .Where(account => string.Equals(account.AccountNumber, selectedAccountNumber, StringComparison.OrdinalIgnoreCase))
                 .ToList();
+
+        private IReadOnlyList<SavingsAllocationPoint> SavingsAllocationPoints => VisibleSavingsAccounts
+            .Select(account => new SavingsAllocationPoint(account.DisplayName, account.CurrentBalance))
+            .ToList();
 
         private SavingsGoal? ActiveGoal => string.IsNullOrWhiteSpace(selectedAccountNumber)
             ? null
@@ -665,5 +672,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Savings.Pages
         }
 
         private sealed record SavingsMetric(string Label, string Value);
+
+        private sealed record SavingsAllocationPoint(string Name, decimal Amount);
     }
 }

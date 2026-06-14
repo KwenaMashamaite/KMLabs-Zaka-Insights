@@ -1,5 +1,6 @@
 @page "/insights"
 @using KMLabs.ZakaInsights.DTOs.Categorization
+@using KMLabs.ZakaInsights.Web.Shared.Charts
 
 <PageTitle>ZakaInsights | Insights</PageTitle>
 
@@ -316,164 +317,136 @@
                                         <MudSelectItem T="InsightGraphType" Value="@InsightGraphType.BalanceTrend">Balance trend</MudSelectItem>
                                     }
                                 </MudSelect>
+                                @if (selectedGraphType == InsightGraphType.DailySpend)
+                                {
+                                    <MudButtonGroup Color="Color.Primary" Variant="Variant.Outlined" Size="Size.Small">
+                                        <MudButton Class="@GetDailySpendGraphButtonClass(DailySpendGraphView.Bar)"
+                                                   OnClick="() => SetDailySpendGraphView(DailySpendGraphView.Bar)">
+                                            Bar graph
+                                        </MudButton>
+                                        <MudButton Class="@GetDailySpendGraphButtonClass(DailySpendGraphView.Movement)"
+                                                   OnClick="() => SetDailySpendGraphView(DailySpendGraphView.Movement)">
+                                            Movement
+                                        </MudButton>
+                                    </MudButtonGroup>
+                                }
                             </div>
 
                             @if (selectedGraphType == InsightGraphType.Cashflow)
                             {
-                                <div class="cashflow-chart-shell">
-                                    <div class="cashflow-axis" aria-hidden="true">
-                                        @foreach (var label in CashflowAxisLabels)
-                                        {
-                                            <span style="bottom: @label.Bottom">@label.Label</span>
-                                        }
+                                <div class="apex-chart-scroll" style="--apex-min-width: @GetInsightGraphMinWidth()">
+                                    <div class="apex-chart-panel">
+                                        <ApexCharts.ApexChart TItem="CashflowPoint" Height="300" Options="cashflowChartOptions">
+                                            <ApexCharts.ApexPointSeries TItem="CashflowPoint"
+                                                             Items="CashflowPoints"
+                                                             Name="Money in"
+                                                             SeriesType="ApexCharts.SeriesType.Bar"
+                                                             XValue="point => point.Label"
+                                                             YValue="point => point.MoneyIn" />
+                                            <ApexCharts.ApexPointSeries TItem="CashflowPoint"
+                                                             Items="CashflowPoints"
+                                                             Name="Money out"
+                                                             SeriesType="ApexCharts.SeriesType.Bar"
+                                                             XValue="point => point.Label"
+                                                             YValue="point => point.MoneyOut" />
+                                        </ApexCharts.ApexChart>
                                     </div>
-                                    <div class="cashflow-plot">
-                                        <div class="cashflow-chart">
-                                            @foreach (var point in CashflowPoints)
-                                            {
-                                                <div class="cashflow-month">
-                                                    <div class="cashflow-bars">
-                                                        <span class="cashflow-bar money-in-bar"
-                                                              title="@($"Money in {FormatCurrency(point.MoneyIn)}")"
-                                                              style="--height: @point.MoneyInHeight%"></span>
-                                                        <span class="cashflow-bar money-out-bar"
-                                                              title="@($"Money out {FormatCurrency(point.MoneyOut)}")"
-                                                              style="--height: @point.MoneyOutHeight%"></span>
-                                                    </div>
-                                                    <span>@point.Label</span>
-                                                </div>
-                                            }
-                                        </div>
-                                    </div>
-                                </div>
-                                <div class="chart-key">
-                                    <span><i class="money-in-dot"></i> Money in</span>
-                                    <span><i class="money-out-dot"></i> Money out</span>
                                 </div>
                             }
                             else if (IsCategoryGraph)
                             {
-                                <div class="category-chart">
-                                    @foreach (var item in CategoryGraphItems)
-                                    {
-                                        <div class="category-chart-row" title="@($"{item.Name} {FormatCurrency(item.Amount)}")">
-                                            <span>@item.Name</span>
-                                            <div>
-                                                <i style="--width: @FormatCategoryBarWidth(item.Amount)%"></i>
-                                            </div>
-                                            <strong>@FormatCurrency(item.Amount)</strong>
-                                        </div>
-                                    }
+                                <div class="apex-chart-scroll" style="--apex-min-width: @GetInsightGraphMinWidth()">
+                                    <div class="apex-chart-panel">
+                                        <ApexCharts.ApexChart TItem="TransactionSummaryItem" Height="300" Options="categoryChartOptions">
+                                            <ApexCharts.ApexPointSeries TItem="TransactionSummaryItem"
+                                                             Items="CategoryGraphItems"
+                                                             Name="@SelectedGraphTitle"
+                                                             SeriesType="ApexCharts.SeriesType.Bar"
+                                                             XValue="item => item.Name"
+                                                             YValue="item => item.Amount" />
+                                        </ApexCharts.ApexChart>
+                                    </div>
                                 </div>
                             }
                             else if (selectedGraphType == InsightGraphType.NetMovement)
                             {
-                                <div class="cashflow-chart-shell">
-                                    <div class="cashflow-axis" aria-hidden="true">
-                                        @foreach (var label in NetMovementAxisLabels)
-                                        {
-                                            <span style="bottom: @label.Bottom">@label.Label</span>
-                                        }
+                                <div class="apex-chart-scroll" style="--apex-min-width: @GetInsightGraphMinWidth()">
+                                    <div class="apex-chart-panel">
+                                        <ApexCharts.ApexChart TItem="CashflowPoint" Height="300" Options="cashflowChartOptions">
+                                            <ApexCharts.ApexPointSeries TItem="CashflowPoint"
+                                                             Items="CashflowPoints"
+                                                             Name="Net movement"
+                                                             SeriesType="ApexCharts.SeriesType.Bar"
+                                                             XValue="point => point.Label"
+                                                             YValue="point => point.NetMovement" />
+                                        </ApexCharts.ApexChart>
                                     </div>
-                                    <div class="cashflow-plot">
-                                        <div class="net-chart">
-                                            @foreach (var point in CashflowPoints)
-                                            {
-                                                <div class="net-month">
-                                                    <span class="net-bar @(point.NetMovement < 0m ? "net-negative" : "net-positive")"
-                                                          title="@($"Net movement {FormatCurrency(point.NetMovement)}")"
-                                                          style="--height: @point.NetMovementHeight%"></span>
-                                                    <span>@point.Label</span>
-                                                </div>
-                                            }
-                                        </div>
-                                    </div>
-                                </div>
-                                <div class="chart-key">
-                                    <span><i class="money-in-dot"></i> Positive</span>
-                                    <span><i class="money-out-dot"></i> Negative</span>
                                 </div>
                             }
                             else if (selectedGraphType == InsightGraphType.DailySpend)
                             {
-                                <div class="cashflow-chart-shell">
-                                    <div class="cashflow-axis" aria-hidden="true">
-                                        @foreach (var label in DailySpendAxisLabels)
-                                        {
-                                            <span style="bottom: @label.Bottom">@label.Label</span>
-                                        }
+                                <div class="apex-chart-scroll" style="--apex-min-width: @GetInsightGraphMinWidth()">
+                                    <div class="apex-chart-panel">
+                                        <ApexCharts.ApexChart TItem="MonthlyMetricPoint" Height="300" Options="dailySpendChartOptions">
+                                            <ApexCharts.ApexPointSeries TItem="MonthlyMetricPoint"
+                                                             Items="DailySpendPoints"
+                                                             Name="@(dailySpendGraphView == DailySpendGraphView.Bar ? "Daily spend" : "Daily spend movement")"
+                                                             SeriesType="@(dailySpendGraphView == DailySpendGraphView.Bar ? ApexCharts.SeriesType.Bar : ApexCharts.SeriesType.Line)"
+                                                             XValue="point => point.Label"
+                                                             YValue="point => point.Value" />
+                                        </ApexCharts.ApexChart>
                                     </div>
-                                    <div class="cashflow-plot">
-                                        <div class="net-chart daily-spend-chart">
-                                            @foreach (var point in DailySpendPoints)
-                                            {
-                                                <div class="net-month">
-                                                    <span class="net-bar net-positive"
-                                                          title="@point.Title"
-                                                          style="--height: @point.Height%"></span>
-                                                    <span>@point.Label</span>
-                                                </div>
-                                            }
-                                        </div>
-                                    </div>
-                                </div>
-                                <div class="chart-key">
-                                    <span><i class="money-in-dot"></i> Daily spend</span>
                                 </div>
                             }
-                            else if (selectedGraphType is InsightGraphType.TransactionVolume or InsightGraphType.AverageTransaction)
+                            else if (selectedGraphType == InsightGraphType.TransactionVolume)
                             {
-                                <div class="cashflow-chart-shell">
-                                    <div class="cashflow-axis" aria-hidden="true">
-                                        @foreach (var label in MonthlyMetricAxisLabels)
-                                        {
-                                            <span style="bottom: @label.Bottom">@label.Label</span>
-                                        }
-                                    </div>
-                                    <div class="cashflow-plot">
-                                        <div class="net-chart">
-                                            @foreach (var point in MonthlyMetricPoints)
-                                            {
-                                                <div class="net-month">
-                                                    <span class="net-bar net-positive"
-                                                          title="@point.Title"
-                                                          style="--height: @point.Height%"></span>
-                                                    <span>@point.Label</span>
-                                                </div>
-                                            }
-                                        </div>
+                                <div class="apex-chart-scroll" style="--apex-min-width: @GetInsightGraphMinWidth()">
+                                    <div class="apex-chart-panel">
+                                        <ApexCharts.ApexChart TItem="MonthlyMetricPoint" Height="300">
+                                            <ApexCharts.ApexPointSeries TItem="MonthlyMetricPoint"
+                                                             Items="MonthlyMetricPoints"
+                                                             Name="Transactions"
+                                                             SeriesType="ApexCharts.SeriesType.Bar"
+                                                             XValue="point => point.Label"
+                                                             YValue="point => point.Value" />
+                                            <ApexCharts.ApexPointSeries TItem="MonthlyMetricPoint"
+                                                             Items="MonthlyMetricPoints"
+                                                             Name="Movement"
+                                                             SeriesType="ApexCharts.SeriesType.Line"
+                                                             XValue="point => point.Label"
+                                                             YValue="point => point.Value" />
+                                        </ApexCharts.ApexChart>
                                     </div>
                                 </div>
-                                <div class="chart-key">
-                                    <span><i class="money-in-dot"></i> @SelectedGraphTitle</span>
+                            }
+                            else if (selectedGraphType == InsightGraphType.AverageTransaction)
+                            {
+                                <div class="apex-chart-scroll" style="--apex-min-width: @GetInsightGraphMinWidth()">
+                                    <div class="apex-chart-panel">
+                                        <ApexCharts.ApexChart TItem="MonthlyMetricPoint" Height="300" Options="averageTransactionChartOptions">
+                                            <ApexCharts.ApexPointSeries TItem="MonthlyMetricPoint"
+                                                             Items="MonthlyMetricPoints"
+                                                             Name="@SelectedGraphTitle"
+                                                             SeriesType="ApexCharts.SeriesType.Bar"
+                                                             XValue="point => point.Label"
+                                                             YValue="point => point.Value" />
+                                        </ApexCharts.ApexChart>
+                                    </div>
                                 </div>
                             }
                             else
                             {
-                                <div class="cashflow-chart-shell">
-                                    <div class="cashflow-axis" aria-hidden="true">
-                                        @foreach (var label in BalanceAxisLabels)
-                                        {
-                                            <span style="bottom: @label.Bottom">@label.Label</span>
-                                        }
+                                <div class="apex-chart-scroll" style="--apex-min-width: @GetInsightGraphMinWidth()">
+                                    <div class="apex-chart-panel">
+                                        <ApexCharts.ApexChart TItem="BalancePoint" Height="300" Options="balanceChartOptions">
+                                            <ApexCharts.ApexPointSeries TItem="BalancePoint"
+                                                             Items="BalancePoints"
+                                                             Name="Balance"
+                                                             SeriesType="ApexCharts.SeriesType.Line"
+                                                             XValue="point => point.Label"
+                                                             YValue="point => point.Balance" />
+                                        </ApexCharts.ApexChart>
                                     </div>
-                                    <div class="cashflow-plot">
-                                        <div class="net-chart">
-                                            @foreach (var point in BalancePoints)
-                                            {
-                                                <div class="net-month">
-                                                    <span class="net-bar @(point.Balance < 0m ? "net-negative" : "net-positive")"
-                                                          title="@($"Balance {FormatCurrency(point.Balance)}")"
-                                                          style="--height: @point.Height%"></span>
-                                                    <span>@point.Label</span>
-                                                </div>
-                                            }
-                                        </div>
-                                    </div>
-                                </div>
-                                <div class="chart-key">
-                                    <span><i class="money-in-dot"></i> Positive balance</span>
-                                    <span><i class="money-out-dot"></i> Negative balance</span>
                                 </div>
                             }
                         </div>
@@ -483,16 +456,26 @@
                                 <span>Top categories</span>
                                 <strong>@SelectedSummaryName</strong>
                             </div>
-                            <div class="summary-list compact-summary-list">
-                                @foreach (var item in TopSummaryItems.Take(6))
-                                {
-                                    <div class="summary-row">
-                                        <span>@item.Name</span>
-                                        <strong>@FormatCurrency(item.Amount)</strong>
-                                        <i style="--width: @FormatSummaryBarWidth(item.Amount)%"></i>
-                                    </div>
-                                }
-                            </div>
+                            @if (TopSummaryChartItems.Count == 0)
+                            {
+                                <div class="empty-state compact-empty-state">
+                                    <strong>No categories yet</strong>
+                                    <span>Import statements or adjust your filters to see top categories.</span>
+                                </div>
+                            }
+                            else
+                            {
+                                <div class="apex-chart-panel">
+                                    <ApexCharts.ApexChart TItem="TransactionSummaryItem" Height="300" Options="topCategoriesChartOptions">
+                                        <ApexCharts.ApexPointSeries TItem="TransactionSummaryItem"
+                                                         Items="TopSummaryChartItems"
+                                                         Name="@SelectedSummaryName"
+                                                         SeriesType="ApexCharts.SeriesType.Bar"
+                                                         XValue="item => item.Name"
+                                                         YValue="item => item.Amount" />
+                                    </ApexCharts.ApexChart>
+                                </div>
+                            }
                         </div>
                     </div>
                 }
@@ -644,16 +627,17 @@
                             </aside>
 
                             <section class="transaction-category-detail savings-goal-detail-panel">
-                                @if (SelectedTransactionCategory == null || SelectedCategoryTransactionGroup == null)
-                                {
-                                    <div class="savings-empty-panel">
-                                        <strong>Create a category first</strong>
-                                        <span>Categories group matching transactions across banks.</span>
-                                    </div>
-                                }
-                                else
-                                {
-                                    <div class="savings-goal-detail-header">
+                                <div class="transaction-category-detail-scroll">
+                                    @if (SelectedTransactionCategory == null || SelectedCategoryTransactionGroup == null)
+                                    {
+                                        <div class="savings-empty-panel">
+                                            <strong>Create a category first</strong>
+                                            <span>Categories group matching transactions across banks.</span>
+                                        </div>
+                                    }
+                                    else
+                                    {
+                                        <div class="savings-goal-detail-header">
                                         <div>
                                             <span>Selected category</span>
                                             <h3>@SelectedTransactionCategory.Name</h3>
@@ -790,7 +774,8 @@
                                             </div>
                                         }
                                     </div>
-                                }
+                                    }
+                                </div>
                             </section>
                         </div>
                     }
@@ -819,17 +804,27 @@
                                 <span>Import statements or adjust your filters to see a breakdown.</span>
                             </div>
                         }
+                        else if (BreakdownChartItems.Count == 0)
+                        {
+                            <div class="empty-state">
+                                <MudIcon Icon="@Icons.Material.Rounded.QueryStats" />
+                                <strong>No breakdown yet</strong>
+                                <span>Adjust your filters to include matching transactions.</span>
+                            </div>
+                        }
                         else
                         {
-                            <div class="summary-list breakdown-summary-list">
-                                @foreach (var item in SelectedSummary.Items)
-                                {
-                                    <div class="summary-row">
-                                        <span>@item.Name</span>
-                                        <strong>@FormatCurrency(item.Amount)</strong>
-                                        <i style="--width: @FormatSummaryBarWidth(item.Amount)%"></i>
-                                    </div>
-                                }
+                            <div class="apex-chart-scroll" style="--apex-min-width: @Math.Max(620, BreakdownChartItems.Count * 72)px">
+                                <div class="apex-chart-panel">
+                                    <ApexCharts.ApexChart TItem="TransactionSummaryItem" Height="360" Options="breakdownChartOptions">
+                                        <ApexCharts.ApexPointSeries TItem="TransactionSummaryItem"
+                                                         Items="BreakdownChartItems"
+                                                         Name="@SelectedSummaryName"
+                                                         SeriesType="ApexCharts.SeriesType.Bar"
+                                                         XValue="item => item.Name"
+                                                         YValue="item => item.Amount" />
+                                    </ApexCharts.ApexChart>
+                                </div>
                             </div>
                         }
                     </div>

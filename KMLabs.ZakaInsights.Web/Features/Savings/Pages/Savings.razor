@@ -1,4 +1,5 @@
 @page "/savings"
+@using KMLabs.ZakaInsights.Web.Shared.Charts
 
 <PageTitle>ZakaInsights | Savings</PageTitle>
 
@@ -165,15 +166,15 @@
                             <strong>@FormatCurrency(TotalSavings)</strong>
                         </div>
 
-                        <div class="savings-allocation-chart" aria-label="Savings allocation">
-                            @foreach (var account in VisibleSavingsAccounts)
-                            {
-                                <div title="@($"{account.DisplayName} {FormatCurrency(account.CurrentBalance)}")"
-                                     style="--height: @FormatSavingsShare(account.CurrentBalance)%">
-                                    <span></span>
-                                    <strong>@account.DisplayName</strong>
-                                </div>
-                            }
+                        <div class="apex-chart-panel savings-apex-panel">
+                            <ApexCharts.ApexChart TItem="SavingsAllocationPoint" Height="300" Options="savingsAllocationChartOptions">
+                                <ApexCharts.ApexPointSeries TItem="SavingsAllocationPoint"
+                                                     Items="SavingsAllocationPoints"
+                                                     Name="Savings"
+                                                     SeriesType="ApexCharts.SeriesType.Bar"
+                                                     XValue="point => point.Name"
+                                                     YValue="point => point.Amount" />
+                            </ApexCharts.ApexChart>
                         </div>
                     </div>
                 </div>

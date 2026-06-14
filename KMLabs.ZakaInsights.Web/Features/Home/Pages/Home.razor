@@ -1,5 +1,6 @@
 @page "/"
 @attribute [AllowAnonymous]
+@using KMLabs.ZakaInsights.Web.Shared.Charts
 
 <PageTitle>ZakaInsights | Home</PageTitle>
 
@@ -12,84 +13,74 @@
         </p>
     </div>
 
-    <div class="reference-visual" aria-hidden="true">
+    <div class="reference-visual">
         <div class="home-insight-stack">
-        <div class="expenditure-card insight-card-line">
-            <div class="chart-heading">
-                <span>Account expenditure</span>
-                <strong>R 8,420</strong>
-            </div>
-            <svg class="expenditure-chart" viewBox="0 0 560 320" role="img">
-                <defs>
-                    <linearGradient id="spendFade" x1="0" x2="0" y1="0" y2="1">
-                        <stop offset="0" stop-color="#050505" stop-opacity="0.16" />
-                        <stop offset="1" stop-color="#050505" stop-opacity="0" />
-                    </linearGradient>
-                </defs>
-                <path class="chart-grid" d="M64 64H516M64 126H516M64 188H516M64 250H516" />
-                <path class="chart-axis" d="M64 42V260H524" />
-                <path class="chart-area" d="M72 218 C118 186 145 202 184 158 S257 112 302 134 372 214 422 162 475 94 516 112 L516 260 L72 260 Z" />
-                <path class="chart-line-primary" pathLength="1" d="M72 218 C118 186 145 202 184 158 S257 112 302 134 372 214 422 162 475 94 516 112" />
-                <g class="chart-points">
-                    <circle cx="72" cy="218" r="7" />
-                    <circle cx="184" cy="158" r="7" />
-                    <circle cx="302" cy="134" r="7" />
-                    <circle cx="422" cy="162" r="7" />
-                    <circle cx="516" cy="112" r="7" />
-                </g>
-                <g class="chart-labels">
-                    <text x="64" y="294">Jan</text>
-                    <text x="172" y="294">Feb</text>
-                    <text x="284" y="294">Mar</text>
-                    <text x="406" y="294">Apr</text>
-                    <text x="500" y="294">May</text>
-                </g>
-            </svg>
-            <div class="chart-metrics">
-                <div>
-                    <span>Highest month</span>
-                    <strong>May</strong>
+            <div class="expenditure-card insight-card-line">
+                <div class="chart-heading">
+                    <span>Account expenditure</span>
+                    <strong>R 8,420</strong>
                 </div>
-                <div>
-                    <span>Average spend</span>
-                    <strong>R 6,980</strong>
+                <div class="apex-chart-panel home-apex-chart">
+                    <ApexCharts.ApexChart TItem="HomeSpendPoint" Height="260" Options="spendChartOptions">
+                        <ApexCharts.ApexPointSeries TItem="HomeSpendPoint"
+                                             Items="SpendPoints"
+                                             Name="Spend"
+                                             SeriesType="ApexCharts.SeriesType.Line"
+                                             XValue="point => point.Month"
+                                             YValue="point => point.Amount" />
+                    </ApexCharts.ApexChart>
                 </div>
-                <div>
-                    <span>Change</span>
-                    <strong>+12%</strong>
-                </div>
-            </div>
-        </div>
-
-        <div class="mini-insight-row">
-            <div class="mini-insight-card">
-                <div class="mini-card-heading">
-                    <span>Category spend</span>
-                    <strong>Groceries</strong>
-                </div>
-                <div class="mini-bars">
-                    <i style="--bar-height: 54%"></i>
-                    <i style="--bar-height: 78%"></i>
-                    <i style="--bar-height: 42%"></i>
-                    <i style="--bar-height: 88%"></i>
-                    <i style="--bar-height: 61%"></i>
-                </div>
-            </div>
-
-            <div class="mini-insight-card">
-                <div class="mini-card-heading">
-                    <span>Spending split</span>
-                    <strong>Needs</strong>
-                </div>
-                <div class="mini-pie-wrap">
-                    <div class="mini-pie"></div>
-                    <div class="mini-pie-legend">
-                        <span><i></i> Bills</span>
-                        <span><i></i> Food</span>
+                <div class="chart-metrics">
+                    <div>
+                        <span>Highest month</span>
+                        <strong>May</strong>
+                    </div>
+                    <div>
+                        <span>Average spend</span>
+                        <strong>R 6,980</strong>
+                    </div>
+                    <div>
+                        <span>Change</span>
+                        <strong>+12%</strong>
                     </div>
                 </div>
             </div>
-        </div>
+
+            <div class="mini-insight-row">
+                <div class="mini-insight-card">
+                    <div class="mini-card-heading">
+                        <span>Category spend</span>
+                        <strong>Groceries</strong>
+                    </div>
+                    <div class="apex-chart-panel home-mini-apex-chart">
+                        <ApexCharts.ApexChart TItem="HomeCategoryPoint" Height="180" Options="categoryChartOptions">
+                            <ApexCharts.ApexPointSeries TItem="HomeCategoryPoint"
+                                                 Items="CategoryPoints"
+                                                 Name="Spend"
+                                                 SeriesType="ApexCharts.SeriesType.Bar"
+                                                 XValue="point => point.Name"
+                                                 YValue="point => point.Amount" />
+                        </ApexCharts.ApexChart>
+                    </div>
+                </div>
+
+                <div class="mini-insight-card">
+                    <div class="mini-card-heading">
+                        <span>Spending split</span>
+                        <strong>Needs</strong>
+                    </div>
+                    <div class="apex-chart-panel home-mini-apex-chart">
+                        <ApexCharts.ApexChart TItem="HomeSplitPoint" Height="180" Options="splitChartOptions">
+                            <ApexCharts.ApexPointSeries TItem="HomeSplitPoint"
+                                                 Items="SplitPoints"
+                                                 Name="Split"
+                                                 SeriesType="ApexCharts.SeriesType.Pie"
+                                                 XValue="point => point.Name"
+                                                 YValue="point => point.Amount" />
+                        </ApexCharts.ApexChart>
+                    </div>
+                </div>
+            </div>
         </div>
     </div>
 </section>

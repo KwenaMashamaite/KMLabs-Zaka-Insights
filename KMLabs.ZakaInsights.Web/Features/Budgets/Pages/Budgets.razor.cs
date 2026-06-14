@@ -2,6 +2,7 @@ using System.Globalization;
 using KMLabs.ZakaInsights.DTOs.Budgets;
 using KMLabs.ZakaInsights.DTOs.Categorization;
 using KMLabs.ZakaInsights.Web.Clients;
+using KMLabs.ZakaInsights.Web.Shared.Charts;
 using Microsoft.AspNetCore.Components;
 using Microsoft.JSInterop;
 
@@ -13,6 +14,14 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
         private const string CapitecProvider = "Capitec";
         private const string DiscoveryProvider = "Discovery";
         private static readonly CultureInfo CurrencyCulture = CultureInfo.GetCultureInfo("en-ZA");
+
+        private readonly ApexCharts.ApexChartOptions<BudgetBreakdownItem> salaryBreakdownChartOptions = ZakaApexChartOptions.Currency<BudgetBreakdownItem>();
+        private readonly ApexCharts.ApexChartOptions<BudgetBreakdownItem> budgetBreakdownChartOptions = ZakaApexChartOptions.Currency<BudgetBreakdownItem>();
+        private readonly ApexCharts.ApexChartOptions<DailySpendPoint> dailySpendChartOptions = ZakaApexChartOptions.Currency<DailySpendPoint>();
+        private readonly ApexCharts.ApexChartOptions<BudgetBreakdownItem> salaryBreakdownPieOptions = ZakaApexChartOptions.CurrencyPie<BudgetBreakdownItem>(useLegend: false);
+        private readonly ApexCharts.ApexChartOptions<BudgetBreakdownItem> salaryBreakdownPieLegendOptions = ZakaApexChartOptions.CurrencyPie<BudgetBreakdownItem>(useLegend: true);
+        private readonly ApexCharts.ApexChartOptions<BudgetBreakdownItem> budgetBreakdownPieOptions = ZakaApexChartOptions.CurrencyPie<BudgetBreakdownItem>(useLegend: false);
+        private readonly ApexCharts.ApexChartOptions<BudgetBreakdownItem> budgetBreakdownPieLegendOptions = ZakaApexChartOptions.CurrencyPie<BudgetBreakdownItem>(useLegend: true);
 
         [Inject]
         private IZakaInsightsClient ZakaInsightsClient { get; set; } = default!;
@@ -60,6 +69,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
         private BudgetWorkspaceView budgetWorkspaceView = BudgetWorkspaceView.Budgets;
         private BudgetDetailView budgetDetailView = BudgetDetailView.Transactions;
         private BudgetBreakdownChartView budgetBreakdownChartView = BudgetBreakdownChartView.Pie;
+        private DailySpendChartView dailySpendChartView = DailySpendChartView.Bar;
 
         private bool IsAnyDialogOpen => isBudgetDialogOpen || isSalaryDialogOpen || isSalaryConfirmationOpen;
 
@@ -76,9 +86,13 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
             .Where(budget => !budget.IsComponent)
             .ToList();
 
-        private IReadOnlyList<Budget> VisibleBudgets => SalaryMonthBudgets;
+        private IReadOnlyList<Budget> VisibleBudgets => SalaryMonthBudgets
+            .Where(budget => !budget.IsComponent)
+            .ToList();
 
-        private Budget? SelectedBudget => VisibleBudgets.FirstOrDefault(budget => budget.Id == selectedBudgetId) ?? VisibleBudgets.FirstOrDefault();
+        private Budget? SelectedBudget =>
+            SalaryMonthBudgets.FirstOrDefault(budget => budget.Id == selectedBudgetId) ??
+            VisibleBudgets.FirstOrDefault();
 
         private BudgetSalary? SelectedSalary => salaries.FirstOrDefault(salary => GetSalaryKey(salary) == selectedSalaryKey);
 
@@ -206,6 +220,16 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
             _ => "Contributing transactions"
         };
 
+        private string BudgetDetailContextLabel => SelectedBudget?.IsComponent == true
+            ? "Selected child budget"
+            : "Selected budget";
+
+        private string BudgetDetailMetaLabel => SelectedBudget == null
+            ? string.Empty
+            : SelectedBudget.IsComponent && !string.IsNullOrWhiteSpace(SelectedBudget.ParentBudgetName)
+                ? $"{GetBudgetPeriodLabel(SelectedBudget)} - child of {SelectedBudget.ParentBudgetName} - {GetBudgetBasisLabel(SelectedBudget)}"
+                : $"{GetBudgetPeriodLabel(SelectedBudget)} - {GetBudgetBasisLabel(SelectedBudget)}";
+
         private IReadOnlyList<DailySpendPoint> DailySpendPoints => budgetTransactions
             .GroupBy(transaction => transaction.Date.Date)
             .Select(group => new DailySpendPoint(
@@ -221,6 +245,16 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
         private IReadOnlyList<decimal> DailySpendAxisTicks => MaxDailySpend <= 0m
             ? [0m]
             : [MaxDailySpend, MaxDailySpend / 2m, 0m];
+
+        private string GetDailySpendChartMinWidth()
+        {
+            return $"{Math.Max(620, DailySpendPoints.Count * 42)}px";
+        }
+
+        private static string GetBudgetBreakdownChartMinWidth(IReadOnlyCollection<BudgetBreakdownItem> items)
+        {
+            return $"{Math.Max(620, items.Count * 72)}px";
+        }
 
         private IReadOnlyList<BudgetBreakdownItem> SelectedBudgetBreakdownItems => budgetTransactions
             .GroupBy(transaction => string.IsNullOrWhiteSpace(transaction.Category)
@@ -284,6 +318,20 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
         private decimal MaxBudgetBreakdownAmount => BudgetBreakdownItems.Count == 0
             ? 0m
             : BudgetBreakdownItems.Max(item => item.Amount);
+
+        private ApexCharts.ApexChartOptions<BudgetBreakdownItem> GetSalaryBreakdownPieOptions()
+        {
+            return BudgetBreakdownItems.Count > 6
+                ? salaryBreakdownPieLegendOptions
+                : salaryBreakdownPieOptions;
+        }
+
+        private ApexCharts.ApexChartOptions<BudgetBreakdownItem> GetSelectedBudgetBreakdownPieOptions()
+        {
+            return SelectedBudgetBreakdownItems.Count > 6
+                ? budgetBreakdownPieLegendOptions
+                : budgetBreakdownPieOptions;
+        }
 
         protected override async Task OnInitializedAsync()
         {
@@ -460,6 +508,31 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
         private void SetBudgetBreakdownChartView(BudgetBreakdownChartView view)
         {
             budgetBreakdownChartView = view;
+        }
+
+        private static void ApplyBudgetExpectationMarker(ApexCharts.DataPoint<BudgetBreakdownItem> point)
+        {
+            var item = point.Items?.FirstOrDefault();
+            if (item == null)
+            {
+                return;
+            }
+
+            point.Goals =
+            [
+                new ApexCharts.DataPointGoal
+                {
+                    Name = "Budget",
+                    Value = item.Amount,
+                    StrokeColor = "var(--budget-expectation-marker)",
+                    StrokeHeight = 6
+                }
+            ];
+        }
+
+        private void SetDailySpendChartView(DailySpendChartView view)
+        {
+            dailySpendChartView = view;
         }
 
         private void OpenCreateDialog()
@@ -819,6 +892,11 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
             return budgetWorkspaceView == view ? "active-view-button" : string.Empty;
         }
 
+        private string GetDailySpendChartButtonClass(DailySpendChartView view)
+        {
+            return dailySpendChartView == view ? "active-view-button" : string.Empty;
+        }
+
         private string GetBudgetBasisButtonClass(BudgetBasis basis)
         {
             return budgetBasis == basis ? "active-view-button" : string.Empty;
@@ -989,7 +1067,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
         {
             if (budget.ParentBudgetId.HasValue)
             {
-                return 1;
+                return 1 + budget.Rules.Count;
             }
 
             return budget.Components.Count > 0 ? budget.Components.Count : budget.Rules.Count;
@@ -1302,7 +1380,13 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
         {
             Pie,
             Bar,
-            Column
+            Expectations
+        }
+
+        private enum DailySpendChartView
+        {
+            Bar,
+            Movement
         }
 
         private enum BudgetBasis

@@ -1,4 +1,5 @@
 @page "/budgets"
+@using KMLabs.ZakaInsights.Web.Shared.Charts
 
 <PageTitle>ZakaInsights | Budgets</PageTitle>
 
@@ -117,7 +118,7 @@
                                    ValueChanged="SetBudgetBreakdownChartView">
                             <MudSelectItem T="BudgetBreakdownChartView" Value="BudgetBreakdownChartView.Pie">Pie chart</MudSelectItem>
                             <MudSelectItem T="BudgetBreakdownChartView" Value="BudgetBreakdownChartView.Bar">Bar graph</MudSelectItem>
-                            <MudSelectItem T="BudgetBreakdownChartView" Value="BudgetBreakdownChartView.Column">Column graph</MudSelectItem>
+                            <MudSelectItem T="BudgetBreakdownChartView" Value="BudgetBreakdownChartView.Expectations">Budget expectations</MudSelectItem>
                         </MudSelect>
                     </div>
 
@@ -138,7 +139,16 @@
                     else if (budgetBreakdownChartView == BudgetBreakdownChartView.Pie)
                     {
                         <div class="budget-breakdown-pie-layout">
-                            <div class="budget-breakdown-pie" style="@GetBudgetBreakdownPieStyle()"></div>
+                            <div class="apex-chart-panel">
+                                <ApexCharts.ApexChart TItem="BudgetBreakdownItem" Height="320" Options="@GetSalaryBreakdownPieOptions()">
+                                    <ApexCharts.ApexPointSeries TItem="BudgetBreakdownItem"
+                                                     Items="BudgetBreakdownItems"
+                                                     Name="Salary breakdown"
+                                                     SeriesType="ApexCharts.SeriesType.Pie"
+                                                     XValue="item => item.Name"
+                                                     YValue="item => item.Amount" />
+                                </ApexCharts.ApexChart>
+                            </div>
                             <div class="budget-breakdown-list">
                                 @foreach (var item in BudgetBreakdownItems)
                                 {
@@ -153,32 +163,33 @@
                     }
                     else if (budgetBreakdownChartView == BudgetBreakdownChartView.Bar)
                     {
-                        <div class="budget-breakdown-bars">
-                            @foreach (var item in BudgetBreakdownItems)
-                            {
-                                <div title="@($"{item.Name} - {FormatCurrency(item.Amount)}")">
-                                    <span>
-                                        <strong>@item.Name</strong>
-                                        <small>@FormatCurrency(item.Amount)</small>
-                                    </span>
-                                    <i style="--width: @GetBudgetBreakdownHeight(item.Amount)%"></i>
-                                    <em>@GetBudgetBreakdownPercent(item.Amount).ToString("0.#")%</em>
-                                </div>
-                            }
+                        <div class="apex-chart-scroll" style="--apex-min-width: @GetBudgetBreakdownChartMinWidth(BudgetBreakdownItems)">
+                            <div class="apex-chart-panel">
+                                <ApexCharts.ApexChart TItem="BudgetBreakdownItem" Height="320" Options="salaryBreakdownChartOptions">
+                                    <ApexCharts.ApexPointSeries TItem="BudgetBreakdownItem"
+                                                     Items="BudgetBreakdownItems"
+                                                     Name="Amount"
+                                                     SeriesType="ApexCharts.SeriesType.Bar"
+                                                     XValue="item => item.Name"
+                                                     YValue="item => item.Amount" />
+                                </ApexCharts.ApexChart>
+                            </div>
                         </div>
                     }
                     else
                     {
-                        <div class="budget-breakdown-columns">
-                            @foreach (var item in BudgetBreakdownItems)
-                            {
-                                <div title="@($"{item.Name} - {FormatCurrency(item.Amount)}")">
-                                    <span>@FormatCurrency(item.Amount)</span>
-                                    <i style="--height: @GetBudgetBreakdownHeight(item.Amount)%"></i>
-                                    <strong>@item.Name</strong>
-                                    <em>@GetBudgetBreakdownPercent(item.Amount).ToString("0.#")%</em>
-                                </div>
-                            }
+                        <div class="apex-chart-scroll" style="--apex-min-width: @GetBudgetBreakdownChartMinWidth(BudgetBreakdownItems)">
+                            <div class="apex-chart-panel">
+                                <ApexCharts.ApexChart TItem="BudgetBreakdownItem" Height="320" Options="salaryBreakdownChartOptions">
+                                    <ApexCharts.ApexPointSeries TItem="BudgetBreakdownItem"
+                                                     Items="BudgetBreakdownItems"
+                                                     Name="Actual spend"
+                                                     SeriesType="ApexCharts.SeriesType.Bar"
+                                                     XValue="item => item.Name"
+                                                     YValue="item => item.SpentAmount"
+                                                     DataPointMutator="ApplyBudgetExpectationMarker" />
+                                </ApexCharts.ApexChart>
+                            </div>
                         </div>
                     }
                 </section>
@@ -247,9 +258,9 @@
                     {
                         <div class="budget-detail-header">
                             <div>
-                                <span>Selected budget</span>
+                                <span>@BudgetDetailContextLabel</span>
                                 <h3>@SelectedBudget.Name</h3>
-                                <small>@GetBudgetPeriodLabel(SelectedBudget) - @GetBudgetBasisLabel(SelectedBudget)</small>
+                                <small>@BudgetDetailMetaLabel</small>
                             </div>
                             @if (!SelectedBudget.IsSystemGenerated)
                             {
@@ -342,6 +353,31 @@
                                             </tbody>
                                         </table>
                                     </div>
+
+                                    @if (SelectedBudget.Rules.Count > 0)
+                                    {
+                                        <div class="budget-rules-table">
+                                            <table class="insights-native-table">
+                                                <thead>
+                                                    <tr>
+                                                        <th>Provider</th>
+                                                        <th>Category</th>
+                                                        <th>Description</th>
+                                                    </tr>
+                                                </thead>
+                                                <tbody>
+                                                    @foreach (var rule in SelectedBudget.Rules)
+                                                    {
+                                                        <tr>
+                                                            <td>@FormatRuleProvider(rule)</td>
+                                                            <td>@(rule.Category ?? "-")</td>
+                                                            <td>@(string.IsNullOrWhiteSpace(rule.DescriptionContains) ? "-" : $"contains \"{rule.DescriptionContains}\"")</td>
+                                                        </tr>
+                                                    }
+                                                </tbody>
+                                            </table>
+                                        </div>
+                                    }
                                 }
                                 else if (SelectedBudget.Components.Count > 0)
                                 {
@@ -409,6 +445,19 @@
                             <div class="panel-subheading budget-transactions-heading">
                                 <span>@BudgetDetailViewTitle</span>
                                 <div class="budget-view-tabs">
+                                    @if (budgetDetailView == BudgetDetailView.DailySpend)
+                                    {
+                                        <MudButtonGroup Color="Color.Primary" Variant="Variant.Outlined" Size="Size.Small">
+                                            <MudButton Class="@GetDailySpendChartButtonClass(DailySpendChartView.Bar)"
+                                                       OnClick="() => SetDailySpendChartView(DailySpendChartView.Bar)">
+                                                Bar graph
+                                            </MudButton>
+                                            <MudButton Class="@GetDailySpendChartButtonClass(DailySpendChartView.Movement)"
+                                                       OnClick="() => SetDailySpendChartView(DailySpendChartView.Movement)">
+                                                Movement
+                                            </MudButton>
+                                        </MudButtonGroup>
+                                    }
                                     <MudButtonGroup Color="Color.Primary" Variant="Variant.Outlined" Size="Size.Small">
                                         <MudButton Class="@GetBudgetViewButtonClass(BudgetDetailView.Transactions)"
                                                    OnClick="() => SetBudgetDetailView(BudgetDetailView.Transactions)">
@@ -487,7 +536,6 @@
                                                        ValueChanged="SetBudgetBreakdownChartView">
                                                 <MudSelectItem T="BudgetBreakdownChartView" Value="BudgetBreakdownChartView.Pie">Pie chart</MudSelectItem>
                                                 <MudSelectItem T="BudgetBreakdownChartView" Value="BudgetBreakdownChartView.Bar">Bar graph</MudSelectItem>
-                                                <MudSelectItem T="BudgetBreakdownChartView" Value="BudgetBreakdownChartView.Column">Column graph</MudSelectItem>
                                             </MudSelect>
                                         </div>
 
@@ -501,7 +549,16 @@
                                         else if (budgetBreakdownChartView == BudgetBreakdownChartView.Pie)
                                         {
                                             <div class="budget-breakdown-pie-layout">
-                                                <div class="budget-breakdown-pie" style="@GetSelectedBudgetBreakdownPieStyle()"></div>
+                                                <div class="apex-chart-panel">
+                                                    <ApexCharts.ApexChart TItem="BudgetBreakdownItem" Height="300" Options="@GetSelectedBudgetBreakdownPieOptions()">
+                                                        <ApexCharts.ApexPointSeries TItem="BudgetBreakdownItem"
+                                                                         Items="SelectedBudgetBreakdownItems"
+                                                                         Name="Budget breakdown"
+                                                                         SeriesType="ApexCharts.SeriesType.Pie"
+                                                                         XValue="item => item.Name"
+                                                                         YValue="item => item.Amount" />
+                                                    </ApexCharts.ApexChart>
+                                                </div>
                                                 <div class="budget-breakdown-list">
                                                     @foreach (var item in SelectedBudgetBreakdownItems)
                                                     {
@@ -516,53 +573,48 @@
                                         }
                                         else if (budgetBreakdownChartView == BudgetBreakdownChartView.Bar)
                                         {
-                                            <div class="budget-breakdown-bars">
-                                                @foreach (var item in SelectedBudgetBreakdownItems)
-                                                {
-                                                    <div title="@($"{item.Name} - {FormatCurrency(item.Amount)}")">
-                                                        <span>
-                                                            <strong>@item.Name</strong>
-                                                            <small>@FormatCurrency(item.Amount)</small>
-                                                        </span>
-                                                        <i style="--width: @GetSelectedBudgetBreakdownHeight(item.Amount)%"></i>
-                                                        <em>@GetSelectedBudgetBreakdownPercent(item.Amount).ToString("0.#")%</em>
-                                                    </div>
-                                                }
+                                            <div class="apex-chart-scroll" style="--apex-min-width: @GetBudgetBreakdownChartMinWidth(SelectedBudgetBreakdownItems)">
+                                                <div class="apex-chart-panel">
+                                                    <ApexCharts.ApexChart TItem="BudgetBreakdownItem" Height="300" Options="budgetBreakdownChartOptions">
+                                                        <ApexCharts.ApexPointSeries TItem="BudgetBreakdownItem"
+                                                                         Items="SelectedBudgetBreakdownItems"
+                                                                         Name="Amount"
+                                                                         SeriesType="ApexCharts.SeriesType.Bar"
+                                                                         XValue="item => item.Name"
+                                                                         YValue="item => item.Amount" />
+                                                    </ApexCharts.ApexChart>
+                                                </div>
                                             </div>
                                         }
                                         else
                                         {
-                                            <div class="budget-breakdown-columns">
-                                                @foreach (var item in SelectedBudgetBreakdownItems)
-                                                {
-                                                    <div title="@($"{item.Name} - {FormatCurrency(item.Amount)}")">
-                                                        <span>@FormatCurrency(item.Amount)</span>
-                                                        <i style="--height: @GetSelectedBudgetBreakdownHeight(item.Amount)%"></i>
-                                                        <strong>@item.Name</strong>
-                                                        <em>@GetSelectedBudgetBreakdownPercent(item.Amount).ToString("0.#")%</em>
-                                                    </div>
-                                                }
+                                            <div class="apex-chart-scroll" style="--apex-min-width: @GetBudgetBreakdownChartMinWidth(SelectedBudgetBreakdownItems)">
+                                                <div class="apex-chart-panel">
+                                                    <ApexCharts.ApexChart TItem="BudgetBreakdownItem" Height="300" Options="budgetBreakdownChartOptions">
+                                                        <ApexCharts.ApexPointSeries TItem="BudgetBreakdownItem"
+                                                                         Items="SelectedBudgetBreakdownItems"
+                                                                         Name="Amount"
+                                                                         SeriesType="ApexCharts.SeriesType.Bar"
+                                                                         XValue="item => item.Name"
+                                                                         YValue="item => item.Amount" />
+                                                    </ApexCharts.ApexChart>
+                                                </div>
                                             </div>
                                         }
                                     </div>
                                 }
                                 else
                                 {
-                                    <div class="budget-daily-chart">
-                                        <div class="budget-chart-axis">
-                                            @foreach (var tick in DailySpendAxisTicks)
-                                            {
-                                                <span>@FormatCompactCurrency(tick)</span>
-                                            }
-                                        </div>
-                                        <div class="budget-chart-bars">
-                                            @foreach (var day in DailySpendPoints)
-                                            {
-                                                <div class="budget-chart-day" title="@($"{FormatDate(day.Date)} - {FormatCurrency(day.Amount)}")">
-                                                    <span style="--height: @GetDailySpendHeight(day.Amount)%"></span>
-                                                    <strong>@FormatShortDate(day.Date)</strong>
-                                                </div>
-                                            }
+                                    <div class="apex-chart-scroll" style="--apex-min-width: @GetDailySpendChartMinWidth()">
+                                        <div class="apex-chart-panel">
+                                            <ApexCharts.ApexChart TItem="DailySpendPoint" Height="300" Options="dailySpendChartOptions">
+                                                <ApexCharts.ApexPointSeries TItem="DailySpendPoint"
+                                                                 Items="DailySpendPoints"
+                                                                 Name="@(dailySpendChartView == DailySpendChartView.Bar ? "Daily spend" : "Daily spend movement")"
+                                                                 SeriesType="@(dailySpendChartView == DailySpendChartView.Bar ? ApexCharts.SeriesType.Bar : ApexCharts.SeriesType.Line)"
+                                                                 XValue="point => FormatShortDate(point.Date)"
+                                                                 YValue="point => point.Amount" />
+                                            </ApexCharts.ApexChart>
                                         </div>
                                     </div>
                                 }
@@ -590,6 +642,7 @@
                 </button>
             </div>
 
+            <div class="modal-scroll-body">
             @if (!string.IsNullOrWhiteSpace(actionErrorMessage))
             {
                 <MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Dense="true">
@@ -816,6 +869,7 @@
                         }
                     </div>
                 }
+            </div>
             </div>
 
             <div class="modal-actions">

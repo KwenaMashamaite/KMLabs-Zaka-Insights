@@ -518,7 +518,7 @@ namespace KMLabs.ZakaInsights.Application.Services
                 var parentBudget = parentComponent?.ParentBudget;
                 var parentSpent = parentBudget == null
                     ? (decimal?)null
-                    : (await GetMatchingTransactionsAsync(parentBudget, ct)).Sum(transaction => transaction.Amount);
+                    : await GetBudgetSpentAmountAsync(parentBudget.Id, budget.UserId, ct);
 
                 result.Add(new Budget(
                     budget.Id,
@@ -557,6 +557,30 @@ namespace KMLabs.ZakaInsights.Application.Services
             }
 
             return result;
+        }
+
+        private async Task<decimal> GetBudgetSpentAmountAsync(
+            int budgetId,
+            string userId,
+            CancellationToken ct)
+        {
+            var budget = await _budgetsDb.Budgets
+                .AsNoTracking()
+                .Include(item => item.Rules)
+                .Include(item => item.Components)
+                    .ThenInclude(component => component.ChildBudget)
+                .FirstOrDefaultAsync(
+                    item => item.Id == budgetId &&
+                        item.UserId == userId,
+                    ct);
+
+            if (budget == null)
+            {
+                return 0m;
+            }
+
+            var transactions = await GetMatchingTransactionsAsync(budget, ct);
+            return transactions.Sum(transaction => transaction.Amount);
         }
 
         private async Task<IReadOnlyList<BudgetTransaction>> GetMatchingTransactionsAsync(
