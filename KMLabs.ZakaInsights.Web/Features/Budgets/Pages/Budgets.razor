@@ -189,7 +189,7 @@
                 <aside class="budgets-list-panel">
                     <div class="panel-subheading">
                         <span>Budget list</span>
-                        <strong>@FilteredBudgets.Count total</strong>
+                        <strong>@VisibleBudgets.Count total</strong>
                     </div>
 
                     <MudButton Variant="Variant.Filled"
@@ -201,7 +201,7 @@
                         Add budget
                     </MudButton>
 
-                    @if (FilteredBudgets.Count == 0)
+                    @if (VisibleBudgets.Count == 0)
                     {
                         <div class="budget-empty-state">
                             <strong>No budgets yet</strong>
@@ -211,7 +211,7 @@
                     else
                     {
                         <div class="budget-list">
-                            @foreach (var budget in FilteredBudgets)
+                            @foreach (var budget in VisibleBudgets)
                             {
                                 <button type="button"
                                         class="@GetBudgetCardClass(budget)"
@@ -221,12 +221,13 @@
                                         <em>@GetBudgetPeriodLabel(budget)</em>
                                     </span>
                                     <i>@FormatBudgetListAmount(budget)</i>
-                                    @if (budget.IsSystemGenerated)
+                                    <small>@GetBudgetBasisLabel(budget)</small>
+                                    @if (GetBudgetParentLabel(budget) is { } parentLabel)
                                     {
-                                        <small>System budget</small>
+                                        <small>@parentLabel</small>
                                     }
                                     <div class="budget-progress">
-                                        <b style="--width: @GetBudgetUsage(budget)%"></b>
+                                        <b style="--width: @GetBudgetProgressWidth(budget)%"></b>
                                     </div>
                                 </button>
                             }
@@ -248,7 +249,7 @@
                             <div>
                                 <span>Selected budget</span>
                                 <h3>@SelectedBudget.Name</h3>
-                                <small>@GetBudgetPeriodLabel(SelectedBudget)</small>
+                                <small>@GetBudgetPeriodLabel(SelectedBudget) - @GetBudgetBasisLabel(SelectedBudget)</small>
                             </div>
                             @if (!SelectedBudget.IsSystemGenerated)
                             {
@@ -278,13 +279,21 @@
                                 <span>Used</span>
                                 <strong>@GetBudgetUsage(SelectedBudget).ToString("0.#")%</strong>
                             </div>
+                            @if (IsOverBudget(SelectedBudget))
+                            {
+                                <div>
+                                    <span>Over budget</span>
+                                    <strong>@FormatCurrency(GetBudgetOverspendAmount(SelectedBudget))</strong>
+                                    <small>@GetBudgetOverspendUsage(SelectedBudget).ToString("0.#")%</small>
+                                </div>
+                            }
                             <div>
                                 <span>Spent</span>
                                 <strong>@FormatCurrency(SelectedBudget.SpentAmount)</strong>
                             </div>
                             <div>
                                 <span>Remaining</span>
-                                <strong>@(SelectedBudget.IsSystemGenerated ? "N/A" : FormatCurrency(SelectedBudget.RemainingAmount))</strong>
+                                <strong>@(SelectedBudget.IsSystemGenerated ? "N/A" : FormatCurrency(GetBudgetRemainingAmount(SelectedBudget)))</strong>
                             </div>
                             <div>
                                 <span>Transactions</span>
@@ -294,26 +303,57 @@
 
                         <div class="budget-rule-summary">
                             <div class="panel-subheading">
-                                <span>@(SelectedBudget.Components.Count > 0 ? "Budgets" : "Rules")</span>
+                                <span>@GetBudgetRuleSectionLabel(SelectedBudget)</span>
                                 <div class="budget-view-tabs">
                                     <button type="button" class="plain-panel-action" @onclick="ToggleBudgetRules">
                                         @(showBudgetRules ? "Hide" : "Show")
                                     </button>
-                                    <strong>@(SelectedBudget.Components.Count > 0 ? SelectedBudget.Components.Count : SelectedBudget.Rules.Count)</strong>
+                                    <strong>@GetBudgetRuleSectionCount(SelectedBudget)</strong>
                                 </div>
                             </div>
                             @if (showBudgetRules)
                             {
-                                @if (SelectedBudget.Components.Count > 0)
+                                @if (SelectedBudget.ParentBudgetId.HasValue)
                                 {
                                     <div class="budget-rules-table">
                                         <table class="insights-native-table">
                                             <thead>
                                                 <tr>
+                                                    <th>Parent budget</th>
                                                     <th>Budget</th>
+                                                    <th>Spent</th>
+                                                    <th></th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                <tr>
+                                                    <td>@(SelectedBudget.ParentBudgetName ?? "Parent budget")</td>
+                                                    <td>@(SelectedBudget.ParentBudgetAmount.HasValue ? FormatCurrency(SelectedBudget.ParentBudgetAmount.Value) : "-")</td>
+                                                    <td>@(SelectedBudget.ParentBudgetSpentAmount.HasValue ? FormatCurrency(SelectedBudget.ParentBudgetSpentAmount.Value) : "-")</td>
+                                                    <td class="table-action-cell">
+                                                        <MudButton Variant="Variant.Outlined"
+                                                                   Color="Color.Primary"
+                                                                   Size="Size.Small"
+                                                                   OnClick="SelectParentBudget">
+                                                            View
+                                                        </MudButton>
+                                                    </td>
+                                                </tr>
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                }
+                                else if (SelectedBudget.Components.Count > 0)
+                                {
+                                    <div class="budget-rules-table">
+                                        <table class="insights-native-table">
+                                            <thead>
+                                                <tr>
+                                                    <th>Child budget</th>
                                                     <th>Slice</th>
                                                     <th>Spent</th>
                                                     <th>Transactions</th>
+                                                    <th></th>
                                                 </tr>
                                             </thead>
                                             <tbody>
@@ -324,6 +364,14 @@
                                                         <td>@FormatCurrency(component.Amount)</td>
                                                         <td>@FormatCurrency(component.SpentAmount)</td>
                                                         <td>@component.TransactionCount.ToString("N0")</td>
+                                                        <td class="table-action-cell">
+                                                            <MudButton Variant="Variant.Outlined"
+                                                                       Color="Color.Primary"
+                                                                       Size="Size.Small"
+                                                                       OnClick="() => SelectBudget(component.BudgetId)">
+                                                                View
+                                                            </MudButton>
+                                                        </td>
                                                     </tr>
                                                 }
                                             </tbody>

@@ -63,15 +63,22 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
 
         private bool IsAnyDialogOpen => isBudgetDialogOpen || isSalaryDialogOpen || isSalaryConfirmationOpen;
 
-        private IReadOnlyList<Budget> FilteredBudgets => SelectedSalary == null
+        private IReadOnlyList<Budget> SalaryMonthBudgets => SelectedSalary == null
             ? []
             : budgets
                 .Where(budget => budget.SalaryId == SelectedSalary.Id && budget.SalaryMonth == SelectedSalary.Month)
                 .OrderBy(budget => budget.IsSystemGenerated)
+                .ThenBy(budget => budget.IsComponent)
                 .ThenBy(budget => budget.Name)
                 .ToList();
 
-        private Budget? SelectedBudget => FilteredBudgets.FirstOrDefault(budget => budget.Id == selectedBudgetId) ?? FilteredBudgets.FirstOrDefault();
+        private IReadOnlyList<Budget> FilteredBudgets => SalaryMonthBudgets
+            .Where(budget => !budget.IsComponent)
+            .ToList();
+
+        private IReadOnlyList<Budget> VisibleBudgets => SalaryMonthBudgets;
+
+        private Budget? SelectedBudget => VisibleBudgets.FirstOrDefault(budget => budget.Id == selectedBudgetId) ?? VisibleBudgets.FirstOrDefault();
 
         private BudgetSalary? SelectedSalary => salaries.FirstOrDefault(salary => GetSalaryKey(salary) == selectedSalaryKey);
 
@@ -421,6 +428,16 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
             await LoadBudgetTransactionsAsync();
         }
 
+        private async Task SelectParentBudget()
+        {
+            if (SelectedBudget?.ParentBudgetId == null)
+            {
+                return;
+            }
+
+            await SelectBudget(SelectedBudget.ParentBudgetId.Value);
+        }
+
         private async Task OnSalaryMonthChanged(string? value)
         {
             selectedSalaryKey = value;
@@ -765,7 +782,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
                 return;
             }
 
-            var monthBudgets = FilteredBudgets;
+            var monthBudgets = VisibleBudgets;
             if (selectedBudgetId.HasValue && monthBudgets.Any(budget => budget.Id == selectedBudgetId.Value))
             {
                 return;
@@ -812,7 +829,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
             showBudgetRules = !showBudgetRules;
         }
 
-        private static decimal GetBudgetProgress(Budget budget)
+        private static decimal GetBudgetProgressWidth(Budget budget)
         {
             if (budget.Amount <= 0m)
             {
@@ -824,9 +841,42 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
 
         private decimal GetBudgetUsage(Budget budget)
         {
-            return budget.IsSystemGenerated
-                ? GetUnbudgetedContribution()
-                : GetBudgetProgress(budget);
+            if (budget.IsSystemGenerated)
+            {
+                return GetUnbudgetedContribution();
+            }
+
+            if (budget.Amount <= 0m)
+            {
+                return 0m;
+            }
+
+            return Math.Max(0m, budget.SpentAmount / budget.Amount * 100m);
+        }
+
+        private static decimal GetBudgetRemainingAmount(Budget budget)
+        {
+            return Math.Max(0m, budget.Amount - budget.SpentAmount);
+        }
+
+        private static decimal GetBudgetOverspendAmount(Budget budget)
+        {
+            return budget.IsSystemGenerated ? 0m : Math.Max(0m, budget.SpentAmount - budget.Amount);
+        }
+
+        private static bool IsOverBudget(Budget budget)
+        {
+            return GetBudgetOverspendAmount(budget) > 0m;
+        }
+
+        private static decimal GetBudgetOverspendUsage(Budget budget)
+        {
+            if (budget.Amount <= 0m)
+            {
+                return 0m;
+            }
+
+            return GetBudgetOverspendAmount(budget) / budget.Amount * 100m;
         }
 
         private decimal GetSalaryUsage(BudgetSalary salary)
@@ -888,6 +938,61 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
             return budget.IsSystemGenerated
                 ? FormatCurrency(budget.SpentAmount)
                 : $"{FormatCurrency(budget.SpentAmount)} / {FormatCurrency(budget.Amount)}";
+        }
+
+        private static string GetBudgetBasisLabel(Budget budget)
+        {
+            if (budget.IsSystemGenerated)
+            {
+                return "System budget";
+            }
+
+            var basis = budget.TransactionCategoryId.HasValue
+                ? "based on category"
+                : "based on custom rules";
+
+            if (budget.Components.Count > 0)
+            {
+                basis = "based on budgets";
+            }
+
+            return budget.IsComponent
+                ? $"Absorbed - {basis}"
+                : char.ToUpperInvariant(basis[0]) + basis[1..];
+        }
+
+        private static string? GetBudgetParentLabel(Budget budget)
+        {
+            return budget.IsComponent && !string.IsNullOrWhiteSpace(budget.ParentBudgetName)
+                ? $"Parent: {budget.ParentBudgetName}"
+                : null;
+        }
+
+        private static string GetBudgetRuleSectionLabel(Budget budget)
+        {
+            if (budget.ParentBudgetId.HasValue)
+            {
+                return "Parent budget";
+            }
+
+            if (budget.Components.Count > 0)
+            {
+                return "Child budgets";
+            }
+
+            return budget.TransactionCategoryId.HasValue
+                ? "Category rules"
+                : "Custom rules";
+        }
+
+        private static int GetBudgetRuleSectionCount(Budget budget)
+        {
+            if (budget.ParentBudgetId.HasValue)
+            {
+                return 1;
+            }
+
+            return budget.Components.Count > 0 ? budget.Components.Count : budget.Rules.Count;
         }
 
         private static string GetRuleLabel(BudgetRule rule)

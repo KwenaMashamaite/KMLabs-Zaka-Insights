@@ -57,6 +57,8 @@ namespace KMLabs.ZakaInsights.Application.Services
                 .Include(budget => budget.Rules)
                 .Include(budget => budget.Components)
                     .ThenInclude(component => component.ChildBudget)
+                .Include(budget => budget.ParentComponents)
+                    .ThenInclude(component => component.ParentBudget)
                 .Where(budget => budget.UserId == _currentUser.UserId)
                 .OrderBy(budget => budget.IsSystemGenerated)
                 .ThenBy(budget => budget.Name)
@@ -267,7 +269,8 @@ namespace KMLabs.ZakaInsights.Application.Services
                 budget.Components.Add(new BudgetComponentEntity
                 {
                     UserId = _currentUser.UserId,
-                    ChildBudgetId = childBudget.Id
+                    ChildBudgetId = childBudget.Id,
+                    ChildBudget = childBudget
                 });
             }
 
@@ -323,6 +326,7 @@ namespace KMLabs.ZakaInsights.Application.Services
             var budget = await _budgetsDb.Budgets
                 .Include(budget => budget.Rules)
                 .Include(budget => budget.Components)
+                    .ThenInclude(component => component.ChildBudget)
                 .Include(budget => budget.ParentComponents)
                     .ThenInclude(component => component.ParentBudget)
                 .FirstOrDefaultAsync(budget => budget.Id == id && budget.UserId == _currentUser.UserId, ct);
@@ -358,8 +362,6 @@ namespace KMLabs.ZakaInsights.Application.Services
 
             _budgetsDb.BudgetRules.RemoveRange(budget.Rules);
             budget.Rules.Clear();
-            _budgetsDb.BudgetComponents.RemoveRange(budget.Components);
-            budget.Components.Clear();
 
             foreach (var rule in request.TransactionCategoryId.HasValue
                 ? []
@@ -369,18 +371,44 @@ namespace KMLabs.ZakaInsights.Application.Services
                 budget.Rules.Add(rule);
             }
 
-            foreach (var childBudget in components)
-            {
-                budget.Components.Add(new BudgetComponentEntity
-                {
-                    UserId = _currentUser.UserId,
-                    ChildBudgetId = childBudget.Id
-                });
-            }
+            SyncBudgetComponents(budget, components);
 
             await _budgetsDb.SaveChangesAsync(ct);
 
             return (await ToBudgetDtosAsync(new[] { budget }, ct)).Single();
+        }
+
+        private void SyncBudgetComponents(
+            BudgetEntity budget,
+            IReadOnlyCollection<BudgetEntity> childBudgets)
+        {
+            var selectedChildIds = childBudgets
+                .Select(childBudget => childBudget.Id)
+                .ToHashSet();
+
+            var removedComponents = budget.Components
+                .Where(component => !selectedChildIds.Contains(component.ChildBudgetId))
+                .ToList();
+
+            foreach (var component in removedComponents)
+            {
+                budget.Components.Remove(component);
+                _budgetsDb.BudgetComponents.Remove(component);
+            }
+
+            var existingChildIds = budget.Components
+                .Select(component => component.ChildBudgetId)
+                .ToHashSet();
+
+            foreach (var childBudget in childBudgets.Where(childBudget => !existingChildIds.Contains(childBudget.Id)))
+            {
+                budget.Components.Add(new BudgetComponentEntity
+                {
+                    UserId = _currentUser.UserId,
+                    ChildBudgetId = childBudget.Id,
+                    ChildBudget = childBudget
+                });
+            }
         }
 
         /// <inheritdoc />
@@ -486,12 +514,22 @@ namespace KMLabs.ZakaInsights.Application.Services
                 var budgetAmount = budget.IsSystemGenerated && budget.Salary != null
                     ? Math.Max(0m, budget.Salary.Amount - allocatedAmount)
                     : budget.Amount;
+                var parentComponent = budget.ParentComponents.FirstOrDefault();
+                var parentBudget = parentComponent?.ParentBudget;
+                var parentSpent = parentBudget == null
+                    ? (decimal?)null
+                    : (await GetMatchingTransactionsAsync(parentBudget, ct)).Sum(transaction => transaction.Amount);
 
                 result.Add(new Budget(
                     budget.Id,
                     budget.IsSystemGenerated ? SystemBudgetName : budget.Name,
                     budgetAmount,
                     budget.IsSystemGenerated,
+                    budget.ParentComponents.Count > 0,
+                    parentComponent?.ParentBudgetId,
+                    parentComponent?.ParentBudget?.Name,
+                    parentBudget?.Amount,
+                    parentSpent,
                     budget.SalaryId,
                     budget.SalaryMonth,
                     budget.Salary?.Amount,
@@ -536,7 +574,20 @@ namespace KMLabs.ZakaInsights.Application.Services
                 var transactions = new HashSet<BudgetTransaction>();
                 foreach (var component in budget.Components)
                 {
-                    var childBudget = component.ChildBudget;
+                    var childBudget = component.ChildBudget ?? await _budgetsDb.Budgets
+                        .AsNoTracking()
+                        .Include(budget => budget.Components)
+                            .ThenInclude(childComponent => childComponent.ChildBudget)
+                        .FirstOrDefaultAsync(
+                            child => child.Id == component.ChildBudgetId &&
+                                child.UserId == budget.UserId,
+                            ct);
+
+                    if (childBudget == null)
+                    {
+                        continue;
+                    }
+
                     if (childBudget.UserId != budget.UserId)
                     {
                         continue;
@@ -1343,6 +1394,7 @@ namespace KMLabs.ZakaInsights.Application.Services
                 .Where(budget => budget.SalaryId == salaryId)
                 .Where(budget => budget.SalaryMonth == month)
                 .Where(budget => !budget.IsSystemGenerated)
+                .Where(budget => !budget.ParentComponents.Any())
                 .CountAsync(ct);
         }
 
