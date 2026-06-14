@@ -81,7 +81,15 @@
                     {
                         <b>@FormatCurrency(SelectedSalary.Amount)</b>
                     }
-                    <small>@SalarySummaryDetail</small>
+                    @if (SelectedSalary == null)
+                    {
+                        <small>@SalarySummaryDetail</small>
+                    }
+                    else
+                    {
+                        <small>Pay period: @FormatDate(SelectedSalary.PeriodStartDate) to @FormatDate(SelectedSalary.PeriodEndDate)</small>
+                        <small>Pay day: @SelectedSalary.PayDay</small>
+                    }
                 </div>
                 @if (SelectedSalary != null)
                 {
@@ -274,7 +282,7 @@
                                     <MudButton Variant="Variant.Outlined"
                                                Color="Color.Error"
                                                Size="Size.Small"
-                                               OnClick="DeleteSelectedBudget">
+                                               OnClick="OpenDeleteBudgetDialog">
                                         Remove
                                     </MudButton>
                                 </div>
@@ -881,6 +889,45 @@
                            Disabled="@IsSaveBudgetDisabled"
                            OnClick="SaveBudget">
                     @BudgetSaveButtonText
+                </MudButton>
+            </div>
+        </MudPaper>
+    </div>
+}
+
+@if (isDeleteBudgetDialogOpen && SelectedBudget != null)
+{
+    <div class="savings-modal-backdrop" role="presentation">
+        <MudPaper Class="savings-target-modal compact-budget-dialog" Elevation="0" @onclick:stopPropagation="true">
+            <div class="modal-header">
+                <div>
+                    <span>Budget</span>
+                    <h3>Remove budget</h3>
+                </div>
+                <button type="button" @onclick="CloseDeleteBudgetDialog" aria-label="Close remove budget dialog">
+                    <MudIcon Icon="@Icons.Material.Rounded.Close" Size="Size.Small" />
+                </button>
+            </div>
+
+            @if (!string.IsNullOrWhiteSpace(actionErrorMessage))
+            {
+                <MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Dense="true">
+                    @actionErrorMessage
+                </MudAlert>
+            }
+
+            <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Dense="true">
+                Remove @SelectedBudget.Name? This cannot be undone.
+            </MudAlert>
+
+            <div class="modal-actions">
+                <MudButton Variant="Variant.Outlined" Color="Color.Primary" OnClick="CloseDeleteBudgetDialog">
+                    Cancel
+                </MudButton>
+                <MudButton Variant="Variant.Filled"
+                           Color="Color.Error"
+                           OnClick="ConfirmDeleteSelectedBudget">
+                    Remove budget
                 </MudButton>
             </div>
         </MudPaper>

@@ -60,6 +60,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
         private bool isBudgetDialogOpen;
         private bool isSalaryDialogOpen;
         private bool isSalaryConfirmationOpen;
+        private bool isDeleteBudgetDialogOpen;
         private bool wasBudgetDialogOpen;
         private bool isCategoryDropdownOpen;
         private bool isDescriptionDropdownOpen;
@@ -71,7 +72,11 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
         private BudgetBreakdownChartView budgetBreakdownChartView = BudgetBreakdownChartView.Pie;
         private DailySpendChartView dailySpendChartView = DailySpendChartView.Bar;
 
-        private bool IsAnyDialogOpen => isBudgetDialogOpen || isSalaryDialogOpen || isSalaryConfirmationOpen;
+        private bool IsAnyDialogOpen =>
+            isBudgetDialogOpen ||
+            isSalaryDialogOpen ||
+            isSalaryConfirmationOpen ||
+            isDeleteBudgetDialogOpen;
 
         private IReadOnlyList<Budget> SalaryMonthBudgets => SelectedSalary == null
             ? []
@@ -832,19 +837,42 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
             });
         }
 
-        private async Task DeleteSelectedBudget()
+        private void OpenDeleteBudgetDialog()
         {
             if (SelectedBudget == null)
             {
                 return;
             }
 
-            await ExecuteBudgetActionAsync(async () =>
+            actionErrorMessage = null;
+            isDeleteBudgetDialogOpen = true;
+        }
+
+        private void CloseDeleteBudgetDialog()
+        {
+            isDeleteBudgetDialogOpen = false;
+            actionErrorMessage = null;
+        }
+
+        private async Task ConfirmDeleteSelectedBudget()
+        {
+            if (SelectedBudget == null)
+            {
+                return;
+            }
+
+            actionErrorMessage = null;
+            try
             {
                 await ZakaInsightsClient.DeleteAsync($"api/budgets/{SelectedBudget.Id}");
+                isDeleteBudgetDialogOpen = false;
                 selectedBudgetId = null;
                 await LoadBudgetsAsync();
-            });
+            }
+            catch (Exception ex)
+            {
+                actionErrorMessage = ex.Message;
+            }
         }
 
         private void EnsureSelectedBudgetBelongsToSelectedMonth()

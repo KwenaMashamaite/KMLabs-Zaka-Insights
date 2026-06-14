@@ -1496,12 +1496,13 @@ namespace KMLabs.ZakaInsights.Application.Services
 
         private static (DateTime Start, DateTime End) GetSalaryPeriod(DateTime salaryMonth, int payDay)
         {
-            var end = DateTime.SpecifyKind(
+            var nextPayDay = DateTime.SpecifyKind(
                 new DateTime(
                     salaryMonth.Year,
                     salaryMonth.Month,
                     GetClampedDay(salaryMonth.Year, salaryMonth.Month, payDay)),
                 DateTimeKind.Utc);
+            var end = nextPayDay.AddDays(-1);
             var previousMonth = salaryMonth.AddMonths(-1);
             var start = DateTime.SpecifyKind(
                 new DateTime(

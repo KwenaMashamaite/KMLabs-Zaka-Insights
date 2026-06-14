@@ -2692,6 +2692,7 @@ body.dark-mode .apexcharts-menu-item:hover {
 }
 
 .savings-target-modal {
+    position: relative;
     width: min(540px, 100%);
     max-height: calc(100vh - 48px);
     display: flex;
@@ -2704,6 +2705,17 @@ body.dark-mode .apexcharts-menu-item:hover {
     box-shadow: 12px 12px 0 #050505;
     overflow-y: auto;
     overflow-x: hidden;
+}
+
+.savings-target-modal > .modal-header {
+    position: relative;
+    padding-right: 44px;
+}
+
+.savings-target-modal > .modal-header > button {
+    position: absolute;
+    top: 0;
+    right: 0;
 }
 
 .savings-allocation-modal {
@@ -3395,7 +3407,7 @@ body.dark-mode .apexcharts-menu-item:hover {
 
 .budget-salary-strip {
     display: flex;
-    align-items: center;
+    align-items: stretch;
     justify-content: space-between;
     flex-wrap: wrap;
     gap: 16px;
@@ -3409,6 +3421,7 @@ body.dark-mode .apexcharts-menu-item:hover {
 .budget-salary-strip > div {
     display: grid;
     gap: 4px;
+    align-content: start;
 }
 
 .budget-salary-strip > div:first-child {
@@ -3449,7 +3462,7 @@ body.dark-mode .apexcharts-menu-item:hover {
     border: 1px solid rgba(0, 0, 0, 0.12);
     border-radius: 8px;
     padding: 12px 14px;
-    min-height: 104px;
+    min-height: 124px;
 }
 
 .budget-month-filter {
