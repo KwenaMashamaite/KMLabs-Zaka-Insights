@@ -1,4 +1,5 @@
 ﻿using KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Entities;
+using KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Enums;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -18,6 +19,11 @@ namespace KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Configurations
             builder.Property(x => x.IsCredit).IsRequired();
             builder.Property(x => x.Type).IsRequired();
             builder.Property(x => x.Details).IsRequired();
+            builder.Property(x => x.ImportSource)
+                .IsRequired()
+                .HasConversion<string>()
+                .HasMaxLength(32)
+                .HasDefaultValue(DiscoveryTransactionImportSource.statementFile);
 
             builder.HasOne(x => x.TransactionType)
                    .WithMany(t => t.Transactions)

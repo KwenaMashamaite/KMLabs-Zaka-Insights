@@ -24,7 +24,9 @@ namespace KMLabs.ZakaInsights.StatementsImporter.Extensions
             // Discovery Bank
             services.AddScoped<IDiscoveryPdfReader, DiscoveryPdfReader>();
             services.AddScoped<IDiscoveryPdfParser, DiscoveryPdfParser>();
+            services.AddScoped<IDiscoveryCsvTransactionParser, DiscoveryCsvTransactionParser>();
             services.AddScoped<IStatementImporter, DiscoveryPdfStatementImporter>();
+            services.AddScoped<IStatementImporter, DiscoveryCsvTransactionImporter>();
 
             // General services
             services.AddScoped<IStatementImportService>(sp =>

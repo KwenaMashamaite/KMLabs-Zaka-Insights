@@ -258,20 +258,26 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
             return $"{Math.Max(620, pointCount * widthPerPoint)}px";
         }
 
-        private int TransactionColumnCount => selectedProvider == InsightProvider.Capitec ? 7 : 5;
+        private int TransactionColumnCount => selectedProvider == InsightProvider.Capitec ? 7 : 6;
 
         private RenderFragment TransactionColumnGroup => builder =>
         {
             AddColumn(builder, 0, "110px");
-            AddColumn(builder, 1, selectedProvider == InsightProvider.Capitec ? "43%" : "50%");
+            AddColumn(builder, 1, selectedProvider == InsightProvider.Capitec ? "43%" : "42%");
             AddColumn(builder, 2, "18%");
-            AddColumn(builder, 3, "140px");
-            AddColumn(builder, 4, "140px");
 
             if (selectedProvider == InsightProvider.Capitec)
             {
+                AddColumn(builder, 3, "140px");
+                AddColumn(builder, 4, "140px");
                 AddColumn(builder, 5, "120px");
                 AddColumn(builder, 6, "150px");
+            }
+            else
+            {
+                AddColumn(builder, 3, "150px");
+                AddColumn(builder, 4, "140px");
+                AddColumn(builder, 5, "140px");
             }
         };
 
@@ -537,6 +543,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
                     transaction.Date,
                     transaction.Description,
                     transaction.Classification,
+                    string.Empty,
                     transaction.MoneyIn,
                     transaction.MoneyOut.HasValue ? -transaction.MoneyOut.Value : null,
                     transaction.Fee.HasValue ? -transaction.Fee.Value : null,
@@ -612,6 +619,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
                     transaction.Date,
                     transaction.Details,
                     transaction.Type,
+                    transaction.ImportSource,
                     transaction.IsCredit ? transaction.Amount : null,
                     transaction.IsCredit ? null : transaction.Amount,
                     null,
@@ -1079,6 +1087,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
                             transaction.Date,
                             transaction.Description,
                             transaction.Classification,
+                            string.Empty,
                             transaction.MoneyIn,
                             transaction.MoneyOut.HasValue ? -transaction.MoneyOut.Value : null,
                             transaction.Fee.HasValue ? -transaction.Fee.Value : null,
@@ -1109,6 +1118,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
                             transaction.Date,
                             transaction.Details,
                             transaction.Type,
+                            transaction.ImportSource,
                             transaction.IsCredit ? transaction.Amount : null,
                             transaction.IsCredit ? null : transaction.Amount,
                             null,
@@ -1123,6 +1133,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
                         transaction.Date,
                         transaction.Description,
                         transaction.Category,
+                        transaction.ImportSource,
                         transaction.MoneyIn,
                         transaction.MoneyOut,
                         transaction.Fee,
@@ -1701,6 +1712,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
             DateTime Date,
             string Description,
             string Category,
+            string ImportSource,
             decimal? MoneyIn,
             decimal? MoneyOut,
             decimal? Fee,

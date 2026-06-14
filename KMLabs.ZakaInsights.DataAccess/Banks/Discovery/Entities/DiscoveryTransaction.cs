@@ -20,6 +20,9 @@ namespace KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Entities
 
         public string Details { get; set; } = string.Empty;
 
+        public DiscoveryTransactionImportSource ImportSource { get; set; }
+            = DiscoveryTransactionImportSource.statementFile;
+
         public decimal Amount { get; set; }
         public bool IsCredit { get; set; }
     }

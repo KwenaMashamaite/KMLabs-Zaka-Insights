@@ -56,6 +56,23 @@ namespace KMLabs.ZakaInsights.Application.Services
         }
 
         /// <inheritdoc />
+        public Task ImportTransactionsCsvAsync(
+            Stream stream,
+            string fileName,
+            CancellationToken ct = default)
+        {
+            _logger.LogDebug("Importing Discovery CSV transactions from {FileName}.", fileName);
+
+            return _statementImportService.ImportAsync(
+                StatementProvider.Discovery,
+                DiscoveryStatementImportType.Csv,
+                stream,
+                _currentUser.UserId,
+                new ImporterStatementImportOptions(false, null, fileName),
+                ct);
+        }
+
+        /// <inheritdoc />
         public async Task<StatementImportBatchResult> ImportStatementsAsync(
             IReadOnlyCollection<StatementImportFile> files,
             CancellationToken ct = default)
@@ -166,6 +183,7 @@ namespace KMLabs.ZakaInsights.Application.Services
                     transaction.Type,
                     transaction.CardNumberMasked,
                     transaction.Details,
+                    transaction.ImportSource.ToString(),
                     transaction.Amount,
                     transaction.IsCredit))
                 .ToListAsync(ct);

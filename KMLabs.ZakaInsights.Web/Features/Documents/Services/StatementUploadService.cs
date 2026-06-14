@@ -30,6 +30,16 @@ namespace KMLabs.ZakaInsights.Web.Features.Documents.Services
                 "api/discovery-bank/statements/import/pdf")
         ];
 
+        public IReadOnlyList<StatementProviderOption> TransactionProviders { get; } =
+        [
+            new(
+                "discovery",
+                "Discovery Bank",
+                "Discovery Bank transactions.",
+                "api/discovery-bank/transactions/import/csv",
+                "api/discovery-bank/transactions/import/csv")
+        ];
+
         public async Task<StatementUploadResult> UploadAsync(
             StatementProviderOption provider,
             IReadOnlyCollection<IBrowserFile> files,
@@ -59,6 +69,33 @@ namespace KMLabs.ZakaInsights.Web.Features.Documents.Services
             return new StatementUploadResult(importedCount > 0, message, results);
         }
 
+        public async Task<StatementUploadResult> UploadTransactionsAsync(
+            StatementProviderOption provider,
+            IReadOnlyCollection<IBrowserFile> files,
+            CancellationToken ct = default)
+        {
+            var results = new List<StatementUploadFileResult>();
+
+            foreach (var file in files)
+            {
+                try
+                {
+                    var result = await UploadTransactionFileAsync(provider, file, ct);
+                    results.Add(new StatementUploadFileResult(file.Name, result.Success, result.Message));
+                }
+                catch (Exception ex)
+                {
+                    results.Add(new StatementUploadFileResult(file.Name, false, ex.Message));
+                }
+            }
+
+            var importedCount = results.Count(result => result.Success);
+            var failedCount = results.Count - importedCount;
+            var message = FormatUploadMessage(importedCount, failedCount, results.Count, "transaction file", "transaction files");
+
+            return new StatementUploadResult(importedCount > 0, message, results);
+        }
+
         private async Task<StatementUploadResult> UploadFileAsync(
             StatementProviderOption provider,
             IBrowserFile file,
@@ -80,23 +117,52 @@ namespace KMLabs.ZakaInsights.Web.Features.Documents.Services
             return result with { Success = response.IsSuccessStatusCode };
         }
 
-        private static string FormatUploadMessage(int importedCount, int failedCount, int totalCount)
+        private async Task<StatementUploadResult> UploadTransactionFileAsync(
+            StatementProviderOption provider,
+            IBrowserFile file,
+            CancellationToken ct)
+        {
+            using var content = new MultipartFormDataContent();
+            await using var stream = file.OpenReadStream(long.MaxValue, ct);
+            using var fileContent = new StreamContent(stream);
+
+            content.Add(fileContent, "file", file.Name);
+
+            using var response = await _zakaInsightsClient.PostMultipartAsync(provider.SingleFileEndpoint, content, ct);
+            var result = await ReadApiResultAsync(response, ct);
+
+            return result with { Success = response.IsSuccessStatusCode };
+        }
+
+        private static string FormatUploadMessage(
+            int importedCount,
+            int failedCount,
+            int totalCount,
+            string singular = "statement",
+            string plural = "statements")
         {
             if (failedCount == 0)
             {
                 return importedCount == 1
-                    ? "Statement imported successfully."
-                    : $"{importedCount} statements imported successfully.";
+                    ? $"{Capitalize(singular)} imported successfully."
+                    : $"{importedCount} {plural} imported successfully.";
             }
 
             if (importedCount == 0)
             {
                 return failedCount == 1
-                    ? "The statement could not be imported."
-                    : "No statements could be imported.";
+                    ? $"The {singular} could not be imported."
+                    : $"No {plural} could be imported.";
             }
 
-            return $"{importedCount} of {totalCount} statements imported. {failedCount} failed.";
+            return $"{importedCount} of {totalCount} {plural} imported. {failedCount} failed.";
+        }
+
+        private static string Capitalize(string value)
+        {
+            return string.IsNullOrWhiteSpace(value)
+                ? value
+                : $"{char.ToUpperInvariant(value[0])}{value[1..]}";
         }
 
         private static async Task<StatementUploadResult> ReadApiResultAsync(HttpResponseMessage response, CancellationToken ct)

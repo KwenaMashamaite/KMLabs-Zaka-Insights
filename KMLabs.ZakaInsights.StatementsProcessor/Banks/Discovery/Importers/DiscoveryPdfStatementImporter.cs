@@ -9,6 +9,7 @@ using KMLabs.ZakaInsights.StatementsImporter.Core.Enums;
 using KMLabs.ZakaInsights.StatementsImporter.Core.Exceptions;
 using KMLabs.ZakaInsights.StatementsImporter.Interfaces;
 using Microsoft.EntityFrameworkCore;
+using PdfTransaction = KMLabs.ZakaInsights.StatementsImporter.Banks.Discovery.Models.Pdf.Models.Transaction;
 
 namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Discovery.Importers
 {
@@ -75,12 +76,22 @@ namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Discovery.Importers
             var statementDate = AsUtcDate(parsed.StatementDate);
             var periodFrom = AsUtcDate(parsed.PeriodFrom);
             var periodTo = AsUtcDate(parsed.PeriodTo);
+            var (transactionDateFrom, transactionDateTo) = GetTransactionDateBounds(
+                parsed.Transactions,
+                periodFrom,
+                periodTo);
+
+            await ReplaceTransactionFileTransactionsAsync(
+                account.Id,
+                parsed.Transactions,
+                periodFrom,
+                periodTo,
+                ct);
 
             var existingTransactionCounts = await GetExistingTransactionCountsAsync(
                 account.Id,
-                accountType,
-                periodFrom,
-                periodTo,
+                transactionDateFrom,
+                transactionDateTo,
                 ct);
 
             var transactions = new List<DiscoveryTransaction>();
@@ -103,6 +114,7 @@ namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Discovery.Importers
                     Type = t.Type,
                     CardNumberMasked = t.CardNumberMasked,
                     Details = t.Details,
+                    ImportSource = DiscoveryTransactionImportSource.statementFile,
                     Amount = t.Amount,
                     IsCredit = t.IsCredit,
                     TransactionTypeId = typeId
@@ -245,33 +257,18 @@ namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Discovery.Importers
                 : DiscoveryAccountType.TransactionAccount;
         }
 
-        private async Task<Dictionary<TransactionImportKey, int>> GetExistingTransactionCountsAsync(
+        private async Task<Dictionary<DiscoveryTransactionImportKey, int>> GetExistingTransactionCountsAsync(
             int accountId,
-            DiscoveryAccountType accountType,
-            DateTime periodFrom,
-            DateTime periodTo,
+            DateTime transactionDateFrom,
+            DateTime transactionDateTo,
             CancellationToken ct)
         {
-            IQueryable<DiscoveryTransaction> query = accountType switch
-            {
-                DiscoveryAccountType.CreditCard => _db.CreditCardStatements
-                    .Where(x => x.AccountId == accountId)
-                    .SelectMany(x => x.Transactions),
-                DiscoveryAccountType.SavingsAccount => _db.SavingsAccountStatements
-                    .Where(x => x.AccountId == accountId)
-                    .SelectMany(x => x.Transactions),
-                _ => _db.TransactionAccountStatements
-                    .Where(x => x.AccountId == accountId)
-                    .SelectMany(x => x.Transactions)
-            };
-
-            var existing = await query
-                .Where(x => x.Date >= periodFrom && x.Date <= periodTo)
+            var existing = await GetAccountTransactions(accountId)
+                .Where(x => x.Date >= transactionDateFrom && x.Date <= transactionDateTo)
                 .Select(x => new
                 {
                     x.Date,
                     x.Type,
-                    x.CardNumberMasked,
                     x.Details,
                     x.Amount,
                     x.IsCredit
@@ -279,31 +276,96 @@ namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Discovery.Importers
                 .ToListAsync(ct);
 
             return existing
-                .GroupBy(x => new TransactionImportKey(
-                    x.Date.Date,
-                    Normalize(x.Type),
-                    Normalize(x.CardNumberMasked),
-                    Normalize(x.Details),
+                .GroupBy(x => DiscoveryTransactionDuplicateKey.Create(
+                    x.Date,
+                    x.Type,
+                    x.Details,
                     x.Amount,
                     x.IsCredit))
                 .ToDictionary(group => group.Key, group => group.Count());
         }
 
-        private static TransactionImportKey CreateTransactionKey(
-            KMLabs.ZakaInsights.StatementsImporter.Banks.Discovery.Models.Pdf.Models.Transaction transaction)
+        private async Task ReplaceTransactionFileTransactionsAsync(
+            int accountId,
+            IReadOnlyCollection<PdfTransaction> statementTransactions,
+            DateTime periodFrom,
+            DateTime periodTo,
+            CancellationToken ct)
         {
-            return new TransactionImportKey(
-                AsUtcDate(transaction.Date).Date,
-                Normalize(transaction.Type),
-                Normalize(transaction.CardNumberMasked),
-                Normalize(transaction.Details),
-                transaction.Amount,
-                transaction.IsCredit);
+            if (statementTransactions.Count == 0)
+            {
+                await DeleteTransactionFileTransactionsInPeriodAsync(accountId, periodFrom, periodTo, ct);
+                return;
+            }
+
+            await DeleteTransactionFileTransactionsInPeriodAsync(accountId, periodFrom, periodTo, ct);
+
+            var statementTransactionKeys = statementTransactions
+                .Select(DiscoveryTransactionDuplicateKey.Create)
+                .ToHashSet();
+            var (transactionDateFrom, transactionDateTo) = GetTransactionDateBounds(statementTransactions);
+            var candidates = await GetAccountTransactions(accountId)
+                .Where(x =>
+                    x.ImportSource == DiscoveryTransactionImportSource.transactionsFile &&
+                    x.Date >= transactionDateFrom &&
+                    x.Date <= transactionDateTo &&
+                    (x.Date < periodFrom || x.Date > periodTo))
+                .ToListAsync(ct);
+            var transactionsToReplace = candidates
+                .Where(x => statementTransactionKeys.Contains(DiscoveryTransactionDuplicateKey.Create(x)))
+                .ToList();
+
+            if (transactionsToReplace.Count == 0)
+            {
+                return;
+            }
+
+            _db.Transactions.RemoveRange(transactionsToReplace);
+            await _db.SaveChangesAsync(ct);
         }
 
-        private static string Normalize(string? value)
+        private Task DeleteTransactionFileTransactionsInPeriodAsync(
+            int accountId,
+            DateTime periodFrom,
+            DateTime periodTo,
+            CancellationToken ct)
         {
-            return value?.Trim().ToUpperInvariant() ?? string.Empty;
+            return GetAccountTransactions(accountId)
+                .Where(x =>
+                    x.ImportSource == DiscoveryTransactionImportSource.transactionsFile &&
+                    x.Date >= periodFrom &&
+                    x.Date <= periodTo)
+                .ExecuteDeleteAsync(ct);
+        }
+
+        private IQueryable<DiscoveryTransaction> GetAccountTransactions(int accountId)
+        {
+            return _db.Statements
+                .Where(x => x.AccountId == accountId)
+                .SelectMany(x => x.Transactions);
+        }
+
+        private static DiscoveryTransactionImportKey CreateTransactionKey(PdfTransaction transaction)
+        {
+            return DiscoveryTransactionDuplicateKey.Create(transaction);
+        }
+
+        private static (DateTime From, DateTime To) GetTransactionDateBounds(
+            IReadOnlyCollection<PdfTransaction> transactions,
+            DateTime fallbackFrom,
+            DateTime fallbackTo)
+        {
+            return transactions.Count == 0
+                ? (fallbackFrom, fallbackTo)
+                : GetTransactionDateBounds(transactions);
+        }
+
+        private static (DateTime From, DateTime To) GetTransactionDateBounds(
+            IReadOnlyCollection<PdfTransaction> transactions)
+        {
+            return (
+                transactions.Min(x => AsUtcDate(x.Date)),
+                transactions.Max(x => AsUtcDate(x.Date)));
         }
 
         private static void ApplySavingsName(
@@ -353,12 +415,5 @@ namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Discovery.Importers
             return DateTime.SpecifyKind(date.Date, DateTimeKind.Utc);
         }
 
-        private readonly record struct TransactionImportKey(
-            DateTime Date,
-            string Type,
-            string CardNumberMasked,
-            string Details,
-            decimal Amount,
-            bool IsCredit);
     }
 }

@@ -526,6 +526,10 @@
                                             <th>Date</th>
                                             <th>Description</th>
                                             <th>Category</th>
+                                            @if (selectedProvider == InsightProvider.Discovery)
+                                            {
+                                                <th>Source</th>
+                                            }
                                             <th class="numeric-cell">In</th>
                                             <th class="numeric-cell">Out</th>
                                             @if (selectedProvider == InsightProvider.Capitec)
@@ -558,6 +562,10 @@
                                                     <td>@transaction.Date.ToString("dd MMM yyyy")</td>
                                                     <td>@transaction.Description</td>
                                                     <td>@transaction.Category</td>
+                                                    @if (selectedProvider == InsightProvider.Discovery)
+                                                    {
+                                                        <td>@transaction.ImportSource</td>
+                                                    }
                                                     <td class="numeric-cell">@FormatOptionalCurrency(transaction.MoneyIn)</td>
                                                     <td class="numeric-cell">@FormatOptionalCurrency(transaction.MoneyOut)</td>
                                                     @if (selectedProvider == InsightProvider.Capitec)
@@ -579,7 +587,7 @@
                                     </colgroup>
                                     <tfoot>
                                         <tr>
-                                            <td colspan="3"><strong>Totals</strong></td>
+                                            <td colspan="@(selectedProvider == InsightProvider.Discovery ? 4 : 3)"><strong>Totals</strong></td>
                                             <td class="numeric-cell"><strong>@FormatCurrency(TransactionMoneyInTotal)</strong></td>
                                             <td class="numeric-cell"><strong>@FormatCurrency(TransactionMoneyOutTotal)</strong></td>
                                             @if (selectedProvider == InsightProvider.Capitec)

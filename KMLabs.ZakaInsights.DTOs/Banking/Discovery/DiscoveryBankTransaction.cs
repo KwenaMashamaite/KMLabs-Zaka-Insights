@@ -5,6 +5,7 @@ namespace KMLabs.ZakaInsights.DTOs.Banking.Discovery
         string Type,
         string? CardNumberMasked,
         string Details,
+        string ImportSource,
         decimal Amount,
         bool IsCredit);
 }

@@ -120,6 +120,13 @@ namespace KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<string>("ImportSource")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasDefaultValue("statementFile");
+
                     b.Property<bool>("IsCredit")
                         .HasColumnType("boolean");
 

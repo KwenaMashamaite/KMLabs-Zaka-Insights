@@ -12,7 +12,8 @@ namespace KMLabs.ZakaInsights.Web.Features.Documents.Pages
         private IStatementUploadService StatementUploadService { get; set; } = default!;
 
         private IReadOnlyList<IBrowserFile> selectedFiles = [];
-        private string selectedProviderId = "capitec";
+        private string selectedStatementProviderId = "capitec";
+        private string selectedTransactionProviderId = "discovery";
         private string? statusMessage;
         private Severity statusSeverity = Severity.Info;
         private IReadOnlyList<StatementUploadFileResult> fileResults = [];
@@ -20,31 +21,85 @@ namespace KMLabs.ZakaInsights.Web.Features.Documents.Pages
         private bool isClearingPicker;
         private bool useAsSavingsAccount;
         private string? savingsAccountName;
+        private UploadMode activeUploadMode = UploadMode.Statements;
         private MudFileUpload<IReadOnlyList<IBrowserFile>>? uploadControl;
 
-        private StatementProviderOption SelectedProvider =>
-            StatementUploadService.Providers.First(provider => provider.Id == selectedProviderId);
+        private IReadOnlyList<StatementProviderOption> ActiveProviders =>
+            activeUploadMode == UploadMode.Statements
+                ? StatementUploadService.Providers
+                : StatementUploadService.TransactionProviders;
+
+        private string SelectedProviderId =>
+            activeUploadMode == UploadMode.Statements
+                ? selectedStatementProviderId
+                : selectedTransactionProviderId;
+
+        private StatementProviderOption SelectedStatementProvider =>
+            StatementUploadService.Providers.First(provider => provider.Id == selectedStatementProviderId);
+
+        private StatementProviderOption SelectedTransactionProvider =>
+            StatementUploadService.TransactionProviders.First(provider => provider.Id == selectedTransactionProviderId);
 
         private string SelectedFileLabel => selectedFiles.Count switch
         {
-            0 => "Choose statements",
+            0 => activeUploadMode == UploadMode.Statements ? "Choose statements" : "Choose transactions CSV",
             1 => selectedFiles[0].Name,
-            _ => $"{selectedFiles.Count} statements selected"
+            _ => activeUploadMode == UploadMode.Statements
+                ? $"{selectedFiles.Count} statements selected"
+                : $"{selectedFiles.Count} transaction files selected"
         };
 
         private string DropZoneHelpText => selectedFiles.Count == 0
-            ? "Drag and drop PDF statements here, or click to browse."
-            : "Click or drop more PDFs to add them.";
+            ? activeUploadMode == UploadMode.Statements
+                ? "Drag and drop PDF statements here, or click to browse."
+                : "Drag and drop CSV transaction files here, or click to browse."
+            : activeUploadMode == UploadMode.Statements
+                ? "Click or drop more PDFs to add them."
+                : "Click or drop more CSV files to add them.";
 
         private string UploadButtonText => isUploading
             ? "Uploading..."
-            : selectedFiles.Count <= 1 ? "Upload document" : "Upload documents";
+            : activeUploadMode == UploadMode.Statements
+                ? selectedFiles.Count <= 1 ? "Upload statement" : "Upload statements"
+                : "Upload transactions";
+
+        private string AcceptedFileTypes => activeUploadMode == UploadMode.Statements
+            ? ".pdf,application/pdf"
+            : ".csv,text/csv";
+
+        private string DropZoneAriaLabel => activeUploadMode == UploadMode.Statements
+            ? "Choose or drop a statement"
+            : "Choose or drop a transaction CSV";
+
+        private string UploadingText => activeUploadMode == UploadMode.Statements
+            ? "Uploading statements..."
+            : "Uploading transactions...";
 
         private bool IsUploadDisabled => isUploading || selectedFiles.Count == 0;
 
+        private async Task SetUploadModeAsync(UploadMode mode)
+        {
+            if (activeUploadMode == mode)
+            {
+                return;
+            }
+
+            activeUploadMode = mode;
+            ResetSavingsSelection();
+            await ClearSelectedFileAsync();
+        }
+
         private async Task OnProviderChanged(string providerId)
         {
-            selectedProviderId = providerId;
+            if (activeUploadMode == UploadMode.Statements)
+            {
+                selectedStatementProviderId = providerId;
+            }
+            else
+            {
+                selectedTransactionProviderId = providerId;
+            }
+
             ResetSavingsSelection();
             await ClearSelectedFileAsync();
         }
@@ -134,11 +189,15 @@ namespace KMLabs.ZakaInsights.Web.Features.Documents.Pages
 
             try
             {
-                var result = await StatementUploadService.UploadAsync(
-                    SelectedProvider,
-                    selectedFiles,
-                    useAsSavingsAccount,
-                    savingsAccountName);
+                var result = activeUploadMode == UploadMode.Statements
+                    ? await StatementUploadService.UploadAsync(
+                        SelectedStatementProvider,
+                        selectedFiles,
+                        useAsSavingsAccount,
+                        savingsAccountName)
+                    : await StatementUploadService.UploadTransactionsAsync(
+                        SelectedTransactionProvider,
+                        selectedFiles);
 
                 if (result.Success)
                 {
@@ -177,6 +236,12 @@ namespace KMLabs.ZakaInsights.Web.Features.Documents.Pages
         {
             useAsSavingsAccount = false;
             savingsAccountName = null;
+        }
+
+        private enum UploadMode
+        {
+            Statements,
+            Transactions
         }
     }
 }

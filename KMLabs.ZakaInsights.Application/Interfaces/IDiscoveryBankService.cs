@@ -23,6 +23,18 @@ namespace KMLabs.ZakaInsights.Application.Interfaces
             CancellationToken ct = default);
 
         /// <summary>
+        /// Imports a Discovery Bank CSV transaction extract from the supplied stream.
+        /// </summary>
+        /// <param name="stream">A readable stream containing the Discovery Bank CSV transaction extract.</param>
+        /// <param name="fileName">The uploaded CSV file name.</param>
+        /// <param name="ct">A token used to cancel the import operation.</param>
+        /// <returns>A task that completes when the transactions have been imported.</returns>
+        Task ImportTransactionsCsvAsync(
+            Stream stream,
+            string fileName,
+            CancellationToken ct = default);
+
+        /// <summary>
         /// Imports official Discovery Bank PDF statements from the supplied files.
         /// </summary>
         /// <param name="files">The official Discovery Bank PDF statements to import.</param>

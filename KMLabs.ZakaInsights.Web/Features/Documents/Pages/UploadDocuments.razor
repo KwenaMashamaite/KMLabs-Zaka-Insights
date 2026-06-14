@@ -5,56 +5,76 @@
 <section class="reference-page uploads-reference">
     <div class="reference-copy">
         <p class="section-kicker">Uploads</p>
-        <h1>Add your statements.</h1>
+        <h1>Add your records.</h1>
         <p>
-            Choose your bank and add an official statement so ZakaInsights can prepare your insights.
+            Upload official statements or transactions so ZakaInsights can prepare your insights.
         </p>
     </div>
 
     <div class="reference-visual upload-visual">
         <MudPaper Class="upload-card" Elevation="0">
             <MudStack Spacing="3">
+                <div class="upload-tabs" role="tablist" aria-label="Upload type">
+                    <button type="button"
+                            class="upload-tab @(activeUploadMode == UploadMode.Statements ? "active" : null)"
+                            role="tab"
+                            aria-selected="@(activeUploadMode == UploadMode.Statements)"
+                            @onclick="() => SetUploadModeAsync(UploadMode.Statements)">
+                        Statements
+                    </button>
+                    <button type="button"
+                            class="upload-tab @(activeUploadMode == UploadMode.Transactions ? "active" : null)"
+                            role="tab"
+                            aria-selected="@(activeUploadMode == UploadMode.Transactions)"
+                            @onclick="() => SetUploadModeAsync(UploadMode.Transactions)">
+                        Transactions
+                    </button>
+                </div>
+
                 <MudSelect T="string"
                            Label="Bank"
                            Variant="Variant.Outlined"
-                           Value="selectedProviderId"
+                           Value="SelectedProviderId"
                            ValueChanged="OnProviderChanged"
                            AnchorOrigin="Origin.BottomLeft"
                            TransformOrigin="Origin.TopLeft"
                            RelativeWidth="DropdownWidth.Relative"
                            PopoverClass="upload-provider-popover"
                            ListClass="upload-provider-list">
-                    @foreach (var provider in StatementUploadService.Providers)
+                    @foreach (var provider in ActiveProviders)
                     {
                         <MudSelectItem T="string" Value="@provider.Id">@provider.Name</MudSelectItem>
                     }
                 </MudSelect>
 
-                <div class="upload-savings-option">
-                    <MudSwitch T="bool"
-                               Color="Color.Primary"
-                               Value="useAsSavingsAccount"
-                               ValueChanged="OnSavingsAccountChanged">
-                        Mark imported account as savings
-                    </MudSwitch>
+                @if (activeUploadMode == UploadMode.Statements)
+                {
+                    <div class="upload-savings-option">
+                        <MudSwitch T="bool"
+                                   Color="Color.Primary"
+                                   Value="useAsSavingsAccount"
+                                   ValueChanged="OnSavingsAccountChanged">
+                            Mark imported account as savings
+                        </MudSwitch>
 
-                    @if (useAsSavingsAccount)
-                    {
-                        <MudTextField T="string"
-                                      Label="Savings name"
-                                      Variant="Variant.Outlined"
-                                      Margin="Margin.Dense"
-                                      Placeholder="Emergency fund, travel, holiday..."
-                                      @bind-Value="savingsAccountName" />
-                    }
-                </div>
+                        @if (useAsSavingsAccount)
+                        {
+                            <MudTextField T="string"
+                                          Label="Savings name"
+                                          Variant="Variant.Outlined"
+                                          Margin="Margin.Dense"
+                                          Placeholder="Emergency fund, travel, holiday..."
+                                          @bind-Value="savingsAccountName" />
+                        }
+                    </div>
+                }
 
                 <MudFileUpload T="IReadOnlyList<IBrowserFile>"
                                @ref="uploadControl"
                                Files="selectedFiles"
                                FilesChanged="OnFilesSelected"
                                DragAndDrop="true"
-                               Accept=".pdf,application/pdf"
+                               Accept="@AcceptedFileTypes"
                                MaximumFileCount="20"
                                AppendMultipleFiles="true"
                                Hidden="true"
@@ -65,13 +85,13 @@
                                   Elevation="0"
                                   role="button"
                                   tabindex="0"
-                                  aria-label="Choose or drop a statement"
+                                  aria-label="@DropZoneAriaLabel"
                                   @onclick="() => uploadPicker.OpenFilePickerAsync()">
                             @if (selectedFiles.Count > 0)
                             {
                                 <button type="button"
                                         class="remove-file-button"
-                                        aria-label="Remove selected statement"
+                                        aria-label="Remove selected file"
                                         @onclick="ClearSelectedFileAsync"
                                         @onclick:stopPropagation="true">
                                     <MudIcon Icon="@Icons.Material.Rounded.Close" Size="Size.Small" />
@@ -102,7 +122,7 @@
 
                 @if (isUploading)
                 {
-                    <MudText Typo="Typo.caption" Class="uploading-copy">Uploading statements...</MudText>
+                    <MudText Typo="Typo.caption" Class="uploading-copy">@UploadingText</MudText>
                     <MudProgressLinear Color="Color.Primary" Indeterminate="true" />
                 }
 

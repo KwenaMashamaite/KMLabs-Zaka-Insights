@@ -93,6 +93,28 @@ namespace KMLabs.ZakaInsights.Api.Controllers
         }
 
         /// <summary>
+        /// Imports a Discovery Bank CSV transaction extract.
+        /// </summary>
+        /// <param name="file">The Discovery Bank CSV transaction extract to import.</param>
+        /// <param name="ct">A token used to cancel the import request.</param>
+        /// <returns>A success response when the transactions are accepted for import.</returns>
+        [HttpPost("transactions/import/csv")]
+        [Consumes("multipart/form-data")]
+        [ValidateUploadedFile(".csv")]
+        public async Task<IActionResult> ImportTransactionsCsv(IFormFile file, CancellationToken ct)
+        {
+            _logger.LogInformation("Discovery transactions CSV import requested.");
+
+            using var stream = file.OpenReadStream();
+            await _discoveryBankService.ImportTransactionsCsvAsync(stream, file.FileName, ct);
+
+            _logger.LogInformation("Discovery transactions CSV import completed.");
+
+            var result = ApiResponse<object>.SuccessResponse("Transactions imported successfully.");
+            return Ok(result);
+        }
+
+        /// <summary>
         /// Gets imported Discovery Bank accounts.
         /// </summary>
         /// <param name="ct">A token used to cancel the request.</param>
