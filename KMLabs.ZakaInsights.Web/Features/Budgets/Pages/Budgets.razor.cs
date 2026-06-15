@@ -1,6 +1,7 @@
 using System.Globalization;
 using KMLabs.ZakaInsights.DTOs.Budgets;
 using KMLabs.ZakaInsights.DTOs.Categorization;
+using KMLabs.ZakaInsights.DTOs.Rules;
 using KMLabs.ZakaInsights.Web.Clients;
 using KMLabs.ZakaInsights.Web.Shared.Charts;
 using Microsoft.AspNetCore.Components;
@@ -50,6 +51,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
         private string? ruleProvider;
         private string? ruleCategory;
         private string? ruleDescription;
+        private DescriptionMatchType ruleDescriptionMatchType = DescriptionMatchType.Contains;
         private string? categorySearch;
         private string? descriptionSearch;
         private List<CreateBudgetRuleRequest> budgetRules = [];
@@ -185,6 +187,8 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
         private IReadOnlyList<string> FilteredCategoryOptions => FilterOptions(CategoryOptions, categorySearch).ToList();
 
         private IReadOnlyList<string> FilteredDescriptionOptions => FilterOptions(DescriptionOptions, descriptionSearch).ToList();
+
+        private bool IsDescriptionExactMatch => ruleDescriptionMatchType == DescriptionMatchType.Equals;
 
         private IReadOnlyList<Budget> ComponentBudgetOptions
         {
@@ -639,7 +643,11 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
             budgetRules = IsCategoryBudget
                 ? []
                 : SelectedBudget.Rules
-                    .Select(rule => new CreateBudgetRuleRequest(rule.Provider, rule.Category, rule.DescriptionContains))
+                    .Select(rule => new CreateBudgetRuleRequest(
+                        rule.Provider,
+                        rule.Category,
+                        rule.DescriptionContains,
+                        rule.DescriptionMatchType))
                     .ToList();
             ClearRuleForm();
             actionErrorMessage = null;
@@ -667,7 +675,8 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
             budgetRules.Add(new CreateBudgetRuleRequest(
                 Clean(ruleProvider),
                 Clean(ruleCategory),
-                Clean(ruleDescription)));
+                Clean(ruleDescription),
+                ruleDescriptionMatchType));
 
             selectedTransactionCategoryId = null;
             componentBudgetIds = [];
@@ -1113,7 +1122,11 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
 
         private static string GetRuleLabel(BudgetRule rule)
         {
-            return GetRuleLabel(new CreateBudgetRuleRequest(rule.Provider, rule.Category, rule.DescriptionContains));
+            return GetRuleLabel(new CreateBudgetRuleRequest(
+                rule.Provider,
+                rule.Category,
+                rule.DescriptionContains,
+                rule.DescriptionMatchType));
         }
 
         private static string FormatRuleProvider(BudgetRule rule)
@@ -1137,7 +1150,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
             var parts = new[]
             {
                 string.IsNullOrWhiteSpace(rule.Category) ? null : rule.Category,
-                string.IsNullOrWhiteSpace(rule.DescriptionContains) ? null : $"contains \"{rule.DescriptionContains}\""
+                string.IsNullOrWhiteSpace(rule.DescriptionContains) ? null : $"{FormatDescriptionMatchType(rule.DescriptionMatchType)} \"{rule.DescriptionContains}\""
             }.Where(part => !string.IsNullOrWhiteSpace(part));
 
             return string.Join(" + ", parts);
@@ -1149,10 +1162,20 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
             {
                 string.IsNullOrWhiteSpace(rule.Provider) ? null : rule.Provider,
                 string.IsNullOrWhiteSpace(rule.Category) ? null : rule.Category,
-                string.IsNullOrWhiteSpace(rule.DescriptionContains) ? null : $"contains \"{rule.DescriptionContains}\""
+                string.IsNullOrWhiteSpace(rule.DescriptionContains) ? null : $"{FormatDescriptionMatchType(rule.DescriptionMatchType)} \"{rule.DescriptionContains}\""
             }.Where(part => !string.IsNullOrWhiteSpace(part));
 
             return string.Join(" + ", parts);
+        }
+
+        private static string FormatDescriptionMatchType(DescriptionMatchType matchType)
+        {
+            return matchType switch
+            {
+                DescriptionMatchType.Equals => "equals",
+                DescriptionMatchType.NotContains => "does not contain",
+                _ => "contains"
+            };
         }
 
         private static string FormatCurrency(decimal amount)
@@ -1280,6 +1303,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
             ruleProvider = null;
             ruleCategory = null;
             ruleDescription = null;
+            ruleDescriptionMatchType = DescriptionMatchType.Contains;
             categorySearch = null;
             descriptionSearch = null;
             isCategoryDropdownOpen = false;
@@ -1291,6 +1315,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
             ruleProvider = Clean(value);
             ruleCategory = null;
             ruleDescription = null;
+            ruleDescriptionMatchType = DescriptionMatchType.Contains;
             categorySearch = null;
             descriptionSearch = null;
             isCategoryDropdownOpen = false;
@@ -1311,13 +1336,21 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
 
         private void ToggleDescriptionDropdown()
         {
-            if (string.IsNullOrWhiteSpace(ruleProvider))
+            if (string.IsNullOrWhiteSpace(ruleProvider) || !IsDescriptionExactMatch)
             {
                 return;
             }
 
             isDescriptionDropdownOpen = !isDescriptionDropdownOpen;
             isCategoryDropdownOpen = false;
+        }
+
+        private void OnRuleDescriptionMatchTypeChanged(DescriptionMatchType value)
+        {
+            ruleDescriptionMatchType = value;
+            ruleDescription = null;
+            descriptionSearch = null;
+            isDescriptionDropdownOpen = false;
         }
 
         private void SelectCategory(string category)

@@ -2,6 +2,7 @@ using KMLabs.ZakaInsights.DTOs.Banking.Common;
 using KMLabs.ZakaInsights.DTOs.Banking.Capitec;
 using KMLabs.ZakaInsights.DTOs.Banking.Discovery;
 using KMLabs.ZakaInsights.DTOs.Categorization;
+using KMLabs.ZakaInsights.DTOs.Rules;
 using KMLabs.ZakaInsights.Web.Clients;
 using KMLabs.ZakaInsights.Web.Shared.Charts;
 using Microsoft.AspNetCore.Components;
@@ -60,6 +61,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
         private string? categoryRuleProvider;
         private string? categoryRuleCategory;
         private string? categoryRuleDescription;
+        private DescriptionMatchType categoryRuleDescriptionMatchType = DescriptionMatchType.Contains;
         private string? categoryRuleCategorySearch;
         private string? categoryRuleDescriptionSearch;
         private string? categoryActionErrorMessage;
@@ -229,6 +231,9 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
         private IReadOnlyList<string> FilteredCategoryRuleDescriptionOptions => FilterOptions(
             CategoryRuleDescriptionOptions,
             categoryRuleDescriptionSearch).ToList();
+
+        private bool IsCategoryRuleDescriptionExactMatch =>
+            categoryRuleDescriptionMatchType == DescriptionMatchType.Equals;
 
         private string SelectedGraphTitle => selectedGraphType switch
         {
@@ -804,7 +809,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
             var parts = new[]
             {
                 string.IsNullOrWhiteSpace(rule.Category) ? null : rule.Category,
-                string.IsNullOrWhiteSpace(rule.DescriptionContains) ? null : $"contains \"{rule.DescriptionContains}\""
+                string.IsNullOrWhiteSpace(rule.DescriptionContains) ? null : $"{FormatDescriptionMatchType(rule.DescriptionMatchType)} \"{rule.DescriptionContains}\""
             }.Where(part => !string.IsNullOrWhiteSpace(part));
 
             return $"{rule.Provider} + {string.Join(" + ", parts)}";
@@ -826,7 +831,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
             var parts = new[]
             {
                 string.IsNullOrWhiteSpace(rule.Category) ? null : rule.Category,
-                string.IsNullOrWhiteSpace(rule.DescriptionContains) ? null : $"contains \"{rule.DescriptionContains}\""
+                string.IsNullOrWhiteSpace(rule.DescriptionContains) ? null : $"{FormatDescriptionMatchType(rule.DescriptionMatchType)} \"{rule.DescriptionContains}\""
             }.Where(part => !string.IsNullOrWhiteSpace(part));
 
             return string.Join(" + ", parts);
@@ -850,7 +855,8 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
                 .Select(rule => new SaveTransactionCategoryRuleRequest(
                     rule.Provider,
                     rule.Category,
-                    rule.DescriptionContains))
+                    rule.DescriptionContains,
+                    rule.DescriptionMatchType))
                 .ToList();
             ClearCategoryRuleForm();
             categoryActionErrorMessage = null;
@@ -931,7 +937,8 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
             categoryRules.Add(new SaveTransactionCategoryRuleRequest(
                 categoryRuleProvider?.Trim() ?? string.Empty,
                 Clean(categoryRuleCategory),
-                Clean(categoryRuleDescription)));
+                Clean(categoryRuleDescription),
+                categoryRuleDescriptionMatchType));
 
             ClearCategoryRuleForm();
         }
@@ -946,6 +953,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
             categoryRuleProvider = Clean(value);
             categoryRuleCategory = null;
             categoryRuleDescription = null;
+            categoryRuleDescriptionMatchType = DescriptionMatchType.Contains;
             categoryRuleCategorySearch = null;
             categoryRuleDescriptionSearch = null;
             isCategoryRuleCategoryDropdownOpen = false;
@@ -954,7 +962,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
 
         private void ToggleCategoryRuleCategoryDropdown()
         {
-            if (string.IsNullOrWhiteSpace(categoryRuleProvider))
+            if (string.IsNullOrWhiteSpace(categoryRuleProvider) || !IsCategoryRuleDescriptionExactMatch)
             {
                 return;
             }
@@ -972,6 +980,14 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
 
             isCategoryRuleDescriptionDropdownOpen = !isCategoryRuleDescriptionDropdownOpen;
             isCategoryRuleCategoryDropdownOpen = false;
+        }
+
+        private void OnCategoryRuleDescriptionMatchTypeChanged(DescriptionMatchType value)
+        {
+            categoryRuleDescriptionMatchType = value;
+            categoryRuleDescription = null;
+            categoryRuleDescriptionSearch = null;
+            isCategoryRuleDescriptionDropdownOpen = false;
         }
 
         private void SelectCategoryRuleCategory(string value)
@@ -1000,6 +1016,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
             categoryRuleProvider = null;
             categoryRuleCategory = null;
             categoryRuleDescription = null;
+            categoryRuleDescriptionMatchType = DescriptionMatchType.Contains;
             categoryRuleCategorySearch = null;
             categoryRuleDescriptionSearch = null;
             isCategoryRuleCategoryDropdownOpen = false;
@@ -1074,7 +1091,6 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
                             FromDate = fromDate,
                             ToDate = toDate,
                             Classification = rule.Category,
-                            Description = rule.DescriptionContains,
                             Sort = new CapitecBankTransactionSort
                             {
                                 SortBy = CapitecBankTransactionSortBy.Date,
@@ -1087,16 +1103,18 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
                                 "api/capitec-bank/transactions",
                                 filter);
 
-                        categoryTransactions.AddRange(capitecTransactions.Select(transaction => new InsightTransactionRow(
-                            "Capitec",
-                            transaction.Date,
-                            transaction.Description,
-                            transaction.Classification,
-                            string.Empty,
-                            transaction.MoneyIn,
-                            transaction.MoneyOut.HasValue ? -transaction.MoneyOut.Value : null,
-                            transaction.Fee.HasValue ? -transaction.Fee.Value : null,
-                            transaction.Balance)));
+                        categoryTransactions.AddRange(capitecTransactions
+                            .Select(transaction => new InsightTransactionRow(
+                                "Capitec",
+                                transaction.Date,
+                                transaction.Description,
+                                transaction.Classification,
+                                string.Empty,
+                                transaction.MoneyIn,
+                                transaction.MoneyOut.HasValue ? -transaction.MoneyOut.Value : null,
+                                transaction.Fee.HasValue ? -transaction.Fee.Value : null,
+                                transaction.Balance))
+                            .Where(transaction => MatchesCategoryRule(rule, transaction)));
                     }
                     else if (string.Equals(rule.Provider, "Discovery", StringComparison.OrdinalIgnoreCase))
                     {
@@ -1105,7 +1123,6 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
                             FromDate = fromDate,
                             ToDate = toDate,
                             Type = rule.Category,
-                            Details = rule.DescriptionContains,
                             Sort = new DiscoveryBankTransactionSort
                             {
                                 SortBy = DiscoveryBankTransactionSortBy.Date,
@@ -1118,16 +1135,18 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
                                 "api/discovery-bank/transactions",
                                 filter);
 
-                        categoryTransactions.AddRange(discoveryTransactions.Select(transaction => new InsightTransactionRow(
-                            "Discovery",
-                            transaction.Date,
-                            transaction.Details,
-                            transaction.Type,
-                            transaction.ImportSource,
-                            transaction.IsCredit ? transaction.Amount : null,
-                            transaction.IsCredit ? null : transaction.Amount,
-                            null,
-                            null)));
+                        categoryTransactions.AddRange(discoveryTransactions
+                            .Select(transaction => new InsightTransactionRow(
+                                "Discovery",
+                                transaction.Date,
+                                transaction.Details,
+                                transaction.Type,
+                                transaction.ImportSource,
+                                transaction.IsCredit ? transaction.Amount : null,
+                                transaction.IsCredit ? null : transaction.Amount,
+                                null,
+                                null))
+                            .Where(transaction => MatchesCategoryRule(rule, transaction)));
                     }
                 }
 
@@ -1173,13 +1192,38 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
                 return false;
             }
 
-            if (!string.IsNullOrWhiteSpace(rule.DescriptionContains) &&
-                !transaction.Description.Contains(rule.DescriptionContains, StringComparison.OrdinalIgnoreCase))
+            if (!DescriptionMatches(rule, transaction.Description))
             {
                 return false;
             }
 
             return true;
+        }
+
+        private static bool DescriptionMatches(TransactionCategoryRule rule, string description)
+        {
+            if (string.IsNullOrWhiteSpace(rule.DescriptionContains))
+            {
+                return true;
+            }
+
+            var value = rule.DescriptionContains.Trim();
+            return rule.DescriptionMatchType switch
+            {
+                DescriptionMatchType.Equals => string.Equals(description, value, StringComparison.OrdinalIgnoreCase),
+                DescriptionMatchType.NotContains => !description.Contains(value, StringComparison.OrdinalIgnoreCase),
+                _ => description.Contains(value, StringComparison.OrdinalIgnoreCase)
+            };
+        }
+
+        private static string FormatDescriptionMatchType(DescriptionMatchType matchType)
+        {
+            return matchType switch
+            {
+                DescriptionMatchType.Equals => "equals",
+                DescriptionMatchType.NotContains => "does not contain",
+                _ => "contains"
+            };
         }
 
         private static IEnumerable<string> FilterOptions(IEnumerable<string> options, string? value)

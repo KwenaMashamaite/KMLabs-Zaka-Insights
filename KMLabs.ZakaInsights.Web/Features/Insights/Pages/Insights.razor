@@ -1,5 +1,6 @@
 @page "/insights"
 @using KMLabs.ZakaInsights.DTOs.Categorization
+@using KMLabs.ZakaInsights.DTOs.Rules
 @using KMLabs.ZakaInsights.Web.Shared.Charts
 
 <PageTitle>ZakaInsights | Insights</PageTitle>
@@ -926,7 +927,19 @@
                                 </div>
                             }
                         </div>
-                        <div class="budget-search-select">
+                        <MudSelect T="DescriptionMatchType"
+                                   Label="Description match"
+                                   Variant="Variant.Outlined"
+                                   Margin="Margin.Dense"
+                                   Value="categoryRuleDescriptionMatchType"
+                                   ValueChanged="OnCategoryRuleDescriptionMatchTypeChanged">
+                            <MudSelectItem T="DescriptionMatchType" Value="@DescriptionMatchType.Equals">Equals</MudSelectItem>
+                            <MudSelectItem T="DescriptionMatchType" Value="@DescriptionMatchType.Contains">Contains</MudSelectItem>
+                            <MudSelectItem T="DescriptionMatchType" Value="@DescriptionMatchType.NotContains">Not contains</MudSelectItem>
+                        </MudSelect>
+                        @if (IsCategoryRuleDescriptionExactMatch)
+                        {
+                            <div class="budget-search-select">
                             <span class="budget-search-label">Description</span>
                             <button type="button"
                                     class="budget-search-trigger"
@@ -959,7 +972,17 @@
                                     </div>
                                 </div>
                             }
-                        </div>
+                            </div>
+                        }
+                        else
+                        {
+                            <MudTextField T="string"
+                                          Label="Description text"
+                                          Variant="Variant.Outlined"
+                                          Margin="Margin.Dense"
+                                          Immediate="true"
+                                          @bind-Value="categoryRuleDescription" />
+                        }
                         <MudButton Variant="Variant.Outlined"
                                    Color="Color.Primary"
                                    Size="Size.Medium"

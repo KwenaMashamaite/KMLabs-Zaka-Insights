@@ -1,3 +1,5 @@
+using KMLabs.ZakaInsights.DataAccess.Rules;
+
 namespace KMLabs.ZakaInsights.DataAccess.Budgets.Entities
 {
     public sealed class BudgetRule
@@ -15,5 +17,7 @@ namespace KMLabs.ZakaInsights.DataAccess.Budgets.Entities
         public string? Category { get; set; }
 
         public string? DescriptionContains { get; set; }
+
+        public DescriptionMatchType DescriptionMatchType { get; set; } = DescriptionMatchType.Contains;
     }
 }

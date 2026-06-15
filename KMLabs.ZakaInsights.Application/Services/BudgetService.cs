@@ -14,6 +14,7 @@ using BudgetComponentEntity = KMLabs.ZakaInsights.DataAccess.Budgets.Entities.Bu
 using BudgetEntity = KMLabs.ZakaInsights.DataAccess.Budgets.Entities.Budget;
 using BudgetRuleEntity = KMLabs.ZakaInsights.DataAccess.Budgets.Entities.BudgetRule;
 using BudgetSalaryEntity = KMLabs.ZakaInsights.DataAccess.Budgets.Entities.BudgetSalary;
+using EntityDescriptionMatchType = KMLabs.ZakaInsights.DataAccess.Rules.DescriptionMatchType;
 using TransactionCategoryEntity = KMLabs.ZakaInsights.DataAccess.Categorization.Entities.TransactionCategory;
 
 namespace KMLabs.ZakaInsights.Application.Services
@@ -551,7 +552,8 @@ namespace KMLabs.ZakaInsights.Application.Services
                             rule.Id,
                             rule.Provider,
                             rule.Category,
-                            rule.DescriptionContains))
+                            rule.DescriptionContains,
+                            ToDtoMatchType(rule.DescriptionMatchType)))
                         .ToList(),
                     components));
             }
@@ -771,7 +773,8 @@ namespace KMLabs.ZakaInsights.Application.Services
                     UserId = rule.UserId,
                     Provider = rule.Provider,
                     Category = rule.Category,
-                    DescriptionContains = rule.DescriptionContains
+                    DescriptionContains = rule.DescriptionContains,
+                    DescriptionMatchType = rule.DescriptionMatchType
                 })
                 .ToList();
         }
@@ -808,8 +811,7 @@ namespace KMLabs.ZakaInsights.Application.Services
                 return false;
             }
 
-            if (!string.IsNullOrWhiteSpace(rule.DescriptionContains) &&
-                !transaction.Description.Contains(rule.DescriptionContains, StringComparison.OrdinalIgnoreCase))
+            if (!DescriptionMatches(rule, transaction.Description))
             {
                 return false;
             }
@@ -1114,7 +1116,11 @@ namespace KMLabs.ZakaInsights.Application.Services
         {
             return RuleValueOverlaps(left.Provider, right.Provider) &&
                 RuleValueOverlaps(left.Category, right.Category) &&
-                DescriptionRuleOverlaps(left.DescriptionContains, right.DescriptionContains);
+                DescriptionRuleOverlaps(
+                    left.DescriptionContains,
+                    left.DescriptionMatchType,
+                    right.DescriptionContains,
+                    right.DescriptionMatchType);
         }
 
         private static bool RuleValueOverlaps(string? left, string? right)
@@ -1124,14 +1130,43 @@ namespace KMLabs.ZakaInsights.Application.Services
                 string.Equals(left.Trim(), right.Trim(), StringComparison.OrdinalIgnoreCase);
         }
 
-        private static bool DescriptionRuleOverlaps(string? left, string? right)
+        private static bool DescriptionRuleOverlaps(
+            string? left,
+            EntityDescriptionMatchType leftMatchType,
+            string? right,
+            EntityDescriptionMatchType rightMatchType)
         {
             if (string.IsNullOrWhiteSpace(left) || string.IsNullOrWhiteSpace(right))
             {
                 return true;
             }
 
-            return string.Equals(left.Trim(), right.Trim(), StringComparison.OrdinalIgnoreCase);
+            var leftValue = left.Trim();
+            var rightValue = right.Trim();
+
+            if (leftMatchType == EntityDescriptionMatchType.NotContains ||
+                rightMatchType == EntityDescriptionMatchType.NotContains)
+            {
+                if (leftMatchType == EntityDescriptionMatchType.NotContains &&
+                    rightMatchType == EntityDescriptionMatchType.NotContains)
+                {
+                    return true;
+                }
+
+                var excluded = leftMatchType == EntityDescriptionMatchType.NotContains ? leftValue : rightValue;
+                var included = leftMatchType == EntityDescriptionMatchType.NotContains ? rightValue : leftValue;
+
+                return !included.Contains(excluded, StringComparison.OrdinalIgnoreCase);
+            }
+
+            if (leftMatchType == EntityDescriptionMatchType.Equals &&
+                rightMatchType == EntityDescriptionMatchType.Equals)
+            {
+                return string.Equals(leftValue, rightValue, StringComparison.OrdinalIgnoreCase);
+            }
+
+            return leftValue.Contains(rightValue, StringComparison.OrdinalIgnoreCase) ||
+                rightValue.Contains(leftValue, StringComparison.OrdinalIgnoreCase);
         }
 
         private static string FormatRule(BudgetRuleEntity rule)
@@ -1149,7 +1184,7 @@ namespace KMLabs.ZakaInsights.Application.Services
 
             if (!string.IsNullOrWhiteSpace(rule.DescriptionContains))
             {
-                parts.Add($"contains \"{rule.DescriptionContains.Trim()}\"");
+                parts.Add($"{FormatDescriptionMatchType(rule.DescriptionMatchType)} \"{rule.DescriptionContains.Trim()}\"");
             }
 
             return parts.Count == 0
@@ -1459,7 +1494,8 @@ namespace KMLabs.ZakaInsights.Application.Services
                         UserId = rule.UserId,
                         Provider = rule.Provider,
                         Category = rule.Category,
-                        DescriptionContains = rule.DescriptionContains
+                        DescriptionContains = rule.DescriptionContains,
+                        DescriptionMatchType = rule.DescriptionMatchType
                     })
                     .ToList();
             }
@@ -1473,7 +1509,54 @@ namespace KMLabs.ZakaInsights.Application.Services
             {
                 Provider = Clean(request.Provider),
                 Category = Clean(request.Category),
-                DescriptionContains = Clean(request.DescriptionContains)
+                DescriptionContains = Clean(request.DescriptionContains),
+                DescriptionMatchType = ToEntityMatchType(request.DescriptionMatchType)
+            };
+        }
+
+        private static bool DescriptionMatches(BudgetRuleEntity rule, string description)
+        {
+            if (string.IsNullOrWhiteSpace(rule.DescriptionContains))
+            {
+                return true;
+            }
+
+            var value = rule.DescriptionContains.Trim();
+            return rule.DescriptionMatchType switch
+            {
+                EntityDescriptionMatchType.Equals => string.Equals(description, value, StringComparison.OrdinalIgnoreCase),
+                EntityDescriptionMatchType.NotContains => !description.Contains(value, StringComparison.OrdinalIgnoreCase),
+                _ => description.Contains(value, StringComparison.OrdinalIgnoreCase)
+            };
+        }
+
+        private static string FormatDescriptionMatchType(EntityDescriptionMatchType matchType)
+        {
+            return matchType switch
+            {
+                EntityDescriptionMatchType.Equals => "equals",
+                EntityDescriptionMatchType.NotContains => "does not contain",
+                _ => "contains"
+            };
+        }
+
+        private static KMLabs.ZakaInsights.DTOs.Rules.DescriptionMatchType ToDtoMatchType(EntityDescriptionMatchType matchType)
+        {
+            return matchType switch
+            {
+                EntityDescriptionMatchType.Equals => KMLabs.ZakaInsights.DTOs.Rules.DescriptionMatchType.Equals,
+                EntityDescriptionMatchType.NotContains => KMLabs.ZakaInsights.DTOs.Rules.DescriptionMatchType.NotContains,
+                _ => KMLabs.ZakaInsights.DTOs.Rules.DescriptionMatchType.Contains
+            };
+        }
+
+        private static EntityDescriptionMatchType ToEntityMatchType(KMLabs.ZakaInsights.DTOs.Rules.DescriptionMatchType matchType)
+        {
+            return matchType switch
+            {
+                KMLabs.ZakaInsights.DTOs.Rules.DescriptionMatchType.Equals => EntityDescriptionMatchType.Equals,
+                KMLabs.ZakaInsights.DTOs.Rules.DescriptionMatchType.NotContains => EntityDescriptionMatchType.NotContains,
+                _ => EntityDescriptionMatchType.Contains
             };
         }
 
