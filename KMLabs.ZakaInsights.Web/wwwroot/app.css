@@ -1343,6 +1343,13 @@ a {
     overflow-x: hidden;
 }
 
+.category-workspace-panel {
+    height: calc(100vh - 222px);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+
 .insights-workspace-panel > .transactions-heading {
     position: sticky;
     top: 0;
@@ -1999,67 +2006,104 @@ body.dark-mode .apexcharts-menu-item:hover {
     min-height: 560px;
 }
 
+.category-workspace-panel .transaction-category-layout {
+    flex: 1 1 auto;
+    height: auto;
+    min-height: 0;
+}
+
 .transaction-category-list {
     min-width: 0;
+    height: 100%;
+    max-height: none;
+    grid-template-rows: auto minmax(0, 1fr);
 }
 
 .transaction-category-detail {
     min-width: 0;
     min-height: 0;
     height: 100%;
-    overflow: hidden;
+    max-height: none;
+    overflow-y: auto;
+    overflow-x: hidden;
     align-content: stretch;
+    scrollbar-gutter: stable;
 }
 
 .transaction-category-detail-scroll {
     min-height: 0;
-    height: 100%;
     display: grid;
     align-content: start;
     gap: 14px;
-    overflow-y: auto;
-    overflow-x: hidden;
+    overflow: visible;
     padding-right: 4px;
-    scrollbar-gutter: stable;
 }
 
 .category-rules-table,
 .category-transactions-table {
     margin-bottom: 8px;
+    min-height: 0;
 }
 
 .category-rules-table {
-    max-height: 190px;
-    overflow: auto;
+    flex: 0 0 auto;
+    max-height: 170px;
+    display: flex;
+    flex-direction: column;
+    overflow-x: auto;
+    overflow-y: hidden;
     border: 1px solid #e3e3e3;
     border-radius: 12px;
 }
 
-.category-rules-table .insights-native-table {
+.category-rules-table .insights-native-table,
+.category-rules-table .category-fixed-table-header,
+.category-rules-table .category-fixed-table-body {
     min-width: 620px;
+}
+
+.category-rules-table .insights-native-table {
     border-collapse: separate;
     border-spacing: 0;
 }
 
-.category-rules-table .insights-native-table thead th {
-    position: sticky;
-    top: 0;
-    z-index: 3;
+.category-fixed-table-header,
+.category-fixed-table-footer {
+    flex: 0 0 auto;
     background: #ffffff;
 }
 
-.category-transactions-table .transactions-table-header,
-.category-transactions-table .transactions-table-footer,
-.category-transactions-table .transactions-table-body,
-.category-transactions-table .insights-native-table {
+.category-fixed-table-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+}
+
+.category-transactions-table {
+    display: flex;
+    flex-direction: column;
+    height: clamp(300px, calc(100vh - 390px), 460px);
+    max-height: 460px;
+    overflow-x: auto;
+    overflow-y: hidden;
+}
+
+.category-transactions-table table,
+.category-transactions-table .category-fixed-table-header,
+.category-transactions-table .category-fixed-table-body,
+.category-transactions-table .category-fixed-table-footer {
     min-width: 1180px;
 }
 
-.category-transactions-table .transactions-table-body {
-    height: clamp(300px, calc(100vh - 390px), 460px);
-    max-height: 460px;
-    overflow-y: auto;
-    overflow-x: auto;
+.category-transactions-table .category-fixed-table-body {
+    min-height: 160px;
+}
+
+.category-transactions-table .category-fixed-table-footer td {
+    border-top: 1px solid #d8d8d8;
+    background: #ffffff;
+    font-weight: 950;
 }
 
 .category-transactions-table .budget-empty-state {
@@ -3645,6 +3689,14 @@ body.dark-mode .apexcharts-menu-item:hover {
     font-weight: 900;
 }
 
+.budget-stats small {
+    display: block;
+    margin-top: 4px;
+    color: #555;
+    font-size: 0.82rem;
+    font-weight: 900;
+}
+
 .budget-detail-progress {
     margin-bottom: 20px;
 }
@@ -4594,6 +4646,8 @@ body.dark-mode .budget-daily-chart,
 body.dark-mode .budget-breakdown-view,
 body.dark-mode .budget-table,
 body.dark-mode .budget-rules-table,
+body.dark-mode .category-fixed-table-header,
+body.dark-mode .category-fixed-table-footer,
 body.dark-mode .auth-card,
 body.dark-mode .profile-card,
 body.dark-mode .chat-shell,
@@ -4911,6 +4965,7 @@ body.dark-mode .budget-list em,
 body.dark-mode .budget-detail-header span,
 body.dark-mode .budget-detail-header small,
 body.dark-mode .budget-stats span,
+body.dark-mode .budget-stats small,
 body.dark-mode .upload-card span,
 body.dark-mode .upload-card small,
 body.dark-mode .drop-zone span,

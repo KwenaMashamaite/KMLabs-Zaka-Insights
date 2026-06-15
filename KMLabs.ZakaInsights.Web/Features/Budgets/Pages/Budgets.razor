@@ -295,8 +295,9 @@
                                 <strong>@(SelectedBudget.IsSystemGenerated ? "N/A" : FormatCurrency(SelectedBudget.Amount))</strong>
                             </div>
                             <div>
-                                <span>Used</span>
-                                <strong>@GetBudgetUsage(SelectedBudget).ToString("0.#")%</strong>
+                                <span>Spent</span>
+                                <strong>@FormatCurrency(SelectedBudget.SpentAmount)</strong>
+                                <small>@GetBudgetUsage(SelectedBudget).ToString("0.#")%</small>
                             </div>
                             @if (IsOverBudget(SelectedBudget))
                             {
@@ -307,12 +308,9 @@
                                 </div>
                             }
                             <div>
-                                <span>Spent</span>
-                                <strong>@FormatCurrency(SelectedBudget.SpentAmount)</strong>
-                            </div>
-                            <div>
                                 <span>Remaining</span>
                                 <strong>@(SelectedBudget.IsSystemGenerated ? "N/A" : FormatCurrency(GetBudgetRemainingAmount(SelectedBudget)))</strong>
+                                <small>@(SelectedBudget.IsSystemGenerated ? "N/A" : $"{GetBudgetRemainingUsage(SelectedBudget):0.#}%")</small>
                             </div>
                             <div>
                                 <span>Transactions</span>

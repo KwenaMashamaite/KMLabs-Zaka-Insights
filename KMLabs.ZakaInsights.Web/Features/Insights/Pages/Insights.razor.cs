@@ -773,6 +773,11 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
             return activeView == view ? "active-view-button" : string.Empty;
         }
 
+        private string WorkspacePanelClass =>
+            activeView == InsightView.Transactions && transactionSubView == TransactionSubView.Categories
+                ? "insight-panel insights-workspace-panel category-workspace-panel"
+                : "insight-panel insights-workspace-panel";
+
         private string GetDailySpendGraphButtonClass(DailySpendGraphView view)
         {
             return dailySpendGraphView == view ? "active-view-button" : string.Empty;

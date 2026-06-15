@@ -965,6 +965,16 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
             return Math.Max(0m, budget.Amount - budget.SpentAmount);
         }
 
+        private static decimal GetBudgetRemainingUsage(Budget budget)
+        {
+            if (budget.Amount <= 0m)
+            {
+                return 0m;
+            }
+
+            return Math.Max(0m, GetBudgetRemainingAmount(budget) / budget.Amount * 100m);
+        }
+
         private static decimal GetBudgetOverspendAmount(Budget budget)
         {
             return budget.IsSystemGenerated ? 0m : Math.Max(0m, budget.SpentAmount - budget.Amount);
