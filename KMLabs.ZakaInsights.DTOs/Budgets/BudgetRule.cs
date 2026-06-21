@@ -6,6 +6,6 @@ namespace KMLabs.ZakaInsights.DTOs.Budgets
         int Id,
         string? Provider,
         string? Category,
-        string? DescriptionContains,
-        DescriptionMatchType DescriptionMatchType = DescriptionMatchType.Contains);
+        string? DescriptionValue,
+        DescriptionMatchType DescriptionMatchType);
 }

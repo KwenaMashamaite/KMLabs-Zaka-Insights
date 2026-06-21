@@ -597,7 +597,7 @@
                             <aside class="transaction-category-list savings-goals-rail">
                                 <div class="panel-subheading">
                                     <span>Categories</span>
-                                    <strong>@transactionCategories.Count</strong>
+                                    <strong>@VisibleTransactionCategories.Count</strong>
                                 </div>
                                 <MudButton Variant="Variant.Filled"
                                            Color="Color.Primary"
@@ -607,7 +607,7 @@
                                            OnClick="OpenCreateCategoryDialog">
                                     Add category
                                 </MudButton>
-                                @if (!transactionCategories.Any())
+                                @if (!VisibleTransactionCategories.Any())
                                 {
                                     <div class="budget-empty-state">
                                         <strong>No categories yet</strong>
@@ -617,7 +617,7 @@
                                 else
                                 {
                                     <div class="savings-goal-list">
-                                    @foreach (var category in transactionCategories)
+                                    @foreach (var category in VisibleTransactionCategories)
                                     {
                                         <button type="button"
                                                 class="@GetCategoryCardClass(category)"
@@ -671,19 +671,107 @@
 
                                     <div class="budget-rule-summary">
                                         <div class="panel-subheading">
-                                            <span>Rules</span>
+                                            <span>@GetCategoryRuleSectionLabel(SelectedTransactionCategory)</span>
                                             <div class="budget-view-tabs">
                                                 <button type="button" class="plain-panel-action" @onclick="ToggleCategoryRules">
                                                     @(showCategoryRules ? "Hide" : "Show")
                                                 </button>
-                                                <strong>@SelectedTransactionCategory.Rules.Count</strong>
+                                                <strong>@GetCategoryRuleSectionCount(SelectedTransactionCategory)</strong>
                                             </div>
                                         </div>
 
                                         @if (showCategoryRules)
                                         {
-                                            <div class="budget-rules-table category-rules-table">
-                                                <div class="category-fixed-table-header">
+                                            @if (SelectedTransactionCategory.Parents.Count > 0)
+                                            {
+                                                <div class="budget-rules-table">
+                                                    <table class="insights-native-table">
+                                                        <thead>
+                                                            <tr>
+                                                                <th>Parent category</th>
+                                                                <th></th>
+                                                            </tr>
+                                                        </thead>
+                                                        <tbody>
+                                                            @foreach (var parent in SelectedTransactionCategory.Parents)
+                                                            {
+                                                                <tr>
+                                                                    <td>@parent.Name</td>
+                                                                    <td class="table-action-cell">
+                                                                        <MudButton Variant="Variant.Outlined"
+                                                                                   Color="Color.Primary"
+                                                                                   Size="Size.Small"
+                                                                                   OnClick="SelectParentTransactionCategory">
+                                                                            View
+                                                                        </MudButton>
+                                                                    </td>
+                                                                </tr>
+                                                            }
+                                                        </tbody>
+                                                    </table>
+                                                </div>
+
+                                                @if (SelectedTransactionCategory.Rules.Count > 0)
+                                                {
+                                                    <div class="panel-subheading">
+                                                        <span>Rules</span>
+                                                        <strong>@SelectedTransactionCategory.Rules.Count</strong>
+                                                    </div>
+                                                    <div class="budget-rules-table category-rules-table">
+                                                        <table class="insights-native-table">
+                                                            <thead>
+                                                                <tr>
+                                                                    <th>Provider</th>
+                                                                    <th>Category</th>
+                                                                    <th>Description</th>
+                                                                </tr>
+                                                            </thead>
+                                                            <tbody>
+                                                                @foreach (var rule in SelectedTransactionCategory.Rules)
+                                                                {
+                                                                    <tr>
+                                                                        <td>@rule.Provider</td>
+                                                                        <td>@(rule.Category ?? "-")</td>
+                                                                        <td>@(string.IsNullOrWhiteSpace(rule.DescriptionValue) ? "-" : $"{FormatDescriptionMatchType(rule.DescriptionMatchType)} \"{rule.DescriptionValue}\"")</td>
+                                                                    </tr>
+                                                                }
+                                                            </tbody>
+                                                        </table>
+                                                    </div>
+                                                }
+                                            }
+                                            else if (SelectedTransactionCategory.Components.Count > 0)
+                                            {
+                                                <div class="budget-rules-table">
+                                                    <table class="insights-native-table">
+                                                        <thead>
+                                                            <tr>
+                                                                <th>Child category</th>
+                                                                <th></th>
+                                                            </tr>
+                                                        </thead>
+                                                        <tbody>
+                                                            @foreach (var component in SelectedTransactionCategory.Components)
+                                                            {
+                                                                <tr>
+                                                                    <td>@component.Name</td>
+                                                                    <td class="table-action-cell">
+                                                                        <MudButton Variant="Variant.Outlined"
+                                                                                   Color="Color.Primary"
+                                                                                   Size="Size.Small"
+                                                                                   OnClick="() => SelectTransactionCategory(component.CategoryId)">
+                                                                            View
+                                                                        </MudButton>
+                                                                    </td>
+                                                                </tr>
+                                                            }
+                                                        </tbody>
+                                                    </table>
+                                                </div>
+                                            }
+                                            else
+                                            {
+                                                <div class="budget-rules-table category-rules-table">
                                                     <table class="insights-native-table">
                                                         <thead>
                                                             <tr>
@@ -692,23 +780,19 @@
                                                                 <th>Description</th>
                                                             </tr>
                                                         </thead>
-                                                    </table>
-                                                </div>
-                                                <div class="category-fixed-table-body">
-                                                    <table class="insights-native-table">
                                                         <tbody>
                                                             @foreach (var rule in SelectedTransactionCategory.Rules)
                                                             {
                                                                 <tr>
                                                                     <td>@rule.Provider</td>
                                                                     <td>@(rule.Category ?? "-")</td>
-                                                                    <td>@(string.IsNullOrWhiteSpace(rule.DescriptionContains) ? "-" : $"contains \"{rule.DescriptionContains}\"")</td>
+                                                                    <td>@(string.IsNullOrWhiteSpace(rule.DescriptionValue) ? "-" : $"{FormatDescriptionMatchType(rule.DescriptionMatchType)} \"{rule.DescriptionValue}\"")</td>
                                                                 </tr>
                                                             }
                                                         </tbody>
                                                     </table>
                                                 </div>
-                                            </div>
+                                            }
                                         }
                                     </div>
 
@@ -878,11 +962,52 @@
                               Margin="Margin.Dense"
                               @bind-Value="categoryName" />
 
+                <div class="budget-basis-switch">
+                    <button type="button"
+                            class="@(IsCustomRuleCategory ? "active-view-button" : string.Empty)"
+                            @onclick="() => OnCategoryBasisChanged(CategoryBasis.CustomRules)">
+                        Custom rules
+                    </button>
+                    <button type="button"
+                            class="@(IsComponentCategory ? "active-view-button" : string.Empty)"
+                            @onclick="() => OnCategoryBasisChanged(CategoryBasis.Categories)">
+                        Categories
+                    </button>
+                </div>
+
                 <div class="category-rule-builder">
                     <div class="panel-subheading">
-                        <span>Rules</span>
-                        <strong>@categoryRules.Count</strong>
+                        <span>@(IsComponentCategory ? "Categories" : "Rules")</span>
+                        <strong>@(IsComponentCategory ? componentCategoryIds.Count : categoryRules.Count)</strong>
                     </div>
+                    @if (IsComponentCategory)
+                    {
+                        <div class="budget-component-list">
+                            <div class="budget-component-options">
+                                @foreach (var category in ComponentCategoryOptions)
+                                {
+                                    <button type="button" @onclick="() => AddComponentCategory(category.Id)">
+                                        <span>
+                                            <strong>@category.Name</strong>
+                                            <em>Created @category.CreatedAtUtc.ToString("dd MMM yyyy")</em>
+                                        </span>
+                                    </button>
+                                }
+                            </div>
+
+                            <div class="budget-rules">
+                                @foreach (var category in SelectedComponentCategories)
+                                {
+                                    <span>
+                                        @category.Name
+                                        <button type="button" @onclick="() => RemoveComponentCategory(category.Id)" aria-label="Remove category">x</button>
+                                    </span>
+                                }
+                            </div>
+                        </div>
+                    }
+                    else
+                    {
                     <div class="category-rule-grid">
                         <MudSelect T="string"
                                    Label="Bank"
@@ -927,15 +1052,15 @@
                                 </div>
                             }
                         </div>
-                        <MudSelect T="DescriptionMatchType"
+                        <MudSelect T="DescriptionMatchType?"
                                    Label="Description match"
                                    Variant="Variant.Outlined"
                                    Margin="Margin.Dense"
                                    Value="categoryRuleDescriptionMatchType"
                                    ValueChanged="OnCategoryRuleDescriptionMatchTypeChanged">
-                            <MudSelectItem T="DescriptionMatchType" Value="@DescriptionMatchType.Equals">Equals</MudSelectItem>
-                            <MudSelectItem T="DescriptionMatchType" Value="@DescriptionMatchType.Contains">Contains</MudSelectItem>
-                            <MudSelectItem T="DescriptionMatchType" Value="@DescriptionMatchType.NotContains">Not contains</MudSelectItem>
+                            <MudSelectItem T="DescriptionMatchType?" Value="@((DescriptionMatchType?)DescriptionMatchType.Equals)">Equals</MudSelectItem>
+                            <MudSelectItem T="DescriptionMatchType?" Value="@((DescriptionMatchType?)DescriptionMatchType.Contains)">Contains</MudSelectItem>
+                            <MudSelectItem T="DescriptionMatchType?" Value="@((DescriptionMatchType?)DescriptionMatchType.NotContains)">Not contains</MudSelectItem>
                         </MudSelect>
                         @if (IsCategoryRuleDescriptionExactMatch)
                         {
@@ -1001,6 +1126,7 @@
                             </span>
                         }
                     </div>
+                    }
                 </div>
 
                 <div class="modal-actions">

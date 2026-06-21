@@ -16,8 +16,8 @@ namespace KMLabs.ZakaInsights.DataAccess.Budgets.Entities
 
         public string? Category { get; set; }
 
-        public string? DescriptionContains { get; set; }
+        public string? DescriptionValue { get; set; }
 
-        public DescriptionMatchType DescriptionMatchType { get; set; } = DescriptionMatchType.Contains;
+        public DescriptionMatchType DescriptionMatchType { get; set; }
     }
 }

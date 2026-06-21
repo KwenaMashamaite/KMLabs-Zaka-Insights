@@ -11,5 +11,9 @@ namespace KMLabs.ZakaInsights.DataAccess.Categorization.Entities
         public DateTime CreatedAtUtc { get; set; }
 
         public ICollection<TransactionCategoryRule> Rules { get; set; } = new List<TransactionCategoryRule>();
+
+        public ICollection<TransactionCategoryComponent> Components { get; set; } = new List<TransactionCategoryComponent>();
+
+        public ICollection<TransactionCategoryComponent> ParentComponents { get; set; } = new List<TransactionCategoryComponent>();
     }
 }

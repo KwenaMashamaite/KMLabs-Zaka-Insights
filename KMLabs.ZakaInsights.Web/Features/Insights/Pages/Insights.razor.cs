@@ -61,10 +61,12 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
         private string? categoryRuleProvider;
         private string? categoryRuleCategory;
         private string? categoryRuleDescription;
-        private DescriptionMatchType categoryRuleDescriptionMatchType = DescriptionMatchType.Contains;
+        private DescriptionMatchType? categoryRuleDescriptionMatchType;
         private string? categoryRuleCategorySearch;
         private string? categoryRuleDescriptionSearch;
         private string? categoryActionErrorMessage;
+        private CategoryBasis categoryBasis = CategoryBasis.CustomRules;
+        private List<int> componentCategoryIds = [];
 
         private static readonly CultureInfo CurrencyCulture = CultureInfo.GetCultureInfo("en-ZA");
 
@@ -184,7 +186,13 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
 
         private TransactionCategory? SelectedTransactionCategory =>
             transactionCategories.FirstOrDefault(category => category.Id == selectedCategoryId) ??
-            transactionCategories.FirstOrDefault();
+            VisibleTransactionCategories.FirstOrDefault();
+
+        private IReadOnlyList<TransactionCategory> VisibleTransactionCategories =>
+            transactionCategories
+                .Where(category => !category.IsComponent)
+                .OrderBy(category => category.Name)
+                .ToList();
 
         private CategoryTransactionGroup? SelectedCategoryTransactionGroup =>
             SelectedTransactionCategory == null
@@ -198,12 +206,41 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
 
         private bool IsAddCategoryRuleDisabled =>
             string.IsNullOrWhiteSpace(categoryRuleProvider) ||
+            !categoryRuleDescriptionMatchType.HasValue ||
             (string.IsNullOrWhiteSpace(categoryRuleCategory) &&
                 string.IsNullOrWhiteSpace(categoryRuleDescription));
 
         private bool IsSaveCategoryDisabled =>
             string.IsNullOrWhiteSpace(categoryName) ||
-            categoryRules.Count == 0;
+            (categoryBasis == CategoryBasis.CustomRules && categoryRules.Count == 0) ||
+            (categoryBasis == CategoryBasis.Categories && componentCategoryIds.Count == 0);
+
+        private bool IsCustomRuleCategory => categoryBasis == CategoryBasis.CustomRules;
+
+        private bool IsComponentCategory => categoryBasis == CategoryBasis.Categories;
+
+        private IReadOnlyList<TransactionCategory> ComponentCategoryOptions
+        {
+            get
+            {
+                var currentId = editingCategoryId;
+                var selectedIds = componentCategoryIds.ToHashSet();
+
+                return transactionCategories
+                    .Where(category => !currentId.HasValue || category.Id != currentId.Value)
+                    .Where(category => !selectedIds.Contains(category.Id))
+                    .Where(category => !category.IsComponent ||
+                        (currentId.HasValue && category.ParentCategoryId == currentId.Value))
+                    .OrderBy(category => category.Name)
+                    .ToList();
+            }
+        }
+
+        private IReadOnlyList<TransactionCategory> SelectedComponentCategories =>
+            transactionCategories
+                .Where(category => componentCategoryIds.Contains(category.Id))
+                .OrderBy(category => category.Name)
+                .ToList();
 
         private IReadOnlyList<string> CategoryRuleCategoryOptions => categoryRuleOptions
             .Where(option => string.Equals(option.Provider, categoryRuleProvider, StringComparison.OrdinalIgnoreCase))
@@ -804,12 +841,42 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
             await LoadSelectedCategoryTransactionsAsync();
         }
 
+        private async Task SelectParentTransactionCategory()
+        {
+            if (SelectedTransactionCategory?.ParentCategoryId is not { } parentCategoryId)
+            {
+                return;
+            }
+
+            await SelectTransactionCategory(parentCategoryId);
+        }
+
+        private static string GetCategoryRuleSectionLabel(TransactionCategory category)
+        {
+            if (category.Parents.Count > 0)
+            {
+                return "Parent category";
+            }
+
+            return category.Components.Count > 0 ? "Child categories" : "Rules";
+        }
+
+        private static int GetCategoryRuleSectionCount(TransactionCategory category)
+        {
+            if (category.Parents.Count > 0)
+            {
+                return category.Parents.Count + category.Rules.Count;
+            }
+
+            return category.Components.Count > 0 ? category.Components.Count : category.Rules.Count;
+        }
+
         private static string FormatCategoryRuleLabel(SaveTransactionCategoryRuleRequest rule)
         {
             var parts = new[]
             {
                 string.IsNullOrWhiteSpace(rule.Category) ? null : rule.Category,
-                string.IsNullOrWhiteSpace(rule.DescriptionContains) ? null : $"{FormatDescriptionMatchType(rule.DescriptionMatchType)} \"{rule.DescriptionContains}\""
+                string.IsNullOrWhiteSpace(rule.DescriptionValue) ? null : $"{FormatDescriptionMatchType(rule.DescriptionMatchType)} \"{rule.DescriptionValue}\""
             }.Where(part => !string.IsNullOrWhiteSpace(part));
 
             return $"{rule.Provider} + {string.Join(" + ", parts)}";
@@ -817,7 +884,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
 
         private static string FormatCategoryRuleMatch(TransactionCategoryRule rule)
         {
-            return (string.IsNullOrWhiteSpace(rule.Category), string.IsNullOrWhiteSpace(rule.DescriptionContains)) switch
+            return (string.IsNullOrWhiteSpace(rule.Category), string.IsNullOrWhiteSpace(rule.DescriptionValue)) switch
             {
                 (false, false) => "Category + description",
                 (false, true) => "Category",
@@ -831,7 +898,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
             var parts = new[]
             {
                 string.IsNullOrWhiteSpace(rule.Category) ? null : rule.Category,
-                string.IsNullOrWhiteSpace(rule.DescriptionContains) ? null : $"{FormatDescriptionMatchType(rule.DescriptionMatchType)} \"{rule.DescriptionContains}\""
+                string.IsNullOrWhiteSpace(rule.DescriptionValue) ? null : $"{FormatDescriptionMatchType(rule.DescriptionMatchType)} \"{rule.DescriptionValue}\""
             }.Where(part => !string.IsNullOrWhiteSpace(part));
 
             return string.Join(" + ", parts);
@@ -842,6 +909,8 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
             editingCategoryId = null;
             categoryName = null;
             categoryRules = [];
+            componentCategoryIds = [];
+            categoryBasis = CategoryBasis.CustomRules;
             ClearCategoryRuleForm();
             categoryActionErrorMessage = null;
             isCategoryDialogOpen = true;
@@ -855,9 +924,15 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
                 .Select(rule => new SaveTransactionCategoryRuleRequest(
                     rule.Provider,
                     rule.Category,
-                    rule.DescriptionContains,
+                    rule.DescriptionValue,
                     rule.DescriptionMatchType))
                 .ToList();
+            componentCategoryIds = category.Components
+                .Select(component => component.CategoryId)
+                .ToList();
+            categoryBasis = componentCategoryIds.Count > 0
+                ? CategoryBasis.Categories
+                : CategoryBasis.CustomRules;
             ClearCategoryRuleForm();
             categoryActionErrorMessage = null;
             isCategoryDialogOpen = true;
@@ -868,6 +943,8 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
             isCategoryDialogOpen = false;
             editingCategoryId = null;
             categoryActionErrorMessage = null;
+            componentCategoryIds = [];
+            categoryBasis = CategoryBasis.CustomRules;
             ClearCategoryRuleForm();
         }
 
@@ -884,7 +961,8 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
             {
                 var request = new SaveTransactionCategoryRequest(
                     categoryName?.Trim() ?? string.Empty,
-                    categoryRules);
+                    IsCustomRuleCategory ? categoryRules : [],
+                    IsComponentCategory ? componentCategoryIds : []);
 
                 if (editingCategoryId.HasValue)
                 {
@@ -938,9 +1016,42 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
                 categoryRuleProvider?.Trim() ?? string.Empty,
                 Clean(categoryRuleCategory),
                 Clean(categoryRuleDescription),
-                categoryRuleDescriptionMatchType));
+                categoryRuleDescriptionMatchType!.Value));
 
             ClearCategoryRuleForm();
+        }
+
+        private void OnCategoryBasisChanged(CategoryBasis basis)
+        {
+            categoryBasis = basis;
+            categoryActionErrorMessage = null;
+            ClearCategoryRuleForm();
+
+            if (IsCustomRuleCategory)
+            {
+                componentCategoryIds = [];
+            }
+            else
+            {
+                categoryRules = [];
+            }
+        }
+
+        private void AddComponentCategory(int categoryId)
+        {
+            if (categoryId <= 0 || componentCategoryIds.Contains(categoryId))
+            {
+                return;
+            }
+
+            componentCategoryIds.Add(categoryId);
+            categoryRules = [];
+            categoryBasis = CategoryBasis.Categories;
+        }
+
+        private void RemoveComponentCategory(int categoryId)
+        {
+            componentCategoryIds.Remove(categoryId);
         }
 
         private void RemoveCategoryRule(SaveTransactionCategoryRuleRequest rule)
@@ -953,7 +1064,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
             categoryRuleProvider = Clean(value);
             categoryRuleCategory = null;
             categoryRuleDescription = null;
-            categoryRuleDescriptionMatchType = DescriptionMatchType.Contains;
+            categoryRuleDescriptionMatchType = null;
             categoryRuleCategorySearch = null;
             categoryRuleDescriptionSearch = null;
             isCategoryRuleCategoryDropdownOpen = false;
@@ -982,7 +1093,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
             isCategoryRuleCategoryDropdownOpen = false;
         }
 
-        private void OnCategoryRuleDescriptionMatchTypeChanged(DescriptionMatchType value)
+        private void OnCategoryRuleDescriptionMatchTypeChanged(DescriptionMatchType? value)
         {
             categoryRuleDescriptionMatchType = value;
             categoryRuleDescription = null;
@@ -1016,7 +1127,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
             categoryRuleProvider = null;
             categoryRuleCategory = null;
             categoryRuleDescription = null;
-            categoryRuleDescriptionMatchType = DescriptionMatchType.Contains;
+            categoryRuleDescriptionMatchType = null;
             categoryRuleCategorySearch = null;
             categoryRuleDescriptionSearch = null;
             isCategoryRuleCategoryDropdownOpen = false;
@@ -1082,7 +1193,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
 
                 var categoryTransactions = new List<InsightTransactionRow>();
 
-                foreach (var rule in SelectedTransactionCategory.Rules)
+                foreach (var rule in GetEffectiveCategoryRules(SelectedTransactionCategory))
                 {
                     if (string.Equals(rule.Provider, "Capitec", StringComparison.OrdinalIgnoreCase))
                     {
@@ -1174,8 +1285,42 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
             }
         }
 
-        private static bool MatchesCategory(TransactionCategory category, InsightTransactionRow transaction)
+        private IReadOnlyList<TransactionCategoryRule> GetEffectiveCategoryRules(TransactionCategory category)
         {
+            return GetEffectiveCategoryRules(category, []);
+        }
+
+        private IReadOnlyList<TransactionCategoryRule> GetEffectiveCategoryRules(
+            TransactionCategory category,
+            HashSet<int> visitedCategoryIds)
+        {
+            if (!visitedCategoryIds.Add(category.Id))
+            {
+                return [];
+            }
+
+            if (category.Components.Count == 0)
+            {
+                return category.Rules;
+            }
+
+            return category.Components
+                .Select(component => transactionCategories.FirstOrDefault(child => child.Id == component.CategoryId))
+                .Where(child => child != null)
+                .SelectMany(child => GetEffectiveCategoryRules(child!, visitedCategoryIds))
+                .DistinctBy(rule => rule.Id)
+                .ToList();
+        }
+
+        private bool MatchesCategory(TransactionCategory category, InsightTransactionRow transaction)
+        {
+            if (category.Components.Count > 0)
+            {
+                return category.Components.Any(component =>
+                    transactionCategories.FirstOrDefault(child => child.Id == component.CategoryId) is { } childCategory &&
+                    MatchesCategory(childCategory, transaction));
+            }
+
             return category.Rules.Any(rule => MatchesCategoryRule(rule, transaction));
         }
 
@@ -1202,12 +1347,12 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
 
         private static bool DescriptionMatches(TransactionCategoryRule rule, string description)
         {
-            if (string.IsNullOrWhiteSpace(rule.DescriptionContains))
+            if (string.IsNullOrWhiteSpace(rule.DescriptionValue))
             {
                 return true;
             }
 
-            var value = rule.DescriptionContains.Trim();
+            var value = rule.DescriptionValue.Trim();
             return rule.DescriptionMatchType switch
             {
                 DescriptionMatchType.Equals => string.Equals(description, value, StringComparison.OrdinalIgnoreCase),
@@ -1716,6 +1861,12 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
         {
             Bar,
             Movement
+        }
+
+        private enum CategoryBasis
+        {
+            CustomRules,
+            Categories
         }
 
         private sealed record SortOption(string Value, string Label);

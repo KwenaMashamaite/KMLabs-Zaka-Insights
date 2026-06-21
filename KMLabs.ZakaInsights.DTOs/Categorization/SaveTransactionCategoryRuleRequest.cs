@@ -5,6 +5,6 @@ namespace KMLabs.ZakaInsights.DTOs.Categorization
     public sealed record SaveTransactionCategoryRuleRequest(
         string Provider,
         string? Category,
-        string? DescriptionContains,
-        DescriptionMatchType DescriptionMatchType = DescriptionMatchType.Contains);
+        string? DescriptionValue,
+        DescriptionMatchType DescriptionMatchType);
 }

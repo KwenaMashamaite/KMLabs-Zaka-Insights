@@ -363,6 +363,10 @@
 
                                     @if (SelectedBudget.Rules.Count > 0)
                                     {
+                                        <div class="panel-subheading">
+                                            <span>Rules</span>
+                                            <strong>@SelectedBudget.Rules.Count</strong>
+                                        </div>
                                         <div class="budget-rules-table">
                                             <table class="insights-native-table">
                                                 <thead>
@@ -378,7 +382,7 @@
                                                         <tr>
                                                             <td>@FormatRuleProvider(rule)</td>
                                                             <td>@(rule.Category ?? "-")</td>
-                                                            <td>@(string.IsNullOrWhiteSpace(rule.DescriptionContains) ? "-" : $"contains \"{rule.DescriptionContains}\"")</td>
+                                                            <td>@(string.IsNullOrWhiteSpace(rule.DescriptionValue) ? "-" : $"contains \"{rule.DescriptionValue}\"")</td>
                                                         </tr>
                                                     }
                                                 </tbody>
@@ -438,7 +442,7 @@
                                                         <tr>
                                                             <td>@FormatRuleProvider(rule)</td>
                                                             <td>@(rule.Category ?? "-")</td>
-                                                            <td>@(string.IsNullOrWhiteSpace(rule.DescriptionContains) ? "-" : $"contains \"{rule.DescriptionContains}\"")</td>
+                                                            <td>@(string.IsNullOrWhiteSpace(rule.DescriptionValue) ? "-" : $"contains \"{rule.DescriptionValue}\"")</td>
                                                         </tr>
                                                     }
                                                 </tbody>
@@ -821,15 +825,15 @@
                                 </div>
                             }
                         </div>
-                        <MudSelect T="DescriptionMatchType"
+                        <MudSelect T="DescriptionMatchType?"
                                    Label="Description match"
                                    Variant="Variant.Outlined"
                                    Margin="Margin.Dense"
                                    Value="ruleDescriptionMatchType"
                                    ValueChanged="OnRuleDescriptionMatchTypeChanged">
-                            <MudSelectItem T="DescriptionMatchType" Value="@DescriptionMatchType.Equals">Equals</MudSelectItem>
-                            <MudSelectItem T="DescriptionMatchType" Value="@DescriptionMatchType.Contains">Contains</MudSelectItem>
-                            <MudSelectItem T="DescriptionMatchType" Value="@DescriptionMatchType.NotContains">Not contains</MudSelectItem>
+                            <MudSelectItem T="DescriptionMatchType?" Value="@((DescriptionMatchType?)DescriptionMatchType.Equals)">Equals</MudSelectItem>
+                            <MudSelectItem T="DescriptionMatchType?" Value="@((DescriptionMatchType?)DescriptionMatchType.Contains)">Contains</MudSelectItem>
+                            <MudSelectItem T="DescriptionMatchType?" Value="@((DescriptionMatchType?)DescriptionMatchType.NotContains)">Not contains</MudSelectItem>
                         </MudSelect>
                         @if (IsDescriptionExactMatch)
                         {

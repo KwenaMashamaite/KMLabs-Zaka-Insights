@@ -121,12 +121,12 @@ namespace KMLabs.ZakaInsights.DataAccess.Budgets.Migrations
                         .HasMaxLength(120)
                         .HasColumnType("character varying(120)");
 
-                    b.Property<string>("DescriptionContains")
-                        .HasMaxLength(240)
-                        .HasColumnType("character varying(240)");
-
                     b.Property<int>("DescriptionMatchType")
                         .HasColumnType("integer");
+
+                    b.Property<string>("DescriptionValue")
+                        .HasMaxLength(240)
+                        .HasColumnType("character varying(240)");
 
                     b.Property<string>("Provider")
                         .HasMaxLength(40)

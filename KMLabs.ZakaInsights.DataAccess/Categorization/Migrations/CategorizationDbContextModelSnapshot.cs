@@ -52,6 +52,35 @@ namespace KMLabs.ZakaInsights.DataAccess.Categorization.Migrations
                     b.ToTable("TransactionCategories", "categorization");
                 });
 
+            modelBuilder.Entity("KMLabs.ZakaInsights.DataAccess.Categorization.Entities.TransactionCategoryComponent", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("ChildCategoryId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("ParentCategoryId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ChildCategoryId")
+                        .IsUnique();
+
+                    b.HasIndex("ParentCategoryId");
+
+                    b.ToTable("TransactionCategoryComponents", "categorization");
+                });
+
             modelBuilder.Entity("KMLabs.ZakaInsights.DataAccess.Categorization.Entities.TransactionCategoryRule", b =>
                 {
                     b.Property<int>("Id")
@@ -64,12 +93,12 @@ namespace KMLabs.ZakaInsights.DataAccess.Categorization.Migrations
                         .HasMaxLength(40)
                         .HasColumnType("character varying(40)");
 
-                    b.Property<string>("DescriptionContains")
-                        .HasMaxLength(240)
-                        .HasColumnType("character varying(240)");
-
                     b.Property<int>("DescriptionMatchType")
                         .HasColumnType("integer");
+
+                    b.Property<string>("DescriptionValue")
+                        .HasMaxLength(240)
+                        .HasColumnType("character varying(240)");
 
                     b.Property<string>("Provider")
                         .IsRequired()
@@ -91,6 +120,25 @@ namespace KMLabs.ZakaInsights.DataAccess.Categorization.Migrations
                     b.ToTable("TransactionCategoryRules", "categorization");
                 });
 
+            modelBuilder.Entity("KMLabs.ZakaInsights.DataAccess.Categorization.Entities.TransactionCategoryComponent", b =>
+                {
+                    b.HasOne("KMLabs.ZakaInsights.DataAccess.Categorization.Entities.TransactionCategory", "ChildCategory")
+                        .WithMany("ParentComponents")
+                        .HasForeignKey("ChildCategoryId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("KMLabs.ZakaInsights.DataAccess.Categorization.Entities.TransactionCategory", "ParentCategory")
+                        .WithMany("Components")
+                        .HasForeignKey("ParentCategoryId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("ChildCategory");
+
+                    b.Navigation("ParentCategory");
+                });
+
             modelBuilder.Entity("KMLabs.ZakaInsights.DataAccess.Categorization.Entities.TransactionCategoryRule", b =>
                 {
                     b.HasOne("KMLabs.ZakaInsights.DataAccess.Categorization.Entities.TransactionCategory", "TransactionCategory")
@@ -104,6 +152,10 @@ namespace KMLabs.ZakaInsights.DataAccess.Categorization.Migrations
 
             modelBuilder.Entity("KMLabs.ZakaInsights.DataAccess.Categorization.Entities.TransactionCategory", b =>
                 {
+                    b.Navigation("Components");
+
+                    b.Navigation("ParentComponents");
+
                     b.Navigation("Rules");
                 });
 #pragma warning restore 612, 618

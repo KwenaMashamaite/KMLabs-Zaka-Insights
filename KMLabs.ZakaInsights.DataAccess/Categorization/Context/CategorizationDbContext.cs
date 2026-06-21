@@ -14,6 +14,8 @@ namespace KMLabs.ZakaInsights.DataAccess.Categorization.Context
 
         public DbSet<TransactionCategoryRule> TransactionCategoryRules => Set<TransactionCategoryRule>();
 
+        public DbSet<TransactionCategoryComponent> TransactionCategoryComponents => Set<TransactionCategoryComponent>();
+
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             modelBuilder.HasDefaultSchema("categorization");

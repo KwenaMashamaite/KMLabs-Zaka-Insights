@@ -23,7 +23,7 @@ namespace KMLabs.ZakaInsights.DataAccess.Categorization.Configurations
             builder.Property(rule => rule.Category)
                 .HasMaxLength(40);
 
-            builder.Property(rule => rule.DescriptionContains)
+            builder.Property(rule => rule.DescriptionValue)
                 .HasMaxLength(240);
 
             builder.Property(rule => rule.DescriptionMatchType)

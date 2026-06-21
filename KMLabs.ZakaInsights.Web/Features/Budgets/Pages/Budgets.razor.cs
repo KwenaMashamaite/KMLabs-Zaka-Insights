@@ -51,7 +51,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
         private string? ruleProvider;
         private string? ruleCategory;
         private string? ruleDescription;
-        private DescriptionMatchType ruleDescriptionMatchType = DescriptionMatchType.Contains;
+        private DescriptionMatchType? ruleDescriptionMatchType;
         private string? categorySearch;
         private string? descriptionSearch;
         private List<CreateBudgetRuleRequest> budgetRules = [];
@@ -146,6 +146,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
         private bool IsAddRuleDisabled =>
             !IsCustomRuleBudget ||
             string.IsNullOrWhiteSpace(ruleProvider) ||
+            !ruleDescriptionMatchType.HasValue ||
             (string.IsNullOrWhiteSpace(ruleCategory) &&
                 string.IsNullOrWhiteSpace(ruleDescription));
 
@@ -646,7 +647,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
                     .Select(rule => new CreateBudgetRuleRequest(
                         rule.Provider,
                         rule.Category,
-                        rule.DescriptionContains,
+                        rule.DescriptionValue,
                         rule.DescriptionMatchType))
                     .ToList();
             ClearRuleForm();
@@ -676,7 +677,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
                 Clean(ruleProvider),
                 Clean(ruleCategory),
                 Clean(ruleDescription),
-                ruleDescriptionMatchType));
+                ruleDescriptionMatchType!.Value));
 
             selectedTransactionCategoryId = null;
             componentBudgetIds = [];
@@ -1125,7 +1126,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
             return GetRuleLabel(new CreateBudgetRuleRequest(
                 rule.Provider,
                 rule.Category,
-                rule.DescriptionContains,
+                rule.DescriptionValue,
                 rule.DescriptionMatchType));
         }
 
@@ -1136,7 +1137,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
 
         private static string FormatRuleMatch(BudgetRule rule)
         {
-            return (string.IsNullOrWhiteSpace(rule.Category), string.IsNullOrWhiteSpace(rule.DescriptionContains)) switch
+            return (string.IsNullOrWhiteSpace(rule.Category), string.IsNullOrWhiteSpace(rule.DescriptionValue)) switch
             {
                 (false, false) => "Category + description",
                 (false, true) => "Category",
@@ -1150,7 +1151,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
             var parts = new[]
             {
                 string.IsNullOrWhiteSpace(rule.Category) ? null : rule.Category,
-                string.IsNullOrWhiteSpace(rule.DescriptionContains) ? null : $"{FormatDescriptionMatchType(rule.DescriptionMatchType)} \"{rule.DescriptionContains}\""
+                string.IsNullOrWhiteSpace(rule.DescriptionValue) ? null : $"{FormatDescriptionMatchType(rule.DescriptionMatchType)} \"{rule.DescriptionValue}\""
             }.Where(part => !string.IsNullOrWhiteSpace(part));
 
             return string.Join(" + ", parts);
@@ -1162,7 +1163,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
             {
                 string.IsNullOrWhiteSpace(rule.Provider) ? null : rule.Provider,
                 string.IsNullOrWhiteSpace(rule.Category) ? null : rule.Category,
-                string.IsNullOrWhiteSpace(rule.DescriptionContains) ? null : $"{FormatDescriptionMatchType(rule.DescriptionMatchType)} \"{rule.DescriptionContains}\""
+                string.IsNullOrWhiteSpace(rule.DescriptionValue) ? null : $"{FormatDescriptionMatchType(rule.DescriptionMatchType)} \"{rule.DescriptionValue}\""
             }.Where(part => !string.IsNullOrWhiteSpace(part));
 
             return string.Join(" + ", parts);
@@ -1303,7 +1304,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
             ruleProvider = null;
             ruleCategory = null;
             ruleDescription = null;
-            ruleDescriptionMatchType = DescriptionMatchType.Contains;
+            ruleDescriptionMatchType = null;
             categorySearch = null;
             descriptionSearch = null;
             isCategoryDropdownOpen = false;
@@ -1315,7 +1316,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
             ruleProvider = Clean(value);
             ruleCategory = null;
             ruleDescription = null;
-            ruleDescriptionMatchType = DescriptionMatchType.Contains;
+            ruleDescriptionMatchType = null;
             categorySearch = null;
             descriptionSearch = null;
             isCategoryDropdownOpen = false;
@@ -1345,7 +1346,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
             isCategoryDropdownOpen = false;
         }
 
-        private void OnRuleDescriptionMatchTypeChanged(DescriptionMatchType value)
+        private void OnRuleDescriptionMatchTypeChanged(DescriptionMatchType? value)
         {
             ruleDescriptionMatchType = value;
             ruleDescription = null;

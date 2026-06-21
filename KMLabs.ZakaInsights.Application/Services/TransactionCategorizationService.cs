@@ -6,6 +6,7 @@ using KMLabs.ZakaInsights.DTOs.Categorization;
 using KMLabs.ZakaInsights.DTOs.Rules;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using ComponentEntity = KMLabs.ZakaInsights.DataAccess.Categorization.Entities.TransactionCategoryComponent;
 using CategoryEntity = KMLabs.ZakaInsights.DataAccess.Categorization.Entities.TransactionCategory;
 using EntityDescriptionMatchType = KMLabs.ZakaInsights.DataAccess.Rules.DescriptionMatchType;
 using RuleEntity = KMLabs.ZakaInsights.DataAccess.Categorization.Entities.TransactionCategoryRule;
@@ -44,6 +45,10 @@ namespace KMLabs.ZakaInsights.Application.Services
             var categories = await _categorizationDb.TransactionCategories
                 .AsNoTracking()
                 .Include(category => category.Rules)
+                .Include(category => category.Components)
+                    .ThenInclude(component => component.ChildCategory)
+                .Include(category => category.ParentComponents)
+                    .ThenInclude(component => component.ParentCategory)
                 .Where(category => category.UserId == _currentUser.UserId)
                 .OrderBy(category => category.Name)
                 .ToListAsync(ct);
@@ -100,6 +105,7 @@ namespace KMLabs.ZakaInsights.Application.Services
             CancellationToken ct = default)
         {
             Validate(request);
+            var components = await GetValidatedComponentsAsync(request.ComponentCategoryIds, null, ct);
 
             var category = new CategoryEntity
             {
@@ -114,10 +120,16 @@ namespace KMLabs.ZakaInsights.Application.Services
                 category.Rules.Add(rule);
             }
 
+            foreach (var component in components.Select(ToComponentEntity))
+            {
+                component.UserId = _currentUser.UserId;
+                category.Components.Add(component);
+            }
+
             _categorizationDb.TransactionCategories.Add(category);
             await _categorizationDb.SaveChangesAsync(ct);
 
-            return ToDto(category);
+            return await GetCategoryAsync(category.Id, ct);
         }
 
         /// <inheritdoc />
@@ -130,6 +142,7 @@ namespace KMLabs.ZakaInsights.Application.Services
 
             var category = await _categorizationDb.TransactionCategories
                 .Include(category => category.Rules)
+                .Include(category => category.Components)
                 .FirstOrDefaultAsync(
                     category => category.Id == id && category.UserId == _currentUser.UserId,
                     ct);
@@ -139,9 +152,13 @@ namespace KMLabs.ZakaInsights.Application.Services
                 throw new InvalidOperationException("Transaction category not found.");
             }
 
+            var components = await GetValidatedComponentsAsync(request.ComponentCategoryIds, id, ct);
+
             category.Name = request.Name.Trim();
             _categorizationDb.TransactionCategoryRules.RemoveRange(category.Rules);
+            _categorizationDb.TransactionCategoryComponents.RemoveRange(category.Components);
             category.Rules.Clear();
+            category.Components.Clear();
 
             foreach (var rule in request.Rules.Select(ToRuleEntity))
             {
@@ -149,7 +166,29 @@ namespace KMLabs.ZakaInsights.Application.Services
                 category.Rules.Add(rule);
             }
 
+            foreach (var component in components.Select(ToComponentEntity))
+            {
+                component.UserId = _currentUser.UserId;
+                category.Components.Add(component);
+            }
+
             await _categorizationDb.SaveChangesAsync(ct);
+
+            return await GetCategoryAsync(category.Id, ct);
+        }
+
+        private async Task<TransactionCategory> GetCategoryAsync(int id, CancellationToken ct)
+        {
+            var category = await _categorizationDb.TransactionCategories
+                .AsNoTracking()
+                .Include(item => item.Rules)
+                .Include(item => item.Components)
+                    .ThenInclude(component => component.ChildCategory)
+                .Include(item => item.ParentComponents)
+                    .ThenInclude(component => component.ParentCategory)
+                .SingleAsync(
+                    item => item.Id == id && item.UserId == _currentUser.UserId,
+                    ct);
 
             return ToDto(category);
         }
@@ -158,6 +197,8 @@ namespace KMLabs.ZakaInsights.Application.Services
         public async Task DeleteCategoryAsync(int id, CancellationToken ct = default)
         {
             var category = await _categorizationDb.TransactionCategories
+                .Include(category => category.Components)
+                .Include(category => category.ParentComponents)
                 .FirstOrDefaultAsync(
                     category => category.Id == id && category.UserId == _currentUser.UserId,
                     ct);
@@ -167,6 +208,8 @@ namespace KMLabs.ZakaInsights.Application.Services
                 return;
             }
 
+            _categorizationDb.TransactionCategoryComponents.RemoveRange(category.Components);
+            _categorizationDb.TransactionCategoryComponents.RemoveRange(category.ParentComponents);
             _categorizationDb.TransactionCategories.Remove(category);
             await _categorizationDb.SaveChangesAsync(ct);
         }
@@ -197,9 +240,82 @@ namespace KMLabs.ZakaInsights.Application.Services
 
         private async Task DeleteUserDataCoreAsync(string userId, CancellationToken ct)
         {
+            await _categorizationDb.TransactionCategoryComponents
+                .Where(component => component.UserId == userId)
+                .ExecuteDeleteAsync(ct);
+
             await _categorizationDb.TransactionCategories
                 .Where(category => category.UserId == userId)
                 .ExecuteDeleteAsync(ct);
+        }
+
+        private async Task<IReadOnlyList<CategoryEntity>> GetValidatedComponentsAsync(
+            IReadOnlyList<int>? componentCategoryIds,
+            int? parentCategoryId,
+            CancellationToken ct)
+        {
+            if (componentCategoryIds == null || componentCategoryIds.Count == 0)
+            {
+                return [];
+            }
+
+            var distinctIds = componentCategoryIds
+                .Distinct()
+                .ToList();
+
+            if (parentCategoryId.HasValue && distinctIds.Contains(parentCategoryId.Value))
+            {
+                throw new InvalidOperationException("A category cannot be based on itself.");
+            }
+
+            var components = await _categorizationDb.TransactionCategories
+                .AsNoTracking()
+                .Include(category => category.Components)
+                    .ThenInclude(component => component.ChildCategory)
+                .Include(category => category.ParentComponents)
+                .Where(category => category.UserId == _currentUser.UserId)
+                .Where(category => distinctIds.Contains(category.Id))
+                .ToListAsync(ct);
+
+            if (components.Count != distinctIds.Count)
+            {
+                throw new InvalidOperationException("One or more selected categories could not be found.");
+            }
+
+            if (components.Any(category => category.ParentComponents.Count > 0 &&
+                    (!parentCategoryId.HasValue ||
+                     category.ParentComponents.Any(component => component.ParentCategoryId != parentCategoryId.Value))))
+            {
+                throw new InvalidOperationException("One or more selected categories already belongs to another category.");
+            }
+
+            var existingComponents = await _categorizationDb.TransactionCategoryComponents
+                .AsNoTracking()
+                .Where(component => component.UserId == _currentUser.UserId)
+                .ToListAsync(ct);
+
+            if (parentCategoryId.HasValue &&
+                distinctIds.Any(childId => CategoryTreeContains(childId, parentCategoryId.Value, existingComponents)))
+            {
+                throw new InvalidOperationException("Category grouping cannot create a circular category relationship.");
+            }
+
+            return components;
+        }
+
+        private static bool CategoryTreeContains(
+            int categoryId,
+            int targetCategoryId,
+            IReadOnlyList<ComponentEntity> components)
+        {
+            if (categoryId == targetCategoryId)
+            {
+                return true;
+            }
+
+            return components
+                .Where(component => component.ParentCategoryId == categoryId)
+                .Any(component => CategoryTreeContains(component.ChildCategoryId, targetCategoryId, components));
         }
 
         private static void Validate(SaveTransactionCategoryRequest request)
@@ -209,26 +325,44 @@ namespace KMLabs.ZakaInsights.Application.Services
                 throw new InvalidOperationException("Category name is required.");
             }
 
-            if (request.Rules.Count == 0)
+            var hasRules = request.Rules.Count > 0;
+            var hasComponents = request.ComponentCategoryIds?.Count > 0;
+
+            if (hasRules && hasComponents)
             {
-                throw new InvalidOperationException("Add at least one category rule.");
+                throw new InvalidOperationException("A category can use rules or other categories, not both.");
+            }
+
+            if (!hasRules && !hasComponents)
+            {
+                throw new InvalidOperationException("Add at least one category rule or select one or more categories.");
             }
 
             foreach (var rule in request.Rules)
             {
+                if (!IsValidMatchType(rule.DescriptionMatchType))
+                {
+                    throw new InvalidOperationException("Each category rule must have a description match type.");
+                }
+
                 if (string.IsNullOrWhiteSpace(rule.Provider))
                 {
                     throw new InvalidOperationException("Each category rule must have a provider.");
                 }
 
                 if (string.IsNullOrWhiteSpace(rule.Category) &&
-                    string.IsNullOrWhiteSpace(rule.DescriptionContains))
+                    string.IsNullOrWhiteSpace(rule.DescriptionValue))
                 {
                     throw new InvalidOperationException("Each category rule must have a category, description, or both.");
                 }
             }
 
             EnsureCategoryRulesAreDistinct(request.Rules);
+        }
+
+        private static bool IsValidMatchType(DescriptionMatchType matchType)
+        {
+            return Enum.IsDefined(matchType) && matchType != 0;
         }
 
         private static void EnsureCategoryRulesAreDistinct(
@@ -256,9 +390,9 @@ namespace KMLabs.ZakaInsights.Application.Services
             return RuleValueOverlaps(left.Provider, right.Provider) &&
                 RuleValueOverlaps(left.Category, right.Category) &&
                 DescriptionRuleOverlaps(
-                    left.DescriptionContains,
+                    left.DescriptionValue,
                     left.DescriptionMatchType,
-                    right.DescriptionContains,
+                    right.DescriptionValue,
                     right.DescriptionMatchType);
         }
 
@@ -314,8 +448,16 @@ namespace KMLabs.ZakaInsights.Application.Services
             {
                 Provider = request.Provider.Trim(),
                 Category = Clean(request.Category),
-                DescriptionContains = Clean(request.DescriptionContains),
+                DescriptionValue = Clean(request.DescriptionValue),
                 DescriptionMatchType = ToEntityMatchType(request.DescriptionMatchType)
+            };
+        }
+
+        private static ComponentEntity ToComponentEntity(CategoryEntity category)
+        {
+            return new ComponentEntity
+            {
+                ChildCategoryId = category.Id
             };
         }
 
@@ -345,11 +487,32 @@ namespace KMLabs.ZakaInsights.Application.Services
                 category.Id,
                 category.Name,
                 category.CreatedAtUtc,
+                category.ParentComponents.Count > 0,
+                category.ParentComponents
+                    .OrderBy(component => component.ParentCategory.Name)
+                    .Select(component => (int?)component.ParentCategoryId)
+                    .FirstOrDefault(),
+                category.ParentComponents
+                    .OrderBy(component => component.ParentCategory.Name)
+                    .Select(component => component.ParentCategory.Name)
+                    .FirstOrDefault(),
                 category.Rules
                     .OrderBy(rule => rule.Provider)
                     .ThenBy(rule => rule.Category)
-                    .ThenBy(rule => rule.DescriptionContains)
+                    .ThenBy(rule => rule.DescriptionValue)
                     .Select(ToRuleDto)
+                    .ToList(),
+                category.Components
+                    .OrderBy(component => component.ChildCategory.Name)
+                    .Select(component => new TransactionCategoryComponent(
+                        component.ChildCategoryId,
+                        component.ChildCategory.Name))
+                    .ToList(),
+                category.ParentComponents
+                    .OrderBy(component => component.ParentCategory.Name)
+                    .Select(component => new TransactionCategoryComponent(
+                        component.ParentCategoryId,
+                        component.ParentCategory.Name))
                     .ToList());
         }
 
@@ -359,7 +522,7 @@ namespace KMLabs.ZakaInsights.Application.Services
                 rule.Id,
                 rule.Provider,
                 rule.Category,
-                rule.DescriptionContains,
+                rule.DescriptionValue,
                 ToDtoMatchType(rule.DescriptionMatchType));
         }
 
@@ -368,8 +531,9 @@ namespace KMLabs.ZakaInsights.Application.Services
             return matchType switch
             {
                 EntityDescriptionMatchType.Equals => DescriptionMatchType.Equals,
+                EntityDescriptionMatchType.Contains => DescriptionMatchType.Contains,
                 EntityDescriptionMatchType.NotContains => DescriptionMatchType.NotContains,
-                _ => DescriptionMatchType.Contains
+                _ => throw new InvalidOperationException("Unsupported description match type.")
             };
         }
 
@@ -378,8 +542,9 @@ namespace KMLabs.ZakaInsights.Application.Services
             return matchType switch
             {
                 DescriptionMatchType.Equals => EntityDescriptionMatchType.Equals,
+                DescriptionMatchType.Contains => EntityDescriptionMatchType.Contains,
                 DescriptionMatchType.NotContains => EntityDescriptionMatchType.NotContains,
-                _ => EntityDescriptionMatchType.Contains
+                _ => throw new InvalidOperationException("Description match type is required.")
             };
         }
 
