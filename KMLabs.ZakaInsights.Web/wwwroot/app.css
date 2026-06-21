@@ -4357,6 +4357,29 @@ body.dark-mode .apexcharts-menu-item:hover {
     border-top: 1px solid #e1e1e1;
 }
 
+.budget-dialog .budget-rule-builder > .budget-form-grid {
+    min-height: auto;
+    overflow: visible;
+}
+
+.budget-dialog .budget-rule-builder > .budget-form-grid > .mud-button-root {
+    min-height: 44px;
+    align-self: stretch;
+}
+
+.budget-dialog .budget-rule-builder > .budget-rules {
+    max-height: 112px;
+    overflow-y: auto;
+    overflow-x: hidden;
+    align-content: flex-start;
+    padding: 4px 6px 8px 2px;
+    scrollbar-gutter: stable;
+}
+
+.budget-dialog .budget-rule-builder > .budget-rules > span {
+    flex: 0 0 auto;
+}
+
 .budget-basis-switch {
     display: inline-flex;
     align-items: stretch;
