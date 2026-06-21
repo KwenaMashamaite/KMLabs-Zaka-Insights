@@ -46,6 +46,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
         private bool filtersExpanded;
         private bool sortExpanded;
         private bool isCategoryDialogOpen;
+        private bool isDeleteCategoryDialogOpen;
         private bool isCategoryRuleCategoryDropdownOpen;
         private bool isCategoryRuleDescriptionDropdownOpen;
         private bool showCategoryRules = true;
@@ -65,6 +66,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
         private string? categoryRuleCategorySearch;
         private string? categoryRuleDescriptionSearch;
         private string? categoryActionErrorMessage;
+        private TransactionCategory? categoryPendingDeletion;
         private CategoryBasis categoryBasis = CategoryBasis.CustomRules;
         private List<int> componentCategoryIds = [];
 
@@ -190,7 +192,6 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
 
         private IReadOnlyList<TransactionCategory> VisibleTransactionCategories =>
             transactionCategories
-                .Where(category => !category.IsComponent)
                 .OrderBy(category => category.Name)
                 .ToList();
 
@@ -229,8 +230,6 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
                 return transactionCategories
                     .Where(category => !currentId.HasValue || category.Id != currentId.Value)
                     .Where(category => !selectedIds.Contains(category.Id))
-                    .Where(category => !category.IsComponent ||
-                        (currentId.HasValue && category.ParentCategoryId == currentId.Value))
                     .OrderBy(category => category.Name)
                     .ToList();
             }
@@ -841,9 +840,9 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
             await LoadSelectedCategoryTransactionsAsync();
         }
 
-        private async Task SelectParentTransactionCategory()
+        private async Task SelectParentTransactionCategory(int parentCategoryId)
         {
-            if (SelectedTransactionCategory?.ParentCategoryId is not { } parentCategoryId)
+            if (parentCategoryId <= 0)
             {
                 return;
             }
@@ -989,13 +988,34 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
             }
         }
 
-        private async Task DeleteCategoryAsync(TransactionCategory category)
+        private void OpenDeleteCategoryDialog(TransactionCategory category)
         {
+            categoryPendingDeletion = category;
+            categoryActionErrorMessage = null;
+            isDeleteCategoryDialogOpen = true;
+        }
+
+        private void CloseDeleteCategoryDialog()
+        {
+            isDeleteCategoryDialogOpen = false;
+            categoryPendingDeletion = null;
+            categoryActionErrorMessage = null;
+        }
+
+        private async Task ConfirmDeleteCategoryAsync()
+        {
+            if (categoryPendingDeletion == null)
+            {
+                return;
+            }
+
             categoryActionErrorMessage = null;
 
             try
             {
-                await ZakaInsightsClient.DeleteAsync($"api/transaction-categories/{category.Id}");
+                await ZakaInsightsClient.DeleteAsync($"api/transaction-categories/{categoryPendingDeletion.Id}");
+                isDeleteCategoryDialogOpen = false;
+                categoryPendingDeletion = null;
                 await LoadCategorizationAsync();
                 await LoadSelectedCategoryTransactionsAsync();
             }

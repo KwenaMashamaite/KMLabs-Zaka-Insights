@@ -36,6 +36,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Savings.Pages
         private bool isGoalDialogOpen;
         private bool wasGoalDialogOpen;
         private bool isAllocationDialogOpen;
+        private bool isDeleteTargetDialogOpen;
         private bool wasAllocationDialogOpen;
         private bool commitAutomaticAllocation;
         private bool autoCommitAllocations;
@@ -43,12 +44,17 @@ namespace KMLabs.ZakaInsights.Web.Features.Savings.Pages
         private bool isLoading;
         private string? errorMessage;
         private string? actionErrorMessage;
+        private SavingsTarget? targetPendingDeletion;
         private Dictionary<int, decimal?> allocationAmounts = [];
         private IReadOnlyList<SavingsAccountInfo> savingsAccounts = [];
         private IReadOnlyList<SavingsGoal> savingsGoals = [];
         private IReadOnlyList<SavingsTarget> savingsTargets = [];
 
-        private bool IsAnyDialogOpen => isTargetDialogOpen || isAllocationDialogOpen || isGoalDialogOpen;
+        private bool IsAnyDialogOpen =>
+            isTargetDialogOpen ||
+            isAllocationDialogOpen ||
+            isGoalDialogOpen ||
+            isDeleteTargetDialogOpen;
 
         private IReadOnlyList<SavingsAccountInfo> VisibleSavingsAccounts => string.IsNullOrWhiteSpace(selectedAccountNumber)
             ? savingsAccounts
@@ -433,11 +439,32 @@ namespace KMLabs.ZakaInsights.Web.Features.Savings.Pages
             isTargetDialogOpen = true;
         }
 
-        private async Task RemoveTarget(int targetId)
+        private void OpenDeleteTargetDialog(SavingsTarget target)
         {
+            targetPendingDeletion = target;
+            actionErrorMessage = null;
+            isDeleteTargetDialogOpen = true;
+        }
+
+        private void CloseDeleteTargetDialog()
+        {
+            isDeleteTargetDialogOpen = false;
+            targetPendingDeletion = null;
+            actionErrorMessage = null;
+        }
+
+        private async Task ConfirmDeleteTarget()
+        {
+            if (targetPendingDeletion == null)
+            {
+                return;
+            }
+
             await ExecuteSavingsActionAsync(async () =>
             {
-                await ZakaInsightsClient.DeleteAsync($"api/savings/targets/{targetId}");
+                await ZakaInsightsClient.DeleteAsync($"api/savings/targets/{targetPendingDeletion.Id}");
+                isDeleteTargetDialogOpen = false;
+                targetPendingDeletion = null;
                 ClearTargetForm();
                 await LoadSavingsAsync();
             });

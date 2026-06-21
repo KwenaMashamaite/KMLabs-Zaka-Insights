@@ -341,7 +341,7 @@
                                         {
                                             <div class="savings-target-actions">
                                                 <button type="button" @onclick="() => EditTarget(target)">Edit</button>
-                                                <button type="button" @onclick="() => RemoveTarget(target.Id)">Remove</button>
+                                                <button type="button" @onclick="() => OpenDeleteTargetDialog(target)">Remove</button>
                                             </div>
                                         }
                                     </div>
@@ -354,6 +354,43 @@
             }
         </MudPaper>
     </section>
+
+    @if (isDeleteTargetDialogOpen && targetPendingDeletion != null)
+    {
+        <div class="savings-modal-backdrop">
+            <section class="savings-target-modal compact-budget-dialog" @onclick:stopPropagation="true">
+                <div class="modal-header">
+                    <div>
+                        <span>Savings target</span>
+                        <h3>Remove target</h3>
+                    </div>
+                    <button type="button" @onclick="CloseDeleteTargetDialog" aria-label="Close remove target dialog">
+                        <MudIcon Icon="@Icons.Material.Rounded.Close" Size="Size.Small" />
+                    </button>
+                </div>
+
+                @if (!string.IsNullOrWhiteSpace(actionErrorMessage))
+                {
+                    <MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Dense="true">
+                        @actionErrorMessage
+                    </MudAlert>
+                }
+
+                <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Dense="true">
+                    Remove @targetPendingDeletion.Name? This cannot be undone.
+                </MudAlert>
+
+                <div class="savings-target-modal-actions">
+                    <MudButton Variant="Variant.Outlined" Color="Color.Primary" OnClick="CloseDeleteTargetDialog">
+                        Cancel
+                    </MudButton>
+                    <MudButton Variant="Variant.Filled" Color="Color.Error" OnClick="ConfirmDeleteTarget">
+                        Remove target
+                    </MudButton>
+                </div>
+            </section>
+        </div>
+    }
 
     @if (isTargetDialogOpen && SelectedGoal != null)
     {

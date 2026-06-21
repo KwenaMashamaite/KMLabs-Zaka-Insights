@@ -650,7 +650,7 @@
                                         </div>
                                         <div class="savings-goal-header-actions">
                                             <button type="button" @onclick="() => OpenEditCategoryDialog(SelectedTransactionCategory)">Edit</button>
-                                            <button type="button" @onclick="() => DeleteCategoryAsync(SelectedTransactionCategory)">Delete</button>
+                                            <button type="button" @onclick="() => OpenDeleteCategoryDialog(SelectedTransactionCategory)">Delete</button>
                                         </div>
                                     </div>
 
@@ -701,7 +701,7 @@
                                                                         <MudButton Variant="Variant.Outlined"
                                                                                    Color="Color.Primary"
                                                                                    Size="Size.Small"
-                                                                                   OnClick="SelectParentTransactionCategory">
+                                                                                   OnClick="() => SelectParentTransactionCategory(parent.CategoryId)">
                                                                             View
                                                                         </MudButton>
                                                                     </td>
@@ -933,6 +933,43 @@
                 }
             </MudPaper>
         </section>
+    }
+
+    @if (isDeleteCategoryDialogOpen && categoryPendingDeletion != null)
+    {
+        <div class="savings-modal-backdrop">
+            <div class="savings-target-modal compact-budget-dialog" @onclick:stopPropagation>
+                <div class="modal-header">
+                    <div>
+                        <span>Category</span>
+                        <h3>Remove category</h3>
+                    </div>
+                    <button type="button" @onclick="CloseDeleteCategoryDialog" aria-label="Close remove category dialog">
+                        <MudIcon Icon="@Icons.Material.Rounded.Close" Size="Size.Small" />
+                    </button>
+                </div>
+
+                @if (!string.IsNullOrWhiteSpace(categoryActionErrorMessage))
+                {
+                    <MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Dense="true">
+                        @categoryActionErrorMessage
+                    </MudAlert>
+                }
+
+                <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Dense="true">
+                    Remove @categoryPendingDeletion.Name? This cannot be undone.
+                </MudAlert>
+
+                <div class="modal-actions">
+                    <MudButton Variant="Variant.Outlined" Color="Color.Primary" OnClick="CloseDeleteCategoryDialog">
+                        Cancel
+                    </MudButton>
+                    <MudButton Variant="Variant.Filled" Color="Color.Error" OnClick="ConfirmDeleteCategoryAsync">
+                        Remove category
+                    </MudButton>
+                </div>
+            </div>
+        </div>
     }
 
     @if (isCategoryDialogOpen)

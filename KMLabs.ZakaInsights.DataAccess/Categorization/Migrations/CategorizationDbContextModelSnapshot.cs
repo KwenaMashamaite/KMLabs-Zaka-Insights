@@ -73,10 +73,10 @@ namespace KMLabs.ZakaInsights.DataAccess.Categorization.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("ChildCategoryId")
-                        .IsUnique();
+                    b.HasIndex("ChildCategoryId");
 
-                    b.HasIndex("ParentCategoryId");
+                    b.HasIndex("ParentCategoryId", "ChildCategoryId")
+                        .IsUnique();
 
                     b.ToTable("TransactionCategoryComponents", "categorization");
                 });

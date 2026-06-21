@@ -16,7 +16,11 @@ namespace KMLabs.ZakaInsights.DataAccess.Categorization.Configurations
                 .IsRequired()
                 .HasMaxLength(128);
 
-            builder.HasIndex(component => component.ChildCategoryId)
+            builder.HasIndex(component => new
+                {
+                    component.ParentCategoryId,
+                    component.ChildCategoryId
+                })
                 .IsUnique();
 
             builder.HasOne(component => component.ParentCategory)

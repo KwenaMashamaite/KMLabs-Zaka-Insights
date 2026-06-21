@@ -282,13 +282,6 @@ namespace KMLabs.ZakaInsights.Application.Services
                 throw new InvalidOperationException("One or more selected categories could not be found.");
             }
 
-            if (components.Any(category => category.ParentComponents.Count > 0 &&
-                    (!parentCategoryId.HasValue ||
-                     category.ParentComponents.Any(component => component.ParentCategoryId != parentCategoryId.Value))))
-            {
-                throw new InvalidOperationException("One or more selected categories already belongs to another category.");
-            }
-
             var existingComponents = await _categorizationDb.TransactionCategoryComponents
                 .AsNoTracking()
                 .Where(component => component.UserId == _currentUser.UserId)
@@ -487,15 +480,6 @@ namespace KMLabs.ZakaInsights.Application.Services
                 category.Id,
                 category.Name,
                 category.CreatedAtUtc,
-                category.ParentComponents.Count > 0,
-                category.ParentComponents
-                    .OrderBy(component => component.ParentCategory.Name)
-                    .Select(component => (int?)component.ParentCategoryId)
-                    .FirstOrDefault(),
-                category.ParentComponents
-                    .OrderBy(component => component.ParentCategory.Name)
-                    .Select(component => component.ParentCategory.Name)
-                    .FirstOrDefault(),
                 category.Rules
                     .OrderBy(rule => rule.Provider)
                     .ThenBy(rule => rule.Category)
