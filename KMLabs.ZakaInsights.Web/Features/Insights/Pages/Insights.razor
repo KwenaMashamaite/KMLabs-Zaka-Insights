@@ -758,13 +758,91 @@
 
                                     <div class="budget-transactions">
                                         <div class="panel-subheading budget-transactions-heading">
-                                            <span>Transactions</span>
+                                            <span>@(categoryDetailView == CategoryDetailView.Breakdown ? "Category breakdown" : "Transactions")</span>
                                             <div class="budget-view-tabs">
+                                                <MudButtonGroup Color="Color.Primary" Variant="Variant.Outlined" Size="Size.Small">
+                                                    <MudButton Class="@GetCategoryDetailViewButtonClass(CategoryDetailView.Transactions)"
+                                                               OnClick="() => SetCategoryDetailView(CategoryDetailView.Transactions)">
+                                                        Transactions
+                                                    </MudButton>
+                                                    <MudButton Class="@GetCategoryDetailViewButtonClass(CategoryDetailView.Breakdown)"
+                                                               OnClick="() => SetCategoryDetailView(CategoryDetailView.Breakdown)">
+                                                        Breakdown
+                                                    </MudButton>
+                                                </MudButtonGroup>
                                                 <strong>@SelectedCategoryTransactionGroup.Transactions.Count</strong>
                                             </div>
                                         </div>
 
-                                        @if (!SelectedCategoryTransactionGroup.Transactions.Any())
+                                        @if (categoryDetailView == CategoryDetailView.Breakdown)
+                                        {
+                                            <div class="budget-breakdown-view">
+                                                <div class="budget-breakdown-toolbar">
+                                                    <div>
+                                                        <span>Total value</span>
+                                                        <strong>@FormatCurrency(SelectedCategoryBreakdownTotal)</strong>
+                                                    </div>
+                                                    <MudSelect T="CategoryBreakdownChartView"
+                                                               Label="Graph"
+                                                               Variant="Variant.Outlined"
+                                                               Margin="Margin.Dense"
+                                                               Value="categoryBreakdownChartView"
+                                                               ValueChanged="SetCategoryBreakdownChartView">
+                                                        <MudSelectItem T="CategoryBreakdownChartView" Value="CategoryBreakdownChartView.Pie">Pie chart</MudSelectItem>
+                                                        <MudSelectItem T="CategoryBreakdownChartView" Value="CategoryBreakdownChartView.Bar">Bar graph</MudSelectItem>
+                                                    </MudSelect>
+                                                </div>
+
+                                                @if (SelectedCategoryBreakdownItems.Count == 0)
+                                                {
+                                                    <div class="budget-empty-state">
+                                                        <strong>No breakdown available</strong>
+                                                        <span>No matching transactions were found for this category.</span>
+                                                    </div>
+                                                }
+                                                else if (categoryBreakdownChartView == CategoryBreakdownChartView.Pie)
+                                                {
+                                                    <div class="budget-breakdown-pie-layout">
+                                                        <div class="apex-chart-panel">
+                                                            <ApexCharts.ApexChart TItem="CategoryBreakdownItem" Height="300" Options="SelectedCategoryBreakdownPieChartOptions">
+                                                                <ApexCharts.ApexPointSeries TItem="CategoryBreakdownItem"
+                                                                                             Items="SelectedCategoryBreakdownItems"
+                                                                                             Name="Category breakdown"
+                                                                                             SeriesType="ApexCharts.SeriesType.Pie"
+                                                                                             XValue="item => item.Name"
+                                                                                             YValue="item => item.Amount" />
+                                                            </ApexCharts.ApexChart>
+                                                        </div>
+                                                        <div class="budget-breakdown-list">
+                                                            @foreach (var item in SelectedCategoryBreakdownItems)
+                                                            {
+                                                                <div>
+                                                                    <span>@item.Name</span>
+                                                                    <strong>@FormatCurrency(item.Amount)</strong>
+                                                                    <small>@GetSelectedCategoryBreakdownPercent(item.Amount).ToString("0.#")% - @item.TransactionCount.ToString("N0") transactions</small>
+                                                                </div>
+                                                            }
+                                                        </div>
+                                                    </div>
+                                                }
+                                                else
+                                                {
+                                                    <div class="apex-chart-scroll" style="--apex-min-width: @Math.Max(620, SelectedCategoryBreakdownItems.Count * 72)px">
+                                                        <div class="apex-chart-panel">
+                                                            <ApexCharts.ApexChart TItem="CategoryBreakdownItem" Height="300" Options="categoryBreakdownChartOptions">
+                                                                <ApexCharts.ApexPointSeries TItem="CategoryBreakdownItem"
+                                                                                             Items="SelectedCategoryBreakdownItems"
+                                                                                             Name="Amount"
+                                                                                             SeriesType="ApexCharts.SeriesType.Bar"
+                                                                                             XValue="item => item.Name"
+                                                                                             YValue="item => item.Amount" />
+                                                            </ApexCharts.ApexChart>
+                                                        </div>
+                                                    </div>
+                                                }
+                                            </div>
+                                        }
+                                        else if (!SelectedCategoryTransactionGroup.Transactions.Any())
                                         {
                                             <div class="budget-empty-state">
                                                 <strong>No matching transactions</strong>
@@ -1004,11 +1082,13 @@
                     {
                     <div class="category-rule-grid">
                         <MudSelect T="string"
-                                   Label="Bank"
+                                   Label="Banks"
                                    Variant="Variant.Outlined"
                                    Margin="Margin.Dense"
-                                   Value="categoryRuleProvider"
-                                   ValueChanged="OnCategoryRuleProviderChanged">
+                                   MultiSelection="true"
+                                   SelectedValues="categoryRuleProviders"
+                                   SelectedValuesChanged="OnCategoryRuleProvidersChanged"
+                                   MultiSelectionTextFunc="FormatSelectedRuleProviders">
                             <MudSelectItem T="string" Value="@FinancialProviders.Capitec.Name">@FinancialProviders.Capitec.Name</MudSelectItem>
                             <MudSelectItem T="string" Value="@FinancialProviders.Discovery.Name">@FinancialProviders.Discovery.Name</MudSelectItem>
                         </MudSelect>
@@ -1016,7 +1096,7 @@
                             <span class="budget-search-label">Category</span>
                             <button type="button"
                                     class="budget-search-trigger"
-                                    disabled="@string.IsNullOrWhiteSpace(categoryRuleProvider)"
+                                    disabled="@(categoryRuleProviders.Count == 0)"
                                     aria-expanded="@isCategoryRuleCategoryDropdownOpen"
                                     @onclick="ToggleCategoryRuleCategoryDropdown">
                                 <span>@(categoryRuleCategory ?? "Select category")</span>
@@ -1062,7 +1142,7 @@
                             <span class="budget-search-label">Description</span>
                             <button type="button"
                                     class="budget-search-trigger"
-                                    disabled="@string.IsNullOrWhiteSpace(categoryRuleProvider)"
+                                    disabled="@(categoryRuleProviders.Count == 0)"
                                     aria-expanded="@isCategoryRuleDescriptionDropdownOpen"
                                     @onclick="ToggleCategoryRuleDescriptionDropdown">
                                 <span>@(categoryRuleDescription ?? "Select description")</span>

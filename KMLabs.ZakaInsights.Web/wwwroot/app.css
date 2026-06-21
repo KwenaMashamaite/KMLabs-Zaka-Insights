@@ -2067,7 +2067,7 @@ body.dark-mode .apexcharts-menu-item:hover {
     max-height: 170px;
     display: flex;
     flex-direction: column;
-    overflow-x: auto;
+    overflow-x: hidden;
     overflow-y: hidden;
     border: 1px solid #e3e3e3;
     border-radius: 12px;
@@ -2111,7 +2111,15 @@ body.dark-mode .apexcharts-menu-item:hover {
 .category-transactions-table .category-fixed-table-header,
 .category-transactions-table .category-fixed-table-body,
 .category-transactions-table .category-fixed-table-footer {
-    min-width: 1180px;
+    width: 100%;
+    min-width: 0;
+    table-layout: fixed;
+}
+
+.category-transactions-table th,
+.category-transactions-table td {
+    min-width: 0;
+    overflow-wrap: anywhere;
 }
 
 .category-transactions-table .category-fixed-table-body {

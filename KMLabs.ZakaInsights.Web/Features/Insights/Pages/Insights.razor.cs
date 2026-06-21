@@ -54,7 +54,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
         private int? editingCategoryId;
         private int? editingCategoryRuleIndex;
         private string? categoryName;
-        private string? categoryRuleProvider;
+        private HashSet<string> categoryRuleProviders = new(StringComparer.OrdinalIgnoreCase);
         private string? categoryRuleCategory;
         private string? categoryRuleDescription;
         private DescriptionMatchType? categoryRuleDescriptionMatchType;
@@ -75,6 +75,8 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
         private readonly ApexCharts.ApexChartOptions<MonthlyMetricPoint> dailySpendChartOptions = ZakaApexChartOptions.Currency<MonthlyMetricPoint>();
         private readonly ApexCharts.ApexChartOptions<MonthlyMetricPoint> averageTransactionChartOptions = ZakaApexChartOptions.Currency<MonthlyMetricPoint>();
         private readonly ApexCharts.ApexChartOptions<BalancePoint> balanceChartOptions = ZakaApexChartOptions.Currency<BalancePoint>();
+        private readonly ApexCharts.ApexChartOptions<CategoryBreakdownItem> categoryBreakdownChartOptions = ZakaApexChartOptions.Currency<CategoryBreakdownItem>();
+        private readonly ApexCharts.ApexChartOptions<CategoryBreakdownItem> categoryBreakdownPieOptions = CreateCategoryBreakdownPieOptions();
 
         private IReadOnlyList<ZInAccount> accountOptions = Array.Empty<ZInAccount>();
         private IReadOnlyList<TransactionSummary> summaries = Array.Empty<TransactionSummary>();
@@ -83,6 +85,8 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
         private IReadOnlyList<TransactionCategory> transactionCategories = Array.Empty<TransactionCategory>();
         private IReadOnlyList<TransactionCategoryRuleOptions> categoryRuleOptions = Array.Empty<TransactionCategoryRuleOptions>();
         private List<SaveTransactionCategoryRuleRequest> categoryRules = [];
+        private CategoryDetailView categoryDetailView = CategoryDetailView.Transactions;
+        private CategoryBreakdownChartView categoryBreakdownChartView = CategoryBreakdownChartView.Pie;
 
         private IReadOnlyList<InsightMetric> Metrics =>
             new[]
@@ -198,10 +202,73 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
                     SelectedTransactionCategory.Name,
                     selectedCategoryTransactions.ToList());
 
+        private IReadOnlyList<CategoryBreakdownItem> SelectedCategoryBreakdownItems
+        {
+            get
+            {
+                if (SelectedTransactionCategory == null)
+                {
+                    return [];
+                }
+
+                if (SelectedTransactionCategory.Components.Count == 0)
+                {
+                    if (selectedCategoryTransactions.Count == 0)
+                    {
+                        return [];
+                    }
+
+                    return
+                    [
+                        CreateCategoryBreakdownItem(
+                            SelectedTransactionCategory.Name,
+                            selectedCategoryTransactions)
+                    ];
+                }
+
+                return SelectedTransactionCategory.Components
+                    .Select(component => transactionCategories.FirstOrDefault(category => category.Id == component.CategoryId))
+                    .Where(category => category != null)
+                    .Select(category => CreateCategoryBreakdownItem(
+                        category!.Name,
+                        selectedCategoryTransactions.Where(transaction => MatchesCategory(category, transaction))))
+                    .Where(item => item.Amount > 0m || item.TransactionCount > 0)
+                    .OrderByDescending(item => item.Amount)
+                    .ThenBy(item => item.Name)
+                    .ToList();
+            }
+        }
+
+        private decimal SelectedCategoryBreakdownTotal => SelectedCategoryBreakdownItems.Sum(item => item.Amount);
+
+        private ApexCharts.ApexChartOptions<CategoryBreakdownItem> SelectedCategoryBreakdownPieChartOptions =>
+            categoryBreakdownPieOptions;
+
+        private decimal GetSelectedCategoryBreakdownPercent(decimal amount)
+        {
+            return SelectedCategoryBreakdownTotal <= 0m
+                ? 0m
+                : Math.Round(amount / SelectedCategoryBreakdownTotal * 100m, 1);
+        }
+
+        private static ApexCharts.ApexChartOptions<CategoryBreakdownItem> CreateCategoryBreakdownPieOptions()
+        {
+            var options = ZakaApexChartOptions.CurrencyPie<CategoryBreakdownItem>(useLegend: false);
+            options.DataLabels!.Enabled = true;
+            options.DataLabels.Formatter = """
+                function(value, options) {
+                    const label = options.w.globals.labels[options.seriesIndex];
+                    return label + ': ' + Number(value).toFixed(1) + '%';
+                }
+                """;
+            options.PlotOptions!.Pie!.DataLabels!.MinAngleToShowLabel = 1;
+            return options;
+        }
+
         private string CategoryDialogTitle => editingCategoryId.HasValue ? "Edit category" : "New category";
 
         private bool IsAddCategoryRuleDisabled =>
-            string.IsNullOrWhiteSpace(categoryRuleProvider) ||
+            categoryRuleProviders.Count == 0 ||
             !categoryRuleDescriptionMatchType.HasValue ||
             (string.IsNullOrWhiteSpace(categoryRuleCategory) &&
                 string.IsNullOrWhiteSpace(categoryRuleDescription));
@@ -237,14 +304,14 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
                 .ToList();
 
         private IReadOnlyList<string> CategoryRuleCategoryOptions => categoryRuleOptions
-            .Where(option => string.Equals(option.Provider, categoryRuleProvider, StringComparison.OrdinalIgnoreCase))
+            .Where(option => categoryRuleProviders.Contains(option.Provider))
             .SelectMany(option => option.TransactionTypes)
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .OrderBy(value => value)
             .ToList();
 
         private IReadOnlyList<string> CategoryRuleDescriptionOptions => categoryRuleOptions
-            .Where(option => string.Equals(option.Provider, categoryRuleProvider, StringComparison.OrdinalIgnoreCase))
+            .Where(option => categoryRuleProviders.Contains(option.Provider))
             .SelectMany(option =>
                 string.IsNullOrWhiteSpace(categoryRuleCategory)
                     ? option.Descriptions
@@ -309,13 +376,13 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
 
         private RenderFragment CategoryTransactionColumnGroup => builder =>
         {
-            AddColumn(builder, 0, "120px");
-            AddColumn(builder, 1, "110px");
-            AddColumn(builder, 2, "38%");
-            AddColumn(builder, 3, "19%");
-            AddColumn(builder, 4, "130px");
-            AddColumn(builder, 5, "130px");
-            AddColumn(builder, 6, "120px");
+            AddColumn(builder, 0, "10%");
+            AddColumn(builder, 1, "11%");
+            AddColumn(builder, 2, "32%");
+            AddColumn(builder, 3, "17%");
+            AddColumn(builder, 4, "10%");
+            AddColumn(builder, 5, "10%");
+            AddColumn(builder, 6, "10%");
         };
 
         private static readonly IReadOnlyList<SortOption> TransactionSortOptions =
@@ -739,7 +806,41 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
         private async Task SelectTransactionCategory(int categoryId)
         {
             selectedCategoryId = categoryId;
+            categoryDetailView = CategoryDetailView.Transactions;
             await LoadSelectedCategoryTransactionsAsync();
+        }
+
+        private void SetCategoryDetailView(CategoryDetailView view)
+        {
+            categoryDetailView = view;
+        }
+
+        private void SetCategoryBreakdownChartView(CategoryBreakdownChartView view)
+        {
+            categoryBreakdownChartView = view;
+        }
+
+        private string GetCategoryDetailViewButtonClass(CategoryDetailView view)
+        {
+            return categoryDetailView == view ? "active-view-button" : string.Empty;
+        }
+
+        private static CategoryBreakdownItem CreateCategoryBreakdownItem(
+            string name,
+            IEnumerable<InsightTransactionRow> source)
+        {
+            var matchingTransactions = source.ToList();
+            return new CategoryBreakdownItem(
+                name,
+                matchingTransactions.Sum(GetCategoryTransactionAmount),
+                matchingTransactions.Count);
+        }
+
+        private static decimal GetCategoryTransactionAmount(InsightTransactionRow transaction)
+        {
+            return (transaction.MoneyIn ?? 0m) +
+                (transaction.MoneyOut ?? 0m) +
+                (transaction.Fee ?? 0m);
         }
 
         private async Task SelectParentTransactionCategory(int parentCategoryId)
@@ -934,19 +1035,23 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
                 return;
             }
 
-            var rule = new SaveTransactionCategoryRuleRequest(
-                categoryRuleProvider?.Trim() ?? string.Empty,
-                Clean(categoryRuleCategory),
-                Clean(categoryRuleDescription),
-                categoryRuleDescriptionMatchType!.Value);
+            var rules = categoryRuleProviders
+                .OrderBy(provider => provider)
+                .Select(provider => new SaveTransactionCategoryRuleRequest(
+                    provider,
+                    Clean(categoryRuleCategory),
+                    Clean(categoryRuleDescription),
+                    categoryRuleDescriptionMatchType!.Value))
+                .ToList();
 
             if (editingCategoryRuleIndex is { } ruleIndex && ruleIndex >= 0 && ruleIndex < categoryRules.Count)
             {
-                categoryRules[ruleIndex] = rule;
+                categoryRules[ruleIndex] = rules[0];
+                categoryRules.InsertRange(ruleIndex + 1, rules.Skip(1));
             }
             else
             {
-                categoryRules.Add(rule);
+                categoryRules.AddRange(rules);
             }
 
             ClearCategoryRuleForm();
@@ -961,7 +1066,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
 
             var rule = categoryRules[ruleIndex];
             editingCategoryRuleIndex = ruleIndex;
-            categoryRuleProvider = rule.Provider;
+            categoryRuleProviders = new HashSet<string>([rule.Provider], StringComparer.OrdinalIgnoreCase);
             categoryRuleCategory = rule.Category;
             categoryRuleDescription = rule.DescriptionValue;
             categoryRuleDescriptionMatchType = rule.DescriptionMatchType;
@@ -1015,9 +1120,13 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
             ClearCategoryRuleForm();
         }
 
-        private void OnCategoryRuleProviderChanged(string value)
+        private void OnCategoryRuleProvidersChanged(IEnumerable<string> values)
         {
-            categoryRuleProvider = Clean(value);
+            categoryRuleProviders = values
+                .Select(Clean)
+                .Where(value => value != null)
+                .Select(value => value!)
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
             categoryRuleCategory = null;
             categoryRuleDescription = null;
             categoryRuleDescriptionMatchType = null;
@@ -1029,7 +1138,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
 
         private void ToggleCategoryRuleCategoryDropdown()
         {
-            if (string.IsNullOrWhiteSpace(categoryRuleProvider) || !IsCategoryRuleDescriptionExactMatch)
+            if (categoryRuleProviders.Count == 0 || !IsCategoryRuleDescriptionExactMatch)
             {
                 return;
             }
@@ -1040,7 +1149,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
 
         private void ToggleCategoryRuleDescriptionDropdown()
         {
-            if (string.IsNullOrWhiteSpace(categoryRuleProvider))
+            if (categoryRuleProviders.Count == 0)
             {
                 return;
             }
@@ -1052,7 +1161,6 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
         private void OnCategoryRuleDescriptionMatchTypeChanged(DescriptionMatchType? value)
         {
             categoryRuleDescriptionMatchType = value;
-            categoryRuleDescription = null;
             categoryRuleDescriptionSearch = null;
             isCategoryRuleDescriptionDropdownOpen = false;
         }
@@ -1081,7 +1189,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
         private void ClearCategoryRuleForm()
         {
             editingCategoryRuleIndex = null;
-            categoryRuleProvider = null;
+            categoryRuleProviders = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             categoryRuleCategory = null;
             categoryRuleDescription = null;
             categoryRuleDescriptionMatchType = null;
@@ -1740,6 +1848,16 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
             return $"{selectedAccounts.Count} accounts";
         }
 
+        private static string FormatSelectedRuleProviders(IReadOnlyList<string> providers)
+        {
+            return providers.Count switch
+            {
+                0 => "Select banks",
+                1 => providers[0],
+                _ => $"{providers.Count} banks"
+            };
+        }
+
         private static string GetProviderKey(string provider)
         {
             return FinancialProviders.Resolve(provider)?.Key ?? provider.Trim().ToLowerInvariant();
@@ -1813,9 +1931,23 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
             Categories
         }
 
+        private enum CategoryDetailView
+        {
+            Transactions,
+            Breakdown
+        }
+
+        private enum CategoryBreakdownChartView
+        {
+            Pie,
+            Bar
+        }
+
         private sealed record SortOption(string Value, string Label);
 
         private sealed record InsightMetric(string Label, string Value);
+
+        private sealed record CategoryBreakdownItem(string Name, decimal Amount, int TransactionCount);
 
         private sealed record CashflowPoint(
             string Label,

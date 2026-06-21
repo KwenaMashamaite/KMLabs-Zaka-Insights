@@ -1385,7 +1385,6 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
         private void OnRuleDescriptionMatchTypeChanged(DescriptionMatchType? value)
         {
             ruleDescriptionMatchType = value;
-            ruleDescription = null;
             descriptionSearch = null;
             isDescriptionDropdownOpen = false;
         }
