@@ -790,7 +790,40 @@ namespace KMLabs.ZakaInsights.Application.Services
                 return true;
             }
 
-            return rules.Any(rule => MatchesRule(rule, transaction));
+            var providerRules = rules
+                .Where(rule => string.IsNullOrWhiteSpace(rule.Provider) ||
+                    string.Equals(rule.Provider, transaction.Provider, StringComparison.OrdinalIgnoreCase))
+                .ToList();
+
+            if (providerRules.Count == 0)
+            {
+                return false;
+            }
+
+            var exclusions = providerRules
+                .Where(rule => rule.DescriptionMatchType == EntityDescriptionMatchType.NotContains)
+                .ToList();
+
+            if (exclusions.Any(rule => RuleCategoryMatches(rule, transaction) &&
+                !string.IsNullOrWhiteSpace(rule.DescriptionValue) &&
+                transaction.Description.Contains(rule.DescriptionValue.Trim(), StringComparison.OrdinalIgnoreCase)))
+            {
+                return false;
+            }
+
+            var inclusions = providerRules
+                .Where(rule => rule.DescriptionMatchType != EntityDescriptionMatchType.NotContains)
+                .ToList();
+
+            return inclusions.Count > 0
+                ? inclusions.Any(rule => MatchesRule(rule, transaction))
+                : exclusions.Any(rule => MatchesRule(rule, transaction));
+        }
+
+        private static bool RuleCategoryMatches(BudgetRuleEntity rule, BudgetTransaction transaction)
+        {
+            return string.IsNullOrWhiteSpace(rule.Category) ||
+                string.Equals(rule.Category, transaction.Category, StringComparison.OrdinalIgnoreCase);
         }
 
         private static bool MatchesRule(BudgetRuleEntity rule, BudgetTransaction transaction)

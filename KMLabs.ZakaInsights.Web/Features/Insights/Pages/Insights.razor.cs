@@ -1112,13 +1112,14 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
                     .GetAsync<IReadOnlyList<TransactionCategoryRule>>(
                         $"api/transaction-categories/{SelectedTransactionCategory.Id}/effective-rules");
 
-                foreach (var rule in effectiveRules)
+                foreach (var provider in effectiveRules
+                    .Select(rule => rule.Provider)
+                    .Distinct(StringComparer.OrdinalIgnoreCase))
                 {
                     var filter = new ZInTransactionFilter
                     {
                         FromDate = fromDate,
                         ToDate = toDate,
-                        Category = rule.Category,
                         Sort = new ZInTransactionSort(
                             ZInTransactionSortBy.Date,
                             TransactionSortDirection.Descending)
@@ -1126,12 +1127,12 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
 
                     var result = await ZakaInsightsClient
                         .PostAsync<ZInTransactionFilter, ZInTransactionQueryResult>(
-                            $"api/financial-data/providers/{Uri.EscapeDataString(GetProviderKey(rule.Provider))}/transactions/query",
+                            $"api/financial-data/providers/{Uri.EscapeDataString(GetProviderKey(provider))}/transactions/query",
                             filter);
 
                     categoryTransactions.AddRange(result.Transactions
                         .Select(ToInsightTransactionRow)
-                        .Where(transaction => MatchesCategoryRule(rule, transaction)));
+                        .Where(transaction => MatchesCategoryRules(effectiveRules, transaction)));
                 }
 
                 selectedCategoryTransactions = categoryTransactions
@@ -1189,6 +1190,47 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
             }
 
             return true;
+        }
+
+        private static bool MatchesCategoryRules(
+            IReadOnlyList<TransactionCategoryRule> rules,
+            InsightTransactionRow transaction)
+        {
+            var providerRules = rules
+                .Where(rule => string.Equals(rule.Provider, transaction.Provider, StringComparison.OrdinalIgnoreCase))
+                .ToList();
+
+            if (providerRules.Count == 0)
+            {
+                return false;
+            }
+
+            var exclusions = providerRules
+                .Where(rule => rule.DescriptionMatchType == DescriptionMatchType.NotContains)
+                .ToList();
+
+            if (exclusions.Any(rule => CategoryMatches(rule, transaction) &&
+                !string.IsNullOrWhiteSpace(rule.DescriptionValue) &&
+                transaction.Description.Contains(rule.DescriptionValue.Trim(), StringComparison.OrdinalIgnoreCase)))
+            {
+                return false;
+            }
+
+            var inclusions = providerRules
+                .Where(rule => rule.DescriptionMatchType != DescriptionMatchType.NotContains)
+                .ToList();
+
+            return inclusions.Count > 0
+                ? inclusions.Any(rule => MatchesCategoryRule(rule, transaction))
+                : exclusions.Any(rule => MatchesCategoryRule(rule, transaction));
+        }
+
+        private static bool CategoryMatches(
+            TransactionCategoryRule rule,
+            InsightTransactionRow transaction)
+        {
+            return string.IsNullOrWhiteSpace(rule.Category) ||
+                string.Equals(rule.Category, transaction.Category, StringComparison.OrdinalIgnoreCase);
         }
 
         private static bool DescriptionMatches(TransactionCategoryRule rule, string description)

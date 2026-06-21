@@ -412,74 +412,30 @@ namespace KMLabs.ZakaInsights.Application.Services
             {
                 for (var innerIndex = outerIndex + 1; innerIndex < rules.Count; innerIndex++)
                 {
-                    if (!RulesOverlap(rules[outerIndex], rules[innerIndex]))
+                    if (!RulesAreEqual(rules[outerIndex], rules[innerIndex]))
                     {
                         continue;
                     }
 
                     throw new InvalidOperationException(
-                        "Category rules must be distinct. Remove duplicate or overlapping category rules.");
+                        "Category rules must be distinct. Remove the duplicate category rule.");
                 }
             }
         }
 
-        private static bool RulesOverlap(
+        private static bool RulesAreEqual(
             SaveTransactionCategoryRuleRequest left,
             SaveTransactionCategoryRuleRequest right)
         {
-            return RuleValueOverlaps(left.Provider, right.Provider) &&
-                RuleValueOverlaps(left.Category, right.Category) &&
-                DescriptionRuleOverlaps(
-                    left.DescriptionValue,
-                    left.DescriptionMatchType,
-                    right.DescriptionValue,
-                    right.DescriptionMatchType);
+            return string.Equals(left.Provider.Trim(), right.Provider.Trim(), StringComparison.OrdinalIgnoreCase) &&
+                NormalizedEquals(left.Category, right.Category) &&
+                NormalizedEquals(left.DescriptionValue, right.DescriptionValue) &&
+                left.DescriptionMatchType == right.DescriptionMatchType;
         }
 
-        private static bool RuleValueOverlaps(string? left, string? right)
+        private static bool NormalizedEquals(string? left, string? right)
         {
-            return string.IsNullOrWhiteSpace(left) ||
-                string.IsNullOrWhiteSpace(right) ||
-                string.Equals(left.Trim(), right.Trim(), StringComparison.OrdinalIgnoreCase);
-        }
-
-        private static bool DescriptionRuleOverlaps(
-            string? left,
-            DescriptionMatchType leftMatchType,
-            string? right,
-            DescriptionMatchType rightMatchType)
-        {
-            if (string.IsNullOrWhiteSpace(left) || string.IsNullOrWhiteSpace(right))
-            {
-                return true;
-            }
-
-            var leftValue = left.Trim();
-            var rightValue = right.Trim();
-
-            if (leftMatchType == DescriptionMatchType.NotContains ||
-                rightMatchType == DescriptionMatchType.NotContains)
-            {
-                if (leftMatchType == DescriptionMatchType.NotContains &&
-                    rightMatchType == DescriptionMatchType.NotContains)
-                {
-                    return true;
-                }
-
-                var excluded = leftMatchType == DescriptionMatchType.NotContains ? leftValue : rightValue;
-                var included = leftMatchType == DescriptionMatchType.NotContains ? rightValue : leftValue;
-
-                return !included.Contains(excluded, StringComparison.OrdinalIgnoreCase);
-            }
-
-            if (leftMatchType == DescriptionMatchType.Equals &&
-                rightMatchType == DescriptionMatchType.Equals)
-            {
-                return string.Equals(leftValue, rightValue, StringComparison.OrdinalIgnoreCase);
-            }
-
-            return leftValue.Contains(rightValue, StringComparison.OrdinalIgnoreCase) ||
-                rightValue.Contains(leftValue, StringComparison.OrdinalIgnoreCase);
+            return string.Equals(Clean(left), Clean(right), StringComparison.OrdinalIgnoreCase);
         }
 
         private static RuleEntity ToRuleEntity(SaveTransactionCategoryRuleRequest request)
