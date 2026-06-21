@@ -30,6 +30,7 @@ namespace KMLabs.ZakaInsights.Application.Services
         private readonly CategorizationDbContext _categorizationDb;
         private readonly ICapitecBankService _capitecBankService;
         private readonly IDiscoveryBankService _discoveryBankService;
+        private readonly ITransactionCategorizationService _transactionCategorizationService;
         private readonly ICurrentUserContext _currentUser;
         private readonly ILogger<BudgetService> _logger;
 
@@ -38,6 +39,7 @@ namespace KMLabs.ZakaInsights.Application.Services
             CategorizationDbContext categorizationDb,
             ICapitecBankService capitecBankService,
             IDiscoveryBankService discoveryBankService,
+            ITransactionCategorizationService transactionCategorizationService,
             ICurrentUserContext currentUser,
             ILogger<BudgetService> logger)
         {
@@ -45,6 +47,7 @@ namespace KMLabs.ZakaInsights.Application.Services
             _categorizationDb = categorizationDb;
             _capitecBankService = capitecBankService;
             _discoveryBankService = discoveryBankService;
+            _transactionCategorizationService = transactionCategorizationService;
             _currentUser = currentUser;
             _logger = logger;
         }
@@ -636,6 +639,11 @@ namespace KMLabs.ZakaInsights.Application.Services
                     .ToList();
             }
 
+            if (budget.TransactionCategoryId.HasValue && rules.Count == 0)
+            {
+                return [];
+            }
+
             return await GetTransactionsForRulesAsync(
                 rules,
                 budget.FromDate,
@@ -750,31 +758,19 @@ namespace KMLabs.ZakaInsights.Application.Services
                     .ToList();
             }
 
-            var category = await _categorizationDb.TransactionCategories
-                .AsNoTracking()
-                .Include(item => item.Rules)
-                .FirstOrDefaultAsync(
-                    item => item.Id == budget.TransactionCategoryId.Value &&
-                        item.UserId == budget.UserId,
-                    ct);
+            var rules = await _transactionCategorizationService.GetEffectiveRulesAsync(
+                budget.TransactionCategoryId.Value,
+                ct);
 
-            if (category == null)
-            {
-                return [];
-            }
-
-            return category.Rules
-                .OrderBy(rule => rule.Provider)
-                .ThenBy(rule => rule.Category)
-                .ThenBy(rule => rule.DescriptionValue)
+            return rules
                 .Select(rule => new BudgetRuleEntity
                 {
                     Id = rule.Id,
-                    UserId = rule.UserId,
+                    UserId = budget.UserId,
                     Provider = rule.Provider,
                     Category = rule.Category,
                     DescriptionValue = rule.DescriptionValue,
-                    DescriptionMatchType = rule.DescriptionMatchType
+                    DescriptionMatchType = ToEntityMatchType(rule.DescriptionMatchType)
                 })
                 .ToList();
         }

@@ -15,6 +15,13 @@ namespace KMLabs.ZakaInsights.Application.Interfaces
         Task<IReadOnlyList<TransactionCategory>> GetCategoriesAsync(CancellationToken ct = default);
 
         /// <summary>
+        /// Gets the assignment rules represented by a category, including rules inherited from child categories.
+        /// </summary>
+        Task<IReadOnlyList<TransactionCategoryRule>> GetEffectiveRulesAsync(
+            int id,
+            CancellationToken ct = default);
+
+        /// <summary>
         /// Provider-specific transaction values that can be used in category rules.
         /// </summary>
         /// <param name="ct">A token used to cancel the request.</param>

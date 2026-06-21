@@ -56,6 +56,54 @@ namespace KMLabs.ZakaInsights.Application.Services
         }
 
         /// <inheritdoc />
+        public async Task<IReadOnlyList<TransactionCategoryRule>> GetEffectiveRulesAsync(
+            int id,
+            CancellationToken ct = default)
+        {
+            var categoryExists = await _categorizationDb.TransactionCategories
+                .AsNoTracking()
+                .AnyAsync(category => category.Id == id && category.UserId == _currentUser.UserId, ct);
+
+            if (!categoryExists)
+            {
+                throw new InvalidOperationException("Transaction category not found.");
+            }
+
+            var components = await _categorizationDb.TransactionCategoryComponents
+                .AsNoTracking()
+                .Where(component => component.UserId == _currentUser.UserId)
+                .ToListAsync(ct);
+
+            var categoryIds = new HashSet<int> { id };
+            var pendingCategoryIds = new Queue<int>();
+            pendingCategoryIds.Enqueue(id);
+
+            while (pendingCategoryIds.TryDequeue(out var parentCategoryId))
+            {
+                foreach (var childCategoryId in components
+                    .Where(component => component.ParentCategoryId == parentCategoryId)
+                    .Select(component => component.ChildCategoryId))
+                {
+                    if (categoryIds.Add(childCategoryId))
+                    {
+                        pendingCategoryIds.Enqueue(childCategoryId);
+                    }
+                }
+            }
+
+            var rules = await _categorizationDb.TransactionCategoryRules
+                .AsNoTracking()
+                .Where(rule => rule.UserId == _currentUser.UserId)
+                .Where(rule => categoryIds.Contains(rule.TransactionCategoryId))
+                .OrderBy(rule => rule.Provider)
+                .ThenBy(rule => rule.Category)
+                .ThenBy(rule => rule.DescriptionValue)
+                .ToListAsync(ct);
+
+            return rules.Select(ToRuleDto).ToList();
+        }
+
+        /// <inheritdoc />
         public async Task<IReadOnlyList<TransactionCategoryRuleOptions>> GetRuleOptionsAsync(CancellationToken ct = default)
         {
             var capitecTransactions = await _capitecBankService.GetTransactionsAsync(new KMLabs.ZakaInsights.DTOs.Banking.Capitec.CapitecBankTransactionFilter(), ct);

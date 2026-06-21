@@ -38,6 +38,20 @@ namespace KMLabs.ZakaInsights.Api.Controllers
         }
 
         /// <summary>
+        /// Assignment rules represented by a transaction category hierarchy.
+        /// </summary>
+        [HttpGet("{id:int}/effective-rules")]
+        public async Task<IActionResult> GetEffectiveRules(int id, CancellationToken ct)
+        {
+            var rules = await _categorizationService.GetEffectiveRulesAsync(id, ct);
+            var result = ApiResponse<IReadOnlyList<TransactionCategoryRule>>.SuccessResponse(
+                "Transaction category rules retrieved successfully.",
+                rules);
+
+            return Ok(result);
+        }
+
+        /// <summary>
         /// Provider-specific transaction values used for category rules.
         /// </summary>
         /// <param name="ct">A token used to cancel the request.</param>

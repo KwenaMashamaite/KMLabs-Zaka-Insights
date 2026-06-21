@@ -800,7 +800,6 @@
                                                                 <th class="numeric-cell">In</th>
                                                                 <th class="numeric-cell">Out</th>
                                                                 <th class="numeric-cell">Fees</th>
-                                                                <th class="numeric-cell">Balance</th>
                                                             </tr>
                                                         </thead>
                                                     </table>
@@ -822,7 +821,6 @@
                                                                     <td class="numeric-cell">@FormatOptionalCurrency(transaction.MoneyIn)</td>
                                                                     <td class="numeric-cell">@FormatOptionalCurrency(transaction.MoneyOut)</td>
                                                                     <td class="numeric-cell">@FormatOptionalCurrency(transaction.Fee)</td>
-                                                                    <td class="numeric-cell">@FormatOptionalCurrency(transaction.Balance)</td>
                                                                 </tr>
                                                             }
                                                         </tbody>
@@ -840,7 +838,6 @@
                                                                 <td class="numeric-cell"><strong>@FormatCurrency(SelectedCategoryTransactionGroup.MoneyInTotal)</strong></td>
                                                                 <td class="numeric-cell"><strong>@FormatCurrency(SelectedCategoryTransactionGroup.MoneyOutTotal)</strong></td>
                                                                 <td class="numeric-cell"><strong>@FormatCurrency(SelectedCategoryTransactionGroup.FeeTotal)</strong></td>
-                                                                <td class="numeric-cell"><strong>-</strong></td>
                                                             </tr>
                                                         </tfoot>
                                                     </table>

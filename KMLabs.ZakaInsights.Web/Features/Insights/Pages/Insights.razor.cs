@@ -321,12 +321,11 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
         {
             AddColumn(builder, 0, "120px");
             AddColumn(builder, 1, "110px");
-            AddColumn(builder, 2, "34%");
-            AddColumn(builder, 3, "17%");
+            AddColumn(builder, 2, "38%");
+            AddColumn(builder, 3, "19%");
             AddColumn(builder, 4, "130px");
             AddColumn(builder, 5, "130px");
             AddColumn(builder, 6, "120px");
-            AddColumn(builder, 7, "140px");
         };
 
         private static readonly IReadOnlyList<SortOption> TransactionSortOptions =
@@ -1109,8 +1108,11 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
                 }
 
                 var categoryTransactions = new List<InsightTransactionRow>();
+                var effectiveRules = await ZakaInsightsClient
+                    .GetAsync<IReadOnlyList<TransactionCategoryRule>>(
+                        $"api/transaction-categories/{SelectedTransactionCategory.Id}/effective-rules");
 
-                foreach (var rule in GetEffectiveCategoryRules(SelectedTransactionCategory))
+                foreach (var rule in effectiveRules)
                 {
                     var filter = new ZInTransactionFilter
                     {
@@ -1154,33 +1156,6 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
                 selectedCategoryTransactions = [];
                 categoryActionErrorMessage = ex.Message;
             }
-        }
-
-        private IReadOnlyList<TransactionCategoryRule> GetEffectiveCategoryRules(TransactionCategory category)
-        {
-            return GetEffectiveCategoryRules(category, []);
-        }
-
-        private IReadOnlyList<TransactionCategoryRule> GetEffectiveCategoryRules(
-            TransactionCategory category,
-            HashSet<int> visitedCategoryIds)
-        {
-            if (!visitedCategoryIds.Add(category.Id))
-            {
-                return [];
-            }
-
-            if (category.Components.Count == 0)
-            {
-                return category.Rules;
-            }
-
-            return category.Components
-                .Select(component => transactionCategories.FirstOrDefault(child => child.Id == component.CategoryId))
-                .Where(child => child != null)
-                .SelectMany(child => GetEffectiveCategoryRules(child!, visitedCategoryIds))
-                .DistinctBy(rule => rule.Id)
-                .ToList();
         }
 
         private bool MatchesCategory(TransactionCategory category, InsightTransactionRow transaction)
