@@ -859,24 +859,24 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
                     IsCustomRuleCategory ? categoryRules : [],
                     IsComponentCategory ? componentCategoryIds : []);
 
+                TransactionCategory savedCategory;
                 if (editingCategoryId.HasValue)
                 {
-                    await ZakaInsightsClient.PutAsync<SaveTransactionCategoryRequest, TransactionCategory>(
+                    savedCategory = await ZakaInsightsClient.PutAsync<SaveTransactionCategoryRequest, TransactionCategory>(
                         $"api/transaction-categories/{editingCategoryId.Value}",
                         request);
                 }
                 else
                 {
-                    await ZakaInsightsClient.PostAsync<SaveTransactionCategoryRequest, TransactionCategory>(
+                    savedCategory = await ZakaInsightsClient.PostAsync<SaveTransactionCategoryRequest, TransactionCategory>(
                         "api/transaction-categories",
                         request);
                 }
 
                 isCategoryDialogOpen = false;
+                selectedCategoryId = savedCategory.Id;
                 await LoadCategorizationAsync();
-                selectedCategoryId = transactionCategories
-                    .FirstOrDefault(category => string.Equals(category.Name, request.Name, StringComparison.OrdinalIgnoreCase))
-                    ?.Id ?? selectedCategoryId;
+                await LoadSelectedCategoryTransactionsAsync();
             }
             catch (Exception ex)
             {
