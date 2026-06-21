@@ -98,18 +98,164 @@ namespace KMLabs.ZakaInsights.Application.Services
         {
             _logger.LogDebug("Getting Capitec accounts.");
 
-            return await _db.Accounts
+            var accounts = await _db.Accounts
                 .AsNoTracking()
+                .Include(account => account.AccountType)
+                .Include(account => account.Statements)
                 .Where(account => account.UserId == _currentUser.UserId)
                 .OrderBy(account => account.AccountType.Name)
                 .ThenBy(account => account.AccountNumber)
-                .Select(account => new BankAccountInfo(
+                .ToListAsync(ct);
+
+            return accounts.Select(account =>
+            {
+                var statement = account.Statements
+                    .OrderByDescending(item => item.ToDate)
+                    .ThenByDescending(item => item.Id)
+                    .FirstOrDefault();
+
+                return new BankAccountInfo(
                     account.AccountNumber,
                     account.AccountType.Name,
                     account.Name,
                     account.IsSavingsAccount,
-                    account.SavingsName))
-                .ToListAsync(ct);
+                    account.SavingsName,
+                    statement?.ClosingBalance,
+                    statement?.OpeningBalance,
+                    statement?.AvailableBalance,
+                    statement?.FromDate,
+                    statement?.ToDate,
+                    CreditLimit: account.AccountType.Name.Contains("credit", StringComparison.OrdinalIgnoreCase) && statement != null
+                        ? Math.Max(statement.AvailableBalance + Math.Abs(statement.ClosingBalance), 0m)
+                        : null,
+                    StatementMonths: account.Statements
+                        .Select(item => new DateTime(item.ToDate.Year, item.ToDate.Month, 1))
+                        .Distinct()
+                        .OrderByDescending(item => item)
+                        .ToList());
+            }).ToList();
+        }
+
+        /// <inheritdoc />
+        public async Task<BankAccountInfo> UpdateAccountAsync(
+            string accountNumber,
+            string name,
+            CancellationToken ct = default)
+        {
+            var cleanAccountNumber = Clean(accountNumber) ?? throw new InvalidOperationException("Account number is required.");
+            var cleanName = Clean(name) ?? throw new InvalidOperationException("Account name is required.");
+            var account = await _db.Accounts
+                .Include(item => item.AccountType)
+                .SingleOrDefaultAsync(item =>
+                    item.UserId == _currentUser.UserId &&
+                    item.AccountNumber == cleanAccountNumber, ct)
+                ?? throw new InvalidOperationException("The selected account could not be found.");
+
+            account.Name = cleanName;
+            await _db.SaveChangesAsync(ct);
+
+            return new BankAccountInfo(
+                account.AccountNumber,
+                account.AccountType.Name,
+                account.Name,
+                account.IsSavingsAccount,
+                account.SavingsName);
+        }
+
+        /// <inheritdoc />
+        public async Task DeleteAccountAsync(string accountNumber, CancellationToken ct = default)
+        {
+            var cleanAccountNumber = Clean(accountNumber) ?? throw new InvalidOperationException("Account number is required.");
+            if (Transaction.Current != null)
+            {
+                await DeleteAccountCoreAsync(cleanAccountNumber, ct);
+                return;
+            }
+
+            await using var transaction = await _db.Database.BeginTransactionAsync(ct);
+            try
+            {
+                await DeleteAccountCoreAsync(cleanAccountNumber, ct);
+                await transaction.CommitAsync(ct);
+            }
+            catch
+            {
+                await transaction.RollbackAsync(ct);
+                throw;
+            }
+        }
+
+        private async Task DeleteAccountCoreAsync(string accountNumber, CancellationToken ct)
+        {
+            var account = await _db.Accounts.SingleOrDefaultAsync(item =>
+                item.UserId == _currentUser.UserId && item.AccountNumber == accountNumber, ct)
+                ?? throw new InvalidOperationException("The selected account could not be found.");
+            var statementIds = await _db.Statements.Where(item => item.AccountId == account.Id).Select(item => item.Id).ToListAsync(ct);
+            if (statementIds.Count > 0)
+            {
+                var summaryIds = await _db.StatementIssuedSummaries.Where(item => statementIds.Contains(item.StatementId)).Select(item => item.Id).ToListAsync(ct);
+                if (summaryIds.Count > 0)
+                    await _db.StatementIssuedSummaryItems.Where(item => summaryIds.Contains(item.StatementIssuedSummaryId)).ExecuteDeleteAsync(ct);
+                await _db.StatementIssuedSummaries.Where(item => statementIds.Contains(item.StatementId)).ExecuteDeleteAsync(ct);
+                await _db.Transactions.Where(item => statementIds.Contains(item.StatementId)).ExecuteDeleteAsync(ct);
+                await _db.Statements.Where(item => statementIds.Contains(item.Id)).ExecuteDeleteAsync(ct);
+            }
+            _db.Accounts.Remove(account);
+            await _db.SaveChangesAsync(ct);
+        }
+
+        /// <inheritdoc />
+        public async Task<BankCreditUtilizationInfo> GetCreditUtilizationAsync(
+            string accountNumber,
+            CancellationToken ct = default)
+        {
+            var cleanAccountNumber = Clean(accountNumber) ?? throw new InvalidOperationException("Account number is required.");
+            var account = await _db.Accounts
+                .AsNoTracking()
+                .Include(item => item.AccountType)
+                .Include(item => item.Statements)
+                .ThenInclude(statement => statement.Transactions)
+                .SingleOrDefaultAsync(item =>
+                    item.UserId == _currentUser.UserId && item.AccountNumber == cleanAccountNumber, ct)
+                ?? throw new InvalidOperationException("The selected account could not be found.");
+            if (!account.AccountType.Name.Contains("credit", StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException("Credit utilization is only available for credit accounts.");
+
+            var statement = account.Statements.OrderByDescending(item => item.ToDate).ThenByDescending(item => item.Id).FirstOrDefault()
+                ?? throw new InvalidOperationException("A credit statement is required to calculate utilization.");
+            var creditLimit = Math.Max(statement.AvailableBalance + Math.Abs(statement.ClosingBalance), 0m);
+            var monthStart = new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1);
+            var points = new List<BankCreditUtilizationPoint>
+            {
+                new(monthStart, Math.Abs(statement.OpeningBalance))
+            };
+            points.AddRange(account.Statements
+                .SelectMany(item => item.Transactions)
+                .Where(item => item.Date.Date >= monthStart && item.Date.Date <= DateTime.Today)
+                .GroupBy(item => item.Date.Date)
+                .OrderBy(group => group.Key)
+                .Select(group => new BankCreditUtilizationPoint(group.Key, Math.Abs(group.OrderBy(item => item.Id).Last().Balance))));
+
+            return new BankCreditUtilizationInfo(creditLimit, account.UtilizationTargetPercent, points);
+        }
+
+        /// <inheritdoc />
+        public async Task SetCreditUtilizationTargetAsync(
+            string accountNumber,
+            decimal targetPercent,
+            CancellationToken ct = default)
+        {
+            if (targetPercent <= 0m || targetPercent > 100m)
+                throw new InvalidOperationException("The utilization target must be greater than 0% and no more than 100%.");
+            var cleanAccountNumber = Clean(accountNumber) ?? throw new InvalidOperationException("Account number is required.");
+            var account = await _db.Accounts
+                .Include(item => item.AccountType)
+                .SingleOrDefaultAsync(item => item.UserId == _currentUser.UserId && item.AccountNumber == cleanAccountNumber, ct)
+                ?? throw new InvalidOperationException("The selected account could not be found.");
+            if (!account.AccountType.Name.Contains("credit", StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException("Utilization targets can only be set for credit accounts.");
+            account.UtilizationTargetPercent = targetPercent;
+            await _db.SaveChangesAsync(ct);
         }
 
         /// <inheritdoc />
@@ -127,6 +273,7 @@ namespace KMLabs.ZakaInsights.Application.Services
 
             return await query
                 .Select(transaction => new CapitecBankTransaction(
+                    transaction.Statement.Account.AccountNumber,
                     transaction.Date,
                     transaction.Description,
                     transaction.Classification.Name,

@@ -366,17 +366,18 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
             return $"{Math.Max(620, pointCount * widthPerPoint)}px";
         }
 
-        private const int TransactionColumnCount = 7;
+        private const int TransactionColumnCount = 8;
 
         private RenderFragment TransactionColumnGroup => builder =>
         {
             AddColumn(builder, 0, "110px");
-            AddColumn(builder, 1, "43%");
-            AddColumn(builder, 2, "18%");
-            AddColumn(builder, 3, "140px");
-            AddColumn(builder, 4, "140px");
-            AddColumn(builder, 5, "120px");
-            AddColumn(builder, 6, "150px");
+            AddColumn(builder, 1, "160px");
+            AddColumn(builder, 2, "35%");
+            AddColumn(builder, 3, "16%");
+            AddColumn(builder, 4, "130px");
+            AddColumn(builder, 5, "130px");
+            AddColumn(builder, 6, "110px");
+            AddColumn(builder, 7, "140px");
         };
 
         private RenderFragment CategoryTransactionColumnGroup => builder =>
@@ -1881,6 +1882,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
 
             return new InsightTransactionRow(
                 provider,
+                transaction.AccountNumber,
                 transaction.Date,
                 transaction.Description,
                 transaction.Category,
@@ -1997,6 +1999,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
 
         private sealed record InsightTransactionRow(
             string Provider,
+            string AccountNumber,
             DateTime Date,
             string Description,
             string Category,

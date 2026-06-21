@@ -32,6 +32,9 @@ namespace KMLabs.ZakaInsights.DataAccess.Banks.Capitec.Configurations
             builder.Property(x => x.SavingsName)
                 .HasMaxLength(120);
 
+            builder.Property(x => x.UtilizationTargetPercent)
+                .HasPrecision(5, 2);
+
             builder.HasIndex(x => new { x.UserId, x.AccountNumber })
                 .IsUnique();
 

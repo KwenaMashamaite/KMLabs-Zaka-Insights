@@ -57,15 +57,6 @@
                             Mark imported account as savings
                         </MudSwitch>
 
-                        @if (useAsSavingsAccount)
-                        {
-                            <MudTextField T="string"
-                                          Label="Savings name"
-                                          Variant="Variant.Outlined"
-                                          Margin="Margin.Dense"
-                                          Placeholder="Emergency fund, travel, holiday..."
-                                          @bind-Value="savingsAccountName" />
-                        }
                     </div>
                 }
 

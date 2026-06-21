@@ -22,7 +22,6 @@ namespace KMLabs.ZakaInsights.Web.Features.Documents.Pages
         private bool isUploading;
         private bool isClearingPicker;
         private bool useAsSavingsAccount;
-        private string? savingsAccountName;
         private UploadMode activeUploadMode = UploadMode.Statements;
         private MudFileUpload<IReadOnlyList<IBrowserFile>>? uploadControl;
 
@@ -112,7 +111,6 @@ namespace KMLabs.ZakaInsights.Web.Features.Documents.Pages
 
             if (!useAsSavingsAccount)
             {
-                savingsAccountName = null;
             }
 
             return Task.CompletedTask;
@@ -196,7 +194,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Documents.Pages
                         SelectedStatementProvider,
                         selectedFiles,
                         useAsSavingsAccount,
-                        savingsAccountName)
+                        null)
                     : await StatementUploadService.UploadTransactionsAsync(
                         SelectedTransactionProvider,
                         selectedFiles);
@@ -237,7 +235,6 @@ namespace KMLabs.ZakaInsights.Web.Features.Documents.Pages
         private void ResetSavingsSelection()
         {
             useAsSavingsAccount = false;
-            savingsAccountName = null;
         }
 
         private enum UploadMode

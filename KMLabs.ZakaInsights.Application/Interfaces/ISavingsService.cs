@@ -61,6 +61,11 @@ namespace KMLabs.ZakaInsights.Application.Interfaces
         Task DeleteTargetAsync(int id, CancellationToken ct = default);
 
         /// <summary>
+        /// Permanently deletes savings planning data associated with an imported account.
+        /// </summary>
+        Task DeleteAccountDataAsync(string accountNumber, CancellationToken ct = default);
+
+        /// <summary>
         /// Commits available savings movement to goal targets.
         /// </summary>
         /// <param name="goalId">The goal identifier.</param>

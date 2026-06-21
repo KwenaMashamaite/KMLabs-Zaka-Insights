@@ -22,6 +22,20 @@ namespace KMLabs.ZakaInsights.Api.Controllers
         }
 
         /// <summary>
+        /// Gets financial accounts across supported providers.
+        /// </summary>
+        [HttpGet("accounts")]
+        public async Task<IActionResult> GetAccounts(CancellationToken ct)
+        {
+            var accounts = await _financialDataService.GetAccountsAsync(ct);
+            var result = ApiResponse<IReadOnlyList<ZInAccount>>.SuccessResponse(
+                "Accounts retrieved successfully.",
+                accounts);
+
+            return Ok(result);
+        }
+
+        /// <summary>
         /// Gets financial accounts for the selected provider.
         /// </summary>
         [HttpGet("providers/{provider}/accounts")]
@@ -32,6 +46,64 @@ namespace KMLabs.ZakaInsights.Api.Controllers
                 "Accounts retrieved successfully.",
                 accounts);
 
+            return Ok(result);
+        }
+
+        /// <summary>
+        /// Updates the selected financial account.
+        /// </summary>
+        [HttpPut("providers/{provider}/accounts/{accountNumber}")]
+        public async Task<IActionResult> UpdateAccount(
+            string provider,
+            string accountNumber,
+            [FromBody] UpdateZInAccountRequest request,
+            CancellationToken ct)
+        {
+            var account = await _financialDataService.UpdateAccountAsync(provider, accountNumber, request, ct);
+            var result = ApiResponse<ZInAccount>.SuccessResponse("Account updated successfully.", account);
+            return Ok(result);
+        }
+
+        /// <summary>
+        /// Permanently deletes the selected financial account and its associated information.
+        /// </summary>
+        [HttpDelete("providers/{provider}/accounts/{accountNumber}")]
+        public async Task<IActionResult> DeleteAccount(
+            string provider,
+            string accountNumber,
+            CancellationToken ct)
+        {
+            await _financialDataService.DeleteAccountAsync(provider, accountNumber, ct);
+            var result = ApiResponse<object>.SuccessResponse("Account deleted successfully.", new { });
+            return Ok(result);
+        }
+
+        /// <summary>
+        /// Gets the current-month credit utilization for the selected account.
+        /// </summary>
+        [HttpGet("providers/{provider}/accounts/{accountNumber}/credit-utilization")]
+        public async Task<IActionResult> GetCreditUtilization(
+            string provider,
+            string accountNumber,
+            CancellationToken ct)
+        {
+            var utilization = await _financialDataService.GetCreditUtilizationAsync(provider, accountNumber, ct);
+            var result = ApiResponse<ZInCreditUtilization>.SuccessResponse("Credit utilization retrieved successfully.", utilization);
+            return Ok(result);
+        }
+
+        /// <summary>
+        /// Sets the utilization target for the selected credit account.
+        /// </summary>
+        [HttpPut("providers/{provider}/accounts/{accountNumber}/credit-utilization-target")]
+        public async Task<IActionResult> SetCreditUtilizationTarget(
+            string provider,
+            string accountNumber,
+            [FromBody] UpdateZInUtilizationTargetRequest request,
+            CancellationToken ct)
+        {
+            var utilization = await _financialDataService.SetCreditUtilizationTargetAsync(provider, accountNumber, request, ct);
+            var result = ApiResponse<ZInCreditUtilization>.SuccessResponse("Utilization target updated successfully.", utilization);
             return Ok(result);
         }
 

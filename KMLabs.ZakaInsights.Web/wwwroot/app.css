@@ -1,6 +1,12 @@
 :root {
     color-scheme: light;
     --budget-expectation-marker: #111827;
+    --app-border: #050505;
+    --app-surface: #ffffff;
+    --app-surface-soft: #fafafa;
+    --app-text: #050505;
+    --app-muted: #606060;
+    --app-shadow: #050505;
 }
 
 html,
@@ -4541,6 +4547,12 @@ body.dark-mode .apexcharts-menu-item:hover {
 html.dark-mode {
     color-scheme: dark;
     --budget-expectation-marker: #38bdf8;
+    --app-border: #444444;
+    --app-surface: #171717;
+    --app-surface-soft: #1f1f1f;
+    --app-text: #f4f4f4;
+    --app-muted: #b8b8b8;
+    --app-shadow: #000000;
 }
 
 body.dark-mode {

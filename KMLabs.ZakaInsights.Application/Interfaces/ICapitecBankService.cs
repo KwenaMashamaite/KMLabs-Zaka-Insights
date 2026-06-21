@@ -39,6 +39,29 @@ namespace KMLabs.ZakaInsights.Application.Interfaces
         Task<IReadOnlyList<BankAccountInfo>> GetAccountsAsync(CancellationToken ct = default);
 
         /// <summary>
+        /// Updates an imported Capitec account.
+        /// </summary>
+        Task<BankAccountInfo> UpdateAccountAsync(
+            string accountNumber,
+            string name,
+            CancellationToken ct = default);
+
+        /// <summary>
+        /// Permanently deletes an imported account and its associated statement data.
+        /// </summary>
+        Task DeleteAccountAsync(string accountNumber, CancellationToken ct = default);
+
+        /// <summary>
+        /// Gets the current-month credit utilization for an imported account.
+        /// </summary>
+        Task<BankCreditUtilizationInfo> GetCreditUtilizationAsync(string accountNumber, CancellationToken ct = default);
+
+        /// <summary>
+        /// Sets the utilization target for an imported credit account.
+        /// </summary>
+        Task SetCreditUtilizationTargetAsync(string accountNumber, decimal targetPercent, CancellationToken ct = default);
+
+        /// <summary>
         /// Gets imported Capitec transactions that match the supplied filter.
         /// </summary>
         /// <param name="filter">The transaction filter and sort options.</param>

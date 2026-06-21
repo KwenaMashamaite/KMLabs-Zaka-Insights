@@ -352,6 +352,36 @@ namespace KMLabs.ZakaInsights.Application.Services
             }
         }
 
+        /// <inheritdoc />
+        public async Task DeleteAccountDataAsync(string accountNumber, CancellationToken ct = default)
+        {
+            if (string.IsNullOrWhiteSpace(accountNumber))
+                throw new InvalidOperationException("Account number is required.");
+
+            if (Transaction.Current != null)
+            {
+                await DeleteAccountDataCoreAsync(accountNumber, ct);
+                return;
+            }
+
+            await using var transaction = await _savingsDb.Database.BeginTransactionAsync(ct);
+            try
+            {
+                await DeleteAccountDataCoreAsync(accountNumber, ct);
+                await transaction.CommitAsync(ct);
+            }
+            catch
+            {
+                await transaction.RollbackAsync(ct);
+                throw;
+            }
+        }
+
+        private Task<int> DeleteAccountDataCoreAsync(string accountNumber, CancellationToken ct) =>
+            _savingsDb.Goals
+                .Where(goal => goal.UserId == _currentUser.UserId && goal.AccountNumber == accountNumber)
+                .ExecuteDeleteAsync(ct);
+
         private async Task DeleteUserDataCoreAsync(string userId, CancellationToken ct)
         {
             await _savingsDb.Goals

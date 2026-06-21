@@ -491,6 +491,7 @@
                                     <thead>
                                         <tr>
                                             <th>Date</th>
+                                            <th>Account number</th>
                                             <th>Description</th>
                                             <th>Category</th>
                                             <th class="numeric-cell">In</th>
@@ -520,6 +521,7 @@
                                             {
                                                 <tr>
                                                     <td>@transaction.Date.ToString("dd MMM yyyy")</td>
+                                                    <td>@transaction.AccountNumber</td>
                                                     <td>@transaction.Description</td>
                                                     <td>@transaction.Category</td>
                                                     <td class="numeric-cell">@FormatOptionalCurrency(transaction.MoneyIn)</td>
@@ -540,7 +542,7 @@
                                     </colgroup>
                                     <tfoot>
                                         <tr>
-                                            <td colspan="3"><strong>Totals</strong></td>
+                                            <td colspan="4"><strong>Totals</strong></td>
                                             <td class="numeric-cell"><strong>@FormatCurrency(TransactionMoneyInTotal)</strong></td>
                                             <td class="numeric-cell"><strong>@FormatCurrency(TransactionMoneyOutTotal)</strong></td>
                                             <td class="numeric-cell"><strong>@FormatCurrency(TransactionFeeTotal)</strong></td>

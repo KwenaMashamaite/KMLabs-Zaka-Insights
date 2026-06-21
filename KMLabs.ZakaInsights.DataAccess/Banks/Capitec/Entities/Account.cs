@@ -13,6 +13,8 @@
 
         public string? SavingsName { get; set; }
 
+        public decimal? UtilizationTargetPercent { get; set; }
+
         public int AccountTypeId { get; set; }
         public AccountType AccountType { get; set; } = null!;
 

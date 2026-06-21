@@ -4,7 +4,20 @@ namespace KMLabs.ZakaInsights.DTOs.Financial
         string Provider,
         string AccountNumber,
         string AccountType,
+        ZInAccountKind Kind,
         string Name,
         bool IsSavingsAccount,
-        string? SavingsName);
+        string? SavingsName,
+        decimal? CurrentBalance,
+        decimal? OpeningBalance,
+        decimal? AvailableBalance,
+        DateTime? StatementFromDate,
+        DateTime? StatementToDate,
+        decimal? CreditLimit,
+        decimal? MinimumAmountDue,
+        decimal? FullPaymentDue,
+        DateTime? PaymentDate,
+        int? NoticePeriodDays,
+        decimal? CreditInterestRatePercent,
+        IReadOnlyList<DateTime> StatementMonths);
 }

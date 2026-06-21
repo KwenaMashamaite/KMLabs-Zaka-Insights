@@ -13,6 +13,8 @@ using KMLabs.ZakaInsights.StatementsImporter.Core.Enums;
 using KMLabs.ZakaInsights.StatementsImporter.Interfaces;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using DiscoveryCreditCardStatement = KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Entities.DiscoveryCreditCardStatement;
+using DiscoverySavingsAccountStatement = KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Entities.DiscoverySavingsAccountStatement;
 using DiscoveryTransactionEntity = KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Entities.DiscoveryTransaction;
 using ImporterStatementImportOptions = KMLabs.ZakaInsights.StatementsImporter.Core.Models.StatementImportOptions;
 
@@ -118,18 +120,183 @@ namespace KMLabs.ZakaInsights.Application.Services
         {
             _logger.LogDebug("Getting Discovery Bank accounts.");
 
-            return await _db.Accounts
+            var accounts = await _db.Accounts
                 .AsNoTracking()
+                .Include(account => account.Statements)
                 .Where(account => account.UserId == _currentUser.UserId)
                 .OrderBy(account => account.AccountType)
                 .ThenBy(account => account.AccountNumber)
-                .Select(account => new BankAccountInfo(
+                .ToListAsync(ct);
+
+            return accounts.Select(account =>
+            {
+                var statement = account.Statements
+                    .OrderByDescending(item => item.PeriodTo)
+                    .ThenByDescending(item => item.Id)
+                    .FirstOrDefault();
+                var creditStatement = account.Statements
+                    .OfType<DiscoveryCreditCardStatement>()
+                    .OrderByDescending(item => item.PeriodTo)
+                    .ThenByDescending(item => item.Id)
+                    .FirstOrDefault();
+                var savingsStatement = account.Statements
+                    .OfType<DiscoverySavingsAccountStatement>()
+                    .OrderByDescending(item => item.PeriodTo)
+                    .ThenByDescending(item => item.Id)
+                    .FirstOrDefault();
+
+                return new BankAccountInfo(
                     account.AccountNumber,
                     account.AccountType.ToString(),
                     account.Name,
                     account.AccountType == DiscoveryAccountType.SavingsAccount,
-                    account.SavingsName))
-                .ToListAsync(ct);
+                    account.SavingsName,
+                    statement?.ClosingBalance,
+                    statement?.OpeningBalance,
+                    null,
+                    statement?.PeriodFrom,
+                    statement?.PeriodTo,
+                    creditStatement?.CreditLimit,
+                    creditStatement?.MinimumAmountDue,
+                    creditStatement?.FullPaymentDue,
+                    creditStatement?.PaymentDate,
+                    savingsStatement?.NoticePeriodDays,
+                    savingsStatement?.CreditInterestRatePercent,
+                    account.Statements
+                        .Select(item => new DateTime(item.PeriodTo.Year, item.PeriodTo.Month, 1))
+                        .Distinct()
+                        .OrderByDescending(item => item)
+                        .ToList());
+            }).ToList();
+        }
+
+        /// <inheritdoc />
+        public async Task<BankAccountInfo> UpdateAccountAsync(
+            string accountNumber,
+            string name,
+            CancellationToken ct = default)
+        {
+            var cleanAccountNumber = Clean(accountNumber) ?? throw new InvalidOperationException("Account number is required.");
+            var cleanName = Clean(name) ?? throw new InvalidOperationException("Account name is required.");
+            var account = await _db.Accounts
+                .SingleOrDefaultAsync(item =>
+                    item.UserId == _currentUser.UserId &&
+                    item.AccountNumber == cleanAccountNumber, ct)
+                ?? throw new InvalidOperationException("The selected account could not be found.");
+
+            account.Name = cleanName;
+            await _db.SaveChangesAsync(ct);
+
+            return new BankAccountInfo(
+                account.AccountNumber,
+                account.AccountType.ToString(),
+                account.Name,
+                account.AccountType == DiscoveryAccountType.SavingsAccount,
+                account.SavingsName);
+        }
+
+        /// <inheritdoc />
+        public async Task DeleteAccountAsync(string accountNumber, CancellationToken ct = default)
+        {
+            var cleanAccountNumber = Clean(accountNumber) ?? throw new InvalidOperationException("Account number is required.");
+            if (Transaction.Current != null)
+            {
+                await DeleteAccountCoreAsync(cleanAccountNumber, ct);
+                return;
+            }
+
+            await using var transaction = await _db.Database.BeginTransactionAsync(ct);
+            try
+            {
+                await DeleteAccountCoreAsync(cleanAccountNumber, ct);
+                await transaction.CommitAsync(ct);
+            }
+            catch
+            {
+                await transaction.RollbackAsync(ct);
+                throw;
+            }
+        }
+
+        private async Task DeleteAccountCoreAsync(string accountNumber, CancellationToken ct)
+        {
+            var account = await _db.Accounts.SingleOrDefaultAsync(item =>
+                item.UserId == _currentUser.UserId && item.AccountNumber == accountNumber, ct)
+                ?? throw new InvalidOperationException("The selected account could not be found.");
+            var statementIds = await _db.Statements.Where(item => item.AccountId == account.Id).Select(item => item.Id).ToListAsync(ct);
+            if (statementIds.Count > 0)
+            {
+                await _db.Transactions.Where(item => statementIds.Contains(item.StatementId)).ExecuteDeleteAsync(ct);
+                var statements = await _db.Statements.Where(item => statementIds.Contains(item.Id)).ToListAsync(ct);
+                _db.Statements.RemoveRange(statements);
+                await _db.SaveChangesAsync(ct);
+            }
+            _db.Accounts.Remove(account);
+            await _db.SaveChangesAsync(ct);
+        }
+
+        /// <inheritdoc />
+        public async Task<BankCreditUtilizationInfo> GetCreditUtilizationAsync(
+            string accountNumber,
+            CancellationToken ct = default)
+        {
+            var cleanAccountNumber = Clean(accountNumber) ?? throw new InvalidOperationException("Account number is required.");
+            var account = await _db.Accounts
+                .AsNoTracking()
+                .Include(item => item.Statements)
+                .ThenInclude(statement => statement.Transactions)
+                .SingleOrDefaultAsync(item =>
+                    item.UserId == _currentUser.UserId && item.AccountNumber == cleanAccountNumber, ct)
+                ?? throw new InvalidOperationException("The selected account could not be found.");
+
+            if (account.AccountType != DiscoveryAccountType.CreditCard)
+                throw new InvalidOperationException("Credit utilization is only available for credit accounts.");
+
+            var statement = account.Statements
+                .OfType<DiscoveryCreditCardStatement>()
+                .OrderByDescending(item => item.PeriodTo)
+                .ThenByDescending(item => item.Id)
+                .FirstOrDefault()
+                ?? throw new InvalidOperationException("A credit statement is required to calculate utilization.");
+            var monthStart = new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1);
+            var utilized = Math.Max(statement.OpeningBalance, 0m);
+            var points = new List<BankCreditUtilizationPoint> { new(monthStart, utilized) };
+
+            foreach (var day in account.Statements
+                .SelectMany(item => item.Transactions)
+                .Where(item => item.Date.Date >= monthStart && item.Date.Date <= DateTime.Today)
+                .OrderBy(item => item.Date)
+                .GroupBy(item => item.Date.Date))
+            {
+                utilized += day.Sum(item => item.IsCredit ? -item.Amount : item.Amount);
+                utilized = Math.Max(utilized, 0m);
+                points.Add(new BankCreditUtilizationPoint(day.Key, utilized));
+            }
+
+            return new BankCreditUtilizationInfo(statement.CreditLimit, account.UtilizationTargetPercent, points);
+        }
+
+        /// <inheritdoc />
+        public async Task SetCreditUtilizationTargetAsync(
+            string accountNumber,
+            decimal targetPercent,
+            CancellationToken ct = default)
+        {
+            ValidateUtilizationTarget(targetPercent);
+            var cleanAccountNumber = Clean(accountNumber) ?? throw new InvalidOperationException("Account number is required.");
+            var account = await _db.Accounts.SingleOrDefaultAsync(item =>
+                item.UserId == _currentUser.UserId && item.AccountNumber == cleanAccountNumber, ct)
+                ?? throw new InvalidOperationException("The selected account could not be found.");
+            if (account.AccountType != DiscoveryAccountType.CreditCard)
+                throw new InvalidOperationException("Utilization targets can only be set for credit accounts.");
+            account.UtilizationTargetPercent = targetPercent;
+            await _db.SaveChangesAsync(ct);
+        }
+
+        private static void ValidateUtilizationTarget(decimal targetPercent)
+        {
+            if (targetPercent <= 0m || targetPercent > 100m)
+                throw new InvalidOperationException("The utilization target must be greater than 0% and no more than 100%.");
         }
 
         /// <inheritdoc />
@@ -179,6 +346,7 @@ namespace KMLabs.ZakaInsights.Application.Services
 
             return await query
                 .Select(transaction => new DiscoveryBankTransaction(
+                    transaction.Statement.Account.AccountNumber,
                     transaction.Date,
                     transaction.Type,
                     transaction.CardNumberMasked,

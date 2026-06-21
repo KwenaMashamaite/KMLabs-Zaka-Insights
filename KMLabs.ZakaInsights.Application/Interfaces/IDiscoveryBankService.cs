@@ -52,6 +52,29 @@ namespace KMLabs.ZakaInsights.Application.Interfaces
         Task<IReadOnlyList<BankAccountInfo>> GetAccountsAsync(CancellationToken ct = default);
 
         /// <summary>
+        /// Updates an imported Discovery Bank account.
+        /// </summary>
+        Task<BankAccountInfo> UpdateAccountAsync(
+            string accountNumber,
+            string name,
+            CancellationToken ct = default);
+
+        /// <summary>
+        /// Permanently deletes an imported account and its associated statement data.
+        /// </summary>
+        Task DeleteAccountAsync(string accountNumber, CancellationToken ct = default);
+
+        /// <summary>
+        /// Gets the current-month credit utilization for an imported account.
+        /// </summary>
+        Task<BankCreditUtilizationInfo> GetCreditUtilizationAsync(string accountNumber, CancellationToken ct = default);
+
+        /// <summary>
+        /// Sets the utilization target for an imported credit account.
+        /// </summary>
+        Task SetCreditUtilizationTargetAsync(string accountNumber, decimal targetPercent, CancellationToken ct = default);
+
+        /// <summary>
         /// Gets imported Discovery Bank accounts.
         /// </summary>
         /// <param name="ct">A token used to cancel the request.</param>

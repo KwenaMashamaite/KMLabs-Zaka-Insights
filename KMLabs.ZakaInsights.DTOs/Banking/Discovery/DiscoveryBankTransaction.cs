@@ -1,6 +1,7 @@
 namespace KMLabs.ZakaInsights.DTOs.Banking.Discovery
 {
     public sealed record DiscoveryBankTransaction(
+        string AccountNumber,
         DateTime Date,
         string Type,
         string? CardNumberMasked,

@@ -52,6 +52,10 @@ namespace KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Migrations
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)");
 
+                    b.Property<decimal?>("UtilizationTargetPercent")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)");
+
                     b.HasKey("Id");
 
                     b.HasIndex("UserId", "AccountNumber")

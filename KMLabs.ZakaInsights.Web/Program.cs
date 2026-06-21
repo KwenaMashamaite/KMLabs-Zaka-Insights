@@ -2,6 +2,7 @@ using KMLabs.ZakaInsights.Web.Auth;
 using KMLabs.ZakaInsights.Web.Components;
 using KMLabs.ZakaInsights.Web.Clients;
 using KMLabs.ZakaInsights.Web.Features.Documents.Services;
+using KMLabs.ZakaInsights.Web.Features.Accounts.Services;
 using KMLabs.ZakaInsights.Web.Features.Insights.Services;
 using KMLabs.ZakaInsights.Web.Features.Settings.Services;
 using Microsoft.AspNetCore.Authentication.Cookies;
@@ -28,6 +29,7 @@ builder.Services.AddAuthorization();
 builder.Services.AddScoped<IStatementUploadService, StatementUploadService>();
 builder.Services.AddScoped<IThemePreferenceService, ThemePreferenceService>();
 builder.Services.AddScoped<IInsightsFilterState, InsightsFilterState>();
+builder.Services.AddScoped<IAccountsFilterState, AccountsFilterState>();
 
 void ConfigureApiClient(HttpClient client)
 {

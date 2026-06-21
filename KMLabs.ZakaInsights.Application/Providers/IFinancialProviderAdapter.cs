@@ -9,6 +9,20 @@ namespace KMLabs.ZakaInsights.Application.Providers
 
         Task<IReadOnlyList<ZInAccount>> GetAccountsAsync(CancellationToken ct);
 
+        Task<ZInAccount> UpdateAccountAsync(
+            string accountNumber,
+            UpdateZInAccountRequest request,
+            CancellationToken ct);
+
+        Task DeleteAccountAsync(string accountNumber, CancellationToken ct);
+
+        Task<ZInCreditUtilization> GetCreditUtilizationAsync(string accountNumber, CancellationToken ct);
+
+        Task<ZInCreditUtilization> SetCreditUtilizationTargetAsync(
+            string accountNumber,
+            UpdateZInUtilizationTargetRequest request,
+            CancellationToken ct);
+
         Task<ZInTransactionQueryResult> QueryTransactionsAsync(
             ZInTransactionFilter filter,
             CancellationToken ct);
