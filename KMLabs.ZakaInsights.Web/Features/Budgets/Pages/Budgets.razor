@@ -371,6 +371,7 @@
                                             <table class="insights-native-table">
                                                 <thead>
                                                     <tr>
+                                                        <th>Name</th>
                                                         <th>Provider</th>
                                                         <th>Category</th>
                                                         <th>Description</th>
@@ -380,6 +381,7 @@
                                                     @foreach (var rule in SelectedBudget.Rules)
                                                     {
                                                         <tr>
+                                                            <td>@(rule.Name ?? "-")</td>
                                                             <td>@FormatRuleProvider(rule)</td>
                                                             <td>@(rule.Category ?? "-")</td>
                                                             <td>@(string.IsNullOrWhiteSpace(rule.DescriptionValue) ? "-" : $"contains \"{rule.DescriptionValue}\"")</td>
@@ -431,6 +433,7 @@
                                         <table class="insights-native-table">
                                             <thead>
                                                     <tr>
+                                                        <th>Name</th>
                                                         <th>Provider</th>
                                                         <th>Category</th>
                                                         <th>Description</th>
@@ -440,6 +443,7 @@
                                                     @foreach (var rule in SelectedBudget.Rules)
                                                     {
                                                         <tr>
+                                                            <td>@(rule.Name ?? "-")</td>
                                                             <td>@FormatRuleProvider(rule)</td>
                                                             <td>@(rule.Category ?? "-")</td>
                                                             <td>@(string.IsNullOrWhiteSpace(rule.DescriptionValue) ? "-" : $"contains \"{rule.DescriptionValue}\"")</td>
@@ -782,6 +786,12 @@
                 else
                 {
                     <div class="budget-form-grid">
+                        <MudTextField T="string"
+                                      Label="Rule name (optional)"
+                                      Variant="Variant.Outlined"
+                                      Margin="Margin.Dense"
+                                      Immediate="true"
+                                      @bind-Value="ruleName" />
                         <MudSelect T="string"
                                    Label="Providers"
                                    Variant="Variant.Outlined"

@@ -681,6 +681,7 @@
                                                         <table class="insights-native-table">
                                                             <thead>
                                                                 <tr>
+                                                                    <th>Name</th>
                                                                     <th>Provider</th>
                                                                     <th>Category</th>
                                                                     <th>Description</th>
@@ -690,6 +691,7 @@
                                                                 @foreach (var rule in SelectedTransactionCategory.Rules)
                                                                 {
                                                                     <tr>
+                                                                        <td>@(rule.Name ?? "-")</td>
                                                                         <td>@rule.Provider</td>
                                                                         <td>@(rule.Category ?? "-")</td>
                                                                         <td>@(string.IsNullOrWhiteSpace(rule.DescriptionValue) ? "-" : $"{FormatDescriptionMatchType(rule.DescriptionMatchType)} \"{rule.DescriptionValue}\"")</td>
@@ -735,6 +737,7 @@
                                                     <table class="insights-native-table">
                                                         <thead>
                                                             <tr>
+                                                                <th>Name</th>
                                                                 <th>Provider</th>
                                                                 <th>Category</th>
                                                                 <th>Description</th>
@@ -744,6 +747,7 @@
                                                             @foreach (var rule in SelectedTransactionCategory.Rules)
                                                             {
                                                                 <tr>
+                                                                    <td>@(rule.Name ?? "-")</td>
                                                                     <td>@rule.Provider</td>
                                                                     <td>@(rule.Category ?? "-")</td>
                                                                     <td>@(string.IsNullOrWhiteSpace(rule.DescriptionValue) ? "-" : $"{FormatDescriptionMatchType(rule.DescriptionMatchType)} \"{rule.DescriptionValue}\"")</td>
@@ -1081,6 +1085,12 @@
                     else
                     {
                     <div class="category-rule-grid">
+                        <MudTextField T="string"
+                                      Label="Rule name (optional)"
+                                      Variant="Variant.Outlined"
+                                      Margin="Margin.Dense"
+                                      Immediate="true"
+                                      @bind-Value="categoryRuleName" />
                         <MudSelect T="string"
                                    Label="Banks"
                                    Variant="Variant.Outlined"

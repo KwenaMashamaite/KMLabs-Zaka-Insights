@@ -553,10 +553,11 @@ namespace KMLabs.ZakaInsights.Application.Services
                     budget.TransactionCategoryName,
                     rules.Select(rule => new BudgetRule(
                             rule.Id,
-                            rule.Provider,
-                            rule.Category,
-                            rule.DescriptionValue,
-                            ToDtoMatchType(rule.DescriptionMatchType)))
+                        rule.Provider,
+                        rule.Category,
+                        rule.DescriptionValue,
+                        ToDtoMatchType(rule.DescriptionMatchType),
+                        rule.Name))
                         .ToList(),
                     components));
             }
@@ -1536,7 +1537,8 @@ namespace KMLabs.ZakaInsights.Application.Services
                         Provider = rule.Provider,
                         Category = rule.Category,
                         DescriptionValue = rule.DescriptionValue,
-                        DescriptionMatchType = rule.DescriptionMatchType
+                        DescriptionMatchType = rule.DescriptionMatchType,
+                        Name = rule.Name
                     })
                     .ToList();
             }
@@ -1553,7 +1555,8 @@ namespace KMLabs.ZakaInsights.Application.Services
                 DescriptionValue = Clean(request.DescriptionValue),
                 DescriptionMatchType = string.IsNullOrWhiteSpace(request.DescriptionValue)
                     ? null
-                    : ToEntityMatchType(request.DescriptionMatchType)
+                    : ToEntityMatchType(request.DescriptionMatchType),
+                Name = Clean(request.Name)
             };
         }
 

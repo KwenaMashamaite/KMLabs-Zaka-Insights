@@ -52,6 +52,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
         private HashSet<string> ruleProviders = new(StringComparer.OrdinalIgnoreCase);
         private string? ruleCategory;
         private string? ruleDescription;
+        private string? ruleName;
         private DescriptionMatchType? ruleDescriptionMatchType;
         private string? categorySearch;
         private string? descriptionSearch;
@@ -268,20 +269,72 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
             return $"{Math.Max(620, items.Count * 72)}px";
         }
 
-        private IReadOnlyList<BudgetBreakdownItem> SelectedBudgetBreakdownItems => budgetTransactions
-            .GroupBy(transaction => string.IsNullOrWhiteSpace(transaction.Category)
-                ? "Uncategorised"
-                : transaction.Category.Trim())
-            .Select(group => new BudgetBreakdownItem(
-                group.Key,
-                group.Sum(transaction => transaction.Amount),
-                group.Sum(transaction => transaction.Amount),
-                group.Count(),
-                false))
-            .Where(item => item.Amount > 0m)
-            .OrderByDescending(item => item.Amount)
-            .ThenBy(item => item.Name)
-            .ToList();
+        private IReadOnlyList<BudgetBreakdownItem> SelectedBudgetBreakdownItems
+        {
+            get
+            {
+                if (SelectedBudget is { Components.Count: 0, Rules.Count: > 0 })
+                {
+                    return SelectedBudget.Rules
+                        .GroupBy(rule => string.IsNullOrWhiteSpace(rule.Name) ? "Untitled" : rule.Name.Trim(), StringComparer.OrdinalIgnoreCase)
+                        .Select(group => CreateBudgetRuleBreakdownItem(
+                            group.Key,
+                            budgetTransactions.Where(transaction => group.Any(rule => MatchesBudgetRule(rule, transaction)))))
+                        .Where(item => item.Amount > 0m || item.TransactionCount > 0)
+                        .OrderByDescending(item => item.Amount)
+                        .ThenBy(item => item.Name)
+                        .ToList();
+                }
+
+                return budgetTransactions
+                    .GroupBy(transaction => string.IsNullOrWhiteSpace(transaction.Category)
+                        ? "Uncategorised"
+                        : transaction.Category.Trim())
+                    .Select(group => CreateBudgetRuleBreakdownItem(group.Key, group))
+                    .Where(item => item.Amount > 0m)
+                    .OrderByDescending(item => item.Amount)
+                    .ThenBy(item => item.Name)
+                    .ToList();
+            }
+        }
+
+        private static BudgetBreakdownItem CreateBudgetRuleBreakdownItem(
+            string name,
+            IEnumerable<BudgetTransaction> transactions)
+        {
+            var matchingTransactions = transactions.ToList();
+            var amount = matchingTransactions.Sum(transaction => transaction.Amount);
+            return new BudgetBreakdownItem(name, amount, amount, matchingTransactions.Count, false);
+        }
+
+        private static bool MatchesBudgetRule(BudgetRule rule, BudgetTransaction transaction)
+        {
+            if (!string.IsNullOrWhiteSpace(rule.Provider) &&
+                !string.Equals(rule.Provider, transaction.Provider, StringComparison.OrdinalIgnoreCase))
+            {
+                return false;
+            }
+
+            if (!string.IsNullOrWhiteSpace(rule.Category) &&
+                !string.Equals(rule.Category, transaction.Category, StringComparison.OrdinalIgnoreCase))
+            {
+                return false;
+            }
+
+            if (string.IsNullOrWhiteSpace(rule.DescriptionValue))
+            {
+                return true;
+            }
+
+            var value = rule.DescriptionValue.Trim();
+            return rule.DescriptionMatchType switch
+            {
+                DescriptionMatchType.Equals => string.Equals(transaction.Description, value, StringComparison.OrdinalIgnoreCase),
+                DescriptionMatchType.NotContains => !transaction.Description.Contains(value, StringComparison.OrdinalIgnoreCase),
+                DescriptionMatchType.Contains => transaction.Description.Contains(value, StringComparison.OrdinalIgnoreCase),
+                _ => false
+            };
+        }
 
         private decimal SelectedBudgetBreakdownTotal => SelectedBudgetBreakdownItems.Sum(item => item.Amount);
 
@@ -650,7 +703,8 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
                         rule.Provider,
                         rule.Category,
                         rule.DescriptionValue,
-                        rule.DescriptionMatchType))
+                        rule.DescriptionMatchType,
+                        rule.Name))
                     .ToList();
             ClearRuleForm();
             actionErrorMessage = null;
@@ -683,7 +737,8 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
                     Clean(ruleDescription),
                     string.IsNullOrWhiteSpace(ruleDescription)
                         ? null
-                        : ruleDescriptionMatchType))
+                        : ruleDescriptionMatchType,
+                    Clean(ruleName)))
                 .ToList();
 
             if (editingBudgetRuleIndex is { } ruleIndex && ruleIndex >= 0 && ruleIndex < budgetRules.Count)
@@ -717,6 +772,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
             ruleCategory = rule.Category;
             ruleDescription = rule.DescriptionValue;
             ruleDescriptionMatchType = rule.DescriptionMatchType;
+            ruleName = rule.Name;
             categorySearch = null;
             descriptionSearch = null;
             isCategoryDropdownOpen = false;
@@ -1171,7 +1227,8 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
                 rule.Provider,
                 rule.Category,
                 rule.DescriptionValue,
-                rule.DescriptionMatchType));
+                rule.DescriptionMatchType,
+                rule.Name));
         }
 
         private static string FormatRuleProvider(BudgetRule rule)
@@ -1210,7 +1267,8 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
                 string.IsNullOrWhiteSpace(rule.DescriptionValue) ? null : $"{FormatDescriptionMatchType(rule.DescriptionMatchType)} \"{rule.DescriptionValue}\""
             }.Where(part => !string.IsNullOrWhiteSpace(part));
 
-            return string.Join(" + ", parts);
+            var match = string.Join(" + ", parts);
+            return string.IsNullOrWhiteSpace(rule.Name) ? match : $"{rule.Name}: {match}";
         }
 
         private static string FormatDescriptionMatchType(DescriptionMatchType? matchType)
@@ -1350,6 +1408,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
             ruleCategory = null;
             ruleDescription = null;
             ruleDescriptionMatchType = null;
+            ruleName = null;
             categorySearch = null;
             descriptionSearch = null;
             isCategoryDropdownOpen = false;

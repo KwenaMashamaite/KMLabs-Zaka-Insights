@@ -19,5 +19,7 @@ namespace KMLabs.ZakaInsights.DataAccess.Budgets.Entities
         public string? DescriptionValue { get; set; }
 
         public DescriptionMatchType? DescriptionMatchType { get; set; }
+
+        public string? Name { get; set; }
     }
 }

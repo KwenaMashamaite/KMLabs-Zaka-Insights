@@ -100,6 +100,10 @@ namespace KMLabs.ZakaInsights.DataAccess.Categorization.Migrations
                         .HasMaxLength(240)
                         .HasColumnType("character varying(240)");
 
+                    b.Property<string>("Name")
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
                     b.Property<string>("Provider")
                         .IsRequired()
                         .HasMaxLength(40)

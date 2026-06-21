@@ -57,6 +57,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
         private HashSet<string> categoryRuleProviders = new(StringComparer.OrdinalIgnoreCase);
         private string? categoryRuleCategory;
         private string? categoryRuleDescription;
+        private string? categoryRuleName;
         private DescriptionMatchType? categoryRuleDescriptionMatchType;
         private string? categoryRuleCategorySearch;
         private string? categoryRuleDescriptionSearch;
@@ -218,12 +219,15 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
                         return [];
                     }
 
-                    return
-                    [
-                        CreateCategoryBreakdownItem(
-                            SelectedTransactionCategory.Name,
-                            selectedCategoryTransactions)
-                    ];
+                    return SelectedTransactionCategory.Rules
+                        .GroupBy(rule => string.IsNullOrWhiteSpace(rule.Name) ? "Untitled" : rule.Name.Trim(), StringComparer.OrdinalIgnoreCase)
+                        .Select(group => CreateCategoryBreakdownItem(
+                            group.Key,
+                            selectedCategoryTransactions.Where(transaction => group.Any(rule => MatchesCategoryRule(rule, transaction)))))
+                        .Where(item => item.Amount > 0m || item.TransactionCount > 0)
+                        .OrderByDescending(item => item.Amount)
+                        .ThenBy(item => item.Name)
+                        .ToList();
                 }
 
                 return SelectedTransactionCategory.Components
@@ -882,7 +886,8 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
                 string.IsNullOrWhiteSpace(rule.DescriptionValue) ? null : $"{FormatDescriptionMatchType(rule.DescriptionMatchType)} \"{rule.DescriptionValue}\""
             }.Where(part => !string.IsNullOrWhiteSpace(part));
 
-            return $"{rule.Provider} + {string.Join(" + ", parts)}";
+            var match = $"{rule.Provider} + {string.Join(" + ", parts)}";
+            return string.IsNullOrWhiteSpace(rule.Name) ? match : $"{rule.Name}: {match}";
         }
 
         private static string FormatCategoryRuleMatch(TransactionCategoryRule rule)
@@ -928,7 +933,8 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
                     rule.Provider,
                     rule.Category,
                     rule.DescriptionValue,
-                    rule.DescriptionMatchType))
+                    rule.DescriptionMatchType,
+                    rule.Name))
                 .ToList();
             componentCategoryIds = category.Components
                 .Select(component => component.CategoryId)
@@ -1044,7 +1050,8 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
                     Clean(categoryRuleDescription),
                     string.IsNullOrWhiteSpace(categoryRuleDescription)
                         ? null
-                        : categoryRuleDescriptionMatchType))
+                        : categoryRuleDescriptionMatchType,
+                    Clean(categoryRuleName)))
                 .ToList();
 
             if (editingCategoryRuleIndex is { } ruleIndex && ruleIndex >= 0 && ruleIndex < categoryRules.Count)
@@ -1073,6 +1080,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
             categoryRuleCategory = rule.Category;
             categoryRuleDescription = rule.DescriptionValue;
             categoryRuleDescriptionMatchType = rule.DescriptionMatchType;
+            categoryRuleName = rule.Name;
             categoryRuleCategorySearch = null;
             categoryRuleDescriptionSearch = null;
             isCategoryRuleCategoryDropdownOpen = false;
@@ -1196,6 +1204,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
             categoryRuleCategory = null;
             categoryRuleDescription = null;
             categoryRuleDescriptionMatchType = null;
+            categoryRuleName = null;
             categoryRuleCategorySearch = null;
             categoryRuleDescriptionSearch = null;
             isCategoryRuleCategoryDropdownOpen = false;

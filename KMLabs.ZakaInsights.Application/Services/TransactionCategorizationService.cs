@@ -448,7 +448,8 @@ namespace KMLabs.ZakaInsights.Application.Services
                 DescriptionValue = Clean(request.DescriptionValue),
                 DescriptionMatchType = string.IsNullOrWhiteSpace(request.DescriptionValue)
                     ? null
-                    : ToEntityMatchType(request.DescriptionMatchType)
+                    : ToEntityMatchType(request.DescriptionMatchType),
+                Name = Clean(request.Name)
             };
         }
 
@@ -513,7 +514,8 @@ namespace KMLabs.ZakaInsights.Application.Services
                 rule.Provider,
                 rule.Category,
                 rule.DescriptionValue,
-                ToDtoMatchType(rule.DescriptionMatchType));
+                ToDtoMatchType(rule.DescriptionMatchType),
+                rule.Name);
         }
 
         private static DescriptionMatchType? ToDtoMatchType(EntityDescriptionMatchType? matchType)
