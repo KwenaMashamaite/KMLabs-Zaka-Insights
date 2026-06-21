@@ -886,16 +886,21 @@
                                    Size="Size.Medium"
                                    OnClick="AddRule"
                                    Disabled="@IsAddRuleDisabled">
-                            Add rule
+                            @(editingBudgetRuleIndex.HasValue ? "Update rule" : "Add rule")
                         </MudButton>
                     </div>
 
                     <div class="budget-rules">
-                        @foreach (var rule in budgetRules)
+                        @for (var ruleIndex = 0; ruleIndex < budgetRules.Count; ruleIndex++)
                         {
+                            var currentRuleIndex = ruleIndex;
+                            var rule = budgetRules[currentRuleIndex];
                             <span>
                                 @GetRuleLabel(rule)
-                                <button type="button" @onclick="() => RemoveRule(rule)">
+                                <button type="button" @onclick="() => EditRule(currentRuleIndex)" aria-label="Edit rule">
+                                    <MudIcon Icon="@Icons.Material.Rounded.Edit" Size="Size.Small" />
+                                </button>
+                                <button type="button" @onclick="() => RemoveRule(currentRuleIndex)" aria-label="Remove rule">
                                     <MudIcon Icon="@Icons.Material.Rounded.Close" Size="Size.Small" />
                                 </button>
                             </span>

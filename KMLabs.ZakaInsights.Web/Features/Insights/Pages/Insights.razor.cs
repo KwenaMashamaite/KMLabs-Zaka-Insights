@@ -4,6 +4,7 @@ using KMLabs.ZakaInsights.DTOs.Financial;
 using KMLabs.ZakaInsights.Domain.Providers;
 using KMLabs.ZakaInsights.DTOs.Rules;
 using KMLabs.ZakaInsights.Web.Clients;
+using KMLabs.ZakaInsights.Web.Features.Insights.Services;
 using KMLabs.ZakaInsights.Web.Shared.Charts;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Rendering;
@@ -16,11 +17,16 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
         [Inject]
         private IZakaInsightsClient ZakaInsightsClient { get; set; } = default!;
 
+        [Inject]
+        private IInsightsFilterState FilterState { get; set; } = default!;
+
         private InsightProvider selectedProvider = InsightProvider.Capitec;
         private HashSet<string> selectedAccountNumbers = new(StringComparer.OrdinalIgnoreCase);
         private string? accountType;
-        private DateTime? fromDate;
-        private DateTime? toDate;
+        private DateTime? fromDate = CurrentMonthStart;
+        private DateTime? toDate = DateTime.Today;
+        private DateTime? categoryFromDate = CurrentMonthStart;
+        private DateTime? categoryToDate = DateTime.Today;
         private string? classification;
         private string? description;
         private bool? isCredit;
@@ -46,6 +52,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
         private string? agentInstruction;
         private int? selectedCategoryId;
         private int? editingCategoryId;
+        private int? editingCategoryRuleIndex;
         private string? categoryName;
         private string? categoryRuleProvider;
         private string? categoryRuleCategory;
@@ -59,6 +66,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
         private List<int> componentCategoryIds = [];
 
         private static readonly CultureInfo CurrencyCulture = CultureInfo.GetCultureInfo("en-ZA");
+        private static DateTime CurrentMonthStart => new(DateTime.Today.Year, DateTime.Today.Month, 1);
 
         private readonly ApexCharts.ApexChartOptions<CashflowPoint> cashflowChartOptions = ZakaApexChartOptions.Currency<CashflowPoint>();
         private readonly ApexCharts.ApexChartOptions<TransactionSummaryItem> categoryChartOptions = ZakaApexChartOptions.Currency<TransactionSummaryItem>();
@@ -112,7 +120,9 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
             _ => "Built-in insights"
         };
 
-        private string DateRangeLabel => BuildDateRangeLabel();
+        private string DateRangeLabel => BuildDateRangeLabel(
+            activeView == InsightView.Categories ? categoryFromDate : fromDate,
+            activeView == InsightView.Categories ? categoryToDate : toDate);
 
         private IReadOnlyList<TransactionSummaryItem> TopSummaryItems =>
             SelectedSummary?.Items.OrderByDescending(item => item.Amount).ToList() ?? [];
@@ -318,6 +328,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
 
         protected override async Task OnInitializedAsync()
         {
+            RestoreFilterState();
             await LoadInsightsAsync();
             await LoadCategorizationAsync();
         }
@@ -355,6 +366,18 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
         private Task OnToDateChanged(DateTime? value)
         {
             toDate = value;
+            return Task.CompletedTask;
+        }
+
+        private Task OnCategoryFromDateChanged(DateTime? value)
+        {
+            categoryFromDate = value;
+            return Task.CompletedTask;
+        }
+
+        private Task OnCategoryToDateChanged(DateTime? value)
+        {
+            categoryToDate = value;
             return Task.CompletedTask;
         }
 
@@ -430,6 +453,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
         {
             isLoading = true;
             errorMessage = null;
+            CaptureFilterState();
 
             try
             {
@@ -547,8 +571,8 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
         private async Task ClearFiltersAsync()
         {
             var currentAccountNumbers = selectedAccountNumbers.ToList();
-            fromDate = null;
-            toDate = null;
+            fromDate = CurrentMonthStart;
+            toDate = DateTime.Today;
             classification = null;
             description = null;
             isCredit = null;
@@ -567,6 +591,18 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
             }
 
             await LoadInsightsAsync();
+        }
+
+        private async Task ApplyCategoryFiltersAsync()
+        {
+            await LoadSelectedCategoryTransactionsAsync();
+        }
+
+        private async Task ClearCategoryFiltersAsync()
+        {
+            categoryFromDate = CurrentMonthStart;
+            categoryToDate = DateTime.Today;
+            await LoadSelectedCategoryTransactionsAsync();
         }
 
         private void SetSelectedAccounts(IEnumerable<string> selectedAccounts)
@@ -591,6 +627,55 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
         private IReadOnlyList<ZInAccount> GetDefaultAccounts()
         {
             return accountOptions;
+        }
+
+        private void RestoreFilterState()
+        {
+            var snapshot = FilterState.Snapshot;
+            if (snapshot == null)
+            {
+                return;
+            }
+
+            selectedProvider = string.Equals(
+                snapshot.ProviderKey,
+                FinancialProviders.Discovery.Key,
+                StringComparison.OrdinalIgnoreCase)
+                    ? InsightProvider.Discovery
+                    : InsightProvider.Capitec;
+            selectedAccountNumbers = snapshot.AccountNumbers
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+            accountType = snapshot.AccountType;
+            fromDate = snapshot.FromDate;
+            toDate = snapshot.ToDate;
+            classification = snapshot.Category;
+            description = snapshot.Description;
+            isCredit = snapshot.IsCredit;
+            minimumAmount = snapshot.MinimumAmount;
+            maximumAmount = snapshot.MaximumAmount;
+            sortBy = snapshot.SortBy;
+            sortDirection = snapshot.SortDirection;
+            categoryFromDate = snapshot.CategoryFromDate;
+            categoryToDate = snapshot.CategoryToDate;
+        }
+
+        private void CaptureFilterState()
+        {
+            FilterState.Snapshot = new InsightsFilterSnapshot(
+                SelectedProviderKey,
+                selectedAccountNumbers.OrderBy(value => value).ToList(),
+                accountType,
+                fromDate,
+                toDate,
+                classification,
+                description,
+                isCredit,
+                minimumAmount,
+                maximumAmount,
+                sortBy,
+                sortDirection,
+                categoryFromDate,
+                categoryToDate);
         }
 
         private ZInTransactionSortBy ParseFinancialSort()
@@ -843,13 +928,41 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
                 return;
             }
 
-            categoryRules.Add(new SaveTransactionCategoryRuleRequest(
+            var rule = new SaveTransactionCategoryRuleRequest(
                 categoryRuleProvider?.Trim() ?? string.Empty,
                 Clean(categoryRuleCategory),
                 Clean(categoryRuleDescription),
-                categoryRuleDescriptionMatchType!.Value));
+                categoryRuleDescriptionMatchType!.Value);
+
+            if (editingCategoryRuleIndex is { } ruleIndex && ruleIndex >= 0 && ruleIndex < categoryRules.Count)
+            {
+                categoryRules[ruleIndex] = rule;
+            }
+            else
+            {
+                categoryRules.Add(rule);
+            }
 
             ClearCategoryRuleForm();
+        }
+
+        private void EditCategoryRule(int ruleIndex)
+        {
+            if (ruleIndex < 0 || ruleIndex >= categoryRules.Count)
+            {
+                return;
+            }
+
+            var rule = categoryRules[ruleIndex];
+            editingCategoryRuleIndex = ruleIndex;
+            categoryRuleProvider = rule.Provider;
+            categoryRuleCategory = rule.Category;
+            categoryRuleDescription = rule.DescriptionValue;
+            categoryRuleDescriptionMatchType = rule.DescriptionMatchType;
+            categoryRuleCategorySearch = null;
+            categoryRuleDescriptionSearch = null;
+            isCategoryRuleCategoryDropdownOpen = false;
+            isCategoryRuleDescriptionDropdownOpen = false;
         }
 
         private void OnCategoryBasisChanged(CategoryBasis basis)
@@ -885,9 +998,15 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
             componentCategoryIds.Remove(categoryId);
         }
 
-        private void RemoveCategoryRule(SaveTransactionCategoryRuleRequest rule)
+        private void RemoveCategoryRule(int ruleIndex)
         {
-            categoryRules.Remove(rule);
+            if (ruleIndex < 0 || ruleIndex >= categoryRules.Count)
+            {
+                return;
+            }
+
+            categoryRules.RemoveAt(ruleIndex);
+            ClearCategoryRuleForm();
         }
 
         private void OnCategoryRuleProviderChanged(string value)
@@ -955,6 +1074,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
 
         private void ClearCategoryRuleForm()
         {
+            editingCategoryRuleIndex = null;
             categoryRuleProvider = null;
             categoryRuleCategory = null;
             categoryRuleDescription = null;
@@ -1014,6 +1134,8 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
 
         private async Task LoadSelectedCategoryTransactionsAsync()
         {
+            CaptureFilterState();
+
             try
             {
                 if (SelectedTransactionCategory == null)
@@ -1033,8 +1155,8 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
                 {
                     var filter = new ZInTransactionFilter
                     {
-                        FromDate = fromDate,
-                        ToDate = toDate,
+                        FromDate = categoryFromDate,
+                        ToDate = categoryToDate,
                         Sort = new ZInTransactionSort(
                             ZInTransactionSortBy.Date,
                             TransactionSortDirection.Descending)
@@ -1501,17 +1623,21 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
             return day.ToString(includeMonth ? "dd MMM" : "dd", CultureInfo.InvariantCulture);
         }
 
-        private string BuildDateRangeLabel()
+        private string BuildDateRangeLabel(DateTime? selectedFromDate, DateTime? selectedToDate)
         {
-            DateTime? inferredFromDate = transactions.Count == 0
-                ? null
-                : transactions.Min(transaction => transaction.Date).Date;
-            DateTime? inferredToDate = transactions.Count == 0
-                ? null
-                : transactions.Max(transaction => transaction.Date).Date;
+            var rangeTransactions = activeView == InsightView.Categories
+                ? selectedCategoryTransactions
+                : transactions;
 
-            var effectiveFromDate = fromDate?.Date ?? inferredFromDate;
-            var effectiveToDate = toDate?.Date ?? inferredToDate;
+            DateTime? inferredFromDate = rangeTransactions.Count == 0
+                ? null
+                : rangeTransactions.Min(transaction => transaction.Date).Date;
+            DateTime? inferredToDate = rangeTransactions.Count == 0
+                ? null
+                : rangeTransactions.Max(transaction => transaction.Date).Date;
+
+            var effectiveFromDate = selectedFromDate?.Date ?? inferredFromDate;
+            var effectiveToDate = selectedToDate?.Date ?? inferredToDate;
 
             return (effectiveFromDate, effectiveToDate) switch
             {

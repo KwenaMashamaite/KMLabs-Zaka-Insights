@@ -133,6 +133,29 @@
                 @if (filtersExpanded && insightMode == InsightMode.BuiltIn)
                 {
                     <div class="insights-filter-panel inline-filters">
+                        @if (activeView == InsightView.Categories)
+                        {
+                            <MudStack Spacing="2">
+                                <div class="filter-grid filter-grid-half">
+                                    <MudDatePicker Label="From"
+                                                   Variant="Variant.Outlined"
+                                                   Margin="Margin.Dense"
+                                                   Date="categoryFromDate"
+                                                   DateChanged="OnCategoryFromDateChanged" />
+                                    <MudDatePicker Label="To"
+                                                   Variant="Variant.Outlined"
+                                                   Margin="Margin.Dense"
+                                                   Date="categoryToDate"
+                                                   DateChanged="OnCategoryToDateChanged" />
+                                </div>
+                                <div class="filter-actions">
+                                    <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Medium" Disabled="isLoading" OnClick="ApplyCategoryFiltersAsync">Apply</MudButton>
+                                    <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Medium" Disabled="isLoading" OnClick="ClearCategoryFiltersAsync">Clear</MudButton>
+                                </div>
+                            </MudStack>
+                        }
+                        else
+                        {
                         <MudStack Spacing="2">
                             <div class="filter-grid">
                                 <MudSelect T="InsightProvider"
@@ -212,6 +235,7 @@
                                 <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Medium" Disabled="isLoading" OnClick="ClearFiltersAsync">Clear</MudButton>
                             </div>
                         </MudStack>
+                        }
                     </div>
                 }
 
@@ -1083,16 +1107,23 @@
                                    Size="Size.Medium"
                                    Disabled="@IsAddCategoryRuleDisabled"
                                    OnClick="AddCategoryRule">
-                            Add rule
+                            @(editingCategoryRuleIndex.HasValue ? "Update rule" : "Add rule")
                         </MudButton>
                     </div>
 
                     <div class="budget-rules">
-                        @foreach (var rule in categoryRules)
+                        @for (var ruleIndex = 0; ruleIndex < categoryRules.Count; ruleIndex++)
                         {
+                            var currentRuleIndex = ruleIndex;
+                            var rule = categoryRules[currentRuleIndex];
                             <span>
                                 @FormatCategoryRuleLabel(rule)
-                                <button type="button" @onclick="() => RemoveCategoryRule(rule)" aria-label="Remove rule">x</button>
+                                <button type="button" @onclick="() => EditCategoryRule(currentRuleIndex)" aria-label="Edit rule">
+                                    <MudIcon Icon="@Icons.Material.Rounded.Edit" Size="Size.Small" />
+                                </button>
+                                <button type="button" @onclick="() => RemoveCategoryRule(currentRuleIndex)" aria-label="Remove rule">
+                                    <MudIcon Icon="@Icons.Material.Rounded.Close" Size="Size.Small" />
+                                </button>
                             </span>
                         }
                     </div>

@@ -37,6 +37,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
         private IReadOnlyList<BudgetTransaction> budgetTransactions = [];
         private int? selectedBudgetId;
         private int? editingBudgetId;
+        private int? editingBudgetRuleIndex;
         private int? editingSalaryId;
         private int? selectedTransactionCategoryId;
         private string? selectedSalaryKey;
@@ -673,16 +674,44 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
                 return;
             }
 
-            budgetRules.Add(new CreateBudgetRuleRequest(
+            var rule = new CreateBudgetRuleRequest(
                 Clean(ruleProvider),
                 Clean(ruleCategory),
                 Clean(ruleDescription),
-                ruleDescriptionMatchType!.Value));
+                ruleDescriptionMatchType!.Value);
+
+            if (editingBudgetRuleIndex is { } ruleIndex && ruleIndex >= 0 && ruleIndex < budgetRules.Count)
+            {
+                budgetRules[ruleIndex] = rule;
+            }
+            else
+            {
+                budgetRules.Add(rule);
+            }
 
             selectedTransactionCategoryId = null;
             componentBudgetIds = [];
             budgetBasis = BudgetBasis.CustomRules;
             ClearRuleForm();
+        }
+
+        private void EditRule(int ruleIndex)
+        {
+            if (ruleIndex < 0 || ruleIndex >= budgetRules.Count)
+            {
+                return;
+            }
+
+            var rule = budgetRules[ruleIndex];
+            editingBudgetRuleIndex = ruleIndex;
+            ruleProvider = rule.Provider;
+            ruleCategory = rule.Category;
+            ruleDescription = rule.DescriptionValue;
+            ruleDescriptionMatchType = rule.DescriptionMatchType;
+            categorySearch = null;
+            descriptionSearch = null;
+            isCategoryDropdownOpen = false;
+            isDescriptionDropdownOpen = false;
         }
 
         private void OnBudgetBasisChanged(BudgetBasis basis)
@@ -734,9 +763,15 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
             budgetBasis = BudgetBasis.Budgets;
         }
 
-        private void RemoveRule(CreateBudgetRuleRequest rule)
+        private void RemoveRule(int ruleIndex)
         {
-            budgetRules.Remove(rule);
+            if (ruleIndex < 0 || ruleIndex >= budgetRules.Count)
+            {
+                return;
+            }
+
+            budgetRules.RemoveAt(ruleIndex);
+            ClearRuleForm();
         }
 
         private async Task SaveBudget()
@@ -1301,6 +1336,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
 
         private void ClearRuleForm()
         {
+            editingBudgetRuleIndex = null;
             ruleProvider = null;
             ruleCategory = null;
             ruleDescription = null;
