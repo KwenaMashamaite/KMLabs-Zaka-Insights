@@ -178,70 +178,34 @@
                                 <MudDatePicker Label="To" Variant="Variant.Outlined" Margin="Margin.Dense" Date="toDate" DateChanged="OnToDateChanged" />
                             </div>
 
-                            @if (selectedProvider == InsightProvider.Capitec)
-                            {
-                                <div class="filter-grid">
-                                    <MudAutocomplete T="string"
-                                                     Label="Classification"
-                                                     Variant="Variant.Outlined"
-                                                     Margin="Margin.Dense"
-                                                     Value="classification"
-                                                     ValueChanged="OnClassificationChanged"
-                                                     SearchFunc="SearchClassificationsAsync"
-                                                     Clearable="true"
-                                                     CoerceText="false"
-                                                     ResetValueOnEmptyText="true"
-                                                     MaxItems="100"
-                                                     AnchorOrigin="Origin.BottomLeft"
-                                                     TransformOrigin="Origin.TopLeft"
-                                                     RelativeWidth="DropdownWidth.Relative"
-                                                     PopoverClass="upload-provider-popover"
-                                                     ListClass="upload-provider-list" />
-                                    <MudTextField T="string" Label="Description" Variant="Variant.Outlined" Margin="Margin.Dense" @bind-Value="description" />
-                                    <MudNumericField T="decimal?" Label="Min money in" Variant="Variant.Outlined" Margin="Margin.Dense" Min="0" @bind-Value="minimumMoneyIn" />
-                                    <MudNumericField T="decimal?" Label="Max money in" Variant="Variant.Outlined" Margin="Margin.Dense" Min="0" @bind-Value="maximumMoneyIn" />
-                                </div>
-                                <div class="filter-grid">
-                                    <MudNumericField T="decimal?" Label="Min money out" Variant="Variant.Outlined" Margin="Margin.Dense" Min="0" @bind-Value="minimumMoneyOut" />
-                                    <MudNumericField T="decimal?" Label="Max money out" Variant="Variant.Outlined" Margin="Margin.Dense" Min="0" @bind-Value="maximumMoneyOut" />
-                                    <MudNumericField T="decimal?" Label="Min fees" Variant="Variant.Outlined" Margin="Margin.Dense" Min="0" @bind-Value="minimumFee" />
-                                    <MudNumericField T="decimal?" Label="Max fees" Variant="Variant.Outlined" Margin="Margin.Dense" Min="0" @bind-Value="maximumFee" />
-                                </div>
-                                <div class="filter-grid filter-grid-half">
-                                    <MudNumericField T="decimal?" Label="Min balance" Variant="Variant.Outlined" Margin="Margin.Dense" @bind-Value="minimumBalance" />
-                                    <MudNumericField T="decimal?" Label="Max balance" Variant="Variant.Outlined" Margin="Margin.Dense" @bind-Value="maximumBalance" />
-                                </div>
-                            }
-                            else
-                            {
-                                <div class="filter-grid">
-                                    <MudAutocomplete T="string"
-                                                     Label="Transaction type"
-                                                     Variant="Variant.Outlined"
-                                                     Margin="Margin.Dense"
-                                                     Value="transactionType"
-                                                     ValueChanged="OnTransactionTypeChanged"
-                                                     SearchFunc="SearchTransactionTypesAsync"
-                                                     Clearable="true"
-                                                     CoerceText="false"
-                                                     ResetValueOnEmptyText="true"
-                                                     MaxItems="100"
-                                                     AnchorOrigin="Origin.BottomLeft"
-                                                     TransformOrigin="Origin.TopLeft"
-                                                     RelativeWidth="DropdownWidth.Relative"
-                                                     PopoverClass="upload-provider-popover"
-                                                     ListClass="upload-provider-list" />
-                                    <MudTextField T="string" Label="Details" Variant="Variant.Outlined" Margin="Margin.Dense" @bind-Value="details" />
-                                    <MudTextField T="string" Label="Card number" Variant="Variant.Outlined" Margin="Margin.Dense" @bind-Value="cardNumberMasked" />
-                                    <MudSelect T="bool?" Label="Flow" Variant="Variant.Outlined" Margin="Margin.Dense" @bind-Value="isCredit">
-                                        <MudSelectItem T="bool?" Value="@((bool?)null)">All</MudSelectItem>
-                                        <MudSelectItem T="bool?" Value="@((bool?)true)">Money in</MudSelectItem>
-                                        <MudSelectItem T="bool?" Value="@((bool?)false)">Money out</MudSelectItem>
-                                    </MudSelect>
-                                    <MudNumericField T="decimal?" Label="Min amount" Variant="Variant.Outlined" Margin="Margin.Dense" Min="0" @bind-Value="minimumAmount" />
-                                    <MudNumericField T="decimal?" Label="Max amount" Variant="Variant.Outlined" Margin="Margin.Dense" Min="0" @bind-Value="maximumAmount" />
-                                </div>
-                            }
+                            <div class="filter-grid">
+                                <MudAutocomplete T="string"
+                                                 Label="Category"
+                                                 Variant="Variant.Outlined"
+                                                 Margin="Margin.Dense"
+                                                 Value="classification"
+                                                 ValueChanged="OnClassificationChanged"
+                                                 SearchFunc="SearchFinancialCategoriesAsync"
+                                                 Clearable="true"
+                                                 CoerceText="false"
+                                                 ResetValueOnEmptyText="true"
+                                                 MaxItems="100"
+                                                 AnchorOrigin="Origin.BottomLeft"
+                                                 TransformOrigin="Origin.TopLeft"
+                                                 RelativeWidth="DropdownWidth.Relative"
+                                                 PopoverClass="upload-provider-popover"
+                                                 ListClass="upload-provider-list" />
+                                <MudTextField T="string" Label="Description" Variant="Variant.Outlined" Margin="Margin.Dense" @bind-Value="description" />
+                                <MudSelect T="bool?" Label="Flow" Variant="Variant.Outlined" Margin="Margin.Dense" @bind-Value="isCredit">
+                                    <MudSelectItem T="bool?" Value="@((bool?)null)">All</MudSelectItem>
+                                    <MudSelectItem T="bool?" Value="@((bool?)true)">Money in</MudSelectItem>
+                                    <MudSelectItem T="bool?" Value="@((bool?)false)">Money out</MudSelectItem>
+                                </MudSelect>
+                                <MudNumericField T="decimal?" Label="Min amount" Variant="Variant.Outlined" Margin="Margin.Dense" Min="0" @bind-Value="minimumAmount" />
+                            </div>
+                            <div class="filter-grid filter-grid-half">
+                                <MudNumericField T="decimal?" Label="Max amount" Variant="Variant.Outlined" Margin="Margin.Dense" Min="0" @bind-Value="maximumAmount" />
+                            </div>
 
                             <div class="filter-actions">
                                 <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Medium" Disabled="isLoading" OnClick="LoadInsightsAsync">Apply</MudButton>

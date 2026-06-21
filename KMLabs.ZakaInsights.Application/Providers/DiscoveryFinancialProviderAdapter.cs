@@ -57,11 +57,8 @@ namespace KMLabs.ZakaInsights.Application.Providers
             };
 
             var transactions = await _bankService.GetTransactionsAsync(providerFilter, ct);
-            var summaries = await _bankService.GetTransactionSummariesAsync(providerFilter, ct);
-
-            return new ZInTransactionQueryResult(
-                _mapper.Map<IReadOnlyList<ZInTransaction>>(transactions),
-                summaries);
+            var mappedTransactions = _mapper.Map<IReadOnlyList<ZInTransaction>>(transactions);
+            return FinancialTransactionQueryProcessor.Process(mappedTransactions, filter);
         }
 
         private static DiscoveryBankTransactionSortBy MapSort(ZInTransactionSortBy sortBy)

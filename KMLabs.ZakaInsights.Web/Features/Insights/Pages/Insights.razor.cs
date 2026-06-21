@@ -23,17 +23,6 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
         private DateTime? toDate;
         private string? classification;
         private string? description;
-        private decimal? minimumMoneyIn;
-        private decimal? maximumMoneyIn;
-        private decimal? minimumMoneyOut;
-        private decimal? maximumMoneyOut;
-        private decimal? minimumFee;
-        private decimal? maximumFee;
-        private decimal? minimumBalance;
-        private decimal? maximumBalance;
-        private string? transactionType;
-        private string? details;
-        private string? cardNumberMasked;
         private bool? isCredit;
         private decimal? minimumAmount;
         private decimal? maximumAmount;
@@ -135,15 +124,6 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
             SelectedSummary?.Items.OrderByDescending(item => item.Amount).ToList() ?? [];
 
         private IReadOnlyList<string> ClassificationOptions =>
-            summaries
-                .SelectMany(summary => summary.Items.Select(item => item.Name))
-                .Concat(transactions.Select(transaction => transaction.Category))
-                .Where(name => !string.IsNullOrWhiteSpace(name))
-                .Distinct(StringComparer.OrdinalIgnoreCase)
-                .OrderBy(name => name)
-                .ToList();
-
-        private IReadOnlyList<string> TransactionTypeOptions =>
             summaries
                 .SelectMany(summary => summary.Items.Select(item => item.Name))
                 .Concat(transactions.Select(transaction => transaction.Category))
@@ -352,17 +332,6 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
             selectedGraphType = InsightGraphType.Cashflow;
             classification = null;
             description = null;
-            minimumMoneyIn = null;
-            maximumMoneyIn = null;
-            minimumMoneyOut = null;
-            maximumMoneyOut = null;
-            minimumFee = null;
-            maximumFee = null;
-            minimumBalance = null;
-            maximumBalance = null;
-            transactionType = null;
-            details = null;
-            cardNumberMasked = null;
             isCredit = null;
             minimumAmount = null;
             maximumAmount = null;
@@ -395,28 +364,9 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
             return Task.CompletedTask;
         }
 
-        private Task<IEnumerable<string>> SearchClassificationsAsync(string? value, CancellationToken ct)
+        private Task<IEnumerable<string>> SearchFinancialCategoriesAsync(string? value, CancellationToken ct)
         {
             var options = ClassificationOptions.AsEnumerable();
-
-            if (!string.IsNullOrWhiteSpace(value))
-            {
-                var search = value.Trim();
-                options = options.Where(option => option.Contains(search, StringComparison.OrdinalIgnoreCase));
-            }
-
-            return Task.FromResult(options);
-        }
-
-        private Task OnTransactionTypeChanged(string? value)
-        {
-            transactionType = Clean(value);
-            return Task.CompletedTask;
-        }
-
-        private Task<IEnumerable<string>> SearchTransactionTypesAsync(string? value, CancellationToken ct)
-        {
-            var options = TransactionTypeOptions.AsEnumerable();
 
             if (!string.IsNullOrWhiteSpace(value))
             {
@@ -514,29 +464,19 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
 
         private async Task LoadFinancialInsightsAsync()
         {
-            var isCapitec = selectedProvider == InsightProvider.Capitec;
             var filter = new ZInTransactionFilter
             {
                 AccountNumbers = Clean(selectedAccountNumbers),
-                AccountType = isCapitec ? GetCapitecAccountTypeFilter() : Clean(accountType),
+                AccountType = Clean(accountType),
                 FromDate = fromDate,
                 ToDate = toDate,
-                Category = Clean(isCapitec ? classification : transactionType),
-                Description = Clean(isCapitec ? description : details),
-                CardReference = isCapitec ? null : Clean(cardNumberMasked),
-                Flow = isCapitec || !isCredit.HasValue
+                Category = Clean(classification),
+                Description = Clean(description),
+                Flow = !isCredit.HasValue
                     ? null
                     : isCredit.Value ? ZInTransactionFlow.MoneyIn : ZInTransactionFlow.MoneyOut,
-                MinimumAmount = isCapitec ? null : minimumAmount,
-                MaximumAmount = isCapitec ? null : maximumAmount,
-                MinimumMoneyIn = minimumMoneyIn,
-                MaximumMoneyIn = maximumMoneyIn,
-                MinimumMoneyOut = minimumMoneyOut,
-                MaximumMoneyOut = maximumMoneyOut,
-                MinimumFee = minimumFee,
-                MaximumFee = maximumFee,
-                MinimumBalance = minimumBalance,
-                MaximumBalance = maximumBalance,
+                MinimumAmount = minimumAmount,
+                MaximumAmount = maximumAmount,
                 Sort = new ZInTransactionSort(ParseFinancialSort(), sortDirection)
             };
 
@@ -611,17 +551,6 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
             toDate = null;
             classification = null;
             description = null;
-            minimumMoneyIn = null;
-            maximumMoneyIn = null;
-            minimumMoneyOut = null;
-            maximumMoneyOut = null;
-            minimumFee = null;
-            maximumFee = null;
-            minimumBalance = null;
-            maximumBalance = null;
-            transactionType = null;
-            details = null;
-            cardNumberMasked = null;
             isCredit = null;
             minimumAmount = null;
             maximumAmount = null;
@@ -661,21 +590,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
 
         private IReadOnlyList<ZInAccount> GetDefaultAccounts()
         {
-            if (selectedProvider == InsightProvider.Capitec)
-            {
-                var transactionAccounts = accountOptions
-                    .Where(account => IsCapitecTransactionAccount(account.AccountType))
-                    .ToList();
-
-                return transactionAccounts.Count > 0 ? transactionAccounts : accountOptions;
-            }
-
             return accountOptions;
-        }
-
-        private string? GetCapitecAccountTypeFilter()
-        {
-            return IsCapitecTransactionAccount(accountType) ? "transa" : Clean(accountType);
         }
 
         private ZInTransactionSortBy ParseFinancialSort()
@@ -1691,13 +1606,6 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
             }
 
             return $"{selectedAccounts.Count} accounts";
-        }
-
-        private static bool IsCapitecTransactionAccount(string? value)
-        {
-            return !string.IsNullOrWhiteSpace(value) &&
-                (value.Contains("transa", StringComparison.OrdinalIgnoreCase) ||
-                 value.Contains("main", StringComparison.OrdinalIgnoreCase));
         }
 
         private static string GetProviderKey(string provider)

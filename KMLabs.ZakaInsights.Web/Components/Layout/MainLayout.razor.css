@@ -15,11 +15,14 @@
 
 .window-header {
     height: 86px;
+    position: relative;
+    z-index: 50;
     display: grid;
     grid-template-columns: 1fr auto 1fr;
     align-items: center;
     gap: 28px;
     padding: 0 clamp(28px, 7vw, 112px);
+    background: #ffffff;
 }
 
 .brand-lockup {

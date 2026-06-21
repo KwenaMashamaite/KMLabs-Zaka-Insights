@@ -34,16 +34,24 @@ namespace KMLabs.ZakaInsights.Application.Providers
         {
             var providerFilter = new CapitecBankTransactionFilter
             {
-                AccountType = filter.AccountType,
+                AccountType = NormalizeAccountType(filter.AccountType),
                 AccountNumbers = filter.AccountNumbers,
                 FromDate = filter.FromDate,
                 ToDate = filter.ToDate,
                 Description = filter.Description,
                 Classification = filter.Category,
-                MinimumMoneyIn = filter.MinimumMoneyIn,
-                MaximumMoneyIn = filter.MaximumMoneyIn,
-                MinimumMoneyOut = filter.MinimumMoneyOut,
-                MaximumMoneyOut = filter.MaximumMoneyOut,
+                MinimumMoneyIn = filter.Flow == ZInTransactionFlow.MoneyIn
+                    ? filter.MinimumAmount ?? 0.01m
+                    : filter.MinimumMoneyIn,
+                MaximumMoneyIn = filter.Flow == ZInTransactionFlow.MoneyIn
+                    ? filter.MaximumAmount
+                    : filter.MaximumMoneyIn,
+                MinimumMoneyOut = filter.Flow == ZInTransactionFlow.MoneyOut
+                    ? filter.MinimumAmount ?? 0.01m
+                    : filter.MinimumMoneyOut,
+                MaximumMoneyOut = filter.Flow == ZInTransactionFlow.MoneyOut
+                    ? filter.MaximumAmount
+                    : filter.MaximumMoneyOut,
                 MinimumFee = filter.MinimumFee,
                 MaximumFee = filter.MaximumFee,
                 MinimumBalance = filter.MinimumBalance,
@@ -56,11 +64,8 @@ namespace KMLabs.ZakaInsights.Application.Providers
             };
 
             var transactions = await _bankService.GetTransactionsAsync(providerFilter, ct);
-            var summaries = await _bankService.GetTransactionSummariesAsync(providerFilter, ct);
-
-            return new ZInTransactionQueryResult(
-                _mapper.Map<IReadOnlyList<ZInTransaction>>(transactions),
-                summaries);
+            var mappedTransactions = _mapper.Map<IReadOnlyList<ZInTransaction>>(transactions);
+            return FinancialTransactionQueryProcessor.Process(mappedTransactions, filter);
         }
 
         private static CapitecBankTransactionSortBy MapSort(ZInTransactionSortBy sortBy)
@@ -75,6 +80,15 @@ namespace KMLabs.ZakaInsights.Application.Providers
                 ZInTransactionSortBy.Balance => CapitecBankTransactionSortBy.Balance,
                 _ => CapitecBankTransactionSortBy.Date
             };
+        }
+
+        private static string? NormalizeAccountType(string? accountType)
+        {
+            return !string.IsNullOrWhiteSpace(accountType) &&
+                (accountType.Contains("transa", StringComparison.OrdinalIgnoreCase) ||
+                 accountType.Contains("main", StringComparison.OrdinalIgnoreCase))
+                    ? "transa"
+                    : accountType;
         }
     }
 }
