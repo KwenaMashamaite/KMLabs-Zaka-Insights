@@ -78,6 +78,7 @@
                                 <MudButtonGroup Color="Color.Primary" Variant="Variant.Outlined" Size="Size.Medium">
                                     <MudButton Class="@GetViewButtonClass(InsightView.Overview)" OnClick="() => SetActiveView(InsightView.Overview)">Overview</MudButton>
                                     <MudButton Class="@GetViewButtonClass(InsightView.Transactions)" OnClick="() => SetActiveView(InsightView.Transactions)">Transactions</MudButton>
+                                    <MudButton Class="@GetViewButtonClass(InsightView.Categories)" OnClick="() => SetActiveView(InsightView.Categories)">Categories</MudButton>
                                     <MudButton Class="@GetViewButtonClass(InsightView.Breakdown)" OnClick="() => SetActiveView(InsightView.Breakdown)">Breakdown</MudButton>
                                 </MudButtonGroup>
                         }
@@ -145,8 +146,8 @@
                                            RelativeWidth="DropdownWidth.Relative"
                                            PopoverClass="upload-provider-popover"
                                            ListClass="upload-provider-list">
-                                    <MudSelectItem T="InsightProvider" Value="@InsightProvider.Capitec">Capitec Bank</MudSelectItem>
-                                    <MudSelectItem T="InsightProvider" Value="@InsightProvider.Discovery">Discovery Bank</MudSelectItem>
+                                    <MudSelectItem T="InsightProvider" Value="@InsightProvider.Capitec">@FinancialProviders.Capitec.DisplayName</MudSelectItem>
+                                    <MudSelectItem T="InsightProvider" Value="@InsightProvider.Discovery">@FinancialProviders.Discovery.DisplayName</MudSelectItem>
                                 </MudSelect>
 
                                 <MudSelect T="string"
@@ -480,30 +481,18 @@
                         </div>
                     </div>
                 }
-                else if (activeView == InsightView.Transactions)
+                else if (activeView is InsightView.Transactions or InsightView.Categories)
                 {
-                    <div class="transaction-view-toolbar">
-                        <div></div>
-                        <MudButtonGroup Color="Color.Primary" Variant="Variant.Outlined" Size="Size.Medium">
-                            <MudButton Class="@GetTransactionSubViewButtonClass(TransactionSubView.List)"
-                                       OnClick="() => SetTransactionSubView(TransactionSubView.List)">
-                                Transactions
-                            </MudButton>
-                            <MudButton Class="@GetTransactionSubViewButtonClass(TransactionSubView.Categories)"
-                                       OnClick="() => SetTransactionSubView(TransactionSubView.Categories)">
-                                Category view
-                            </MudButton>
-                        </MudButtonGroup>
-                    </div>
-
-                    @if (!isCategoryDialogOpen && !string.IsNullOrWhiteSpace(categoryActionErrorMessage))
+                    @if (activeView == InsightView.Categories &&
+                         !isCategoryDialogOpen &&
+                         !string.IsNullOrWhiteSpace(categoryActionErrorMessage))
                     {
                         <MudAlert Severity="Severity.Error" Variant="Variant.Outlined">
                             @categoryActionErrorMessage
                         </MudAlert>
                     }
 
-                    @if (transactionSubView == TransactionSubView.List)
+                    @if (activeView == InsightView.Transactions)
                     {
                         <div class="transactions-table-shell">
                             <div class="transactions-table-header">
@@ -516,17 +505,10 @@
                                             <th>Date</th>
                                             <th>Description</th>
                                             <th>Category</th>
-                                            @if (selectedProvider == InsightProvider.Discovery)
-                                            {
-                                                <th>Source</th>
-                                            }
                                             <th class="numeric-cell">In</th>
                                             <th class="numeric-cell">Out</th>
-                                            @if (selectedProvider == InsightProvider.Capitec)
-                                            {
-                                                <th class="numeric-cell">Fees</th>
-                                                <th class="numeric-cell">Balance</th>
-                                            }
+                                            <th class="numeric-cell">Fees</th>
+                                            <th class="numeric-cell">Balance</th>
                                         </tr>
                                     </thead>
                                 </table>
@@ -552,17 +534,10 @@
                                                     <td>@transaction.Date.ToString("dd MMM yyyy")</td>
                                                     <td>@transaction.Description</td>
                                                     <td>@transaction.Category</td>
-                                                    @if (selectedProvider == InsightProvider.Discovery)
-                                                    {
-                                                        <td>@transaction.ImportSource</td>
-                                                    }
                                                     <td class="numeric-cell">@FormatOptionalCurrency(transaction.MoneyIn)</td>
                                                     <td class="numeric-cell">@FormatOptionalCurrency(transaction.MoneyOut)</td>
-                                                    @if (selectedProvider == InsightProvider.Capitec)
-                                                    {
-                                                        <td class="numeric-cell">@FormatOptionalCurrency(transaction.Fee)</td>
-                                                        <td class="numeric-cell">@FormatOptionalCurrency(transaction.Balance)</td>
-                                                    }
+                                                    <td class="numeric-cell">@FormatOptionalCurrency(transaction.Fee)</td>
+                                                    <td class="numeric-cell">@FormatOptionalCurrency(transaction.Balance)</td>
                                                 </tr>
                                             }
                                         }
@@ -577,14 +552,11 @@
                                     </colgroup>
                                     <tfoot>
                                         <tr>
-                                            <td colspan="@(selectedProvider == InsightProvider.Discovery ? 4 : 3)"><strong>Totals</strong></td>
+                                            <td colspan="3"><strong>Totals</strong></td>
                                             <td class="numeric-cell"><strong>@FormatCurrency(TransactionMoneyInTotal)</strong></td>
                                             <td class="numeric-cell"><strong>@FormatCurrency(TransactionMoneyOutTotal)</strong></td>
-                                            @if (selectedProvider == InsightProvider.Capitec)
-                                            {
-                                                <td class="numeric-cell"><strong>@FormatCurrency(TransactionFeeTotal)</strong></td>
-                                                <td class="numeric-cell"><strong>-</strong></td>
-                                            }
+                                            <td class="numeric-cell"><strong>@FormatCurrency(TransactionFeeTotal)</strong></td>
+                                            <td class="numeric-cell"><strong>-</strong></td>
                                         </tr>
                                     </tfoot>
                                 </table>
@@ -1052,8 +1024,8 @@
                                    Margin="Margin.Dense"
                                    Value="categoryRuleProvider"
                                    ValueChanged="OnCategoryRuleProviderChanged">
-                            <MudSelectItem T="string" Value="@("Capitec")">Capitec</MudSelectItem>
-                            <MudSelectItem T="string" Value="@("Discovery")">Discovery</MudSelectItem>
+                            <MudSelectItem T="string" Value="@FinancialProviders.Capitec.Name">@FinancialProviders.Capitec.Name</MudSelectItem>
+                            <MudSelectItem T="string" Value="@FinancialProviders.Discovery.Name">@FinancialProviders.Discovery.Name</MudSelectItem>
                         </MudSelect>
                         <div class="budget-search-select">
                             <span class="budget-search-label">Category</span>

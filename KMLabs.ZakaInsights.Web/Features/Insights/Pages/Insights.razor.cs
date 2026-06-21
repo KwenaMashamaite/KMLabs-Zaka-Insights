@@ -1,7 +1,7 @@
 using KMLabs.ZakaInsights.DTOs.Banking.Common;
-using KMLabs.ZakaInsights.DTOs.Banking.Capitec;
-using KMLabs.ZakaInsights.DTOs.Banking.Discovery;
 using KMLabs.ZakaInsights.DTOs.Categorization;
+using KMLabs.ZakaInsights.DTOs.Financial;
+using KMLabs.ZakaInsights.Domain.Providers;
 using KMLabs.ZakaInsights.DTOs.Rules;
 using KMLabs.ZakaInsights.Web.Clients;
 using KMLabs.ZakaInsights.Web.Shared.Charts;
@@ -37,7 +37,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
         private bool? isCredit;
         private decimal? minimumAmount;
         private decimal? maximumAmount;
-        private string sortBy = nameof(CapitecBankTransactionSortBy.Date);
+        private string sortBy = nameof(ZInTransactionSortBy.Date);
         private TransactionSortDirection sortDirection = TransactionSortDirection.Descending;
         private string? selectedSummaryName;
         private string? errorMessage;
@@ -52,7 +52,6 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
         private bool showCategoryRules = true;
         private InsightMode insightMode = InsightMode.BuiltIn;
         private InsightView activeView = InsightView.Overview;
-        private TransactionSubView transactionSubView = TransactionSubView.List;
         private InsightGraphType selectedGraphType = InsightGraphType.Cashflow;
         private DailySpendGraphView dailySpendGraphView = DailySpendGraphView.Bar;
         private string? agentInstruction;
@@ -80,7 +79,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
         private readonly ApexCharts.ApexChartOptions<MonthlyMetricPoint> averageTransactionChartOptions = ZakaApexChartOptions.Currency<MonthlyMetricPoint>();
         private readonly ApexCharts.ApexChartOptions<BalancePoint> balanceChartOptions = ZakaApexChartOptions.Currency<BalancePoint>();
 
-        private IReadOnlyList<BankAccountInfo> accountOptions = Array.Empty<BankAccountInfo>();
+        private IReadOnlyList<ZInAccount> accountOptions = Array.Empty<ZInAccount>();
         private IReadOnlyList<TransactionSummary> summaries = Array.Empty<TransactionSummary>();
         private IReadOnlyList<InsightTransactionRow> transactions = Array.Empty<InsightTransactionRow>();
         private IReadOnlyList<InsightTransactionRow> selectedCategoryTransactions = Array.Empty<InsightTransactionRow>();
@@ -97,9 +96,14 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
                 new InsightMetric("Transactions", transactions.Count.ToString("N0"))
             };
 
-        private IEnumerable<SortOption> SortOptions => selectedProvider == InsightProvider.Capitec
-            ? CapitecSortOptions
-            : DiscoverySortOptions;
+        private IEnumerable<SortOption> SortOptions => TransactionSortOptions;
+
+        private string SelectedProviderKey => selectedProvider switch
+        {
+            InsightProvider.Capitec => FinancialProviders.Capitec.Key,
+            InsightProvider.Discovery => FinancialProviders.Discovery.Key,
+            _ => throw new InvalidOperationException("The selected financial provider is not supported.")
+        };
 
         private TransactionSummary? SelectedSummary =>
             summaries.FirstOrDefault(summary => summary.Name == selectedSummaryName) ?? summaries.FirstOrDefault();
@@ -114,6 +118,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
         {
             _ when insightMode == InsightMode.Agent => "Agent insights",
             InsightView.Transactions => $"{transactions.Count:N0} transactions",
+            InsightView.Categories => "Categories",
             InsightView.Breakdown => SelectedSummaryName,
             _ => "Built-in insights"
         };
@@ -299,27 +304,17 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
             return $"{Math.Max(620, pointCount * widthPerPoint)}px";
         }
 
-        private int TransactionColumnCount => selectedProvider == InsightProvider.Capitec ? 7 : 6;
+        private const int TransactionColumnCount = 7;
 
         private RenderFragment TransactionColumnGroup => builder =>
         {
             AddColumn(builder, 0, "110px");
-            AddColumn(builder, 1, selectedProvider == InsightProvider.Capitec ? "43%" : "42%");
+            AddColumn(builder, 1, "43%");
             AddColumn(builder, 2, "18%");
-
-            if (selectedProvider == InsightProvider.Capitec)
-            {
-                AddColumn(builder, 3, "140px");
-                AddColumn(builder, 4, "140px");
-                AddColumn(builder, 5, "120px");
-                AddColumn(builder, 6, "150px");
-            }
-            else
-            {
-                AddColumn(builder, 3, "150px");
-                AddColumn(builder, 4, "140px");
-                AddColumn(builder, 5, "140px");
-            }
+            AddColumn(builder, 3, "140px");
+            AddColumn(builder, 4, "140px");
+            AddColumn(builder, 5, "120px");
+            AddColumn(builder, 6, "150px");
         };
 
         private RenderFragment CategoryTransactionColumnGroup => builder =>
@@ -334,24 +329,12 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
             AddColumn(builder, 7, "140px");
         };
 
-        private static readonly IReadOnlyList<SortOption> CapitecSortOptions =
+        private static readonly IReadOnlyList<SortOption> TransactionSortOptions =
         [
-            new(nameof(CapitecBankTransactionSortBy.Date), "Date"),
-            new(nameof(CapitecBankTransactionSortBy.Description), "Description"),
-            new(nameof(CapitecBankTransactionSortBy.Classification), "Classification"),
-            new(nameof(CapitecBankTransactionSortBy.MoneyIn), "Money in"),
-            new(nameof(CapitecBankTransactionSortBy.MoneyOut), "Money out"),
-            new(nameof(CapitecBankTransactionSortBy.Fee), "Fee"),
-            new(nameof(CapitecBankTransactionSortBy.Balance), "Balance")
-        ];
-
-        private static readonly IReadOnlyList<SortOption> DiscoverySortOptions =
-        [
-            new(nameof(DiscoveryBankTransactionSortBy.Date), "Date"),
-            new(nameof(DiscoveryBankTransactionSortBy.Type), "Type"),
-            new(nameof(DiscoveryBankTransactionSortBy.Details), "Details"),
-            new(nameof(DiscoveryBankTransactionSortBy.Amount), "Amount"),
-            new(nameof(DiscoveryBankTransactionSortBy.IsCredit), "Flow")
+            new(nameof(ZInTransactionSortBy.Date), "Date"),
+            new(nameof(ZInTransactionSortBy.Description), "Description"),
+            new(nameof(ZInTransactionSortBy.Category), "Category"),
+            new(nameof(ZInTransactionSortBy.Amount), "Amount")
         ];
 
         protected override async Task OnInitializedAsync()
@@ -366,9 +349,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
             selectedAccountNumbers.Clear();
             accountType = null;
             hasLoadedAccounts = false;
-            sortBy = provider == InsightProvider.Capitec
-                ? nameof(CapitecBankTransactionSortBy.Date)
-                : nameof(DiscoveryBankTransactionSortBy.Date);
+            sortBy = nameof(ZInTransactionSortBy.Date);
             selectedGraphType = InsightGraphType.Cashflow;
             classification = null;
             description = null;
@@ -457,16 +438,11 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
             sortExpanded = !sortExpanded;
         }
 
-        private void SetActiveView(InsightView view)
+        private async Task SetActiveView(InsightView view)
         {
             activeView = view;
-        }
 
-        private async Task SetTransactionSubView(TransactionSubView view)
-        {
-            transactionSubView = view;
-
-            if (transactionSubView == TransactionSubView.Categories)
+            if (activeView == InsightView.Categories)
             {
                 await LoadSelectedCategoryTransactionsAsync();
             }
@@ -521,14 +497,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
                     return;
                 }
 
-                if (selectedProvider == InsightProvider.Capitec)
-                {
-                    await LoadCapitecInsightsAsync();
-                }
-                else
-                {
-                    await LoadDiscoveryInsightsAsync();
-                }
+                await LoadFinancialInsightsAsync();
 
                 selectedSummaryName = summaries.FirstOrDefault()?.Name;
             }
@@ -544,16 +513,23 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
             }
         }
 
-        private async Task LoadCapitecInsightsAsync()
+        private async Task LoadFinancialInsightsAsync()
         {
-            var filter = new CapitecBankTransactionFilter
+            var isCapitec = selectedProvider == InsightProvider.Capitec;
+            var filter = new ZInTransactionFilter
             {
                 AccountNumbers = Clean(selectedAccountNumbers),
-                AccountType = GetCapitecAccountTypeFilter(),
+                AccountType = isCapitec ? GetCapitecAccountTypeFilter() : Clean(accountType),
                 FromDate = fromDate,
                 ToDate = toDate,
-                Classification = Clean(classification),
-                Description = Clean(description),
+                Category = Clean(isCapitec ? classification : transactionType),
+                Description = Clean(isCapitec ? description : details),
+                CardReference = isCapitec ? null : Clean(cardNumberMasked),
+                Flow = isCapitec || !isCredit.HasValue
+                    ? null
+                    : isCredit.Value ? ZInTransactionFlow.MoneyIn : ZInTransactionFlow.MoneyOut,
+                MinimumAmount = isCapitec ? null : minimumAmount,
+                MaximumAmount = isCapitec ? null : maximumAmount,
                 MinimumMoneyIn = minimumMoneyIn,
                 MaximumMoneyIn = maximumMoneyIn,
                 MinimumMoneyOut = minimumMoneyOut,
@@ -562,43 +538,24 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
                 MaximumFee = maximumFee,
                 MinimumBalance = minimumBalance,
                 MaximumBalance = maximumBalance,
-                Sort = new CapitecBankTransactionSort
-                {
-                    SortBy = ParseCapitecSort(),
-                    Direction = sortDirection
-                }
+                Sort = new ZInTransactionSort(ParseFinancialSort(), sortDirection)
             };
 
-            var transactionResults = await ZakaInsightsClient
-                .PostAsync<CapitecBankTransactionFilter, IReadOnlyList<CapitecBankTransaction>>(
-                    "api/capitec-bank/transactions",
-                    filter);
-            var summaryResults = await ZakaInsightsClient
-                .PostAsync<CapitecBankTransactionFilter, IReadOnlyList<TransactionSummary>>(
-                    "api/capitec-bank/transactions/summaries",
+            var result = await ZakaInsightsClient
+                .PostAsync<ZInTransactionFilter, ZInTransactionQueryResult>(
+                    $"api/financial-data/providers/{Uri.EscapeDataString(SelectedProviderKey)}/transactions/query",
                     filter);
 
-            transactions = transactionResults
-                .Select(transaction => new InsightTransactionRow(
-                    "Capitec",
-                    transaction.Date,
-                    transaction.Description,
-                    transaction.Classification,
-                    string.Empty,
-                    transaction.MoneyIn,
-                    transaction.MoneyOut.HasValue ? -transaction.MoneyOut.Value : null,
-                    transaction.Fee.HasValue ? -transaction.Fee.Value : null,
-                    transaction.Balance))
+            transactions = result.Transactions
+                .Select(ToInsightTransactionRow)
                 .ToList();
-
-            summaries = summaryResults;
+            summaries = result.Summaries;
         }
 
         private async Task LoadAccountsAsync()
         {
-            accountOptions = selectedProvider == InsightProvider.Capitec
-                ? await ZakaInsightsClient.GetAsync<IReadOnlyList<BankAccountInfo>>("api/capitec-bank/accounts")
-                : await ZakaInsightsClient.GetAsync<IReadOnlyList<BankAccountInfo>>("api/discovery-bank/accounts");
+            accountOptions = await ZakaInsightsClient.GetAsync<IReadOnlyList<ZInAccount>>(
+                $"api/financial-data/providers/{Uri.EscapeDataString(SelectedProviderKey)}/accounts");
 
             hasLoadedAccounts = true;
 
@@ -622,52 +579,6 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
             }
 
             SetSelectedAccounts(selectedAccountNumbers);
-        }
-
-        private async Task LoadDiscoveryInsightsAsync()
-        {
-            var filter = new DiscoveryBankTransactionFilter
-            {
-                AccountNumbers = Clean(selectedAccountNumbers),
-                AccountType = Clean(accountType),
-                FromDate = fromDate,
-                ToDate = toDate,
-                Type = Clean(transactionType),
-                Details = Clean(details),
-                CardNumberMasked = Clean(cardNumberMasked),
-                IsCredit = isCredit,
-                MinimumAmount = minimumAmount,
-                MaximumAmount = maximumAmount,
-                Sort = new DiscoveryBankTransactionSort
-                {
-                    SortBy = ParseDiscoverySort(),
-                    Direction = sortDirection
-                }
-            };
-
-            var transactionResults = await ZakaInsightsClient
-                .PostAsync<DiscoveryBankTransactionFilter, IReadOnlyList<DiscoveryBankTransaction>>(
-                    "api/discovery-bank/transactions",
-                    filter);
-            var summaryResults = await ZakaInsightsClient
-                .PostAsync<DiscoveryBankTransactionFilter, IReadOnlyList<TransactionSummary>>(
-                    "api/discovery-bank/transactions/summaries",
-                    filter);
-
-            transactions = transactionResults
-                .Select(transaction => new InsightTransactionRow(
-                    "Discovery",
-                    transaction.Date,
-                    transaction.Details,
-                    transaction.Type,
-                    transaction.ImportSource,
-                    transaction.IsCredit ? transaction.Amount : null,
-                    transaction.IsCredit ? null : transaction.Amount,
-                    null,
-                    null))
-                .ToList();
-
-            summaries = summaryResults;
         }
 
         private async Task LoadCategorizationAsync()
@@ -716,9 +627,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
             minimumAmount = null;
             maximumAmount = null;
             sortDirection = TransactionSortDirection.Descending;
-            sortBy = selectedProvider == InsightProvider.Capitec
-                ? nameof(CapitecBankTransactionSortBy.Date)
-                : nameof(DiscoveryBankTransactionSortBy.Date);
+            sortBy = nameof(ZInTransactionSortBy.Date);
 
             if (currentAccountNumbers.Count > 0)
             {
@@ -751,7 +660,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
             accountType = selectedAccountTypes.Count == 1 ? selectedAccountTypes[0] : null;
         }
 
-        private IReadOnlyList<BankAccountInfo> GetDefaultAccounts()
+        private IReadOnlyList<ZInAccount> GetDefaultAccounts()
         {
             if (selectedProvider == InsightProvider.Capitec)
             {
@@ -770,18 +679,11 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
             return IsCapitecTransactionAccount(accountType) ? "transa" : Clean(accountType);
         }
 
-        private CapitecBankTransactionSortBy ParseCapitecSort()
+        private ZInTransactionSortBy ParseFinancialSort()
         {
-            return Enum.TryParse<CapitecBankTransactionSortBy>(sortBy, out var parsed)
+            return Enum.TryParse<ZInTransactionSortBy>(sortBy, out var parsed)
                 ? parsed
-                : CapitecBankTransactionSortBy.Date;
-        }
-
-        private DiscoveryBankTransactionSortBy ParseDiscoverySort()
-        {
-            return Enum.TryParse<DiscoveryBankTransactionSortBy>(sortBy, out var parsed)
-                ? parsed
-                : DiscoveryBankTransactionSortBy.Date;
+                : ZInTransactionSortBy.Date;
         }
 
         private decimal GetSummaryTotal(string name)
@@ -815,18 +717,13 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
         }
 
         private string WorkspacePanelClass =>
-            activeView == InsightView.Transactions && transactionSubView == TransactionSubView.Categories
+            activeView == InsightView.Categories
                 ? "insight-panel insights-workspace-panel category-workspace-panel"
                 : "insight-panel insights-workspace-panel";
 
         private string GetDailySpendGraphButtonClass(DailySpendGraphView view)
         {
             return dailySpendGraphView == view ? "active-view-button" : string.Empty;
-        }
-
-        private string GetTransactionSubViewButtonClass(TransactionSubView view)
-        {
-            return transactionSubView == view ? "active-view-button" : string.Empty;
         }
 
         private string GetCategoryCardClass(TransactionCategory category)
@@ -1215,70 +1112,24 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
 
                 foreach (var rule in GetEffectiveCategoryRules(SelectedTransactionCategory))
                 {
-                    if (string.Equals(rule.Provider, "Capitec", StringComparison.OrdinalIgnoreCase))
+                    var filter = new ZInTransactionFilter
                     {
-                        var filter = new CapitecBankTransactionFilter
-                        {
-                            FromDate = fromDate,
-                            ToDate = toDate,
-                            Classification = rule.Category,
-                            Sort = new CapitecBankTransactionSort
-                            {
-                                SortBy = CapitecBankTransactionSortBy.Date,
-                                Direction = TransactionSortDirection.Descending
-                            }
-                        };
+                        FromDate = fromDate,
+                        ToDate = toDate,
+                        Category = rule.Category,
+                        Sort = new ZInTransactionSort(
+                            ZInTransactionSortBy.Date,
+                            TransactionSortDirection.Descending)
+                    };
 
-                        var capitecTransactions = await ZakaInsightsClient
-                            .PostAsync<CapitecBankTransactionFilter, IReadOnlyList<CapitecBankTransaction>>(
-                                "api/capitec-bank/transactions",
-                                filter);
+                    var result = await ZakaInsightsClient
+                        .PostAsync<ZInTransactionFilter, ZInTransactionQueryResult>(
+                            $"api/financial-data/providers/{Uri.EscapeDataString(GetProviderKey(rule.Provider))}/transactions/query",
+                            filter);
 
-                        categoryTransactions.AddRange(capitecTransactions
-                            .Select(transaction => new InsightTransactionRow(
-                                "Capitec",
-                                transaction.Date,
-                                transaction.Description,
-                                transaction.Classification,
-                                string.Empty,
-                                transaction.MoneyIn,
-                                transaction.MoneyOut.HasValue ? -transaction.MoneyOut.Value : null,
-                                transaction.Fee.HasValue ? -transaction.Fee.Value : null,
-                                transaction.Balance))
-                            .Where(transaction => MatchesCategoryRule(rule, transaction)));
-                    }
-                    else if (string.Equals(rule.Provider, "Discovery", StringComparison.OrdinalIgnoreCase))
-                    {
-                        var filter = new DiscoveryBankTransactionFilter
-                        {
-                            FromDate = fromDate,
-                            ToDate = toDate,
-                            Type = rule.Category,
-                            Sort = new DiscoveryBankTransactionSort
-                            {
-                                SortBy = DiscoveryBankTransactionSortBy.Date,
-                                Direction = TransactionSortDirection.Descending
-                            }
-                        };
-
-                        var discoveryTransactions = await ZakaInsightsClient
-                            .PostAsync<DiscoveryBankTransactionFilter, IReadOnlyList<DiscoveryBankTransaction>>(
-                                "api/discovery-bank/transactions",
-                                filter);
-
-                        categoryTransactions.AddRange(discoveryTransactions
-                            .Select(transaction => new InsightTransactionRow(
-                                "Discovery",
-                                transaction.Date,
-                                transaction.Details,
-                                transaction.Type,
-                                transaction.ImportSource,
-                                transaction.IsCredit ? transaction.Amount : null,
-                                transaction.IsCredit ? null : transaction.Amount,
-                                null,
-                                null))
-                            .Where(transaction => MatchesCategoryRule(rule, transaction)));
-                    }
+                    categoryTransactions.AddRange(result.Transactions
+                        .Select(ToInsightTransactionRow)
+                        .Where(transaction => MatchesCategoryRule(rule, transaction)));
                 }
 
                 selectedCategoryTransactions = categoryTransactions
@@ -1832,6 +1683,27 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
                  value.Contains("main", StringComparison.OrdinalIgnoreCase));
         }
 
+        private static string GetProviderKey(string provider)
+        {
+            return FinancialProviders.Resolve(provider)?.Key ?? provider.Trim().ToLowerInvariant();
+        }
+
+        private static InsightTransactionRow ToInsightTransactionRow(ZInTransaction transaction)
+        {
+            var provider = FinancialProviders.Resolve(transaction.Provider)?.Name ?? transaction.Provider;
+
+            return new InsightTransactionRow(
+                provider,
+                transaction.Date,
+                transaction.Description,
+                transaction.Category,
+                transaction.ImportSource ?? string.Empty,
+                transaction.MoneyIn,
+                transaction.MoneyOut,
+                transaction.Fee,
+                transaction.Balance);
+        }
+
         private static void AddColumn(RenderTreeBuilder builder, int sequence, string width)
         {
             builder.OpenElement(0, "col");
@@ -1849,13 +1721,8 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
         {
             Overview,
             Transactions,
+            Categories,
             Breakdown
-        }
-
-        private enum TransactionSubView
-        {
-            List,
-            Categories
         }
 
         private enum InsightMode

@@ -3,6 +3,8 @@ using Microsoft.AspNetCore.Components.Forms;
 using MudBlazor;
 using KMLabs.ZakaInsights.Web.Features.Documents.Models;
 using KMLabs.ZakaInsights.Web.Features.Documents.Services;
+using KMLabs.ZakaInsights.DTOs.Financial;
+using KMLabs.ZakaInsights.Domain.Providers;
 
 namespace KMLabs.ZakaInsights.Web.Features.Documents.Pages
 {
@@ -12,8 +14,8 @@ namespace KMLabs.ZakaInsights.Web.Features.Documents.Pages
         private IStatementUploadService StatementUploadService { get; set; } = default!;
 
         private IReadOnlyList<IBrowserFile> selectedFiles = [];
-        private string selectedStatementProviderId = "capitec";
-        private string selectedTransactionProviderId = "discovery";
+        private string selectedStatementProviderId = FinancialProviders.CapitecKey;
+        private string selectedTransactionProviderId = FinancialProviders.DiscoveryKey;
         private string? statusMessage;
         private Severity statusSeverity = Severity.Info;
         private IReadOnlyList<StatementUploadFileResult> fileResults = [];

@@ -1,9 +1,9 @@
 using KMLabs.ZakaInsights.Api.Filters;
 using KMLabs.ZakaInsights.Api.Models;
 using KMLabs.ZakaInsights.Application.Interfaces;
-using KMLabs.ZakaInsights.DTOs.Banking.Common;
-using KMLabs.ZakaInsights.DTOs.Banking.Discovery;
 using KMLabs.ZakaInsights.DTOs.Statements;
+using KMLabs.ZakaInsights.DTOs.Financial;
+using KMLabs.ZakaInsights.Domain.Providers;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -13,7 +13,7 @@ namespace KMLabs.ZakaInsights.Api.Controllers
     /// Provides operations for Discovery Bank.
     /// </summary>
     [ApiController]
-    [Route("api/discovery-bank")]
+    [Route($"api/{FinancialProviders.DiscoveryKey}-bank")]
     [Authorize]
     [StatementImportExceptionFilter]
     public class DiscoveryBankController : ControllerBase
@@ -111,56 +111,6 @@ namespace KMLabs.ZakaInsights.Api.Controllers
             _logger.LogInformation("Discovery transactions CSV import completed.");
 
             var result = ApiResponse<object>.SuccessResponse("Transactions imported successfully.");
-            return Ok(result);
-        }
-
-        /// <summary>
-        /// Gets imported Discovery Bank accounts.
-        /// </summary>
-        /// <param name="ct">A token used to cancel the request.</param>
-        /// <returns>The imported Discovery Bank accounts.</returns>
-        [HttpGet("accounts")]
-        public async Task<IActionResult> GetAccounts(CancellationToken ct)
-        {
-            var accounts = await _discoveryBankService.GetAccountsAsync(ct);
-            var result = ApiResponse<IReadOnlyList<BankAccountInfo>>.SuccessResponse(
-                "Accounts retrieved successfully.",
-                accounts);
-
-            return Ok(result);
-        }
-
-        /// <summary>
-        /// Gets imported Discovery Bank transactions.
-        /// </summary>
-        /// <param name="filter">The transaction filter and sort options.</param>
-        /// <param name="ct">A token used to cancel the request.</param>
-        /// <returns>The matching imported transactions.</returns>
-        [HttpPost("transactions")]
-        public async Task<IActionResult> GetTransactions([FromBody] DiscoveryBankTransactionFilter filter, CancellationToken ct)
-        {
-            var transactions = await _discoveryBankService.GetTransactionsAsync(filter, ct);
-            var result = ApiResponse<IReadOnlyList<DiscoveryBankTransaction>>.SuccessResponse(
-                "Transactions retrieved successfully.",
-                transactions);
-
-            return Ok(result);
-        }
-
-        /// <summary>
-        /// Gets calculated Discovery Bank transaction summaries.
-        /// </summary>
-        /// <param name="filter">The transaction filter used to calculate the summaries.</param>
-        /// <param name="ct">A token used to cancel the request.</param>
-        /// <returns>The calculated transaction summaries.</returns>
-        [HttpPost("transactions/summaries")]
-        public async Task<IActionResult> GetTransactionSummaries([FromBody] DiscoveryBankTransactionFilter filter, CancellationToken ct)
-        {
-            var summaries = await _discoveryBankService.GetTransactionSummariesAsync(filter, ct);
-            var result = ApiResponse<IReadOnlyList<TransactionSummary>>.SuccessResponse(
-                "Transaction summaries retrieved successfully.",
-                summaries);
-
             return Ok(result);
         }
 

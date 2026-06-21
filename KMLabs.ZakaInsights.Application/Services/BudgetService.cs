@@ -7,6 +7,8 @@ using KMLabs.ZakaInsights.DTOs.Banking.Capitec;
 using KMLabs.ZakaInsights.DTOs.Banking.Discovery;
 using KMLabs.ZakaInsights.DTOs.Budgets;
 using KMLabs.ZakaInsights.DTOs.Categorization;
+using KMLabs.ZakaInsights.DTOs.Financial;
+using KMLabs.ZakaInsights.Domain.Providers;
 using KMLabs.ZakaInsights.DTOs.Rules;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -22,8 +24,6 @@ namespace KMLabs.ZakaInsights.Application.Services
     /// <inheritdoc />
     public sealed class BudgetService : IBudgetService
     {
-        private const string CapitecProvider = "Capitec";
-        private const string DiscoveryProvider = "Discovery";
         private const string SystemBudgetName = "Uncategorised spend";
 
         private readonly BudgetsDbContext _budgetsDb;
@@ -165,7 +165,7 @@ namespace KMLabs.ZakaInsights.Application.Services
             return
             [
                 new BudgetRuleOptions(
-                    CapitecProvider,
+                    FinancialProviders.CapitecName,
                     capitecTransactions
                         .Select(transaction => transaction.Classification)
                         .Distinct(StringComparer.OrdinalIgnoreCase)
@@ -181,7 +181,7 @@ namespace KMLabs.ZakaInsights.Application.Services
                             transaction.Classification,
                             transaction.Description)))),
                 new BudgetRuleOptions(
-                    DiscoveryProvider,
+                    FinancialProviders.DiscoveryName,
                     discoveryTransactions
                         .Select(transaction => transaction.Type)
                         .Distinct(StringComparer.OrdinalIgnoreCase)
@@ -651,7 +651,7 @@ namespace KMLabs.ZakaInsights.Application.Services
         {
             var transactions = new List<BudgetTransaction>();
 
-            if (ShouldIncludeProvider(rules, CapitecProvider))
+            if (ShouldIncludeProvider(rules, FinancialProviders.CapitecName))
             {
                 var capitecTransactions = await _capitecBankService.GetTransactionsAsync(
                     new CapitecBankTransactionFilter
@@ -663,14 +663,14 @@ namespace KMLabs.ZakaInsights.Application.Services
                     ct);
 
                 transactions.AddRange(capitecTransactions.Select(transaction => new BudgetTransaction(
-                    CapitecProvider,
+                    FinancialProviders.CapitecName,
                     transaction.Date,
                     transaction.Description,
                     transaction.Classification,
                     Math.Abs(transaction.MoneyOut ?? 0m) + Math.Abs(transaction.Fee ?? 0m))));
             }
 
-            if (ShouldIncludeProvider(rules, DiscoveryProvider))
+            if (ShouldIncludeProvider(rules, FinancialProviders.DiscoveryName))
             {
                 var discoveryTransactions = await _discoveryBankService.GetTransactionsAsync(
                     new DiscoveryBankTransactionFilter
@@ -682,7 +682,7 @@ namespace KMLabs.ZakaInsights.Application.Services
                     ct);
 
                 transactions.AddRange(discoveryTransactions.Select(transaction => new BudgetTransaction(
-                    DiscoveryProvider,
+                    FinancialProviders.DiscoveryName,
                     transaction.Date,
                     transaction.Details,
                     transaction.Type,

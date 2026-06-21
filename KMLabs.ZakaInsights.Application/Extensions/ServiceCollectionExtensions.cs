@@ -1,5 +1,7 @@
 using KMLabs.ZakaInsights.Application.Interfaces;
+using KMLabs.ZakaInsights.Application.Mapping;
 using KMLabs.ZakaInsights.Application.Options;
+using KMLabs.ZakaInsights.Application.Providers;
 using KMLabs.ZakaInsights.Application.Services;
 using KMLabs.ZakaInsights.Application.Utilities;
 using KMLabs.ZakaInsights.StatementsImporter.Extensions;
@@ -36,6 +38,10 @@ namespace KMLabs.ZakaInsights.Application.Extensions
             services.AddScoped<ISavingsService, SavingsService>();
             services.AddScoped<IBudgetService, BudgetService>();
             services.AddScoped<ITransactionCategorizationService, TransactionCategorizationService>();
+            services.AddAutoMapper(_ => { }, typeof(FinancialMappingProfile).Assembly);
+            services.AddScoped<IFinancialProviderAdapter, CapitecFinancialProviderAdapter>();
+            services.AddScoped<IFinancialProviderAdapter, DiscoveryFinancialProviderAdapter>();
+            services.AddScoped<IFinancialDataService, FinancialDataService>();
 
             // Html templates
             services.AddScoped<HtmlRenderer>();

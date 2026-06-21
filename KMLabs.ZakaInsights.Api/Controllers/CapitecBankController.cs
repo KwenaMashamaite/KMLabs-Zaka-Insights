@@ -1,9 +1,9 @@
 using KMLabs.ZakaInsights.Api.Filters;
 using KMLabs.ZakaInsights.Api.Models;
 using KMLabs.ZakaInsights.Application.Interfaces;
-using KMLabs.ZakaInsights.DTOs.Banking.Common;
-using KMLabs.ZakaInsights.DTOs.Banking.Capitec;
 using KMLabs.ZakaInsights.DTOs.Statements;
+using KMLabs.ZakaInsights.DTOs.Financial;
+using KMLabs.ZakaInsights.Domain.Providers;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -13,7 +13,7 @@ namespace KMLabs.ZakaInsights.Api.Controllers
     /// Provides operations for Capitec Bank.
     /// </summary>
     [ApiController]
-    [Route("api/capitec-bank")]
+    [Route($"api/{FinancialProviders.CapitecKey}-bank")]
     [Authorize]
     [StatementImportExceptionFilter]
     public class CapitecBankController : ControllerBase
@@ -94,56 +94,6 @@ namespace KMLabs.ZakaInsights.Api.Controllers
                 importResult.FailedCount);
 
             return importResult.ImportedCount > 0 ? Ok(result) : BadRequest(result);
-        }
-
-        /// <summary>
-        /// Gets imported Capitec accounts.
-        /// </summary>
-        /// <param name="ct">A token used to cancel the request.</param>
-        /// <returns>The imported Capitec accounts.</returns>
-        [HttpGet("accounts")]
-        public async Task<IActionResult> GetAccounts(CancellationToken ct)
-        {
-            var accounts = await _capitecBankService.GetAccountsAsync(ct);
-            var result = ApiResponse<IReadOnlyList<BankAccountInfo>>.SuccessResponse(
-                "Accounts retrieved successfully.",
-                accounts);
-
-            return Ok(result);
-        }
-
-        /// <summary>
-        /// Gets imported Capitec transactions.
-        /// </summary>
-        /// <param name="filter">The transaction filter and sort options.</param>
-        /// <param name="ct">A token used to cancel the request.</param>
-        /// <returns>The matching imported transactions.</returns>
-        [HttpPost("transactions")]
-        public async Task<IActionResult> GetTransactions([FromBody] CapitecBankTransactionFilter filter, CancellationToken ct)
-        {
-            var transactions = await _capitecBankService.GetTransactionsAsync(filter, ct);
-            var result = ApiResponse<IReadOnlyList<CapitecBankTransaction>>.SuccessResponse(
-                "Transactions retrieved successfully.",
-                transactions);
-
-            return Ok(result);
-        }
-
-        /// <summary>
-        /// Gets calculated Capitec transaction summaries.
-        /// </summary>
-        /// <param name="filter">The transaction filter used to calculate the summaries.</param>
-        /// <param name="ct">A token used to cancel the request.</param>
-        /// <returns>The calculated transaction summaries.</returns>
-        [HttpPost("transactions/summaries")]
-        public async Task<IActionResult> GetTransactionSummaries([FromBody] CapitecBankTransactionFilter filter, CancellationToken ct)
-        {
-            var summaries = await _capitecBankService.GetTransactionSummariesAsync(filter, ct);
-            var result = ApiResponse<IReadOnlyList<TransactionSummary>>.SuccessResponse(
-                "Transaction summaries retrieved successfully.",
-                summaries);
-
-            return Ok(result);
         }
 
         private static string FormatBulkImportMessage(StatementImportBatchResult result)

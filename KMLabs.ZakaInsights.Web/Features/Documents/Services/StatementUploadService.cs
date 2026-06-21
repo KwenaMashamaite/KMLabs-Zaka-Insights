@@ -2,6 +2,8 @@ using System.Text.Json;
 using Microsoft.AspNetCore.Components.Forms;
 using KMLabs.ZakaInsights.Web.Clients;
 using KMLabs.ZakaInsights.Web.Features.Documents.Models;
+using KMLabs.ZakaInsights.DTOs.Financial;
+using KMLabs.ZakaInsights.Domain.Providers;
 
 namespace KMLabs.ZakaInsights.Web.Features.Documents.Services
 {
@@ -17,27 +19,27 @@ namespace KMLabs.ZakaInsights.Web.Features.Documents.Services
         public IReadOnlyList<StatementProviderOption> Providers { get; } =
         [
             new(
-                "capitec",
-                "Capitec Bank",
-                "Capitec statements.",
-                "api/capitec-bank/statements/import/pdf/bulk",
-                "api/capitec-bank/statements/import/pdf"),
+                FinancialProviders.CapitecKey,
+                FinancialProviders.CapitecDisplayName,
+                $"{FinancialProviders.CapitecName} statements.",
+                $"api/{FinancialProviders.CapitecKey}-bank/statements/import/pdf/bulk",
+                $"api/{FinancialProviders.CapitecKey}-bank/statements/import/pdf"),
             new(
-                "discovery",
-                "Discovery Bank",
-                "Discovery Bank statements.",
-                "api/discovery-bank/statements/import/pdf/bulk",
-                "api/discovery-bank/statements/import/pdf")
+                FinancialProviders.DiscoveryKey,
+                FinancialProviders.DiscoveryDisplayName,
+                $"{FinancialProviders.DiscoveryDisplayName} statements.",
+                $"api/{FinancialProviders.DiscoveryKey}-bank/statements/import/pdf/bulk",
+                $"api/{FinancialProviders.DiscoveryKey}-bank/statements/import/pdf")
         ];
 
         public IReadOnlyList<StatementProviderOption> TransactionProviders { get; } =
         [
             new(
-                "discovery",
-                "Discovery Bank",
-                "Discovery Bank transactions.",
-                "api/discovery-bank/transactions/import/csv",
-                "api/discovery-bank/transactions/import/csv")
+                FinancialProviders.DiscoveryKey,
+                FinancialProviders.DiscoveryDisplayName,
+                $"{FinancialProviders.DiscoveryDisplayName} transactions.",
+                $"api/{FinancialProviders.DiscoveryKey}-bank/transactions/import/csv",
+                $"api/{FinancialProviders.DiscoveryKey}-bank/transactions/import/csv")
         ];
 
         public async Task<StatementUploadResult> UploadAsync(

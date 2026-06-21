@@ -1,5 +1,7 @@
 using KMLabs.ZakaInsights.Application.Interfaces;
 using KMLabs.ZakaInsights.DTOs.Banking.Discovery;
+using KMLabs.ZakaInsights.DTOs.Financial;
+using KMLabs.ZakaInsights.Domain.Providers;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Logging;
 using System.ComponentModel;
@@ -23,7 +25,7 @@ namespace KMLabs.ZakaInsights.Agents.Tools
             _logger = logger;
         }
 
-        public string BankName => "Discovery";
+        public string BankName => FinancialProviders.DiscoveryName;
 
         public IReadOnlyList<AIFunction> GetTools() =>
         [

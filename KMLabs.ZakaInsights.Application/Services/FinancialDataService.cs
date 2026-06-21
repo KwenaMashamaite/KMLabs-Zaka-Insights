@@ -1,0 +1,47 @@
+using KMLabs.ZakaInsights.Application.Interfaces;
+using KMLabs.ZakaInsights.Application.Providers;
+using KMLabs.ZakaInsights.DTOs.Financial;
+
+namespace KMLabs.ZakaInsights.Application.Services
+{
+    /// <inheritdoc />
+    internal sealed class FinancialDataService : IFinancialDataService
+    {
+        private readonly IReadOnlyDictionary<string, IFinancialProviderAdapter> _providers;
+
+        public FinancialDataService(IEnumerable<IFinancialProviderAdapter> providers)
+        {
+            _providers = providers.ToDictionary(
+                provider => provider.Provider.Key,
+                StringComparer.OrdinalIgnoreCase);
+        }
+
+        /// <inheritdoc />
+        public Task<IReadOnlyList<ZInAccount>> GetAccountsAsync(
+            string provider,
+            CancellationToken ct = default)
+        {
+            return GetProvider(provider).GetAccountsAsync(ct);
+        }
+
+        /// <inheritdoc />
+        public Task<ZInTransactionQueryResult> QueryTransactionsAsync(
+            string provider,
+            ZInTransactionFilter filter,
+            CancellationToken ct = default)
+        {
+            ArgumentNullException.ThrowIfNull(filter);
+            return GetProvider(provider).QueryTransactionsAsync(filter, ct);
+        }
+
+        private IFinancialProviderAdapter GetProvider(string provider)
+        {
+            if (string.IsNullOrWhiteSpace(provider) || !_providers.TryGetValue(provider, out var adapter))
+            {
+                throw new InvalidOperationException("The selected financial provider is not supported.");
+            }
+
+            return adapter;
+        }
+    }
+}

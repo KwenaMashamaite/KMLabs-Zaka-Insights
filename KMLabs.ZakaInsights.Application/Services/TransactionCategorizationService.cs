@@ -3,6 +3,8 @@ using KMLabs.ZakaInsights.Application.Interfaces;
 using KMLabs.ZakaInsights.Application.Security;
 using KMLabs.ZakaInsights.DataAccess.Categorization.Context;
 using KMLabs.ZakaInsights.DTOs.Categorization;
+using KMLabs.ZakaInsights.DTOs.Financial;
+using KMLabs.ZakaInsights.Domain.Providers;
 using KMLabs.ZakaInsights.DTOs.Rules;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -16,9 +18,6 @@ namespace KMLabs.ZakaInsights.Application.Services
     /// <inheritdoc />
     public sealed class TransactionCategorizationService : ITransactionCategorizationService
     {
-        private const string CapitecProvider = "Capitec";
-        private const string DiscoveryProvider = "Discovery";
-
         private readonly CategorizationDbContext _categorizationDb;
         private readonly ICapitecBankService _capitecBankService;
         private readonly IDiscoveryBankService _discoveryBankService;
@@ -65,7 +64,7 @@ namespace KMLabs.ZakaInsights.Application.Services
             return
             [
                 new TransactionCategoryRuleOptions(
-                    CapitecProvider,
+                    FinancialProviders.CapitecName,
                     capitecTransactions
                         .Select(transaction => transaction.Classification)
                         .Distinct(StringComparer.OrdinalIgnoreCase)
@@ -81,7 +80,7 @@ namespace KMLabs.ZakaInsights.Application.Services
                             transaction.Classification,
                             transaction.Description)))),
                 new TransactionCategoryRuleOptions(
-                    DiscoveryProvider,
+                    FinancialProviders.DiscoveryName,
                     discoveryTransactions
                         .Select(transaction => transaction.Type)
                         .Distinct(StringComparer.OrdinalIgnoreCase)
