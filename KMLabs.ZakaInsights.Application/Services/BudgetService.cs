@@ -914,15 +914,17 @@ namespace KMLabs.ZakaInsights.Application.Services
                 throw new InvalidOperationException("Each budget rule must match a provider, category, or description.");
             }
 
-            if (rules.Any(rule => !IsValidMatchType(rule.DescriptionMatchType)))
+            if (rules.Any(rule =>
+                    !string.IsNullOrWhiteSpace(rule.DescriptionValue) &&
+                    !IsValidMatchType(rule.DescriptionMatchType)))
             {
-                throw new InvalidOperationException("Each budget rule must have a description match type.");
+                throw new InvalidOperationException("Each budget rule with a description must have a description match type.");
             }
         }
 
-        private static bool IsValidMatchType(KMLabs.ZakaInsights.DTOs.Rules.DescriptionMatchType matchType)
+        private static bool IsValidMatchType(KMLabs.ZakaInsights.DTOs.Rules.DescriptionMatchType? matchType)
         {
-            return Enum.IsDefined(matchType) && matchType != 0;
+            return matchType.HasValue && Enum.IsDefined(matchType.Value) && matchType.Value != 0;
         }
 
         private async Task<IReadOnlyList<BudgetEntity>> GetValidatedComponentsAsync(
@@ -1171,9 +1173,9 @@ namespace KMLabs.ZakaInsights.Application.Services
 
         private static bool DescriptionRuleOverlaps(
             string? left,
-            EntityDescriptionMatchType leftMatchType,
+            EntityDescriptionMatchType? leftMatchType,
             string? right,
-            EntityDescriptionMatchType rightMatchType)
+            EntityDescriptionMatchType? rightMatchType)
         {
             if (string.IsNullOrWhiteSpace(left) || string.IsNullOrWhiteSpace(right))
             {
@@ -1549,7 +1551,9 @@ namespace KMLabs.ZakaInsights.Application.Services
                 Provider = Clean(request.Provider),
                 Category = Clean(request.Category),
                 DescriptionValue = Clean(request.DescriptionValue),
-                DescriptionMatchType = ToEntityMatchType(request.DescriptionMatchType)
+                DescriptionMatchType = string.IsNullOrWhiteSpace(request.DescriptionValue)
+                    ? null
+                    : ToEntityMatchType(request.DescriptionMatchType)
             };
         }
 
@@ -1569,7 +1573,7 @@ namespace KMLabs.ZakaInsights.Application.Services
             };
         }
 
-        private static string FormatDescriptionMatchType(EntityDescriptionMatchType matchType)
+        private static string FormatDescriptionMatchType(EntityDescriptionMatchType? matchType)
         {
             return matchType switch
             {
@@ -1579,24 +1583,26 @@ namespace KMLabs.ZakaInsights.Application.Services
             };
         }
 
-        private static KMLabs.ZakaInsights.DTOs.Rules.DescriptionMatchType ToDtoMatchType(EntityDescriptionMatchType matchType)
+        private static KMLabs.ZakaInsights.DTOs.Rules.DescriptionMatchType? ToDtoMatchType(EntityDescriptionMatchType? matchType)
         {
             return matchType switch
             {
                 EntityDescriptionMatchType.Equals => KMLabs.ZakaInsights.DTOs.Rules.DescriptionMatchType.Equals,
                 EntityDescriptionMatchType.Contains => KMLabs.ZakaInsights.DTOs.Rules.DescriptionMatchType.Contains,
                 EntityDescriptionMatchType.NotContains => KMLabs.ZakaInsights.DTOs.Rules.DescriptionMatchType.NotContains,
+                null => null,
                 _ => throw new InvalidOperationException("Unsupported description match type.")
             };
         }
 
-        private static EntityDescriptionMatchType ToEntityMatchType(KMLabs.ZakaInsights.DTOs.Rules.DescriptionMatchType matchType)
+        private static EntityDescriptionMatchType? ToEntityMatchType(KMLabs.ZakaInsights.DTOs.Rules.DescriptionMatchType? matchType)
         {
             return matchType switch
             {
                 KMLabs.ZakaInsights.DTOs.Rules.DescriptionMatchType.Equals => EntityDescriptionMatchType.Equals,
                 KMLabs.ZakaInsights.DTOs.Rules.DescriptionMatchType.Contains => EntityDescriptionMatchType.Contains,
                 KMLabs.ZakaInsights.DTOs.Rules.DescriptionMatchType.NotContains => EntityDescriptionMatchType.NotContains,
+                null => null,
                 _ => throw new InvalidOperationException("Description match type is required.")
             };
         }

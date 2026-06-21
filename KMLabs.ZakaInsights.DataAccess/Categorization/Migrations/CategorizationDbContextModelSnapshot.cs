@@ -93,7 +93,7 @@ namespace KMLabs.ZakaInsights.DataAccess.Categorization.Migrations
                         .HasMaxLength(40)
                         .HasColumnType("character varying(40)");
 
-                    b.Property<int>("DescriptionMatchType")
+                    b.Property<int?>("DescriptionMatchType")
                         .HasColumnType("integer");
 
                     b.Property<string>("DescriptionValue")

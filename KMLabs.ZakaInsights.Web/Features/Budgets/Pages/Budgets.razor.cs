@@ -49,7 +49,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
         private int? salaryPayDay = DateTime.Today.Day;
         private DateTime? salaryFromMonth = DateTime.Today.AddDays(1 - DateTime.Today.Day);
         private DateTime? salaryToMonth = DateTime.Today.AddDays(1 - DateTime.Today.Day);
-        private string? ruleProvider;
+        private HashSet<string> ruleProviders = new(StringComparer.OrdinalIgnoreCase);
         private string? ruleCategory;
         private string? ruleDescription;
         private DescriptionMatchType? ruleDescriptionMatchType;
@@ -146,10 +146,11 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
 
         private bool IsAddRuleDisabled =>
             !IsCustomRuleBudget ||
-            string.IsNullOrWhiteSpace(ruleProvider) ||
-            !ruleDescriptionMatchType.HasValue ||
+            ruleProviders.Count == 0 ||
             (string.IsNullOrWhiteSpace(ruleCategory) &&
-                string.IsNullOrWhiteSpace(ruleDescription));
+                string.IsNullOrWhiteSpace(ruleDescription)) ||
+            (!string.IsNullOrWhiteSpace(ruleDescription) &&
+                !ruleDescriptionMatchType.HasValue);
 
         private bool IsSaveBudgetDisabled =>
             isLoading ||
@@ -168,14 +169,14 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
             !salaryToMonth.HasValue;
 
         private IReadOnlyList<string> CategoryOptions => ruleOptions
-            .Where(option => string.Equals(option.Provider, ruleProvider, StringComparison.OrdinalIgnoreCase))
+            .Where(option => ruleProviders.Contains(option.Provider))
             .SelectMany(option => option.Categories)
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .OrderBy(category => category)
             .ToList();
 
         private IReadOnlyList<string> DescriptionOptions => ruleOptions
-            .Where(option => string.Equals(option.Provider, ruleProvider, StringComparison.OrdinalIgnoreCase))
+            .Where(option => ruleProviders.Contains(option.Provider))
             .SelectMany(option =>
                 string.IsNullOrWhiteSpace(ruleCategory)
                     ? option.Descriptions
@@ -674,19 +675,25 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
                 return;
             }
 
-            var rule = new CreateBudgetRuleRequest(
-                Clean(ruleProvider),
-                Clean(ruleCategory),
-                Clean(ruleDescription),
-                ruleDescriptionMatchType!.Value);
+            var rules = ruleProviders
+                .OrderBy(provider => provider)
+                .Select(provider => new CreateBudgetRuleRequest(
+                    provider,
+                    Clean(ruleCategory),
+                    Clean(ruleDescription),
+                    string.IsNullOrWhiteSpace(ruleDescription)
+                        ? null
+                        : ruleDescriptionMatchType))
+                .ToList();
 
             if (editingBudgetRuleIndex is { } ruleIndex && ruleIndex >= 0 && ruleIndex < budgetRules.Count)
             {
-                budgetRules[ruleIndex] = rule;
+                budgetRules[ruleIndex] = rules[0];
+                budgetRules.InsertRange(ruleIndex + 1, rules.Skip(1));
             }
             else
             {
-                budgetRules.Add(rule);
+                budgetRules.AddRange(rules);
             }
 
             selectedTransactionCategoryId = null;
@@ -704,7 +711,9 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
 
             var rule = budgetRules[ruleIndex];
             editingBudgetRuleIndex = ruleIndex;
-            ruleProvider = rule.Provider;
+            ruleProviders = string.IsNullOrWhiteSpace(rule.Provider)
+                ? new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+                : new HashSet<string>([rule.Provider], StringComparer.OrdinalIgnoreCase);
             ruleCategory = rule.Category;
             ruleDescription = rule.DescriptionValue;
             ruleDescriptionMatchType = rule.DescriptionMatchType;
@@ -1204,7 +1213,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
             return string.Join(" + ", parts);
         }
 
-        private static string FormatDescriptionMatchType(DescriptionMatchType matchType)
+        private static string FormatDescriptionMatchType(DescriptionMatchType? matchType)
         {
             return matchType switch
             {
@@ -1337,7 +1346,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
         private void ClearRuleForm()
         {
             editingBudgetRuleIndex = null;
-            ruleProvider = null;
+            ruleProviders = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             ruleCategory = null;
             ruleDescription = null;
             ruleDescriptionMatchType = null;
@@ -1347,9 +1356,13 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
             isDescriptionDropdownOpen = false;
         }
 
-        private Task OnRuleProviderChanged(string value)
+        private Task OnRuleProvidersChanged(IEnumerable<string> values)
         {
-            ruleProvider = Clean(value);
+            ruleProviders = values
+                .Select(Clean)
+                .Where(value => value != null)
+                .Select(value => value!)
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
             ruleCategory = null;
             ruleDescription = null;
             ruleDescriptionMatchType = null;
@@ -1362,7 +1375,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
 
         private void ToggleCategoryDropdown()
         {
-            if (string.IsNullOrWhiteSpace(ruleProvider))
+            if (ruleProviders.Count == 0)
             {
                 return;
             }
@@ -1373,7 +1386,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
 
         private void ToggleDescriptionDropdown()
         {
-            if (string.IsNullOrWhiteSpace(ruleProvider) || !IsDescriptionExactMatch)
+            if (ruleProviders.Count == 0 || !IsDescriptionExactMatch)
             {
                 return;
             }
@@ -1414,6 +1427,16 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
 
             return options
                 .Where(option => option.Contains(value, StringComparison.OrdinalIgnoreCase));
+        }
+
+        private static string FormatSelectedRuleProviders(IReadOnlyList<string> providers)
+        {
+            return providers.Count switch
+            {
+                0 => "Select providers",
+                1 => providers[0],
+                _ => $"{providers.Count} providers"
+            };
         }
 
         private static string? Clean(string? value)

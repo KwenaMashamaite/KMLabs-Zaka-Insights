@@ -269,9 +269,10 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
 
         private bool IsAddCategoryRuleDisabled =>
             categoryRuleProviders.Count == 0 ||
-            !categoryRuleDescriptionMatchType.HasValue ||
             (string.IsNullOrWhiteSpace(categoryRuleCategory) &&
-                string.IsNullOrWhiteSpace(categoryRuleDescription));
+                string.IsNullOrWhiteSpace(categoryRuleDescription)) ||
+            (!string.IsNullOrWhiteSpace(categoryRuleDescription) &&
+                !categoryRuleDescriptionMatchType.HasValue);
 
         private bool IsSaveCategoryDisabled =>
             string.IsNullOrWhiteSpace(categoryName) ||
@@ -1041,7 +1042,9 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
                     provider,
                     Clean(categoryRuleCategory),
                     Clean(categoryRuleDescription),
-                    categoryRuleDescriptionMatchType!.Value))
+                    string.IsNullOrWhiteSpace(categoryRuleDescription)
+                        ? null
+                        : categoryRuleDescriptionMatchType))
                 .ToList();
 
             if (editingCategoryRuleIndex is { } ruleIndex && ruleIndex >= 0 && ruleIndex < categoryRules.Count)
@@ -1138,7 +1141,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
 
         private void ToggleCategoryRuleCategoryDropdown()
         {
-            if (categoryRuleProviders.Count == 0 || !IsCategoryRuleDescriptionExactMatch)
+            if (categoryRuleProviders.Count == 0)
             {
                 return;
             }
@@ -1400,7 +1403,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
             };
         }
 
-        private static string FormatDescriptionMatchType(DescriptionMatchType matchType)
+        private static string FormatDescriptionMatchType(DescriptionMatchType? matchType)
         {
             return matchType switch
             {

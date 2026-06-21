@@ -783,11 +783,13 @@
                 {
                     <div class="budget-form-grid">
                         <MudSelect T="string"
-                                   Label="Provider"
+                                   Label="Providers"
                                    Variant="Variant.Outlined"
                                    Margin="Margin.Dense"
-                                   Value="ruleProvider"
-                                   ValueChanged="OnRuleProviderChanged">
+                                   MultiSelection="true"
+                                   SelectedValues="ruleProviders"
+                                   SelectedValuesChanged="OnRuleProvidersChanged"
+                                   MultiSelectionTextFunc="FormatSelectedRuleProviders">
                             <MudSelectItem T="string" Value="@CapitecProvider">Capitec</MudSelectItem>
                             <MudSelectItem T="string" Value="@DiscoveryProvider">Discovery</MudSelectItem>
                         </MudSelect>
@@ -795,7 +797,7 @@
                             <span class="budget-search-label">Category</span>
                             <button type="button"
                                     class="budget-search-trigger"
-                                    disabled="@string.IsNullOrWhiteSpace(ruleProvider)"
+                                    disabled="@(ruleProviders.Count == 0)"
                                     aria-expanded="@isCategoryDropdownOpen"
                                     @onclick="ToggleCategoryDropdown">
                                 <span>@(ruleCategory ?? "Select category")</span>
@@ -841,7 +843,7 @@
                             <span class="budget-search-label">Description</span>
                             <button type="button"
                                     class="budget-search-trigger"
-                                    disabled="@string.IsNullOrWhiteSpace(ruleProvider)"
+                                    disabled="@(ruleProviders.Count == 0)"
                                     aria-expanded="@isDescriptionDropdownOpen"
                                     @onclick="ToggleDescriptionDropdown">
                                 <span>@(ruleDescription ?? "Select description")</span>

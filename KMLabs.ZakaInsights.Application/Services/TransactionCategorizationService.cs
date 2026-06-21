@@ -380,9 +380,10 @@ namespace KMLabs.ZakaInsights.Application.Services
 
             foreach (var rule in request.Rules)
             {
-                if (!IsValidMatchType(rule.DescriptionMatchType))
+                if (!string.IsNullOrWhiteSpace(rule.DescriptionValue) &&
+                    !IsValidMatchType(rule.DescriptionMatchType))
                 {
-                    throw new InvalidOperationException("Each category rule must have a description match type.");
+                    throw new InvalidOperationException("Each category rule with a description must have a description match type.");
                 }
 
                 if (string.IsNullOrWhiteSpace(rule.Provider))
@@ -400,9 +401,9 @@ namespace KMLabs.ZakaInsights.Application.Services
             EnsureCategoryRulesAreDistinct(request.Rules);
         }
 
-        private static bool IsValidMatchType(DescriptionMatchType matchType)
+        private static bool IsValidMatchType(DescriptionMatchType? matchType)
         {
-            return Enum.IsDefined(matchType) && matchType != 0;
+            return matchType.HasValue && Enum.IsDefined(matchType.Value) && matchType.Value != 0;
         }
 
         private static void EnsureCategoryRulesAreDistinct(
@@ -445,7 +446,9 @@ namespace KMLabs.ZakaInsights.Application.Services
                 Provider = request.Provider.Trim(),
                 Category = Clean(request.Category),
                 DescriptionValue = Clean(request.DescriptionValue),
-                DescriptionMatchType = ToEntityMatchType(request.DescriptionMatchType)
+                DescriptionMatchType = string.IsNullOrWhiteSpace(request.DescriptionValue)
+                    ? null
+                    : ToEntityMatchType(request.DescriptionMatchType)
             };
         }
 
@@ -513,24 +516,26 @@ namespace KMLabs.ZakaInsights.Application.Services
                 ToDtoMatchType(rule.DescriptionMatchType));
         }
 
-        private static DescriptionMatchType ToDtoMatchType(EntityDescriptionMatchType matchType)
+        private static DescriptionMatchType? ToDtoMatchType(EntityDescriptionMatchType? matchType)
         {
             return matchType switch
             {
                 EntityDescriptionMatchType.Equals => DescriptionMatchType.Equals,
                 EntityDescriptionMatchType.Contains => DescriptionMatchType.Contains,
                 EntityDescriptionMatchType.NotContains => DescriptionMatchType.NotContains,
+                null => null,
                 _ => throw new InvalidOperationException("Unsupported description match type.")
             };
         }
 
-        private static EntityDescriptionMatchType ToEntityMatchType(DescriptionMatchType matchType)
+        private static EntityDescriptionMatchType? ToEntityMatchType(DescriptionMatchType? matchType)
         {
             return matchType switch
             {
                 DescriptionMatchType.Equals => EntityDescriptionMatchType.Equals,
                 DescriptionMatchType.Contains => EntityDescriptionMatchType.Contains,
                 DescriptionMatchType.NotContains => EntityDescriptionMatchType.NotContains,
+                null => null,
                 _ => throw new InvalidOperationException("Description match type is required.")
             };
         }

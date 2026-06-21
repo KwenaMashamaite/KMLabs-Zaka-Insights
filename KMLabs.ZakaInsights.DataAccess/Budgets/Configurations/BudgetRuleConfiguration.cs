@@ -26,8 +26,7 @@ namespace KMLabs.ZakaInsights.DataAccess.Budgets.Configurations
                 .HasMaxLength(240);
 
             builder.Property(rule => rule.DescriptionMatchType)
-                .HasConversion<int>()
-                .IsRequired();
+                .HasConversion<int?>();
         }
     }
 }

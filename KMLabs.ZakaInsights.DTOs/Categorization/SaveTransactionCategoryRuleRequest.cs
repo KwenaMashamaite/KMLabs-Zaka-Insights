@@ -6,5 +6,5 @@ namespace KMLabs.ZakaInsights.DTOs.Categorization
         string Provider,
         string? Category,
         string? DescriptionValue,
-        DescriptionMatchType DescriptionMatchType);
+        DescriptionMatchType? DescriptionMatchType);
 }
