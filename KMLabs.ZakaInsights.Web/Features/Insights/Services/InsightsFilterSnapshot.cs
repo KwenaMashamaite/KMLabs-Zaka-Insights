@@ -15,6 +15,8 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Services
         decimal? MaximumAmount,
         string SortBy,
         TransactionSortDirection SortDirection,
+        bool FiltersExpanded,
+        bool SortExpanded,
         DateTime? CategoryFromDate,
         DateTime? CategoryToDate);
 }

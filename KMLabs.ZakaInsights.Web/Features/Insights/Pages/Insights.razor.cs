@@ -403,11 +403,13 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
         private void ToggleFilters()
         {
             filtersExpanded = !filtersExpanded;
+            CaptureFilterState();
         }
 
         private void ToggleSort()
         {
             sortExpanded = !sortExpanded;
+            CaptureFilterState();
         }
 
         private async Task SetActiveView(InsightView view)
@@ -655,6 +657,8 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
             maximumAmount = snapshot.MaximumAmount;
             sortBy = snapshot.SortBy;
             sortDirection = snapshot.SortDirection;
+            filtersExpanded = snapshot.FiltersExpanded;
+            sortExpanded = snapshot.SortExpanded;
             categoryFromDate = snapshot.CategoryFromDate;
             categoryToDate = snapshot.CategoryToDate;
         }
@@ -674,6 +678,8 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
                 maximumAmount,
                 sortBy,
                 sortDirection,
+                filtersExpanded,
+                sortExpanded,
                 categoryFromDate,
                 categoryToDate);
         }
