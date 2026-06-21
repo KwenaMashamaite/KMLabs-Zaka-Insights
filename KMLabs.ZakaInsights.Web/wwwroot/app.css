@@ -1355,9 +1355,6 @@ a {
 }
 
 .insights-workspace-panel > .transactions-heading {
-    position: sticky;
-    top: 0;
-    z-index: 4;
     margin: -18px -18px 16px;
     padding: 18px 18px 14px;
     background: #ffffff;
@@ -2013,6 +2010,14 @@ body.dark-mode .apexcharts-menu-item:hover {
     flex: 0 0 auto;
     height: clamp(560px, calc(100vh - 300px), 780px);
     min-height: 560px;
+    align-items: stretch;
+}
+
+.transaction-category-layout > .transaction-category-list,
+.transaction-category-layout > .transaction-category-detail {
+    align-self: stretch;
+    height: auto;
+    min-height: 100%;
 }
 
 .transaction-category-list {
@@ -2020,6 +2025,10 @@ body.dark-mode .apexcharts-menu-item:hover {
     height: 100%;
     max-height: none;
     grid-template-rows: auto minmax(0, 1fr);
+}
+
+.transaction-category-layout .transaction-category-list {
+    max-height: none;
 }
 
 .transaction-category-detail {
@@ -2034,12 +2043,17 @@ body.dark-mode .apexcharts-menu-item:hover {
 }
 
 .transaction-category-detail-scroll {
-    min-height: 0;
-    display: grid;
-    align-content: start;
+    min-height: 100%;
+    display: flex;
+    flex-direction: column;
+    align-content: stretch;
     gap: 14px;
     overflow: visible;
     padding-right: 4px;
+}
+
+.transaction-category-detail-scroll > .budget-transactions {
+    flex: 1 0 300px;
 }
 
 .category-rules-table,
@@ -2086,8 +2100,9 @@ body.dark-mode .apexcharts-menu-item:hover {
 .category-transactions-table {
     display: flex;
     flex-direction: column;
-    height: clamp(300px, calc(100vh - 390px), 460px);
-    max-height: 460px;
+    flex: 1 1 auto;
+    height: auto;
+    max-height: none;
     overflow-x: auto;
     overflow-y: hidden;
 }
