@@ -9,9 +9,9 @@ namespace KMLabs.ZakaInsights.Web.Features.Accounts.Pages
 {
     public partial class Accounts
     {
-        private enum AccountLowerView
+        private enum AccountsWorkspaceView
         {
-            StatementHistory,
+            Accounts,
             Utilization
         }
 
@@ -37,11 +37,9 @@ namespace KMLabs.ZakaInsights.Web.Features.Accounts.Pages
         private bool isDeleting;
         private bool showFilters;
         private bool isLoadingUtilization;
-        private bool isSavingUtilizationTarget;
-        private decimal? utilizationTargetPercent;
         private string? utilizationErrorMessage;
-        private ZInCreditUtilization? creditUtilization;
-        private AccountLowerView lowerView;
+        private ZInCreditUtilization? combinedCreditUtilization;
+        private AccountsWorkspaceView workspaceView;
         private readonly ApexCharts.ApexChartOptions<ZInCreditUtilizationPoint> utilizationChartOptions =
             CreateUtilizationChartOptions();
 
@@ -59,6 +57,14 @@ namespace KMLabs.ZakaInsights.Web.Features.Accounts.Pages
         private ZInAccount? SelectedAccount => accounts.FirstOrDefault(account =>
             string.Equals(account.Provider, selectedProvider, StringComparison.OrdinalIgnoreCase) &&
             string.Equals(account.AccountNumber, selectedAccountNumber, StringComparison.OrdinalIgnoreCase));
+
+        private IReadOnlyList<ZInAccount> FilteredCreditAccounts => FilteredAccounts
+            .Where(account => account.Kind == ZInAccountKind.Credit)
+            .ToList();
+
+        private string CombinedCreditSelectionKey => string.Join(
+            "|",
+            FilteredCreditAccounts.Select(account => $"{account.Provider}:{account.AccountNumber}"));
 
         private bool IsSaveDisabled => isSaving || string.IsNullOrWhiteSpace(accountName);
 
@@ -88,18 +94,30 @@ namespace KMLabs.ZakaInsights.Web.Features.Accounts.Pages
             }
         }
 
-        private void OnProviderFilterChanged(string value)
+        private async Task OnProviderFilterChanged(string value)
         {
             providerFilter = value ?? AllFilterValue;
             CaptureFilterState();
             EnsureFilteredSelection();
+            if (workspaceView == AccountsWorkspaceView.Utilization)
+                await LoadCombinedCreditUtilizationAsync();
         }
 
-        private void OnAccountTypeFilterChanged(ZInAccountKind? value)
+        private async Task OnAccountTypeFilterChanged(ZInAccountKind? value)
         {
             accountTypeFilter = value;
             CaptureFilterState();
             EnsureFilteredSelection();
+            if (value != ZInAccountKind.Credit)
+            {
+                workspaceView = AccountsWorkspaceView.Accounts;
+                combinedCreditUtilization = null;
+                utilizationErrorMessage = null;
+            }
+            else if (workspaceView == AccountsWorkspaceView.Utilization)
+            {
+                await LoadCombinedCreditUtilizationAsync();
+            }
         }
 
         private void ToggleFilters()
@@ -127,33 +145,36 @@ namespace KMLabs.ZakaInsights.Web.Features.Accounts.Pages
         {
             selectedProvider = account.Provider;
             selectedAccountNumber = account.AccountNumber;
-            creditUtilization = null;
-            utilizationErrorMessage = null;
-            if (account.Kind != ZInAccountKind.Credit)
-                lowerView = AccountLowerView.StatementHistory;
-            else if (lowerView == AccountLowerView.Utilization)
-                await LoadCreditUtilizationAsync();
+            await Task.CompletedTask;
         }
 
-        private async Task SetLowerViewAsync(AccountLowerView view)
+        private async Task SetWorkspaceViewAsync(AccountsWorkspaceView view)
         {
-            lowerView = view;
-            if (view == AccountLowerView.Utilization)
-                await LoadCreditUtilizationAsync();
+            workspaceView = view;
+            if (view == AccountsWorkspaceView.Utilization)
+                await LoadCombinedCreditUtilizationAsync();
         }
 
-        private async Task LoadCreditUtilizationAsync()
+        private async Task LoadCombinedCreditUtilizationAsync()
         {
-            if (SelectedAccount?.Kind != ZInAccountKind.Credit) return;
+            if (FilteredCreditAccounts.Count == 0)
+            {
+                combinedCreditUtilization = null;
+                utilizationErrorMessage = "No credit accounts are available for the selected provider.";
+                return;
+            }
+
             isLoadingUtilization = true;
             utilizationErrorMessage = null;
             try
             {
-                var provider = Uri.EscapeDataString(SelectedAccount.Provider);
-                var accountNumber = Uri.EscapeDataString(SelectedAccount.AccountNumber);
-                creditUtilization = await ZakaInsightsClient.GetAsync<ZInCreditUtilization>(
-                    $"api/financial-data/providers/{provider}/accounts/{accountNumber}/credit-utilization");
-                utilizationTargetPercent = creditUtilization.TargetPercent;
+                var request = new ZInCombinedCreditUtilizationRequest(
+                    FilteredCreditAccounts
+                        .Select(account => new ZInCreditAccountReference(account.Provider, account.AccountNumber))
+                        .ToList());
+                combinedCreditUtilization = await ZakaInsightsClient.PostAsync<ZInCombinedCreditUtilizationRequest, ZInCreditUtilization>(
+                    "api/financial-data/credit-utilization/combined",
+                    request);
             }
             catch (Exception ex)
             {
@@ -165,42 +186,15 @@ namespace KMLabs.ZakaInsights.Web.Features.Accounts.Pages
             }
         }
 
-        private async Task SaveUtilizationTargetAsync()
-        {
-            if (SelectedAccount == null || !utilizationTargetPercent.HasValue || isSavingUtilizationTarget) return;
-            isSavingUtilizationTarget = true;
-            utilizationErrorMessage = null;
-            try
-            {
-                var provider = Uri.EscapeDataString(SelectedAccount.Provider);
-                var accountNumber = Uri.EscapeDataString(SelectedAccount.AccountNumber);
-                creditUtilization = await ZakaInsightsClient.PutAsync<UpdateZInUtilizationTargetRequest, ZInCreditUtilization>(
-                    $"api/financial-data/providers/{provider}/accounts/{accountNumber}/credit-utilization-target",
-                    new UpdateZInUtilizationTargetRequest(utilizationTargetPercent.Value));
-                utilizationTargetPercent = creditUtilization.TargetPercent;
-            }
-            catch (Exception ex)
-            {
-                utilizationErrorMessage = ex.Message;
-            }
-            finally
-            {
-                isSavingUtilizationTarget = false;
-            }
-        }
+        private decimal CombinedUtilizedAmount => combinedCreditUtilization?.Points.LastOrDefault()?.UtilizedAmount ?? 0m;
 
-        private decimal CurrentUtilizedAmount => creditUtilization?.Points.LastOrDefault()?.UtilizedAmount ?? 0m;
-
-        private string FormatCurrentUtilizationPercent()
+        private string FormatCombinedUtilizationPercent()
         {
-            var creditLimit = creditUtilization?.CreditLimit ?? 0m;
+            var creditLimit = combinedCreditUtilization?.CreditLimit ?? 0m;
             return creditLimit > 0m
-                ? $"{CurrentUtilizedAmount / creditLimit * 100m:N1}%"
+                ? $"{CombinedUtilizedAmount / creditLimit * 100m:N1}%"
                 : "Not available";
         }
-
-        private static string FormatUtilizationTarget(decimal? value) =>
-            value.HasValue ? $"{value.Value:N1}%" : "Not set";
 
         private bool IsSelected(ZInAccount account) =>
             string.Equals(account.Provider, selectedProvider, StringComparison.OrdinalIgnoreCase) &&

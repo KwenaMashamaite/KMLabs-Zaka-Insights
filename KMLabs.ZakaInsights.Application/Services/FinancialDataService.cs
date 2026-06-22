@@ -75,6 +75,50 @@ namespace KMLabs.ZakaInsights.Application.Services
             GetProvider(provider).GetCreditUtilizationAsync(accountNumber, ct);
 
         /// <inheritdoc />
+        public async Task<ZInCreditUtilization> GetCombinedCreditUtilizationAsync(
+            ZInCombinedCreditUtilizationRequest request,
+            CancellationToken ct = default)
+        {
+            ArgumentNullException.ThrowIfNull(request);
+
+            var accountReferences = request.Accounts
+                .Where(account => !string.IsNullOrWhiteSpace(account.Provider) &&
+                    !string.IsNullOrWhiteSpace(account.AccountNumber))
+                .DistinctBy(account => $"{account.Provider}:{account.AccountNumber}", StringComparer.OrdinalIgnoreCase)
+                .ToList();
+
+            if (accountReferences.Count == 0)
+                throw new InvalidOperationException("No credit accounts were supplied for utilization.");
+
+            var accountUtilizations = new List<ZInCreditUtilization>(accountReferences.Count);
+            foreach (var account in accountReferences)
+            {
+                accountUtilizations.Add(await GetProvider(account.Provider)
+                    .GetCreditUtilizationAsync(account.AccountNumber, ct));
+            }
+
+            var combinedCreditLimit = accountUtilizations.Sum(utilization => utilization.CreditLimit);
+            var dates = accountUtilizations
+                .SelectMany(utilization => utilization.Points)
+                .Select(point => point.Date.Date)
+                .Distinct()
+                .OrderBy(date => date)
+                .ToList();
+
+            var points = dates.Select(date => new ZInCreditUtilizationPoint(
+                    date,
+                    accountUtilizations.Sum(utilization => utilization.Points
+                        .Where(point => point.Date.Date <= date)
+                        .OrderBy(point => point.Date)
+                        .LastOrDefault()?.UtilizedAmount ?? 0m),
+                    combinedCreditLimit,
+                    null))
+                .ToList();
+
+            return new ZInCreditUtilization(combinedCreditLimit, null, points);
+        }
+
+        /// <inheritdoc />
         public Task<ZInCreditUtilization> SetCreditUtilizationTargetAsync(
             string provider,
             string accountNumber,

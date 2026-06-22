@@ -40,6 +40,13 @@ namespace KMLabs.ZakaInsights.Application.Interfaces
             CancellationToken ct = default);
 
         /// <summary>
+        /// Gets combined credit utilization across selected accounts.
+        /// </summary>
+        Task<ZInCreditUtilization> GetCombinedCreditUtilizationAsync(
+            ZInCombinedCreditUtilizationRequest request,
+            CancellationToken ct = default);
+
+        /// <summary>
         /// Sets the utilization target for a credit account.
         /// </summary>
         Task<ZInCreditUtilization> SetCreditUtilizationTargetAsync(

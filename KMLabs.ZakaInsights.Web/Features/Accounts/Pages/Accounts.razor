@@ -12,10 +12,25 @@
     <MudPaper Class="insight-panel accounts-workspace" Elevation="0">
         <div class="accounts-panel-header">
             <h2>Accounts</h2>
-            <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small"
-                       StartIcon="@Icons.Material.Rounded.Tune" OnClick="ToggleFilters">
-                @(showFilters ? "Hide filters" : "Show filters")
-            </MudButton>
+            <div class="accounts-panel-actions">
+                @if (accountTypeFilter == ZInAccountKind.Credit)
+                {
+                    <MudButtonGroup Color="Color.Primary" Variant="Variant.Outlined" Size="Size.Small">
+                        <MudButton Class="@(workspaceView == AccountsWorkspaceView.Accounts ? "active-view-button" : null)"
+                                   OnClick="() => SetWorkspaceViewAsync(AccountsWorkspaceView.Accounts)">
+                            Accounts
+                        </MudButton>
+                        <MudButton Class="@(workspaceView == AccountsWorkspaceView.Utilization ? "active-view-button" : null)"
+                                   OnClick="() => SetWorkspaceViewAsync(AccountsWorkspaceView.Utilization)">
+                            Utilization
+                        </MudButton>
+                    </MudButtonGroup>
+                }
+                <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small"
+                           StartIcon="@Icons.Material.Rounded.Tune" OnClick="ToggleFilters">
+                    @(showFilters ? "Hide filters" : "Show filters")
+                </MudButton>
+            </div>
         </div>
 
         @if (showFilters)
@@ -50,7 +65,42 @@
         }
         else
         {
-            <div class="accounts-layout">
+            @if (workspaceView == AccountsWorkspaceView.Utilization && accountTypeFilter == ZInAccountKind.Credit)
+            {
+                <section class="combined-credit-workspace">
+                    @if (isLoadingUtilization)
+                    {
+                        <div class="accounts-loading compact-loading"><MudProgressCircular Indeterminate="true" Color="Color.Primary" Size="Size.Small" /></div>
+                    }
+                    else if (!string.IsNullOrWhiteSpace(utilizationErrorMessage))
+                    {
+                        <MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Dense="true">@utilizationErrorMessage</MudAlert>
+                    }
+                    else if (combinedCreditUtilization != null)
+                    {
+                        <div class="budget-stats utilization-stats combined-utilization-stats">
+                            <div><span>Combined credit limit</span><strong>@FormatMoney(combinedCreditUtilization.CreditLimit)</strong></div>
+                            <div>
+                                <span>Current utilization</span>
+                                <strong>@FormatMoney(CombinedUtilizedAmount)</strong>
+                                <small>@FormatCombinedUtilizationPercent()</small>
+                            </div>
+                            <div><span>Accounts</span><strong>@FilteredCreditAccounts.Count</strong></div>
+                        </div>
+                        <div class="apex-chart-panel utilization-chart combined-utilization-chart">
+                            <ApexCharts.ApexChart @key="CombinedCreditSelectionKey" TItem="ZInCreditUtilizationPoint" Height="360" Options="utilizationChartOptions">
+                                <ApexCharts.ApexPointSeries TItem="ZInCreditUtilizationPoint" Items="combinedCreditUtilization.Points" Name="Utilized"
+                                                               SeriesType="ApexCharts.SeriesType.Line" XValue="point => point.Date" YValue="point => point.UtilizedAmount" />
+                                <ApexCharts.ApexPointSeries TItem="ZInCreditUtilizationPoint" Items="combinedCreditUtilization.Points" Name="Combined credit limit"
+                                                               SeriesType="ApexCharts.SeriesType.Line" XValue="point => point.Date" YValue="point => point.CreditLimit" />
+                            </ApexCharts.ApexChart>
+                        </div>
+                    }
+                </section>
+            }
+            else
+            {
+                <div class="accounts-layout">
                 <aside class="accounts-list-panel">
                     <div class="panel-subheading">
                         <span>Account list</span>
@@ -131,21 +181,6 @@
                                     </div>
                                 }
 
-                                <div class="account-lower-tabs-row">
-                                    <MudButtonGroup Class="account-lower-tabs" Color="Color.Primary" Variant="Variant.Outlined" Size="Size.Small">
-                                        <MudButton Class="@(lowerView == AccountLowerView.StatementHistory ? "active-view-button" : null)"
-                                                   OnClick="() => SetLowerViewAsync(AccountLowerView.StatementHistory)">
-                                            Statement upload history
-                                        </MudButton>
-                                        @if (SelectedAccount.Kind == ZInAccountKind.Credit)
-                                        {
-                                            <MudButton Class="@(lowerView == AccountLowerView.Utilization ? "active-view-button" : null)"
-                                                       OnClick="() => SetLowerViewAsync(AccountLowerView.Utilization)">
-                                                Utilization
-                                            </MudButton>
-                                        }
-                                    </MudButtonGroup>
-                                </div>
                             </div>
 
                             <div class="account-information-panel">
@@ -156,63 +191,12 @@
                                 </div>
                             </div>
 
-                            <section class="statement-history-panel @(lowerView == AccountLowerView.Utilization ? "utilization-view-panel" : null)">
+                            <section class="statement-history-panel">
                                 <div class="statement-history-heading">
-                                    @if (lowerView == AccountLowerView.StatementHistory)
-                                    {
-                                        <span>Statement upload history</span>
-                                        <strong>@SelectedAccount.StatementMonths.Count</strong>
-                                    }
-                                    else
-                                    {
-                                        <span>Utilization</span>
-                                    }
+                                    <span>Statement upload history</span>
+                                    <strong>@SelectedAccount.StatementMonths.Count</strong>
                                 </div>
-                                @if (lowerView == AccountLowerView.Utilization && SelectedAccount.Kind == ZInAccountKind.Credit)
-                                {
-                                    @if (isLoadingUtilization)
-                                    {
-                                        <div class="accounts-loading compact-loading"><MudProgressCircular Indeterminate="true" Color="Color.Primary" Size="Size.Small" /></div>
-                                    }
-                                    else if (!string.IsNullOrWhiteSpace(utilizationErrorMessage))
-                                    {
-                                        <MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Dense="true">@utilizationErrorMessage</MudAlert>
-                                    }
-                                    else if (creditUtilization != null)
-                                    {
-                                        <div class="utilization-toolbar">
-                                            <MudNumericField T="decimal?" Label="Utilization target (%)" Variant="Variant.Outlined" Margin="Margin.Dense"
-                                                             Min="0.01m" Max="100m" @bind-Value="utilizationTargetPercent" />
-                                            <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="@isSavingUtilizationTarget"
-                                                       OnClick="SaveUtilizationTargetAsync">
-                                                @(isSavingUtilizationTarget ? "Saving..." : "Save target")
-                                            </MudButton>
-                                        </div>
-                                        <div class="budget-stats utilization-stats">
-                                            <div><span>Target</span><strong>@FormatUtilizationTarget(creditUtilization.TargetPercent)</strong></div>
-                                            <div>
-                                                <span>Current utilization</span>
-                                                <strong>@FormatMoney(CurrentUtilizedAmount)</strong>
-                                                <small>@FormatCurrentUtilizationPercent()</small>
-                                            </div>
-                                        </div>
-                                        <div class="apex-chart-panel utilization-chart">
-                                            <ApexCharts.ApexChart @key="utilizationTargetPercent" TItem="ZInCreditUtilizationPoint" Height="280" Options="utilizationChartOptions">
-                                                <ApexCharts.ApexPointSeries TItem="ZInCreditUtilizationPoint" Items="creditUtilization.Points" Name="Utilized"
-                                                                               SeriesType="ApexCharts.SeriesType.Line" XValue="point => point.Date" YValue="point => point.UtilizedAmount" />
-                                                <ApexCharts.ApexPointSeries TItem="ZInCreditUtilizationPoint" Items="creditUtilization.Points" Name="Credit limit"
-                                                                               SeriesType="ApexCharts.SeriesType.Line" XValue="point => point.Date" YValue="point => point.CreditLimit" />
-                                                @if (utilizationTargetPercent.HasValue)
-                                                {
-                                                    <ApexCharts.ApexPointSeries TItem="ZInCreditUtilizationPoint" Items="creditUtilization.Points" Name="Target"
-                                                                                   SeriesType="ApexCharts.SeriesType.Line" XValue="point => point.Date"
-                                                                                   YValue="point => point.CreditLimit * utilizationTargetPercent.Value / 100m" />
-                                                }
-                                            </ApexCharts.ApexChart>
-                                        </div>
-                                    }
-                                }
-                                else if (SelectedAccount.StatementMonths.Count == 0)
+                                @if (SelectedAccount.StatementMonths.Count == 0)
                                 {
                                     <div class="budget-empty-state compact-empty-state">
                                         <strong>No statement history</strong>
@@ -237,6 +221,7 @@
                     }
                 </section>
             </div>
+            }
         }
     </MudPaper>
 </section>

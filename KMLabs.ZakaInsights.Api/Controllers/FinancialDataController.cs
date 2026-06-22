@@ -93,6 +93,21 @@ namespace KMLabs.ZakaInsights.Api.Controllers
         }
 
         /// <summary>
+        /// Gets combined credit utilization across selected accounts.
+        /// </summary>
+        [HttpPost("credit-utilization/combined")]
+        public async Task<IActionResult> GetCombinedCreditUtilization(
+            [FromBody] ZInCombinedCreditUtilizationRequest request,
+            CancellationToken ct)
+        {
+            var utilization = await _financialDataService.GetCombinedCreditUtilizationAsync(request, ct);
+            var result = ApiResponse<ZInCreditUtilization>.SuccessResponse(
+                "Combined credit utilization retrieved successfully.",
+                utilization);
+            return Ok(result);
+        }
+
+        /// <summary>
         /// Sets the utilization target for the selected credit account.
         /// </summary>
         [HttpPut("providers/{provider}/accounts/{accountNumber}/credit-utilization-target")]
