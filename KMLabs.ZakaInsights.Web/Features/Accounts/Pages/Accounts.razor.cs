@@ -43,7 +43,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Accounts.Pages
         private ZInCreditUtilization? creditUtilization;
         private AccountLowerView lowerView;
         private readonly ApexCharts.ApexChartOptions<ZInCreditUtilizationPoint> utilizationChartOptions =
-            ZakaApexChartOptions.Currency<ZInCreditUtilizationPoint>();
+            CreateUtilizationChartOptions();
 
         private static IReadOnlyList<FinancialProvider> ProviderOptions => FinancialProviders.All;
 
@@ -316,5 +316,25 @@ namespace KMLabs.ZakaInsights.Web.Features.Accounts.Pages
 
         private static string FormatStatementMonth(DateTime? value) =>
             value.HasValue ? value.Value.ToString("MMMM yyyy") : "Not available";
+
+        private static ApexCharts.ApexChartOptions<ZInCreditUtilizationPoint> CreateUtilizationChartOptions()
+        {
+            var options = ZakaApexChartOptions.Currency<ZInCreditUtilizationPoint>();
+            options.Xaxis = new ApexCharts.XAxis
+            {
+                Type = ApexCharts.XAxisType.Datetime,
+                Labels = new ApexCharts.XAxisLabels
+                {
+                    Format = "dd MMM",
+                    DatetimeUTC = false
+                }
+            };
+            options.Tooltip!.X = new ApexCharts.TooltipX
+            {
+                Format = "dd MMM yyyy"
+            };
+
+            return options;
+        }
     }
 }

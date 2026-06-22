@@ -68,7 +68,7 @@
                         {
                             <button type="button" class="account-list-item @(IsSelected(account) ? "selected" : null)"
                                     @onclick="() => SelectAccountAsync(account)">
-                                <span>
+                                <span class="account-list-primary">
                                     <strong>@account.Name</strong>
                                     <em>@account.AccountNumber</em>
                                 </span>
@@ -107,40 +107,32 @@
                                 </div>
                             </div>
 
-                            @if (SelectedAccount.Kind == ZInAccountKind.Credit)
-                            {
-                                <div class="budget-stats account-specific-details">
-                                    <div class="account-detail-card">
-                                        <span>Credit limit</span>
-                                        <strong>@FormatMoney(SelectedAccount.CreditLimit)</strong>
+                            <div class="account-facts-row">
+                                @if (SelectedAccount.Kind == ZInAccountKind.Credit)
+                                {
+                                    <div class="budget-stats account-specific-details">
+                                        <div class="account-detail-card">
+                                            <span>Credit limit</span>
+                                            <strong>@FormatMoney(SelectedAccount.CreditLimit)</strong>
+                                        </div>
                                     </div>
-                                </div>
-                            }
-                            else if (SelectedAccount.Kind == ZInAccountKind.Savings)
-                            {
-                                <div class="budget-stats account-specific-details">
-                                    <div class="account-detail-card">
-                                        <span>Interest rate</span>
-                                        <strong>@FormatPercent(SelectedAccount.CreditInterestRatePercent)</strong>
+                                }
+                                else if (SelectedAccount.Kind == ZInAccountKind.Savings)
+                                {
+                                    <div class="budget-stats account-specific-details">
+                                        <div class="account-detail-card">
+                                            <span>Interest rate</span>
+                                            <strong>@FormatPercent(SelectedAccount.CreditInterestRatePercent)</strong>
+                                        </div>
+                                        <div class="account-detail-card">
+                                            <span>Notice period</span>
+                                            <strong>@FormatDays(SelectedAccount.NoticePeriodDays)</strong>
+                                        </div>
                                     </div>
-                                    <div class="account-detail-card">
-                                        <span>Notice period</span>
-                                        <strong>@FormatDays(SelectedAccount.NoticePeriodDays)</strong>
-                                    </div>
-                                </div>
-                            }
+                                }
 
-                            <div class="account-information-panel">
-                                <div class="account-type-heading"><span>Account information</span></div>
-                                <div class="account-information-rows">
-                                    <div><span>Account number</span><strong>@SelectedAccount.AccountNumber</strong></div>
-                                    <div><span>Latest statement</span><strong>@FormatStatementMonth(SelectedAccount.StatementToDate)</strong></div>
-                                </div>
-                            </div>
-
-                            <section class="statement-history-panel">
-                                <div class="statement-history-heading">
-                                    <MudButtonGroup Color="Color.Primary" Variant="Variant.Outlined" Size="Size.Small">
+                                <div class="account-lower-tabs-row">
+                                    <MudButtonGroup Class="account-lower-tabs" Color="Color.Primary" Variant="Variant.Outlined" Size="Size.Small">
                                         <MudButton Class="@(lowerView == AccountLowerView.StatementHistory ? "active-view-button" : null)"
                                                    OnClick="() => SetLowerViewAsync(AccountLowerView.StatementHistory)">
                                             Statement upload history
@@ -153,9 +145,27 @@
                                             </MudButton>
                                         }
                                     </MudButtonGroup>
+                                </div>
+                            </div>
+
+                            <div class="account-information-panel">
+                                <div class="account-type-heading"><span>Account information</span></div>
+                                <div class="account-information-rows">
+                                    <div><span>Account number</span><strong>@SelectedAccount.AccountNumber</strong></div>
+                                    <div><span>Latest statement</span><strong>@FormatStatementMonth(SelectedAccount.StatementToDate)</strong></div>
+                                </div>
+                            </div>
+
+                            <section class="statement-history-panel @(lowerView == AccountLowerView.Utilization ? "utilization-view-panel" : null)">
+                                <div class="statement-history-heading">
                                     @if (lowerView == AccountLowerView.StatementHistory)
                                     {
+                                        <span>Statement upload history</span>
                                         <strong>@SelectedAccount.StatementMonths.Count</strong>
+                                    }
+                                    else
+                                    {
+                                        <span>Utilization</span>
                                     }
                                 </div>
                                 @if (lowerView == AccountLowerView.Utilization && SelectedAccount.Kind == ZInAccountKind.Credit)
@@ -183,15 +193,16 @@
                                             <div><span>Current utilization</span><strong>@FormatMoney(CurrentUtilizedAmount)</strong></div>
                                         </div>
                                         <div class="apex-chart-panel utilization-chart">
-                                            <ApexCharts.ApexChart TItem="ZInCreditUtilizationPoint" Height="280" Options="utilizationChartOptions">
+                                            <ApexCharts.ApexChart @key="utilizationTargetPercent" TItem="ZInCreditUtilizationPoint" Height="280" Options="utilizationChartOptions">
                                                 <ApexCharts.ApexPointSeries TItem="ZInCreditUtilizationPoint" Items="creditUtilization.Points" Name="Utilized"
                                                                                SeriesType="ApexCharts.SeriesType.Line" XValue="point => point.Date" YValue="point => point.UtilizedAmount" />
                                                 <ApexCharts.ApexPointSeries TItem="ZInCreditUtilizationPoint" Items="creditUtilization.Points" Name="Credit limit"
                                                                                SeriesType="ApexCharts.SeriesType.Line" XValue="point => point.Date" YValue="point => point.CreditLimit" />
-                                                @if (creditUtilization.TargetPercent.HasValue)
+                                                @if (utilizationTargetPercent.HasValue)
                                                 {
                                                     <ApexCharts.ApexPointSeries TItem="ZInCreditUtilizationPoint" Items="creditUtilization.Points" Name="Target"
-                                                                                   SeriesType="ApexCharts.SeriesType.Line" XValue="point => point.Date" YValue="point => point.TargetAmount" />
+                                                                                   SeriesType="ApexCharts.SeriesType.Line" XValue="point => point.Date"
+                                                                                   YValue="point => point.CreditLimit * utilizationTargetPercent.Value / 100m" />
                                                 }
                                             </ApexCharts.ApexChart>
                                         </div>
@@ -206,12 +217,16 @@
                                 }
                                 else
                                 {
-                                    <ol class="statement-history-list">
-                                        @foreach (var month in SelectedAccount.StatementMonths)
+                                    <div class="statement-history-list">
+                                        @for (var index = 0; index < SelectedAccount.StatementMonths.Count; index++)
                                         {
-                                            <li><span>@month.ToString("MMMM yyyy")</span></li>
+                                            var month = SelectedAccount.StatementMonths[index];
+                                            <div class="statement-history-item">
+                                                <span class="statement-history-index">@(index + 1)</span>
+                                                <strong>@month.ToString("MMMM yyyy")</strong>
+                                            </div>
                                         }
-                                    </ol>
+                                    </div>
                                 }
                             </section>
                         </div>

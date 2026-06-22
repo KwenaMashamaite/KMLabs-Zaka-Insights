@@ -5070,6 +5070,49 @@ body.dark-mode .upload-provider-list .mud-selected-item {
     background: #242424 !important;
 }
 
+body.dark-mode .upload-tabs {
+    background: #171717 !important;
+    border-color: #454545 !important;
+}
+
+body.dark-mode .upload-tab {
+    color: #c8c8c8 !important;
+    background: #242424 !important;
+}
+
+body.dark-mode .upload-tab.active {
+    color: #f4f4f4 !important;
+    background: #050505 !important;
+}
+
+body.dark-mode .auth-copy h1,
+body.dark-mode .auth-danger-zone h2,
+body.dark-mode .auth-field span {
+    color: #d6d6d6 !important;
+}
+
+body.dark-mode .auth-copy p,
+body.dark-mode .auth-danger-zone p {
+    color: #a9a9a9 !important;
+}
+
+body.dark-mode .auth-field input {
+    color: #f4f4f4 !important;
+    background: #1f1f1f !important;
+    border-color: #555555 !important;
+}
+
+body.dark-mode .auth-field input[readonly] {
+    color: #bdbdbd !important;
+    background: #242424 !important;
+}
+
+body.dark-mode .auth-secondary-button {
+    color: #f4f4f4 !important;
+    background: #242424 !important;
+    border-color: #555555 !important;
+}
+
 body.dark-mode .window-content,
 body.dark-mode .budgets-page,
 body.dark-mode .uploads-page,

@@ -21,7 +21,6 @@ namespace KMLabs.ZakaInsights.Web.Features.Documents.Pages
         private IReadOnlyList<StatementUploadFileResult> fileResults = [];
         private bool isUploading;
         private bool isClearingPicker;
-        private bool useAsSavingsAccount;
         private UploadMode activeUploadMode = UploadMode.Statements;
         private MudFileUpload<IReadOnlyList<IBrowserFile>>? uploadControl;
 
@@ -86,7 +85,6 @@ namespace KMLabs.ZakaInsights.Web.Features.Documents.Pages
             }
 
             activeUploadMode = mode;
-            ResetSavingsSelection();
             await ClearSelectedFileAsync();
         }
 
@@ -101,19 +99,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Documents.Pages
                 selectedTransactionProviderId = providerId;
             }
 
-            ResetSavingsSelection();
             await ClearSelectedFileAsync();
-        }
-
-        private Task OnSavingsAccountChanged(bool value)
-        {
-            useAsSavingsAccount = value;
-
-            if (!useAsSavingsAccount)
-            {
-            }
-
-            return Task.CompletedTask;
         }
 
         private void OnFilesSelected(IReadOnlyList<IBrowserFile>? files)
@@ -193,7 +179,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Documents.Pages
                     ? await StatementUploadService.UploadAsync(
                         SelectedStatementProvider,
                         selectedFiles,
-                        useAsSavingsAccount,
+                        false,
                         null)
                     : await StatementUploadService.UploadTransactionsAsync(
                         SelectedTransactionProvider,
@@ -201,7 +187,6 @@ namespace KMLabs.ZakaInsights.Web.Features.Documents.Pages
 
                 if (result.Success)
                 {
-                    ResetSavingsSelection();
                     await ClearSelectedFileAsync(clearStatus: false);
                 }
 
@@ -230,11 +215,6 @@ namespace KMLabs.ZakaInsights.Web.Features.Documents.Pages
         {
             statusSeverity = severity;
             statusMessage = message;
-        }
-
-        private void ResetSavingsSelection()
-        {
-            useAsSavingsAccount = false;
         }
 
         private enum UploadMode

@@ -101,46 +101,25 @@ namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Discovery.Importers
                 return;
             }
 
-            var statementDate = AsUtcDate(parsed.ToDate);
-            var statementName = $"{account.Name} transactions";
+            var statementId = await _db.Statements
+                .Where(item => item.AccountId == account.Id)
+                .OrderByDescending(item => item.PeriodTo)
+                .ThenByDescending(item => item.Id)
+                .Select(item => item.Id)
+                .FirstOrDefaultAsync(ct);
 
-            if (account.AccountType == DiscoveryAccountType.CreditCard)
+            if (statementId == 0)
             {
-                _db.CreditCardStatements.Add(new DiscoveryCreditCardStatement
-                {
-                    AccountId = account.Id,
-                    Name = statementName,
-                    StatementDate = statementDate,
-                    PeriodFrom = periodFrom,
-                    PeriodTo = periodTo,
-                    PaymentDate = statementDate,
-                    Transactions = transactions
-                });
+                throw new StatementImportValidationException(
+                    $"Discovery account {parsed.AccountNumber} does not have a statement. Import the account statement before uploading transactions.");
             }
-            else if (account.AccountType == DiscoveryAccountType.SavingsAccount)
+
+            foreach (var transaction in transactions)
             {
-                _db.SavingsAccountStatements.Add(new DiscoverySavingsAccountStatement
-                {
-                    AccountId = account.Id,
-                    Name = statementName,
-                    StatementDate = statementDate,
-                    PeriodFrom = periodFrom,
-                    PeriodTo = periodTo,
-                    Transactions = transactions
-                });
+                transaction.StatementId = statementId;
             }
-            else
-            {
-                _db.TransactionAccountStatements.Add(new DiscoveryTransactionAccountStatement
-                {
-                    AccountId = account.Id,
-                    Name = statementName,
-                    StatementDate = statementDate,
-                    PeriodFrom = periodFrom,
-                    PeriodTo = periodTo,
-                    Transactions = transactions
-                });
-            }
+
+            _db.Transactions.AddRange(transactions);
 
             await _db.SaveChangesAsync(ct);
         }

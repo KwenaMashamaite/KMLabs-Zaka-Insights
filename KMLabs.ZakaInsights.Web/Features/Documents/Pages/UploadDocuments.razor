@@ -32,6 +32,7 @@
                 </div>
 
                 <MudSelect T="string"
+                           @key="activeUploadMode"
                            Label="Bank"
                            Variant="Variant.Outlined"
                            Value="SelectedProviderId"
@@ -46,19 +47,6 @@
                         <MudSelectItem T="string" Value="@provider.Id">@provider.Name</MudSelectItem>
                     }
                 </MudSelect>
-
-                @if (activeUploadMode == UploadMode.Statements)
-                {
-                    <div class="upload-savings-option">
-                        <MudSwitch T="bool"
-                                   Color="Color.Primary"
-                                   Value="useAsSavingsAccount"
-                                   ValueChanged="OnSavingsAccountChanged">
-                            Mark imported account as savings
-                        </MudSwitch>
-
-                    </div>
-                }
 
                 <MudFileUpload T="IReadOnlyList<IBrowserFile>"
                                @ref="uploadControl"
