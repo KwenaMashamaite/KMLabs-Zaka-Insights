@@ -1,5 +1,6 @@
 using System.Transactions;
 using KMLabs.ZakaInsights.Application.Interfaces;
+using KMLabs.ZakaInsights.Application.Providers;
 using KMLabs.ZakaInsights.Application.Security;
 using KMLabs.ZakaInsights.DTOs.Banking.Common;
 using KMLabs.ZakaInsights.DTOs.Banking.Discovery;
@@ -375,18 +376,35 @@ namespace KMLabs.ZakaInsights.Application.Services
 
             var summaryTransactions = await BuildQuery(filter)
                 .Select(transaction => new DiscoverySummaryTransaction(
+                    transaction.Statement.Account.AccountNumber,
+                    transaction.Date,
                     transaction.Type,
+                    transaction.Details,
                     transaction.Amount,
                     transaction.IsCredit))
                 .ToListAsync(ct);
 
+            var matchedIndexes = DiscoveryInternalTransferMatcher.FindMatchedIndexes(
+                summaryTransactions
+                    .Select((transaction, index) => new DiscoveryInternalTransferCandidate(
+                        index,
+                        transaction.AccountNumber,
+                        transaction.Date,
+                        transaction.Description,
+                        transaction.Amount,
+                        transaction.IsCredit))
+                    .ToList());
+            var aggregateTransactions = summaryTransactions
+                .Where((_, index) => !matchedIndexes.Contains(index))
+                .ToList();
+
             var moneyIn = BuildSummary(
-                summaryTransactions,
+                aggregateTransactions,
                 "Money in",
                 isCredit: true);
 
             var moneyOut = BuildSummary(
-                summaryTransactions,
+                aggregateTransactions,
                 "Money out",
                 isCredit: false);
 
@@ -661,7 +679,10 @@ namespace KMLabs.ZakaInsights.Application.Services
         }
 
         private sealed record DiscoverySummaryTransaction(
+            string AccountNumber,
+            DateTime Date,
             string Type,
+            string Description,
             decimal Amount,
             bool IsCredit);
     }

@@ -11,5 +11,8 @@ namespace KMLabs.ZakaInsights.DTOs.Financial
         decimal? Fee,
         decimal? Balance,
         string? CardReference,
-        string? ImportSource);
+        string? ImportSource)
+    {
+        public bool IsMatchedInternalTransfer { get; init; }
+    }
 }

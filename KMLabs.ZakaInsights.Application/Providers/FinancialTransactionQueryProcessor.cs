@@ -18,7 +18,11 @@ namespace KMLabs.ZakaInsights.Application.Providers
                 .Where(transaction => MatchesRange(transaction.Balance, filter.MinimumBalance, filter.MaximumBalance))
                 .ToList();
 
-            return new ZInTransactionQueryResult(filtered, BuildSummaries(filtered));
+            var aggregateTransactions = filtered
+                .Where(transaction => !transaction.IsMatchedInternalTransfer)
+                .ToList();
+
+            return new ZInTransactionQueryResult(filtered, BuildSummaries(aggregateTransactions));
         }
 
         private static bool MatchesFlow(ZInTransaction transaction, ZInTransactionFlow? flow)

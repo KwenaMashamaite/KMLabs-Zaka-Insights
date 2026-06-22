@@ -519,7 +519,8 @@
                                         {
                                             @foreach (var transaction in transactions)
                                             {
-                                                <tr>
+                                                <tr class="@(transaction.IsMatchedInternalTransfer ? "matched-internal-transfer" : null)"
+                                                    title="@(transaction.IsMatchedInternalTransfer ? "Matched inter-account transfer" : null)">
                                                     <td>@transaction.Date.ToString("dd MMM yyyy")</td>
                                                     <td>@transaction.AccountNumber</td>
                                                     <td>@transaction.Description</td>
@@ -885,7 +886,8 @@
                                                         <tbody>
                                                             @foreach (var transaction in SelectedCategoryTransactionGroup.Transactions)
                                                             {
-                                                                <tr>
+                                                                <tr class="@(transaction.IsMatchedInternalTransfer ? "matched-internal-transfer" : null)"
+                                                                    title="@(transaction.IsMatchedInternalTransfer ? "Matched inter-account transfer" : null)">
                                                                     <td>@transaction.Provider</td>
                                                                     <td>@transaction.Date.ToString("dd MMM yyyy")</td>
                                                                     <td>@transaction.Description</td>

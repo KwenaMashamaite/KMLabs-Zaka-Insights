@@ -82,6 +82,9 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
         private IReadOnlyList<ZInAccount> accountOptions = Array.Empty<ZInAccount>();
         private IReadOnlyList<TransactionSummary> summaries = Array.Empty<TransactionSummary>();
         private IReadOnlyList<InsightTransactionRow> transactions = Array.Empty<InsightTransactionRow>();
+
+        private IEnumerable<InsightTransactionRow> AggregateTransactions =>
+            transactions.Where(transaction => !transaction.IsMatchedInternalTransfer);
         private IReadOnlyList<InsightTransactionRow> selectedCategoryTransactions = Array.Empty<InsightTransactionRow>();
         private IReadOnlyList<TransactionCategory> transactionCategories = Array.Empty<TransactionCategory>();
         private IReadOnlyList<TransactionCategoryRuleOptions> categoryRuleOptions = Array.Empty<TransactionCategoryRuleOptions>();
@@ -147,11 +150,11 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
                 .OrderBy(name => name)
                 .ToList();
 
-        private decimal TransactionMoneyInTotal => transactions.Sum(transaction => transaction.MoneyIn ?? 0m);
+        private decimal TransactionMoneyInTotal => AggregateTransactions.Sum(transaction => transaction.MoneyIn ?? 0m);
 
-        private decimal TransactionMoneyOutTotal => transactions.Sum(transaction => transaction.MoneyOut ?? 0m);
+        private decimal TransactionMoneyOutTotal => AggregateTransactions.Sum(transaction => transaction.MoneyOut ?? 0m);
 
-        private decimal TransactionFeeTotal => transactions.Sum(transaction => transaction.Fee ?? 0m);
+        private decimal TransactionFeeTotal => AggregateTransactions.Sum(transaction => transaction.Fee ?? 0m);
 
         private IReadOnlyList<CashflowPoint> CashflowPoints => BuildCashflowPoints();
 
@@ -844,6 +847,11 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
 
         private static decimal GetCategoryTransactionAmount(InsightTransactionRow transaction)
         {
+            if (transaction.IsMatchedInternalTransfer)
+            {
+                return 0m;
+            }
+
             return (transaction.MoneyIn ?? 0m) +
                 (transaction.MoneyOut ?? 0m) +
                 (transaction.Fee ?? 0m);
@@ -1440,7 +1448,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
 
         private IReadOnlyList<CashflowPoint> BuildCashflowPoints()
         {
-            var monthlyValues = transactions
+            var monthlyValues = AggregateTransactions
                 .GroupBy(transaction => new DateTime(transaction.Date.Year, transaction.Date.Month, 1))
                 .ToDictionary(
                     group => group.Key,
@@ -1562,7 +1570,10 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
 
         private IReadOnlyList<MonthlyMetricPoint> BuildMonthlyMetricPoints()
         {
-            var monthlyValues = transactions
+            var metricTransactions = selectedGraphType == InsightGraphType.TransactionVolume
+                ? transactions
+                : AggregateTransactions;
+            var monthlyValues = metricTransactions
                 .GroupBy(transaction => new DateTime(transaction.Date.Year, transaction.Date.Month, 1))
                 .ToDictionary(
                     group => group.Key,
@@ -1611,7 +1622,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
 
         private IReadOnlyList<MonthlyMetricPoint> BuildDailySpendPoints()
         {
-            var dailyValues = transactions
+            var dailyValues = AggregateTransactions
                 .GroupBy(transaction => transaction.Date.Date)
                 .ToDictionary(
                     group => group.Key,
@@ -1655,7 +1666,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
 
         private decimal GetMonthlyCashflowMax()
         {
-            var monthlyValues = transactions
+            var monthlyValues = AggregateTransactions
                 .GroupBy(transaction => new DateTime(transaction.Date.Year, transaction.Date.Month, 1))
                 .ToDictionary(
                     group => group.Key,
@@ -1890,7 +1901,8 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
                 transaction.MoneyIn,
                 transaction.MoneyOut,
                 transaction.Fee,
-                transaction.Balance);
+                transaction.Balance,
+                transaction.IsMatchedInternalTransfer);
         }
 
         private static void AddColumn(RenderTreeBuilder builder, int sequence, string width)
@@ -1990,11 +2002,17 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
             string Name,
             List<InsightTransactionRow> Transactions)
         {
-            public decimal MoneyInTotal => Transactions.Sum(transaction => transaction.MoneyIn ?? 0m);
+            public decimal MoneyInTotal => Transactions
+                .Where(transaction => !transaction.IsMatchedInternalTransfer)
+                .Sum(transaction => transaction.MoneyIn ?? 0m);
 
-            public decimal MoneyOutTotal => Transactions.Sum(transaction => transaction.MoneyOut ?? 0m);
+            public decimal MoneyOutTotal => Transactions
+                .Where(transaction => !transaction.IsMatchedInternalTransfer)
+                .Sum(transaction => transaction.MoneyOut ?? 0m);
 
-            public decimal FeeTotal => Transactions.Sum(transaction => transaction.Fee ?? 0m);
+            public decimal FeeTotal => Transactions
+                .Where(transaction => !transaction.IsMatchedInternalTransfer)
+                .Sum(transaction => transaction.Fee ?? 0m);
         }
 
         private sealed record InsightTransactionRow(
@@ -2007,6 +2025,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
             decimal? MoneyIn,
             decimal? MoneyOut,
             decimal? Fee,
-            decimal? Balance);
+            decimal? Balance,
+            bool IsMatchedInternalTransfer);
     }
 }
