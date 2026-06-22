@@ -191,6 +191,14 @@ namespace KMLabs.ZakaInsights.Web.Features.Accounts.Pages
 
         private decimal CurrentUtilizedAmount => creditUtilization?.Points.LastOrDefault()?.UtilizedAmount ?? 0m;
 
+        private string FormatCurrentUtilizationPercent()
+        {
+            var creditLimit = creditUtilization?.CreditLimit ?? 0m;
+            return creditLimit > 0m
+                ? $"{CurrentUtilizedAmount / creditLimit * 100m:N1}%"
+                : "Not available";
+        }
+
         private static string FormatUtilizationTarget(decimal? value) =>
             value.HasValue ? $"{value.Value:N1}%" : "Not set";
 

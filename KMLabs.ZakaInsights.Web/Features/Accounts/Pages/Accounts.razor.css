@@ -43,6 +43,7 @@
 .utilization-toolbar { display: flex; align-items: center; justify-content: flex-end; gap: 10px; margin-bottom: 14px; }
 .utilization-toolbar .mud-input-control { width: 220px; flex: none; }
 .utilization-stats { margin: 0; }
+.utilization-stats small { display: block; margin-top: 4px; color: var(--app-muted); font-weight: 800; }
 .utilization-chart { min-height: 280px; border: 1px solid var(--app-border); border-radius: 10px; background: var(--app-surface-soft); }
 .accounts-loading { min-height: 520px; display: grid; place-items: center; }
 .account-delete-dialog { width: min(520px, calc(100vw - 32px)); }

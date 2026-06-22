@@ -190,7 +190,11 @@
                                         </div>
                                         <div class="budget-stats utilization-stats">
                                             <div><span>Target</span><strong>@FormatUtilizationTarget(creditUtilization.TargetPercent)</strong></div>
-                                            <div><span>Current utilization</span><strong>@FormatMoney(CurrentUtilizedAmount)</strong></div>
+                                            <div>
+                                                <span>Current utilization</span>
+                                                <strong>@FormatMoney(CurrentUtilizedAmount)</strong>
+                                                <small>@FormatCurrentUtilizationPercent()</small>
+                                            </div>
                                         </div>
                                         <div class="apex-chart-panel utilization-chart">
                                             <ApexCharts.ApexChart @key="utilizationTargetPercent" TItem="ZInCreditUtilizationPoint" Height="280" Options="utilizationChartOptions">
