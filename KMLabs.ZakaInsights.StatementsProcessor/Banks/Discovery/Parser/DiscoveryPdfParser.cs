@@ -16,6 +16,7 @@ namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Discovery.Parser
         [
             "Declined Dom Card Purch",
             "POS Purchase",
+            "Purchase",
             "Debit Order",
             "Debit order",
             "Group Payment",
