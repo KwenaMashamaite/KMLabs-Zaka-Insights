@@ -384,7 +384,7 @@
                                                             <td>@(rule.Name ?? "-")</td>
                                                             <td>@FormatRuleProvider(rule)</td>
                                                             <td>@(rule.Category ?? "-")</td>
-                                                            <td>@(string.IsNullOrWhiteSpace(rule.DescriptionValue) ? "-" : $"contains \"{rule.DescriptionValue}\"")</td>
+                                                            <td>@FormatRuleValue(rule)</td>
                                                         </tr>
                                                     }
                                                 </tbody>
@@ -392,46 +392,84 @@
                                         </div>
                                     }
                                 }
-                                else if (SelectedBudget.Components.Count > 0)
+                                else
                                 {
-                                    <div class="budget-rules-table">
-                                        <table class="insights-native-table">
-                                            <thead>
-                                                <tr>
-                                                    <th>Child budget</th>
-                                                    <th>Slice</th>
-                                                    <th>Spent</th>
-                                                    <th>Transactions</th>
-                                                    <th></th>
-                                                </tr>
-                                            </thead>
-                                            <tbody>
-                                                @foreach (var component in SelectedBudget.Components)
-                                                {
+                                    @if (SelectedBudget.TransactionCategoryId.HasValue)
+                                    {
+                                        <div class="budget-rules-table">
+                                            <table class="insights-native-table">
+                                                <thead>
                                                     <tr>
-                                                        <td>@component.Name</td>
-                                                        <td>@FormatCurrency(component.Amount)</td>
-                                                        <td>@FormatCurrency(component.SpentAmount)</td>
-                                                        <td>@component.TransactionCount.ToString("N0")</td>
+                                                        <th>Category</th>
+                                                        <th>Type</th>
+                                                        <th></th>
+                                                    </tr>
+                                                </thead>
+                                                <tbody>
+                                                    <tr>
+                                                        <td>@(SelectedBudget.TransactionCategoryName ?? "Category")</td>
+                                                        <td>Included</td>
                                                         <td class="table-action-cell">
                                                             <MudButton Variant="Variant.Outlined"
                                                                        Color="Color.Primary"
                                                                        Size="Size.Small"
-                                                                       OnClick="() => SelectBudget(component.BudgetId)">
+                                                                       OnClick="() => ViewCategory(SelectedBudget.TransactionCategoryId.Value)">
                                                                 View
                                                             </MudButton>
                                                         </td>
                                                     </tr>
-                                                }
-                                            </tbody>
-                                        </table>
-                                    </div>
-                                }
-                                else
-                                {
-                                    <div class="budget-rules-table">
-                                        <table class="insights-native-table">
-                                            <thead>
+                                                </tbody>
+                                            </table>
+                                        </div>
+                                    }
+
+                                    @if (SelectedBudget.Components.Count > 0)
+                                    {
+                                        <div class="budget-rules-table">
+                                            <table class="insights-native-table">
+                                                <thead>
+                                                    <tr>
+                                                        <th>Budget</th>
+                                                        <th>Type</th>
+                                                        <th>Slice</th>
+                                                        <th>Spent</th>
+                                                        <th>Transactions</th>
+                                                        <th></th>
+                                                    </tr>
+                                                </thead>
+                                                <tbody>
+                                                    @foreach (var component in SelectedBudget.Components)
+                                                    {
+                                                        <tr>
+                                                            <td>@component.Name</td>
+                                                            <td>@(component.IsExcluded ? "Excluded" : "Included")</td>
+                                                            <td>@FormatCurrency(component.Amount)</td>
+                                                            <td>@FormatCurrency(component.SpentAmount)</td>
+                                                            <td>@component.TransactionCount.ToString("N0")</td>
+                                                            <td class="table-action-cell">
+                                                                <MudButton Variant="Variant.Outlined"
+                                                                           Color="Color.Primary"
+                                                                           Size="Size.Small"
+                                                                           OnClick="() => SelectBudget(component.BudgetId)">
+                                                                    View
+                                                                </MudButton>
+                                                            </td>
+                                                        </tr>
+                                                    }
+                                                </tbody>
+                                            </table>
+                                        </div>
+                                    }
+
+                                    @if (SelectedBudget.Rules.Count > 0)
+                                    {
+                                        <div class="panel-subheading">
+                                            <span>Rules</span>
+                                            <strong>@SelectedBudget.Rules.Count</strong>
+                                        </div>
+                                        <div class="budget-rules-table">
+                                            <table class="insights-native-table">
+                                                <thead>
                                                     <tr>
                                                         <th>Name</th>
                                                         <th>Provider</th>
@@ -446,12 +484,13 @@
                                                             <td>@(rule.Name ?? "-")</td>
                                                             <td>@FormatRuleProvider(rule)</td>
                                                             <td>@(rule.Category ?? "-")</td>
-                                                            <td>@(string.IsNullOrWhiteSpace(rule.DescriptionValue) ? "-" : $"contains \"{rule.DescriptionValue}\"")</td>
+                                                            <td>@FormatRuleValue(rule)</td>
                                                         </tr>
                                                     }
                                                 </tbody>
-                                        </table>
-                                    </div>
+                                            </table>
+                                        </div>
+                                    }
                                 }
                             }
                         </div>
@@ -699,92 +738,83 @@
 
             <div class="budget-rule-builder">
                 <div class="panel-subheading">
-                    <span>Base budget on</span>
-                    <strong>@(IsComponentBudget ? $"{componentBudgetIds.Count} budgets" : IsCategoryBudget ? "Category" : $"{budgetRules.Count} rules")</strong>
+                    <span>Categories</span>
+                    <strong>@(selectedTransactionCategoryId.HasValue ? "1 selected" : "Optional")</strong>
                 </div>
 
-                <div class="budget-basis-switch">
-                    <button type="button"
-                            class="@GetBudgetBasisButtonClass(BudgetBasis.CustomRules)"
-                            @onclick="() => OnBudgetBasisChanged(BudgetBasis.CustomRules)">
-                        Custom rules
-                    </button>
-                    <button type="button"
-                            class="@GetBudgetBasisButtonClass(BudgetBasis.Category)"
-                            @onclick="() => OnBudgetBasisChanged(BudgetBasis.Category)">
-                        Category
-                    </button>
-                    <button type="button"
-                            class="@GetBudgetBasisButtonClass(BudgetBasis.Budgets)"
-                            @onclick="() => OnBudgetBasisChanged(BudgetBasis.Budgets)">
-                        Budgets
-                    </button>
-                </div>
-
-                @if (IsCategoryBudget)
-                {
-                    <MudSelect T="int?"
-                               Label="Category"
-                               Variant="Variant.Outlined"
-                               Margin="Margin.Dense"
-                               Value="selectedTransactionCategoryId"
-                               ValueChanged="OnBudgetCategoryChanged">
-                        @foreach (var category in transactionCategories)
-                        {
-                            <MudSelectItem T="int?" Value="@((int?)category.Id)">@category.Name</MudSelectItem>
-                        }
-                    </MudSelect>
-
-                    @if (transactionCategories.Count == 0)
+                <MudSelect T="int?"
+                           Label="Category"
+                           Variant="Variant.Outlined"
+                           Margin="Margin.Dense"
+                           Clearable="true"
+                           Value="selectedTransactionCategoryId"
+                           ValueChanged="OnBudgetCategoryChanged">
+                    @foreach (var category in transactionCategories)
                     {
-                        <MudAlert Severity="Severity.Info" Dense="true">
-                            No transaction categories are available yet.
+                        <MudSelectItem T="int?" Value="@((int?)category.Id)">@category.Name</MudSelectItem>
+                    }
+                </MudSelect>
+
+                @if (transactionCategories.Count == 0)
+                {
+                    <MudAlert Severity="Severity.Info" Dense="true">
+                        No transaction categories are available yet.
+                    </MudAlert>
+                }
+
+                <div class="budget-component-picker">
+                    <div class="panel-subheading">
+                        <span>Budgets</span>
+                        <strong>@($"{componentBudgetIds.Count} included, {excludedComponentBudgetIds.Count} excluded")</strong>
+                    </div>
+
+                    @if (ComponentBudgetOptions.Count == 0)
+                    {
+                        <div class="budget-empty-state compact-empty-state">
+                            <strong>No budgets available</strong>
+                            <span>Create budgets in the same salary month before using them here.</span>
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="budget-component-list">
+                            @foreach (var budget in ComponentBudgetOptions)
+                            {
+                                <div class="category-component-option">
+                                    <span>
+                                        <strong>@budget.Name</strong>
+                                        <em>@GetBudgetPeriodLabel(budget)</em>
+                                    </span>
+                                    <div>
+                                        <button type="button"
+                                                class="@(componentBudgetIds.Contains(budget.Id) ? "selected" : string.Empty)"
+                                                @onclick="() => IncludeComponentBudget(budget.Id)">
+                                            Include
+                                        </button>
+                                        <button type="button"
+                                                class="@(excludedComponentBudgetIds.Contains(budget.Id) ? "selected excluded" : string.Empty)"
+                                                @onclick="() => ExcludeComponentBudget(budget.Id)">
+                                            Exclude
+                                        </button>
+                                    </div>
+                                </div>
+                            }
+                        </div>
+                    }
+
+                    @if (SelectedComponentBudgetTotal > (budgetAmount ?? 0m))
+                    {
+                        <MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Dense="true">
+                            Selected budgets exceed the parent budget amount.
                         </MudAlert>
                     }
-                }
-                else if (IsComponentBudget)
-                {
-                    <div class="budget-component-picker">
-                        <div class="panel-subheading">
-                            <span>Selected budget slices</span>
-                            <strong>@FormatCurrency(SelectedComponentBudgetTotal) / @FormatCurrency(budgetAmount ?? 0m)</strong>
-                        </div>
+                </div>
 
-                        @if (ComponentBudgetOptions.Count == 0)
-                        {
-                            <div class="budget-empty-state compact-empty-state">
-                                <strong>No budgets available</strong>
-                                <span>Create budgets in the same salary month before using them here.</span>
-                            </div>
-                        }
-                        else
-                        {
-                            <div class="budget-component-list">
-                                @foreach (var budget in ComponentBudgetOptions)
-                                {
-                                    <button type="button"
-                                            class="@(componentBudgetIds.Contains(budget.Id) ? "selected" : string.Empty)"
-                                            @onclick="() => ToggleComponentBudget(budget.Id)">
-                                        <span>
-                                            <strong>@budget.Name</strong>
-                                            <em>@GetBudgetPeriodLabel(budget)</em>
-                                        </span>
-                                        <i>@FormatCurrency(budget.Amount)</i>
-                                    </button>
-                                }
-                            </div>
-                        }
+                <div class="panel-subheading">
+                    <span>Rules</span>
+                    <strong>@budgetRules.Count</strong>
+                </div>
 
-                        @if (SelectedComponentBudgetTotal > (budgetAmount ?? 0m))
-                        {
-                            <MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Dense="true">
-                                Selected budgets exceed the parent budget amount.
-                            </MudAlert>
-                        }
-                    </div>
-                }
-                else
-                {
                     <div class="budget-form-grid">
                         <MudTextField T="string"
                                       Label="Rule name (optional)"
@@ -918,7 +948,6 @@
                             </span>
                         }
                     </div>
-                }
             </div>
             </div>
 

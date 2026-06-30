@@ -21,6 +21,14 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
         [Inject]
         private IInsightsFilterState FilterState { get; set; } = default!;
 
+        [Parameter]
+        [SupplyParameterFromQuery(Name = "view")]
+        public string? InitialView { get; set; }
+
+        [Parameter]
+        [SupplyParameterFromQuery(Name = "categoryId")]
+        public int? InitialCategoryId { get; set; }
+
         private InsightProvider selectedProvider = InsightProvider.Capitec;
         private HashSet<string> selectedAccountNumbers = new(StringComparer.OrdinalIgnoreCase);
         private string? accountType;
@@ -439,6 +447,16 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
 
         protected override async Task OnInitializedAsync()
         {
+            if (string.Equals(InitialView, "categories", StringComparison.OrdinalIgnoreCase))
+            {
+                activeView = InsightView.Categories;
+            }
+
+            if (InitialCategoryId.HasValue)
+            {
+                selectedCategoryId = InitialCategoryId.Value;
+            }
+
             RestoreFilterState();
             await LoadInsightsAsync();
             await LoadCategorizationAsync();

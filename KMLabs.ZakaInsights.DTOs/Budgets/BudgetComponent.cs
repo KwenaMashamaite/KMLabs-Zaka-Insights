@@ -5,5 +5,6 @@ namespace KMLabs.ZakaInsights.DTOs.Budgets
         string Name,
         decimal Amount,
         decimal SpentAmount,
-        int TransactionCount);
+        int TransactionCount,
+        bool IsExcluded);
 }

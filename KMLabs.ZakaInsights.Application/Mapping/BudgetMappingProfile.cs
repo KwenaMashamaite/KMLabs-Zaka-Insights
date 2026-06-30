@@ -60,7 +60,8 @@ namespace KMLabs.ZakaInsights.Application.Mapping
                 .ForCtorParam(nameof(BudgetComponent.Name), options => options.MapFrom(source => source.Budget.Name))
                 .ForCtorParam(nameof(BudgetComponent.Amount), options => options.MapFrom(source => source.Budget.Amount))
                 .ForCtorParam(nameof(BudgetComponent.SpentAmount), options => options.MapFrom(source => source.SpentAmount))
-                .ForCtorParam(nameof(BudgetComponent.TransactionCount), options => options.MapFrom(source => source.TransactionCount));
+                .ForCtorParam(nameof(BudgetComponent.TransactionCount), options => options.MapFrom(source => source.TransactionCount))
+                .ForCtorParam(nameof(BudgetComponent.IsExcluded), options => options.MapFrom(source => source.IsExcluded));
         }
 
         private static DescriptionMatchType? ToContractMatchType(EntityDescriptionMatchType? matchType)
@@ -104,5 +105,6 @@ namespace KMLabs.ZakaInsights.Application.Mapping
     internal sealed record BudgetComponentMappingSource(
         BudgetEntity Budget,
         decimal SpentAmount,
-        int TransactionCount);
+        int TransactionCount,
+        bool IsExcluded);
 }

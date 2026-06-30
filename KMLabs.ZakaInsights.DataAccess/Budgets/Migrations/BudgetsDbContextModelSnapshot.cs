@@ -88,6 +88,9 @@ namespace KMLabs.ZakaInsights.DataAccess.Budgets.Migrations
                     b.Property<int>("ChildBudgetId")
                         .HasColumnType("integer");
 
+                    b.Property<bool>("IsExcluded")
+                        .HasColumnType("boolean");
+
                     b.Property<int>("ParentBudgetId")
                         .HasColumnType("integer");
 

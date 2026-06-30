@@ -16,6 +16,9 @@ namespace KMLabs.ZakaInsights.DataAccess.Budgets.Configurations
                 .IsRequired()
                 .HasMaxLength(128);
 
+            builder.Property(component => component.IsExcluded)
+                .IsRequired();
+
             builder.HasIndex(component => component.ChildBudgetId)
                 .IsUnique();
 
