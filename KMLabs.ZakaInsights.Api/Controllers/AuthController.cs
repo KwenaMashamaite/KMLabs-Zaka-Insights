@@ -66,13 +66,15 @@ namespace KMLabs.ZakaInsights.Api.Controllers
         /// </summary>
         /// <param name="request">The sign-in credentials.</param>
         /// <param name="ct">Stops the request when the client disconnects.</param>
-        /// <returns>An access token for the signed-in account.</returns>
+        /// <returns>A sign-in result. OTP verification is required when configured.</returns>
         [AllowAnonymous]
         [HttpPost("login")]
         public async Task<IActionResult> Login(LoginRequest request, CancellationToken ct)
         {
-            var token = await _authService.LoginAsync(request, ct);
-            var result = ApiResponse<AuthTokenResponse>.SuccessResponse("Signed in successfully.", token);
+            var signIn = await _authService.LoginAsync(request, ct);
+            var result = ApiResponse<AuthSignInResponse>.SuccessResponse(
+                signIn.RequiresOtp ? "Sign-in code sent." : "Signed in successfully.",
+                signIn);
 
             return Ok(result);
         }
@@ -82,13 +84,45 @@ namespace KMLabs.ZakaInsights.Api.Controllers
         /// </summary>
         /// <param name="request">The Google identity token returned by Google sign-in.</param>
         /// <param name="ct">Stops the request when the client disconnects.</param>
-        /// <returns>An access token for the signed-in account.</returns>
+        /// <returns>A sign-in result. OTP verification is required when configured.</returns>
         [AllowAnonymous]
         [HttpPost("google")]
         public async Task<IActionResult> GoogleLogin(GoogleLoginRequest request, CancellationToken ct)
         {
-            var token = await _authService.GoogleLoginAsync(request, ct);
+            var signIn = await _authService.GoogleLoginAsync(request, ct);
+            var result = ApiResponse<AuthSignInResponse>.SuccessResponse(
+                signIn.RequiresOtp ? "Sign-in code sent." : "Signed in successfully.",
+                signIn);
+
+            return Ok(result);
+        }
+
+        /// <summary>
+        /// Verifies the OTP sent after a successful sign-in attempt.
+        /// </summary>
+        [AllowAnonymous]
+        [HttpPost("verify-sign-in-otp")]
+        public async Task<IActionResult> VerifySignInOtp(
+            VerifySignInOtpRequest request,
+            CancellationToken ct)
+        {
+            var token = await _authService.VerifySignInOtpAsync(request, ct);
             var result = ApiResponse<AuthTokenResponse>.SuccessResponse("Signed in successfully.", token);
+
+            return Ok(result);
+        }
+
+        /// <summary>
+        /// Resends the OTP for an active sign-in challenge.
+        /// </summary>
+        [AllowAnonymous]
+        [HttpPost("resend-sign-in-otp")]
+        public async Task<IActionResult> ResendSignInOtp(
+            ResendSignInOtpRequest request,
+            CancellationToken ct)
+        {
+            var signIn = await _authService.ResendSignInOtpAsync(request, ct);
+            var result = ApiResponse<AuthSignInResponse>.SuccessResponse("Sign-in code sent.", signIn);
 
             return Ok(result);
         }

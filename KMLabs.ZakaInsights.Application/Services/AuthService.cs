@@ -101,7 +101,7 @@ namespace KMLabs.ZakaInsights.Application.Services
         }
 
         /// <inheritdoc />
-        public async Task<AuthTokenResponse> LoginAsync(LoginRequest request, CancellationToken ct = default)
+        public async Task<AuthSignInResponse> LoginAsync(LoginRequest request, CancellationToken ct = default)
         {
             var user = await FindByEmailAsync(request.Email, ct);
             if (user == null || string.IsNullOrWhiteSpace(user.PasswordHash))
@@ -121,11 +121,11 @@ namespace KMLabs.ZakaInsights.Application.Services
                 throw new AuthUnauthorizedException("Please verify your email before signing in. A new code has been sent.");
             }
 
-            return await CreateTokenResponseAsync(user, ct);
+            return await CreateSignInResponseAsync(user, ct);
         }
 
         /// <inheritdoc />
-        public async Task<AuthTokenResponse> GoogleLoginAsync(GoogleLoginRequest request, CancellationToken ct = default)
+        public async Task<AuthSignInResponse> GoogleLoginAsync(GoogleLoginRequest request, CancellationToken ct = default)
         {
             var googleProfile = await _googleTokenValidator.ValidateAsync(request.IdToken, ct);
             if (googleProfile == null)
@@ -161,7 +161,56 @@ namespace KMLabs.ZakaInsights.Application.Services
 
             await _db.SaveChangesAsync(ct);
 
+            return await CreateSignInResponseAsync(user, ct);
+        }
+
+        /// <inheritdoc />
+        public async Task<AuthTokenResponse> VerifySignInOtpAsync(
+            VerifySignInOtpRequest request,
+            CancellationToken ct = default)
+        {
+            var user = await FindByOtpChallengeAsync(request.OtpChallengeId, ct);
+            if (user == null ||
+                user.SignInOtpChallengeHash == null ||
+                user.SignInOtpCodeHash == null ||
+                user.SignInOtpCodeExpiresAt < DateTime.UtcNow ||
+                !_verificationCodeService.Verify(request.Code.Trim(), user.SignInOtpCodeHash))
+            {
+                throw new AuthValidationException("The sign-in code is invalid or has expired.");
+            }
+
+            user.SignInOtpCodeHash = null;
+            user.SignInOtpCodeExpiresAt = null;
+            user.SignInOtpChallengeHash = null;
+            user.UpdatedAt = DateTime.UtcNow;
+            await _db.SaveChangesAsync(ct);
+
             return await CreateTokenResponseAsync(user, ct);
+        }
+
+        /// <inheritdoc />
+        public async Task<AuthSignInResponse> ResendSignInOtpAsync(
+            ResendSignInOtpRequest request,
+            CancellationToken ct = default)
+        {
+            var user = await FindByOtpChallengeAsync(request.OtpChallengeId, ct);
+            if (user == null ||
+                user.SignInOtpChallengeHash == null ||
+                user.SignInOtpCodeExpiresAt < DateTime.UtcNow)
+            {
+                throw new AuthValidationException("The sign-in challenge is invalid or has expired.");
+            }
+
+            await SetSignInOtpAsync(user, ct);
+            await _db.SaveChangesAsync(ct);
+
+            return new AuthSignInResponse(
+                true,
+                MaskEmail(user.Email),
+                request.OtpChallengeId,
+                user.SignInOtpCodeExpiresAt,
+                _authenticationOptions.VerificationCodeLength,
+                null);
         }
 
         /// <inheritdoc />
@@ -241,6 +290,17 @@ namespace KMLabs.ZakaInsights.Application.Services
             return await _db.Users.FirstOrDefaultAsync(user => user.NormalizedEmail == NormalizeEmail(email), ct);
         }
 
+        private async Task<AuthUser?> FindByOtpChallengeAsync(string otpChallengeId, CancellationToken ct)
+        {
+            if (string.IsNullOrWhiteSpace(otpChallengeId))
+            {
+                return null;
+            }
+
+            var challengeHash = TokenHasher.Hash(otpChallengeId.Trim());
+            return await _db.Users.FirstOrDefaultAsync(user => user.SignInOtpChallengeHash == challengeHash, ct);
+        }
+
         private async Task<AuthUser> FindByIdAsync(string userId, CancellationToken ct)
         {
             return await _db.Users.FirstOrDefaultAsync(user => user.Id == userId, ct)
@@ -263,12 +323,71 @@ namespace KMLabs.ZakaInsights.Application.Services
             await _emailSender.SendAsync(message, ct);
         }
 
+        private async Task<AuthSignInResponse> CreateSignInResponseAsync(
+            AuthUser user,
+            CancellationToken ct)
+        {
+            if (!_authenticationOptions.OtpVerificationEnabled)
+            {
+                return new AuthSignInResponse(
+                false,
+                MaskEmail(user.Email),
+                null,
+                null,
+                _authenticationOptions.VerificationCodeLength,
+                await CreateTokenResponseAsync(user, ct));
+            }
+
+            var otpChallengeId = CreateToken();
+            await SetSignInOtpAsync(user, ct);
+            user.SignInOtpChallengeHash = TokenHasher.Hash(otpChallengeId);
+            await _db.SaveChangesAsync(ct);
+
+            return new AuthSignInResponse(
+                true,
+                MaskEmail(user.Email),
+                otpChallengeId,
+                user.SignInOtpCodeExpiresAt,
+                _authenticationOptions.VerificationCodeLength,
+                null);
+        }
+
+        private async Task SetSignInOtpAsync(AuthUser user, CancellationToken ct)
+        {
+            var code = _verificationCodeService.CreateCode();
+            user.SignInOtpCodeHash = _verificationCodeService.Hash(code);
+            user.SignInOtpCodeExpiresAt = DateTime.UtcNow.AddMinutes(_authenticationOptions.VerificationCodeMinutes);
+            user.UpdatedAt = DateTime.UtcNow;
+            var body = await RenderSignInOtpEmailAsync(
+                user.Name,
+                code,
+                _authenticationOptions.VerificationCodeMinutes);
+
+            var message = new EmailMessage(
+                user.Email,
+                user.Name,
+                "Your ZakaInsights sign-in code",
+                body);
+
+            await _emailSender.SendAsync(message, ct);
+        }
+
         private Task<string> RenderVerificationEmailAsync(string name, string code)
         {
             return _razorComponentRenderer.RenderAsync<EmailVerification>(new Dictionary<string, object?>
             {
                 [nameof(EmailVerification.Name)] = name,
                 [nameof(EmailVerification.Code)] = code
+            });
+        }
+
+        private Task<string> RenderSignInOtpEmailAsync(string name, string code, int expiresInMinutes)
+        {
+            return _razorComponentRenderer.RenderAsync<SignInOtp>(new Dictionary<string, object?>
+            {
+                [nameof(SignInOtp.Name)] = name,
+                [nameof(SignInOtp.Code)] = code,
+                [nameof(SignInOtp.ExpiresInMinutes)] = expiresInMinutes
             });
         }
 
@@ -301,6 +420,34 @@ namespace KMLabs.ZakaInsights.Application.Services
                 .TrimEnd('=')
                 .Replace('+', '-')
                 .Replace('/', '_');
+        }
+
+        private static string MaskEmail(string email)
+        {
+            var parts = email.Split('@', 2);
+            if (parts.Length != 2)
+            {
+                return "***";
+            }
+
+            return $"{MaskEmailPart(parts[0])}@{parts[1]}";
+        }
+
+        private static string MaskEmailPart(string value)
+        {
+            if (string.IsNullOrEmpty(value))
+            {
+                return "***";
+            }
+
+            return value.Length switch
+            {
+                1 => $"{value[0]}***",
+                2 => $"{value[0]}*",
+                3 => $"{value[..2]}*",
+                4 => $"{value[..2]}**",
+                _ => $"{value[..2]}{new string('*', Math.Min(value.Length - 4, 8))}{value[^2..]}"
+            };
         }
 
         private static string NormalizeEmail(string email)

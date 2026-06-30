@@ -28,16 +28,26 @@ namespace KMLabs.ZakaInsights.Application.Interfaces
         /// </summary>
         /// <param name="request">The sign-in credentials.</param>
         /// <param name="ct">A token used to cancel the request.</param>
-        /// <returns>An access token for the account.</returns>
-        Task<AuthTokenResponse> LoginAsync(LoginRequest request, CancellationToken ct = default);
+        /// <returns>A sign-in result requiring OTP verification or an access token when OTP is disabled.</returns>
+        Task<AuthSignInResponse> LoginAsync(LoginRequest request, CancellationToken ct = default);
 
         /// <summary>
         /// Signs in using a Google identity token.
         /// </summary>
         /// <param name="request">The Google sign-in token.</param>
         /// <param name="ct">A token used to cancel the request.</param>
-        /// <returns>An access token for the account.</returns>
-        Task<AuthTokenResponse> GoogleLoginAsync(GoogleLoginRequest request, CancellationToken ct = default);
+        /// <returns>A sign-in result requiring OTP verification or an access token when OTP is disabled.</returns>
+        Task<AuthSignInResponse> GoogleLoginAsync(GoogleLoginRequest request, CancellationToken ct = default);
+
+        /// <summary>
+        /// Verifies the one-time password sent after a successful sign-in attempt.
+        /// </summary>
+        Task<AuthTokenResponse> VerifySignInOtpAsync(VerifySignInOtpRequest request, CancellationToken ct = default);
+
+        /// <summary>
+        /// Resends the one-time password for an active sign-in challenge.
+        /// </summary>
+        Task<AuthSignInResponse> ResendSignInOtpAsync(ResendSignInOtpRequest request, CancellationToken ct = default);
 
         /// <summary>
         /// Gets the profile for a signed-in account.

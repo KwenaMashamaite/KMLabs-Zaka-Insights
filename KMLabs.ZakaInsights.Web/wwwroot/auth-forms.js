@@ -23,6 +23,70 @@ document.addEventListener("submit", (event) => {
     });
 });
 
+document.addEventListener("input", (event) => {
+    const input = event.target;
+
+    if (!(input instanceof HTMLInputElement) || !input.matches("[data-otp-code-input]")) {
+        return;
+    }
+
+    const maxLength = Number(input.maxLength);
+    const code = input.value.replace(/\D/g, "");
+    input.value = maxLength > 0 ? code.slice(0, maxLength) : code;
+});
+
+function zakaInitializeOtpTimers() {
+    document.querySelectorAll("[data-otp-expires-at]").forEach((timer) => {
+        const countdown = timer.querySelector("[data-otp-countdown]");
+        const container = timer.closest(".auth-card") || document;
+        const resendForm = container.querySelector("[data-otp-resend-form]");
+        const expiresAtSeconds = Number(timer.dataset.otpExpiresAt || "0");
+
+        if (!countdown || !resendForm || !Number.isFinite(expiresAtSeconds) || expiresAtSeconds <= 0) {
+            return;
+        }
+
+        if (timer.dataset.otpTimerId) {
+            clearInterval(Number(timer.dataset.otpTimerId));
+        }
+
+        const update = () => {
+            const remainingSeconds = Math.max(0, Math.ceil((expiresAtSeconds * 1000 - Date.now()) / 1000));
+            const minutes = Math.floor(remainingSeconds / 60).toString().padStart(2, "0");
+            const seconds = (remainingSeconds % 60).toString().padStart(2, "0");
+            countdown.textContent = `${minutes}:${seconds}`;
+
+            if (remainingSeconds === 0) {
+                timer.textContent = "The sign-in code has expired.";
+                resendForm.hidden = false;
+                clearInterval(Number(timer.dataset.otpTimerId));
+                delete timer.dataset.otpTimerId;
+            }
+
+            return remainingSeconds > 0;
+        };
+
+        resendForm.hidden = true;
+        if (!update()) {
+            return;
+        }
+
+        if (timer.dataset.otpTimerId) {
+            return;
+        }
+
+        timer.dataset.otpTimerId = window.setInterval(update, 1000).toString();
+    });
+}
+
+document.addEventListener("enhancedload", zakaInitializeOtpTimers);
+
+if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", zakaInitializeOtpTimers, { once: true });
+} else {
+    zakaInitializeOtpTimers();
+}
+
 window.zakaRenderGoogleSignIn = async (clientId, tokenInputId, formId, buttonContainerId, text) => {
     const tokenInput = document.getElementById(tokenInputId);
     const form = document.getElementById(formId);

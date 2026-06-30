@@ -9,11 +9,15 @@ namespace KMLabs.ZakaInsights.Web.Auth
 {
     public static class WebAuthEndpoints
     {
+        private const string SignInOtpChallengeCookie = "__Host-ZakaSignInOtpChallenge";
+
         public static IEndpointRouteBuilder MapWebAuthEndpoints(this IEndpointRouteBuilder endpoints)
         {
             endpoints.MapPost("/auth/login", LoginAsync).DisableAntiforgery();
             endpoints.MapPost("/auth/register", RegisterAsync).DisableAntiforgery();
             endpoints.MapPost("/auth/verify-email", VerifyEmailAsync).DisableAntiforgery();
+            endpoints.MapPost("/auth/verify-sign-in-otp", VerifySignInOtpAsync).DisableAntiforgery();
+            endpoints.MapPost("/auth/resend-sign-in-otp", ResendSignInOtpAsync).DisableAntiforgery();
             endpoints.MapPost("/auth/google", GoogleLoginAsync).DisableAntiforgery();
             endpoints.MapPost("/auth/profile", UpdateProfileAsync).DisableAntiforgery().RequireAuthorization();
             endpoints.MapPost("/auth/logout", LogoutAsync).DisableAntiforgery().RequireAuthorization();
@@ -28,7 +32,7 @@ namespace KMLabs.ZakaInsights.Web.Auth
             HttpContext httpContext,
             CancellationToken ct)
         {
-            var response = await PostAsync<LoginForm, AuthTokenResponse>(
+            var response = await PostAsync<LoginForm, AuthSignInResponse>(
                 httpClientFactory,
                 "api/auth/login",
                 form,
@@ -39,7 +43,17 @@ namespace KMLabs.ZakaInsights.Web.Auth
                 return RedirectWithError("/login", response.Message, form.Email);
             }
 
-            await SignInAsync(httpContext, response.Data);
+            if (response.Data.RequiresOtp)
+            {
+                return RedirectToOtp(httpContext, response.Data, form.ReturnUrl);
+            }
+
+            if (response.Data.Token == null)
+            {
+                return RedirectWithError("/login", "Sign-in could not be completed.", form.Email);
+            }
+
+            await SignInAsync(httpContext, response.Data.Token);
             return Results.Redirect(SafeReturnUrl(form.ReturnUrl));
         }
 
@@ -80,13 +94,72 @@ namespace KMLabs.ZakaInsights.Web.Auth
             return Results.Redirect("/insights");
         }
 
+        private static async Task<IResult> VerifySignInOtpAsync(
+            [FromForm] VerifySignInOtpForm form,
+            IHttpClientFactory httpClientFactory,
+            HttpContext httpContext,
+            CancellationToken ct)
+        {
+            var challengeId = GetOtpChallengeId(httpContext);
+            if (string.IsNullOrWhiteSpace(challengeId))
+            {
+                return Results.Redirect("/login?error=Sign-in verification has expired. Please sign in again.");
+            }
+
+            var request = new VerifySignInOtpRequest(challengeId, form.Code);
+            var response = await PostAsync<VerifySignInOtpRequest, AuthTokenResponse>(
+                httpClientFactory,
+                "api/auth/verify-sign-in-otp",
+                request,
+                ct);
+
+            if (!response.Success || response.Data == null)
+            {
+                return RedirectWithError(
+                    BuildOtpPath(form.MaskedEmail, form.ExpiresAt, form.CodeLength, form.ReturnUrl),
+                    response.Message);
+            }
+
+            ClearOtpChallenge(httpContext);
+            await SignInAsync(httpContext, response.Data);
+            return Results.Redirect(SafeReturnUrl(form.ReturnUrl));
+        }
+
+        private static async Task<IResult> ResendSignInOtpAsync(
+            [FromForm] ResendSignInOtpForm form,
+            IHttpClientFactory httpClientFactory,
+            HttpContext httpContext,
+            CancellationToken ct)
+        {
+            var challengeId = GetOtpChallengeId(httpContext);
+            if (string.IsNullOrWhiteSpace(challengeId))
+            {
+                return Results.Redirect("/login?error=Sign-in verification has expired. Please sign in again.");
+            }
+
+            var response = await PostAsync<ResendSignInOtpRequest, AuthSignInResponse>(
+                httpClientFactory,
+                "api/auth/resend-sign-in-otp",
+                new ResendSignInOtpRequest(challengeId),
+                ct);
+
+            if (!response.Success || response.Data == null)
+            {
+                return RedirectWithError(
+                    BuildOtpPath(form.MaskedEmail, form.ExpiresAt, form.CodeLength, form.ReturnUrl),
+                    response.Message);
+            }
+
+            return RedirectToOtp(httpContext, response.Data, form.ReturnUrl);
+        }
+
         private static async Task<IResult> GoogleLoginAsync(
             [FromForm] GoogleLoginForm form,
             IHttpClientFactory httpClientFactory,
             HttpContext httpContext,
             CancellationToken ct)
         {
-            var response = await PostAsync<GoogleLoginForm, AuthTokenResponse>(
+            var response = await PostAsync<GoogleLoginForm, AuthSignInResponse>(
                 httpClientFactory,
                 "api/auth/google",
                 form,
@@ -97,7 +170,17 @@ namespace KMLabs.ZakaInsights.Web.Auth
                 return RedirectWithError("/login", response.Message, null);
             }
 
-            await SignInAsync(httpContext, response.Data);
+            if (response.Data.RequiresOtp)
+            {
+                return RedirectToOtp(httpContext, response.Data, "/insights");
+            }
+
+            if (response.Data.Token == null)
+            {
+                return RedirectWithError("/login", "Sign-in could not be completed.", null);
+            }
+
+            await SignInAsync(httpContext, response.Data.Token);
             return Results.Redirect("/insights");
         }
 
@@ -122,7 +205,7 @@ namespace KMLabs.ZakaInsights.Web.Auth
 
             if (!response.Success || response.Data == null)
             {
-                return RedirectWithError("/profile", response.Message, null);
+                return RedirectWithError("/profile", response.Message);
             }
 
             await RefreshProfileClaimsAsync(httpContext, response.Data, token);
@@ -166,7 +249,7 @@ namespace KMLabs.ZakaInsights.Web.Auth
 
             if (!response.Success)
             {
-                return RedirectWithError("/profile", response.Message, null);
+                return RedirectWithError("/profile", response.Message);
             }
 
             await httpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
@@ -272,6 +355,94 @@ namespace KMLabs.ZakaInsights.Web.Auth
             }
 
             return Results.Redirect(target);
+        }
+
+        private static IResult RedirectWithError(string path, string message) =>
+            RedirectWithError(path, message, null);
+
+        private static IResult RedirectToOtp(
+            HttpContext httpContext,
+            AuthSignInResponse signIn,
+            string? returnUrl)
+        {
+            if (string.IsNullOrWhiteSpace(signIn.OtpChallengeId) || !signIn.OtpExpiresAt.HasValue)
+            {
+                return RedirectWithError("/login", "Sign-in verification could not be started.");
+            }
+
+            SetOtpChallenge(httpContext, signIn.OtpChallengeId, signIn.OtpExpiresAt.Value);
+
+            var expiresAt = new DateTimeOffset(signIn.OtpExpiresAt.Value).ToUnixTimeSeconds();
+            var target = $"/verify-sign-in?maskedEmail={Uri.EscapeDataString(signIn.MaskedEmail)}&expiresAt={expiresAt}&codeLength={signIn.OtpCodeLength}";
+            var safeReturnUrl = SafeReturnUrl(returnUrl);
+
+            if (!string.IsNullOrWhiteSpace(safeReturnUrl))
+            {
+                target += $"&returnUrl={Uri.EscapeDataString(safeReturnUrl)}";
+            }
+
+            return Results.Redirect(target);
+        }
+
+        private static string? GetOtpChallengeId(HttpContext httpContext)
+        {
+            return httpContext.Request.Cookies.TryGetValue(SignInOtpChallengeCookie, out var value)
+                ? value
+                : null;
+        }
+
+        private static void SetOtpChallenge(HttpContext httpContext, string challengeId, DateTime expiresAt)
+        {
+            httpContext.Response.Cookies.Append(
+                SignInOtpChallengeCookie,
+                challengeId,
+                new CookieOptions
+                {
+                    HttpOnly = true,
+                    Secure = true,
+                    SameSite = SameSiteMode.Strict,
+                    Path = "/",
+                    Expires = new DateTimeOffset(expiresAt)
+                });
+        }
+
+        private static void ClearOtpChallenge(HttpContext httpContext)
+        {
+            httpContext.Response.Cookies.Delete(SignInOtpChallengeCookie, new CookieOptions
+            {
+                Path = "/"
+            });
+        }
+
+        private static string BuildOtpPath(
+            string? maskedEmail,
+            long expiresAt,
+            int codeLength,
+            string? returnUrl)
+        {
+            var target = "/verify-sign-in";
+            var separator = "?";
+
+            if (!string.IsNullOrWhiteSpace(maskedEmail))
+            {
+                target += $"{separator}maskedEmail={Uri.EscapeDataString(maskedEmail)}";
+                separator = "&";
+            }
+
+            if (expiresAt > 0)
+            {
+                target += $"{separator}expiresAt={expiresAt}";
+                separator = "&";
+            }
+
+            if (codeLength > 0)
+            {
+                target += $"{separator}codeLength={codeLength}";
+                separator = "&";
+            }
+
+            target += $"{separator}returnUrl={Uri.EscapeDataString(SafeReturnUrl(returnUrl))}";
+            return target;
         }
 
         private static string SafeReturnUrl(string? returnUrl)

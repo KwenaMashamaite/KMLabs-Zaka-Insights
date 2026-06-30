@@ -20,6 +20,12 @@ namespace KMLabs.ZakaInsights.DataAccess.Auth.Entities
 
         public DateTime? EmailVerificationCodeExpiresAt { get; set; }
 
+        public string? SignInOtpCodeHash { get; set; }
+
+        public DateTime? SignInOtpCodeExpiresAt { get; set; }
+
+        public string? SignInOtpChallengeHash { get; set; }
+
         public string? GoogleSubject { get; set; }
 
         public DateTime CreatedAt { get; set; }

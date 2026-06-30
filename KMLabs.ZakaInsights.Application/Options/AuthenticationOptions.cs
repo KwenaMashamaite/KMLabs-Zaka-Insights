@@ -7,5 +7,9 @@ namespace KMLabs.ZakaInsights.Application.Options
         public int AccessTokenMinutes { get; set; }
 
         public int VerificationCodeMinutes { get; set; }
+
+        public int VerificationCodeLength { get; set; }
+
+        public bool OtpVerificationEnabled { get; set; }
     }
 }
