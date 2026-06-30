@@ -4,5 +4,6 @@ namespace KMLabs.ZakaInsights.DTOs.Categorization
         string Name,
         IReadOnlyList<SaveTransactionCategoryRuleRequest> Rules,
         IReadOnlyList<int> ComponentCategoryIds,
-        IReadOnlyList<int>? ExcludedComponentCategoryIds = null);
+        IReadOnlyList<int>? ExcludedComponentCategoryIds = null,
+        int? ParentCategoryId = null);
 }

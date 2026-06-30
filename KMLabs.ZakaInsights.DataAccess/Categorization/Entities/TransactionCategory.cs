@@ -10,6 +10,12 @@ namespace KMLabs.ZakaInsights.DataAccess.Categorization.Entities
 
         public DateTime CreatedAtUtc { get; set; }
 
+        public int? ParentCategoryId { get; set; }
+
+        public TransactionCategory? ParentCategory { get; set; }
+
+        public ICollection<TransactionCategory> Subcategories { get; set; } = new List<TransactionCategory>();
+
         public ICollection<TransactionCategoryRule> Rules { get; set; } = new List<TransactionCategoryRule>();
 
         public ICollection<TransactionCategoryComponent> Components { get; set; } = new List<TransactionCategoryComponent>();

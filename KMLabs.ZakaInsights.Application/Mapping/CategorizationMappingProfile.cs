@@ -29,6 +29,8 @@ namespace KMLabs.ZakaInsights.Application.Mapping
                 category.Id,
                 category.Name,
                 category.CreatedAtUtc,
+                category.ParentCategoryId,
+                category.ParentCategory?.Name,
                 category.Rules
                     .OrderBy(rule => rule.Provider)
                     .ThenBy(rule => rule.Category)
@@ -42,6 +44,10 @@ namespace KMLabs.ZakaInsights.Application.Mapping
                 category.ParentComponents
                     .OrderBy(component => component.ParentCategory.Name)
                     .Select(MapParentComponent)
+                    .ToList(),
+                category.Subcategories
+                    .OrderBy(subcategory => subcategory.Name)
+                    .Select(MapSubcategory)
                     .ToList());
         }
 
@@ -59,6 +65,14 @@ namespace KMLabs.ZakaInsights.Application.Mapping
                 component.ParentCategoryId,
                 component.ParentCategory.Name,
                 component.IsExcluded);
+        }
+
+        private static TransactionCategoryComponent MapSubcategory(CategoryEntity category)
+        {
+            return new TransactionCategoryComponent(
+                category.Id,
+                category.Name,
+                false);
         }
 
         private static DescriptionMatchType? ToContractMatchType(EntityDescriptionMatchType? matchType)

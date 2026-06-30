@@ -53,6 +53,8 @@ namespace KMLabs.ZakaInsights.Application.Services
             var categories = await _categorizationDb.TransactionCategories
                 .AsNoTracking()
                 .Include(category => category.Rules)
+                .Include(category => category.ParentCategory)
+                .Include(category => category.Subcategories)
                 .Include(category => category.Components)
                     .ThenInclude(component => component.ChildCategory)
                 .Include(category => category.ParentComponents)
@@ -82,8 +84,15 @@ namespace KMLabs.ZakaInsights.Application.Services
                 .AsNoTracking()
                 .Where(component => component.UserId == _currentUser.UserId)
                 .ToListAsync(ct);
+            var categoryTree = await _categorizationDb.TransactionCategories
+                .AsNoTracking()
+                .Where(category => category.UserId == _currentUser.UserId)
+                .Select(category => new CategoryTreeNode(category.Id, category.ParentCategoryId))
+                .ToListAsync(ct);
 
             var membership = ResolveCategoryMembership(id, components);
+            membership.IncludedCategoryIds.UnionWith(ResolveSubcategoryIds(id, categoryTree));
+            membership.IncludedCategoryIds.ExceptWith(membership.ExcludedCategoryIds);
 
             var rules = await _categorizationDb.TransactionCategoryRules
                 .AsNoTracking()
@@ -208,14 +217,18 @@ namespace KMLabs.ZakaInsights.Application.Services
             var componentSelections = await GetValidatedComponentsAsync(
                 request.ComponentCategoryIds,
                 request.ExcludedComponentCategoryIds,
+                request.ParentCategoryId,
                 request.Rules.Count > 0,
                 null,
                 ct);
 
+            var parentCategory = await GetParentCategoryAsync(request.ParentCategoryId, null, ct);
             var category = new CategoryEntity
             {
                 UserId = _currentUser.UserId,
                 Name = request.Name.Trim(),
+                ParentCategoryId = parentCategory?.Id,
+                ParentCategory = parentCategory,
                 CreatedAtUtc = DateTime.UtcNow
             };
 
@@ -247,6 +260,7 @@ namespace KMLabs.ZakaInsights.Application.Services
 
             var category = await _categorizationDb.TransactionCategories
                 .Include(category => category.Rules)
+                .Include(category => category.ParentCategory)
                 .Include(category => category.Components)
                 .FirstOrDefaultAsync(
                     category => category.Id == id && category.UserId == _currentUser.UserId,
@@ -260,11 +274,15 @@ namespace KMLabs.ZakaInsights.Application.Services
             var componentSelections = await GetValidatedComponentsAsync(
                 request.ComponentCategoryIds,
                 request.ExcludedComponentCategoryIds,
+                request.ParentCategoryId,
                 request.Rules.Count > 0,
                 id,
                 ct);
 
+            var parentCategory = await GetParentCategoryAsync(request.ParentCategoryId, id, ct);
             category.Name = request.Name.Trim();
+            category.ParentCategoryId = parentCategory?.Id;
+            category.ParentCategory = parentCategory;
             _categorizationDb.TransactionCategoryRules.RemoveRange(category.Rules);
             _categorizationDb.TransactionCategoryComponents.RemoveRange(category.Components);
             category.Rules.Clear();
@@ -292,6 +310,8 @@ namespace KMLabs.ZakaInsights.Application.Services
             var category = await _categorizationDb.TransactionCategories
                 .AsNoTracking()
                 .Include(item => item.Rules)
+                .Include(item => item.ParentCategory)
+                .Include(item => item.Subcategories)
                 .Include(item => item.Components)
                     .ThenInclude(component => component.ChildCategory)
                 .Include(item => item.ParentComponents)
@@ -309,6 +329,7 @@ namespace KMLabs.ZakaInsights.Application.Services
             var category = await _categorizationDb.TransactionCategories
                 .Include(category => category.Components)
                 .Include(category => category.ParentComponents)
+                .Include(category => category.Subcategories)
                 .FirstOrDefaultAsync(
                     category => category.Id == id && category.UserId == _currentUser.UserId,
                     ct);
@@ -320,8 +341,27 @@ namespace KMLabs.ZakaInsights.Application.Services
 
             _categorizationDb.TransactionCategoryComponents.RemoveRange(category.Components);
             _categorizationDb.TransactionCategoryComponents.RemoveRange(category.ParentComponents);
+            await DeleteSubcategoriesAsync(category.Id, ct);
             _categorizationDb.TransactionCategories.Remove(category);
             await _categorizationDb.SaveChangesAsync(ct);
+        }
+
+        private async Task DeleteSubcategoriesAsync(int parentCategoryId, CancellationToken ct)
+        {
+            var subcategories = await _categorizationDb.TransactionCategories
+                .Include(category => category.Components)
+                .Include(category => category.ParentComponents)
+                .Where(category => category.ParentCategoryId == parentCategoryId &&
+                    category.UserId == _currentUser.UserId)
+                .ToListAsync(ct);
+
+            foreach (var subcategory in subcategories)
+            {
+                _categorizationDb.TransactionCategoryComponents.RemoveRange(subcategory.Components);
+                _categorizationDb.TransactionCategoryComponents.RemoveRange(subcategory.ParentComponents);
+                await DeleteSubcategoriesAsync(subcategory.Id, ct);
+                _categorizationDb.TransactionCategories.Remove(subcategory);
+            }
         }
 
         /// <inheritdoc />
@@ -362,6 +402,7 @@ namespace KMLabs.ZakaInsights.Application.Services
         private async Task<IReadOnlyList<ComponentSelection>> GetValidatedComponentsAsync(
             IReadOnlyList<int>? componentCategoryIds,
             IReadOnlyList<int>? excludedComponentCategoryIds,
+            int? owningParentCategoryId,
             bool allowOnlyExcludedComponents,
             int? parentCategoryId,
             CancellationToken ct)
@@ -404,6 +445,7 @@ namespace KMLabs.ZakaInsights.Application.Services
 
             var components = await _categorizationDb.TransactionCategories
                 .AsNoTracking()
+                .Include(category => category.ParentCategory)
                 .Include(category => category.Components)
                     .ThenInclude(component => component.ChildCategory)
                 .Include(category => category.ParentComponents)
@@ -414,6 +456,21 @@ namespace KMLabs.ZakaInsights.Application.Services
             if (components.Count != distinctIds.Count)
             {
                 throw new InvalidOperationException("One or more selected categories could not be found.");
+            }
+
+            var allowedComponentParentId = owningParentCategoryId.HasValue
+                ? parentCategoryId
+                : null;
+            if (owningParentCategoryId.HasValue && !allowedComponentParentId.HasValue && components.Count > 0)
+            {
+                throw new InvalidOperationException("A new subcategory cannot be based on other categories.");
+            }
+
+            if (components.Any(category => category.ParentCategoryId != allowedComponentParentId))
+            {
+                throw new InvalidOperationException(owningParentCategoryId.HasValue
+                    ? "A subcategory can only use its own subcategories."
+                    : "Subcategories cannot be included or excluded directly.");
             }
 
             var existingComponents = await _categorizationDb.TransactionCategoryComponents
@@ -448,6 +505,53 @@ namespace KMLabs.ZakaInsights.Application.Services
             return components
                 .Where(component => component.ParentCategoryId == categoryId)
                 .Any(component => CategoryTreeContains(component.ChildCategoryId, targetCategoryId, components));
+        }
+
+        private async Task<CategoryEntity?> GetParentCategoryAsync(
+            int? parentCategoryId,
+            int? categoryId,
+            CancellationToken ct)
+        {
+            if (!parentCategoryId.HasValue)
+            {
+                return null;
+            }
+
+            if (categoryId.HasValue && parentCategoryId.Value == categoryId.Value)
+            {
+                throw new InvalidOperationException("A category cannot be its own parent.");
+            }
+
+            var parent = await _categorizationDb.TransactionCategories
+                .FirstOrDefaultAsync(category => category.Id == parentCategoryId.Value &&
+                    category.UserId == _currentUser.UserId,
+                    ct);
+
+            if (parent == null)
+            {
+                throw new InvalidOperationException("Parent category not found.");
+            }
+
+            if (categoryId.HasValue)
+            {
+                var currentParentId = parent.ParentCategoryId;
+                while (currentParentId.HasValue)
+                {
+                    if (currentParentId.Value == categoryId.Value)
+                    {
+                        throw new InvalidOperationException("Category nesting cannot create a circular relationship.");
+                    }
+
+                    currentParentId = await _categorizationDb.TransactionCategories
+                        .AsNoTracking()
+                        .Where(category => category.Id == currentParentId.Value &&
+                            category.UserId == _currentUser.UserId)
+                        .Select(category => category.ParentCategoryId)
+                        .FirstOrDefaultAsync(ct);
+                }
+            }
+
+            return parent;
         }
 
         private static void Validate(SaveTransactionCategoryRequest request)
@@ -604,9 +708,13 @@ namespace KMLabs.ZakaInsights.Application.Services
             ZInTransaction transaction,
             IReadOnlyList<TransactionCategory> categories)
         {
-            if (category.Components.Count > 0)
+            if (category.Components.Count > 0 || category.Subcategories.Count > 0)
             {
                 var included = MatchesCategoryRules(category.Rules, transaction) ||
+                    category.Subcategories
+                        .Any(subcategory =>
+                            categories.FirstOrDefault(child => child.Id == subcategory.CategoryId) is { } childCategory &&
+                            MatchesCategory(childCategory, transaction, categories)) ||
                     category.Components
                         .Where(component => !component.IsExcluded)
                         .Any(component =>
@@ -626,6 +734,31 @@ namespace KMLabs.ZakaInsights.Application.Services
             }
 
             return MatchesCategoryRules(category.Rules, transaction);
+        }
+
+        private static HashSet<int> ResolveSubcategoryIds(
+            int categoryId,
+            IReadOnlyList<CategoryTreeNode> categories)
+        {
+            var result = new HashSet<int>();
+            AddSubcategoryIds(categoryId, categories, result);
+            return result;
+        }
+
+        private static void AddSubcategoryIds(
+            int categoryId,
+            IReadOnlyList<CategoryTreeNode> categories,
+            HashSet<int> result)
+        {
+            foreach (var child in categories.Where(category => category.ParentCategoryId == categoryId))
+            {
+                if (!result.Add(child.Id))
+                {
+                    continue;
+                }
+
+                AddSubcategoryIds(child.Id, categories, result);
+            }
         }
 
         private static bool MatchesCategoryRules(
@@ -777,5 +910,7 @@ namespace KMLabs.ZakaInsights.Application.Services
         private sealed record CategoryMembership(
             HashSet<int> IncludedCategoryIds,
             HashSet<int> ExcludedCategoryIds);
+
+        private sealed record CategoryTreeNode(int Id, int? ParentCategoryId);
     }
 }

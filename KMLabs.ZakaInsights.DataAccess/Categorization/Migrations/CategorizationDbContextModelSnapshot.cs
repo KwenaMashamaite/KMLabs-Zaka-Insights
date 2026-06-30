@@ -39,12 +39,17 @@ namespace KMLabs.ZakaInsights.DataAccess.Categorization.Migrations
                         .HasMaxLength(120)
                         .HasColumnType("character varying(120)");
 
+                    b.Property<int?>("ParentCategoryId")
+                        .HasColumnType("integer");
+
                     b.Property<string>("UserId")
                         .IsRequired()
                         .HasMaxLength(128)
                         .HasColumnType("character varying(128)");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("ParentCategoryId");
 
                     b.HasIndex("UserId", "Name")
                         .IsUnique();
@@ -127,6 +132,16 @@ namespace KMLabs.ZakaInsights.DataAccess.Categorization.Migrations
                     b.ToTable("TransactionCategoryRules", "categorization");
                 });
 
+            modelBuilder.Entity("KMLabs.ZakaInsights.DataAccess.Categorization.Entities.TransactionCategory", b =>
+                {
+                    b.HasOne("KMLabs.ZakaInsights.DataAccess.Categorization.Entities.TransactionCategory", "ParentCategory")
+                        .WithMany("Subcategories")
+                        .HasForeignKey("ParentCategoryId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("ParentCategory");
+                });
+
             modelBuilder.Entity("KMLabs.ZakaInsights.DataAccess.Categorization.Entities.TransactionCategoryComponent", b =>
                 {
                     b.HasOne("KMLabs.ZakaInsights.DataAccess.Categorization.Entities.TransactionCategory", "ChildCategory")
@@ -164,6 +179,8 @@ namespace KMLabs.ZakaInsights.DataAccess.Categorization.Migrations
                     b.Navigation("ParentComponents");
 
                     b.Navigation("Rules");
+
+                    b.Navigation("Subcategories");
                 });
 #pragma warning restore 612, 618
         }

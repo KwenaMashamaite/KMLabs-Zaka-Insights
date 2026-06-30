@@ -699,6 +699,15 @@
                                             <h3>@SelectedTransactionCategory.Name</h3>
                                         </div>
                                         <div class="savings-goal-header-actions">
+                                            @if (CanNavigateBackCategory)
+                                            {
+                                                <button type="button" @onclick="NavigateBackTransactionCategory">Back</button>
+                                            }
+                                            @if (CanNavigateForwardCategory)
+                                            {
+                                                <button type="button" @onclick="NavigateForwardTransactionCategory">Forward</button>
+                                            }
+                                            <button type="button" @onclick="() => OpenCreateSubcategoryDialog(SelectedTransactionCategory)">Add subcategory</button>
                                             <button type="button" @onclick="() => OpenEditCategoryDialog(SelectedTransactionCategory)">Edit</button>
                                             <button type="button" @onclick="() => OpenDeleteCategoryDialog(SelectedTransactionCategory)">Delete</button>
                                         </div>
@@ -793,7 +802,41 @@
                                                                         <MudButton Variant="Variant.Outlined"
                                                                                    Color="Color.Primary"
                                                                                    Size="Size.Small"
-                                                                                   OnClick="() => SelectTransactionCategory(component.CategoryId)">
+                                                                                   OnClick="() => NavigateToTransactionCategory(component.CategoryId)">
+                                                                            View
+                                                                        </MudButton>
+                                                                    </td>
+                                                                </tr>
+                                                            }
+                                                        </tbody>
+                                                    </table>
+                                                </div>
+                                            }
+
+                                            @if (SelectedTransactionCategory.Subcategories.Count > 0)
+                                            {
+                                                <div class="panel-subheading">
+                                                    <span>Subcategories</span>
+                                                    <strong>@SelectedTransactionCategory.Subcategories.Count</strong>
+                                                </div>
+                                                <div class="budget-rules-table">
+                                                    <table class="insights-native-table">
+                                                        <thead>
+                                                            <tr>
+                                                                <th>Subcategory</th>
+                                                                <th></th>
+                                                            </tr>
+                                                        </thead>
+                                                        <tbody>
+                                                            @foreach (var subcategory in SelectedTransactionCategory.Subcategories)
+                                                            {
+                                                                <tr>
+                                                                    <td>@subcategory.Name</td>
+                                                                    <td class="table-action-cell">
+                                                                        <MudButton Variant="Variant.Outlined"
+                                                                                   Color="Color.Primary"
+                                                                                   Size="Size.Small"
+                                                                                   OnClick="() => NavigateToTransactionCategory(subcategory.CategoryId)">
                                                                             View
                                                                         </MudButton>
                                                                     </td>
@@ -838,6 +881,7 @@
 
                                             @if (SelectedTransactionCategory.Parents.Count == 0 &&
                                                 SelectedTransactionCategory.Components.Count == 0 &&
+                                                SelectedTransactionCategory.Subcategories.Count == 0 &&
                                                 SelectedTransactionCategory.Rules.Count == 0)
                                             {
                                                 <div class="budget-empty-state">

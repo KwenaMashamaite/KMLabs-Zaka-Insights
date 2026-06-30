@@ -64,6 +64,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
         private string? agentInstruction;
         private int? selectedCategoryId;
         private int? editingCategoryId;
+        private int? categoryParentId;
         private int? editingCategoryRuleIndex;
         private string? categoryName;
         private HashSet<string> categoryRuleProviders = new(StringComparer.OrdinalIgnoreCase);
@@ -77,6 +78,8 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
         private TransactionCategory? categoryPendingDeletion;
         private List<int> componentCategoryIds = [];
         private List<int> excludedComponentCategoryIds = [];
+        private List<int> categoryNavigationBackIds = [];
+        private List<int> categoryNavigationForwardIds = [];
 
         private static readonly CultureInfo CurrencyCulture = CultureInfo.GetCultureInfo("en-ZA");
         private const string CustomDateRangeKey = "custom";
@@ -222,6 +225,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
 
         private IReadOnlyList<TransactionCategory> VisibleTransactionCategories =>
             transactionCategories
+                .Where(category => !category.ParentCategoryId.HasValue)
                 .OrderBy(category => category.Name)
                 .ToList();
 
@@ -242,7 +246,8 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
                     return [];
                 }
 
-                if (SelectedTransactionCategory.Components.Count == 0)
+                if (SelectedTransactionCategory.Components.Count == 0 &&
+                    SelectedTransactionCategory.Subcategories.Count == 0)
                 {
                     if (selectedCategoryTransactions.Count == 0)
                     {
@@ -276,8 +281,17 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
                         selectedCategoryTransactions.Where(transaction => MatchesCategory(category, transaction))))
                     .Where(item => item.Amount > 0m || item.TransactionCount > 0);
 
+                var subcategoryBreakdownItems = SelectedTransactionCategory.Subcategories
+                    .Select(subcategory => transactionCategories.FirstOrDefault(category => category.Id == subcategory.CategoryId))
+                    .Where(category => category != null)
+                    .Select(category => CreateCategoryBreakdownItem(
+                        category!.Name,
+                        selectedCategoryTransactions.Where(transaction => MatchesCategory(category, transaction))))
+                    .Where(item => item.Amount > 0m || item.TransactionCount > 0);
+
                 return ruleBreakdownItems
                     .Concat(componentBreakdownItems)
+                    .Concat(subcategoryBreakdownItems)
                     .OrderByDescending(item => item.Amount)
                     .ThenBy(item => item.Name)
                     .ToList();
@@ -332,8 +346,13 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
                     .Concat(excludedComponentCategoryIds)
                     .ToHashSet();
 
+                int? componentParentId = categoryParentId.HasValue
+                    ? currentId ?? -1
+                    : null;
+
                 return transactionCategories
                     .Where(category => !currentId.HasValue || category.Id != currentId.Value)
+                    .Where(category => category.ParentCategoryId == componentParentId)
                     .Where(category => !selectedIds.Contains(category.Id))
                     .OrderBy(category => category.Name)
                     .ToList();
@@ -1013,7 +1032,68 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
             return SelectedTransactionCategory?.Id == category.Id ? "selected" : string.Empty;
         }
 
+        private bool CanNavigateBackCategory => categoryNavigationBackIds.Count > 0;
+
+        private bool CanNavigateForwardCategory => categoryNavigationForwardIds.Count > 0;
+
         private async Task SelectTransactionCategory(int categoryId)
+        {
+            categoryNavigationBackIds = [];
+            categoryNavigationForwardIds = [];
+            await SelectTransactionCategoryCore(categoryId);
+        }
+
+        private async Task NavigateToTransactionCategory(int categoryId)
+        {
+            if (categoryId <= 0 || categoryId == selectedCategoryId)
+            {
+                return;
+            }
+
+            if (selectedCategoryId.HasValue)
+            {
+                categoryNavigationBackIds.Add(selectedCategoryId.Value);
+            }
+
+            categoryNavigationForwardIds = [];
+            await SelectTransactionCategoryCore(categoryId);
+        }
+
+        private async Task NavigateBackTransactionCategory()
+        {
+            if (categoryNavigationBackIds.Count == 0)
+            {
+                return;
+            }
+
+            if (selectedCategoryId.HasValue)
+            {
+                categoryNavigationForwardIds.Add(selectedCategoryId.Value);
+            }
+
+            var previousCategoryId = categoryNavigationBackIds[^1];
+            categoryNavigationBackIds.RemoveAt(categoryNavigationBackIds.Count - 1);
+            await SelectTransactionCategoryCore(previousCategoryId);
+        }
+
+        private async Task NavigateForwardTransactionCategory()
+        {
+            if (categoryNavigationForwardIds.Count == 0)
+            {
+                return;
+            }
+
+            if (selectedCategoryId.HasValue)
+            {
+                categoryNavigationBackIds.Add(selectedCategoryId.Value);
+            }
+
+            var nextCategoryId = categoryNavigationForwardIds[^1];
+            categoryNavigationForwardIds.RemoveAt(categoryNavigationForwardIds.Count - 1);
+            await SelectTransactionCategoryCore(nextCategoryId);
+        }
+
+        private async Task SelectTransactionCategoryCore(int categoryId)
         {
             selectedCategoryId = categoryId;
             categoryDetailView = CategoryDetailView.Transactions;
@@ -1065,7 +1145,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
                 return;
             }
 
-            await SelectTransactionCategory(parentCategoryId);
+            await NavigateToTransactionCategory(parentCategoryId);
         }
 
         private static string GetCategoryRuleSectionLabel(TransactionCategory category)
@@ -1075,7 +1155,10 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
 
         private static int GetCategoryRuleSectionCount(TransactionCategory category)
         {
-            return category.Parents.Count + category.Components.Count + GetCategoryRuleRows(category.Rules).Count;
+            return category.Parents.Count +
+                category.Components.Count +
+                category.Subcategories.Count +
+                GetCategoryRuleRows(category.Rules).Count;
         }
 
         private static string FormatCategoryRuleLabel(EditableCategoryRuleRow rule)
@@ -1274,6 +1357,20 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
         private void OpenCreateCategoryDialog()
         {
             editingCategoryId = null;
+            categoryParentId = null;
+            categoryName = null;
+            categoryRules = [];
+            componentCategoryIds = [];
+            excludedComponentCategoryIds = [];
+            ClearCategoryRuleForm();
+            categoryActionErrorMessage = null;
+            isCategoryDialogOpen = true;
+        }
+
+        private void OpenCreateSubcategoryDialog(TransactionCategory parentCategory)
+        {
+            editingCategoryId = null;
+            categoryParentId = parentCategory.Id;
             categoryName = null;
             categoryRules = [];
             componentCategoryIds = [];
@@ -1286,6 +1383,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
         private void OpenEditCategoryDialog(TransactionCategory category)
         {
             editingCategoryId = category.Id;
+            categoryParentId = category.ParentCategoryId;
             categoryName = category.Name;
             categoryRules = category.Rules
                 .Select(rule => new SaveTransactionCategoryRuleRequest(
@@ -1313,6 +1411,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
             isCategoryDialogOpen = false;
             isCategoryRuleDialogOpen = false;
             editingCategoryId = null;
+            categoryParentId = null;
             categoryActionErrorMessage = null;
             componentCategoryIds = [];
             excludedComponentCategoryIds = [];
@@ -1334,7 +1433,8 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
                     categoryName?.Trim() ?? string.Empty,
                     categoryRules,
                     componentCategoryIds,
-                    excludedComponentCategoryIds);
+                    excludedComponentCategoryIds,
+                    categoryParentId);
 
                 TransactionCategory savedCategory;
                 if (editingCategoryId.HasValue)
@@ -1697,9 +1797,13 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
 
         private bool MatchesCategory(TransactionCategory category, InsightTransactionRow transaction)
         {
-            if (category.Components.Count > 0)
+            if (category.Components.Count > 0 || category.Subcategories.Count > 0)
             {
                 var included = MatchesCategoryRules(category.Rules, transaction) ||
+                    category.Subcategories
+                    .Any(subcategory =>
+                        transactionCategories.FirstOrDefault(child => child.Id == subcategory.CategoryId) is { } childCategory &&
+                        MatchesCategory(childCategory, transaction)) ||
                     category.Components
                     .Where(component => !component.IsExcluded)
                     .Any(component =>

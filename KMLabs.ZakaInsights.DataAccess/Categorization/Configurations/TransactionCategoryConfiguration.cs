@@ -23,6 +23,11 @@ namespace KMLabs.ZakaInsights.DataAccess.Categorization.Configurations
             builder.HasIndex(category => new { category.UserId, category.Name })
                 .IsUnique();
 
+            builder.HasOne(category => category.ParentCategory)
+                .WithMany(category => category.Subcategories)
+                .HasForeignKey(category => category.ParentCategoryId)
+                .OnDelete(DeleteBehavior.Restrict);
+
             builder.HasMany(category => category.Rules)
                 .WithOne(rule => rule.TransactionCategory)
                 .HasForeignKey(rule => rule.TransactionCategoryId)
