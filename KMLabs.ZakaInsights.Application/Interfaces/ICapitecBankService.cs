@@ -71,6 +71,15 @@ namespace KMLabs.ZakaInsights.Application.Interfaces
             CapitecBankTransactionFilter filter,
             CancellationToken ct = default);
 
+        Task<CapitecBankTransaction> UpdateTransactionDescriptionOverrideAsync(
+            int transactionId,
+            string descriptionOverride,
+            CancellationToken ct = default);
+
+        Task<CapitecBankTransaction> ClearTransactionDescriptionOverrideAsync(
+            int transactionId,
+            CancellationToken ct = default);
+
         /// <summary>
         /// Gets Capitec transaction summaries that match the supplied filter.
         /// </summary>

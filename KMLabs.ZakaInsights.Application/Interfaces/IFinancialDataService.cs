@@ -62,5 +62,16 @@ namespace KMLabs.ZakaInsights.Application.Interfaces
             string provider,
             ZInTransactionFilter filter,
             CancellationToken ct = default);
+
+        Task<ZInTransaction> UpdateTransactionDescriptionOverrideAsync(
+            string provider,
+            int transactionId,
+            UpdateZInTransactionDescriptionOverrideRequest request,
+            CancellationToken ct = default);
+
+        Task<ZInTransaction> ClearTransactionDescriptionOverrideAsync(
+            string provider,
+            int transactionId,
+            CancellationToken ct = default);
     }
 }

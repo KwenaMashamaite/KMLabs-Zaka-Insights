@@ -19,6 +19,7 @@ namespace KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Entities
         public string Type { get; set; } = string.Empty;
 
         public string Details { get; set; } = string.Empty;
+        public string? DetailsOverride { get; set; }
 
         public DiscoveryTransactionImportSource ImportSource { get; set; }
             = DiscoveryTransactionImportSource.statementFile;

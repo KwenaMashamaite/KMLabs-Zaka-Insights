@@ -33,6 +33,8 @@ namespace KMLabs.ZakaInsights.Application.Mapping
 
             CreateMap<CapitecBankTransaction, ZInTransaction>()
                 .ForCtorParam(nameof(ZInTransaction.Provider), options => options.MapFrom(_ => FinancialProviders.Capitec.Key))
+                .ForCtorParam(nameof(ZInTransaction.OriginalDescription), options => options.MapFrom(source => source.OriginalDescription))
+                .ForCtorParam(nameof(ZInTransaction.DescriptionOverride), options => options.MapFrom(source => source.DescriptionOverride))
                 .ForCtorParam(nameof(ZInTransaction.Category), options => options.MapFrom(source => source.Classification))
                 .ForCtorParam(nameof(ZInTransaction.MoneyOut), options => options.MapFrom(source => Absolute(source.MoneyOut)))
                 .ForCtorParam(nameof(ZInTransaction.Fee), options => options.MapFrom(source => Absolute(source.Fee)))
@@ -42,6 +44,8 @@ namespace KMLabs.ZakaInsights.Application.Mapping
             CreateMap<DiscoveryBankTransaction, ZInTransaction>()
                 .ForCtorParam(nameof(ZInTransaction.Provider), options => options.MapFrom(_ => FinancialProviders.Discovery.Key))
                 .ForCtorParam(nameof(ZInTransaction.Description), options => options.MapFrom(source => source.Details))
+                .ForCtorParam(nameof(ZInTransaction.OriginalDescription), options => options.MapFrom(source => source.OriginalDetails))
+                .ForCtorParam(nameof(ZInTransaction.DescriptionOverride), options => options.MapFrom(source => source.DetailsOverride))
                 .ForCtorParam(nameof(ZInTransaction.Category), options => options.MapFrom(source => source.Type))
                 .ForCtorParam(nameof(ZInTransaction.MoneyIn), options => options.MapFrom(source => source.IsCredit ? source.Amount : (decimal?)null))
                 .ForCtorParam(nameof(ZInTransaction.MoneyOut), options => options.MapFrom(source => source.IsCredit ? (decimal?)null : source.Amount))

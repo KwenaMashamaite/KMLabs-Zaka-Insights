@@ -561,7 +561,56 @@
                                                     title="@(transaction.IsMatchedInternalTransfer ? "Matched inter-account transfer" : null)">
                                                     <td>@transaction.Date.ToString("dd MMM yyyy")</td>
                                                     <td>@transaction.AccountNumber</td>
-                                                    <td>@transaction.Description</td>
+                                                    <td class="transaction-description-cell">
+                                                        @if (IsEditingDescription(transaction))
+                                                        {
+                                                            <div class="transaction-description-edit">
+                                                                <input value="@editingDescriptionValue"
+                                                                       @oninput="OnEditingDescriptionChanged"
+                                                                       @onkeydown="@(args => OnDescriptionEditKeyDown(args, transaction))"
+                                                                       aria-label="Transaction description" />
+                                                                <button type="button"
+                                                                        disabled="@isSavingTransactionDescription"
+                                                                        @onclick="() => SaveTransactionDescriptionAsync(transaction)">
+                                                                    Save
+                                                                </button>
+                                                                <button type="button"
+                                                                        disabled="@isSavingTransactionDescription"
+                                                                        @onclick="CancelTransactionDescriptionEdit">
+                                                                    Cancel
+                                                                </button>
+                                                            </div>
+                                                        }
+                                                        else
+                                                        {
+                                                            <div class="transaction-description-display">
+                                                                <span>@transaction.Description</span>
+                                                                @if (transaction.HasDescriptionOverride)
+                                                                {
+                                                                    <span class="transaction-description-override"
+                                                                          title="@($"Original: {transaction.OriginalDescription}")">
+                                                                        Override
+                                                                    </span>
+                                                                }
+                                                                <div class="transaction-description-actions">
+                                                                    <button type="button"
+                                                                            aria-label="Edit transaction description"
+                                                                            @onclick="() => BeginTransactionDescriptionEdit(transaction)">
+                                                                        <MudIcon Icon="@Icons.Material.Rounded.Edit" Size="Size.Small" />
+                                                                    </button>
+                                                                    @if (transaction.HasDescriptionOverride)
+                                                                    {
+                                                                        <button type="button"
+                                                                                aria-label="Revert transaction description"
+                                                                                disabled="@isSavingTransactionDescription"
+                                                                                @onclick="() => RevertTransactionDescriptionAsync(transaction)">
+                                                                            <MudIcon Icon="@Icons.Material.Rounded.Restore" Size="Size.Small" />
+                                                                        </button>
+                                                                    }
+                                                                </div>
+                                                            </div>
+                                                        }
+                                                    </td>
                                                     <td>@transaction.Category</td>
                                                     <td class="numeric-cell">@FormatOptionalCurrency(transaction.MoneyIn)</td>
                                                     <td class="numeric-cell">@FormatOptionalCurrency(transaction.MoneyOut)</td>
@@ -926,7 +975,56 @@
                                                                     title="@(transaction.IsMatchedInternalTransfer ? "Matched inter-account transfer" : null)">
                                                                     <td>@transaction.Provider</td>
                                                                     <td>@transaction.Date.ToString("dd MMM yyyy")</td>
-                                                                    <td>@transaction.Description</td>
+                                                                    <td class="transaction-description-cell">
+                                                                        @if (IsEditingDescription(transaction))
+                                                                        {
+                                                                            <div class="transaction-description-edit">
+                                                                                <input value="@editingDescriptionValue"
+                                                                                       @oninput="OnEditingDescriptionChanged"
+                                                                                       @onkeydown="@(args => OnDescriptionEditKeyDown(args, transaction))"
+                                                                                       aria-label="Transaction description" />
+                                                                                <button type="button"
+                                                                                        disabled="@isSavingTransactionDescription"
+                                                                                        @onclick="() => SaveTransactionDescriptionAsync(transaction)">
+                                                                                    Save
+                                                                                </button>
+                                                                                <button type="button"
+                                                                                        disabled="@isSavingTransactionDescription"
+                                                                                        @onclick="CancelTransactionDescriptionEdit">
+                                                                                    Cancel
+                                                                                </button>
+                                                                            </div>
+                                                                        }
+                                                                        else
+                                                                        {
+                                                                            <div class="transaction-description-display">
+                                                                                <span>@transaction.Description</span>
+                                                                                @if (transaction.HasDescriptionOverride)
+                                                                                {
+                                                                                    <span class="transaction-description-override"
+                                                                                          title="@($"Original: {transaction.OriginalDescription}")">
+                                                                                        Override
+                                                                                    </span>
+                                                                                }
+                                                                                <div class="transaction-description-actions">
+                                                                                    <button type="button"
+                                                                                            aria-label="Edit transaction description"
+                                                                                            @onclick="() => BeginTransactionDescriptionEdit(transaction)">
+                                                                                        <MudIcon Icon="@Icons.Material.Rounded.Edit" Size="Size.Small" />
+                                                                                    </button>
+                                                                                    @if (transaction.HasDescriptionOverride)
+                                                                                    {
+                                                                                        <button type="button"
+                                                                                                aria-label="Revert transaction description"
+                                                                                                disabled="@isSavingTransactionDescription"
+                                                                                                @onclick="() => RevertTransactionDescriptionAsync(transaction)">
+                                                                                            <MudIcon Icon="@Icons.Material.Rounded.Restore" Size="Size.Small" />
+                                                                                        </button>
+                                                                                    }
+                                                                                </div>
+                                                                            </div>
+                                                                        }
+                                                                    </td>
                                                                     <td>@transaction.Category</td>
                                                                     <td class="numeric-cell">@FormatOptionalCurrency(transaction.MoneyIn)</td>
                                                                     <td class="numeric-cell">@FormatOptionalCurrency(transaction.MoneyOut)</td>

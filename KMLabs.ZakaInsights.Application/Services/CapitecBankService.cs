@@ -273,15 +273,50 @@ namespace KMLabs.ZakaInsights.Application.Services
 
             return await query
                 .Select(transaction => new CapitecBankTransaction(
+                    transaction.Id,
                     transaction.Statement.Account.AccountNumber,
                     transaction.Date,
+                    transaction.DescriptionOverride ?? transaction.Description,
                     transaction.Description,
+                    transaction.DescriptionOverride,
                     transaction.Classification.Name,
                     transaction.MoneyIn,
                     transaction.MoneyOut,
                     transaction.Fee,
                     transaction.Balance))
                 .ToListAsync(ct);
+        }
+
+        /// <inheritdoc />
+        public async Task<CapitecBankTransaction> UpdateTransactionDescriptionOverrideAsync(
+            int transactionId,
+            string descriptionOverride,
+            CancellationToken ct = default)
+        {
+            var cleanDescription = Clean(descriptionOverride)
+                ?? throw new InvalidOperationException("Description is required.");
+            var transaction = await GetEditableTransactionAsync(transactionId, ct);
+
+            transaction.DescriptionOverride = string.Equals(
+                transaction.Description,
+                cleanDescription,
+                StringComparison.Ordinal)
+                    ? null
+                    : cleanDescription;
+
+            await _db.SaveChangesAsync(ct);
+            return ToDto(transaction);
+        }
+
+        /// <inheritdoc />
+        public async Task<CapitecBankTransaction> ClearTransactionDescriptionOverrideAsync(
+            int transactionId,
+            CancellationToken ct = default)
+        {
+            var transaction = await GetEditableTransactionAsync(transactionId, ct);
+            transaction.DescriptionOverride = null;
+            await _db.SaveChangesAsync(ct);
+            return ToDto(transaction);
         }
 
         /// <inheritdoc />
@@ -350,7 +385,7 @@ namespace KMLabs.ZakaInsights.Application.Services
             return await _db.Transactions
                 .AsNoTracking()
                 .Where(transaction => transaction.Statement.Account.UserId == userId)
-                .Select(transaction => transaction.Description)
+                .Select(transaction => transaction.DescriptionOverride ?? transaction.Description)
                 .Distinct()
                 .OrderBy(description => description)
                 .ToListAsync(ct);
@@ -473,7 +508,8 @@ namespace KMLabs.ZakaInsights.Application.Services
             if (description != null)
             {
                 var descriptionSearch = description.ToLower();
-                query = query.Where(transaction => transaction.Description.ToLower().Contains(descriptionSearch));
+                query = query.Where(transaction =>
+                    (transaction.DescriptionOverride ?? transaction.Description).ToLower().Contains(descriptionSearch));
             }
 
             var classification = Clean(filter.Classification);
@@ -551,7 +587,7 @@ namespace KMLabs.ZakaInsights.Application.Services
         {
             var ordered = sort.SortBy switch
             {
-                CapitecBankTransactionSortBy.Description => Sort(query, sort.Direction, transaction => transaction.Description),
+                CapitecBankTransactionSortBy.Description => Sort(query, sort.Direction, transaction => transaction.DescriptionOverride ?? transaction.Description),
                 CapitecBankTransactionSortBy.Classification => Sort(query, sort.Direction, transaction => transaction.Classification.Name),
                 CapitecBankTransactionSortBy.MoneyIn => Sort(query, sort.Direction, transaction => transaction.MoneyIn),
                 CapitecBankTransactionSortBy.MoneyOut => Sort(query, sort.Direction, transaction => transaction.MoneyOut),
@@ -629,6 +665,36 @@ namespace KMLabs.ZakaInsights.Application.Services
         private static string? Clean(string? value)
         {
             return string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+        }
+
+        private async Task<CapitecTransactionEntity> GetEditableTransactionAsync(
+            int transactionId,
+            CancellationToken ct)
+        {
+            return await _db.Transactions
+                .Include(transaction => transaction.Statement)
+                .ThenInclude(statement => statement.Account)
+                .Include(transaction => transaction.Classification)
+                .SingleOrDefaultAsync(transaction =>
+                    transaction.Id == transactionId &&
+                    transaction.Statement.Account.UserId == _currentUser.UserId, ct)
+                ?? throw new InvalidOperationException("The selected transaction could not be found.");
+        }
+
+        private static CapitecBankTransaction ToDto(CapitecTransactionEntity transaction)
+        {
+            return new CapitecBankTransaction(
+                transaction.Id,
+                transaction.Statement.Account.AccountNumber,
+                transaction.Date,
+                transaction.DescriptionOverride ?? transaction.Description,
+                transaction.Description,
+                transaction.DescriptionOverride,
+                transaction.Classification.Name,
+                transaction.MoneyIn,
+                transaction.MoneyOut,
+                transaction.Fee,
+                transaction.Balance);
         }
 
         private static IReadOnlyList<string> Clean(IReadOnlyCollection<string>? values)

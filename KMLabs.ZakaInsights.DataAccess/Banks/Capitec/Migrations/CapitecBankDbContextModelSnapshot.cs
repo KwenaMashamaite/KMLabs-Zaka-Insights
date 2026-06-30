@@ -249,6 +249,10 @@ namespace KMLabs.ZakaInsights.DataAccess.Banks.Capitec.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)");
 
+                    b.Property<string>("DescriptionOverride")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
                     b.Property<decimal?>("Fee")
                         .HasPrecision(18, 2)
                         .HasColumnType("numeric(18,2)");

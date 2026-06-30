@@ -347,15 +347,50 @@ namespace KMLabs.ZakaInsights.Application.Services
 
             return await query
                 .Select(transaction => new DiscoveryBankTransaction(
+                    transaction.Id,
                     transaction.Statement.Account.AccountNumber,
                     transaction.Date,
                     transaction.Type,
                     transaction.CardNumberMasked,
+                    transaction.DetailsOverride ?? transaction.Details,
                     transaction.Details,
+                    transaction.DetailsOverride,
                     transaction.ImportSource.ToString(),
                     transaction.Amount,
                     transaction.IsCredit))
                 .ToListAsync(ct);
+        }
+
+        /// <inheritdoc />
+        public async Task<DiscoveryBankTransaction> UpdateTransactionDescriptionOverrideAsync(
+            int transactionId,
+            string descriptionOverride,
+            CancellationToken ct = default)
+        {
+            var cleanDescription = Clean(descriptionOverride)
+                ?? throw new InvalidOperationException("Description is required.");
+            var transaction = await GetEditableTransactionAsync(transactionId, ct);
+
+            transaction.DetailsOverride = string.Equals(
+                transaction.Details,
+                cleanDescription,
+                StringComparison.Ordinal)
+                    ? null
+                    : cleanDescription;
+
+            await _db.SaveChangesAsync(ct);
+            return ToDto(transaction);
+        }
+
+        /// <inheritdoc />
+        public async Task<DiscoveryBankTransaction> ClearTransactionDescriptionOverrideAsync(
+            int transactionId,
+            CancellationToken ct = default)
+        {
+            var transaction = await GetEditableTransactionAsync(transactionId, ct);
+            transaction.DetailsOverride = null;
+            await _db.SaveChangesAsync(ct);
+            return ToDto(transaction);
         }
 
         /// <inheritdoc />
@@ -449,7 +484,7 @@ namespace KMLabs.ZakaInsights.Application.Services
             return await _db.Transactions
                 .AsNoTracking()
                 .Where(transaction => transaction.Statement.Account.UserId == userId)
-                .Select(transaction => transaction.Details)
+                .Select(transaction => transaction.DetailsOverride ?? transaction.Details)
                 .Distinct()
                 .OrderBy(details => details)
                 .ToListAsync(ct);
@@ -568,7 +603,8 @@ namespace KMLabs.ZakaInsights.Application.Services
             if (details != null)
             {
                 var detailsSearch = details.ToLower();
-                query = query.Where(transaction => transaction.Details.ToLower().Contains(detailsSearch));
+                query = query.Where(transaction =>
+                    (transaction.DetailsOverride ?? transaction.Details).ToLower().Contains(detailsSearch));
             }
 
             if (filter.MinimumAmount.HasValue)
@@ -597,7 +633,7 @@ namespace KMLabs.ZakaInsights.Application.Services
             {
                 DiscoveryBankTransactionSortBy.Type => Sort(query, sort.Direction, transaction => transaction.Type),
                 DiscoveryBankTransactionSortBy.CardNumberMasked => Sort(query, sort.Direction, transaction => transaction.CardNumberMasked),
-                DiscoveryBankTransactionSortBy.Details => Sort(query, sort.Direction, transaction => transaction.Details),
+                DiscoveryBankTransactionSortBy.Details => Sort(query, sort.Direction, transaction => transaction.DetailsOverride ?? transaction.Details),
                 DiscoveryBankTransactionSortBy.Amount => Sort(query, sort.Direction, transaction => transaction.Amount),
                 DiscoveryBankTransactionSortBy.IsCredit => Sort(query, sort.Direction, transaction => transaction.IsCredit),
                 _ => Sort(query, sort.Direction, transaction => transaction.Date)
@@ -614,6 +650,35 @@ namespace KMLabs.ZakaInsights.Application.Services
             return direction == TransactionSortDirection.Descending
                 ? query.OrderByDescending(keySelector)
                 : query.OrderBy(keySelector);
+        }
+
+        private async Task<DiscoveryTransactionEntity> GetEditableTransactionAsync(
+            int transactionId,
+            CancellationToken ct)
+        {
+            return await _db.Transactions
+                .Include(transaction => transaction.Statement)
+                .ThenInclude(statement => statement.Account)
+                .SingleOrDefaultAsync(transaction =>
+                    transaction.Id == transactionId &&
+                    transaction.Statement.Account.UserId == _currentUser.UserId, ct)
+                ?? throw new InvalidOperationException("The selected transaction could not be found.");
+        }
+
+        private static DiscoveryBankTransaction ToDto(DiscoveryTransactionEntity transaction)
+        {
+            return new DiscoveryBankTransaction(
+                transaction.Id,
+                transaction.Statement.Account.AccountNumber,
+                transaction.Date,
+                transaction.Type,
+                transaction.CardNumberMasked,
+                transaction.DetailsOverride ?? transaction.Details,
+                transaction.Details,
+                transaction.DetailsOverride,
+                transaction.ImportSource.ToString(),
+                transaction.Amount,
+                transaction.IsCredit);
         }
 
         private static TransactionSummary BuildSummary(

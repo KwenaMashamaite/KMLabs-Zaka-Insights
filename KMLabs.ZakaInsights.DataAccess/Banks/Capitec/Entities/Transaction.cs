@@ -9,6 +9,7 @@
 
         public DateTime Date { get; set; }
         public string Description { get; set; } = null!;
+        public string? DescriptionOverride { get; set; }
 
         public int ClassificationId { get; set; }
         public Classification Classification { get; set; } = null!;

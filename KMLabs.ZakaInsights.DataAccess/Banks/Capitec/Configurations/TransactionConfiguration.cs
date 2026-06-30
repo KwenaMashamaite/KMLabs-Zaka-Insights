@@ -18,6 +18,9 @@ namespace KMLabs.ZakaInsights.DataAccess.Banks.Capitec.Configurations
                 .IsRequired()
                 .HasMaxLength(500);
 
+            builder.Property(x => x.DescriptionOverride)
+                .HasMaxLength(500);
+
             builder.Property(x => x.MoneyIn).HasPrecision(18, 2);
             builder.Property(x => x.MoneyOut).HasPrecision(18, 2);
             builder.Property(x => x.Fee).HasPrecision(18, 2);

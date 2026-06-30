@@ -124,6 +124,9 @@ namespace KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<string>("DetailsOverride")
+                        .HasColumnType("text");
+
                     b.Property<string>("ImportSource")
                         .IsRequired()
                         .ValueGeneratedOnAdd()

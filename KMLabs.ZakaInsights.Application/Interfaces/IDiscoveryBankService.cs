@@ -91,6 +91,15 @@ namespace KMLabs.ZakaInsights.Application.Interfaces
             DiscoveryBankTransactionFilter filter,
             CancellationToken ct = default);
 
+        Task<DiscoveryBankTransaction> UpdateTransactionDescriptionOverrideAsync(
+            int transactionId,
+            string descriptionOverride,
+            CancellationToken ct = default);
+
+        Task<DiscoveryBankTransaction> ClearTransactionDescriptionOverrideAsync(
+            int transactionId,
+            CancellationToken ct = default);
+
         /// <summary>
         /// Gets Discovery Bank transaction summaries that match the supplied filter.
         /// </summary>

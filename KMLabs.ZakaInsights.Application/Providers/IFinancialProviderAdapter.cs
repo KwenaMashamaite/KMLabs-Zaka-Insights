@@ -26,5 +26,14 @@ namespace KMLabs.ZakaInsights.Application.Providers
         Task<ZInTransactionQueryResult> QueryTransactionsAsync(
             ZInTransactionFilter filter,
             CancellationToken ct);
+
+        Task<ZInTransaction> UpdateTransactionDescriptionOverrideAsync(
+            int transactionId,
+            UpdateZInTransactionDescriptionOverrideRequest request,
+            CancellationToken ct);
+
+        Task<ZInTransaction> ClearTransactionDescriptionOverrideAsync(
+            int transactionId,
+            CancellationToken ct);
     }
 }

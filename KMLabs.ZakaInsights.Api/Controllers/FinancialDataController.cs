@@ -138,5 +138,49 @@ namespace KMLabs.ZakaInsights.Api.Controllers
 
             return Ok(result);
         }
+
+        /// <summary>
+        /// Sets a user-defined transaction description override.
+        /// </summary>
+        [HttpPut("providers/{provider}/transactions/{transactionId:int}/description-override")]
+        public async Task<IActionResult> UpdateTransactionDescriptionOverride(
+            string provider,
+            int transactionId,
+            [FromBody] UpdateZInTransactionDescriptionOverrideRequest request,
+            CancellationToken ct)
+        {
+            var transaction = await _financialDataService.UpdateTransactionDescriptionOverrideAsync(
+                provider,
+                transactionId,
+                request,
+                ct);
+
+            var result = ApiResponse<ZInTransaction>.SuccessResponse(
+                "Transaction description updated successfully.",
+                transaction);
+
+            return Ok(result);
+        }
+
+        /// <summary>
+        /// Clears a user-defined transaction description override.
+        /// </summary>
+        [HttpDelete("providers/{provider}/transactions/{transactionId:int}/description-override")]
+        public async Task<IActionResult> ClearTransactionDescriptionOverride(
+            string provider,
+            int transactionId,
+            CancellationToken ct)
+        {
+            var transaction = await _financialDataService.ClearTransactionDescriptionOverrideAsync(
+                provider,
+                transactionId,
+                ct);
+
+            var result = ApiResponse<ZInTransaction>.SuccessResponse(
+                "Transaction description override cleared successfully.",
+                transaction);
+
+            return Ok(result);
+        }
     }
 }

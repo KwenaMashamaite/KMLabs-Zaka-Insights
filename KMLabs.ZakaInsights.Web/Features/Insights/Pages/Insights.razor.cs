@@ -8,6 +8,7 @@ using KMLabs.ZakaInsights.Web.Features.Insights.Services;
 using KMLabs.ZakaInsights.Web.Shared.Charts;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Rendering;
+using Microsoft.AspNetCore.Components.Web;
 using System.Globalization;
 
 namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
@@ -91,6 +92,9 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
         private IEnumerable<InsightTransactionRow> AggregateTransactions =>
             transactions.Where(transaction => !transaction.IsMatchedInternalTransfer);
         private IReadOnlyList<InsightTransactionRow> selectedCategoryTransactions = Array.Empty<InsightTransactionRow>();
+        private string? editingDescriptionKey;
+        private string editingDescriptionValue = string.Empty;
+        private bool isSavingTransactionDescription;
         private IReadOnlyList<TransactionCategory> transactionCategories = Array.Empty<TransactionCategory>();
         private IReadOnlyList<TransactionCategoryRuleOptions> categoryRuleOptions = Array.Empty<TransactionCategoryRuleOptions>();
         private List<SaveTransactionCategoryRuleRequest> categoryRules = [];
@@ -651,6 +655,122 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
                 .ToList();
             summaries = result.Summaries;
         }
+
+        private bool IsEditingDescription(InsightTransactionRow transaction) =>
+            editingDescriptionKey == GetTransactionKey(transaction);
+
+        private void BeginTransactionDescriptionEdit(InsightTransactionRow transaction)
+        {
+            editingDescriptionKey = GetTransactionKey(transaction);
+            editingDescriptionValue = transaction.Description;
+            errorMessage = null;
+        }
+
+        private void CancelTransactionDescriptionEdit()
+        {
+            editingDescriptionKey = null;
+            editingDescriptionValue = string.Empty;
+        }
+
+        private void OnEditingDescriptionChanged(ChangeEventArgs args)
+        {
+            editingDescriptionValue = args.Value?.ToString() ?? string.Empty;
+        }
+
+        private async Task OnDescriptionEditKeyDown(
+            KeyboardEventArgs args,
+            InsightTransactionRow transaction)
+        {
+            if (args.Key == "Enter")
+            {
+                await SaveTransactionDescriptionAsync(transaction);
+            }
+            else if (args.Key == "Escape")
+            {
+                CancelTransactionDescriptionEdit();
+            }
+        }
+
+        private async Task SaveTransactionDescriptionAsync(InsightTransactionRow transaction)
+        {
+            if (isSavingTransactionDescription)
+            {
+                return;
+            }
+
+            var cleanDescription = Clean(editingDescriptionValue);
+            if (cleanDescription == null)
+            {
+                errorMessage = "Description is required.";
+                return;
+            }
+
+            isSavingTransactionDescription = true;
+            errorMessage = null;
+
+            try
+            {
+                await ZakaInsightsClient.PutAsync<UpdateZInTransactionDescriptionOverrideRequest, ZInTransaction>(
+                    $"api/financial-data/providers/{Uri.EscapeDataString(transaction.ProviderKey)}/transactions/{transaction.Id}/description-override",
+                    new UpdateZInTransactionDescriptionOverrideRequest(cleanDescription));
+
+                CancelTransactionDescriptionEdit();
+                await RefreshTransactionViewsAfterDescriptionChangeAsync();
+            }
+            catch (Exception ex)
+            {
+                errorMessage = ex.Message;
+            }
+            finally
+            {
+                isSavingTransactionDescription = false;
+            }
+        }
+
+        private async Task RevertTransactionDescriptionAsync(InsightTransactionRow transaction)
+        {
+            if (isSavingTransactionDescription)
+            {
+                return;
+            }
+
+            isSavingTransactionDescription = true;
+            errorMessage = null;
+
+            try
+            {
+                await ZakaInsightsClient.DeleteAsync(
+                    $"api/financial-data/providers/{Uri.EscapeDataString(transaction.ProviderKey)}/transactions/{transaction.Id}/description-override");
+
+                CancelTransactionDescriptionEdit();
+                await RefreshTransactionViewsAfterDescriptionChangeAsync();
+            }
+            catch (Exception ex)
+            {
+                errorMessage = ex.Message;
+            }
+            finally
+            {
+                isSavingTransactionDescription = false;
+            }
+        }
+
+        private async Task RefreshTransactionViewsAfterDescriptionChangeAsync()
+        {
+            if (activeView == InsightView.Transactions)
+            {
+                await LoadInsightsAsync();
+                return;
+            }
+
+            if (activeView == InsightView.Categories && SelectedTransactionCategory != null)
+            {
+                await LoadSelectedCategoryTransactionsAsync();
+            }
+        }
+
+        private static string GetTransactionKey(InsightTransactionRow transaction) =>
+            $"{transaction.ProviderKey}:{transaction.Id}";
 
         private async Task LoadAccountsAsync()
         {
@@ -2142,12 +2262,17 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
         private static InsightTransactionRow ToInsightTransactionRow(ZInTransaction transaction)
         {
             var provider = FinancialProviders.Resolve(transaction.Provider)?.Name ?? transaction.Provider;
+            var providerKey = FinancialProviders.Resolve(transaction.Provider)?.Key ?? transaction.Provider;
 
             return new InsightTransactionRow(
                 provider,
+                providerKey,
+                transaction.Id,
                 transaction.AccountNumber,
                 transaction.Date,
                 transaction.Description,
+                transaction.OriginalDescription,
+                transaction.DescriptionOverride,
                 transaction.Category,
                 transaction.ImportSource ?? string.Empty,
                 transaction.MoneyIn,
@@ -2286,15 +2411,22 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
 
         private sealed record InsightTransactionRow(
             string Provider,
+            string ProviderKey,
+            int Id,
             string AccountNumber,
             DateTime Date,
             string Description,
+            string OriginalDescription,
+            string? DescriptionOverride,
             string Category,
             string ImportSource,
             decimal? MoneyIn,
             decimal? MoneyOut,
             decimal? Fee,
             decimal? Balance,
-            bool IsMatchedInternalTransfer);
+            bool IsMatchedInternalTransfer)
+        {
+            public bool HasDescriptionOverride => !string.IsNullOrWhiteSpace(DescriptionOverride);
+        }
     }
 }

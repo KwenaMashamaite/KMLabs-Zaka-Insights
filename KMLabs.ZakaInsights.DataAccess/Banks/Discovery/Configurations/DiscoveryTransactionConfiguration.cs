@@ -19,6 +19,7 @@ namespace KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Configurations
             builder.Property(x => x.IsCredit).IsRequired();
             builder.Property(x => x.Type).IsRequired();
             builder.Property(x => x.Details).IsRequired();
+            builder.Property(x => x.DetailsOverride);
             builder.Property(x => x.ImportSource)
                 .IsRequired()
                 .HasConversion<string>()
