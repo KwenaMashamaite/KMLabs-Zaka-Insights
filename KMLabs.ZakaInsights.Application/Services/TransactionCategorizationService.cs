@@ -1,4 +1,5 @@
 using System.Transactions;
+using System.Text.RegularExpressions;
 using AutoMapper;
 using KMLabs.ZakaInsights.Application.Interfaces;
 using KMLabs.ZakaInsights.Application.Security;
@@ -669,7 +670,7 @@ namespace KMLabs.ZakaInsights.Application.Services
         {
             return RuleCategoryMatches(rule, transaction) &&
                 !string.IsNullOrWhiteSpace(rule.DescriptionValue) &&
-                transaction.Description.Contains(rule.DescriptionValue.Trim(), StringComparison.OrdinalIgnoreCase);
+                DescriptionContainsMatch(transaction.Description, rule.DescriptionValue);
         }
 
         private static bool RuleCategoryMatches(
@@ -710,9 +711,15 @@ namespace KMLabs.ZakaInsights.Application.Services
             return rule.DescriptionMatchType switch
             {
                 DescriptionMatchType.Equals => string.Equals(description, value, StringComparison.OrdinalIgnoreCase),
-                DescriptionMatchType.NotContains => !description.Contains(value, StringComparison.OrdinalIgnoreCase),
-                _ => description.Contains(value, StringComparison.OrdinalIgnoreCase)
+                DescriptionMatchType.NotContains => !DescriptionContainsMatch(description, value),
+                _ => DescriptionContainsMatch(description, value)
             };
+        }
+
+        private static bool DescriptionContainsMatch(string description, string value)
+        {
+            var pattern = $@"(?<![A-Za-z0-9]){Regex.Escape(value.Trim())}(?![A-Za-z0-9])";
+            return Regex.IsMatch(description, pattern, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
         }
 
         private static bool ProvidersMatch(string ruleProvider, string transactionProvider)
