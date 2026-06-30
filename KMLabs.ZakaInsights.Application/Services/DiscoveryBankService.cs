@@ -1,4 +1,5 @@
 using System.Transactions;
+using AutoMapper;
 using KMLabs.ZakaInsights.Application.Interfaces;
 using KMLabs.ZakaInsights.Application.Providers;
 using KMLabs.ZakaInsights.Application.Security;
@@ -28,17 +29,20 @@ namespace KMLabs.ZakaInsights.Application.Services
         private readonly DiscoveryBankDbContext _db;
         private readonly ILogger<DiscoveryBankService> _logger;
         private readonly ICurrentUserContext _currentUser;
+        private readonly IMapper _mapper;
 
         public DiscoveryBankService(
             IStatementImportService statementImportService,
             DiscoveryBankDbContext db,
             ILogger<DiscoveryBankService> logger,
-            ICurrentUserContext currentUser)
+            ICurrentUserContext currentUser,
+            IMapper mapper)
         {
             _statementImportService = statementImportService;
             _db = db;
             _logger = logger;
             _currentUser = currentUser;
+            _mapper = mapper;
         }
 
         /// <inheritdoc />
@@ -345,20 +349,13 @@ namespace KMLabs.ZakaInsights.Application.Services
             var query = BuildQuery(filter);
             query = ApplySort(query, filter.Sort ?? new DiscoveryBankTransactionSort());
 
-            return await query
-                .Select(transaction => new DiscoveryBankTransaction(
-                    transaction.Id,
-                    transaction.Statement.Account.AccountNumber,
-                    transaction.Date,
-                    transaction.Type,
-                    transaction.CardNumberMasked,
-                    transaction.DetailsOverride ?? transaction.Details,
-                    transaction.Details,
-                    transaction.DetailsOverride,
-                    transaction.ImportSource.ToString(),
-                    transaction.Amount,
-                    transaction.IsCredit))
+            var transactions = await query
+                .Include(transaction => transaction.Statement)
+                .ThenInclude(statement => statement.Account)
                 .ToListAsync(ct);
+            return transactions
+                .Select(_mapper.Map<DiscoveryBankTransaction>)
+                .ToList();
         }
 
         /// <inheritdoc />
@@ -379,7 +376,7 @@ namespace KMLabs.ZakaInsights.Application.Services
                     : cleanDescription;
 
             await _db.SaveChangesAsync(ct);
-            return ToDto(transaction);
+            return _mapper.Map<DiscoveryBankTransaction>(transaction);
         }
 
         /// <inheritdoc />
@@ -390,7 +387,7 @@ namespace KMLabs.ZakaInsights.Application.Services
             var transaction = await GetEditableTransactionAsync(transactionId, ct);
             transaction.DetailsOverride = null;
             await _db.SaveChangesAsync(ct);
-            return ToDto(transaction);
+            return _mapper.Map<DiscoveryBankTransaction>(transaction);
         }
 
         /// <inheritdoc />
@@ -663,22 +660,6 @@ namespace KMLabs.ZakaInsights.Application.Services
                     transaction.Id == transactionId &&
                     transaction.Statement.Account.UserId == _currentUser.UserId, ct)
                 ?? throw new InvalidOperationException("The selected transaction could not be found.");
-        }
-
-        private static DiscoveryBankTransaction ToDto(DiscoveryTransactionEntity transaction)
-        {
-            return new DiscoveryBankTransaction(
-                transaction.Id,
-                transaction.Statement.Account.AccountNumber,
-                transaction.Date,
-                transaction.Type,
-                transaction.CardNumberMasked,
-                transaction.DetailsOverride ?? transaction.Details,
-                transaction.Details,
-                transaction.DetailsOverride,
-                transaction.ImportSource.ToString(),
-                transaction.Amount,
-                transaction.IsCredit);
         }
 
         private static TransactionSummary BuildSummary(

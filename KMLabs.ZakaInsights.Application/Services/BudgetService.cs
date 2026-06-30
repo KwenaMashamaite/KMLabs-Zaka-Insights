@@ -1,5 +1,7 @@
 using System.Transactions;
+using AutoMapper;
 using KMLabs.ZakaInsights.Application.Interfaces;
+using KMLabs.ZakaInsights.Application.Mapping;
 using KMLabs.ZakaInsights.Application.Security;
 using KMLabs.ZakaInsights.DataAccess.Budgets.Context;
 using KMLabs.ZakaInsights.DataAccess.Categorization.Context;
@@ -33,6 +35,7 @@ namespace KMLabs.ZakaInsights.Application.Services
         private readonly ITransactionCategorizationService _transactionCategorizationService;
         private readonly ICurrentUserContext _currentUser;
         private readonly ILogger<BudgetService> _logger;
+        private readonly IMapper _mapper;
 
         public BudgetService(
             BudgetsDbContext budgetsDb,
@@ -41,7 +44,8 @@ namespace KMLabs.ZakaInsights.Application.Services
             IDiscoveryBankService discoveryBankService,
             ITransactionCategorizationService transactionCategorizationService,
             ICurrentUserContext currentUser,
-            ILogger<BudgetService> logger)
+            ILogger<BudgetService> logger,
+            IMapper mapper)
         {
             _budgetsDb = budgetsDb;
             _categorizationDb = categorizationDb;
@@ -50,6 +54,7 @@ namespace KMLabs.ZakaInsights.Application.Services
             _transactionCategorizationService = transactionCategorizationService;
             _currentUser = currentUser;
             _logger = logger;
+            _mapper = mapper;
         }
 
         /// <inheritdoc />
@@ -68,7 +73,7 @@ namespace KMLabs.ZakaInsights.Application.Services
                 .ThenBy(budget => budget.Name)
                 .ToListAsync(ct);
 
-            return await ToBudgetDtosAsync(budgets, ct);
+            return await MapBudgetsAsync(budgets, ct);
         }
 
         /// <inheritdoc />
@@ -80,7 +85,7 @@ namespace KMLabs.ZakaInsights.Application.Services
                 .OrderByDescending(salary => salary.FromMonth)
                 .ToListAsync(ct);
 
-            return await ToSalaryDtosAsync(salaries, ct);
+            return await MapSalariesAsync(salaries, ct);
         }
 
         /// <inheritdoc />
@@ -118,7 +123,7 @@ namespace KMLabs.ZakaInsights.Application.Services
             await _budgetsDb.SaveChangesAsync(ct);
             await transaction.CommitAsync(ct);
 
-            return await ToSalaryDtosAsync(new[] { salary }, ct);
+            return await MapSalariesAsync(new[] { salary }, ct);
         }
 
         /// <inheritdoc />
@@ -156,7 +161,7 @@ namespace KMLabs.ZakaInsights.Application.Services
 
             await _budgetsDb.SaveChangesAsync(ct);
 
-            return await ToSalaryDtosAsync(new[] { salary }, ct);
+            return await MapSalariesAsync(new[] { salary }, ct);
         }
 
         /// <inheritdoc />
@@ -281,7 +286,7 @@ namespace KMLabs.ZakaInsights.Application.Services
             _budgetsDb.Budgets.Add(budget);
             await _budgetsDb.SaveChangesAsync(ct);
 
-            return (await ToBudgetDtosAsync(new[] { budget }, ct)).Single();
+            return (await MapBudgetsAsync(new[] { budget }, ct)).Single();
         }
 
         /// <inheritdoc />
@@ -379,7 +384,7 @@ namespace KMLabs.ZakaInsights.Application.Services
 
             await _budgetsDb.SaveChangesAsync(ct);
 
-            return (await ToBudgetDtosAsync(new[] { budget }, ct)).Single();
+            return (await MapBudgetsAsync(new[] { budget }, ct)).Single();
         }
 
         private void SyncBudgetComponents(
@@ -496,7 +501,7 @@ namespace KMLabs.ZakaInsights.Application.Services
                 .ExecuteDeleteAsync(ct);
         }
 
-        private async Task<IReadOnlyList<Budget>> ToBudgetDtosAsync(
+        private async Task<IReadOnlyList<Budget>> MapBudgetsAsync(
             IReadOnlyCollection<BudgetEntity> budgets,
             CancellationToken ct)
         {
@@ -506,7 +511,7 @@ namespace KMLabs.ZakaInsights.Application.Services
             {
                 var transactions = await GetMatchingTransactionsAsync(budget, ct);
                 var rules = await GetEffectiveRulesAsync(budget, ct);
-                var components = await GetComponentDtosAsync(budget, ct);
+                var components = await MapComponentsAsync(budget, ct);
                 var spent = transactions.Sum(transaction => transaction.Amount);
                 var allocatedAmount = budget.SalaryId.HasValue && budget.SalaryMonth.HasValue
                     ? await GetAllocatedSalaryAmountAsync(
@@ -524,42 +529,25 @@ namespace KMLabs.ZakaInsights.Application.Services
                     ? (decimal?)null
                     : await GetBudgetSpentAmountAsync(parentBudget.Id, budget.UserId, ct);
 
-                result.Add(new Budget(
-                    budget.Id,
+                result.Add(_mapper.Map<Budget>(new BudgetMappingSource(
+                    budget,
                     budget.IsSystemGenerated ? SystemBudgetName : budget.Name,
                     budgetAmount,
-                    budget.IsSystemGenerated,
                     budget.ParentComponents.Count > 0,
                     parentComponent?.ParentBudgetId,
                     parentComponent?.ParentBudget?.Name,
                     parentBudget?.Amount,
                     parentSpent,
-                    budget.SalaryId,
-                    budget.SalaryMonth,
-                    budget.Salary?.Amount,
                     budget.SalaryId.HasValue && budget.SalaryMonth.HasValue
                         ? allocatedAmount + budgetAmount
                         : null,
                     budget.SalaryId.HasValue && budget.SalaryMonth.HasValue && budget.Salary != null
                         ? budget.Salary.Amount - allocatedAmount - budgetAmount
                         : null,
-                    budget.FromDate,
-                    budget.ToDate,
                     spent,
-                    budgetAmount - spent,
                     transactions.Count,
-                    budget.CreatedAtUtc,
-                    budget.TransactionCategoryId,
-                    budget.TransactionCategoryName,
-                    rules.Select(rule => new BudgetRule(
-                            rule.Id,
-                        rule.Provider,
-                        rule.Category,
-                        rule.DescriptionValue,
-                        ToDtoMatchType(rule.DescriptionMatchType),
-                        rule.Name))
-                        .ToList(),
-                    components));
+                    rules.Select(_mapper.Map<BudgetRule>).ToList(),
+                    components)));
             }
 
             return result;
@@ -1020,7 +1008,7 @@ namespace KMLabs.ZakaInsights.Application.Services
             return components;
         }
 
-        private async Task<IReadOnlyList<BudgetComponent>> GetComponentDtosAsync(
+        private async Task<IReadOnlyList<BudgetComponent>> MapComponentsAsync(
             BudgetEntity budget,
             CancellationToken ct)
         {
@@ -1037,12 +1025,10 @@ namespace KMLabs.ZakaInsights.Application.Services
                     .Where(rule => rule.BudgetId == component.ChildBudget.Id)
                     .ToListAsync(ct);
                 var transactions = await GetMatchingTransactionsAsync(component.ChildBudget, ct);
-                result.Add(new BudgetComponent(
-                    component.ChildBudget.Id,
-                    component.ChildBudget.Name,
-                    component.ChildBudget.Amount,
+                result.Add(_mapper.Map<BudgetComponent>(new BudgetComponentMappingSource(
+                    component.ChildBudget,
                     transactions.Sum(transaction => transaction.Amount),
-                    transactions.Count));
+                    transactions.Count)));
             }
 
             return result;
@@ -1293,7 +1279,7 @@ namespace KMLabs.ZakaInsights.Application.Services
             }
         }
 
-        private async Task<IReadOnlyList<BudgetSalary>> ToSalaryDtosAsync(
+        private async Task<IReadOnlyList<BudgetSalary>> MapSalariesAsync(
             IReadOnlyCollection<BudgetSalaryEntity> salaries,
             CancellationToken ct)
         {
@@ -1308,19 +1294,14 @@ namespace KMLabs.ZakaInsights.Application.Services
                     var systemAllocated = salary.IsCommitted
                         ? Math.Max(0m, salary.Amount - userAllocated)
                         : 0m;
-                    result.Add(new BudgetSalary(
-                        salary.Id,
-                        salary.Amount,
-                        salary.PayDay,
-                        salary.FromMonth,
-                        salary.ToMonth,
-                        salary.IsCommitted,
+                    result.Add(_mapper.Map<BudgetSalary>(new BudgetSalaryMappingSource(
+                        salary,
                         month,
                         period.Start,
                         period.End,
                         userAllocated + systemAllocated,
                         salary.Amount - userAllocated,
-                        await GetBudgetCountForSalaryMonthAsync(salary.Id, month, ct)));
+                        await GetBudgetCountForSalaryMonthAsync(salary.Id, month, ct))));
                 }
             }
 
@@ -1600,18 +1581,6 @@ namespace KMLabs.ZakaInsights.Application.Services
                 EntityDescriptionMatchType.Equals => "equals",
                 EntityDescriptionMatchType.NotContains => "does not contain",
                 _ => "contains"
-            };
-        }
-
-        private static KMLabs.ZakaInsights.DTOs.Rules.DescriptionMatchType? ToDtoMatchType(EntityDescriptionMatchType? matchType)
-        {
-            return matchType switch
-            {
-                EntityDescriptionMatchType.Equals => KMLabs.ZakaInsights.DTOs.Rules.DescriptionMatchType.Equals,
-                EntityDescriptionMatchType.Contains => KMLabs.ZakaInsights.DTOs.Rules.DescriptionMatchType.Contains,
-                EntityDescriptionMatchType.NotContains => KMLabs.ZakaInsights.DTOs.Rules.DescriptionMatchType.NotContains,
-                null => null,
-                _ => throw new InvalidOperationException("Unsupported description match type.")
             };
         }
 

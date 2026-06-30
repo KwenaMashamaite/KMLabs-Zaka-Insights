@@ -1,5 +1,7 @@
 using System.Transactions;
+using AutoMapper;
 using KMLabs.ZakaInsights.Application.Interfaces;
+using KMLabs.ZakaInsights.Application.Mapping;
 using KMLabs.ZakaInsights.Application.Security;
 using KMLabs.ZakaInsights.DataAccess.Savings.Context;
 using KMLabs.ZakaInsights.DTOs.Savings;
@@ -23,17 +25,20 @@ namespace KMLabs.ZakaInsights.Application.Services
         private readonly IDiscoveryBankService _discoveryBankService;
         private readonly ICurrentUserContext _currentUser;
         private readonly ILogger<SavingsService> _logger;
+        private readonly IMapper _mapper;
 
         public SavingsService(
             SavingsDbContext savingsDb,
             IDiscoveryBankService discoveryBankService,
             ICurrentUserContext currentUser,
-            ILogger<SavingsService> logger)
+            ILogger<SavingsService> logger,
+            IMapper mapper)
         {
             _savingsDb = savingsDb;
             _discoveryBankService = discoveryBankService;
             _currentUser = currentUser;
             _logger = logger;
+            _mapper = mapper;
         }
 
         /// <inheritdoc />
@@ -65,7 +70,7 @@ namespace KMLabs.ZakaInsights.Application.Services
             await RefreshGoalStatusesAsync(goals, savingsAccounts, ct);
 
             return goals
-                .Select(goal => ToGoalDto(goal, savingsAccounts))
+                .Select(goal => MapGoal(goal, savingsAccounts))
                 .ToList();
         }
 
@@ -123,7 +128,7 @@ namespace KMLabs.ZakaInsights.Application.Services
             _savingsDb.Goals.Add(goal);
             await _savingsDb.SaveChangesAsync(ct);
 
-            return ToGoalDto(goal, savingsAccounts);
+            return MapGoal(goal, savingsAccounts);
         }
 
         /// <inheritdoc />
@@ -141,7 +146,7 @@ namespace KMLabs.ZakaInsights.Application.Services
             var savingsAccounts = await GetSavingsAccountLookupAsync(ct);
 
             return goals
-                .SelectMany(goal => ToTargetDtos(goal, savingsAccounts))
+                .SelectMany(goal => MapTargets(goal, savingsAccounts))
                 .OrderBy(target => target.TargetDate)
                 .ThenBy(target => target.Name)
                 .ToList();
@@ -182,7 +187,7 @@ namespace KMLabs.ZakaInsights.Application.Services
             await _savingsDb.SaveChangesAsync(ct);
             await RefreshGoalStatusesAsync(savingsAccounts, accountNumber, ct);
 
-            return ToTargetDtos(activeGoal, savingsAccounts)
+            return MapTargets(activeGoal, savingsAccounts)
                 .First(savedTarget => savedTarget.Id == target.Id);
         }
 
@@ -207,7 +212,7 @@ namespace KMLabs.ZakaInsights.Application.Services
                 throw new InvalidOperationException("Savings target not found.");
             }
 
-            var goal = ToGoalDto(target.Goal, savingsAccounts);
+            var goal = MapGoal(target.Goal, savingsAccounts);
             if (goal.Status != GoalInProgress)
             {
                 throw new InvalidOperationException("Targets can only be updated while the savings goal is in progress.");
@@ -234,7 +239,7 @@ namespace KMLabs.ZakaInsights.Application.Services
             await _savingsDb.SaveChangesAsync(ct);
             await RefreshGoalStatusesAsync(savingsAccounts, accountNumber, ct);
 
-            return ToTargetDtos(target.Goal, savingsAccounts)
+            return MapTargets(target.Goal, savingsAccounts)
                 .First(savedTarget => savedTarget.Id == target.Id);
         }
 
@@ -256,7 +261,7 @@ namespace KMLabs.ZakaInsights.Application.Services
                 return;
             }
 
-            var goal = ToGoalDto(target.Goal, savingsAccounts);
+            var goal = MapGoal(target.Goal, savingsAccounts);
             if (goal.Status != GoalInProgress)
             {
                 throw new InvalidOperationException("Targets can only be removed while the savings goal is in progress.");
@@ -287,7 +292,7 @@ namespace KMLabs.ZakaInsights.Application.Services
             {
                 goal.AutoCommitAllocations = request.AutoCommitAllocations;
                 await _savingsDb.SaveChangesAsync(ct);
-                return ToGoalDto(goal, savingsAccounts);
+                return MapGoal(goal, savingsAccounts);
             }
 
             var allocations = request.UseAutomaticAllocation
@@ -300,7 +305,7 @@ namespace KMLabs.ZakaInsights.Application.Services
             await _savingsDb.SaveChangesAsync(ct);
             await RefreshGoalStatusesAsync(savingsAccounts, goal.AccountNumber, ct);
 
-            return ToGoalDto(goal, savingsAccounts);
+            return MapGoal(goal, savingsAccounts);
         }
 
         /// <inheritdoc />
@@ -325,7 +330,7 @@ namespace KMLabs.ZakaInsights.Application.Services
 
             await _savingsDb.SaveChangesAsync(ct);
 
-            return ToGoalDto(goal, savingsAccounts);
+            return MapGoal(goal, savingsAccounts);
         }
 
         /// <inheritdoc />
@@ -485,32 +490,20 @@ namespace KMLabs.ZakaInsights.Application.Services
             }
         }
 
-        private static SavingsGoal ToGoalDto(
+        private SavingsGoal MapGoal(
             SavingsGoalEntity goal,
             IReadOnlyDictionary<string, SavingsAccountInfo> savingsAccounts)
         {
-            var targets = ToTargetDtos(goal, savingsAccounts);
+            var targets = MapTargets(goal, savingsAccounts);
             var savedAmount = GetGoalSavedAmount(goal, savingsAccounts);
             var currentBalance = GetCurrentBalance(goal, savingsAccounts);
 
-            return new SavingsGoal(
-                goal.Id,
-                goal.AccountNumber,
-                savingsAccounts.TryGetValue(goal.AccountNumber, out var account)
-                    ? account.DisplayName
-                    : goal.AccountNumber,
-                goal.Name,
-                goal.Status,
-                goal.TargetAmount,
+            return _mapper.Map<SavingsGoal>(new SavingsGoalMappingSource(
+                goal,
                 savedAmount,
-                goal.OpeningBalance,
-                goal.ClosingBalance,
                 GetAllocationBudget(goal, currentBalance),
-                goal.AutoCommitAllocations,
-                goal.CreatedAtUtc,
-                goal.CompletedAtUtc,
-                goal.TargetDate,
-                targets);
+                targets,
+                savingsAccounts));
         }
 
         private async Task RefreshGoalStatusesAsync(
@@ -595,33 +588,17 @@ namespace KMLabs.ZakaInsights.Application.Services
             return GoalFailed;
         }
 
-        private static List<SavingsTarget> ToTargetDtos(
+        private List<SavingsTarget> MapTargets(
             SavingsGoalEntity goal,
             IReadOnlyDictionary<string, SavingsAccountInfo> savingsAccounts)
         {
             return GetOrderedTargets(goal)
-                .Select(target => ToTargetDto(target, savingsAccounts, GetTargetAllocatedAmount(target)))
+                .Select(target => _mapper.Map<SavingsTarget>(new SavingsTargetMappingSource(
+                    target,
+                    target.AccountNumber ?? string.Empty,
+                    GetTargetAllocatedAmount(target),
+                    savingsAccounts)))
                 .ToList();
-        }
-
-        private static SavingsTarget ToTargetDto(
-            SavingsTargetEntity target,
-            IReadOnlyDictionary<string, SavingsAccountInfo> savingsAccounts,
-            decimal savedAmount)
-        {
-            var accountNumber = target.AccountNumber ?? string.Empty;
-            savingsAccounts.TryGetValue(accountNumber, out var account);
-
-            return new SavingsTarget(
-                target.Id,
-                target.GoalId,
-                accountNumber,
-                account?.DisplayName ?? accountNumber,
-                target.Name,
-                target.TargetAmount,
-                savedAmount,
-                target.CreatedAtUtc,
-                target.TargetDate);
         }
 
         private static IEnumerable<SavingsTargetEntity> GetOrderedTargets(SavingsGoalEntity goal)

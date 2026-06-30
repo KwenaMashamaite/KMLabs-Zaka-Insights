@@ -1,4 +1,5 @@
 using System.Transactions;
+using AutoMapper;
 using KMLabs.ZakaInsights.Application.Interfaces;
 using KMLabs.ZakaInsights.Application.Security;
 using KMLabs.ZakaInsights.DTOs.Banking.Common;
@@ -22,17 +23,20 @@ namespace KMLabs.ZakaInsights.Application.Services
         private readonly CapitecBankDbContext _db;
         private readonly ILogger<CapitecBankService> _logger;
         private readonly ICurrentUserContext _currentUser;
+        private readonly IMapper _mapper;
 
         public CapitecBankService(
             IStatementImportService statementImportService,
             CapitecBankDbContext db,
             ILogger<CapitecBankService> logger,
-            ICurrentUserContext currentUser)
+            ICurrentUserContext currentUser,
+            IMapper mapper)
         {
             _statementImportService = statementImportService;
             _db = db;
             _logger = logger;
             _currentUser = currentUser;
+            _mapper = mapper;
         }
 
         /// <inheritdoc />
@@ -271,20 +275,14 @@ namespace KMLabs.ZakaInsights.Application.Services
             query = RemoveDuplicateTransactions(query);
             query = ApplySort(query, filter.Sort ?? new CapitecBankTransactionSort());
 
-            return await query
-                .Select(transaction => new CapitecBankTransaction(
-                    transaction.Id,
-                    transaction.Statement.Account.AccountNumber,
-                    transaction.Date,
-                    transaction.DescriptionOverride ?? transaction.Description,
-                    transaction.Description,
-                    transaction.DescriptionOverride,
-                    transaction.Classification.Name,
-                    transaction.MoneyIn,
-                    transaction.MoneyOut,
-                    transaction.Fee,
-                    transaction.Balance))
+            var transactions = await query
+                .Include(transaction => transaction.Statement)
+                .ThenInclude(statement => statement.Account)
+                .Include(transaction => transaction.Classification)
                 .ToListAsync(ct);
+            return transactions
+                .Select(_mapper.Map<CapitecBankTransaction>)
+                .ToList();
         }
 
         /// <inheritdoc />
@@ -305,7 +303,7 @@ namespace KMLabs.ZakaInsights.Application.Services
                     : cleanDescription;
 
             await _db.SaveChangesAsync(ct);
-            return ToDto(transaction);
+            return _mapper.Map<CapitecBankTransaction>(transaction);
         }
 
         /// <inheritdoc />
@@ -316,7 +314,7 @@ namespace KMLabs.ZakaInsights.Application.Services
             var transaction = await GetEditableTransactionAsync(transactionId, ct);
             transaction.DescriptionOverride = null;
             await _db.SaveChangesAsync(ct);
-            return ToDto(transaction);
+            return _mapper.Map<CapitecBankTransaction>(transaction);
         }
 
         /// <inheritdoc />
@@ -679,22 +677,6 @@ namespace KMLabs.ZakaInsights.Application.Services
                     transaction.Id == transactionId &&
                     transaction.Statement.Account.UserId == _currentUser.UserId, ct)
                 ?? throw new InvalidOperationException("The selected transaction could not be found.");
-        }
-
-        private static CapitecBankTransaction ToDto(CapitecTransactionEntity transaction)
-        {
-            return new CapitecBankTransaction(
-                transaction.Id,
-                transaction.Statement.Account.AccountNumber,
-                transaction.Date,
-                transaction.DescriptionOverride ?? transaction.Description,
-                transaction.Description,
-                transaction.DescriptionOverride,
-                transaction.Classification.Name,
-                transaction.MoneyIn,
-                transaction.MoneyOut,
-                transaction.Fee,
-                transaction.Balance);
         }
 
         private static IReadOnlyList<string> Clean(IReadOnlyCollection<string>? values)

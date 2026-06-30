@@ -41,7 +41,7 @@ namespace KMLabs.ZakaInsights.Application.Providers
             _bankService.DeleteAccountAsync(accountNumber, ct);
 
         public async Task<ZInCreditUtilization> GetCreditUtilizationAsync(string accountNumber, CancellationToken ct) =>
-            ToUtilization(await _bankService.GetCreditUtilizationAsync(accountNumber, ct));
+            _mapper.Map<ZInCreditUtilization>(await _bankService.GetCreditUtilizationAsync(accountNumber, ct));
 
         public async Task<ZInCreditUtilization> SetCreditUtilizationTargetAsync(
             string accountNumber,
@@ -50,21 +50,6 @@ namespace KMLabs.ZakaInsights.Application.Providers
         {
             await _bankService.SetCreditUtilizationTargetAsync(accountNumber, request.TargetPercent, ct);
             return await GetCreditUtilizationAsync(accountNumber, ct);
-        }
-
-        private static ZInCreditUtilization ToUtilization(KMLabs.ZakaInsights.DTOs.Banking.Common.BankCreditUtilizationInfo source)
-        {
-            var targetAmount = source.TargetPercent.HasValue
-                ? source.CreditLimit * source.TargetPercent.Value / 100m
-                : (decimal?)null;
-            return new ZInCreditUtilization(
-                source.CreditLimit,
-                source.TargetPercent,
-                source.Points.Select(point => new ZInCreditUtilizationPoint(
-                    point.Date,
-                    point.UtilizedAmount,
-                    source.CreditLimit,
-                    targetAmount)).ToList());
         }
 
         public async Task<ZInTransactionQueryResult> QueryTransactionsAsync(

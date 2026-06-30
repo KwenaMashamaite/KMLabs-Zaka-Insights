@@ -1,8 +1,11 @@
 using AutoMapper;
 using KMLabs.ZakaInsights.DTOs.Banking.Capitec;
+using KMLabs.ZakaInsights.DTOs.Banking.Common;
 using KMLabs.ZakaInsights.DTOs.Banking.Discovery;
 using KMLabs.ZakaInsights.DTOs.Financial;
 using KMLabs.ZakaInsights.Domain.Providers;
+using CapitecTransactionEntity = KMLabs.ZakaInsights.DataAccess.Banks.Capitec.Entities.Transaction;
+using DiscoveryTransactionEntity = KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Entities.DiscoveryTransaction;
 
 namespace KMLabs.ZakaInsights.Application.Mapping
 {
@@ -52,6 +55,23 @@ namespace KMLabs.ZakaInsights.Application.Mapping
                 .ForCtorParam(nameof(ZInTransaction.Fee), options => options.MapFrom(_ => (decimal?)null))
                 .ForCtorParam(nameof(ZInTransaction.Balance), options => options.MapFrom(_ => (decimal?)null))
                 .ForCtorParam(nameof(ZInTransaction.CardReference), options => options.MapFrom(source => source.CardNumberMasked));
+
+            CreateMap<CapitecTransactionEntity, CapitecBankTransaction>()
+                .ForCtorParam(nameof(CapitecBankTransaction.AccountNumber), options => options.MapFrom(source => source.Statement.Account.AccountNumber))
+                .ForCtorParam(nameof(CapitecBankTransaction.Description), options => options.MapFrom(source => source.DescriptionOverride ?? source.Description))
+                .ForCtorParam(nameof(CapitecBankTransaction.OriginalDescription), options => options.MapFrom(source => source.Description))
+                .ForCtorParam(nameof(CapitecBankTransaction.DescriptionOverride), options => options.MapFrom(source => source.DescriptionOverride))
+                .ForCtorParam(nameof(CapitecBankTransaction.Classification), options => options.MapFrom(source => source.Classification.Name));
+
+            CreateMap<DiscoveryTransactionEntity, DiscoveryBankTransaction>()
+                .ForCtorParam(nameof(DiscoveryBankTransaction.AccountNumber), options => options.MapFrom(source => source.Statement.Account.AccountNumber))
+                .ForCtorParam(nameof(DiscoveryBankTransaction.Details), options => options.MapFrom(source => source.DetailsOverride ?? source.Details))
+                .ForCtorParam(nameof(DiscoveryBankTransaction.OriginalDetails), options => options.MapFrom(source => source.Details))
+                .ForCtorParam(nameof(DiscoveryBankTransaction.DetailsOverride), options => options.MapFrom(source => source.DetailsOverride))
+                .ForCtorParam(nameof(DiscoveryBankTransaction.ImportSource), options => options.MapFrom(source => source.ImportSource.ToString()));
+
+            CreateMap<BankCreditUtilizationInfo, ZInCreditUtilization>()
+                .ConvertUsing(MapCreditUtilization);
         }
 
         private static decimal? Absolute(decimal? value)
@@ -67,6 +87,25 @@ namespace KMLabs.ZakaInsights.Application.Mapping
             return account.AccountType.Contains("credit", StringComparison.OrdinalIgnoreCase)
                 ? ZInAccountKind.Credit
                 : ZInAccountKind.Transactional;
+        }
+
+        private static ZInCreditUtilization MapCreditUtilization(
+            BankCreditUtilizationInfo source,
+            ZInCreditUtilization _,
+            ResolutionContext context)
+        {
+            var targetAmount = source.TargetPercent.HasValue
+                ? source.CreditLimit * source.TargetPercent.Value / 100m
+                : (decimal?)null;
+
+            return new ZInCreditUtilization(
+                source.CreditLimit,
+                source.TargetPercent,
+                source.Points.Select(point => new ZInCreditUtilizationPoint(
+                    point.Date,
+                    point.UtilizedAmount,
+                    source.CreditLimit,
+                    targetAmount)).ToList());
         }
     }
 }

@@ -1,4 +1,5 @@
 using System.Transactions;
+using AutoMapper;
 using KMLabs.ZakaInsights.Application.Interfaces;
 using KMLabs.ZakaInsights.Application.Security;
 using KMLabs.ZakaInsights.DataAccess.Categorization.Context;
@@ -25,6 +26,7 @@ namespace KMLabs.ZakaInsights.Application.Services
         private readonly IFinancialDataService _financialDataService;
         private readonly ICurrentUserContext _currentUser;
         private readonly ILogger<TransactionCategorizationService> _logger;
+        private readonly IMapper _mapper;
 
         public TransactionCategorizationService(
             CategorizationDbContext categorizationDb,
@@ -32,7 +34,8 @@ namespace KMLabs.ZakaInsights.Application.Services
             IDiscoveryBankService discoveryBankService,
             IFinancialDataService financialDataService,
             ICurrentUserContext currentUser,
-            ILogger<TransactionCategorizationService> logger)
+            ILogger<TransactionCategorizationService> logger,
+            IMapper mapper)
         {
             _categorizationDb = categorizationDb;
             _capitecBankService = capitecBankService;
@@ -40,6 +43,7 @@ namespace KMLabs.ZakaInsights.Application.Services
             _financialDataService = financialDataService;
             _currentUser = currentUser;
             _logger = logger;
+            _mapper = mapper;
         }
 
         /// <inheritdoc />
@@ -56,7 +60,7 @@ namespace KMLabs.ZakaInsights.Application.Services
                 .OrderBy(category => category.Name)
                 .ToListAsync(ct);
 
-            return categories.Select(ToDto).ToList();
+            return categories.Select(_mapper.Map<TransactionCategory>).ToList();
         }
 
         /// <inheritdoc />
@@ -91,7 +95,10 @@ namespace KMLabs.ZakaInsights.Application.Services
                 .ToListAsync(ct);
 
             return rules
-                .Select(rule => ToRuleDto(rule, membership.ExcludedCategoryIds.Contains(rule.TransactionCategoryId)))
+                .Select(rule => _mapper.Map<TransactionCategoryRule>(rule) with
+                {
+                    IsExcluded = membership.ExcludedCategoryIds.Contains(rule.TransactionCategoryId)
+                })
                 .ToList();
         }
 
@@ -292,7 +299,7 @@ namespace KMLabs.ZakaInsights.Application.Services
                     item => item.Id == id && item.UserId == _currentUser.UserId,
                     ct);
 
-            return ToDto(category);
+            return _mapper.Map<TransactionCategory>(category);
         }
 
         /// <inheritdoc />
@@ -740,63 +747,6 @@ namespace KMLabs.ZakaInsights.Application.Services
         }
 
         private sealed record TransactionRuleOptionSource(string Category, string Description);
-
-        private static TransactionCategory ToDto(CategoryEntity category)
-        {
-            return new TransactionCategory(
-                category.Id,
-                category.Name,
-                category.CreatedAtUtc,
-                category.Rules
-                    .OrderBy(rule => rule.Provider)
-                    .ThenBy(rule => rule.Category)
-                    .ThenBy(rule => rule.DescriptionValue)
-                    .Select(ToRuleDto)
-                    .ToList(),
-                category.Components
-                    .OrderBy(component => component.ChildCategory.Name)
-                    .Select(component => new TransactionCategoryComponent(
-                        component.ChildCategoryId,
-                        component.ChildCategory.Name,
-                        component.IsExcluded))
-                    .ToList(),
-                category.ParentComponents
-                    .OrderBy(component => component.ParentCategory.Name)
-                    .Select(component => new TransactionCategoryComponent(
-                        component.ParentCategoryId,
-                        component.ParentCategory.Name,
-                        component.IsExcluded))
-                    .ToList());
-        }
-
-        private static TransactionCategoryRule ToRuleDto(RuleEntity rule)
-        {
-            return ToRuleDto(rule, false);
-        }
-
-        private static TransactionCategoryRule ToRuleDto(RuleEntity rule, bool isExcluded)
-        {
-            return new TransactionCategoryRule(
-                rule.Id,
-                rule.Provider,
-                rule.Category,
-                rule.DescriptionValue,
-                ToDtoMatchType(rule.DescriptionMatchType),
-                rule.Name,
-                isExcluded);
-        }
-
-        private static DescriptionMatchType? ToDtoMatchType(EntityDescriptionMatchType? matchType)
-        {
-            return matchType switch
-            {
-                EntityDescriptionMatchType.Equals => DescriptionMatchType.Equals,
-                EntityDescriptionMatchType.Contains => DescriptionMatchType.Contains,
-                EntityDescriptionMatchType.NotContains => DescriptionMatchType.NotContains,
-                null => null,
-                _ => throw new InvalidOperationException("Unsupported description match type.")
-            };
-        }
 
         private static EntityDescriptionMatchType? ToEntityMatchType(DescriptionMatchType? matchType)
         {
