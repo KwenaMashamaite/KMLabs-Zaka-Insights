@@ -567,7 +567,8 @@ namespace KMLabs.ZakaInsights.Application.Services
             var details = Clean(filter.Details);
             if (details != null)
             {
-                query = query.Where(transaction => transaction.Details.Contains(details));
+                var detailsSearch = details.ToLower();
+                query = query.Where(transaction => transaction.Details.ToLower().Contains(detailsSearch));
             }
 
             if (filter.MinimumAmount.HasValue)

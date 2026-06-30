@@ -1,4 +1,5 @@
 using KMLabs.ZakaInsights.DataAccess.Rules;
+using System.ComponentModel.DataAnnotations.Schema;
 
 namespace KMLabs.ZakaInsights.DataAccess.Budgets.Entities
 {
@@ -21,5 +22,8 @@ namespace KMLabs.ZakaInsights.DataAccess.Budgets.Entities
         public DescriptionMatchType? DescriptionMatchType { get; set; }
 
         public string? Name { get; set; }
+
+        [NotMapped]
+        public bool IsExcluded { get; set; }
     }
 }

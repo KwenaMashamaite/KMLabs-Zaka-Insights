@@ -137,16 +137,35 @@
                         {
                             <MudStack Spacing="2">
                                 <div class="filter-grid filter-grid-half">
-                                    <MudDatePicker Label="From"
-                                                   Variant="Variant.Outlined"
-                                                   Margin="Margin.Dense"
-                                                   Date="categoryFromDate"
-                                                   DateChanged="OnCategoryFromDateChanged" />
-                                    <MudDatePicker Label="To"
-                                                   Variant="Variant.Outlined"
-                                                   Margin="Margin.Dense"
-                                                   Date="categoryToDate"
-                                                   DateChanged="OnCategoryToDateChanged" />
+                                    <div class="date-filter-group @(IsCategoryCustomDateRange ? "custom-date-filter-group" : string.Empty)">
+                                    <MudSelect T="string"
+                                               Label="Month"
+                                               Variant="Variant.Outlined"
+                                               Margin="Margin.Dense"
+                                               Value="categoryDateRangeKey"
+                                               ValueChanged="OnCategoryDateRangeChanged"
+                                               ListClass="month-filter-list"
+                                               PopoverClass="month-filter-popover">
+                                        @foreach (var option in CategoryMonthFilterOptions)
+                                        {
+                                            <MudSelectItem T="string" Value="@option.Key">@option.Label</MudSelectItem>
+                                        }
+                                        <MudSelectItem T="string" Value="@CustomDateRangeKey">Custom date</MudSelectItem>
+                                    </MudSelect>
+                                    @if (IsCategoryCustomDateRange)
+                                    {
+                                        <MudDatePicker Label="From"
+                                                       Variant="Variant.Outlined"
+                                                       Margin="Margin.Dense"
+                                                       Date="categoryFromDate"
+                                                       DateChanged="OnCategoryFromDateChanged" />
+                                        <MudDatePicker Label="To"
+                                                       Variant="Variant.Outlined"
+                                                       Margin="Margin.Dense"
+                                                       Date="categoryToDate"
+                                                       DateChanged="OnCategoryToDateChanged" />
+                                    }
+                                    </div>
                                 </div>
                                 <div class="filter-actions">
                                     <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Medium" Disabled="isLoading" OnClick="ApplyCategoryFiltersAsync">Apply</MudButton>
@@ -197,8 +216,27 @@
                                     }
                                 </MudSelect>
 
-                                <MudDatePicker Label="From" Variant="Variant.Outlined" Margin="Margin.Dense" Date="fromDate" DateChanged="OnFromDateChanged" />
-                                <MudDatePicker Label="To" Variant="Variant.Outlined" Margin="Margin.Dense" Date="toDate" DateChanged="OnToDateChanged" />
+                                <div class="date-filter-group @(IsTransactionCustomDateRange ? "custom-date-filter-group" : string.Empty)">
+                                    <MudSelect T="string"
+                                               Label="Month"
+                                               Variant="Variant.Outlined"
+                                               Margin="Margin.Dense"
+                                               Value="transactionDateRangeKey"
+                                               ValueChanged="OnTransactionDateRangeChanged"
+                                               ListClass="month-filter-list"
+                                               PopoverClass="month-filter-popover">
+                                        @foreach (var option in TransactionMonthFilterOptions)
+                                        {
+                                            <MudSelectItem T="string" Value="@option.Key">@option.Label</MudSelectItem>
+                                        }
+                                        <MudSelectItem T="string" Value="@CustomDateRangeKey">Custom date</MudSelectItem>
+                                    </MudSelect>
+                                    @if (IsTransactionCustomDateRange)
+                                    {
+                                        <MudDatePicker Label="From" Variant="Variant.Outlined" Margin="Margin.Dense" Date="fromDate" DateChanged="OnFromDateChanged" />
+                                        <MudDatePicker Label="To" Variant="Variant.Outlined" Margin="Margin.Dense" Date="toDate" DateChanged="OnToDateChanged" />
+                                    }
+                                </div>
                             </div>
 
                             <div class="filter-grid">
@@ -647,11 +685,16 @@
                                         {
                                             @if (SelectedTransactionCategory.Parents.Count > 0)
                                             {
+                                                <div class="panel-subheading">
+                                                    <span>Parent categories</span>
+                                                    <strong>@SelectedTransactionCategory.Parents.Count</strong>
+                                                </div>
                                                 <div class="budget-rules-table">
                                                     <table class="insights-native-table">
                                                         <thead>
                                                             <tr>
                                                                 <th>Parent category</th>
+                                                                <th>Relationship</th>
                                                                 <th></th>
                                                             </tr>
                                                         </thead>
@@ -660,6 +703,7 @@
                                                             {
                                                                 <tr>
                                                                     <td>@parent.Name</td>
+                                                                    <td>@(parent.IsExcluded ? "Excluded" : "Included")</td>
                                                                     <td class="table-action-cell">
                                                                         <MudButton Variant="Variant.Outlined"
                                                                                    Color="Color.Primary"
@@ -673,45 +717,20 @@
                                                         </tbody>
                                                     </table>
                                                 </div>
-
-                                                @if (SelectedTransactionCategory.Rules.Count > 0)
-                                                {
-                                                    <div class="panel-subheading">
-                                                        <span>Rules</span>
-                                                        <strong>@SelectedTransactionCategory.Rules.Count</strong>
-                                                    </div>
-                                                    <div class="budget-rules-table category-rules-table">
-                                                        <table class="insights-native-table">
-                                                            <thead>
-                                                                <tr>
-                                                                    <th>Name</th>
-                                                                    <th>Provider</th>
-                                                                    <th>Category</th>
-                                                                    <th>Description</th>
-                                                                </tr>
-                                                            </thead>
-                                                            <tbody>
-                                                                @foreach (var rule in SelectedTransactionCategory.Rules)
-                                                                {
-                                                                    <tr>
-                                                                        <td>@(rule.Name ?? "-")</td>
-                                                                        <td>@rule.Provider</td>
-                                                                        <td>@(rule.Category ?? "-")</td>
-                                                                        <td>@(string.IsNullOrWhiteSpace(rule.DescriptionValue) ? "-" : $"{FormatDescriptionMatchType(rule.DescriptionMatchType)} \"{rule.DescriptionValue}\"")</td>
-                                                                    </tr>
-                                                                }
-                                                            </tbody>
-                                                        </table>
-                                                    </div>
-                                                }
                                             }
-                                            else if (SelectedTransactionCategory.Components.Count > 0)
+
+                                            @if (SelectedTransactionCategory.Components.Count > 0)
                                             {
+                                                <div class="panel-subheading">
+                                                    <span>Categories</span>
+                                                    <strong>@SelectedTransactionCategory.Components.Count</strong>
+                                                </div>
                                                 <div class="budget-rules-table">
                                                     <table class="insights-native-table">
                                                         <thead>
                                                             <tr>
-                                                                <th>Child category</th>
+                                                                <th>Category</th>
+                                                                <th>Relationship</th>
                                                                 <th></th>
                                                             </tr>
                                                         </thead>
@@ -720,6 +739,7 @@
                                                             {
                                                                 <tr>
                                                                     <td>@component.Name</td>
+                                                                    <td>@(component.IsExcluded ? "Excluded" : "Included")</td>
                                                                     <td class="table-action-cell">
                                                                         <MudButton Variant="Variant.Outlined"
                                                                                    Color="Color.Primary"
@@ -734,8 +754,14 @@
                                                     </table>
                                                 </div>
                                             }
-                                            else
+
+                                            @if (SelectedTransactionCategory.Rules.Count > 0)
                                             {
+                                                var selectedCategoryRuleRows = GetCategoryRuleRows(SelectedTransactionCategory.Rules);
+                                                <div class="panel-subheading">
+                                                    <span>Rules</span>
+                                                    <strong>@selectedCategoryRuleRows.Count</strong>
+                                                </div>
                                                 <div class="budget-rules-table category-rules-table">
                                                     <table class="insights-native-table">
                                                         <thead>
@@ -747,17 +773,27 @@
                                                             </tr>
                                                         </thead>
                                                         <tbody>
-                                                            @foreach (var rule in SelectedTransactionCategory.Rules)
+                                                            @foreach (var rule in selectedCategoryRuleRows)
                                                             {
                                                                 <tr>
                                                                     <td>@(rule.Name ?? "-")</td>
-                                                                    <td>@rule.Provider</td>
+                                                                    <td>@rule.Providers</td>
                                                                     <td>@(rule.Category ?? "-")</td>
                                                                     <td>@(string.IsNullOrWhiteSpace(rule.DescriptionValue) ? "-" : $"{FormatDescriptionMatchType(rule.DescriptionMatchType)} \"{rule.DescriptionValue}\"")</td>
                                                                 </tr>
                                                             }
                                                         </tbody>
                                                     </table>
+                                                </div>
+                                            }
+
+                                            @if (SelectedTransactionCategory.Parents.Count == 0 &&
+                                                SelectedTransactionCategory.Components.Count == 0 &&
+                                                SelectedTransactionCategory.Rules.Count == 0)
+                                            {
+                                                <div class="budget-empty-state">
+                                                    <strong>No setup yet</strong>
+                                                    <span>Add matching rules or include categories to define this category.</span>
                                                 </div>
                                             }
                                         }
@@ -1042,71 +1078,138 @@
                               Margin="Margin.Dense"
                               @bind-Value="categoryName" />
 
-                <div class="budget-basis-switch">
-                    <button type="button"
-                            class="@(IsCustomRuleCategory ? "active-view-button" : string.Empty)"
-                            @onclick="() => OnCategoryBasisChanged(CategoryBasis.CustomRules)">
-                        Custom rules
-                    </button>
-                    <button type="button"
-                            class="@(IsComponentCategory ? "active-view-button" : string.Empty)"
-                            @onclick="() => OnCategoryBasisChanged(CategoryBasis.Categories)">
-                        Categories
-                    </button>
+                <div class="modal-scroll-body transaction-category-modal-body">
+                <div class="category-rule-builder">
+                    <div class="panel-subheading">
+                        <span>Categories</span>
+                        <strong>@(componentCategoryIds.Count + excludedComponentCategoryIds.Count)</strong>
+                    </div>
+                    <div class="budget-component-list">
+                        <div class="budget-component-options">
+                            @foreach (var category in ComponentCategoryOptions)
+                            {
+                                <div class="category-component-option">
+                                    <span>
+                                        <strong>@category.Name</strong>
+                                        <em>Created @category.CreatedAtUtc.ToString("dd MMM yyyy")</em>
+                                    </span>
+                                    <div>
+                                        <button type="button" @onclick="() => AddComponentCategory(category.Id)">
+                                            Include
+                                        </button>
+                                        <button type="button" @onclick="() => AddExcludedComponentCategory(category.Id)">
+                                            Exclude
+                                        </button>
+                                    </div>
+                                </div>
+                            }
+                        </div>
+
+                        <div class="budget-rules">
+                            @foreach (var category in SelectedComponentCategories)
+                            {
+                                <span>
+                                    Include @category.Name
+                                    <button type="button" @onclick="() => RemoveComponentCategory(category.Id)" aria-label="Remove category">x</button>
+                                </span>
+                            }
+                            @foreach (var category in SelectedExcludedComponentCategories)
+                            {
+                                <span class="excluded-category-chip">
+                                    Exclude @category.Name
+                                    <button type="button" @onclick="() => RemoveExcludedComponentCategory(category.Id)" aria-label="Remove excluded category">x</button>
+                                </span>
+                            }
+                        </div>
+                    </div>
                 </div>
 
                 <div class="category-rule-builder">
                     <div class="panel-subheading">
-                        <span>@(IsComponentCategory ? "Categories" : "Rules")</span>
-                        <strong>@(IsComponentCategory ? componentCategoryIds.Count : categoryRules.Count)</strong>
+                        <span>Rules</span>
+                        <strong>@CategoryRuleRows.Count</strong>
                     </div>
-                    @if (IsComponentCategory)
-                    {
-                        <div class="budget-component-list">
-                            <div class="budget-component-options">
-                                @foreach (var category in ComponentCategoryOptions)
-                                {
-                                    <button type="button" @onclick="() => AddComponentCategory(category.Id)">
-                                        <span>
-                                            <strong>@category.Name</strong>
-                                            <em>Created @category.CreatedAtUtc.ToString("dd MMM yyyy")</em>
-                                        </span>
-                                    </button>
-                                }
-                            </div>
+                    <MudButton Variant="Variant.Outlined"
+                               Color="Color.Primary"
+                               Size="Size.Medium"
+                               OnClick="OpenCreateCategoryRuleDialog">
+                        Add rule
+                    </MudButton>
 
-                            <div class="budget-rules">
-                                @foreach (var category in SelectedComponentCategories)
-                                {
-                                    <span>
-                                        @category.Name
-                                        <button type="button" @onclick="() => RemoveComponentCategory(category.Id)" aria-label="Remove category">x</button>
-                                    </span>
-                                }
-                            </div>
+                    <div class="budget-rules category-rules-window">
+                        @for (var ruleIndex = 0; ruleIndex < CategoryRuleRows.Count; ruleIndex++)
+                        {
+                            var currentRuleIndex = ruleIndex;
+                            var rule = CategoryRuleRows[currentRuleIndex];
+                            <span>
+                                @FormatCategoryRuleLabel(rule)
+                                <button type="button" @onclick="() => EditCategoryRule(currentRuleIndex)" aria-label="Edit rule">
+                                    <MudIcon Icon="@Icons.Material.Rounded.Edit" Size="Size.Small" />
+                                </button>
+                                <button type="button" @onclick="() => RemoveCategoryRule(currentRuleIndex)" aria-label="Remove rule">
+                                    <MudIcon Icon="@Icons.Material.Rounded.Close" Size="Size.Small" />
+                                </button>
+                            </span>
+                        }
+                    </div>
+                </div>
+                </div>
+
+                <div class="modal-actions">
+                    <MudButton Variant="Variant.Filled"
+                               Color="Color.Primary"
+                               Disabled="@IsSaveCategoryDisabled"
+                               OnClick="SaveCategoryAsync">
+                        Save category
+                    </MudButton>
+                    <MudButton Variant="Variant.Outlined"
+                               Color="Color.Primary"
+                               OnClick="CloseCategoryDialog">
+                        Cancel
+                    </MudButton>
+                </div>
+            </div>
+        </div>
+
+        @if (isCategoryRuleDialogOpen)
+        {
+            <div class="savings-modal-backdrop category-rule-modal-backdrop">
+                <div class="savings-target-modal category-rule-modal" @onclick:stopPropagation>
+                    <div class="modal-header">
+                        <div>
+                            <h3>@(editingCategoryRuleIndex.HasValue ? "Edit rule" : "Add rule")</h3>
                         </div>
-                    }
-                    else
-                    {
-                    <div class="category-rule-grid">
-                        <MudTextField T="string"
-                                      Label="Rule name (optional)"
-                                      Variant="Variant.Outlined"
-                                      Margin="Margin.Dense"
-                                      Immediate="true"
-                                      @bind-Value="categoryRuleName" />
-                        <MudSelect T="string"
-                                   Label="Banks"
-                                   Variant="Variant.Outlined"
-                                   Margin="Margin.Dense"
-                                   MultiSelection="true"
-                                   SelectedValues="categoryRuleProviders"
-                                   SelectedValuesChanged="OnCategoryRuleProvidersChanged"
-                                   MultiSelectionTextFunc="FormatSelectedRuleProviders">
-                            <MudSelectItem T="string" Value="@FinancialProviders.Capitec.Name">@FinancialProviders.Capitec.Name</MudSelectItem>
-                            <MudSelectItem T="string" Value="@FinancialProviders.Discovery.Name">@FinancialProviders.Discovery.Name</MudSelectItem>
-                        </MudSelect>
-                        <div class="budget-search-select">
+                        <MudIconButton Icon="@Icons.Material.Rounded.Close"
+                                       Size="Size.Small"
+                                       Color="Color.Primary"
+                                       OnClick="CloseCategoryRuleDialog" />
+                    </div>
+
+                    <div class="category-rule-modal-fields">
+                        <div class="category-rule-modal-row">
+                            <MudTextField T="string"
+                                          Label="Rule name (optional)"
+                                          Variant="Variant.Outlined"
+                                          Margin="Margin.Dense"
+                                          Immediate="true"
+                                          @bind-Value="categoryRuleName" />
+                        </div>
+
+                        <div class="category-rule-modal-row">
+                            <MudSelect T="string"
+                                       Label="Banks"
+                                       Variant="Variant.Outlined"
+                                       Margin="Margin.Dense"
+                                       MultiSelection="true"
+                                       SelectedValues="categoryRuleProviders"
+                                       SelectedValuesChanged="OnCategoryRuleProvidersChanged"
+                                       MultiSelectionTextFunc="FormatSelectedRuleProviders">
+                                <MudSelectItem T="string" Value="@FinancialProviders.Capitec.Name">@FinancialProviders.Capitec.Name</MudSelectItem>
+                                <MudSelectItem T="string" Value="@FinancialProviders.Discovery.Name">@FinancialProviders.Discovery.Name</MudSelectItem>
+                            </MudSelect>
+                        </div>
+
+                        <div class="budget-search-select category-rule-modal-row">
                             <span class="budget-search-label">Category</span>
                             <button type="button"
                                     class="budget-search-trigger"
@@ -1140,104 +1243,82 @@
                                 </div>
                             }
                         </div>
-                        <MudSelect T="DescriptionMatchType?"
-                                   Label="Description match"
-                                   Variant="Variant.Outlined"
-                                   Margin="Margin.Dense"
-                                   Value="categoryRuleDescriptionMatchType"
-                                   ValueChanged="OnCategoryRuleDescriptionMatchTypeChanged">
-                            <MudSelectItem T="DescriptionMatchType?" Value="@((DescriptionMatchType?)DescriptionMatchType.Equals)">Equals</MudSelectItem>
-                            <MudSelectItem T="DescriptionMatchType?" Value="@((DescriptionMatchType?)DescriptionMatchType.Contains)">Contains</MudSelectItem>
-                            <MudSelectItem T="DescriptionMatchType?" Value="@((DescriptionMatchType?)DescriptionMatchType.NotContains)">Not contains</MudSelectItem>
-                        </MudSelect>
-                        @if (IsCategoryRuleDescriptionExactMatch)
-                        {
-                            <div class="budget-search-select">
-                            <span class="budget-search-label">Description</span>
-                            <button type="button"
-                                    class="budget-search-trigger"
-                                    disabled="@(categoryRuleProviders.Count == 0)"
-                                    aria-expanded="@isCategoryRuleDescriptionDropdownOpen"
-                                    @onclick="ToggleCategoryRuleDescriptionDropdown">
-                                <span>@(categoryRuleDescription ?? "Select description")</span>
-                                <span aria-hidden="true">v</span>
-                            </button>
-                            @if (isCategoryRuleDescriptionDropdownOpen)
+
+                        <div class="category-rule-description-row">
+                            <MudSelect T="DescriptionMatchType?"
+                                       Label="Description match"
+                                       Variant="Variant.Outlined"
+                                       Margin="Margin.Dense"
+                                       Value="categoryRuleDescriptionMatchType"
+                                       ValueChanged="OnCategoryRuleDescriptionMatchTypeChanged">
+                                <MudSelectItem T="DescriptionMatchType?" Value="@((DescriptionMatchType?)DescriptionMatchType.Equals)">Equals</MudSelectItem>
+                                <MudSelectItem T="DescriptionMatchType?" Value="@((DescriptionMatchType?)DescriptionMatchType.Contains)">Contains</MudSelectItem>
+                                <MudSelectItem T="DescriptionMatchType?" Value="@((DescriptionMatchType?)DescriptionMatchType.NotContains)">Not contains</MudSelectItem>
+                            </MudSelect>
+                            @if (IsCategoryRuleDescriptionExactMatch)
                             {
-                                <div class="budget-search-panel">
-                                    <MudTextField T="string"
-                                                  Placeholder="Search descriptions"
-                                                  Variant="Variant.Outlined"
-                                                  Margin="Margin.Dense"
-                                                  Immediate="true"
-                                                  @bind-Value="categoryRuleDescriptionSearch" />
-                                    <div class="budget-search-options">
-                                        @foreach (var value in FilteredCategoryRuleDescriptionOptions)
-                                        {
-                                            <button type="button" @onclick="() => SelectCategoryRuleDescription(value)">
-                                                @value
-                                            </button>
-                                        }
-                                        @if (FilteredCategoryRuleDescriptionOptions.Count == 0)
-                                        {
-                                            <p>No descriptions found.</p>
-                                        }
-                                    </div>
+                                <div class="budget-search-select">
+                                    <span class="budget-search-label">Description</span>
+                                    <button type="button"
+                                            class="budget-search-trigger"
+                                            disabled="@(categoryRuleProviders.Count == 0)"
+                                            aria-expanded="@isCategoryRuleDescriptionDropdownOpen"
+                                            @onclick="ToggleCategoryRuleDescriptionDropdown">
+                                        <span>@(categoryRuleDescription ?? "Select description")</span>
+                                        <span aria-hidden="true">v</span>
+                                    </button>
+                                    @if (isCategoryRuleDescriptionDropdownOpen)
+                                    {
+                                        <div class="budget-search-panel">
+                                            <MudTextField T="string"
+                                                          Placeholder="Search descriptions"
+                                                          Variant="Variant.Outlined"
+                                                          Margin="Margin.Dense"
+                                                          Immediate="true"
+                                                          @bind-Value="categoryRuleDescriptionSearch" />
+                                            <div class="budget-search-options">
+                                                @foreach (var value in FilteredCategoryRuleDescriptionOptions)
+                                                {
+                                                    <button type="button" @onclick="() => SelectCategoryRuleDescription(value)">
+                                                        @value
+                                                    </button>
+                                                }
+                                                @if (FilteredCategoryRuleDescriptionOptions.Count == 0)
+                                                {
+                                                    <p>No descriptions found.</p>
+                                                }
+                                            </div>
+                                        </div>
+                                    }
                                 </div>
                             }
-                            </div>
-                        }
-                        else
-                        {
-                            <MudTextField T="string"
-                                          Label="Description text"
-                                          Variant="Variant.Outlined"
-                                          Margin="Margin.Dense"
-                                          Immediate="true"
-                                          @bind-Value="categoryRuleDescription" />
-                        }
-                        <MudButton Variant="Variant.Outlined"
+                            else
+                            {
+                                <MudTextField T="string"
+                                              Label="Description text"
+                                              Variant="Variant.Outlined"
+                                              Margin="Margin.Dense"
+                                              Immediate="true"
+                                              @bind-Value="categoryRuleDescription" />
+                            }
+                        </div>
+                    </div>
+
+                    <div class="modal-actions">
+                        <MudButton Variant="Variant.Filled"
                                    Color="Color.Primary"
-                                   Size="Size.Medium"
                                    Disabled="@IsAddCategoryRuleDisabled"
                                    OnClick="AddCategoryRule">
                             @(editingCategoryRuleIndex.HasValue ? "Update rule" : "Add rule")
                         </MudButton>
+                        <MudButton Variant="Variant.Outlined"
+                                   Color="Color.Primary"
+                                   OnClick="CloseCategoryRuleDialog">
+                            Cancel
+                        </MudButton>
                     </div>
-
-                    <div class="budget-rules">
-                        @for (var ruleIndex = 0; ruleIndex < categoryRules.Count; ruleIndex++)
-                        {
-                            var currentRuleIndex = ruleIndex;
-                            var rule = categoryRules[currentRuleIndex];
-                            <span>
-                                @FormatCategoryRuleLabel(rule)
-                                <button type="button" @onclick="() => EditCategoryRule(currentRuleIndex)" aria-label="Edit rule">
-                                    <MudIcon Icon="@Icons.Material.Rounded.Edit" Size="Size.Small" />
-                                </button>
-                                <button type="button" @onclick="() => RemoveCategoryRule(currentRuleIndex)" aria-label="Remove rule">
-                                    <MudIcon Icon="@Icons.Material.Rounded.Close" Size="Size.Small" />
-                                </button>
-                            </span>
-                        }
-                    </div>
-                    }
-                </div>
-
-                <div class="modal-actions">
-                    <MudButton Variant="Variant.Filled"
-                               Color="Color.Primary"
-                               Disabled="@IsSaveCategoryDisabled"
-                               OnClick="SaveCategoryAsync">
-                        Save category
-                    </MudButton>
-                    <MudButton Variant="Variant.Outlined"
-                               Color="Color.Primary"
-                               OnClick="CloseCategoryDialog">
-                        Cancel
-                    </MudButton>
                 </div>
             </div>
-        </div>
+        }
     }
 </section>

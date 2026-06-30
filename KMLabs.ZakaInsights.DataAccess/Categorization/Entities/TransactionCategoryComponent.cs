@@ -12,6 +12,8 @@ namespace KMLabs.ZakaInsights.DataAccess.Categorization.Entities
 
         public TransactionCategory ChildCategory { get; set; } = null!;
 
+        public bool IsExcluded { get; set; }
+
         public string UserId { get; set; } = string.Empty;
     }
 }

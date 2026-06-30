@@ -1,4 +1,5 @@
 using KMLabs.ZakaInsights.DTOs.Categorization;
+using KMLabs.ZakaInsights.DTOs.Financial;
 
 namespace KMLabs.ZakaInsights.Application.Interfaces
 {
@@ -19,6 +20,14 @@ namespace KMLabs.ZakaInsights.Application.Interfaces
         /// </summary>
         Task<IReadOnlyList<TransactionCategoryRule>> GetEffectiveRulesAsync(
             int id,
+            CancellationToken ct = default);
+
+        /// <summary>
+        /// Gets transactions assigned to a category after applying category rules and exclusions.
+        /// </summary>
+        Task<ZInTransactionQueryResult> QueryTransactionsAsync(
+            int id,
+            ZInTransactionFilter filter,
             CancellationToken ct = default);
 
         /// <summary>

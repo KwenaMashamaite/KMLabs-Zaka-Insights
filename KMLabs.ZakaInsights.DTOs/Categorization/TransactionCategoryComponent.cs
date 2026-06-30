@@ -2,5 +2,6 @@ namespace KMLabs.ZakaInsights.DTOs.Categorization
 {
     public sealed record TransactionCategoryComponent(
         int CategoryId,
-        string Name);
+        string Name,
+        bool IsExcluded);
 }

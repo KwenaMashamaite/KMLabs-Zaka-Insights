@@ -63,6 +63,9 @@ namespace KMLabs.ZakaInsights.DataAccess.Categorization.Migrations
                     b.Property<int>("ChildCategoryId")
                         .HasColumnType("integer");
 
+                    b.Property<bool>("IsExcluded")
+                        .HasColumnType("boolean");
+
                     b.Property<int>("ParentCategoryId")
                         .HasColumnType("integer");
 

@@ -1,6 +1,7 @@
 using KMLabs.ZakaInsights.Api.Models;
 using KMLabs.ZakaInsights.Application.Interfaces;
 using KMLabs.ZakaInsights.DTOs.Categorization;
+using KMLabs.ZakaInsights.DTOs.Financial;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -47,6 +48,23 @@ namespace KMLabs.ZakaInsights.Api.Controllers
             var result = ApiResponse<IReadOnlyList<TransactionCategoryRule>>.SuccessResponse(
                 "Transaction category rules retrieved successfully.",
                 rules);
+
+            return Ok(result);
+        }
+
+        /// <summary>
+        /// Gets transactions assigned to a category.
+        /// </summary>
+        [HttpPost("{id:int}/transactions/query")]
+        public async Task<IActionResult> QueryTransactions(
+            int id,
+            [FromBody] ZInTransactionFilter filter,
+            CancellationToken ct)
+        {
+            var queryResult = await _categorizationService.QueryTransactionsAsync(id, filter, ct);
+            var result = ApiResponse<ZInTransactionQueryResult>.SuccessResponse(
+                "Transaction category transactions retrieved successfully.",
+                queryResult);
 
             return Ok(result);
         }

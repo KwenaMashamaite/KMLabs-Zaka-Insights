@@ -2,6 +2,7 @@ using System.Transactions;
 using KMLabs.ZakaInsights.Application.Interfaces;
 using KMLabs.ZakaInsights.Application.Security;
 using KMLabs.ZakaInsights.DataAccess.Categorization.Context;
+using KMLabs.ZakaInsights.Application.Providers;
 using KMLabs.ZakaInsights.DTOs.Categorization;
 using KMLabs.ZakaInsights.DTOs.Financial;
 using KMLabs.ZakaInsights.Domain.Providers;
@@ -21,6 +22,7 @@ namespace KMLabs.ZakaInsights.Application.Services
         private readonly CategorizationDbContext _categorizationDb;
         private readonly ICapitecBankService _capitecBankService;
         private readonly IDiscoveryBankService _discoveryBankService;
+        private readonly IFinancialDataService _financialDataService;
         private readonly ICurrentUserContext _currentUser;
         private readonly ILogger<TransactionCategorizationService> _logger;
 
@@ -28,12 +30,14 @@ namespace KMLabs.ZakaInsights.Application.Services
             CategorizationDbContext categorizationDb,
             ICapitecBankService capitecBankService,
             IDiscoveryBankService discoveryBankService,
+            IFinancialDataService financialDataService,
             ICurrentUserContext currentUser,
             ILogger<TransactionCategorizationService> logger)
         {
             _categorizationDb = categorizationDb;
             _capitecBankService = capitecBankService;
             _discoveryBankService = discoveryBankService;
+            _financialDataService = financialDataService;
             _currentUser = currentUser;
             _logger = logger;
         }
@@ -74,33 +78,74 @@ namespace KMLabs.ZakaInsights.Application.Services
                 .Where(component => component.UserId == _currentUser.UserId)
                 .ToListAsync(ct);
 
-            var categoryIds = new HashSet<int> { id };
-            var pendingCategoryIds = new Queue<int>();
-            pendingCategoryIds.Enqueue(id);
-
-            while (pendingCategoryIds.TryDequeue(out var parentCategoryId))
-            {
-                foreach (var childCategoryId in components
-                    .Where(component => component.ParentCategoryId == parentCategoryId)
-                    .Select(component => component.ChildCategoryId))
-                {
-                    if (categoryIds.Add(childCategoryId))
-                    {
-                        pendingCategoryIds.Enqueue(childCategoryId);
-                    }
-                }
-            }
+            var membership = ResolveCategoryMembership(id, components);
 
             var rules = await _categorizationDb.TransactionCategoryRules
                 .AsNoTracking()
                 .Where(rule => rule.UserId == _currentUser.UserId)
-                .Where(rule => categoryIds.Contains(rule.TransactionCategoryId))
+                .Where(rule => membership.IncludedCategoryIds.Contains(rule.TransactionCategoryId) ||
+                    membership.ExcludedCategoryIds.Contains(rule.TransactionCategoryId))
                 .OrderBy(rule => rule.Provider)
                 .ThenBy(rule => rule.Category)
                 .ThenBy(rule => rule.DescriptionValue)
                 .ToListAsync(ct);
 
-            return rules.Select(ToRuleDto).ToList();
+            return rules
+                .Select(rule => ToRuleDto(rule, membership.ExcludedCategoryIds.Contains(rule.TransactionCategoryId)))
+                .ToList();
+        }
+
+        /// <inheritdoc />
+        public async Task<ZInTransactionQueryResult> QueryTransactionsAsync(
+            int id,
+            ZInTransactionFilter filter,
+            CancellationToken ct = default)
+        {
+            var categories = await GetCategoriesAsync(ct);
+            var category = categories.FirstOrDefault(category => category.Id == id)
+                ?? throw new InvalidOperationException("Transaction category not found.");
+
+            var effectiveRules = await GetEffectiveRulesAsync(id, ct);
+            var providers = effectiveRules
+                .Where(rule => !rule.IsExcluded)
+                .Select(rule => rule.Provider)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .Select(provider => FinancialProviders.Resolve(provider)?.Key)
+                .Where(provider => !string.IsNullOrWhiteSpace(provider))
+                .Select(provider => provider!)
+                .ToList();
+
+            if (providers.Count == 0)
+            {
+                return new ZInTransactionQueryResult([], []);
+            }
+
+            var transactions = new List<ZInTransaction>();
+            foreach (var provider in providers)
+            {
+                var result = await _financialDataService.QueryTransactionsAsync(provider, filter, ct);
+                transactions.AddRange(result.Transactions
+                    .Where(transaction => MatchesCategory(category, transaction, categories)));
+            }
+
+            var distinctTransactions = transactions
+                .DistinctBy(transaction => new
+                {
+                    transaction.Provider,
+                    transaction.Date,
+                    transaction.Description,
+                    transaction.Category,
+                    transaction.ImportSource,
+                    transaction.MoneyIn,
+                    transaction.MoneyOut,
+                    transaction.Fee,
+                    transaction.Balance
+                })
+                .OrderByDescending(transaction => transaction.Date)
+                .ThenBy(transaction => transaction.Description)
+                .ToList();
+
+            return FinancialTransactionQueryProcessor.Process(distinctTransactions, new ZInTransactionFilter());
         }
 
         /// <inheritdoc />
@@ -152,7 +197,12 @@ namespace KMLabs.ZakaInsights.Application.Services
             CancellationToken ct = default)
         {
             Validate(request);
-            var components = await GetValidatedComponentsAsync(request.ComponentCategoryIds, null, ct);
+            var componentSelections = await GetValidatedComponentsAsync(
+                request.ComponentCategoryIds,
+                request.ExcludedComponentCategoryIds,
+                request.Rules.Count > 0,
+                null,
+                ct);
 
             var category = new CategoryEntity
             {
@@ -167,7 +217,7 @@ namespace KMLabs.ZakaInsights.Application.Services
                 category.Rules.Add(rule);
             }
 
-            foreach (var component in components.Select(ToComponentEntity))
+            foreach (var component in componentSelections.Select(ToComponentEntity))
             {
                 component.UserId = _currentUser.UserId;
                 category.Components.Add(component);
@@ -199,7 +249,12 @@ namespace KMLabs.ZakaInsights.Application.Services
                 throw new InvalidOperationException("Transaction category not found.");
             }
 
-            var components = await GetValidatedComponentsAsync(request.ComponentCategoryIds, id, ct);
+            var componentSelections = await GetValidatedComponentsAsync(
+                request.ComponentCategoryIds,
+                request.ExcludedComponentCategoryIds,
+                request.Rules.Count > 0,
+                id,
+                ct);
 
             category.Name = request.Name.Trim();
             _categorizationDb.TransactionCategoryRules.RemoveRange(category.Rules);
@@ -213,7 +268,7 @@ namespace KMLabs.ZakaInsights.Application.Services
                 category.Rules.Add(rule);
             }
 
-            foreach (var component in components.Select(ToComponentEntity))
+            foreach (var component in componentSelections.Select(ToComponentEntity))
             {
                 component.UserId = _currentUser.UserId;
                 category.Components.Add(component);
@@ -296,17 +351,41 @@ namespace KMLabs.ZakaInsights.Application.Services
                 .ExecuteDeleteAsync(ct);
         }
 
-        private async Task<IReadOnlyList<CategoryEntity>> GetValidatedComponentsAsync(
+        private async Task<IReadOnlyList<ComponentSelection>> GetValidatedComponentsAsync(
             IReadOnlyList<int>? componentCategoryIds,
+            IReadOnlyList<int>? excludedComponentCategoryIds,
+            bool allowOnlyExcludedComponents,
             int? parentCategoryId,
             CancellationToken ct)
         {
-            if (componentCategoryIds == null || componentCategoryIds.Count == 0)
+            var includedIds = componentCategoryIds?
+                .Distinct()
+                .ToList() ?? [];
+            var excludedIds = excludedComponentCategoryIds?
+                .Distinct()
+                .ToList() ?? [];
+
+            if (includedIds.Count == 0 && excludedIds.Count == 0)
             {
                 return [];
             }
 
-            var distinctIds = componentCategoryIds
+            if (!allowOnlyExcludedComponents && includedIds.Count == 0 && excludedIds.Count > 0)
+            {
+                throw new InvalidOperationException("Select at least one category to include before adding exclusions.");
+            }
+
+            var duplicateIds = includedIds
+                .Intersect(excludedIds)
+                .ToList();
+
+            if (duplicateIds.Count > 0)
+            {
+                throw new InvalidOperationException("A category cannot be both included and excluded.");
+            }
+
+            var distinctIds = includedIds
+                .Concat(excludedIds)
                 .Distinct()
                 .ToList();
 
@@ -340,7 +419,12 @@ namespace KMLabs.ZakaInsights.Application.Services
                 throw new InvalidOperationException("Category grouping cannot create a circular category relationship.");
             }
 
-            return components;
+            var categoriesById = components.ToDictionary(category => category.Id);
+
+            return includedIds
+                .Select(categoryId => new ComponentSelection(categoriesById[categoryId], false))
+                .Concat(excludedIds.Select(categoryId => new ComponentSelection(categoriesById[categoryId], true)))
+                .ToList();
         }
 
         private static bool CategoryTreeContains(
@@ -366,11 +450,13 @@ namespace KMLabs.ZakaInsights.Application.Services
             }
 
             var hasRules = request.Rules.Count > 0;
-            var hasComponents = request.ComponentCategoryIds?.Count > 0;
+            var hasIncludedComponents = request.ComponentCategoryIds?.Count > 0;
+            var hasExcludedComponents = request.ExcludedComponentCategoryIds?.Count > 0;
+            var hasComponents = hasIncludedComponents || hasExcludedComponents;
 
-            if (hasRules && hasComponents)
+            if (!hasRules && !hasIncludedComponents && hasExcludedComponents)
             {
-                throw new InvalidOperationException("A category can use rules or other categories, not both.");
+                throw new InvalidOperationException("Select at least one category to include before adding exclusions.");
             }
 
             if (!hasRules && !hasComponents)
@@ -453,12 +539,186 @@ namespace KMLabs.ZakaInsights.Application.Services
             };
         }
 
-        private static ComponentEntity ToComponentEntity(CategoryEntity category)
+        private static ComponentEntity ToComponentEntity(ComponentSelection selection)
         {
             return new ComponentEntity
             {
-                ChildCategoryId = category.Id
+                ChildCategoryId = selection.Category.Id,
+                IsExcluded = selection.IsExcluded
             };
+        }
+
+        private static CategoryMembership ResolveCategoryMembership(
+            int categoryId,
+            IReadOnlyList<ComponentEntity> components)
+        {
+            return ResolveCategoryMembership(categoryId, components, []);
+        }
+
+        private static CategoryMembership ResolveCategoryMembership(
+            int categoryId,
+            IReadOnlyList<ComponentEntity> components,
+            HashSet<int> visitedCategoryIds)
+        {
+            if (!visitedCategoryIds.Add(categoryId))
+            {
+                return new CategoryMembership([], []);
+            }
+
+            var includedCategoryIds = new HashSet<int> { categoryId };
+            var excludedCategoryIds = new HashSet<int>();
+
+            foreach (var component in components.Where(component => component.ParentCategoryId == categoryId))
+            {
+                var childMembership = ResolveCategoryMembership(
+                    component.ChildCategoryId,
+                    components,
+                    [.. visitedCategoryIds]);
+
+                if (component.IsExcluded)
+                {
+                    excludedCategoryIds.UnionWith(childMembership.IncludedCategoryIds);
+                }
+                else
+                {
+                    includedCategoryIds.UnionWith(childMembership.IncludedCategoryIds);
+                    excludedCategoryIds.UnionWith(childMembership.ExcludedCategoryIds);
+                }
+            }
+
+            includedCategoryIds.ExceptWith(excludedCategoryIds);
+
+            return new CategoryMembership(includedCategoryIds, excludedCategoryIds);
+        }
+
+        private static bool MatchesCategory(
+            TransactionCategory category,
+            ZInTransaction transaction,
+            IReadOnlyList<TransactionCategory> categories)
+        {
+            if (category.Components.Count > 0)
+            {
+                var included = MatchesCategoryRules(category.Rules, transaction) ||
+                    category.Components
+                        .Where(component => !component.IsExcluded)
+                        .Any(component =>
+                            categories.FirstOrDefault(child => child.Id == component.CategoryId) is { } childCategory &&
+                            MatchesCategory(childCategory, transaction, categories));
+
+                if (!included)
+                {
+                    return false;
+                }
+
+                return !category.Components
+                    .Where(component => component.IsExcluded)
+                    .Any(component =>
+                        categories.FirstOrDefault(child => child.Id == component.CategoryId) is { } childCategory &&
+                        MatchesCategory(childCategory, transaction, categories));
+            }
+
+            return MatchesCategoryRules(category.Rules, transaction);
+        }
+
+        private static bool MatchesCategoryRules(
+            IReadOnlyList<TransactionCategoryRule> rules,
+            ZInTransaction transaction)
+        {
+            var providerRules = rules
+                .Where(rule => ProvidersMatch(rule.Provider, transaction.Provider))
+                .ToList();
+
+            if (providerRules.Count == 0)
+            {
+                return false;
+            }
+
+            var exclusions = providerRules
+                .Where(rule => rule.DescriptionMatchType == DescriptionMatchType.NotContains)
+                .ToList();
+
+            if (exclusions.Any(rule => MatchesCategoryRuleExclusion(rule, transaction)))
+            {
+                return false;
+            }
+
+            var inclusions = providerRules
+                .Where(rule => rule.DescriptionMatchType != DescriptionMatchType.NotContains)
+                .ToList();
+
+            if (inclusions.Any(rule => MatchesCategoryRule(rule, transaction)))
+            {
+                return true;
+            }
+
+            return exclusions.Any(rule =>
+                !string.IsNullOrWhiteSpace(rule.Category) &&
+                RuleCategoryMatches(rule, transaction));
+        }
+
+        private static bool MatchesCategoryRuleExclusion(
+            TransactionCategoryRule rule,
+            ZInTransaction transaction)
+        {
+            return RuleCategoryMatches(rule, transaction) &&
+                !string.IsNullOrWhiteSpace(rule.DescriptionValue) &&
+                transaction.Description.Contains(rule.DescriptionValue.Trim(), StringComparison.OrdinalIgnoreCase);
+        }
+
+        private static bool RuleCategoryMatches(
+            TransactionCategoryRule rule,
+            ZInTransaction transaction)
+        {
+            return string.IsNullOrWhiteSpace(rule.Category) ||
+                string.Equals(transaction.Category, rule.Category, StringComparison.OrdinalIgnoreCase);
+        }
+
+        private static bool MatchesCategoryRule(
+            TransactionCategoryRule rule,
+            ZInTransaction transaction)
+        {
+            if (!ProvidersMatch(rule.Provider, transaction.Provider))
+            {
+                return false;
+            }
+
+            if (!RuleCategoryMatches(rule, transaction))
+            {
+                return false;
+            }
+
+            return DescriptionMatches(rule, transaction.Description);
+        }
+
+        private static bool DescriptionMatches(
+            TransactionCategoryRule rule,
+            string description)
+        {
+            if (string.IsNullOrWhiteSpace(rule.DescriptionValue))
+            {
+                return true;
+            }
+
+            var value = rule.DescriptionValue.Trim();
+            return rule.DescriptionMatchType switch
+            {
+                DescriptionMatchType.Equals => string.Equals(description, value, StringComparison.OrdinalIgnoreCase),
+                DescriptionMatchType.NotContains => !description.Contains(value, StringComparison.OrdinalIgnoreCase),
+                _ => description.Contains(value, StringComparison.OrdinalIgnoreCase)
+            };
+        }
+
+        private static bool ProvidersMatch(string ruleProvider, string transactionProvider)
+        {
+            var resolvedRuleProvider = FinancialProviders.Resolve(ruleProvider);
+            var resolvedTransactionProvider = FinancialProviders.Resolve(transactionProvider);
+
+            if (resolvedRuleProvider != null && resolvedTransactionProvider != null)
+            {
+                return string.Equals(resolvedRuleProvider.Key, resolvedTransactionProvider.Key, StringComparison.OrdinalIgnoreCase);
+            }
+
+            return string.Equals(ruleProvider, transactionProvider, StringComparison.OrdinalIgnoreCase);
         }
 
         private static IReadOnlyList<TransactionDescriptionGroup> BuildDescriptionGroups(
@@ -497,17 +757,24 @@ namespace KMLabs.ZakaInsights.Application.Services
                     .OrderBy(component => component.ChildCategory.Name)
                     .Select(component => new TransactionCategoryComponent(
                         component.ChildCategoryId,
-                        component.ChildCategory.Name))
+                        component.ChildCategory.Name,
+                        component.IsExcluded))
                     .ToList(),
                 category.ParentComponents
                     .OrderBy(component => component.ParentCategory.Name)
                     .Select(component => new TransactionCategoryComponent(
                         component.ParentCategoryId,
-                        component.ParentCategory.Name))
+                        component.ParentCategory.Name,
+                        component.IsExcluded))
                     .ToList());
         }
 
         private static TransactionCategoryRule ToRuleDto(RuleEntity rule)
+        {
+            return ToRuleDto(rule, false);
+        }
+
+        private static TransactionCategoryRule ToRuleDto(RuleEntity rule, bool isExcluded)
         {
             return new TransactionCategoryRule(
                 rule.Id,
@@ -515,7 +782,8 @@ namespace KMLabs.ZakaInsights.Application.Services
                 rule.Category,
                 rule.DescriptionValue,
                 ToDtoMatchType(rule.DescriptionMatchType),
-                rule.Name);
+                rule.Name,
+                isExcluded);
         }
 
         private static DescriptionMatchType? ToDtoMatchType(EntityDescriptionMatchType? matchType)
@@ -546,5 +814,11 @@ namespace KMLabs.ZakaInsights.Application.Services
         {
             return string.IsNullOrWhiteSpace(value) ? null : value.Trim();
         }
+
+        private sealed record ComponentSelection(CategoryEntity Category, bool IsExcluded);
+
+        private sealed record CategoryMembership(
+            HashSet<int> IncludedCategoryIds,
+            HashSet<int> ExcludedCategoryIds);
     }
 }

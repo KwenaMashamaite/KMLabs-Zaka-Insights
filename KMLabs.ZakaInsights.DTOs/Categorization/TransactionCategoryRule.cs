@@ -8,5 +8,6 @@ namespace KMLabs.ZakaInsights.DTOs.Categorization
         string? Category,
         string? DescriptionValue,
         DescriptionMatchType? DescriptionMatchType,
-        string? Name);
+        string? Name,
+        bool IsExcluded = false);
 }

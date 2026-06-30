@@ -771,7 +771,8 @@ namespace KMLabs.ZakaInsights.Application.Services
                     Provider = rule.Provider,
                     Category = rule.Category,
                     DescriptionValue = rule.DescriptionValue,
-                    DescriptionMatchType = ToEntityMatchType(rule.DescriptionMatchType)
+                    DescriptionMatchType = ToEntityMatchType(rule.DescriptionMatchType),
+                    IsExcluded = rule.IsExcluded
                 })
                 .ToList();
         }
@@ -802,23 +803,39 @@ namespace KMLabs.ZakaInsights.Application.Services
             }
 
             var exclusions = providerRules
-                .Where(rule => rule.DescriptionMatchType == EntityDescriptionMatchType.NotContains)
+                .Where(rule => rule.IsExcluded ||
+                    rule.DescriptionMatchType == EntityDescriptionMatchType.NotContains)
                 .ToList();
 
-            if (exclusions.Any(rule => RuleCategoryMatches(rule, transaction) &&
-                !string.IsNullOrWhiteSpace(rule.DescriptionValue) &&
-                transaction.Description.Contains(rule.DescriptionValue.Trim(), StringComparison.OrdinalIgnoreCase)))
+            if (exclusions.Any(rule => MatchesRuleExclusion(rule, transaction)))
             {
                 return false;
             }
 
             var inclusions = providerRules
-                .Where(rule => rule.DescriptionMatchType != EntityDescriptionMatchType.NotContains)
+                .Where(rule => !rule.IsExcluded &&
+                    rule.DescriptionMatchType != EntityDescriptionMatchType.NotContains)
                 .ToList();
 
-            return inclusions.Count > 0
-                ? inclusions.Any(rule => MatchesRule(rule, transaction))
-                : exclusions.Any(rule => MatchesRule(rule, transaction));
+            if (inclusions.Count > 0)
+            {
+                return inclusions.Any(rule => MatchesRule(rule, transaction));
+            }
+
+            return exclusions.Any(rule => !rule.IsExcluded) &&
+                exclusions.Any(rule => MatchesRule(rule, transaction));
+        }
+
+        private static bool MatchesRuleExclusion(BudgetRuleEntity rule, BudgetTransaction transaction)
+        {
+            if (rule.IsExcluded)
+            {
+                return MatchesRule(rule, transaction);
+            }
+
+            return RuleCategoryMatches(rule, transaction) &&
+                !string.IsNullOrWhiteSpace(rule.DescriptionValue) &&
+                transaction.Description.Contains(rule.DescriptionValue.Trim(), StringComparison.OrdinalIgnoreCase);
         }
 
         private static bool RuleCategoryMatches(BudgetRuleEntity rule, BudgetTransaction transaction)

@@ -472,7 +472,8 @@ namespace KMLabs.ZakaInsights.Application.Services
             var description = Clean(filter.Description);
             if (description != null)
             {
-                query = query.Where(transaction => transaction.Description.Contains(description));
+                var descriptionSearch = description.ToLower();
+                query = query.Where(transaction => transaction.Description.ToLower().Contains(descriptionSearch));
             }
 
             var classification = Clean(filter.Classification);

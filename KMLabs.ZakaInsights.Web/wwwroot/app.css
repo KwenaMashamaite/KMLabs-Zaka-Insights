@@ -1285,6 +1285,37 @@ a {
     grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
+.date-filter-group {
+    min-width: 0;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+}
+
+.date-filter-group.custom-date-filter-group {
+    grid-column: span 2;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.filter-grid-half .date-filter-group.custom-date-filter-group {
+    grid-column: 1 / -1;
+}
+
+.month-filter-list {
+    max-height: 290px;
+    overflow-y: auto;
+    padding-bottom: 0 !important;
+    scrollbar-gutter: stable;
+}
+
+.month-filter-list .mud-list-item:last-child {
+    position: sticky;
+    bottom: 0;
+    z-index: 2;
+    border-top: 1px solid #d8d8d8;
+    background: #ffffff;
+}
+
 .insights-loading {
     min-height: 220px;
     display: grid;
@@ -2144,6 +2175,20 @@ body.dark-mode .apexcharts-menu-item:hover {
 
 .transaction-category-modal {
     width: min(760px, 100%);
+    max-height: calc(100dvh - 48px);
+    overflow: hidden;
+}
+
+.transaction-category-modal > .panel-heading,
+.transaction-category-modal > .mud-alert,
+.transaction-category-modal > .mud-input-control,
+.transaction-category-modal > .modal-actions {
+    flex: 0 0 auto;
+}
+
+.transaction-category-modal-body {
+    gap: 16px;
+    padding-right: 8px;
 }
 
 .category-rule-builder {
@@ -2156,6 +2201,67 @@ body.dark-mode .apexcharts-menu-item:hover {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 12px;
     align-items: start;
+}
+
+.category-rules-window {
+    display: grid;
+    grid-auto-rows: min-content;
+    gap: 8px;
+    max-height: min(260px, 32dvh);
+    overflow-y: auto;
+    overflow-x: hidden;
+    padding: 10px;
+    border: 1px solid #e1e1e1;
+    border-radius: 10px;
+    scrollbar-gutter: stable;
+}
+
+.category-rules-window > span {
+    box-sizing: border-box;
+    width: 100%;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    align-items: center;
+    column-gap: 10px;
+    border-radius: 10px;
+    margin: 0;
+    overflow: hidden;
+    line-height: 1.25;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+.category-rules-window > span > button {
+    width: 24px;
+    height: 24px;
+}
+
+.category-rule-modal-backdrop {
+    z-index: 1300;
+    background: rgba(0, 0, 0, 0.54);
+}
+
+.category-rule-modal {
+    width: min(660px, calc(100vw - 36px));
+    overflow: visible;
+}
+
+.category-rule-modal-fields {
+    display: grid;
+    gap: 14px;
+    min-height: 0;
+}
+
+.category-rule-modal-row {
+    min-width: 0;
+}
+
+.category-rule-description-row {
+    display: grid;
+    grid-template-columns: minmax(190px, 0.42fr) minmax(0, 1fr);
+    gap: 12px;
+    align-items: start;
+    min-width: 0;
 }
 
 .savings-workspace-panel {
@@ -3270,6 +3376,10 @@ body.dark-mode .apexcharts-menu-item:hover {
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 
+    .date-filter-group.custom-date-filter-group {
+        grid-column: 1 / -1;
+    }
+
     .overview-grid,
     .overview-summary-strip,
     .savings-overview-grid,
@@ -3308,6 +3418,12 @@ body.dark-mode .apexcharts-menu-item:hover {
     .insights-summary-grid,
     .filter-grid,
     .filter-grid-sort {
+        grid-template-columns: 1fr;
+    }
+
+    .date-filter-group.custom-date-filter-group,
+    .category-rule-description-row {
+        grid-column: auto;
         grid-template-columns: 1fr;
     }
 
@@ -3947,6 +4063,32 @@ body.dark-mode .apexcharts-menu-item:hover {
     font-weight: 800;
 }
 
+.budget-component-list .budget-rules {
+    align-content: flex-start;
+    padding-top: 2px;
+}
+
+.budget-component-list .budget-rules span {
+    display: inline-flex;
+    flex: 0 1 auto;
+    width: auto;
+    min-width: 0;
+    min-height: 34px;
+    border-radius: 999px;
+    padding: 7px 10px;
+    line-height: 1.1;
+    white-space: nowrap;
+}
+
+.budget-component-list .budget-rules span button {
+    flex: 0 0 auto;
+    width: 18px;
+    height: 18px;
+    border-radius: 999px;
+    font-size: 0.8rem;
+    line-height: 1;
+}
+
 .budget-rules button {
     display: inline-grid;
     place-items: center;
@@ -3955,6 +4097,11 @@ body.dark-mode .apexcharts-menu-item:hover {
     color: inherit;
     cursor: pointer;
     padding: 0;
+}
+
+.budget-rules span.excluded-category-chip {
+    border-color: #7a1f1f;
+    color: #7a1f1f;
 }
 
 .budget-table {
@@ -4449,12 +4596,42 @@ body.dark-mode .apexcharts-menu-item:hover {
     text-align: left;
 }
 
+.category-component-option {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 10px;
+    border: 1px solid rgba(0, 0, 0, 0.14);
+    border-radius: 8px;
+    padding: 10px 12px;
+    background: #fff;
+}
+
+.category-component-option > div {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+}
+
+.budget-component-list .category-component-option button {
+    justify-content: center;
+    border-radius: 7px;
+    padding: 7px 10px;
+    min-height: 32px;
+    font-size: 0.82rem;
+    font-weight: 900;
+    white-space: nowrap;
+}
+
 .budget-component-list button.selected {
     border-color: #000;
     box-shadow: inset 0 0 0 2px #000;
 }
 
-.budget-component-list span {
+.budget-component-list .budget-component-options span,
+.budget-component-list .category-component-option > span {
     display: grid;
     gap: 4px;
 }
@@ -4644,6 +4821,7 @@ body.dark-mode .budget-basis-switch button.active-view-button {
 body.dark-mode .profile-panel-link,
 body.dark-mode .profile-menu-button,
 body.dark-mode .budget-component-list button,
+body.dark-mode .category-component-option,
 body.dark-mode .budget-search-options button,
 body.dark-mode .budget-basis-switch button,
 body.dark-mode .insights-native-table th,
@@ -5399,6 +5577,7 @@ html.dark-mode body.dark-mode .insights-date-range {
 
 html.dark-mode body.dark-mode .category-rule-builder,
 html.dark-mode body.dark-mode .category-rule-grid,
+html.dark-mode body.dark-mode .category-rules-window,
 html.dark-mode body.dark-mode .budget-rule-builder {
     background: #171717 !important;
     color: #f4f4f4 !important;
@@ -5474,6 +5653,11 @@ html.dark-mode body.dark-mode .mud-list-item.mud-selected-item,
 html.dark-mode body.dark-mode .mud-selected-item {
     background: #242424 !important;
     color: #ffffff !important;
+}
+
+html.dark-mode body.dark-mode .month-filter-list .mud-list-item:last-child {
+    border-top-color: #3a3a3a !important;
+    background: #171717 !important;
 }
 
 html.dark-mode body.dark-mode .budget-search-label {

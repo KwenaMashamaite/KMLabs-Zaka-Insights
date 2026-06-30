@@ -32,6 +32,8 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
         private bool? isCredit;
         private decimal? minimumAmount;
         private decimal? maximumAmount;
+        private string transactionDateRangeKey = CurrentMonthKey;
+        private string categoryDateRangeKey = CurrentMonthKey;
         private string sortBy = nameof(ZInTransactionSortBy.Date);
         private TransactionSortDirection sortDirection = TransactionSortDirection.Descending;
         private string? selectedSummaryName;
@@ -41,6 +43,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
         private bool filtersExpanded;
         private bool sortExpanded;
         private bool isCategoryDialogOpen;
+        private bool isCategoryRuleDialogOpen;
         private bool isDeleteCategoryDialogOpen;
         private bool isCategoryRuleCategoryDropdownOpen;
         private bool isCategoryRuleDescriptionDropdownOpen;
@@ -63,11 +66,13 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
         private string? categoryRuleDescriptionSearch;
         private string? categoryActionErrorMessage;
         private TransactionCategory? categoryPendingDeletion;
-        private CategoryBasis categoryBasis = CategoryBasis.CustomRules;
         private List<int> componentCategoryIds = [];
+        private List<int> excludedComponentCategoryIds = [];
 
         private static readonly CultureInfo CurrencyCulture = CultureInfo.GetCultureInfo("en-ZA");
+        private const string CustomDateRangeKey = "custom";
         private static DateTime CurrentMonthStart => new(DateTime.Today.Year, DateTime.Today.Month, 1);
+        private static string CurrentMonthKey => FormatMonthKey(CurrentMonthStart);
 
         private readonly ApexCharts.ApexChartOptions<CashflowPoint> cashflowChartOptions = ZakaApexChartOptions.Currency<CashflowPoint>();
         private readonly ApexCharts.ApexChartOptions<TransactionSummaryItem> categoryChartOptions = ZakaApexChartOptions.Currency<TransactionSummaryItem>();
@@ -131,6 +136,16 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
         private string DateRangeLabel => BuildDateRangeLabel(
             activeView == InsightView.Categories ? categoryFromDate : fromDate,
             activeView == InsightView.Categories ? categoryToDate : toDate);
+
+        private bool IsTransactionCustomDateRange => transactionDateRangeKey == CustomDateRangeKey;
+
+        private bool IsCategoryCustomDateRange => categoryDateRangeKey == CustomDateRangeKey;
+
+        private IReadOnlyList<MonthFilterOption> TransactionMonthFilterOptions =>
+            BuildMonthFilterOptions(fromDate, toDate);
+
+        private IReadOnlyList<MonthFilterOption> CategoryMonthFilterOptions =>
+            BuildMonthFilterOptions(categoryFromDate, categoryToDate);
 
         private IReadOnlyList<TransactionSummaryItem> TopSummaryItems =>
             SelectedSummary?.Items.OrderByDescending(item => item.Amount).ToList() ?? [];
@@ -226,20 +241,31 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
                         .GroupBy(rule => string.IsNullOrWhiteSpace(rule.Name) ? "Untitled" : rule.Name.Trim(), StringComparer.OrdinalIgnoreCase)
                         .Select(group => CreateCategoryBreakdownItem(
                             group.Key,
-                            selectedCategoryTransactions.Where(transaction => group.Any(rule => MatchesCategoryRule(rule, transaction)))))
+                            selectedCategoryTransactions.Where(transaction => MatchesCategoryRules(group.ToList(), transaction))))
                         .Where(item => item.Amount > 0m || item.TransactionCount > 0)
                         .OrderByDescending(item => item.Amount)
                         .ThenBy(item => item.Name)
                         .ToList();
                 }
 
-                return SelectedTransactionCategory.Components
+                var ruleBreakdownItems = SelectedTransactionCategory.Rules
+                    .GroupBy(rule => string.IsNullOrWhiteSpace(rule.Name) ? "Custom rules" : rule.Name.Trim(), StringComparer.OrdinalIgnoreCase)
+                    .Select(group => CreateCategoryBreakdownItem(
+                        group.Key,
+                        selectedCategoryTransactions.Where(transaction => MatchesCategoryRules(group.ToList(), transaction))))
+                    .Where(item => item.Amount > 0m || item.TransactionCount > 0);
+
+                var componentBreakdownItems = SelectedTransactionCategory.Components
+                    .Where(component => !component.IsExcluded)
                     .Select(component => transactionCategories.FirstOrDefault(category => category.Id == component.CategoryId))
                     .Where(category => category != null)
                     .Select(category => CreateCategoryBreakdownItem(
                         category!.Name,
                         selectedCategoryTransactions.Where(transaction => MatchesCategory(category, transaction))))
-                    .Where(item => item.Amount > 0m || item.TransactionCount > 0)
+                    .Where(item => item.Amount > 0m || item.TransactionCount > 0);
+
+                return ruleBreakdownItems
+                    .Concat(componentBreakdownItems)
                     .OrderByDescending(item => item.Amount)
                     .ThenBy(item => item.Name)
                     .ToList();
@@ -283,19 +309,16 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
 
         private bool IsSaveCategoryDisabled =>
             string.IsNullOrWhiteSpace(categoryName) ||
-            (categoryBasis == CategoryBasis.CustomRules && categoryRules.Count == 0) ||
-            (categoryBasis == CategoryBasis.Categories && componentCategoryIds.Count == 0);
-
-        private bool IsCustomRuleCategory => categoryBasis == CategoryBasis.CustomRules;
-
-        private bool IsComponentCategory => categoryBasis == CategoryBasis.Categories;
+            (categoryRules.Count == 0 && componentCategoryIds.Count == 0);
 
         private IReadOnlyList<TransactionCategory> ComponentCategoryOptions
         {
             get
             {
                 var currentId = editingCategoryId;
-                var selectedIds = componentCategoryIds.ToHashSet();
+                var selectedIds = componentCategoryIds
+                    .Concat(excludedComponentCategoryIds)
+                    .ToHashSet();
 
                 return transactionCategories
                     .Where(category => !currentId.HasValue || category.Id != currentId.Value)
@@ -308,6 +331,12 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
         private IReadOnlyList<TransactionCategory> SelectedComponentCategories =>
             transactionCategories
                 .Where(category => componentCategoryIds.Contains(category.Id))
+                .OrderBy(category => category.Name)
+                .ToList();
+
+        private IReadOnlyList<TransactionCategory> SelectedExcludedComponentCategories =>
+            transactionCategories
+                .Where(category => excludedComponentCategoryIds.Contains(category.Id))
                 .OrderBy(category => category.Name)
                 .ToList();
 
@@ -337,6 +366,8 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
         private IReadOnlyList<string> FilteredCategoryRuleDescriptionOptions => FilterOptions(
             CategoryRuleDescriptionOptions,
             categoryRuleDescriptionSearch).ToList();
+
+        private IReadOnlyList<EditableCategoryRuleRow> CategoryRuleRows => GetCategoryRuleRows(categoryRules);
 
         private bool IsCategoryRuleDescriptionExactMatch =>
             categoryRuleDescriptionMatchType == DescriptionMatchType.Equals;
@@ -436,24 +467,52 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
         private Task OnFromDateChanged(DateTime? value)
         {
             fromDate = value;
+            transactionDateRangeKey = CustomDateRangeKey;
             return Task.CompletedTask;
         }
 
         private Task OnToDateChanged(DateTime? value)
         {
             toDate = value;
+            transactionDateRangeKey = CustomDateRangeKey;
             return Task.CompletedTask;
         }
 
         private Task OnCategoryFromDateChanged(DateTime? value)
         {
             categoryFromDate = value;
+            categoryDateRangeKey = CustomDateRangeKey;
             return Task.CompletedTask;
         }
 
         private Task OnCategoryToDateChanged(DateTime? value)
         {
             categoryToDate = value;
+            categoryDateRangeKey = CustomDateRangeKey;
+            return Task.CompletedTask;
+        }
+
+        private Task OnTransactionDateRangeChanged(string value)
+        {
+            transactionDateRangeKey = Clean(value) ?? CurrentMonthKey;
+            ApplyDateRangeKey(transactionDateRangeKey, (from, to) =>
+            {
+                fromDate = from;
+                toDate = to;
+            });
+
+            return Task.CompletedTask;
+        }
+
+        private Task OnCategoryDateRangeChanged(string value)
+        {
+            categoryDateRangeKey = Clean(value) ?? CurrentMonthKey;
+            ApplyDateRangeKey(categoryDateRangeKey, (from, to) =>
+            {
+                categoryFromDate = from;
+                categoryToDate = to;
+            });
+
             return Task.CompletedTask;
         }
 
@@ -651,6 +710,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
             var currentAccountNumbers = selectedAccountNumbers.ToList();
             fromDate = CurrentMonthStart;
             toDate = DateTime.Today;
+            transactionDateRangeKey = CurrentMonthKey;
             classification = null;
             description = null;
             isCredit = null;
@@ -680,6 +740,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
         {
             categoryFromDate = CurrentMonthStart;
             categoryToDate = DateTime.Today;
+            categoryDateRangeKey = CurrentMonthKey;
             await LoadSelectedCategoryTransactionsAsync();
         }
 
@@ -726,6 +787,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
             accountType = snapshot.AccountType;
             fromDate = snapshot.FromDate;
             toDate = snapshot.ToDate;
+            transactionDateRangeKey = InferDateRangeKey(fromDate, toDate);
             classification = snapshot.Category;
             description = snapshot.Description;
             isCredit = snapshot.IsCredit;
@@ -737,6 +799,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
             sortExpanded = snapshot.SortExpanded;
             categoryFromDate = snapshot.CategoryFromDate;
             categoryToDate = snapshot.CategoryToDate;
+            categoryDateRangeKey = InferDateRangeKey(categoryFromDate, categoryToDate);
         }
 
         private void CaptureFilterState()
@@ -869,25 +932,15 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
 
         private static string GetCategoryRuleSectionLabel(TransactionCategory category)
         {
-            if (category.Parents.Count > 0)
-            {
-                return "Parent category";
-            }
-
-            return category.Components.Count > 0 ? "Child categories" : "Rules";
+            return "Rules and categories";
         }
 
         private static int GetCategoryRuleSectionCount(TransactionCategory category)
         {
-            if (category.Parents.Count > 0)
-            {
-                return category.Parents.Count + category.Rules.Count;
-            }
-
-            return category.Components.Count > 0 ? category.Components.Count : category.Rules.Count;
+            return category.Parents.Count + category.Components.Count + GetCategoryRuleRows(category.Rules).Count;
         }
 
-        private static string FormatCategoryRuleLabel(SaveTransactionCategoryRuleRequest rule)
+        private static string FormatCategoryRuleLabel(EditableCategoryRuleRow rule)
         {
             var parts = new[]
             {
@@ -895,8 +948,167 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
                 string.IsNullOrWhiteSpace(rule.DescriptionValue) ? null : $"{FormatDescriptionMatchType(rule.DescriptionMatchType)} \"{rule.DescriptionValue}\""
             }.Where(part => !string.IsNullOrWhiteSpace(part));
 
-            var match = $"{rule.Provider} + {string.Join(" + ", parts)}";
+            var criteria = string.Join(" + ", parts);
+            var match = string.IsNullOrWhiteSpace(criteria)
+                ? rule.Providers
+                : $"{rule.Providers} + {criteria}";
             return string.IsNullOrWhiteSpace(rule.Name) ? match : $"{rule.Name}: {match}";
+        }
+
+        private static IReadOnlyList<EditableCategoryRuleRow> GetCategoryRuleRows(IReadOnlyList<SaveTransactionCategoryRuleRequest> rules)
+        {
+            return rules
+                .Select((rule, index) => new
+                {
+                    Rule = rule,
+                    Index = index,
+                    Key = CreateCategoryRuleKey(rule.Name, rule.Category, rule.DescriptionValue, rule.DescriptionMatchType)
+                })
+                .GroupBy(item => item.Key)
+                .Select(group =>
+                {
+                    var first = group.First().Rule;
+                    return new EditableCategoryRuleRow(
+                        group.Select(item => item.Index).ToList(),
+                        FormatRuleProviders(group.Select(item => item.Rule.Provider)),
+                        first.Category,
+                        first.DescriptionValue,
+                        first.DescriptionMatchType,
+                        first.Name);
+                })
+                .ToList();
+        }
+
+        private static IReadOnlyList<CategoryRuleRow> GetCategoryRuleRows(IReadOnlyList<TransactionCategoryRule> rules)
+        {
+            return rules
+                .GroupBy(rule => CreateCategoryRuleKey(rule.Name, rule.Category, rule.DescriptionValue, rule.DescriptionMatchType))
+                .Select(group =>
+                {
+                    var first = group.First();
+                    return new CategoryRuleRow(
+                        FormatRuleProviders(group.Select(rule => rule.Provider)),
+                        first.Category,
+                        first.DescriptionValue,
+                        first.DescriptionMatchType,
+                        first.Name);
+                })
+                .ToList();
+        }
+
+        private static CategoryRuleKey CreateCategoryRuleKey(
+            string? name,
+            string? category,
+            string? descriptionValue,
+            DescriptionMatchType? descriptionMatchType)
+        {
+            return new CategoryRuleKey(
+                NormalizeCategoryRulePart(name),
+                NormalizeCategoryRulePart(category),
+                NormalizeCategoryRulePart(descriptionValue),
+                descriptionMatchType);
+        }
+
+        private static string? NormalizeCategoryRulePart(string? value)
+        {
+            return string.IsNullOrWhiteSpace(value)
+                ? null
+                : value.Trim().ToUpperInvariant();
+        }
+
+        private static string FormatRuleProviders(IEnumerable<string> providers)
+        {
+            return string.Join(", ", providers
+                .Select(provider => FinancialProviders.Resolve(provider)?.Name ?? provider)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .OrderBy(provider => provider));
+        }
+
+        private static IReadOnlyList<MonthFilterOption> BuildMonthFilterOptions(
+            DateTime? selectedFromDate,
+            DateTime? selectedToDate)
+        {
+            var months = Enumerable.Range(0, 24)
+                .Select(offset => CurrentMonthStart.AddMonths(-offset))
+                .ToList();
+
+            var selectedMonth = TryGetMonthRangeKey(selectedFromDate, selectedToDate) is { } selectedKey &&
+                TryParseMonthKey(selectedKey, out var month)
+                    ? month
+                    : (DateTime?)null;
+
+            if (selectedMonth.HasValue &&
+                months.All(month => month.Year != selectedMonth.Value.Year || month.Month != selectedMonth.Value.Month))
+            {
+                months.Add(selectedMonth.Value);
+            }
+
+            return months
+                .OrderByDescending(month => month)
+                .Select(month => new MonthFilterOption(
+                    FormatMonthKey(month),
+                    month.ToString("MMMM yyyy", CultureInfo.InvariantCulture)))
+                .ToList();
+        }
+
+        private static void ApplyDateRangeKey(string key, Action<DateTime?, DateTime?> setRange)
+        {
+            if (key == CustomDateRangeKey)
+            {
+                return;
+            }
+
+            if (!TryParseMonthKey(key, out var month))
+            {
+                month = CurrentMonthStart;
+            }
+
+            setRange(month, GetMonthRangeEnd(month));
+        }
+
+        private static string InferDateRangeKey(DateTime? from, DateTime? to)
+        {
+            return TryGetMonthRangeKey(from, to) ?? CustomDateRangeKey;
+        }
+
+        private static string? TryGetMonthRangeKey(DateTime? from, DateTime? to)
+        {
+            if (!from.HasValue || !to.HasValue)
+            {
+                return null;
+            }
+
+            var monthStart = new DateTime(from.Value.Year, from.Value.Month, 1);
+            if (from.Value.Date != monthStart ||
+                to.Value.Date != GetMonthRangeEnd(monthStart))
+            {
+                return null;
+            }
+
+            return FormatMonthKey(monthStart);
+        }
+
+        private static DateTime GetMonthRangeEnd(DateTime month)
+        {
+            var monthEnd = new DateTime(month.Year, month.Month, DateTime.DaysInMonth(month.Year, month.Month));
+            return month.Year == DateTime.Today.Year && month.Month == DateTime.Today.Month
+                ? DateTime.Today
+                : monthEnd;
+        }
+
+        private static bool TryParseMonthKey(string key, out DateTime month)
+        {
+            return DateTime.TryParseExact(
+                key,
+                "yyyy-MM",
+                CultureInfo.InvariantCulture,
+                DateTimeStyles.None,
+                out month);
+        }
+
+        private static string FormatMonthKey(DateTime month)
+        {
+            return month.ToString("yyyy-MM", CultureInfo.InvariantCulture);
         }
 
         private static string FormatCategoryRuleMatch(TransactionCategoryRule rule)
@@ -927,7 +1139,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
             categoryName = null;
             categoryRules = [];
             componentCategoryIds = [];
-            categoryBasis = CategoryBasis.CustomRules;
+            excludedComponentCategoryIds = [];
             ClearCategoryRuleForm();
             categoryActionErrorMessage = null;
             isCategoryDialogOpen = true;
@@ -946,11 +1158,13 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
                     rule.Name))
                 .ToList();
             componentCategoryIds = category.Components
+                .Where(component => !component.IsExcluded)
                 .Select(component => component.CategoryId)
                 .ToList();
-            categoryBasis = componentCategoryIds.Count > 0
-                ? CategoryBasis.Categories
-                : CategoryBasis.CustomRules;
+            excludedComponentCategoryIds = category.Components
+                .Where(component => component.IsExcluded)
+                .Select(component => component.CategoryId)
+                .ToList();
             ClearCategoryRuleForm();
             categoryActionErrorMessage = null;
             isCategoryDialogOpen = true;
@@ -959,10 +1173,11 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
         private void CloseCategoryDialog()
         {
             isCategoryDialogOpen = false;
+            isCategoryRuleDialogOpen = false;
             editingCategoryId = null;
             categoryActionErrorMessage = null;
             componentCategoryIds = [];
-            categoryBasis = CategoryBasis.CustomRules;
+            excludedComponentCategoryIds = [];
             ClearCategoryRuleForm();
         }
 
@@ -979,8 +1194,9 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
             {
                 var request = new SaveTransactionCategoryRequest(
                     categoryName?.Trim() ?? string.Empty,
-                    IsCustomRuleCategory ? categoryRules : [],
-                    IsComponentCategory ? componentCategoryIds : []);
+                    categoryRules,
+                    componentCategoryIds,
+                    excludedComponentCategoryIds);
 
                 TransactionCategory savedCategory;
                 if (editingCategoryId.HasValue)
@@ -1044,6 +1260,18 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
             }
         }
 
+        private void OpenCreateCategoryRuleDialog()
+        {
+            ClearCategoryRuleForm();
+            isCategoryRuleDialogOpen = true;
+        }
+
+        private void CloseCategoryRuleDialog()
+        {
+            isCategoryRuleDialogOpen = false;
+            ClearCategoryRuleForm();
+        }
+
         private void AddCategoryRule()
         {
             if (IsAddCategoryRuleDisabled)
@@ -1063,29 +1291,49 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
                     Clean(categoryRuleName)))
                 .ToList();
 
-            if (editingCategoryRuleIndex is { } ruleIndex && ruleIndex >= 0 && ruleIndex < categoryRules.Count)
+            var wasUpdated = false;
+            if (editingCategoryRuleIndex is { } ruleIndex)
             {
-                categoryRules[ruleIndex] = rules[0];
-                categoryRules.InsertRange(ruleIndex + 1, rules.Skip(1));
+                var existingRows = CategoryRuleRows;
+                if (ruleIndex >= 0 && ruleIndex < existingRows.Count)
+                {
+                    var indexes = existingRows[ruleIndex].RuleIndexes
+                        .OrderByDescending(index => index)
+                        .ToList();
+                    var insertIndex = indexes.Min();
+
+                    foreach (var index in indexes)
+                    {
+                        categoryRules.RemoveAt(index);
+                    }
+
+                    categoryRules.InsertRange(insertIndex, rules);
+                    wasUpdated = true;
+                }
             }
-            else
+
+            if (!wasUpdated)
             {
                 categoryRules.AddRange(rules);
             }
 
+            isCategoryRuleDialogOpen = false;
             ClearCategoryRuleForm();
         }
 
         private void EditCategoryRule(int ruleIndex)
         {
-            if (ruleIndex < 0 || ruleIndex >= categoryRules.Count)
+            var rows = CategoryRuleRows;
+            if (ruleIndex < 0 || ruleIndex >= rows.Count)
             {
                 return;
             }
 
-            var rule = categoryRules[ruleIndex];
+            var rule = rows[ruleIndex];
             editingCategoryRuleIndex = ruleIndex;
-            categoryRuleProviders = new HashSet<string>([rule.Provider], StringComparer.OrdinalIgnoreCase);
+            categoryRuleProviders = rule.RuleIndexes
+                .Select(index => categoryRules[index].Provider)
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
             categoryRuleCategory = rule.Category;
             categoryRuleDescription = rule.DescriptionValue;
             categoryRuleDescriptionMatchType = rule.DescriptionMatchType;
@@ -1094,22 +1342,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
             categoryRuleDescriptionSearch = null;
             isCategoryRuleCategoryDropdownOpen = false;
             isCategoryRuleDescriptionDropdownOpen = false;
-        }
-
-        private void OnCategoryBasisChanged(CategoryBasis basis)
-        {
-            categoryBasis = basis;
-            categoryActionErrorMessage = null;
-            ClearCategoryRuleForm();
-
-            if (IsCustomRuleCategory)
-            {
-                componentCategoryIds = [];
-            }
-            else
-            {
-                categoryRules = [];
-            }
+            isCategoryRuleDialogOpen = true;
         }
 
         private void AddComponentCategory(int categoryId)
@@ -1120,8 +1353,18 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
             }
 
             componentCategoryIds.Add(categoryId);
-            categoryRules = [];
-            categoryBasis = CategoryBasis.Categories;
+            excludedComponentCategoryIds.Remove(categoryId);
+        }
+
+        private void AddExcludedComponentCategory(int categoryId)
+        {
+            if (categoryId <= 0 || excludedComponentCategoryIds.Contains(categoryId))
+            {
+                return;
+            }
+
+            excludedComponentCategoryIds.Add(categoryId);
+            componentCategoryIds.Remove(categoryId);
         }
 
         private void RemoveComponentCategory(int categoryId)
@@ -1129,14 +1372,24 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
             componentCategoryIds.Remove(categoryId);
         }
 
+        private void RemoveExcludedComponentCategory(int categoryId)
+        {
+            excludedComponentCategoryIds.Remove(categoryId);
+        }
+
         private void RemoveCategoryRule(int ruleIndex)
         {
-            if (ruleIndex < 0 || ruleIndex >= categoryRules.Count)
+            var rows = CategoryRuleRows;
+            if (ruleIndex < 0 || ruleIndex >= rows.Count)
             {
                 return;
             }
 
-            categoryRules.RemoveAt(ruleIndex);
+            foreach (var index in rows[ruleIndex].RuleIndexes.OrderByDescending(index => index))
+            {
+                categoryRules.RemoveAt(index);
+            }
+
             ClearCategoryRuleForm();
         }
 
@@ -1279,49 +1532,22 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
                     return;
                 }
 
-                var categoryTransactions = new List<InsightTransactionRow>();
-                var effectiveRules = await ZakaInsightsClient
-                    .GetAsync<IReadOnlyList<TransactionCategoryRule>>(
-                        $"api/transaction-categories/{SelectedTransactionCategory.Id}/effective-rules");
-
-                foreach (var provider in effectiveRules
-                    .Select(rule => rule.Provider)
-                    .Distinct(StringComparer.OrdinalIgnoreCase))
+                var filter = new ZInTransactionFilter
                 {
-                    var filter = new ZInTransactionFilter
-                    {
-                        FromDate = categoryFromDate,
-                        ToDate = categoryToDate,
-                        Sort = new ZInTransactionSort(
-                            ZInTransactionSortBy.Date,
-                            TransactionSortDirection.Descending)
-                    };
+                    FromDate = categoryFromDate,
+                    ToDate = categoryToDate,
+                    Sort = new ZInTransactionSort(
+                        ZInTransactionSortBy.Date,
+                        TransactionSortDirection.Descending)
+                };
 
-                    var result = await ZakaInsightsClient
-                        .PostAsync<ZInTransactionFilter, ZInTransactionQueryResult>(
-                            $"api/financial-data/providers/{Uri.EscapeDataString(GetProviderKey(provider))}/transactions/query",
-                            filter);
+                var result = await ZakaInsightsClient
+                    .PostAsync<ZInTransactionFilter, ZInTransactionQueryResult>(
+                        $"api/transaction-categories/{SelectedTransactionCategory.Id}/transactions/query",
+                        filter);
 
-                    categoryTransactions.AddRange(result.Transactions
-                        .Select(ToInsightTransactionRow)
-                        .Where(transaction => MatchesCategoryRules(effectiveRules, transaction)));
-                }
-
-                selectedCategoryTransactions = categoryTransactions
-                    .DistinctBy(transaction => new
-                    {
-                        transaction.Provider,
-                        transaction.Date,
-                        transaction.Description,
-                        transaction.Category,
-                        transaction.ImportSource,
-                        transaction.MoneyIn,
-                        transaction.MoneyOut,
-                        transaction.Fee,
-                        transaction.Balance
-                    })
-                    .OrderByDescending(transaction => transaction.Date)
-                    .ThenBy(transaction => transaction.Description)
+                selectedCategoryTransactions = result.Transactions
+                    .Select(ToInsightTransactionRow)
                     .ToList();
             }
             catch (Exception ex)
@@ -1335,12 +1561,79 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
         {
             if (category.Components.Count > 0)
             {
-                return category.Components.Any(component =>
+                var included = MatchesCategoryRules(category.Rules, transaction) ||
+                    category.Components
+                    .Where(component => !component.IsExcluded)
+                    .Any(component =>
+                        transactionCategories.FirstOrDefault(child => child.Id == component.CategoryId) is { } childCategory &&
+                        MatchesCategory(childCategory, transaction));
+
+                if (!included)
+                {
+                    return false;
+                }
+
+                return !category.Components
+                    .Where(component => component.IsExcluded)
+                    .Any(component =>
                     transactionCategories.FirstOrDefault(child => child.Id == component.CategoryId) is { } childCategory &&
                     MatchesCategory(childCategory, transaction));
             }
 
-            return category.Rules.Any(rule => MatchesCategoryRule(rule, transaction));
+            return MatchesCategoryRules(category.Rules, transaction);
+        }
+
+        private static bool MatchesCategoryRules(
+            IReadOnlyList<TransactionCategoryRule> rules,
+            InsightTransactionRow transaction)
+        {
+            var providerRules = rules
+                .Where(rule => string.Equals(rule.Provider, transaction.Provider, StringComparison.OrdinalIgnoreCase))
+                .ToList();
+
+            if (providerRules.Count == 0)
+            {
+                return false;
+            }
+
+            var exclusions = providerRules
+                .Where(rule => rule.DescriptionMatchType == DescriptionMatchType.NotContains)
+                .ToList();
+
+            if (exclusions.Any(rule => MatchesCategoryRuleExclusion(rule, transaction)))
+            {
+                return false;
+            }
+
+            var inclusions = providerRules
+                .Where(rule => rule.DescriptionMatchType != DescriptionMatchType.NotContains)
+                .ToList();
+
+            if (inclusions.Any(rule => MatchesCategoryRule(rule, transaction)))
+            {
+                return true;
+            }
+
+            return exclusions.Any(rule =>
+                !string.IsNullOrWhiteSpace(rule.Category) &&
+                RuleCategoryMatches(rule, transaction));
+        }
+
+        private static bool MatchesCategoryRuleExclusion(
+            TransactionCategoryRule rule,
+            InsightTransactionRow transaction)
+        {
+            return RuleCategoryMatches(rule, transaction) &&
+                !string.IsNullOrWhiteSpace(rule.DescriptionValue) &&
+                transaction.Description.Contains(rule.DescriptionValue.Trim(), StringComparison.OrdinalIgnoreCase);
+        }
+
+        private static bool RuleCategoryMatches(
+            TransactionCategoryRule rule,
+            InsightTransactionRow transaction)
+        {
+            return string.IsNullOrWhiteSpace(rule.Category) ||
+                string.Equals(transaction.Category, rule.Category, StringComparison.OrdinalIgnoreCase);
         }
 
         private static bool MatchesCategoryRule(TransactionCategoryRule rule, InsightTransactionRow transaction)
@@ -1362,47 +1655,6 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
             }
 
             return true;
-        }
-
-        private static bool MatchesCategoryRules(
-            IReadOnlyList<TransactionCategoryRule> rules,
-            InsightTransactionRow transaction)
-        {
-            var providerRules = rules
-                .Where(rule => string.Equals(rule.Provider, transaction.Provider, StringComparison.OrdinalIgnoreCase))
-                .ToList();
-
-            if (providerRules.Count == 0)
-            {
-                return false;
-            }
-
-            var exclusions = providerRules
-                .Where(rule => rule.DescriptionMatchType == DescriptionMatchType.NotContains)
-                .ToList();
-
-            if (exclusions.Any(rule => CategoryMatches(rule, transaction) &&
-                !string.IsNullOrWhiteSpace(rule.DescriptionValue) &&
-                transaction.Description.Contains(rule.DescriptionValue.Trim(), StringComparison.OrdinalIgnoreCase)))
-            {
-                return false;
-            }
-
-            var inclusions = providerRules
-                .Where(rule => rule.DescriptionMatchType != DescriptionMatchType.NotContains)
-                .ToList();
-
-            return inclusions.Count > 0
-                ? inclusions.Any(rule => MatchesCategoryRule(rule, transaction))
-                : exclusions.Any(rule => MatchesCategoryRule(rule, transaction));
-        }
-
-        private static bool CategoryMatches(
-            TransactionCategoryRule rule,
-            InsightTransactionRow transaction)
-        {
-            return string.IsNullOrWhiteSpace(rule.Category) ||
-                string.Equals(rule.Category, transaction.Category, StringComparison.OrdinalIgnoreCase);
         }
 
         private static bool DescriptionMatches(TransactionCategoryRule rule, string description)
@@ -1951,12 +2203,6 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
             Movement
         }
 
-        private enum CategoryBasis
-        {
-            CustomRules,
-            Categories
-        }
-
         private enum CategoryDetailView
         {
             Transactions,
@@ -2014,6 +2260,29 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
                 .Where(transaction => !transaction.IsMatchedInternalTransfer)
                 .Sum(transaction => transaction.Fee ?? 0m);
         }
+
+        private sealed record EditableCategoryRuleRow(
+            IReadOnlyList<int> RuleIndexes,
+            string Providers,
+            string? Category,
+            string? DescriptionValue,
+            DescriptionMatchType? DescriptionMatchType,
+            string? Name);
+
+        private sealed record CategoryRuleRow(
+            string Providers,
+            string? Category,
+            string? DescriptionValue,
+            DescriptionMatchType? DescriptionMatchType,
+            string? Name);
+
+        private sealed record CategoryRuleKey(
+            string? Name,
+            string? Category,
+            string? DescriptionValue,
+            DescriptionMatchType? DescriptionMatchType);
+
+        private sealed record MonthFilterOption(string Key, string Label);
 
         private sealed record InsightTransactionRow(
             string Provider,
