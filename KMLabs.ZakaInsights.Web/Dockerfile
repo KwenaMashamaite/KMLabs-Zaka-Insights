@@ -13,6 +13,8 @@ FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 ARG BUILD_CONFIGURATION=Release
 WORKDIR /src
 COPY ["KMLabs.ZakaInsights.Web/KMLabs.ZakaInsights.Web.csproj", "KMLabs.ZakaInsights.Web/"]
+COPY ["KMLabs.Notifications/KMLabs.Notifications.csproj", "KMLabs.Notifications/"]
+COPY ["KMLabs.Queueing/KMLabs.Queueing.csproj", "KMLabs.Queueing/"]
 COPY ["KMLabs.ZakaInsights.Application/KMLabs.ZakaInsights.Application.csproj", "KMLabs.ZakaInsights.Application/"]
 COPY ["KMLabs.ZakaInsights.DataAccess/KMLabs.ZakaInsights.DataAccess.csproj", "KMLabs.ZakaInsights.DataAccess/"]
 COPY ["KMLabs.ZakaInsights.StatementsProcessor/KMLabs.ZakaInsights.StatementsImporter.csproj", "KMLabs.ZakaInsights.StatementsProcessor/"]

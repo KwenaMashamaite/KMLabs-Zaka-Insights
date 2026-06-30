@@ -1,4 +1,4 @@
-namespace KMLabs.ZakaInsights.DTOs.Email
+namespace KMLabs.Notifications.Models
 {
     public sealed record EmailMessage(
         string ToEmail,

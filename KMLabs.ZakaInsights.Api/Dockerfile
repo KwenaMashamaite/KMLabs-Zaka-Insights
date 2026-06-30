@@ -13,6 +13,14 @@ FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 ARG BUILD_CONFIGURATION=Release
 WORKDIR /src
 COPY ["KMLabs.ZakaInsights.Api/KMLabs.ZakaInsights.Api.csproj", "KMLabs.ZakaInsights.Api/"]
+COPY ["KMLabs.Notifications/KMLabs.Notifications.csproj", "KMLabs.Notifications/"]
+COPY ["KMLabs.Queueing/KMLabs.Queueing.csproj", "KMLabs.Queueing/"]
+COPY ["KMLabs.ZakaInsights.Agents/KMLabs.ZakaInsights.Agents.csproj", "KMLabs.ZakaInsights.Agents/"]
+COPY ["KMLabs.ZakaInsights.Application/KMLabs.ZakaInsights.Application.csproj", "KMLabs.ZakaInsights.Application/"]
+COPY ["KMLabs.ZakaInsights.DataAccess/KMLabs.ZakaInsights.DataAccess.csproj", "KMLabs.ZakaInsights.DataAccess/"]
+COPY ["KMLabs.ZakaInsights.Domain/KMLabs.ZakaInsights.Domain.csproj", "KMLabs.ZakaInsights.Domain/"]
+COPY ["KMLabs.ZakaInsights.DTOs/KMLabs.ZakaInsights.DTOs.csproj", "KMLabs.ZakaInsights.DTOs/"]
+COPY ["KMLabs.ZakaInsights.StatementsProcessor/KMLabs.ZakaInsights.StatementsImporter.csproj", "KMLabs.ZakaInsights.StatementsProcessor/"]
 RUN dotnet restore "./KMLabs.ZakaInsights.Api/KMLabs.ZakaInsights.Api.csproj"
 COPY . .
 WORKDIR "/src/KMLabs.ZakaInsights.Api"

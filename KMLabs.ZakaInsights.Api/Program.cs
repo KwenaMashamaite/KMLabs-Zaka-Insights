@@ -5,72 +5,93 @@ using KMLabs.ZakaInsights.Api.Extensions;
 using KMLabs.ZakaInsights.Application.Extensions;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.OpenApi;
+using NLog;
 using NLog.Web;
 using System.Reflection;
 
-var builder = WebApplication.CreateBuilder(args);
+var logger = LogManager
+    .Setup()
+    .LoadConfigurationFromAppSettings()
+    .GetCurrentClassLogger();
 
-builder.Logging.ClearProviders();
-builder.Host.UseNLog();
-
-// Add services
-builder.Services.AddAgents(builder.Configuration);
-builder.Services.AddApplication(builder.Configuration);
-builder.Services.AddApiServices();
-builder.Services.AddHttpClient();
-builder.Services.AddHttpContextAccessor();
-builder.Services
-    .AddAuthentication(BearerTokenAuthenticationHandler.SchemeName)
-    .AddScheme<AuthenticationSchemeOptions, BearerTokenAuthenticationHandler>(
-        BearerTokenAuthenticationHandler.SchemeName,
-        options => { });
-builder.Services.AddAuthorization();
-builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
-builder.Services.AddProblemDetails();
-
-builder.Services.AddControllers();
-builder.Services.AddApiResponseOptions();
-
-// OpenAPI
-builder.Services.AddEndpointsApiExplorer();
-builder.Services.AddSwaggerGen(options =>
+try
 {
-    var xmlFileName = $"{Assembly.GetExecutingAssembly().GetName().Name}.xml";
-    var xmlFilePath = Path.Combine(AppContext.BaseDirectory, xmlFileName);
-    options.IncludeXmlComments(xmlFilePath);
+    var builder = WebApplication.CreateBuilder(args);
 
-    options.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
+    builder.Logging.ClearProviders();
+    builder.Host.UseNLog();
+
+    // Add services
+    builder.Services.AddAgents(builder.Configuration);
+    builder.Services.AddApplication(builder.Configuration);
+    builder.Services.AddApiServices();
+    builder.Services.AddHttpClient();
+    builder.Services.AddHttpContextAccessor();
+
+    builder.Services
+        .AddAuthentication(BearerTokenAuthenticationHandler.SchemeName)
+        .AddScheme<AuthenticationSchemeOptions, BearerTokenAuthenticationHandler>(
+            BearerTokenAuthenticationHandler.SchemeName,
+            options => { });
+
+    builder.Services.AddAuthorization();
+    builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
+    builder.Services.AddProblemDetails();
+
+    builder.Services.AddControllers();
+    builder.Services.AddApiResponseOptions();
+
+    // OpenAPI
+    builder.Services.AddEndpointsApiExplorer();
+    builder.Services.AddSwaggerGen(options =>
     {
-        Type = SecuritySchemeType.Http,
-        Scheme = "bearer",
-        BearerFormat = "JWT",
-        Name = "Authorization",
-        In = ParameterLocation.Header,
-        Description = "Enter: Bearer {token}"
+        var xmlFileName = $"{Assembly.GetExecutingAssembly().GetName().Name}.xml";
+        var xmlFilePath = Path.Combine(AppContext.BaseDirectory, xmlFileName);
+        options.IncludeXmlComments(xmlFilePath);
+
+        options.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
+        {
+            Type = SecuritySchemeType.Http,
+            Scheme = "bearer",
+            BearerFormat = "JWT",
+            Name = "Authorization",
+            In = ParameterLocation.Header,
+            Description = "Enter: Bearer {token}"
+        });
+
+        options.AddSecurityRequirement(document => new OpenApiSecurityRequirement
+        {
+            [new OpenApiSecuritySchemeReference("bearer", document)] = []
+        });
     });
 
-    options.AddSecurityRequirement(document => new OpenApiSecurityRequirement
+    var app = builder.Build();
+
+    await app.Services.ApplyMigrationsAsync();
+
+    app.UseExceptionHandler();
+
+    //if (app.Environment.IsDevelopment())
     {
-        [new OpenApiSecuritySchemeReference("bearer", document)] = []
-    });
-});
-
-var app = builder.Build();
-
-await app.Services.ApplyMigrationsAsync();
-
-app.UseExceptionHandler();
-
-//if (app.Environment.IsDevelopment())
-{
         app.UseSwagger();
         app.UseSwaggerUI();
+    }
+
+    //app.UseHttpsRedirection();
+    app.UseAuthentication();
+    app.UseAuthorization();
+
+    app.MapControllers();
+
+    await app.RunAsync();
 }
+catch (Exception exception)
+{
+    logger.Error(exception, "Application startup failed, Shutting down.");
 
-//app.UseHttpsRedirection();
-app.UseAuthentication();
-app.UseAuthorization();
-
-app.MapControllers();
-
-app.Run();
+    Environment.ExitCode = 1;
+}
+finally
+{
+    LogManager.Shutdown();
+}

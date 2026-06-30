@@ -1,14 +1,13 @@
 using System.Net;
 using System.Net.Mail;
-using KMLabs.ZakaInsights.Application.Interfaces;
-using KMLabs.ZakaInsights.DTOs.Email;
-using KMLabs.ZakaInsights.Application.Options;
+using KMLabs.Notifications.Interfaces;
+using KMLabs.Notifications.Models;
+using KMLabs.Notifications.Options;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
-namespace KMLabs.ZakaInsights.Application.Services
+namespace KMLabs.Notifications.Services
 {
-    /// <inheritdoc />
     public sealed class SmtpEmailSender : IEmailSender
     {
         private readonly EmailOptions _options;
@@ -20,7 +19,6 @@ namespace KMLabs.ZakaInsights.Application.Services
             _logger = logger;
         }
 
-        /// <inheritdoc />
         public async Task SendAsync(EmailMessage message, CancellationToken ct = default)
         {
             _logger.LogInformation(

@@ -1,4 +1,6 @@
 <Solution>
+  <Project Path="KMLabs.Notifications/KMLabs.Notifications.csproj" />
+  <Project Path="KMLabs.Queueing/KMLabs.Queueing.csproj" />
   <Project Path="KMLabs.ZakaInsights.Agents/KMLabs.ZakaInsights.Agents.csproj" Id="88dd949c-14e4-4ac1-a9b6-c7e41f9eba02" />
   <Project Path="KMLabs.ZakaInsights.Api/KMLabs.ZakaInsights.Api.csproj" Id="c820d6ca-51f6-403c-9858-670edf8cf00c" />
   <Project Path="KMLabs.ZakaInsights.Application/KMLabs.ZakaInsights.Application.csproj" Id="ecf28b43-69b7-4283-afbb-dfde02579b06" />

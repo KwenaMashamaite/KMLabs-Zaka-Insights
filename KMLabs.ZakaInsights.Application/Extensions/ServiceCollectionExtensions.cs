@@ -5,6 +5,7 @@ using KMLabs.ZakaInsights.Application.Providers;
 using KMLabs.ZakaInsights.Application.Services;
 using KMLabs.ZakaInsights.Application.Utilities;
 using KMLabs.ZakaInsights.StatementsImporter.Extensions;
+using KMLabs.Notifications.Extensions;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -25,14 +26,12 @@ namespace KMLabs.ZakaInsights.Application.Extensions
             services.Configure<GoogleAuthenticationOptions>(
                 configuration.GetSection(GoogleAuthenticationOptions.SectionName));
 
-            services.Configure<EmailOptions>(
-                configuration.GetSection(EmailOptions.SectionName));
+            services.AddNotifications(configuration);
 
             // Application services
             services.AddScoped<IAuthService, AuthService>();
             services.AddScoped<IDataDeletionService, DataDeletionService>();
             services.AddScoped<IVerificationCodeService, VerificationCodeService>();
-            services.AddScoped<IEmailSender, SmtpEmailSender>();
             services.AddScoped<IDiscoveryBankService, DiscoveryBankService>();
             services.AddScoped<ICapitecBankService, CapitecBankService>();
             services.AddScoped<ISavingsService, SavingsService>();
