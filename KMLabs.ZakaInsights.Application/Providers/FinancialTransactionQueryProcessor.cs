@@ -7,7 +7,8 @@ namespace KMLabs.ZakaInsights.Application.Providers
     {
         public static ZInTransactionQueryResult Process(
             IReadOnlyList<ZInTransaction> transactions,
-            ZInTransactionFilter filter)
+            ZInTransactionFilter filter,
+            Func<IReadOnlyList<ZInTransaction>, IReadOnlySet<int>>? internalTransferMatcher = null)
         {
             var filtered = transactions
                 .Where(transaction => MatchesFlow(transaction, filter.Flow))
@@ -17,6 +18,21 @@ namespace KMLabs.ZakaInsights.Application.Providers
                 .Where(transaction => MatchesRange(transaction.Fee, filter.MinimumFee, filter.MaximumFee))
                 .Where(transaction => MatchesRange(transaction.Balance, filter.MinimumBalance, filter.MaximumBalance))
                 .ToList();
+
+            if (internalTransferMatcher != null)
+            {
+                var matchedIndexes = internalTransferMatcher(filtered);
+                for (var index = 0; index < filtered.Count; index++)
+                {
+                    if (matchedIndexes.Contains(index))
+                    {
+                        filtered[index] = filtered[index] with
+                        {
+                            IsMatchedInternalTransfer = true
+                        };
+                    }
+                }
+            }
 
             var aggregateTransactions = filtered
                 .Where(transaction => !transaction.IsMatchedInternalTransfer)

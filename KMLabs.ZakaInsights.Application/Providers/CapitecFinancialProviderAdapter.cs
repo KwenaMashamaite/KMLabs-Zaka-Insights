@@ -88,30 +88,11 @@ namespace KMLabs.ZakaInsights.Application.Providers
             };
 
             var transactions = await _bankService.GetTransactionsAsync(providerFilter, ct);
-            var mappedTransactions = _mapper.Map<IReadOnlyList<ZInTransaction>>(transactions).ToList();
-            var matchedIndexes = CapitecInternalTransferMatcher.FindMatchedIndexes(
-                mappedTransactions
-                    .Select((transaction, index) => new CapitecInternalTransferCandidate(
-                        index,
-                        transaction.AccountNumber,
-                        transaction.Date,
-                        transaction.Description,
-                        Math.Abs(transaction.MoneyIn ?? transaction.MoneyOut ?? 0m),
-                        transaction.MoneyIn.HasValue))
-                    .ToList());
-
-            for (var index = 0; index < mappedTransactions.Count; index++)
-            {
-                if (matchedIndexes.Contains(index))
-                {
-                    mappedTransactions[index] = mappedTransactions[index] with
-                    {
-                        IsMatchedInternalTransfer = true
-                    };
-                }
-            }
-
-            return FinancialTransactionQueryProcessor.Process(mappedTransactions, filter);
+            var mappedTransactions = _mapper.Map<IReadOnlyList<ZInTransaction>>(transactions);
+            return FinancialTransactionQueryProcessor.Process(
+                mappedTransactions,
+                filter,
+                MatchInternalTransfers);
         }
 
         public async Task<ZInTransaction> UpdateTransactionDescriptionOverrideAsync(
@@ -147,6 +128,21 @@ namespace KMLabs.ZakaInsights.Application.Providers
                 ZInTransactionSortBy.Balance => CapitecBankTransactionSortBy.Balance,
                 _ => CapitecBankTransactionSortBy.Date
             };
+        }
+
+        private static IReadOnlySet<int> MatchInternalTransfers(
+            IReadOnlyList<ZInTransaction> transactions)
+        {
+            return CapitecInternalTransferMatcher.FindMatchedIndexes(
+                transactions
+                    .Select((transaction, index) => new CapitecInternalTransferCandidate(
+                        index,
+                        transaction.AccountNumber,
+                        transaction.Date,
+                        transaction.Description,
+                        Math.Abs(transaction.MoneyIn ?? transaction.MoneyOut ?? 0m),
+                        transaction.MoneyIn.HasValue))
+                    .ToList());
         }
 
         private static string? NormalizeAccountType(string? accountType)
