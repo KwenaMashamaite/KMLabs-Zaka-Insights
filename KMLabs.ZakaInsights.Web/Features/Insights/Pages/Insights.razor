@@ -177,19 +177,23 @@
                         {
                         <MudStack Spacing="2">
                             <div class="filter-grid">
-                                <MudSelect T="InsightProvider"
-                                           Label="Bank"
+                                <MudSelect T="string"
+                                           Label="Banks"
                                            Variant="Variant.Outlined"
                                            Margin="Margin.Dense"
-                                           Value="selectedProvider"
-                                           ValueChanged="OnProviderChanged"
+                                           MultiSelection="true"
+                                           SelectAll="true"
+                                           SelectAllText="All banks"
+                                           SelectedValues="selectedProviderKeys"
+                                           SelectedValuesChanged="OnProvidersChanged"
+                                           MultiSelectionTextFunc="FormatSelectedProviders"
                                            AnchorOrigin="Origin.BottomLeft"
                                            TransformOrigin="Origin.TopLeft"
                                            RelativeWidth="DropdownWidth.Relative"
                                            PopoverClass="upload-provider-popover"
                                            ListClass="upload-provider-list">
-                                    <MudSelectItem T="InsightProvider" Value="@InsightProvider.Capitec">@FinancialProviders.Capitec.DisplayName</MudSelectItem>
-                                    <MudSelectItem T="InsightProvider" Value="@InsightProvider.Discovery">@FinancialProviders.Discovery.DisplayName</MudSelectItem>
+                                    <MudSelectItem T="string" Value="@FinancialProviders.Capitec.Key">@FinancialProviders.Capitec.DisplayName</MudSelectItem>
+                                    <MudSelectItem T="string" Value="@FinancialProviders.Discovery.Key">@FinancialProviders.Discovery.DisplayName</MudSelectItem>
                                 </MudSelect>
 
                                 <MudSelect T="string"
@@ -199,7 +203,7 @@
                                            MultiSelection="true"
                                            SelectAll="true"
                                            SelectAllText="All accounts"
-                                           SelectedValues="selectedAccountNumbers"
+                                           SelectedValues="selectedAccountKeys"
                                            SelectedValuesChanged="OnAccountsChanged"
                                            MultiSelectionTextFunc="FormatSelectedAccounts"
                                            Disabled="!accountOptions.Any()"
@@ -210,8 +214,8 @@
                                            ListClass="upload-provider-list">
                                     @foreach (var account in accountOptions)
                                     {
-                                        <MudSelectItem T="string" Value="@account.AccountNumber">
-                                            @account.AccountNumber - @account.AccountType
+                                        <MudSelectItem T="string" Value="@GetAccountKey(account)">
+                                            @FormatAccountOption(account)
                                         </MudSelectItem>
                                     }
                                 </MudSelect>
@@ -340,10 +344,7 @@
                                     <MudSelectItem T="InsightGraphType" Value="@InsightGraphType.DailySpend">Daily spend</MudSelectItem>
                                     <MudSelectItem T="InsightGraphType" Value="@InsightGraphType.TransactionVolume">Transaction volume</MudSelectItem>
                                     <MudSelectItem T="InsightGraphType" Value="@InsightGraphType.AverageTransaction">Average transaction</MudSelectItem>
-                                    @if (selectedProvider == InsightProvider.Capitec)
-                                    {
-                                        <MudSelectItem T="InsightGraphType" Value="@InsightGraphType.BalanceTrend">Balance trend</MudSelectItem>
-                                    }
+                                    <MudSelectItem T="InsightGraphType" Value="@InsightGraphType.BalanceTrend">Balance trend</MudSelectItem>
                                 </MudSelect>
                                 @if (selectedGraphType == InsightGraphType.DailySpend)
                                 {
@@ -529,6 +530,10 @@
                                     <thead>
                                         <tr>
                                             <th>Date</th>
+                                            @if (IsMultipleProvidersSelected)
+                                            {
+                                                <th>Bank</th>
+                                            }
                                             <th>Account number</th>
                                             <th>Description</th>
                                             <th>Category</th>
@@ -560,6 +565,10 @@
                                                 <tr class="@(transaction.IsMatchedInternalTransfer ? "matched-internal-transfer" : null)"
                                                     title="@(transaction.IsMatchedInternalTransfer ? "Matched inter-account transfer" : null)">
                                                     <td>@transaction.Date.ToString("dd MMM yyyy")</td>
+                                                    @if (IsMultipleProvidersSelected)
+                                                    {
+                                                        <td>@transaction.Provider</td>
+                                                    }
                                                     <td>@transaction.AccountNumber</td>
                                                     <td class="transaction-description-cell">
                                                         @if (IsEditingDescription(transaction))
@@ -630,7 +639,7 @@
                                     </colgroup>
                                     <tfoot>
                                         <tr>
-                                            <td colspan="4"><strong>Totals</strong></td>
+                                            <td colspan="@(IsMultipleProvidersSelected ? 5 : 4)"><strong>Totals</strong></td>
                                             <td class="numeric-cell"><strong>@FormatCurrency(TransactionMoneyInTotal)</strong></td>
                                             <td class="numeric-cell"><strong>@FormatCurrency(TransactionMoneyOutTotal)</strong></td>
                                             <td class="numeric-cell"><strong>@FormatCurrency(TransactionFeeTotal)</strong></td>

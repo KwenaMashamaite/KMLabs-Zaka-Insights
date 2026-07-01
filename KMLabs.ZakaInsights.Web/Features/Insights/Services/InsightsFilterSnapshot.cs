@@ -3,7 +3,7 @@ using KMLabs.ZakaInsights.DTOs.Banking.Common;
 namespace KMLabs.ZakaInsights.Web.Features.Insights.Services
 {
     public sealed record InsightsFilterSnapshot(
-        string ProviderKey,
+        IReadOnlyList<string> ProviderKeys,
         IReadOnlyList<string> AccountNumbers,
         string? AccountType,
         DateTime? FromDate,

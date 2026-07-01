@@ -29,8 +29,11 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
         [SupplyParameterFromQuery(Name = "categoryId")]
         public int? InitialCategoryId { get; set; }
 
-        private InsightProvider selectedProvider = InsightProvider.Capitec;
-        private HashSet<string> selectedAccountNumbers = new(StringComparer.OrdinalIgnoreCase);
+        private HashSet<string> selectedProviderKeys = new(StringComparer.OrdinalIgnoreCase)
+        {
+            FinancialProviders.Capitec.Key
+        };
+        private HashSet<string> selectedAccountKeys = new(StringComparer.OrdinalIgnoreCase);
         private string? accountType;
         private DateTime? fromDate = CurrentMonthStart;
         private DateTime? toDate = DateTime.Today;
@@ -85,6 +88,11 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
         private const string CustomDateRangeKey = "custom";
         private static DateTime CurrentMonthStart => new(DateTime.Today.Year, DateTime.Today.Month, 1);
         private static string CurrentMonthKey => FormatMonthKey(CurrentMonthStart);
+        private static readonly IReadOnlyList<string> AvailableProviderKeys =
+        [
+            FinancialProviders.Capitec.Key,
+            FinancialProviders.Discovery.Key
+        ];
 
         private readonly ApexCharts.ApexChartOptions<CashflowPoint> cashflowChartOptions = ZakaApexChartOptions.Currency<CashflowPoint>();
         private readonly ApexCharts.ApexChartOptions<TransactionSummaryItem> categoryChartOptions = ZakaApexChartOptions.Currency<TransactionSummaryItem>();
@@ -123,12 +131,9 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
 
         private IEnumerable<SortOption> SortOptions => TransactionSortOptions;
 
-        private string SelectedProviderKey => selectedProvider switch
-        {
-            InsightProvider.Capitec => FinancialProviders.Capitec.Key,
-            InsightProvider.Discovery => FinancialProviders.Discovery.Key,
-            _ => throw new InvalidOperationException("The selected financial provider is not supported.")
-        };
+        private bool IsMultipleProvidersSelected => selectedProviderKeys.Count > 1;
+
+        private int TransactionColumnCount => IsMultipleProvidersSelected ? 9 : 8;
 
         private TransactionSummary? SelectedSummary =>
             summaries.FirstOrDefault(summary => summary.Name == selectedSummaryName) ?? summaries.FirstOrDefault();
@@ -431,18 +436,22 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
             return $"{Math.Max(620, pointCount * widthPerPoint)}px";
         }
 
-        private const int TransactionColumnCount = 8;
-
         private RenderFragment TransactionColumnGroup => builder =>
         {
             AddColumn(builder, 0, "110px");
-            AddColumn(builder, 1, "160px");
-            AddColumn(builder, 2, "35%");
-            AddColumn(builder, 3, "16%");
-            AddColumn(builder, 4, "130px");
-            AddColumn(builder, 5, "130px");
-            AddColumn(builder, 6, "110px");
-            AddColumn(builder, 7, "140px");
+            var sequence = 1;
+            if (IsMultipleProvidersSelected)
+            {
+                AddColumn(builder, sequence++, "130px");
+            }
+
+            AddColumn(builder, sequence++, "160px");
+            AddColumn(builder, sequence++, IsMultipleProvidersSelected ? "28%" : "35%");
+            AddColumn(builder, sequence++, "16%");
+            AddColumn(builder, sequence++, "130px");
+            AddColumn(builder, sequence++, "130px");
+            AddColumn(builder, sequence++, "110px");
+            AddColumn(builder, sequence, "140px");
         };
 
         private RenderFragment CategoryTransactionColumnGroup => builder =>
@@ -481,10 +490,21 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
             await LoadCategorizationAsync();
         }
 
-        private async Task OnProviderChanged(InsightProvider provider)
+        private async Task OnProvidersChanged(IEnumerable<string> providers)
         {
-            selectedProvider = provider;
-            selectedAccountNumbers.Clear();
+            selectedProviderKeys = providers
+                .Select(Clean)
+                .Where(provider => provider != null)
+                .Select(provider => provider!)
+                .Where(provider => AvailableProviderKeys.Contains(provider, StringComparer.OrdinalIgnoreCase))
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+            if (selectedProviderKeys.Count == 0)
+            {
+                selectedProviderKeys.Add(FinancialProviders.Capitec.Key);
+            }
+
+            selectedAccountKeys.Clear();
             accountType = null;
             hasLoadedAccounts = false;
             sortBy = nameof(ZInTransactionSortBy.Date);
@@ -640,7 +660,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
                     await LoadAccountsAsync();
                 }
 
-                if (!accountOptions.Any() || selectedAccountNumbers.Count == 0)
+                if (!accountOptions.Any() || selectedAccountKeys.Count == 0)
                 {
                     summaries = Array.Empty<TransactionSummary>();
                     transactions = Array.Empty<InsightTransactionRow>();
@@ -666,31 +686,49 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
 
         private async Task LoadFinancialInsightsAsync()
         {
-            var filter = new ZInTransactionFilter
+            var resultTransactions = new List<ZInTransaction>();
+            var resultSummaries = new List<TransactionSummary>();
+
+            foreach (var providerKey in selectedProviderKeys.OrderBy(provider => provider))
             {
-                AccountNumbers = Clean(selectedAccountNumbers),
-                AccountType = Clean(accountType),
-                FromDate = fromDate,
-                ToDate = toDate,
-                Category = Clean(classification),
-                Description = Clean(description),
-                Flow = !isCredit.HasValue
-                    ? null
-                    : isCredit.Value ? ZInTransactionFlow.MoneyIn : ZInTransactionFlow.MoneyOut,
-                MinimumAmount = minimumAmount,
-                MaximumAmount = maximumAmount,
-                Sort = new ZInTransactionSort(ParseFinancialSort(), sortDirection)
-            };
+                var providerAccountNumbers = GetSelectedAccountNumbers(providerKey);
+                if (providerAccountNumbers.Count == 0)
+                {
+                    continue;
+                }
 
-            var result = await ZakaInsightsClient
-                .PostAsync<ZInTransactionFilter, ZInTransactionQueryResult>(
-                    $"api/financial-data/providers/{Uri.EscapeDataString(SelectedProviderKey)}/transactions/query",
-                    filter);
+                var filter = new ZInTransactionFilter
+                {
+                    AccountNumbers = Clean(providerAccountNumbers),
+                    AccountType = Clean(accountType),
+                    FromDate = fromDate,
+                    ToDate = toDate,
+                    Category = Clean(classification),
+                    Description = Clean(description),
+                    Flow = !isCredit.HasValue
+                        ? null
+                        : isCredit.Value ? ZInTransactionFlow.MoneyIn : ZInTransactionFlow.MoneyOut,
+                    MinimumAmount = minimumAmount,
+                    MaximumAmount = maximumAmount,
+                    Sort = new ZInTransactionSort(ParseFinancialSort(), sortDirection)
+                };
 
-            transactions = result.Transactions
+                var result = await ZakaInsightsClient
+                    .PostAsync<ZInTransactionFilter, ZInTransactionQueryResult>(
+                        $"api/financial-data/providers/{Uri.EscapeDataString(providerKey)}/transactions/query",
+                        filter);
+
+                resultTransactions.AddRange(result.Transactions);
+                resultSummaries.AddRange(result.Summaries);
+            }
+
+            transactions = resultTransactions
                 .Select(ToInsightTransactionRow)
+                .OrderByDescending(transaction => transaction.Date)
+                .ThenBy(transaction => transaction.Provider)
+                .ThenBy(transaction => transaction.Description)
                 .ToList();
-            summaries = result.Summaries;
+            summaries = MergeSummaries(resultSummaries);
         }
 
         private bool IsEditingDescription(InsightTransactionRow transaction) =>
@@ -812,30 +850,35 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
         private async Task LoadAccountsAsync()
         {
             accountOptions = await ZakaInsightsClient.GetAsync<IReadOnlyList<ZInAccount>>(
-                $"api/financial-data/providers/{Uri.EscapeDataString(SelectedProviderKey)}/accounts");
+                "api/financial-data/accounts");
 
             hasLoadedAccounts = true;
+            accountOptions = accountOptions
+                .Where(account => selectedProviderKeys.Contains(account.Provider))
+                .OrderBy(account => account.Provider)
+                .ThenBy(account => account.AccountNumber)
+                .ToList();
 
             if (accountOptions.Count == 0)
             {
-                selectedAccountNumbers.Clear();
+                selectedAccountKeys.Clear();
                 accountType = null;
                 return;
             }
 
-            var validAccountNumbers = accountOptions
-                .Select(account => account.AccountNumber)
+            var validAccountKeys = accountOptions
+                .Select(GetAccountKey)
                 .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
-            selectedAccountNumbers.RemoveWhere(accountNumber => !validAccountNumbers.Contains(accountNumber));
+            selectedAccountKeys.RemoveWhere(accountKey => !validAccountKeys.Contains(accountKey));
 
-            if (selectedAccountNumbers.Count == 0)
+            if (selectedAccountKeys.Count == 0)
             {
-                SetSelectedAccounts(GetDefaultAccounts().Select(account => account.AccountNumber));
+                SetSelectedAccounts(GetDefaultAccounts().Select(GetAccountKey));
                 return;
             }
 
-            SetSelectedAccounts(selectedAccountNumbers);
+            SetSelectedAccounts(selectedAccountKeys);
         }
 
         private async Task LoadCategorizationAsync()
@@ -864,7 +907,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
 
         private async Task ClearFiltersAsync()
         {
-            var currentAccountNumbers = selectedAccountNumbers.ToList();
+            var currentAccountKeys = selectedAccountKeys.ToList();
             fromDate = CurrentMonthStart;
             toDate = DateTime.Today;
             transactionDateRangeKey = CurrentMonthKey;
@@ -876,13 +919,13 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
             sortDirection = TransactionSortDirection.Descending;
             sortBy = nameof(ZInTransactionSortBy.Date);
 
-            if (currentAccountNumbers.Count > 0)
+            if (currentAccountKeys.Count > 0)
             {
-                SetSelectedAccounts(currentAccountNumbers);
+                SetSelectedAccounts(currentAccountKeys);
             }
             else if (accountOptions.Any())
             {
-                SetSelectedAccounts(GetDefaultAccounts().Select(account => account.AccountNumber));
+                SetSelectedAccounts(GetDefaultAccounts().Select(GetAccountKey));
             }
 
             await LoadInsightsAsync();
@@ -903,16 +946,16 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
 
         private void SetSelectedAccounts(IEnumerable<string> selectedAccounts)
         {
-            selectedAccountNumbers = selectedAccounts
+            selectedAccountKeys = selectedAccounts
                 .Select(Clean)
-                .Where(accountNumber => accountNumber != null)
-                .Select(accountNumber => accountNumber!)
-                .Where(accountNumber => accountOptions.Any(account =>
-                    string.Equals(account.AccountNumber, accountNumber, StringComparison.OrdinalIgnoreCase)))
+                .Where(accountKey => accountKey != null)
+                .Select(accountKey => accountKey!)
+                .Where(accountKey => accountOptions.Any(account =>
+                    string.Equals(GetAccountKey(account), accountKey, StringComparison.OrdinalIgnoreCase)))
                 .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
             var selectedAccountTypes = accountOptions
-                .Where(account => selectedAccountNumbers.Contains(account.AccountNumber))
+                .Where(account => selectedAccountKeys.Contains(GetAccountKey(account)))
                 .Select(account => account.AccountType)
                 .Distinct(StringComparer.OrdinalIgnoreCase)
                 .ToList();
@@ -925,6 +968,16 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
             return accountOptions;
         }
 
+        private IReadOnlyList<string> GetSelectedAccountNumbers(string providerKey)
+        {
+            return accountOptions
+                .Where(account => string.Equals(account.Provider, providerKey, StringComparison.OrdinalIgnoreCase))
+                .Where(account => selectedAccountKeys.Contains(GetAccountKey(account)))
+                .Select(account => account.AccountNumber)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList();
+        }
+
         private void RestoreFilterState()
         {
             var snapshot = FilterState.Snapshot;
@@ -933,13 +986,12 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
                 return;
             }
 
-            selectedProvider = string.Equals(
-                snapshot.ProviderKey,
-                FinancialProviders.Discovery.Key,
-                StringComparison.OrdinalIgnoreCase)
-                    ? InsightProvider.Discovery
-                    : InsightProvider.Capitec;
-            selectedAccountNumbers = snapshot.AccountNumbers
+            selectedProviderKeys = snapshot.ProviderKeys.Count == 0
+                ? new HashSet<string>([FinancialProviders.Capitec.Key], StringComparer.OrdinalIgnoreCase)
+                : snapshot.ProviderKeys
+                    .Where(provider => AvailableProviderKeys.Contains(provider, StringComparer.OrdinalIgnoreCase))
+                    .ToHashSet(StringComparer.OrdinalIgnoreCase);
+            selectedAccountKeys = snapshot.AccountNumbers
                 .ToHashSet(StringComparer.OrdinalIgnoreCase);
             accountType = snapshot.AccountType;
             fromDate = snapshot.FromDate;
@@ -962,8 +1014,8 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
         private void CaptureFilterState()
         {
             FilterState.Snapshot = new InsightsFilterSnapshot(
-                SelectedProviderKey,
-                selectedAccountNumbers.OrderBy(value => value).ToList(),
+                selectedProviderKeys.OrderBy(value => value).ToList(),
+                selectedAccountKeys.OrderBy(value => value).ToList(),
                 accountType,
                 fromDate,
                 toDate,
@@ -2042,7 +2094,17 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
                 .GroupBy(transaction => new DateTime(transaction.Date.Year, transaction.Date.Month, 1))
                 .ToDictionary(
                     group => group.Key,
-                    group => group.OrderBy(transaction => transaction.Date).Last().Balance ?? 0m);
+                    group => group
+                        .GroupBy(transaction => $"{transaction.ProviderKey}:{transaction.AccountNumber}", StringComparer.OrdinalIgnoreCase)
+                        .Sum(accountGroup => accountGroup
+                            .OrderBy(transaction => transaction.Date)
+                            .Last()
+                            .Balance ?? 0m));
+
+            if (monthlyValues.Count == 0)
+            {
+                return [];
+            }
 
             var monthly = GetGraphMonths()
                 .Select(month => new
@@ -2359,11 +2421,62 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
 
             if (selectedAccounts.Count == 1)
             {
-                var account = accountOptions.FirstOrDefault(item => item.AccountNumber == selectedAccounts[0]);
-                return account is null ? selectedAccounts[0] : $"{account.AccountNumber} - {account.AccountType}";
+                var account = accountOptions.FirstOrDefault(item =>
+                    string.Equals(GetAccountKey(item), selectedAccounts[0], StringComparison.OrdinalIgnoreCase));
+                return account is null ? selectedAccounts[0] : FormatAccountOption(account);
             }
 
             return $"{selectedAccounts.Count} accounts";
+        }
+
+        private static string FormatSelectedProviders(IReadOnlyList<string> providers)
+        {
+            return providers.Count switch
+            {
+                0 => "Select banks",
+                1 => FinancialProviders.Resolve(providers[0])?.DisplayName ?? providers[0],
+                _ => $"{providers.Count} banks"
+            };
+        }
+
+        private static string GetAccountKey(ZInAccount account)
+        {
+            return $"{account.Provider}:{account.AccountNumber}";
+        }
+
+        private static string FormatAccountOption(ZInAccount account)
+        {
+            var provider = FinancialProviders.Resolve(account.Provider)?.Name ?? account.Provider;
+            return $"{provider} - {account.AccountNumber} - {account.AccountType}";
+        }
+
+        private static IReadOnlyList<TransactionSummary> MergeSummaries(
+            IReadOnlyList<TransactionSummary> source)
+        {
+            return source
+                .GroupBy(summary => summary.Name, StringComparer.OrdinalIgnoreCase)
+                .Select(group => new TransactionSummary(
+                    group.First().Name,
+                    group.Sum(summary => summary.Total),
+                    group.SelectMany(summary => summary.Items)
+                        .GroupBy(item => item.Name, StringComparer.OrdinalIgnoreCase)
+                        .Select(itemGroup => new TransactionSummaryItem(
+                            itemGroup.First().Name,
+                            itemGroup.Sum(item => item.Amount)))
+                        .Where(item => item.Amount != 0m)
+                        .OrderByDescending(item => Math.Abs(item.Amount))
+                        .ThenBy(item => item.Name)
+                        .ToList()))
+                .OrderBy(summary => summary.Name switch
+                {
+                    "Money in" => 0,
+                    "Money out" => 1,
+                    "Fees" => 2,
+                    "Net movement" => 3,
+                    _ => 4
+                })
+                .ThenBy(summary => summary.Name)
+                .ToList();
         }
 
         private static string FormatSelectedRuleProviders(IReadOnlyList<string> providers)
