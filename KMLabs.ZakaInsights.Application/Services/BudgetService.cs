@@ -598,7 +598,7 @@ namespace KMLabs.ZakaInsights.Application.Services
             BudgetEntity budget,
             CancellationToken ct)
         {
-            var rules = await GetEffectiveRulesAsync(budget, ct);
+            var rules = GetDirectRules(budget);
             if (budget.IsSystemGenerated)
             {
                 return await GetUnbudgetedTransactionsAsync(budget, ct);
@@ -645,13 +645,9 @@ namespace KMLabs.ZakaInsights.Application.Services
                     }
                 }
 
-                if (rules.Count > 0)
+                if (budget.TransactionCategoryId.HasValue || rules.Count > 0)
                 {
-                    foreach (var transaction in await GetTransactionsForRulesAsync(
-                        rules,
-                        budget.FromDate,
-                        budget.ToDate,
-                        ct))
+                    foreach (var transaction in await GetTransactionsForBudgetSourcesAsync(budget, rules, ct))
                     {
                         transactions.Add(transaction);
                     }
@@ -690,16 +686,99 @@ namespace KMLabs.ZakaInsights.Application.Services
                     .ToList();
             }
 
-            if (rules.Count == 0)
+            if (!budget.TransactionCategoryId.HasValue && rules.Count == 0)
             {
                 return [];
             }
 
-            return await GetTransactionsForRulesAsync(
-                rules,
+            return await GetTransactionsForBudgetSourcesAsync(budget, rules, ct);
+        }
+
+        private async Task<IReadOnlyList<BudgetTransaction>> GetTransactionsForBudgetSourcesAsync(
+            BudgetEntity budget,
+            IReadOnlyList<BudgetRuleEntity> directRules,
+            CancellationToken ct)
+        {
+            if (!budget.TransactionCategoryId.HasValue)
+            {
+                return await GetTransactionsForRulesAsync(
+                    directRules,
+                    budget.FromDate,
+                    budget.ToDate,
+                    ct);
+            }
+
+            var transactions = new HashSet<BudgetTransaction>();
+            foreach (var transaction in await GetTransactionsForCategoryAsync(
+                budget.TransactionCategoryId.Value,
                 budget.FromDate,
                 budget.ToDate,
+                ct))
+            {
+                transactions.Add(transaction);
+            }
+
+            var inclusionRules = directRules
+                .Where(rule => !IsExclusionRule(rule))
+                .ToList();
+
+            if (inclusionRules.Count > 0)
+            {
+                foreach (var transaction in await GetTransactionsForRulesAsync(
+                    directRules,
+                    budget.FromDate,
+                    budget.ToDate,
+                    ct))
+                {
+                    transactions.Add(transaction);
+                }
+            }
+
+            var exclusionRules = directRules
+                .Where(IsExclusionRule)
+                .ToList();
+
+            if (exclusionRules.Count > 0)
+            {
+                transactions.RemoveWhere(transaction =>
+                    exclusionRules.Any(rule => MatchesRuleExclusion(rule, transaction)));
+            }
+
+            return transactions
+                .Where(transaction => !transaction.IsMoneyIn)
+                .Where(transaction => transaction.Amount > 0m)
+                .OrderByDescending(transaction => transaction.Date)
+                .ThenBy(transaction => transaction.Description)
+                .ToList();
+        }
+
+        private async Task<IReadOnlyList<BudgetTransaction>> GetTransactionsForCategoryAsync(
+            int categoryId,
+            DateTime? fromDate,
+            DateTime? toDate,
+            CancellationToken ct)
+        {
+            var result = await _transactionCategorizationService.QueryTransactionsAsync(
+                categoryId,
+                new ZInTransactionFilter
+                {
+                    FromDate = fromDate,
+                    ToDate = toDate,
+                    MinimumMoneyOut = 0.01m
+                },
                 ct);
+
+            return result.Transactions
+                .Select(transaction => new BudgetTransaction(
+                    transaction.Provider,
+                    transaction.Date,
+                    transaction.Description,
+                    transaction.Category,
+                    Math.Abs(transaction.MoneyOut ?? 0m) + Math.Abs(transaction.Fee ?? 0m),
+                    transaction.AccountNumber,
+                    false))
+                .Where(transaction => transaction.Amount > 0m)
+                .ToList();
         }
 
         private async Task<IReadOnlyList<BudgetTransaction>> GetTransactionsForRulesAsync(
@@ -905,6 +984,27 @@ namespace KMLabs.ZakaInsights.Application.Services
                 .ToList();
         }
 
+        private static IReadOnlyList<BudgetRuleEntity> GetDirectRules(BudgetEntity budget)
+        {
+            return budget.Rules
+                .Select(rule => new BudgetRuleEntity
+                {
+                    Id = rule.Id,
+                    UserId = rule.UserId,
+                    BudgetId = rule.BudgetId,
+                    Provider = rule.Provider,
+                    Category = rule.Category,
+                    DescriptionValue = rule.DescriptionValue,
+                    DescriptionMatchType = rule.DescriptionMatchType,
+                    IsExcluded = rule.IsExcluded,
+                    Name = rule.Name
+                })
+                .OrderBy(rule => rule.Provider)
+                .ThenBy(rule => rule.Category)
+                .ThenBy(rule => rule.DescriptionValue)
+                .ToList();
+        }
+
         private static bool ShouldIncludeProvider(IReadOnlyList<BudgetRuleEntity> rules, string provider)
         {
             return rules.Count == 0 ||
@@ -952,6 +1052,12 @@ namespace KMLabs.ZakaInsights.Application.Services
 
             return exclusions.Any(rule => !rule.IsExcluded) &&
                 exclusions.Any(rule => MatchesRule(rule, transaction));
+        }
+
+        private static bool IsExclusionRule(BudgetRuleEntity rule)
+        {
+            return rule.IsExcluded ||
+                rule.DescriptionMatchType == EntityDescriptionMatchType.NotContains;
         }
 
         private static bool MatchesRuleExclusion(BudgetRuleEntity rule, BudgetTransaction transaction)
