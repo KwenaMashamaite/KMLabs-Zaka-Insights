@@ -886,17 +886,35 @@ namespace KMLabs.ZakaInsights.Application.Services
                 new CapitecBankTransactionFilter
                 {
                     FromDate = fromDate,
-                    ToDate = toDate,
-                    MinimumMoneyOut = 0.01m
+                    ToDate = toDate
                 },
                 ct);
 
-            transactions.AddRange(capitecTransactions.Select(transaction => new BudgetTransaction(
-                FinancialProviders.CapitecName,
-                transaction.Date,
-                transaction.Description,
-                transaction.Classification,
-                Math.Abs(transaction.MoneyOut ?? 0m) + Math.Abs(transaction.Fee ?? 0m))));
+            var capitecBudgetTransactions = capitecTransactions
+                .Select(transaction => new BudgetTransaction(
+                    FinancialProviders.CapitecName,
+                    transaction.Date,
+                    transaction.Description,
+                    transaction.Classification,
+                    Math.Abs(transaction.MoneyIn ?? transaction.MoneyOut ?? 0m) + Math.Abs(transaction.Fee ?? 0m),
+                    transaction.AccountNumber,
+                    transaction.MoneyIn.HasValue && transaction.MoneyIn.Value != 0m))
+                .ToList();
+
+            var matchedCapitecIndexes = CapitecInternalTransferMatcher.FindMatchedIndexes(
+                capitecBudgetTransactions
+                    .Select((transaction, index) => new CapitecInternalTransferCandidate(
+                        index,
+                        transaction.AccountNumber ?? string.Empty,
+                        transaction.Date,
+                        transaction.Description,
+                        transaction.Amount,
+                        transaction.IsMoneyIn))
+                    .ToList());
+
+            transactions.AddRange(capitecBudgetTransactions
+                .Where((transaction, index) => !matchedCapitecIndexes.Contains(index))
+                .Where(transaction => !transaction.IsMoneyIn));
 
             var discoveryTransactions = await _discoveryBankService.GetTransactionsAsync(
                 new DiscoveryBankTransactionFilter

@@ -88,7 +88,29 @@ namespace KMLabs.ZakaInsights.Application.Providers
             };
 
             var transactions = await _bankService.GetTransactionsAsync(providerFilter, ct);
-            var mappedTransactions = _mapper.Map<IReadOnlyList<ZInTransaction>>(transactions);
+            var mappedTransactions = _mapper.Map<IReadOnlyList<ZInTransaction>>(transactions).ToList();
+            var matchedIndexes = CapitecInternalTransferMatcher.FindMatchedIndexes(
+                mappedTransactions
+                    .Select((transaction, index) => new CapitecInternalTransferCandidate(
+                        index,
+                        transaction.AccountNumber,
+                        transaction.Date,
+                        transaction.Description,
+                        Math.Abs(transaction.MoneyIn ?? transaction.MoneyOut ?? 0m),
+                        transaction.MoneyIn.HasValue))
+                    .ToList());
+
+            for (var index = 0; index < mappedTransactions.Count; index++)
+            {
+                if (matchedIndexes.Contains(index))
+                {
+                    mappedTransactions[index] = mappedTransactions[index] with
+                    {
+                        IsMatchedInternalTransfer = true
+                    };
+                }
+            }
+
             return FinancialTransactionQueryProcessor.Process(mappedTransactions, filter);
         }
 

@@ -1,6 +1,7 @@
 using System.Transactions;
 using AutoMapper;
 using KMLabs.ZakaInsights.Application.Interfaces;
+using KMLabs.ZakaInsights.Application.Providers;
 using KMLabs.ZakaInsights.Application.Security;
 using KMLabs.ZakaInsights.DTOs.Banking.Common;
 using KMLabs.ZakaInsights.DTOs.Banking.Capitec;
@@ -330,15 +331,32 @@ namespace KMLabs.ZakaInsights.Application.Services
             query = RemoveDuplicateTransactions(query);
             var summaryTransactions = await query
                 .Select(transaction => new CapitecSummaryTransaction(
+                    transaction.Statement.Account.AccountNumber,
+                    transaction.Date,
+                    transaction.DescriptionOverride ?? transaction.Description,
                     transaction.Classification.Name,
                     transaction.MoneyIn,
                     transaction.MoneyOut,
                     transaction.Fee))
                 .ToListAsync(ct);
 
-            var moneyIn = BuildMoneyInSummary(summaryTransactions);
-            var moneyOut = BuildMoneyOutSummary(summaryTransactions);
-            var fees = BuildFeesSummary(summaryTransactions);
+            var matchedIndexes = CapitecInternalTransferMatcher.FindMatchedIndexes(
+                summaryTransactions
+                    .Select((transaction, index) => new CapitecInternalTransferCandidate(
+                        index,
+                        transaction.AccountNumber,
+                        transaction.Date,
+                        transaction.Description,
+                        Math.Abs(transaction.MoneyIn ?? transaction.MoneyOut ?? 0m),
+                        transaction.MoneyIn.HasValue && transaction.MoneyIn.Value != 0m))
+                    .ToList());
+            var aggregateTransactions = summaryTransactions
+                .Where((_, index) => !matchedIndexes.Contains(index))
+                .ToList();
+
+            var moneyIn = BuildMoneyInSummary(aggregateTransactions);
+            var moneyOut = BuildMoneyOutSummary(aggregateTransactions);
+            var fees = BuildFeesSummary(aggregateTransactions);
 
             var summaries = new List<TransactionSummary>();
             AddIfNotEmpty(summaries, moneyIn);
@@ -708,6 +726,9 @@ namespace KMLabs.ZakaInsights.Application.Services
         }
 
         private sealed record CapitecSummaryTransaction(
+            string AccountNumber,
+            DateTime Date,
+            string Description,
             string Classification,
             decimal? MoneyIn,
             decimal? MoneyOut,
