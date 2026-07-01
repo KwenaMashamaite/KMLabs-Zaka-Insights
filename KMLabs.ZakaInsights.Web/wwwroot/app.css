@@ -2770,6 +2770,26 @@ body.dark-mode .apexcharts-menu-item:hover {
     gap: 12px;
 }
 
+.category-detail-header {
+    justify-content: flex-start;
+}
+
+.category-detail-nav {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    min-height: 32px;
+    flex: 0 0 auto;
+}
+
+.category-detail-nav:empty {
+    display: none;
+}
+
+.category-detail-header > .savings-goal-header-actions {
+    margin-left: auto;
+}
+
 .savings-goal-list button strong {
     min-width: 0;
     color: #050505;

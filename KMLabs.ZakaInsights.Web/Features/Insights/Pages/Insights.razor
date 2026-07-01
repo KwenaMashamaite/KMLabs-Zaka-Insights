@@ -693,20 +693,30 @@
                                     }
                                     else
                                     {
-                                        <div class="savings-goal-detail-header">
+                                        <div class="savings-goal-detail-header category-detail-header">
+                                        <div class="category-detail-nav">
+                                            @if (CanNavigateBackCategory)
+                                            {
+                                               <MudIconButton Icon="@Icons.Material.Rounded.ArrowBack"
+                                                              Size="Size.Small"
+                                                              Color="Color.Primary"
+                                                              OnClick="NavigateBackTransactionCategory"
+                                                               aria-label="Back" />
+                                            }
+                                            @if (CanNavigateForwardCategory)
+                                            {
+                                               <MudIconButton Icon="@Icons.Material.Rounded.ArrowForward"
+                                                              Size="Size.Small"
+                                                              Color="Color.Primary"
+                                                              OnClick="NavigateForwardTransactionCategory"
+                                                               aria-label="Forward" />
+                                            }
+                                        </div>
                                         <div>
                                             <span>Selected category</span>
                                             <h3>@SelectedTransactionCategory.Name</h3>
                                         </div>
                                         <div class="savings-goal-header-actions">
-                                            @if (CanNavigateBackCategory)
-                                            {
-                                                <button type="button" @onclick="NavigateBackTransactionCategory">Back</button>
-                                            }
-                                            @if (CanNavigateForwardCategory)
-                                            {
-                                                <button type="button" @onclick="NavigateForwardTransactionCategory">Forward</button>
-                                            }
                                             <button type="button" @onclick="() => OpenCreateSubcategoryDialog(SelectedTransactionCategory)">Add subcategory</button>
                                             <button type="button" @onclick="() => OpenEditCategoryDialog(SelectedTransactionCategory)">Edit</button>
                                             <button type="button" @onclick="() => OpenDeleteCategoryDialog(SelectedTransactionCategory)">Delete</button>

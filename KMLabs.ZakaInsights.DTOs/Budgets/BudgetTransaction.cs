@@ -5,5 +5,7 @@ namespace KMLabs.ZakaInsights.DTOs.Budgets
         DateTime Date,
         string Description,
         string Category,
-        decimal Amount);
+        decimal Amount,
+        string? AccountNumber = null,
+        bool IsMoneyIn = false);
 }

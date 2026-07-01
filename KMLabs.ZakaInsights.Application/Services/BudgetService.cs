@@ -3,6 +3,7 @@ using System.Transactions;
 using AutoMapper;
 using KMLabs.ZakaInsights.Application.Interfaces;
 using KMLabs.ZakaInsights.Application.Mapping;
+using KMLabs.ZakaInsights.Application.Providers;
 using KMLabs.ZakaInsights.Application.Security;
 using KMLabs.ZakaInsights.DataAccess.Budgets.Context;
 using KMLabs.ZakaInsights.DataAccess.Categorization.Context;
@@ -242,7 +243,6 @@ namespace KMLabs.ZakaInsights.Application.Services
                 null,
                 ct);
             var proposedRules = BuildEffectiveRulesForRequest(category, request.Rules);
-            EnsureBudgetRulesAreUnique(request.Name, proposedRules);
             await EnsureBudgetDoesNotOverlapExistingBudgetsAsync(
                 request.Name,
                 proposedRules,
@@ -325,7 +325,6 @@ namespace KMLabs.ZakaInsights.Application.Services
                 id,
                 ct);
             var proposedRules = BuildEffectiveRulesForRequest(category, request.Rules);
-            EnsureBudgetRulesAreUnique(request.Name, proposedRules);
             await EnsureBudgetDoesNotOverlapExistingBudgetsAsync(
                 request.Name,
                 proposedRules,
@@ -749,6 +748,7 @@ namespace KMLabs.ZakaInsights.Application.Services
 
             return transactions
                 .Where(transaction => MatchesAnyRule(rules, transaction))
+                .Where(transaction => !transaction.IsMoneyIn)
                 .Where(transaction => transaction.Amount > 0m)
                 .OrderByDescending(transaction => transaction.Date)
                 .ThenBy(transaction => transaction.Description)
@@ -759,13 +759,12 @@ namespace KMLabs.ZakaInsights.Application.Services
             BudgetEntity budget,
             CancellationToken ct)
         {
-            var allTransactions = await GetTransactionsForRulesAsync(
-                [],
-                budget.FromDate,
-                budget.ToDate,
-                ct);
+            var allTransactions = await GetUnbudgetedCandidateTransactionsAsync(
+                    budget.FromDate,
+                    budget.ToDate,
+                    ct);
 
-            var allocatedTransactions = new HashSet<BudgetTransaction>();
+            var allocatedTransactions = new HashSet<BudgetTransactionAllocationKey>();
             if (budget.SalaryId.HasValue && budget.SalaryMonth.HasValue)
             {
                 var siblingBudgets = await _budgetsDb.Budgets
@@ -783,13 +782,77 @@ namespace KMLabs.ZakaInsights.Application.Services
                 {
                     foreach (var transaction in await GetMatchingTransactionsAsync(sibling, ct))
                     {
-                        allocatedTransactions.Add(transaction);
+                        allocatedTransactions.Add(BudgetTransactionAllocationKey.From(transaction));
                     }
                 }
             }
 
             return allTransactions
-                .Where(transaction => !allocatedTransactions.Contains(transaction))
+                .Where(transaction => !allocatedTransactions.Contains(BudgetTransactionAllocationKey.From(transaction)))
+                .OrderByDescending(transaction => transaction.Date)
+                .ThenBy(transaction => transaction.Description)
+                .ToList();
+        }
+
+        private async Task<IReadOnlyList<BudgetTransaction>> GetUnbudgetedCandidateTransactionsAsync(
+            DateTime? fromDate,
+            DateTime? toDate,
+            CancellationToken ct)
+        {
+            var transactions = new List<BudgetTransaction>();
+
+            var capitecTransactions = await _capitecBankService.GetTransactionsAsync(
+                new CapitecBankTransactionFilter
+                {
+                    FromDate = fromDate,
+                    ToDate = toDate,
+                    MinimumMoneyOut = 0.01m
+                },
+                ct);
+
+            transactions.AddRange(capitecTransactions.Select(transaction => new BudgetTransaction(
+                FinancialProviders.CapitecName,
+                transaction.Date,
+                transaction.Description,
+                transaction.Classification,
+                Math.Abs(transaction.MoneyOut ?? 0m) + Math.Abs(transaction.Fee ?? 0m))));
+
+            var discoveryTransactions = await _discoveryBankService.GetTransactionsAsync(
+                new DiscoveryBankTransactionFilter
+                {
+                    FromDate = fromDate,
+                    ToDate = toDate
+                },
+                ct);
+
+            var discoveryBudgetTransactions = discoveryTransactions
+                .Select(transaction => new BudgetTransaction(
+                    FinancialProviders.DiscoveryName,
+                    transaction.Date,
+                    transaction.Details,
+                    transaction.Type,
+                    Math.Abs(transaction.Amount),
+                    transaction.AccountNumber,
+                    transaction.IsCredit))
+                .ToList();
+
+            var matchedDiscoveryIndexes = DiscoveryInternalTransferMatcher.FindMatchedIndexes(
+                discoveryBudgetTransactions
+                    .Select((transaction, index) => new DiscoveryInternalTransferCandidate(
+                        index,
+                        transaction.AccountNumber ?? string.Empty,
+                        transaction.Date,
+                        transaction.Description,
+                        transaction.Amount,
+                        transaction.IsMoneyIn))
+                    .ToList());
+
+            transactions.AddRange(discoveryBudgetTransactions
+                .Where((transaction, index) => !matchedDiscoveryIndexes.Contains(index))
+                .Where(transaction => !transaction.IsMoneyIn));
+
+            return transactions
+                .Where(transaction => transaction.Amount > 0m)
                 .OrderByDescending(transaction => transaction.Date)
                 .ThenBy(transaction => transaction.Description)
                 .ToList();
@@ -1161,22 +1224,6 @@ namespace KMLabs.ZakaInsights.Application.Services
                 .Where(budget => !excludeBudgetId.HasValue || budget.Id != excludeBudgetId.Value)
                 .ToListAsync(ct);
 
-            foreach (var existingBudget in existingBudgets)
-            {
-                if (!DateRangesOverlap(fromDate, toDate, existingBudget.FromDate, existingBudget.ToDate))
-                {
-                    continue;
-                }
-
-                var existingRules = await GetEffectiveRulesAsync(existingBudget, ct);
-                var overlappingRule = FindOverlappingRule(proposedRules, existingRules);
-                if (overlappingRule != null)
-                {
-                    throw new InvalidOperationException(
-                        $"'{budgetName.Trim()}' overlaps with '{existingBudget.Name}' because {FormatRule(overlappingRule)} can match the same transactions. A transaction can only belong to one budget.");
-                }
-            }
-
             var proposedTransactions = await GetTransactionsForRulesAsync(
                 proposedRules,
                 fromDate,
@@ -1187,7 +1234,9 @@ namespace KMLabs.ZakaInsights.Application.Services
                 return;
             }
 
-            var proposedTransactionSet = proposedTransactions.ToHashSet();
+            var proposedTransactionSet = proposedTransactions
+                .Select(BudgetTransactionAllocationKey.From)
+                .ToHashSet();
             foreach (var existingBudget in existingBudgets)
             {
                 if (!DateRangesOverlap(fromDate, toDate, existingBudget.FromDate, existingBudget.ToDate))
@@ -1196,7 +1245,7 @@ namespace KMLabs.ZakaInsights.Application.Services
                 }
 
                 var existingTransactions = await GetMatchingTransactionsAsync(existingBudget, ct);
-                if (!existingTransactions.Any(transaction => proposedTransactionSet.Contains(transaction)))
+                if (!existingTransactions.Any(transaction => proposedTransactionSet.Contains(BudgetTransactionAllocationKey.From(transaction))))
                 {
                     continue;
                 }
@@ -1219,40 +1268,6 @@ namespace KMLabs.ZakaInsights.Application.Services
 
             return leftFrom.Value.Date <= rightTo.Value.Date &&
                 rightFrom.Value.Date <= leftTo.Value.Date;
-        }
-
-        private static void EnsureBudgetRulesAreUnique(
-            string budgetName,
-            IReadOnlyList<BudgetRuleEntity> rules)
-        {
-            for (var outerIndex = 0; outerIndex < rules.Count; outerIndex++)
-            {
-                for (var innerIndex = outerIndex + 1; innerIndex < rules.Count; innerIndex++)
-                {
-                    if (!RulesOverlap(rules[outerIndex], rules[innerIndex]))
-                    {
-                        continue;
-                    }
-
-                    throw new InvalidOperationException(
-                        $"'{budgetName.Trim()}' contains duplicate or overlapping rules. Each rule must point to a distinct set of transactions.");
-                }
-            }
-        }
-
-        private static BudgetRuleEntity? FindOverlappingRule(
-            IReadOnlyList<BudgetRuleEntity> proposedRules,
-            IReadOnlyList<BudgetRuleEntity> existingRules)
-        {
-            foreach (var proposedRule in proposedRules)
-            {
-                if (existingRules.Any(existingRule => RulesOverlap(proposedRule, existingRule)))
-                {
-                    return proposedRule;
-                }
-            }
-
-            return null;
         }
 
         private static bool RulesOverlap(BudgetRuleEntity left, BudgetRuleEntity right)
@@ -1771,5 +1786,23 @@ namespace KMLabs.ZakaInsights.Application.Services
         private sealed record TransactionRuleOptionSource(string Category, string Description);
 
         private sealed record ValidatedBudgetComponent(BudgetEntity Budget, bool IsExcluded);
+
+        private sealed record BudgetTransactionAllocationKey(
+            string Provider,
+            DateTime Date,
+            string Description,
+            string Category,
+            decimal Amount)
+        {
+            public static BudgetTransactionAllocationKey From(BudgetTransaction transaction)
+            {
+                return new BudgetTransactionAllocationKey(
+                    transaction.Provider.Trim().ToUpperInvariant(),
+                    transaction.Date.Date,
+                    transaction.Description.Trim().ToUpperInvariant(),
+                    transaction.Category.Trim().ToUpperInvariant(),
+                    transaction.Amount);
+            }
+        }
     }
 }
