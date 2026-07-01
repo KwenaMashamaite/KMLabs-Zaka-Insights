@@ -246,6 +246,7 @@ namespace KMLabs.ZakaInsights.Application.Services
             await EnsureBudgetDoesNotOverlapExistingBudgetsAsync(
                 request.Name,
                 proposedRules,
+                category?.Name,
                 request.SalaryId,
                 request.SalaryMonth,
                 request.FromDate,
@@ -328,6 +329,7 @@ namespace KMLabs.ZakaInsights.Application.Services
             await EnsureBudgetDoesNotOverlapExistingBudgetsAsync(
                 request.Name,
                 proposedRules,
+                category?.Name,
                 request.SalaryId,
                 request.SalaryMonth,
                 request.FromDate,
@@ -1198,6 +1200,7 @@ namespace KMLabs.ZakaInsights.Application.Services
         private async Task EnsureBudgetDoesNotOverlapExistingBudgetsAsync(
             string budgetName,
             IReadOnlyList<BudgetRuleEntity> proposedRules,
+            string? proposedCategoryName,
             int salaryId,
             DateTime salaryMonth,
             DateTime? fromDate,
@@ -1245,13 +1248,27 @@ namespace KMLabs.ZakaInsights.Application.Services
                 }
 
                 var existingTransactions = await GetMatchingTransactionsAsync(existingBudget, ct);
-                if (!existingTransactions.Any(transaction => proposedTransactionSet.Contains(BudgetTransactionAllocationKey.From(transaction))))
+                var overlappingTransaction = existingTransactions
+                    .FirstOrDefault(transaction => proposedTransactionSet.Contains(BudgetTransactionAllocationKey.From(transaction)));
+                if (overlappingTransaction == null)
                 {
                     continue;
                 }
 
+                var existingRules = await GetEffectiveRulesAsync(existingBudget, ct);
+                var proposedReason = DescribeBudgetSource(
+                    proposedRules,
+                    proposedCategoryName,
+                    overlappingTransaction,
+                    "new budget");
+                var existingReason = DescribeBudgetSource(
+                    existingRules,
+                    existingBudget.TransactionCategoryName,
+                    overlappingTransaction,
+                    existingBudget.Name);
+
                 throw new InvalidOperationException(
-                    $"'{budgetName.Trim()}' overlaps with '{existingBudget.Name}'. A transaction can only belong to one budget.");
+                    $"'{budgetName.Trim()}' overlaps with '{existingBudget.Name}' on {overlappingTransaction.Date:dd MMM yyyy} '{overlappingTransaction.Description}' ({overlappingTransaction.Amount:C}). New budget source: {proposedReason}. Existing budget source: {existingReason}. A transaction can only belong to one budget.");
             }
         }
 
@@ -1268,6 +1285,43 @@ namespace KMLabs.ZakaInsights.Application.Services
 
             return leftFrom.Value.Date <= rightTo.Value.Date &&
                 rightFrom.Value.Date <= leftTo.Value.Date;
+        }
+
+        private static string DescribeBudgetSource(
+            IReadOnlyList<BudgetRuleEntity> rules,
+            string? categoryName,
+            BudgetTransaction transaction,
+            string budgetName)
+        {
+            var matchingRule = rules.FirstOrDefault(rule =>
+                !rule.IsExcluded &&
+                rule.DescriptionMatchType != EntityDescriptionMatchType.NotContains &&
+                MatchesRule(rule, transaction));
+
+            if (matchingRule != null)
+            {
+                var rule = FormatRule(matchingRule);
+                return string.IsNullOrWhiteSpace(categoryName)
+                    ? $"rule {rule}"
+                    : $"category '{categoryName}' matched by rule {rule}";
+            }
+
+            var exclusionRule = rules.FirstOrDefault(rule =>
+                !rule.IsExcluded &&
+                rule.DescriptionMatchType == EntityDescriptionMatchType.NotContains &&
+                MatchesRule(rule, transaction));
+
+            if (exclusionRule != null)
+            {
+                var rule = FormatRule(exclusionRule);
+                return string.IsNullOrWhiteSpace(categoryName)
+                    ? $"exclusion rule {rule}"
+                    : $"category '{categoryName}' matched by exclusion rule {rule}";
+            }
+
+            return string.IsNullOrWhiteSpace(categoryName)
+                ? $"budget '{budgetName}'"
+                : $"category '{categoryName}'";
         }
 
         private static bool RulesOverlap(BudgetRuleEntity left, BudgetRuleEntity right)
@@ -1346,8 +1400,8 @@ namespace KMLabs.ZakaInsights.Application.Services
             }
 
             return parts.Count == 0
-                ? "a broad rule"
-                : $"the rule '{string.Join(" + ", parts)}'";
+                ? "with no filters"
+                : $"'{string.Join(" + ", parts)}'";
         }
 
         private async Task EnsureComponentUpdateFitsParentAsync(
