@@ -14,6 +14,8 @@ namespace KMLabs.ZakaInsights.DataAccess.Auth.Context
 
         public DbSet<AuthAccessToken> AccessTokens => Set<AuthAccessToken>();
 
+        public DbSet<UserSettings> UserSettings => Set<UserSettings>();
+
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             modelBuilder.HasDefaultSchema("auth");

@@ -1,3 +1,5 @@
+using KMLabs.ZakaInsights.DTOs.Settings;
+using KMLabs.ZakaInsights.Web.Clients;
 using KMLabs.ZakaInsights.Web.Features.Settings.Services;
 using Microsoft.AspNetCore.Components;
 
@@ -8,13 +10,23 @@ namespace KMLabs.ZakaInsights.Web.Features.Settings.Pages
         [Inject]
         private IThemePreferenceService ThemePreferenceService { get; set; } = default!;
 
+        [Inject]
+        private IZakaInsightsClient ZakaInsightsClient { get; set; } = default!;
+
         private bool isDarkMode;
+        private bool internalTransferMatchingEnabled = true;
         private string? errorMessage;
+        private bool isLoadingFinancialSettings;
 
         protected override void OnInitialized()
         {
             isDarkMode = ThemePreferenceService.IsDarkMode;
             ThemePreferenceService.ThemeChanged += OnThemeChanged;
+        }
+
+        protected override async Task OnInitializedAsync()
+        {
+            await LoadFinancialSettingsAsync();
         }
 
         public void Dispose()
@@ -28,6 +40,42 @@ namespace KMLabs.ZakaInsights.Web.Features.Settings.Pages
             {
                 errorMessage = null;
                 await ThemePreferenceService.SetDarkModeAsync(enabled);
+            }
+            catch (Exception ex)
+            {
+                errorMessage = ex.Message;
+            }
+        }
+
+        private async Task LoadFinancialSettingsAsync()
+        {
+            try
+            {
+                isLoadingFinancialSettings = true;
+                errorMessage = null;
+                var settings = await ZakaInsightsClient
+                    .GetAsync<FinancialSettings>("api/settings/financial");
+                internalTransferMatchingEnabled = settings.InternalTransferMatchingEnabled;
+            }
+            catch (Exception ex)
+            {
+                errorMessage = ex.Message;
+            }
+            finally
+            {
+                isLoadingFinancialSettings = false;
+            }
+        }
+
+        private async Task SetInternalTransferMatchingAsync(bool enabled)
+        {
+            try
+            {
+                errorMessage = null;
+                var settings = await ZakaInsightsClient.PutAsync<FinancialSettings, FinancialSettings>(
+                    "api/settings/financial",
+                    new FinancialSettings(enabled));
+                internalTransferMatchingEnabled = settings.InternalTransferMatchingEnabled;
             }
             catch (Exception ex)
             {

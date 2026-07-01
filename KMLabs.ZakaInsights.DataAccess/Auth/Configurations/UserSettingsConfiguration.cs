@@ -1,0 +1,27 @@
+using KMLabs.ZakaInsights.DataAccess.Auth.Entities;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+
+namespace KMLabs.ZakaInsights.DataAccess.Auth.Configurations
+{
+    public sealed class UserSettingsConfiguration : IEntityTypeConfiguration<UserSettings>
+    {
+        public void Configure(EntityTypeBuilder<UserSettings> builder)
+        {
+            builder.ToTable("UserSettings");
+
+            builder.HasKey(settings => settings.UserId);
+
+            builder.Property(settings => settings.UserId)
+                .HasMaxLength(64);
+
+            builder.Property(settings => settings.InternalTransferMatchingEnabled)
+                .HasDefaultValue(true);
+
+            builder.HasOne(settings => settings.User)
+                .WithOne(user => user.Settings)
+                .HasForeignKey<UserSettings>(settings => settings.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
+        }
+    }
+}

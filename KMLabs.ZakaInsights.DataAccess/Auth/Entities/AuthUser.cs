@@ -33,5 +33,7 @@ namespace KMLabs.ZakaInsights.DataAccess.Auth.Entities
         public DateTime UpdatedAt { get; set; }
 
         public ICollection<AuthAccessToken> AccessTokens { get; set; } = new List<AuthAccessToken>();
+
+        public UserSettings? Settings { get; set; }
     }
 }

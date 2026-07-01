@@ -37,6 +37,7 @@ namespace KMLabs.ZakaInsights.Application.Extensions
             services.AddScoped<ISavingsService, SavingsService>();
             services.AddScoped<IBudgetService, BudgetService>();
             services.AddScoped<ITransactionCategorizationService, TransactionCategorizationService>();
+            services.AddScoped<IUserSettingsService, UserSettingsService>();
             services.AddAutoMapper(_ => { }, typeof(FinancialMappingProfile).Assembly);
             services.AddScoped<IFinancialProviderAdapter, CapitecFinancialProviderAdapter>();
             services.AddScoped<IFinancialProviderAdapter, DiscoveryFinancialProviderAdapter>();

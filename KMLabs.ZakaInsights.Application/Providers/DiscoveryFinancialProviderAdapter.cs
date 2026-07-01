@@ -11,11 +11,16 @@ namespace KMLabs.ZakaInsights.Application.Providers
     {
         private readonly IDiscoveryBankService _bankService;
         private readonly IMapper _mapper;
+        private readonly IUserSettingsService _userSettingsService;
 
-        public DiscoveryFinancialProviderAdapter(IDiscoveryBankService bankService, IMapper mapper)
+        public DiscoveryFinancialProviderAdapter(
+            IDiscoveryBankService bankService,
+            IMapper mapper,
+            IUserSettingsService userSettingsService)
         {
             _bankService = bankService;
             _mapper = mapper;
+            _userSettingsService = userSettingsService;
         }
 
         public FinancialProvider Provider => FinancialProviders.Discovery;
@@ -76,10 +81,13 @@ namespace KMLabs.ZakaInsights.Application.Providers
 
             var transactions = await _bankService.GetTransactionsAsync(providerFilter, ct);
             var mappedTransactions = _mapper.Map<IReadOnlyList<ZInTransaction>>(transactions);
+            var internalTransferMatchingEnabled = await _userSettingsService
+                .IsInternalTransferMatchingEnabledAsync(ct);
+
             return FinancialTransactionQueryProcessor.Process(
                 mappedTransactions,
                 filter,
-                MatchInternalTransfers);
+                internalTransferMatchingEnabled ? MatchInternalTransfers : null);
         }
 
         public async Task<ZInTransaction> UpdateTransactionDescriptionOverrideAsync(

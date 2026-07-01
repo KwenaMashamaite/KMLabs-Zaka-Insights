@@ -35,6 +35,7 @@ namespace KMLabs.ZakaInsights.Application.Services
         private readonly ICapitecBankService _capitecBankService;
         private readonly IDiscoveryBankService _discoveryBankService;
         private readonly ITransactionCategorizationService _transactionCategorizationService;
+        private readonly IUserSettingsService _userSettingsService;
         private readonly ICurrentUserContext _currentUser;
         private readonly ILogger<BudgetService> _logger;
         private readonly IMapper _mapper;
@@ -45,6 +46,7 @@ namespace KMLabs.ZakaInsights.Application.Services
             ICapitecBankService capitecBankService,
             IDiscoveryBankService discoveryBankService,
             ITransactionCategorizationService transactionCategorizationService,
+            IUserSettingsService userSettingsService,
             ICurrentUserContext currentUser,
             ILogger<BudgetService> logger,
             IMapper mapper)
@@ -54,6 +56,7 @@ namespace KMLabs.ZakaInsights.Application.Services
             _capitecBankService = capitecBankService;
             _discoveryBankService = discoveryBankService;
             _transactionCategorizationService = transactionCategorizationService;
+            _userSettingsService = userSettingsService;
             _currentUser = currentUser;
             _logger = logger;
             _mapper = mapper;
@@ -881,6 +884,8 @@ namespace KMLabs.ZakaInsights.Application.Services
             CancellationToken ct)
         {
             var transactions = new List<BudgetTransaction>();
+            var internalTransferMatchingEnabled = await _userSettingsService
+                .IsInternalTransferMatchingEnabledAsync(ct);
 
             var capitecTransactions = await _capitecBankService.GetTransactionsAsync(
                 new CapitecBankTransactionFilter
@@ -901,16 +906,18 @@ namespace KMLabs.ZakaInsights.Application.Services
                     transaction.MoneyIn.HasValue && transaction.MoneyIn.Value != 0m))
                 .ToList();
 
-            var matchedCapitecIndexes = CapitecInternalTransferMatcher.FindMatchedIndexes(
-                capitecBudgetTransactions
-                    .Select((transaction, index) => new CapitecInternalTransferCandidate(
-                        index,
-                        transaction.AccountNumber ?? string.Empty,
-                        transaction.Date,
-                        transaction.Description,
-                        transaction.Amount,
-                        transaction.IsMoneyIn))
-                    .ToList());
+            var matchedCapitecIndexes = internalTransferMatchingEnabled
+                ? CapitecInternalTransferMatcher.FindMatchedIndexes(
+                    capitecBudgetTransactions
+                        .Select((transaction, index) => new CapitecInternalTransferCandidate(
+                            index,
+                            transaction.AccountNumber ?? string.Empty,
+                            transaction.Date,
+                            transaction.Description,
+                            transaction.Amount,
+                            transaction.IsMoneyIn))
+                        .ToList())
+                : new HashSet<int>();
 
             transactions.AddRange(capitecBudgetTransactions
                 .Where((transaction, index) => !matchedCapitecIndexes.Contains(index))
@@ -935,16 +942,18 @@ namespace KMLabs.ZakaInsights.Application.Services
                     transaction.IsCredit))
                 .ToList();
 
-            var matchedDiscoveryIndexes = DiscoveryInternalTransferMatcher.FindMatchedIndexes(
-                discoveryBudgetTransactions
-                    .Select((transaction, index) => new DiscoveryInternalTransferCandidate(
-                        index,
-                        transaction.AccountNumber ?? string.Empty,
-                        transaction.Date,
-                        transaction.Description,
-                        transaction.Amount,
-                        transaction.IsMoneyIn))
-                    .ToList());
+            var matchedDiscoveryIndexes = internalTransferMatchingEnabled
+                ? DiscoveryInternalTransferMatcher.FindMatchedIndexes(
+                    discoveryBudgetTransactions
+                        .Select((transaction, index) => new DiscoveryInternalTransferCandidate(
+                            index,
+                            transaction.AccountNumber ?? string.Empty,
+                            transaction.Date,
+                            transaction.Description,
+                            transaction.Amount,
+                            transaction.IsMoneyIn))
+                        .ToList())
+                : new HashSet<int>();
 
             transactions.AddRange(discoveryBudgetTransactions
                 .Where((transaction, index) => !matchedDiscoveryIndexes.Contains(index))

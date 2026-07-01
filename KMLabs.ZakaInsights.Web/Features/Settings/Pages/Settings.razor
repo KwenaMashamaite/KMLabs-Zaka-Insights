@@ -32,4 +32,25 @@
                        Color="Color.Primary" />
         </div>
     </MudPaper>
+
+    <MudPaper Class="settings-panel" Elevation="0">
+        <div class="settings-panel-header">
+            <div>
+                <h2>Financial data</h2>
+                <p>Control how transactions are interpreted across your accounts.</p>
+            </div>
+        </div>
+
+        <div class="settings-row">
+            <div>
+                <strong>Inter-account transfer matching</strong>
+                <span>Highlight matched transfers and exclude cancel-out pairs from Insights totals and uncategorised budgets.</span>
+            </div>
+            <MudSwitch T="bool"
+                       Value="internalTransferMatchingEnabled"
+                       ValueChanged="SetInternalTransferMatchingAsync"
+                       Disabled="isLoadingFinancialSettings"
+                       Color="Color.Primary" />
+        </div>
+    </MudPaper>
 </section>

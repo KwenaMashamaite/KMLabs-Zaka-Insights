@@ -132,6 +132,25 @@ namespace KMLabs.ZakaInsights.DataAccess.Auth.Migrations
                     b.ToTable("Users", "auth");
                 });
 
+            modelBuilder.Entity("KMLabs.ZakaInsights.DataAccess.Auth.Entities.UserSettings", b =>
+                {
+                    b.Property<string>("UserId")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<bool>("InternalTransferMatchingEnabled")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true);
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("UserId");
+
+                    b.ToTable("UserSettings", "auth");
+                });
+
             modelBuilder.Entity("KMLabs.ZakaInsights.DataAccess.Auth.Entities.AuthAccessToken", b =>
                 {
                     b.HasOne("KMLabs.ZakaInsights.DataAccess.Auth.Entities.AuthUser", "User")
@@ -143,9 +162,22 @@ namespace KMLabs.ZakaInsights.DataAccess.Auth.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("KMLabs.ZakaInsights.DataAccess.Auth.Entities.UserSettings", b =>
+                {
+                    b.HasOne("KMLabs.ZakaInsights.DataAccess.Auth.Entities.AuthUser", "User")
+                        .WithOne("Settings")
+                        .HasForeignKey("KMLabs.ZakaInsights.DataAccess.Auth.Entities.UserSettings", "UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("KMLabs.ZakaInsights.DataAccess.Auth.Entities.AuthUser", b =>
                 {
                     b.Navigation("AccessTokens");
+
+                    b.Navigation("Settings");
                 });
 #pragma warning restore 612, 618
         }
