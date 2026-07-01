@@ -540,7 +540,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
 
         private void ViewCategory(int categoryId)
         {
-            NavigationManager.NavigateTo($"/insights?view=categories&categoryId={categoryId}");
+            NavigationManager.NavigateTo($"/transactions?view=categories&categoryId={categoryId}");
         }
 
         private async Task SelectParentBudget()

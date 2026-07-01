@@ -1,0 +1,2669 @@
+using KMLabs.ZakaInsights.DTOs.Banking.Common;
+using KMLabs.ZakaInsights.DTOs.Categorization;
+using KMLabs.ZakaInsights.DTOs.Financial;
+using KMLabs.ZakaInsights.Domain.Providers;
+using KMLabs.ZakaInsights.DTOs.Rules;
+using KMLabs.ZakaInsights.Web.Clients;
+using KMLabs.ZakaInsights.Web.Features.Insights.Services;
+using KMLabs.ZakaInsights.Web.Shared.Charts;
+using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Rendering;
+using Microsoft.AspNetCore.Components.Web;
+using System.Globalization;
+
+namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
+{
+    public partial class Transactions
+    {
+        [Inject]
+        private IZakaInsightsClient ZakaInsightsClient { get; set; } = default!;
+
+        [Inject]
+        private IInsightsFilterState FilterState { get; set; } = default!;
+
+        [Parameter]
+        [SupplyParameterFromQuery(Name = "view")]
+        public string? InitialView { get; set; }
+
+        [Parameter]
+        [SupplyParameterFromQuery(Name = "categoryId")]
+        public int? InitialCategoryId { get; set; }
+
+        private HashSet<string> selectedProviderKeys = new(StringComparer.OrdinalIgnoreCase)
+        {
+            FinancialProviders.Capitec.Key
+        };
+        private HashSet<string> selectedAccountKeys = new(StringComparer.OrdinalIgnoreCase);
+        private string? accountType;
+        private DateTime? fromDate = CurrentMonthStart;
+        private DateTime? toDate = DateTime.Today;
+        private DateTime? categoryFromDate = CurrentMonthStart;
+        private DateTime? categoryToDate = DateTime.Today;
+        private string? classification;
+        private string? description;
+        private bool? isCredit;
+        private decimal? minimumAmount;
+        private decimal? maximumAmount;
+        private string transactionDateRangeKey = CurrentMonthKey;
+        private string categoryDateRangeKey = CurrentMonthKey;
+        private string sortBy = nameof(ZInTransactionSortBy.Date);
+        private TransactionSortDirection sortDirection = TransactionSortDirection.Descending;
+        private string? selectedSummaryName;
+        private string? errorMessage;
+        private bool isLoading;
+        private bool hasLoadedAccounts;
+        private bool filtersExpanded;
+        private bool sortExpanded;
+        private bool isCategoryDialogOpen;
+        private bool isCategoryRuleDialogOpen;
+        private bool isDeleteCategoryDialogOpen;
+        private bool isCategoryRuleCategoryDropdownOpen;
+        private bool isCategoryRuleDescriptionDropdownOpen;
+        private bool showCategoryRules = true;
+        private InsightMode insightMode = InsightMode.BuiltIn;
+        private InsightView activeView = InsightView.Transactions;
+        private InsightGraphType selectedGraphType = InsightGraphType.Cashflow;
+        private DailySpendGraphView dailySpendGraphView = DailySpendGraphView.Bar;
+        private string? agentInstruction;
+        private int? selectedCategoryId;
+        private int? editingCategoryId;
+        private int? categoryParentId;
+        private int? editingCategoryRuleIndex;
+        private string? categoryName;
+        private HashSet<string> categoryRuleProviders = new(StringComparer.OrdinalIgnoreCase);
+        private string? categoryRuleCategory;
+        private string? categoryRuleDescription;
+        private string? categoryRuleName;
+        private DescriptionMatchType? categoryRuleDescriptionMatchType;
+        private string? categoryRuleCategorySearch;
+        private string? categoryRuleDescriptionSearch;
+        private string? categoryActionErrorMessage;
+        private TransactionCategory? categoryPendingDeletion;
+        private List<int> componentCategoryIds = [];
+        private List<int> excludedComponentCategoryIds = [];
+        private List<int> categoryNavigationBackIds = [];
+        private List<int> categoryNavigationForwardIds = [];
+
+        private static readonly CultureInfo CurrencyCulture = CultureInfo.GetCultureInfo("en-ZA");
+        private const string CustomDateRangeKey = "custom";
+        private static DateTime CurrentMonthStart => new(DateTime.Today.Year, DateTime.Today.Month, 1);
+        private static string CurrentMonthKey => FormatMonthKey(CurrentMonthStart);
+        private static readonly IReadOnlyList<string> AvailableProviderKeys =
+        [
+            FinancialProviders.Capitec.Key,
+            FinancialProviders.Discovery.Key
+        ];
+
+        private readonly ApexCharts.ApexChartOptions<CashflowPoint> cashflowChartOptions = ZakaApexChartOptions.Currency<CashflowPoint>();
+        private readonly ApexCharts.ApexChartOptions<TransactionSummaryItem> categoryChartOptions = ZakaApexChartOptions.Currency<TransactionSummaryItem>();
+        private readonly ApexCharts.ApexChartOptions<TransactionSummaryItem> topCategoriesChartOptions = ZakaApexChartOptions.Currency<TransactionSummaryItem>();
+        private readonly ApexCharts.ApexChartOptions<TransactionSummaryItem> breakdownChartOptions = ZakaApexChartOptions.Currency<TransactionSummaryItem>();
+        private readonly ApexCharts.ApexChartOptions<MonthlyMetricPoint> dailySpendChartOptions = ZakaApexChartOptions.Currency<MonthlyMetricPoint>();
+        private readonly ApexCharts.ApexChartOptions<MonthlyMetricPoint> averageTransactionChartOptions = ZakaApexChartOptions.Currency<MonthlyMetricPoint>();
+        private readonly ApexCharts.ApexChartOptions<BalancePoint> balanceChartOptions = ZakaApexChartOptions.Currency<BalancePoint>();
+        private readonly ApexCharts.ApexChartOptions<CategoryBreakdownItem> categoryBreakdownChartOptions = ZakaApexChartOptions.Currency<CategoryBreakdownItem>();
+        private readonly ApexCharts.ApexChartOptions<CategoryBreakdownItem> categoryBreakdownPieOptions = CreateCategoryBreakdownPieOptions();
+
+        private IReadOnlyList<ZInAccount> accountOptions = Array.Empty<ZInAccount>();
+        private IReadOnlyList<TransactionSummary> summaries = Array.Empty<TransactionSummary>();
+        private IReadOnlyList<InsightTransactionRow> transactions = Array.Empty<InsightTransactionRow>();
+
+        private IEnumerable<InsightTransactionRow> AggregateTransactions =>
+            transactions.Where(transaction => !transaction.IsMatchedInternalTransfer);
+        private IReadOnlyList<InsightTransactionRow> selectedCategoryTransactions = Array.Empty<InsightTransactionRow>();
+        private string? editingDescriptionKey;
+        private string editingDescriptionValue = string.Empty;
+        private bool isSavingTransactionDescription;
+        private IReadOnlyList<TransactionCategory> transactionCategories = Array.Empty<TransactionCategory>();
+        private IReadOnlyList<TransactionCategoryRuleOptions> categoryRuleOptions = Array.Empty<TransactionCategoryRuleOptions>();
+        private List<SaveTransactionCategoryRuleRequest> categoryRules = [];
+        private CategoryDetailView categoryDetailView = CategoryDetailView.Transactions;
+        private CategoryBreakdownChartView categoryBreakdownChartView = CategoryBreakdownChartView.Pie;
+
+        private IReadOnlyList<InsightMetric> Metrics =>
+            new[]
+            {
+                new InsightMetric("Money in", FormatCurrency(GetSummaryTotal("Money in"))),
+                new InsightMetric("Money out", FormatCurrency(GetSummaryTotal("Money out"))),
+                new InsightMetric("Net movement", FormatCurrency(GetSummaryTotal("Net movement"))),
+                new InsightMetric("Transactions", transactions.Count.ToString("N0"))
+            };
+
+        private IEnumerable<SortOption> SortOptions => TransactionSortOptions;
+
+        private bool IsMultipleProvidersSelected => selectedProviderKeys.Count > 1;
+
+        private int TransactionColumnCount => IsMultipleProvidersSelected ? 9 : 8;
+
+        private TransactionSummary? SelectedSummary =>
+            summaries.FirstOrDefault(summary => summary.Name == selectedSummaryName) ?? summaries.FirstOrDefault();
+
+        private string SelectedSummaryName => SelectedSummary?.Name ?? "Summary";
+
+        private string FilterButtonText => filtersExpanded ? "Hide filters" : "Show filters";
+
+        private string SortButtonText => sortExpanded ? "Hide sort" : "Show sort";
+
+        private string ActiveViewTitle => activeView switch
+        {
+            InsightView.Transactions => $"{transactions.Count:N0} transactions",
+            InsightView.Categories => "Categories",
+            _ => $"{transactions.Count:N0} transactions"
+        };
+
+        private string DateRangeLabel => BuildDateRangeLabel(
+            activeView == InsightView.Categories ? categoryFromDate : fromDate,
+            activeView == InsightView.Categories ? categoryToDate : toDate);
+
+        private bool IsTransactionCustomDateRange => transactionDateRangeKey == CustomDateRangeKey;
+
+        private bool IsCategoryCustomDateRange => categoryDateRangeKey == CustomDateRangeKey;
+
+        private IReadOnlyList<MonthFilterOption> TransactionMonthFilterOptions =>
+            BuildMonthFilterOptions(fromDate, toDate);
+
+        private IReadOnlyList<MonthFilterOption> CategoryMonthFilterOptions =>
+            BuildMonthFilterOptions(categoryFromDate, categoryToDate);
+
+        private IReadOnlyList<TransactionSummaryItem> TopSummaryItems =>
+            SelectedSummary?.Items.OrderByDescending(item => item.Amount).ToList() ?? [];
+
+        private IReadOnlyList<TransactionSummaryItem> TopSummaryChartItems =>
+            TopSummaryItems.Take(6).ToList();
+
+        private IReadOnlyList<TransactionSummaryItem> BreakdownChartItems =>
+            SelectedSummary?.Items.OrderByDescending(item => item.Amount).ToList() ?? [];
+
+        private IReadOnlyList<string> ClassificationOptions =>
+            summaries
+                .SelectMany(summary => summary.Items.Select(item => item.Name))
+                .Concat(transactions.Select(transaction => transaction.Category))
+                .Where(name => !string.IsNullOrWhiteSpace(name))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .OrderBy(name => name)
+                .ToList();
+
+        private decimal TransactionMoneyInTotal => AggregateTransactions.Sum(transaction => transaction.MoneyIn ?? 0m);
+
+        private decimal TransactionMoneyOutTotal => AggregateTransactions.Sum(transaction => transaction.MoneyOut ?? 0m);
+
+        private decimal TransactionFeeTotal => AggregateTransactions.Sum(transaction => transaction.Fee ?? 0m);
+
+        private IReadOnlyList<CashflowPoint> CashflowPoints => BuildCashflowPoints();
+
+        private IReadOnlyList<ChartAxisLabel> CashflowAxisLabels => BuildCashflowAxisLabels();
+
+        private IReadOnlyList<ChartAxisLabel> NetMovementAxisLabels => BuildNetMovementAxisLabels();
+
+        private IReadOnlyList<ChartAxisLabel> BalanceAxisLabels => BuildBalanceAxisLabels();
+
+        private IReadOnlyList<BalancePoint> BalancePoints => BuildBalancePoints();
+
+        private IReadOnlyList<MonthlyMetricPoint> MonthlyMetricPoints => BuildMonthlyMetricPoints();
+
+        private IReadOnlyList<ChartAxisLabel> MonthlyMetricAxisLabels => BuildMonthlyMetricAxisLabels();
+
+        private IReadOnlyList<MonthlyMetricPoint> DailySpendPoints => BuildDailySpendPoints();
+
+        private IReadOnlyList<ChartAxisLabel> DailySpendAxisLabels => BuildDailySpendAxisLabels();
+
+        private IReadOnlyList<TransactionSummaryItem> CategoryGraphItems =>
+            selectedGraphType switch
+            {
+                InsightGraphType.MoneyInCategories => GetSummaryItems("Money in"),
+                InsightGraphType.FeeCategories => GetSummaryItems("Fees"),
+                _ => GetSummaryItems("Money out")
+            };
+
+        private bool IsCategoryGraph =>
+            selectedGraphType is InsightGraphType.MoneyOutCategories or
+                InsightGraphType.MoneyInCategories or
+                InsightGraphType.FeeCategories;
+
+        private IReadOnlyList<CategoryTransactionGroup> CategoryTransactionGroups => BuildCategoryTransactionGroups();
+
+        private TransactionCategory? SelectedTransactionCategory =>
+            transactionCategories.FirstOrDefault(category => category.Id == selectedCategoryId) ??
+            VisibleTransactionCategories.FirstOrDefault();
+
+        private IReadOnlyList<TransactionCategory> VisibleTransactionCategories =>
+            transactionCategories
+                .Where(category => !category.ParentCategoryId.HasValue)
+                .OrderBy(category => category.Name)
+                .ToList();
+
+        private CategoryTransactionGroup? SelectedCategoryTransactionGroup =>
+            SelectedTransactionCategory == null
+                ? null
+                : new CategoryTransactionGroup(
+                    SelectedTransactionCategory,
+                    SelectedTransactionCategory.Name,
+                    selectedCategoryTransactions.ToList());
+
+        private IReadOnlyList<CategoryBreakdownItem> SelectedCategoryBreakdownItems
+        {
+            get
+            {
+                if (SelectedTransactionCategory == null)
+                {
+                    return [];
+                }
+
+                if (SelectedTransactionCategory.Components.Count == 0 &&
+                    SelectedTransactionCategory.Subcategories.Count == 0)
+                {
+                    if (selectedCategoryTransactions.Count == 0)
+                    {
+                        return [];
+                    }
+
+                    return SelectedTransactionCategory.Rules
+                        .GroupBy(rule => string.IsNullOrWhiteSpace(rule.Name) ? "Untitled" : rule.Name.Trim(), StringComparer.OrdinalIgnoreCase)
+                        .Select(group => CreateCategoryBreakdownItem(
+                            group.Key,
+                            selectedCategoryTransactions.Where(transaction => MatchesCategoryRules(group.ToList(), transaction))))
+                        .Where(item => item.Amount > 0m || item.TransactionCount > 0)
+                        .OrderByDescending(item => item.Amount)
+                        .ThenBy(item => item.Name)
+                        .ToList();
+                }
+
+                var ruleBreakdownItems = SelectedTransactionCategory.Rules
+                    .GroupBy(rule => string.IsNullOrWhiteSpace(rule.Name) ? "Custom rules" : rule.Name.Trim(), StringComparer.OrdinalIgnoreCase)
+                    .Select(group => CreateCategoryBreakdownItem(
+                        group.Key,
+                        selectedCategoryTransactions.Where(transaction => MatchesCategoryRules(group.ToList(), transaction))))
+                    .Where(item => item.Amount > 0m || item.TransactionCount > 0);
+
+                var componentBreakdownItems = SelectedTransactionCategory.Components
+                    .Where(component => !component.IsExcluded)
+                    .Select(component => transactionCategories.FirstOrDefault(category => category.Id == component.CategoryId))
+                    .Where(category => category != null)
+                    .Select(category => CreateCategoryBreakdownItem(
+                        category!.Name,
+                        selectedCategoryTransactions.Where(transaction => MatchesCategory(category, transaction))))
+                    .Where(item => item.Amount > 0m || item.TransactionCount > 0);
+
+                var subcategoryBreakdownItems = SelectedTransactionCategory.Subcategories
+                    .Select(subcategory => transactionCategories.FirstOrDefault(category => category.Id == subcategory.CategoryId))
+                    .Where(category => category != null)
+                    .Select(category => CreateCategoryBreakdownItem(
+                        category!.Name,
+                        selectedCategoryTransactions.Where(transaction => MatchesCategory(category, transaction))))
+                    .Where(item => item.Amount > 0m || item.TransactionCount > 0);
+
+                return ruleBreakdownItems
+                    .Concat(componentBreakdownItems)
+                    .Concat(subcategoryBreakdownItems)
+                    .OrderByDescending(item => item.Amount)
+                    .ThenBy(item => item.Name)
+                    .ToList();
+            }
+        }
+
+        private decimal SelectedCategoryBreakdownTotal => SelectedCategoryBreakdownItems.Sum(item => item.Amount);
+
+        private ApexCharts.ApexChartOptions<CategoryBreakdownItem> SelectedCategoryBreakdownPieChartOptions =>
+            categoryBreakdownPieOptions;
+
+        private decimal GetSelectedCategoryBreakdownPercent(decimal amount)
+        {
+            return SelectedCategoryBreakdownTotal <= 0m
+                ? 0m
+                : Math.Round(amount / SelectedCategoryBreakdownTotal * 100m, 1);
+        }
+
+        private static ApexCharts.ApexChartOptions<CategoryBreakdownItem> CreateCategoryBreakdownPieOptions()
+        {
+            var options = ZakaApexChartOptions.CurrencyPie<CategoryBreakdownItem>(useLegend: false);
+            options.DataLabels!.Enabled = true;
+            options.DataLabels.Formatter = """
+                function(value, options) {
+                    const label = options.w.globals.labels[options.seriesIndex];
+                    return label + ': ' + Number(value).toFixed(1) + '%';
+                }
+                """;
+            options.PlotOptions!.Pie!.DataLabels!.MinAngleToShowLabel = 1;
+            return options;
+        }
+
+        private string CategoryDialogTitle => editingCategoryId.HasValue ? "Edit category" : "New category";
+
+        private bool IsAddCategoryRuleDisabled =>
+            categoryRuleProviders.Count == 0 ||
+            (string.IsNullOrWhiteSpace(categoryRuleCategory) &&
+                string.IsNullOrWhiteSpace(categoryRuleDescription)) ||
+            (!string.IsNullOrWhiteSpace(categoryRuleDescription) &&
+                !categoryRuleDescriptionMatchType.HasValue);
+
+        private bool IsSaveCategoryDisabled =>
+            string.IsNullOrWhiteSpace(categoryName) ||
+            (categoryRules.Count == 0 && componentCategoryIds.Count == 0);
+
+        private IReadOnlyList<TransactionCategory> ComponentCategoryOptions
+        {
+            get
+            {
+                var currentId = editingCategoryId;
+                var selectedIds = componentCategoryIds
+                    .Concat(excludedComponentCategoryIds)
+                    .ToHashSet();
+
+                int? componentParentId = categoryParentId.HasValue
+                    ? currentId ?? -1
+                    : null;
+
+                return transactionCategories
+                    .Where(category => !currentId.HasValue || category.Id != currentId.Value)
+                    .Where(category => category.ParentCategoryId == componentParentId)
+                    .Where(category => !selectedIds.Contains(category.Id))
+                    .OrderBy(category => category.Name)
+                    .ToList();
+            }
+        }
+
+        private IReadOnlyList<TransactionCategory> SelectedComponentCategories =>
+            transactionCategories
+                .Where(category => componentCategoryIds.Contains(category.Id))
+                .OrderBy(category => category.Name)
+                .ToList();
+
+        private IReadOnlyList<TransactionCategory> SelectedExcludedComponentCategories =>
+            transactionCategories
+                .Where(category => excludedComponentCategoryIds.Contains(category.Id))
+                .OrderBy(category => category.Name)
+                .ToList();
+
+        private IReadOnlyList<string> CategoryRuleCategoryOptions => categoryRuleOptions
+            .Where(option => categoryRuleProviders.Contains(option.Provider))
+            .SelectMany(option => option.TransactionTypes)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .OrderBy(value => value)
+            .ToList();
+
+        private IReadOnlyList<string> CategoryRuleDescriptionOptions => categoryRuleOptions
+            .Where(option => categoryRuleProviders.Contains(option.Provider))
+            .SelectMany(option =>
+                string.IsNullOrWhiteSpace(categoryRuleCategory)
+                    ? option.Descriptions
+                    : option.DescriptionsByTransactionType
+                        .Where(group => string.Equals(group.Category, categoryRuleCategory, StringComparison.OrdinalIgnoreCase))
+                        .SelectMany(group => group.Descriptions))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .OrderBy(value => value)
+            .ToList();
+
+        private IReadOnlyList<string> FilteredCategoryRuleCategoryOptions => FilterOptions(
+            CategoryRuleCategoryOptions,
+            categoryRuleCategorySearch).ToList();
+
+        private IReadOnlyList<string> FilteredCategoryRuleDescriptionOptions => FilterOptions(
+            CategoryRuleDescriptionOptions,
+            categoryRuleDescriptionSearch).ToList();
+
+        private IReadOnlyList<EditableCategoryRuleRow> CategoryRuleRows => GetCategoryRuleRows(categoryRules);
+
+        private bool IsCategoryRuleDescriptionExactMatch =>
+            categoryRuleDescriptionMatchType == DescriptionMatchType.Equals;
+
+        private string SelectedGraphTitle => selectedGraphType switch
+        {
+            InsightGraphType.MoneyOutCategories => "Money out by category",
+            InsightGraphType.MoneyInCategories => "Money in by category",
+            InsightGraphType.FeeCategories => "Fees by category",
+            InsightGraphType.NetMovement => "Net movement over time",
+            InsightGraphType.DailySpend => "Daily spend",
+            InsightGraphType.BalanceTrend => "Balance trend",
+            InsightGraphType.TransactionVolume => "Transactions per month",
+            InsightGraphType.AverageTransaction => "Average transaction value",
+            _ => "Cashflow over time"
+        };
+
+        private string GetInsightGraphMinWidth()
+        {
+            var pointCount = selectedGraphType switch
+            {
+                InsightGraphType.DailySpend => DailySpendPoints.Count,
+                InsightGraphType.TransactionVolume or InsightGraphType.AverageTransaction => MonthlyMetricPoints.Count,
+                InsightGraphType.BalanceTrend => BalancePoints.Count,
+                _ when IsCategoryGraph => CategoryGraphItems.Count,
+                _ => CashflowPoints.Count
+            };
+
+            var widthPerPoint = selectedGraphType == InsightGraphType.DailySpend ? 42 : 56;
+            return $"{Math.Max(620, pointCount * widthPerPoint)}px";
+        }
+
+        private RenderFragment TransactionColumnGroup => builder =>
+        {
+            AddColumn(builder, 0, "110px");
+            var sequence = 1;
+            if (IsMultipleProvidersSelected)
+            {
+                AddColumn(builder, sequence++, "130px");
+            }
+
+            AddColumn(builder, sequence++, "160px");
+            AddColumn(builder, sequence++, IsMultipleProvidersSelected ? "28%" : "35%");
+            AddColumn(builder, sequence++, "16%");
+            AddColumn(builder, sequence++, "130px");
+            AddColumn(builder, sequence++, "130px");
+            AddColumn(builder, sequence++, "110px");
+            AddColumn(builder, sequence, "140px");
+        };
+
+        private RenderFragment CategoryTransactionColumnGroup => builder =>
+        {
+            AddColumn(builder, 0, "10%");
+            AddColumn(builder, 1, "11%");
+            AddColumn(builder, 2, "32%");
+            AddColumn(builder, 3, "17%");
+            AddColumn(builder, 4, "10%");
+            AddColumn(builder, 5, "10%");
+            AddColumn(builder, 6, "10%");
+        };
+
+        private static readonly IReadOnlyList<SortOption> TransactionSortOptions =
+        [
+            new(nameof(ZInTransactionSortBy.Date), "Date"),
+            new(nameof(ZInTransactionSortBy.Description), "Description"),
+            new(nameof(ZInTransactionSortBy.Category), "Category"),
+            new(nameof(ZInTransactionSortBy.Amount), "Amount")
+        ];
+
+        protected override async Task OnInitializedAsync()
+        {
+            if (string.Equals(InitialView, "categories", StringComparison.OrdinalIgnoreCase))
+            {
+                activeView = InsightView.Categories;
+            }
+            else
+            {
+                activeView = InsightView.Transactions;
+            }
+
+            if (InitialCategoryId.HasValue)
+            {
+                selectedCategoryId = InitialCategoryId.Value;
+            }
+
+            RestoreFilterState();
+            await LoadInsightsAsync();
+            await LoadCategorizationAsync();
+        }
+
+        private async Task OnProvidersChanged(IEnumerable<string> providers)
+        {
+            selectedProviderKeys = providers
+                .Select(Clean)
+                .Where(provider => provider != null)
+                .Select(provider => provider!)
+                .Where(provider => AvailableProviderKeys.Contains(provider, StringComparer.OrdinalIgnoreCase))
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+            if (selectedProviderKeys.Count == 0)
+            {
+                selectedProviderKeys.Add(FinancialProviders.Capitec.Key);
+            }
+
+            selectedAccountKeys.Clear();
+            accountType = null;
+            hasLoadedAccounts = false;
+            sortBy = nameof(ZInTransactionSortBy.Date);
+            selectedGraphType = InsightGraphType.Cashflow;
+            classification = null;
+            description = null;
+            isCredit = null;
+            minimumAmount = null;
+            maximumAmount = null;
+
+            await LoadAccountsAsync();
+            await LoadInsightsAsync();
+        }
+
+        private async Task OnAccountsChanged(IEnumerable<string> selectedAccounts)
+        {
+            SetSelectedAccounts(selectedAccounts);
+            await LoadInsightsAsync();
+        }
+
+        private Task OnFromDateChanged(DateTime? value)
+        {
+            fromDate = value;
+            transactionDateRangeKey = CustomDateRangeKey;
+            return Task.CompletedTask;
+        }
+
+        private Task OnToDateChanged(DateTime? value)
+        {
+            toDate = value;
+            transactionDateRangeKey = CustomDateRangeKey;
+            return Task.CompletedTask;
+        }
+
+        private Task OnCategoryFromDateChanged(DateTime? value)
+        {
+            categoryFromDate = value;
+            categoryDateRangeKey = CustomDateRangeKey;
+            return Task.CompletedTask;
+        }
+
+        private Task OnCategoryToDateChanged(DateTime? value)
+        {
+            categoryToDate = value;
+            categoryDateRangeKey = CustomDateRangeKey;
+            return Task.CompletedTask;
+        }
+
+        private Task OnTransactionDateRangeChanged(string value)
+        {
+            transactionDateRangeKey = Clean(value) ?? CurrentMonthKey;
+            ApplyDateRangeKey(transactionDateRangeKey, (from, to) =>
+            {
+                fromDate = from;
+                toDate = to;
+            });
+
+            return Task.CompletedTask;
+        }
+
+        private Task OnCategoryDateRangeChanged(string value)
+        {
+            categoryDateRangeKey = Clean(value) ?? CurrentMonthKey;
+            ApplyDateRangeKey(categoryDateRangeKey, (from, to) =>
+            {
+                categoryFromDate = from;
+                categoryToDate = to;
+            });
+
+            return Task.CompletedTask;
+        }
+
+        private Task OnClassificationChanged(string? value)
+        {
+            classification = Clean(value);
+            return Task.CompletedTask;
+        }
+
+        private Task<IEnumerable<string>> SearchFinancialCategoriesAsync(string? value, CancellationToken ct)
+        {
+            var options = ClassificationOptions.AsEnumerable();
+
+            if (!string.IsNullOrWhiteSpace(value))
+            {
+                var search = value.Trim();
+                options = options.Where(option => option.Contains(search, StringComparison.OrdinalIgnoreCase));
+            }
+
+            return Task.FromResult(options);
+        }
+
+        private void ToggleFilters()
+        {
+            filtersExpanded = !filtersExpanded;
+            CaptureFilterState();
+        }
+
+        private void ToggleSort()
+        {
+            sortExpanded = !sortExpanded;
+            CaptureFilterState();
+        }
+
+        private async Task SetActiveView(InsightView view)
+        {
+            activeView = view;
+
+            if (activeView == InsightView.Categories)
+            {
+                await LoadSelectedCategoryTransactionsAsync();
+            }
+        }
+
+        private Task OnInsightModeChanged(InsightMode mode)
+        {
+            insightMode = mode;
+            return Task.CompletedTask;
+        }
+
+        private Task OnGraphTypeChanged(InsightGraphType graphType)
+        {
+            selectedGraphType = graphType;
+            return Task.CompletedTask;
+        }
+
+        private void SetDailySpendGraphView(DailySpendGraphView view)
+        {
+            dailySpendGraphView = view;
+        }
+
+        private async Task OnSortByChanged(string value)
+        {
+            sortBy = value;
+            await LoadInsightsAsync();
+        }
+
+        private async Task OnSortDirectionChanged(TransactionSortDirection value)
+        {
+            sortDirection = value;
+            await LoadInsightsAsync();
+        }
+
+        private async Task LoadInsightsAsync()
+        {
+            isLoading = true;
+            errorMessage = null;
+            CaptureFilterState();
+
+            try
+            {
+                if (!hasLoadedAccounts)
+                {
+                    await LoadAccountsAsync();
+                }
+
+                if (!accountOptions.Any() || selectedAccountKeys.Count == 0)
+                {
+                    summaries = Array.Empty<TransactionSummary>();
+                    transactions = Array.Empty<InsightTransactionRow>();
+                    selectedSummaryName = null;
+                    return;
+                }
+
+                await LoadFinancialInsightsAsync();
+
+                selectedSummaryName = summaries.FirstOrDefault()?.Name;
+            }
+            catch (Exception ex)
+            {
+                summaries = Array.Empty<TransactionSummary>();
+                transactions = Array.Empty<InsightTransactionRow>();
+                errorMessage = ex.Message;
+            }
+            finally
+            {
+                isLoading = false;
+            }
+        }
+
+        private async Task LoadFinancialInsightsAsync()
+        {
+            var resultTransactions = new List<ZInTransaction>();
+            var resultSummaries = new List<TransactionSummary>();
+
+            foreach (var providerKey in selectedProviderKeys.OrderBy(provider => provider))
+            {
+                var providerAccountNumbers = GetSelectedAccountNumbers(providerKey);
+                if (providerAccountNumbers.Count == 0)
+                {
+                    continue;
+                }
+
+                var filter = new ZInTransactionFilter
+                {
+                    AccountNumbers = Clean(providerAccountNumbers),
+                    AccountType = Clean(accountType),
+                    FromDate = fromDate,
+                    ToDate = toDate,
+                    Category = Clean(classification),
+                    Description = Clean(description),
+                    Flow = !isCredit.HasValue
+                        ? null
+                        : isCredit.Value ? ZInTransactionFlow.MoneyIn : ZInTransactionFlow.MoneyOut,
+                    MinimumAmount = minimumAmount,
+                    MaximumAmount = maximumAmount,
+                    Sort = new ZInTransactionSort(ParseFinancialSort(), sortDirection)
+                };
+
+                var result = await ZakaInsightsClient
+                    .PostAsync<ZInTransactionFilter, ZInTransactionQueryResult>(
+                        $"api/financial-data/providers/{Uri.EscapeDataString(providerKey)}/transactions/query",
+                        filter);
+
+                resultTransactions.AddRange(result.Transactions);
+                resultSummaries.AddRange(result.Summaries);
+            }
+
+            transactions = resultTransactions
+                .Select(ToInsightTransactionRow)
+                .OrderByDescending(transaction => transaction.Date)
+                .ThenBy(transaction => transaction.Provider)
+                .ThenBy(transaction => transaction.Description)
+                .ToList();
+            summaries = MergeSummaries(resultSummaries);
+        }
+
+        private bool IsEditingDescription(InsightTransactionRow transaction) =>
+            editingDescriptionKey == GetTransactionKey(transaction);
+
+        private void BeginTransactionDescriptionEdit(InsightTransactionRow transaction)
+        {
+            editingDescriptionKey = GetTransactionKey(transaction);
+            editingDescriptionValue = transaction.Description;
+            errorMessage = null;
+        }
+
+        private void CancelTransactionDescriptionEdit()
+        {
+            editingDescriptionKey = null;
+            editingDescriptionValue = string.Empty;
+        }
+
+        private void OnEditingDescriptionChanged(ChangeEventArgs args)
+        {
+            editingDescriptionValue = args.Value?.ToString() ?? string.Empty;
+        }
+
+        private async Task OnDescriptionEditKeyDown(
+            KeyboardEventArgs args,
+            InsightTransactionRow transaction)
+        {
+            if (args.Key == "Enter")
+            {
+                await SaveTransactionDescriptionAsync(transaction);
+            }
+            else if (args.Key == "Escape")
+            {
+                CancelTransactionDescriptionEdit();
+            }
+        }
+
+        private async Task SaveTransactionDescriptionAsync(InsightTransactionRow transaction)
+        {
+            if (isSavingTransactionDescription)
+            {
+                return;
+            }
+
+            var cleanDescription = Clean(editingDescriptionValue);
+            if (cleanDescription == null)
+            {
+                errorMessage = "Description is required.";
+                return;
+            }
+
+            isSavingTransactionDescription = true;
+            errorMessage = null;
+
+            try
+            {
+                await ZakaInsightsClient.PutAsync<UpdateZInTransactionDescriptionOverrideRequest, ZInTransaction>(
+                    $"api/financial-data/providers/{Uri.EscapeDataString(transaction.ProviderKey)}/transactions/{transaction.Id}/description-override",
+                    new UpdateZInTransactionDescriptionOverrideRequest(cleanDescription));
+
+                CancelTransactionDescriptionEdit();
+                await RefreshTransactionViewsAfterDescriptionChangeAsync();
+            }
+            catch (Exception ex)
+            {
+                errorMessage = ex.Message;
+            }
+            finally
+            {
+                isSavingTransactionDescription = false;
+            }
+        }
+
+        private async Task RevertTransactionDescriptionAsync(InsightTransactionRow transaction)
+        {
+            if (isSavingTransactionDescription)
+            {
+                return;
+            }
+
+            isSavingTransactionDescription = true;
+            errorMessage = null;
+
+            try
+            {
+                await ZakaInsightsClient.DeleteAsync(
+                    $"api/financial-data/providers/{Uri.EscapeDataString(transaction.ProviderKey)}/transactions/{transaction.Id}/description-override");
+
+                CancelTransactionDescriptionEdit();
+                await RefreshTransactionViewsAfterDescriptionChangeAsync();
+            }
+            catch (Exception ex)
+            {
+                errorMessage = ex.Message;
+            }
+            finally
+            {
+                isSavingTransactionDescription = false;
+            }
+        }
+
+        private async Task RefreshTransactionViewsAfterDescriptionChangeAsync()
+        {
+            if (activeView == InsightView.Transactions)
+            {
+                await LoadInsightsAsync();
+                return;
+            }
+
+            if (activeView == InsightView.Categories && SelectedTransactionCategory != null)
+            {
+                await LoadSelectedCategoryTransactionsAsync();
+            }
+        }
+
+        private static string GetTransactionKey(InsightTransactionRow transaction) =>
+            $"{transaction.ProviderKey}:{transaction.Id}";
+
+        private async Task LoadAccountsAsync()
+        {
+            accountOptions = await ZakaInsightsClient.GetAsync<IReadOnlyList<ZInAccount>>(
+                "api/financial-data/accounts");
+
+            hasLoadedAccounts = true;
+            accountOptions = accountOptions
+                .Where(account => selectedProviderKeys.Contains(account.Provider))
+                .OrderBy(account => account.Provider)
+                .ThenBy(account => account.AccountNumber)
+                .ToList();
+
+            if (accountOptions.Count == 0)
+            {
+                selectedAccountKeys.Clear();
+                accountType = null;
+                return;
+            }
+
+            var validAccountKeys = accountOptions
+                .Select(GetAccountKey)
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+            selectedAccountKeys.RemoveWhere(accountKey => !validAccountKeys.Contains(accountKey));
+
+            if (selectedAccountKeys.Count == 0)
+            {
+                SetSelectedAccounts(GetDefaultAccounts().Select(GetAccountKey));
+                return;
+            }
+
+            SetSelectedAccounts(selectedAccountKeys);
+        }
+
+        private async Task LoadCategorizationAsync()
+        {
+            try
+            {
+                transactionCategories = await ZakaInsightsClient
+                    .GetAsync<IReadOnlyList<TransactionCategory>>("api/transaction-categories");
+                categoryRuleOptions = await ZakaInsightsClient
+                    .GetAsync<IReadOnlyList<TransactionCategoryRuleOptions>>("api/transaction-categories/rule-options");
+
+                if (selectedCategoryId.HasValue &&
+                    transactionCategories.All(category => category.Id != selectedCategoryId.Value))
+                {
+                    selectedCategoryId = null;
+                }
+
+                selectedCategoryId ??= transactionCategories.FirstOrDefault()?.Id;
+                await LoadSelectedCategoryTransactionsAsync();
+            }
+            catch (Exception ex)
+            {
+                categoryActionErrorMessage = ex.Message;
+            }
+        }
+
+        private async Task ClearFiltersAsync()
+        {
+            var currentAccountKeys = selectedAccountKeys.ToList();
+            fromDate = CurrentMonthStart;
+            toDate = DateTime.Today;
+            transactionDateRangeKey = CurrentMonthKey;
+            classification = null;
+            description = null;
+            isCredit = null;
+            minimumAmount = null;
+            maximumAmount = null;
+            sortDirection = TransactionSortDirection.Descending;
+            sortBy = nameof(ZInTransactionSortBy.Date);
+
+            if (currentAccountKeys.Count > 0)
+            {
+                SetSelectedAccounts(currentAccountKeys);
+            }
+            else if (accountOptions.Any())
+            {
+                SetSelectedAccounts(GetDefaultAccounts().Select(GetAccountKey));
+            }
+
+            await LoadInsightsAsync();
+        }
+
+        private async Task ApplyCategoryFiltersAsync()
+        {
+            await LoadSelectedCategoryTransactionsAsync();
+        }
+
+        private async Task ClearCategoryFiltersAsync()
+        {
+            categoryFromDate = CurrentMonthStart;
+            categoryToDate = DateTime.Today;
+            categoryDateRangeKey = CurrentMonthKey;
+            await LoadSelectedCategoryTransactionsAsync();
+        }
+
+        private void SetSelectedAccounts(IEnumerable<string> selectedAccounts)
+        {
+            selectedAccountKeys = selectedAccounts
+                .Select(Clean)
+                .Where(accountKey => accountKey != null)
+                .Select(accountKey => accountKey!)
+                .Where(accountKey => accountOptions.Any(account =>
+                    string.Equals(GetAccountKey(account), accountKey, StringComparison.OrdinalIgnoreCase)))
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+            var selectedAccountTypes = accountOptions
+                .Where(account => selectedAccountKeys.Contains(GetAccountKey(account)))
+                .Select(account => account.AccountType)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList();
+
+            accountType = selectedAccountTypes.Count == 1 ? selectedAccountTypes[0] : null;
+        }
+
+        private IReadOnlyList<ZInAccount> GetDefaultAccounts()
+        {
+            return accountOptions;
+        }
+
+        private IReadOnlyList<string> GetSelectedAccountNumbers(string providerKey)
+        {
+            return accountOptions
+                .Where(account => string.Equals(account.Provider, providerKey, StringComparison.OrdinalIgnoreCase))
+                .Where(account => selectedAccountKeys.Contains(GetAccountKey(account)))
+                .Select(account => account.AccountNumber)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList();
+        }
+
+        private void RestoreFilterState()
+        {
+            var snapshot = FilterState.Snapshot;
+            if (snapshot == null)
+            {
+                return;
+            }
+
+            selectedProviderKeys = snapshot.ProviderKeys.Count == 0
+                ? new HashSet<string>([FinancialProviders.Capitec.Key], StringComparer.OrdinalIgnoreCase)
+                : snapshot.ProviderKeys
+                    .Where(provider => AvailableProviderKeys.Contains(provider, StringComparer.OrdinalIgnoreCase))
+                    .ToHashSet(StringComparer.OrdinalIgnoreCase);
+            selectedAccountKeys = snapshot.AccountNumbers
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+            accountType = snapshot.AccountType;
+            fromDate = snapshot.FromDate;
+            toDate = snapshot.ToDate;
+            transactionDateRangeKey = InferDateRangeKey(fromDate, toDate);
+            classification = snapshot.Category;
+            description = snapshot.Description;
+            isCredit = snapshot.IsCredit;
+            minimumAmount = snapshot.MinimumAmount;
+            maximumAmount = snapshot.MaximumAmount;
+            sortBy = snapshot.SortBy;
+            sortDirection = snapshot.SortDirection;
+            filtersExpanded = snapshot.FiltersExpanded;
+            sortExpanded = snapshot.SortExpanded;
+            categoryFromDate = snapshot.CategoryFromDate;
+            categoryToDate = snapshot.CategoryToDate;
+            categoryDateRangeKey = InferDateRangeKey(categoryFromDate, categoryToDate);
+        }
+
+        private void CaptureFilterState()
+        {
+            FilterState.Snapshot = new InsightsFilterSnapshot(
+                selectedProviderKeys.OrderBy(value => value).ToList(),
+                selectedAccountKeys.OrderBy(value => value).ToList(),
+                accountType,
+                fromDate,
+                toDate,
+                classification,
+                description,
+                isCredit,
+                minimumAmount,
+                maximumAmount,
+                sortBy,
+                sortDirection,
+                filtersExpanded,
+                sortExpanded,
+                categoryFromDate,
+                categoryToDate);
+        }
+
+        private ZInTransactionSortBy ParseFinancialSort()
+        {
+            return Enum.TryParse<ZInTransactionSortBy>(sortBy, out var parsed)
+                ? parsed
+                : ZInTransactionSortBy.Date;
+        }
+
+        private decimal GetSummaryTotal(string name)
+        {
+            return summaries.FirstOrDefault(summary => summary.Name == name)?.Total ?? 0m;
+        }
+
+        private string FormatSummaryBarWidth(decimal amount)
+        {
+            var max = SelectedSummary?.Items.Select(item => item.Amount).DefaultIfEmpty(0m).Max() ?? 0m;
+            var width = max <= 0m ? 0m : Math.Round(amount / max * 100m, 2);
+            return width.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        }
+
+        private string FormatCategoryBarWidth(decimal amount)
+        {
+            var max = CategoryGraphItems.Select(item => item.Amount).DefaultIfEmpty(0m).Max();
+            var width = max <= 0m ? 0m : Math.Round(amount / max * 100m, 2);
+            return width.ToString(CultureInfo.InvariantCulture);
+        }
+
+        private IReadOnlyList<TransactionSummaryItem> GetSummaryItems(string summaryName)
+        {
+            return summaries.FirstOrDefault(summary => summary.Name == summaryName)?.Items.Take(8).ToList()
+                ?? [];
+        }
+
+        private string GetViewButtonClass(InsightView view)
+        {
+            return activeView == view ? "active-view-button" : string.Empty;
+        }
+
+        private string WorkspacePanelClass =>
+            activeView == InsightView.Categories
+                ? "insight-panel insights-workspace-panel category-workspace-panel"
+                : "insight-panel insights-workspace-panel";
+
+        private string GetDailySpendGraphButtonClass(DailySpendGraphView view)
+        {
+            return dailySpendGraphView == view ? "active-view-button" : string.Empty;
+        }
+
+        private string GetCategoryCardClass(TransactionCategory category)
+        {
+            return SelectedTransactionCategory?.Id == category.Id ? "selected" : string.Empty;
+        }
+
+        private bool CanNavigateBackCategory => categoryNavigationBackIds.Count > 0;
+
+        private bool CanNavigateForwardCategory => categoryNavigationForwardIds.Count > 0;
+
+        private async Task SelectTransactionCategory(int categoryId)
+        {
+            categoryNavigationBackIds = [];
+            categoryNavigationForwardIds = [];
+            await SelectTransactionCategoryCore(categoryId);
+        }
+
+        private async Task NavigateToTransactionCategory(int categoryId)
+        {
+            if (categoryId <= 0 || categoryId == selectedCategoryId)
+            {
+                return;
+            }
+
+            if (selectedCategoryId.HasValue)
+            {
+                categoryNavigationBackIds.Add(selectedCategoryId.Value);
+            }
+
+            categoryNavigationForwardIds = [];
+            await SelectTransactionCategoryCore(categoryId);
+        }
+
+        private async Task NavigateBackTransactionCategory()
+        {
+            if (categoryNavigationBackIds.Count == 0)
+            {
+                return;
+            }
+
+            if (selectedCategoryId.HasValue)
+            {
+                categoryNavigationForwardIds.Add(selectedCategoryId.Value);
+            }
+
+            var previousCategoryId = categoryNavigationBackIds[^1];
+            categoryNavigationBackIds.RemoveAt(categoryNavigationBackIds.Count - 1);
+            await SelectTransactionCategoryCore(previousCategoryId);
+        }
+
+        private async Task NavigateForwardTransactionCategory()
+        {
+            if (categoryNavigationForwardIds.Count == 0)
+            {
+                return;
+            }
+
+            if (selectedCategoryId.HasValue)
+            {
+                categoryNavigationBackIds.Add(selectedCategoryId.Value);
+            }
+
+            var nextCategoryId = categoryNavigationForwardIds[^1];
+            categoryNavigationForwardIds.RemoveAt(categoryNavigationForwardIds.Count - 1);
+            await SelectTransactionCategoryCore(nextCategoryId);
+        }
+
+        private async Task SelectTransactionCategoryCore(int categoryId)
+        {
+            selectedCategoryId = categoryId;
+            categoryDetailView = CategoryDetailView.Transactions;
+            await LoadSelectedCategoryTransactionsAsync();
+        }
+
+        private void SetCategoryDetailView(CategoryDetailView view)
+        {
+            categoryDetailView = view;
+        }
+
+        private void SetCategoryBreakdownChartView(CategoryBreakdownChartView view)
+        {
+            categoryBreakdownChartView = view;
+        }
+
+        private string GetCategoryDetailViewButtonClass(CategoryDetailView view)
+        {
+            return categoryDetailView == view ? "active-view-button" : string.Empty;
+        }
+
+        private static CategoryBreakdownItem CreateCategoryBreakdownItem(
+            string name,
+            IEnumerable<InsightTransactionRow> source)
+        {
+            var matchingTransactions = source.ToList();
+            return new CategoryBreakdownItem(
+                name,
+                matchingTransactions.Sum(GetCategoryTransactionAmount),
+                matchingTransactions.Count);
+        }
+
+        private static decimal GetCategoryTransactionAmount(InsightTransactionRow transaction)
+        {
+            if (transaction.IsMatchedInternalTransfer)
+            {
+                return 0m;
+            }
+
+            return (transaction.MoneyIn ?? 0m) +
+                (transaction.MoneyOut ?? 0m) +
+                (transaction.Fee ?? 0m);
+        }
+
+        private async Task SelectParentTransactionCategory(int parentCategoryId)
+        {
+            if (parentCategoryId <= 0)
+            {
+                return;
+            }
+
+            await NavigateToTransactionCategory(parentCategoryId);
+        }
+
+        private static string GetCategoryRuleSectionLabel(TransactionCategory category)
+        {
+            return "Rules and categories";
+        }
+
+        private static int GetCategoryRuleSectionCount(TransactionCategory category)
+        {
+            return category.Parents.Count +
+                category.Components.Count +
+                category.Subcategories.Count +
+                GetCategoryRuleRows(category.Rules).Count;
+        }
+
+        private static string FormatCategoryRuleLabel(EditableCategoryRuleRow rule)
+        {
+            var parts = new[]
+            {
+                string.IsNullOrWhiteSpace(rule.Category) ? null : rule.Category,
+                string.IsNullOrWhiteSpace(rule.DescriptionValue) ? null : $"{FormatDescriptionMatchType(rule.DescriptionMatchType)} \"{rule.DescriptionValue}\""
+            }.Where(part => !string.IsNullOrWhiteSpace(part));
+
+            var criteria = string.Join(" + ", parts);
+            var match = string.IsNullOrWhiteSpace(criteria)
+                ? rule.Providers
+                : $"{rule.Providers} + {criteria}";
+            return string.IsNullOrWhiteSpace(rule.Name) ? match : $"{rule.Name}: {match}";
+        }
+
+        private static IReadOnlyList<EditableCategoryRuleRow> GetCategoryRuleRows(IReadOnlyList<SaveTransactionCategoryRuleRequest> rules)
+        {
+            return rules
+                .Select((rule, index) => new
+                {
+                    Rule = rule,
+                    Index = index,
+                    Key = CreateCategoryRuleKey(rule.Name, rule.Category, rule.DescriptionValue, rule.DescriptionMatchType)
+                })
+                .GroupBy(item => item.Key)
+                .Select(group =>
+                {
+                    var first = group.First().Rule;
+                    return new EditableCategoryRuleRow(
+                        group.Select(item => item.Index).ToList(),
+                        FormatRuleProviders(group.Select(item => item.Rule.Provider)),
+                        first.Category,
+                        first.DescriptionValue,
+                        first.DescriptionMatchType,
+                        first.Name);
+                })
+                .ToList();
+        }
+
+        private static IReadOnlyList<CategoryRuleRow> GetCategoryRuleRows(IReadOnlyList<TransactionCategoryRule> rules)
+        {
+            return rules
+                .GroupBy(rule => CreateCategoryRuleKey(rule.Name, rule.Category, rule.DescriptionValue, rule.DescriptionMatchType))
+                .Select(group =>
+                {
+                    var first = group.First();
+                    return new CategoryRuleRow(
+                        FormatRuleProviders(group.Select(rule => rule.Provider)),
+                        first.Category,
+                        first.DescriptionValue,
+                        first.DescriptionMatchType,
+                        first.Name);
+                })
+                .ToList();
+        }
+
+        private static CategoryRuleKey CreateCategoryRuleKey(
+            string? name,
+            string? category,
+            string? descriptionValue,
+            DescriptionMatchType? descriptionMatchType)
+        {
+            return new CategoryRuleKey(
+                NormalizeCategoryRulePart(name),
+                NormalizeCategoryRulePart(category),
+                NormalizeCategoryRulePart(descriptionValue),
+                descriptionMatchType);
+        }
+
+        private static string? NormalizeCategoryRulePart(string? value)
+        {
+            return string.IsNullOrWhiteSpace(value)
+                ? null
+                : value.Trim().ToUpperInvariant();
+        }
+
+        private static string FormatRuleProviders(IEnumerable<string> providers)
+        {
+            return string.Join(", ", providers
+                .Select(provider => FinancialProviders.Resolve(provider)?.Name ?? provider)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .OrderBy(provider => provider));
+        }
+
+        private static IReadOnlyList<MonthFilterOption> BuildMonthFilterOptions(
+            DateTime? selectedFromDate,
+            DateTime? selectedToDate)
+        {
+            var months = Enumerable.Range(0, 24)
+                .Select(offset => CurrentMonthStart.AddMonths(-offset))
+                .ToList();
+
+            var selectedMonth = TryGetMonthRangeKey(selectedFromDate, selectedToDate) is { } selectedKey &&
+                TryParseMonthKey(selectedKey, out var month)
+                    ? month
+                    : (DateTime?)null;
+
+            if (selectedMonth.HasValue &&
+                months.All(month => month.Year != selectedMonth.Value.Year || month.Month != selectedMonth.Value.Month))
+            {
+                months.Add(selectedMonth.Value);
+            }
+
+            return months
+                .OrderByDescending(month => month)
+                .Select(month => new MonthFilterOption(
+                    FormatMonthKey(month),
+                    month.ToString("MMMM yyyy", CultureInfo.InvariantCulture)))
+                .ToList();
+        }
+
+        private static void ApplyDateRangeKey(string key, Action<DateTime?, DateTime?> setRange)
+        {
+            if (key == CustomDateRangeKey)
+            {
+                return;
+            }
+
+            if (!TryParseMonthKey(key, out var month))
+            {
+                month = CurrentMonthStart;
+            }
+
+            setRange(month, GetMonthRangeEnd(month));
+        }
+
+        private static string InferDateRangeKey(DateTime? from, DateTime? to)
+        {
+            return TryGetMonthRangeKey(from, to) ?? CustomDateRangeKey;
+        }
+
+        private static string? TryGetMonthRangeKey(DateTime? from, DateTime? to)
+        {
+            if (!from.HasValue || !to.HasValue)
+            {
+                return null;
+            }
+
+            var monthStart = new DateTime(from.Value.Year, from.Value.Month, 1);
+            if (from.Value.Date != monthStart ||
+                to.Value.Date != GetMonthRangeEnd(monthStart))
+            {
+                return null;
+            }
+
+            return FormatMonthKey(monthStart);
+        }
+
+        private static DateTime GetMonthRangeEnd(DateTime month)
+        {
+            var monthEnd = new DateTime(month.Year, month.Month, DateTime.DaysInMonth(month.Year, month.Month));
+            return month.Year == DateTime.Today.Year && month.Month == DateTime.Today.Month
+                ? DateTime.Today
+                : monthEnd;
+        }
+
+        private static bool TryParseMonthKey(string key, out DateTime month)
+        {
+            return DateTime.TryParseExact(
+                key,
+                "yyyy-MM",
+                CultureInfo.InvariantCulture,
+                DateTimeStyles.None,
+                out month);
+        }
+
+        private static string FormatMonthKey(DateTime month)
+        {
+            return month.ToString("yyyy-MM", CultureInfo.InvariantCulture);
+        }
+
+        private static string FormatCategoryRuleMatch(TransactionCategoryRule rule)
+        {
+            return (string.IsNullOrWhiteSpace(rule.Category), string.IsNullOrWhiteSpace(rule.DescriptionValue)) switch
+            {
+                (false, false) => "Category + description",
+                (false, true) => "Category",
+                (true, false) => "Description",
+                _ => "Rule"
+            };
+        }
+
+        private static string FormatCategoryRuleValue(TransactionCategoryRule rule)
+        {
+            var parts = new[]
+            {
+                string.IsNullOrWhiteSpace(rule.Category) ? null : rule.Category,
+                string.IsNullOrWhiteSpace(rule.DescriptionValue) ? null : $"{FormatDescriptionMatchType(rule.DescriptionMatchType)} \"{rule.DescriptionValue}\""
+            }.Where(part => !string.IsNullOrWhiteSpace(part));
+
+            return string.Join(" + ", parts);
+        }
+
+        private void OpenCreateCategoryDialog()
+        {
+            editingCategoryId = null;
+            categoryParentId = null;
+            categoryName = null;
+            categoryRules = [];
+            componentCategoryIds = [];
+            excludedComponentCategoryIds = [];
+            ClearCategoryRuleForm();
+            categoryActionErrorMessage = null;
+            isCategoryDialogOpen = true;
+        }
+
+        private void OpenCreateSubcategoryDialog(TransactionCategory parentCategory)
+        {
+            editingCategoryId = null;
+            categoryParentId = parentCategory.Id;
+            categoryName = null;
+            categoryRules = [];
+            componentCategoryIds = [];
+            excludedComponentCategoryIds = [];
+            ClearCategoryRuleForm();
+            categoryActionErrorMessage = null;
+            isCategoryDialogOpen = true;
+        }
+
+        private void OpenEditCategoryDialog(TransactionCategory category)
+        {
+            editingCategoryId = category.Id;
+            categoryParentId = category.ParentCategoryId;
+            categoryName = category.Name;
+            categoryRules = category.Rules
+                .Select(rule => new SaveTransactionCategoryRuleRequest(
+                    rule.Provider,
+                    rule.Category,
+                    rule.DescriptionValue,
+                    rule.DescriptionMatchType,
+                    rule.Name))
+                .ToList();
+            componentCategoryIds = category.Components
+                .Where(component => !component.IsExcluded)
+                .Select(component => component.CategoryId)
+                .ToList();
+            excludedComponentCategoryIds = category.Components
+                .Where(component => component.IsExcluded)
+                .Select(component => component.CategoryId)
+                .ToList();
+            ClearCategoryRuleForm();
+            categoryActionErrorMessage = null;
+            isCategoryDialogOpen = true;
+        }
+
+        private void CloseCategoryDialog()
+        {
+            isCategoryDialogOpen = false;
+            isCategoryRuleDialogOpen = false;
+            editingCategoryId = null;
+            categoryParentId = null;
+            categoryActionErrorMessage = null;
+            componentCategoryIds = [];
+            excludedComponentCategoryIds = [];
+            ClearCategoryRuleForm();
+        }
+
+        private async Task SaveCategoryAsync()
+        {
+            if (IsSaveCategoryDisabled)
+            {
+                return;
+            }
+
+            categoryActionErrorMessage = null;
+
+            try
+            {
+                var request = new SaveTransactionCategoryRequest(
+                    categoryName?.Trim() ?? string.Empty,
+                    categoryRules,
+                    componentCategoryIds,
+                    excludedComponentCategoryIds,
+                    categoryParentId);
+
+                TransactionCategory savedCategory;
+                if (editingCategoryId.HasValue)
+                {
+                    savedCategory = await ZakaInsightsClient.PutAsync<SaveTransactionCategoryRequest, TransactionCategory>(
+                        $"api/transaction-categories/{editingCategoryId.Value}",
+                        request);
+                }
+                else
+                {
+                    savedCategory = await ZakaInsightsClient.PostAsync<SaveTransactionCategoryRequest, TransactionCategory>(
+                        "api/transaction-categories",
+                        request);
+                }
+
+                isCategoryDialogOpen = false;
+                selectedCategoryId = savedCategory.Id;
+                await LoadCategorizationAsync();
+                await LoadSelectedCategoryTransactionsAsync();
+            }
+            catch (Exception ex)
+            {
+                categoryActionErrorMessage = ex.Message;
+            }
+        }
+
+        private void OpenDeleteCategoryDialog(TransactionCategory category)
+        {
+            categoryPendingDeletion = category;
+            categoryActionErrorMessage = null;
+            isDeleteCategoryDialogOpen = true;
+        }
+
+        private void CloseDeleteCategoryDialog()
+        {
+            isDeleteCategoryDialogOpen = false;
+            categoryPendingDeletion = null;
+            categoryActionErrorMessage = null;
+        }
+
+        private async Task ConfirmDeleteCategoryAsync()
+        {
+            if (categoryPendingDeletion == null)
+            {
+                return;
+            }
+
+            categoryActionErrorMessage = null;
+
+            try
+            {
+                await ZakaInsightsClient.DeleteAsync($"api/transaction-categories/{categoryPendingDeletion.Id}");
+                isDeleteCategoryDialogOpen = false;
+                categoryPendingDeletion = null;
+                await LoadCategorizationAsync();
+                await LoadSelectedCategoryTransactionsAsync();
+            }
+            catch (Exception ex)
+            {
+                categoryActionErrorMessage = ex.Message;
+            }
+        }
+
+        private void OpenCreateCategoryRuleDialog()
+        {
+            ClearCategoryRuleForm();
+            isCategoryRuleDialogOpen = true;
+        }
+
+        private void CloseCategoryRuleDialog()
+        {
+            isCategoryRuleDialogOpen = false;
+            ClearCategoryRuleForm();
+        }
+
+        private void AddCategoryRule()
+        {
+            if (IsAddCategoryRuleDisabled)
+            {
+                return;
+            }
+
+            var rules = categoryRuleProviders
+                .OrderBy(provider => provider)
+                .Select(provider => new SaveTransactionCategoryRuleRequest(
+                    provider,
+                    Clean(categoryRuleCategory),
+                    Clean(categoryRuleDescription),
+                    string.IsNullOrWhiteSpace(categoryRuleDescription)
+                        ? null
+                        : categoryRuleDescriptionMatchType,
+                    Clean(categoryRuleName)))
+                .ToList();
+
+            var wasUpdated = false;
+            if (editingCategoryRuleIndex is { } ruleIndex)
+            {
+                var existingRows = CategoryRuleRows;
+                if (ruleIndex >= 0 && ruleIndex < existingRows.Count)
+                {
+                    var indexes = existingRows[ruleIndex].RuleIndexes
+                        .OrderByDescending(index => index)
+                        .ToList();
+                    var insertIndex = indexes.Min();
+
+                    foreach (var index in indexes)
+                    {
+                        categoryRules.RemoveAt(index);
+                    }
+
+                    categoryRules.InsertRange(insertIndex, rules);
+                    wasUpdated = true;
+                }
+            }
+
+            if (!wasUpdated)
+            {
+                categoryRules.AddRange(rules);
+            }
+
+            isCategoryRuleDialogOpen = false;
+            ClearCategoryRuleForm();
+        }
+
+        private void EditCategoryRule(int ruleIndex)
+        {
+            var rows = CategoryRuleRows;
+            if (ruleIndex < 0 || ruleIndex >= rows.Count)
+            {
+                return;
+            }
+
+            var rule = rows[ruleIndex];
+            editingCategoryRuleIndex = ruleIndex;
+            categoryRuleProviders = rule.RuleIndexes
+                .Select(index => categoryRules[index].Provider)
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+            categoryRuleCategory = rule.Category;
+            categoryRuleDescription = rule.DescriptionValue;
+            categoryRuleDescriptionMatchType = rule.DescriptionMatchType;
+            categoryRuleName = rule.Name;
+            categoryRuleCategorySearch = null;
+            categoryRuleDescriptionSearch = null;
+            isCategoryRuleCategoryDropdownOpen = false;
+            isCategoryRuleDescriptionDropdownOpen = false;
+            isCategoryRuleDialogOpen = true;
+        }
+
+        private void AddComponentCategory(int categoryId)
+        {
+            if (categoryId <= 0 || componentCategoryIds.Contains(categoryId))
+            {
+                return;
+            }
+
+            componentCategoryIds.Add(categoryId);
+            excludedComponentCategoryIds.Remove(categoryId);
+        }
+
+        private void AddExcludedComponentCategory(int categoryId)
+        {
+            if (categoryId <= 0 || excludedComponentCategoryIds.Contains(categoryId))
+            {
+                return;
+            }
+
+            excludedComponentCategoryIds.Add(categoryId);
+            componentCategoryIds.Remove(categoryId);
+        }
+
+        private void RemoveComponentCategory(int categoryId)
+        {
+            componentCategoryIds.Remove(categoryId);
+        }
+
+        private void RemoveExcludedComponentCategory(int categoryId)
+        {
+            excludedComponentCategoryIds.Remove(categoryId);
+        }
+
+        private void RemoveCategoryRule(int ruleIndex)
+        {
+            var rows = CategoryRuleRows;
+            if (ruleIndex < 0 || ruleIndex >= rows.Count)
+            {
+                return;
+            }
+
+            foreach (var index in rows[ruleIndex].RuleIndexes.OrderByDescending(index => index))
+            {
+                categoryRules.RemoveAt(index);
+            }
+
+            ClearCategoryRuleForm();
+        }
+
+        private void OnCategoryRuleProvidersChanged(IEnumerable<string> values)
+        {
+            categoryRuleProviders = values
+                .Select(Clean)
+                .Where(value => value != null)
+                .Select(value => value!)
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+            categoryRuleCategory = null;
+            categoryRuleDescription = null;
+            categoryRuleDescriptionMatchType = null;
+            categoryRuleCategorySearch = null;
+            categoryRuleDescriptionSearch = null;
+            isCategoryRuleCategoryDropdownOpen = false;
+            isCategoryRuleDescriptionDropdownOpen = false;
+        }
+
+        private void ToggleCategoryRuleCategoryDropdown()
+        {
+            if (categoryRuleProviders.Count == 0)
+            {
+                return;
+            }
+
+            isCategoryRuleCategoryDropdownOpen = !isCategoryRuleCategoryDropdownOpen;
+            isCategoryRuleDescriptionDropdownOpen = false;
+        }
+
+        private void ToggleCategoryRuleDescriptionDropdown()
+        {
+            if (categoryRuleProviders.Count == 0)
+            {
+                return;
+            }
+
+            isCategoryRuleDescriptionDropdownOpen = !isCategoryRuleDescriptionDropdownOpen;
+            isCategoryRuleCategoryDropdownOpen = false;
+        }
+
+        private void OnCategoryRuleDescriptionMatchTypeChanged(DescriptionMatchType? value)
+        {
+            categoryRuleDescriptionMatchType = value;
+            categoryRuleDescriptionSearch = null;
+            isCategoryRuleDescriptionDropdownOpen = false;
+        }
+
+        private void SelectCategoryRuleCategory(string value)
+        {
+            categoryRuleCategory = value;
+            categoryRuleDescription = null;
+            categoryRuleCategorySearch = null;
+            categoryRuleDescriptionSearch = null;
+            isCategoryRuleCategoryDropdownOpen = false;
+        }
+
+        private void SelectCategoryRuleDescription(string value)
+        {
+            categoryRuleDescription = value;
+            categoryRuleDescriptionSearch = null;
+            isCategoryRuleDescriptionDropdownOpen = false;
+        }
+
+        private void ToggleCategoryRules()
+        {
+            showCategoryRules = !showCategoryRules;
+        }
+
+        private void ClearCategoryRuleForm()
+        {
+            editingCategoryRuleIndex = null;
+            categoryRuleProviders = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            categoryRuleCategory = null;
+            categoryRuleDescription = null;
+            categoryRuleDescriptionMatchType = null;
+            categoryRuleName = null;
+            categoryRuleCategorySearch = null;
+            categoryRuleDescriptionSearch = null;
+            isCategoryRuleCategoryDropdownOpen = false;
+            isCategoryRuleDescriptionDropdownOpen = false;
+        }
+
+        private IReadOnlyList<CategoryTransactionGroup> BuildCategoryTransactionGroups()
+        {
+            var groups = transactionCategories
+                .Select(category => new CategoryTransactionGroup(
+                    category,
+                    category.Name,
+                    new List<InsightTransactionRow>()))
+                .ToList();
+
+            var uncategorized = new List<InsightTransactionRow>();
+
+            foreach (var transaction in transactions)
+            {
+                var group = groups.FirstOrDefault(item => MatchesCategory(item.Category!, transaction));
+
+                if (group == null)
+                {
+                    uncategorized.Add(transaction);
+                }
+                else
+                {
+                    group.Transactions.Add(transaction);
+                }
+            }
+
+            var result = groups
+                .Where(group => group.Transactions.Count > 0)
+                .OrderBy(group => group.Name)
+                .ToList();
+
+            if (uncategorized.Count > 0)
+            {
+                result.Add(new CategoryTransactionGroup(null, "Uncategorized", uncategorized));
+            }
+
+            return result;
+        }
+
+        private CategoryTransactionGroup BuildCategoryTransactionGroup(TransactionCategory category)
+        {
+            var categoryTransactions = transactions
+                .Where(transaction => MatchesCategory(category, transaction))
+                .ToList();
+
+            return new CategoryTransactionGroup(category, category.Name, categoryTransactions);
+        }
+
+        private async Task LoadSelectedCategoryTransactionsAsync()
+        {
+            CaptureFilterState();
+
+            try
+            {
+                if (SelectedTransactionCategory == null)
+                {
+                    selectedCategoryTransactions = [];
+                    return;
+                }
+
+                var filter = new ZInTransactionFilter
+                {
+                    FromDate = categoryFromDate,
+                    ToDate = categoryToDate,
+                    Sort = new ZInTransactionSort(
+                        ZInTransactionSortBy.Date,
+                        TransactionSortDirection.Descending)
+                };
+
+                var result = await ZakaInsightsClient
+                    .PostAsync<ZInTransactionFilter, ZInTransactionQueryResult>(
+                        $"api/transaction-categories/{SelectedTransactionCategory.Id}/transactions/query",
+                        filter);
+
+                selectedCategoryTransactions = result.Transactions
+                    .Select(ToInsightTransactionRow)
+                    .ToList();
+            }
+            catch (Exception ex)
+            {
+                selectedCategoryTransactions = [];
+                categoryActionErrorMessage = ex.Message;
+            }
+        }
+
+        private bool MatchesCategory(TransactionCategory category, InsightTransactionRow transaction)
+        {
+            if (category.Components.Count > 0 || category.Subcategories.Count > 0)
+            {
+                var included = MatchesCategoryRules(category.Rules, transaction) ||
+                    category.Subcategories
+                    .Any(subcategory =>
+                        transactionCategories.FirstOrDefault(child => child.Id == subcategory.CategoryId) is { } childCategory &&
+                        MatchesCategory(childCategory, transaction)) ||
+                    category.Components
+                    .Where(component => !component.IsExcluded)
+                    .Any(component =>
+                        transactionCategories.FirstOrDefault(child => child.Id == component.CategoryId) is { } childCategory &&
+                        MatchesCategory(childCategory, transaction));
+
+                if (!included)
+                {
+                    return false;
+                }
+
+                return !category.Components
+                    .Where(component => component.IsExcluded)
+                    .Any(component =>
+                    transactionCategories.FirstOrDefault(child => child.Id == component.CategoryId) is { } childCategory &&
+                    MatchesCategory(childCategory, transaction));
+            }
+
+            return MatchesCategoryRules(category.Rules, transaction);
+        }
+
+        private static bool MatchesCategoryRules(
+            IReadOnlyList<TransactionCategoryRule> rules,
+            InsightTransactionRow transaction)
+        {
+            var providerRules = rules
+                .Where(rule => string.Equals(rule.Provider, transaction.Provider, StringComparison.OrdinalIgnoreCase))
+                .ToList();
+
+            if (providerRules.Count == 0)
+            {
+                return false;
+            }
+
+            var exclusions = providerRules
+                .Where(rule => rule.DescriptionMatchType == DescriptionMatchType.NotContains)
+                .ToList();
+
+            if (exclusions.Any(rule => MatchesCategoryRuleExclusion(rule, transaction)))
+            {
+                return false;
+            }
+
+            var inclusions = providerRules
+                .Where(rule => rule.DescriptionMatchType != DescriptionMatchType.NotContains)
+                .ToList();
+
+            if (inclusions.Any(rule => MatchesCategoryRule(rule, transaction)))
+            {
+                return true;
+            }
+
+            return exclusions.Any(rule =>
+                !string.IsNullOrWhiteSpace(rule.Category) &&
+                RuleCategoryMatches(rule, transaction));
+        }
+
+        private static bool MatchesCategoryRuleExclusion(
+            TransactionCategoryRule rule,
+            InsightTransactionRow transaction)
+        {
+            return RuleCategoryMatches(rule, transaction) &&
+                !string.IsNullOrWhiteSpace(rule.DescriptionValue) &&
+                transaction.Description.Contains(rule.DescriptionValue.Trim(), StringComparison.OrdinalIgnoreCase);
+        }
+
+        private static bool RuleCategoryMatches(
+            TransactionCategoryRule rule,
+            InsightTransactionRow transaction)
+        {
+            return string.IsNullOrWhiteSpace(rule.Category) ||
+                string.Equals(transaction.Category, rule.Category, StringComparison.OrdinalIgnoreCase);
+        }
+
+        private static bool MatchesCategoryRule(TransactionCategoryRule rule, InsightTransactionRow transaction)
+        {
+            if (!string.Equals(rule.Provider, transaction.Provider, StringComparison.OrdinalIgnoreCase))
+            {
+                return false;
+            }
+
+            if (!string.IsNullOrWhiteSpace(rule.Category) &&
+                !string.Equals(transaction.Category, rule.Category, StringComparison.OrdinalIgnoreCase))
+            {
+                return false;
+            }
+
+            if (!DescriptionMatches(rule, transaction.Description))
+            {
+                return false;
+            }
+
+            return true;
+        }
+
+        private static bool DescriptionMatches(TransactionCategoryRule rule, string description)
+        {
+            if (string.IsNullOrWhiteSpace(rule.DescriptionValue))
+            {
+                return true;
+            }
+
+            var value = rule.DescriptionValue.Trim();
+            return rule.DescriptionMatchType switch
+            {
+                DescriptionMatchType.Equals => string.Equals(description, value, StringComparison.OrdinalIgnoreCase),
+                DescriptionMatchType.NotContains => !description.Contains(value, StringComparison.OrdinalIgnoreCase),
+                _ => description.Contains(value, StringComparison.OrdinalIgnoreCase)
+            };
+        }
+
+        private static string FormatDescriptionMatchType(DescriptionMatchType? matchType)
+        {
+            return matchType switch
+            {
+                DescriptionMatchType.Equals => "equals",
+                DescriptionMatchType.NotContains => "does not contain",
+                _ => "contains"
+            };
+        }
+
+        private static IEnumerable<string> FilterOptions(IEnumerable<string> options, string? value)
+        {
+            if (string.IsNullOrWhiteSpace(value))
+            {
+                return options;
+            }
+
+            return options.Where(option => option.Contains(value.Trim(), StringComparison.OrdinalIgnoreCase));
+        }
+
+        private static string FormatInsightMode(InsightMode mode)
+        {
+            return mode == InsightMode.Agent ? "Agent insights" : "Built-in view";
+        }
+
+        private IReadOnlyList<CashflowPoint> BuildCashflowPoints()
+        {
+            var monthlyValues = AggregateTransactions
+                .GroupBy(transaction => new DateTime(transaction.Date.Year, transaction.Date.Month, 1))
+                .ToDictionary(
+                    group => group.Key,
+                    group => new
+                    {
+                        MoneyIn = group.Sum(transaction => transaction.MoneyIn ?? 0m),
+                        MoneyOut = group.Sum(transaction => transaction.MoneyOut ?? 0m)
+                    });
+
+            var monthly = GetGraphMonths()
+                .Select(month =>
+                {
+                    var hasValue = monthlyValues.TryGetValue(month, out var value);
+
+                    return new
+                    {
+                        Month = month,
+                        MoneyIn = hasValue ? value!.MoneyIn : 0m,
+                        MoneyOut = hasValue ? value!.MoneyOut : 0m
+                    };
+                })
+                .ToList();
+
+            if (monthly.Count == 0)
+            {
+                return [];
+            }
+
+            var max = monthly
+                .SelectMany(point => new[] { point.MoneyIn, point.MoneyOut })
+                .DefaultIfEmpty(0m)
+                .Max();
+
+            var netMax = monthly
+                .Select(point => Math.Abs(point.MoneyIn - point.MoneyOut))
+                .DefaultIfEmpty(0m)
+                .Max();
+
+            return monthly
+                .Select(point => new CashflowPoint(
+                    FormatGraphMonth(point.Month),
+                    ToChartHeight(point.MoneyIn, max),
+                    ToChartHeight(point.MoneyOut, max),
+                    ToChartHeight(Math.Abs(point.MoneyIn - point.MoneyOut), netMax),
+                    point.MoneyIn,
+                    point.MoneyOut,
+                    point.MoneyIn - point.MoneyOut))
+                .ToList();
+        }
+
+        private IReadOnlyList<ChartAxisLabel> BuildCashflowAxisLabels()
+        {
+            var max = GetMonthlyCashflowMax();
+
+            return
+            [
+                new ChartAxisLabel(FormatCompactCurrency(max), "100%"),
+                new ChartAxisLabel(FormatCompactCurrency(max / 2m), "50%"),
+                new ChartAxisLabel(FormatCompactCurrency(0m), "0%")
+            ];
+        }
+
+        private IReadOnlyList<ChartAxisLabel> BuildNetMovementAxisLabels()
+        {
+            var max = CashflowPoints
+                .Select(point => Math.Abs(point.NetMovement))
+                .DefaultIfEmpty(0m)
+                .Max();
+
+            return
+            [
+                new ChartAxisLabel(FormatCompactCurrency(max), "100%"),
+                new ChartAxisLabel(FormatCompactCurrency(max / 2m), "50%"),
+                new ChartAxisLabel(FormatCompactCurrency(0m), "0%")
+            ];
+        }
+
+        private IReadOnlyList<ChartAxisLabel> BuildBalanceAxisLabels()
+        {
+            var max = BalancePoints
+                .Select(point => Math.Abs(point.Balance))
+                .DefaultIfEmpty(0m)
+                .Max();
+
+            return
+            [
+                new ChartAxisLabel(FormatCompactCurrency(max), "100%"),
+                new ChartAxisLabel(FormatCompactCurrency(max / 2m), "50%"),
+                new ChartAxisLabel(FormatCompactCurrency(0m), "0%")
+            ];
+        }
+
+        private IReadOnlyList<BalancePoint> BuildBalancePoints()
+        {
+            var monthlyValues = transactions
+                .Where(transaction => transaction.Balance.HasValue)
+                .GroupBy(transaction => new DateTime(transaction.Date.Year, transaction.Date.Month, 1))
+                .ToDictionary(
+                    group => group.Key,
+                    group => group
+                        .GroupBy(transaction => $"{transaction.ProviderKey}:{transaction.AccountNumber}", StringComparer.OrdinalIgnoreCase)
+                        .Sum(accountGroup => accountGroup
+                            .OrderBy(transaction => transaction.Date)
+                            .Last()
+                            .Balance ?? 0m));
+
+            if (monthlyValues.Count == 0)
+            {
+                return [];
+            }
+
+            var monthly = GetGraphMonths()
+                .Select(month => new
+                {
+                    Month = month,
+                    Balance = monthlyValues.TryGetValue(month, out var balance) ? balance : 0m
+                })
+                .ToList();
+
+            var max = monthly.Select(point => Math.Abs(point.Balance)).DefaultIfEmpty(0m).Max();
+
+            return monthly
+                .Select(point => new BalancePoint(
+                    FormatGraphMonth(point.Month),
+                    ToChartHeight(Math.Abs(point.Balance), max),
+                    point.Balance))
+                .ToList();
+        }
+
+        private IReadOnlyList<MonthlyMetricPoint> BuildMonthlyMetricPoints()
+        {
+            var metricTransactions = selectedGraphType == InsightGraphType.TransactionVolume
+                ? transactions
+                : AggregateTransactions;
+            var monthlyValues = metricTransactions
+                .GroupBy(transaction => new DateTime(transaction.Date.Year, transaction.Date.Month, 1))
+                .ToDictionary(
+                    group => group.Key,
+                    group => selectedGraphType == InsightGraphType.TransactionVolume
+                        ? group.Count()
+                        : group.Select(transaction =>
+                                Math.Abs(transaction.MoneyIn ?? 0m) +
+                                Math.Abs(transaction.MoneyOut ?? 0m) +
+                                Math.Abs(transaction.Fee ?? 0m))
+                            .DefaultIfEmpty(0m)
+                            .Average());
+
+            var monthly = GetGraphMonths()
+                .Select(month => new
+                {
+                    Month = month,
+                    Value = monthlyValues.TryGetValue(month, out var value) ? value : 0m
+                })
+                .ToList();
+
+            var max = monthly.Select(point => point.Value).DefaultIfEmpty(0m).Max();
+
+            return monthly
+                .Select(point => new MonthlyMetricPoint(
+                    FormatGraphMonth(point.Month),
+                    ToChartHeight(point.Value, max),
+                    point.Value,
+                    $"{SelectedGraphTitle} {FormatGraphMetric(point.Value)}"))
+                .ToList();
+        }
+
+        private IReadOnlyList<ChartAxisLabel> BuildMonthlyMetricAxisLabels()
+        {
+            var max = MonthlyMetricPoints
+                .Select(point => point.Value)
+                .DefaultIfEmpty(0m)
+                .Max();
+
+            return
+            [
+                new ChartAxisLabel(FormatGraphMetric(max), "100%"),
+                new ChartAxisLabel(FormatGraphMetric(max / 2m), "50%"),
+                new ChartAxisLabel(selectedGraphType == InsightGraphType.TransactionVolume ? "0" : FormatCompactCurrency(0m), "0%")
+            ];
+        }
+
+        private IReadOnlyList<MonthlyMetricPoint> BuildDailySpendPoints()
+        {
+            var dailyValues = AggregateTransactions
+                .GroupBy(transaction => transaction.Date.Date)
+                .ToDictionary(
+                    group => group.Key,
+                    group => group.Sum(transaction =>
+                        Math.Abs(transaction.MoneyOut ?? 0m) +
+                        Math.Abs(transaction.Fee ?? 0m)));
+
+            var daily = GetGraphDays()
+                .Select(day => new
+                {
+                    Day = day,
+                    Value = dailyValues.TryGetValue(day, out var value) ? value : 0m
+                })
+                .ToList();
+
+            var max = daily.Select(point => point.Value).DefaultIfEmpty(0m).Max();
+
+            return daily
+                .Select(point => new MonthlyMetricPoint(
+                    FormatGraphDay(point.Day),
+                    ToChartHeight(point.Value, max),
+                    point.Value,
+                    $"Daily spend {FormatCurrency(point.Value)} on {point.Day:dd MMM yyyy}"))
+                .ToList();
+        }
+
+        private IReadOnlyList<ChartAxisLabel> BuildDailySpendAxisLabels()
+        {
+            var max = DailySpendPoints
+                .Select(point => point.Value)
+                .DefaultIfEmpty(0m)
+                .Max();
+
+            return
+            [
+                new ChartAxisLabel(FormatCompactCurrency(max), "100%"),
+                new ChartAxisLabel(FormatCompactCurrency(max / 2m), "50%"),
+                new ChartAxisLabel(FormatCompactCurrency(0m), "0%")
+            ];
+        }
+
+        private decimal GetMonthlyCashflowMax()
+        {
+            var monthlyValues = AggregateTransactions
+                .GroupBy(transaction => new DateTime(transaction.Date.Year, transaction.Date.Month, 1))
+                .ToDictionary(
+                    group => group.Key,
+                    group => new
+                    {
+                        MoneyIn = group.Sum(transaction => transaction.MoneyIn ?? 0m),
+                        MoneyOut = group.Sum(transaction => transaction.MoneyOut ?? 0m)
+                    });
+
+            return GetGraphMonths()
+                .SelectMany(month =>
+                {
+                    if (!monthlyValues.TryGetValue(month, out var value))
+                    {
+                        return [0m, 0m];
+                    }
+
+                    return new[] { value.MoneyIn, value.MoneyOut };
+                })
+                .DefaultIfEmpty(0m)
+                .Max();
+        }
+
+        private IReadOnlyList<DateTime> GetGraphMonths()
+        {
+            if (transactions.Count == 0)
+            {
+                return [];
+            }
+
+            var firstTransactionMonth = transactions.Min(transaction => transaction.Date);
+            var lastTransactionMonth = transactions.Max(transaction => transaction.Date);
+            var start = new DateTime((fromDate ?? firstTransactionMonth).Year, (fromDate ?? firstTransactionMonth).Month, 1);
+            var endSource = toDate ?? lastTransactionMonth;
+            var end = new DateTime(endSource.Year, endSource.Month, 1);
+
+            if (end < start)
+            {
+                return [];
+            }
+
+            var months = new List<DateTime>();
+            for (var month = start; month <= end; month = month.AddMonths(1))
+            {
+                months.Add(month);
+            }
+
+            return months;
+        }
+
+        private IReadOnlyList<DateTime> GetGraphDays()
+        {
+            if (transactions.Count == 0)
+            {
+                return [];
+            }
+
+            var firstTransactionDate = transactions.Min(transaction => transaction.Date).Date;
+            var lastTransactionDate = transactions.Max(transaction => transaction.Date).Date;
+            var start = (fromDate ?? firstTransactionDate).Date;
+            var end = (toDate ?? lastTransactionDate).Date;
+
+            if (end < start)
+            {
+                return [];
+            }
+
+            var days = new List<DateTime>();
+            for (var day = start; day <= end; day = day.AddDays(1))
+            {
+                days.Add(day);
+            }
+
+            return days;
+        }
+
+        private string FormatGraphMonth(DateTime month)
+        {
+            var months = GetGraphMonths();
+            var includeYear = months.Count > 12 || months.Select(item => item.Year).Distinct().Count() > 1;
+
+            return month.ToString(includeYear ? "MMM yy" : "MMM", CultureInfo.InvariantCulture);
+        }
+
+        private string FormatGraphDay(DateTime day)
+        {
+            var days = GetGraphDays();
+            var includeMonth = days.Count > DateTime.DaysInMonth(day.Year, day.Month) ||
+                days.Select(item => item.Month).Distinct().Count() > 1 ||
+                days.Select(item => item.Year).Distinct().Count() > 1;
+
+            return day.ToString(includeMonth ? "dd MMM" : "dd", CultureInfo.InvariantCulture);
+        }
+
+        private string BuildDateRangeLabel(DateTime? selectedFromDate, DateTime? selectedToDate)
+        {
+            var rangeTransactions = activeView == InsightView.Categories
+                ? selectedCategoryTransactions
+                : transactions;
+
+            DateTime? inferredFromDate = rangeTransactions.Count == 0
+                ? null
+                : rangeTransactions.Min(transaction => transaction.Date).Date;
+            DateTime? inferredToDate = rangeTransactions.Count == 0
+                ? null
+                : rangeTransactions.Max(transaction => transaction.Date).Date;
+
+            var effectiveFromDate = selectedFromDate?.Date ?? inferredFromDate;
+            var effectiveToDate = selectedToDate?.Date ?? inferredToDate;
+
+            return (effectiveFromDate, effectiveToDate) switch
+            {
+                ({ } from, { } to) when from == to => FormatDateRangeDate(from),
+                ({ } from, { } to) => $"{FormatDateRangeDate(from)} - {FormatDateRangeDate(to)}",
+                ({ } from, null) => $"From {FormatDateRangeDate(from)}",
+                (null, { } to) => $"Until {FormatDateRangeDate(to)}",
+                _ => "No transaction date range yet"
+            };
+        }
+
+        private static string FormatDateRangeDate(DateTime date)
+        {
+            return date.ToString("dd MMM yyyy", CultureInfo.InvariantCulture);
+        }
+
+        private static string ToChartHeight(decimal value, decimal max)
+        {
+            if (max <= 0m || value <= 0m)
+            {
+                return "0";
+            }
+
+            var height = Math.Round(value / max * 100m, 2);
+            return height.ToString(CultureInfo.InvariantCulture);
+        }
+
+        private static string FormatCurrency(decimal value)
+        {
+            var amount = Math.Abs(value).ToString("N2", CurrencyCulture);
+            return value < 0m ? $"(R{amount})" : $"R{amount}";
+        }
+
+        private static string FormatCompactCurrency(decimal value)
+        {
+            if (value >= 1_000_000m)
+            {
+                return string.Format(CurrencyCulture, "R{0:0.#}m", value / 1_000_000m);
+            }
+
+            if (value >= 1_000m)
+            {
+                return string.Format(CurrencyCulture, "R{0:0.#}k", value / 1_000m);
+            }
+
+            return string.Format(CurrencyCulture, "R{0:0}", value);
+        }
+
+        private static string FormatOptionalCurrency(decimal? value)
+        {
+            return value.HasValue ? FormatCurrency(value.Value) : "-";
+        }
+
+        private string FormatGraphMetric(decimal value)
+        {
+            return selectedGraphType == InsightGraphType.TransactionVolume
+                ? value.ToString("N0", CultureInfo.InvariantCulture)
+                : FormatCompactCurrency(value);
+        }
+
+        private static string? Clean(string? value)
+        {
+            return string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+        }
+
+        private static IReadOnlyList<string> Clean(IEnumerable<string> values)
+        {
+            return values
+                .Select(Clean)
+                .Where(value => value != null)
+                .Select(value => value!)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList();
+        }
+
+        private string FormatSelectedAccounts(IReadOnlyList<string> selectedAccounts)
+        {
+            if (selectedAccounts.Count == 0)
+            {
+                return "Choose accounts";
+            }
+
+            if (selectedAccounts.Count == accountOptions.Count)
+            {
+                return "All accounts";
+            }
+
+            if (selectedAccounts.Count == 1)
+            {
+                var account = accountOptions.FirstOrDefault(item =>
+                    string.Equals(GetAccountKey(item), selectedAccounts[0], StringComparison.OrdinalIgnoreCase));
+                return account is null ? selectedAccounts[0] : FormatAccountOption(account);
+            }
+
+            return $"{selectedAccounts.Count} accounts";
+        }
+
+        private static string FormatSelectedProviders(IReadOnlyList<string> providers)
+        {
+            return providers.Count switch
+            {
+                0 => "Select banks",
+                1 => FinancialProviders.Resolve(providers[0])?.DisplayName ?? providers[0],
+                _ => $"{providers.Count} banks"
+            };
+        }
+
+        private static string GetAccountKey(ZInAccount account)
+        {
+            return $"{account.Provider}:{account.AccountNumber}";
+        }
+
+        private static string FormatAccountOption(ZInAccount account)
+        {
+            var provider = FinancialProviders.Resolve(account.Provider)?.Name ?? account.Provider;
+            return $"{provider} - {account.AccountNumber} - {account.AccountType}";
+        }
+
+        private static IReadOnlyList<TransactionSummary> MergeSummaries(
+            IReadOnlyList<TransactionSummary> source)
+        {
+            return source
+                .GroupBy(summary => summary.Name, StringComparer.OrdinalIgnoreCase)
+                .Select(group => new TransactionSummary(
+                    group.First().Name,
+                    group.Sum(summary => summary.Total),
+                    group.SelectMany(summary => summary.Items)
+                        .GroupBy(item => item.Name, StringComparer.OrdinalIgnoreCase)
+                        .Select(itemGroup => new TransactionSummaryItem(
+                            itemGroup.First().Name,
+                            itemGroup.Sum(item => item.Amount)))
+                        .Where(item => item.Amount != 0m)
+                        .OrderByDescending(item => Math.Abs(item.Amount))
+                        .ThenBy(item => item.Name)
+                        .ToList()))
+                .OrderBy(summary => summary.Name switch
+                {
+                    "Money in" => 0,
+                    "Money out" => 1,
+                    "Fees" => 2,
+                    "Net movement" => 3,
+                    _ => 4
+                })
+                .ThenBy(summary => summary.Name)
+                .ToList();
+        }
+
+        private static string FormatSelectedRuleProviders(IReadOnlyList<string> providers)
+        {
+            return providers.Count switch
+            {
+                0 => "Select banks",
+                1 => providers[0],
+                _ => $"{providers.Count} banks"
+            };
+        }
+
+        private static string GetProviderKey(string provider)
+        {
+            return FinancialProviders.Resolve(provider)?.Key ?? provider.Trim().ToLowerInvariant();
+        }
+
+        private static InsightTransactionRow ToInsightTransactionRow(ZInTransaction transaction)
+        {
+            var provider = FinancialProviders.Resolve(transaction.Provider)?.Name ?? transaction.Provider;
+            var providerKey = FinancialProviders.Resolve(transaction.Provider)?.Key ?? transaction.Provider;
+
+            return new InsightTransactionRow(
+                provider,
+                providerKey,
+                transaction.Id,
+                transaction.AccountNumber,
+                transaction.Date,
+                transaction.Description,
+                transaction.OriginalDescription,
+                transaction.DescriptionOverride,
+                transaction.Category,
+                transaction.ImportSource ?? string.Empty,
+                transaction.MoneyIn,
+                transaction.MoneyOut,
+                transaction.Fee,
+                transaction.Balance,
+                transaction.IsMatchedInternalTransfer);
+        }
+
+        private static void AddColumn(RenderTreeBuilder builder, int sequence, string width)
+        {
+            builder.OpenElement(0, "col");
+            builder.AddAttribute(1, "style", $"width: {width};");
+            builder.CloseElement();
+        }
+
+        private enum InsightProvider
+        {
+            Capitec,
+            Discovery
+        }
+
+        private enum InsightView
+        {
+            Overview,
+            Transactions,
+            Categories,
+            Breakdown
+        }
+
+        private enum InsightMode
+        {
+            BuiltIn,
+            Agent
+        }
+
+        private enum InsightGraphType
+        {
+            Cashflow,
+            MoneyOutCategories,
+            MoneyInCategories,
+            FeeCategories,
+            NetMovement,
+            DailySpend,
+            BalanceTrend,
+            TransactionVolume,
+            AverageTransaction
+        }
+
+        private enum DailySpendGraphView
+        {
+            Bar,
+            Movement
+        }
+
+        private enum CategoryDetailView
+        {
+            Transactions,
+            Breakdown
+        }
+
+        private enum CategoryBreakdownChartView
+        {
+            Pie,
+            Bar
+        }
+
+        private sealed record SortOption(string Value, string Label);
+
+        private sealed record InsightMetric(string Label, string Value);
+
+        private sealed record CategoryBreakdownItem(string Name, decimal Amount, int TransactionCount);
+
+        private sealed record CashflowPoint(
+            string Label,
+            string MoneyInHeight,
+            string MoneyOutHeight,
+            string NetMovementHeight,
+            decimal MoneyIn,
+            decimal MoneyOut,
+            decimal NetMovement);
+
+        private sealed record ChartAxisLabel(string Label, string Bottom);
+
+        private sealed record BalancePoint(
+            string Label,
+            string Height,
+            decimal Balance);
+
+        private sealed record MonthlyMetricPoint(
+            string Label,
+            string Height,
+            decimal Value,
+            string Title);
+
+        private sealed record CategoryTransactionGroup(
+            TransactionCategory? Category,
+            string Name,
+            List<InsightTransactionRow> Transactions)
+        {
+            public decimal MoneyInTotal => Transactions
+                .Where(transaction => !transaction.IsMatchedInternalTransfer)
+                .Sum(transaction => transaction.MoneyIn ?? 0m);
+
+            public decimal MoneyOutTotal => Transactions
+                .Where(transaction => !transaction.IsMatchedInternalTransfer)
+                .Sum(transaction => transaction.MoneyOut ?? 0m);
+
+            public decimal FeeTotal => Transactions
+                .Where(transaction => !transaction.IsMatchedInternalTransfer)
+                .Sum(transaction => transaction.Fee ?? 0m);
+        }
+
+        private sealed record EditableCategoryRuleRow(
+            IReadOnlyList<int> RuleIndexes,
+            string Providers,
+            string? Category,
+            string? DescriptionValue,
+            DescriptionMatchType? DescriptionMatchType,
+            string? Name);
+
+        private sealed record CategoryRuleRow(
+            string Providers,
+            string? Category,
+            string? DescriptionValue,
+            DescriptionMatchType? DescriptionMatchType,
+            string? Name);
+
+        private sealed record CategoryRuleKey(
+            string? Name,
+            string? Category,
+            string? DescriptionValue,
+            DescriptionMatchType? DescriptionMatchType);
+
+        private sealed record MonthFilterOption(string Key, string Label);
+
+        private sealed record InsightTransactionRow(
+            string Provider,
+            string ProviderKey,
+            int Id,
+            string AccountNumber,
+            DateTime Date,
+            string Description,
+            string OriginalDescription,
+            string? DescriptionOverride,
+            string Category,
+            string ImportSource,
+            decimal? MoneyIn,
+            decimal? MoneyOut,
+            decimal? Fee,
+            decimal? Balance,
+            bool IsMatchedInternalTransfer)
+        {
+            public bool HasDescriptionOverride => !string.IsNullOrWhiteSpace(DescriptionOverride);
+        }
+    }
+}

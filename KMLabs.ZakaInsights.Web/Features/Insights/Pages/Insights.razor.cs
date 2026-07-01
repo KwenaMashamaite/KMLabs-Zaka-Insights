@@ -475,9 +475,9 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
 
         protected override async Task OnInitializedAsync()
         {
-            if (string.Equals(InitialView, "categories", StringComparison.OrdinalIgnoreCase))
+            if (string.Equals(InitialView, "breakdown", StringComparison.OrdinalIgnoreCase))
             {
-                activeView = InsightView.Categories;
+                activeView = InsightView.Breakdown;
             }
 
             if (InitialCategoryId.HasValue)
