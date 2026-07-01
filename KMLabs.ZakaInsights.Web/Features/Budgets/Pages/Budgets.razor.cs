@@ -48,6 +48,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
         private decimal? budgetAmount;
         private DateTime? budgetFromDate = DateTime.Today.AddDays(1 - DateTime.Today.Day);
         private DateTime? budgetToDate = DateTime.Today.AddDays(1 - DateTime.Today.Day).AddMonths(1).AddDays(-1);
+        private bool budgetIsRecurring;
         private decimal? salaryAmount;
         private int? salaryPayDay = DateTime.Today.Day;
         private DateTime? salaryFromMonth = DateTime.Today.AddDays(1 - DateTime.Today.Day);
@@ -607,6 +608,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
             editingBudgetId = null;
             budgetName = null;
             budgetAmount = null;
+            budgetIsRecurring = false;
             selectedSalaryKey ??= GetInitialSalaryKey();
             ApplySelectedSalaryMonthToBudgetDates();
             selectedTransactionCategoryId = null;
@@ -686,6 +688,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
             editingBudgetId = SelectedBudget.Id;
             budgetName = SelectedBudget.Name;
             budgetAmount = SelectedBudget.Amount;
+            budgetIsRecurring = SelectedBudget.IsRecurring;
             selectedSalaryKey = SelectedBudget.SalaryId.HasValue && SelectedBudget.SalaryMonth.HasValue
                 ? GetSalaryKey(SelectedBudget.SalaryId.Value, SelectedBudget.SalaryMonth.Value)
                 : GetActiveSalaryKey();
@@ -718,6 +721,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
             isBudgetDialogOpen = false;
             editingBudgetId = null;
             selectedTransactionCategoryId = null;
+            budgetIsRecurring = false;
             componentBudgetIds = [];
             excludedComponentBudgetIds = [];
             actionErrorMessage = null;
@@ -837,6 +841,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
                         salary.Month,
                         budgetFromDate,
                         budgetToDate,
+                        budgetIsRecurring,
                         transactionCategoryId,
                         rules,
                         componentIds,
@@ -856,6 +861,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
                         salary.Month,
                         budgetFromDate,
                         budgetToDate,
+                        budgetIsRecurring,
                         transactionCategoryId,
                         rules,
                         componentIds,

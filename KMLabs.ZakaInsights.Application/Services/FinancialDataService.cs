@@ -10,13 +10,18 @@ namespace KMLabs.ZakaInsights.Application.Services
     {
         private readonly IReadOnlyDictionary<string, IFinancialProviderAdapter> _providers;
         private readonly ISavingsService _savingsService;
+        private readonly IUserSettingsService _userSettingsService;
 
-        public FinancialDataService(IEnumerable<IFinancialProviderAdapter> providers, ISavingsService savingsService)
+        public FinancialDataService(
+            IEnumerable<IFinancialProviderAdapter> providers,
+            ISavingsService savingsService,
+            IUserSettingsService userSettingsService)
         {
             _providers = providers.ToDictionary(
                 provider => provider.Provider.Key,
                 StringComparer.OrdinalIgnoreCase);
             _savingsService = savingsService;
+            _userSettingsService = userSettingsService;
         }
 
         /// <inheritdoc />
@@ -137,6 +142,37 @@ namespace KMLabs.ZakaInsights.Application.Services
         {
             ArgumentNullException.ThrowIfNull(filter);
             return GetProvider(provider).QueryTransactionsAsync(filter, ct);
+        }
+
+        /// <inheritdoc />
+        public async Task<ZInTransactionQueryResult> QueryTransactionsAsync(
+            ZInMultiProviderTransactionQueryRequest request,
+            CancellationToken ct = default)
+        {
+            ArgumentNullException.ThrowIfNull(request);
+
+            var transactions = new List<ZInTransaction>();
+            foreach (var query in request.Queries)
+            {
+                if (string.IsNullOrWhiteSpace(query.Provider))
+                {
+                    continue;
+                }
+
+                var result = await GetProvider(query.Provider)
+                    .QueryTransactionsAsync(query.Filter, ct);
+                transactions.AddRange(result.Transactions);
+            }
+
+            var crossBankTransferMatchingEnabled = await _userSettingsService
+                .IsCrossBankTransferMatchingEnabledAsync(ct);
+
+            return FinancialTransactionQueryProcessor.Process(
+                transactions,
+                new ZInTransactionFilter(),
+                crossBankTransferMatchingEnabled
+                    ? CrossBankTransferMatcher.FindMatchedIndexes
+                    : null);
         }
 
         /// <inheritdoc />

@@ -5,6 +5,7 @@ namespace KMLabs.ZakaInsights.DTOs.Budgets
         string Name,
         decimal Amount,
         bool IsSystemGenerated,
+        bool IsRecurring,
         bool IsComponent,
         int? ParentBudgetId,
         string? ParentBudgetName,

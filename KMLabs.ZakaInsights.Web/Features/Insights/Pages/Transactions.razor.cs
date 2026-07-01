@@ -688,8 +688,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
 
         private async Task LoadFinancialInsightsAsync()
         {
-            var resultTransactions = new List<ZInTransaction>();
-            var resultSummaries = new List<TransactionSummary>();
+            var queries = new List<ZInProviderTransactionQuery>();
 
             foreach (var providerKey in selectedProviderKeys.OrderBy(provider => provider))
             {
@@ -715,26 +714,49 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
                     Sort = new ZInTransactionSort(ParseFinancialSort(), sortDirection)
                 };
 
-                var result = await ZakaInsightsClient
-                    .PostAsync<ZInTransactionFilter, ZInTransactionQueryResult>(
-                        $"api/financial-data/providers/{Uri.EscapeDataString(providerKey)}/transactions/query",
-                        filter);
-
-                resultTransactions.AddRange(result.Transactions);
-                resultSummaries.AddRange(result.Summaries);
+                queries.Add(new ZInProviderTransactionQuery(providerKey, filter));
             }
 
-            transactions = resultTransactions
+            var result = await ZakaInsightsClient
+                .PostAsync<ZInMultiProviderTransactionQueryRequest, ZInTransactionQueryResult>(
+                    "api/financial-data/transactions/query",
+                    new ZInMultiProviderTransactionQueryRequest(queries));
+
+            transactions = result.Transactions
                 .Select(ToInsightTransactionRow)
                 .OrderByDescending(transaction => transaction.Date)
                 .ThenBy(transaction => transaction.Provider)
                 .ThenBy(transaction => transaction.Description)
                 .ToList();
-            summaries = MergeSummaries(resultSummaries);
+            summaries = result.Summaries;
         }
 
         private bool IsEditingDescription(InsightTransactionRow transaction) =>
             editingDescriptionKey == GetTransactionKey(transaction);
+
+        private static string? GetTransferMatchRowClass(InsightTransactionRow transaction)
+        {
+            if (!transaction.IsMatchedInternalTransfer)
+            {
+                return null;
+            }
+
+            return transaction.IsMatchedCrossBankTransfer
+                ? "matched-cross-bank-transfer"
+                : "matched-internal-transfer";
+        }
+
+        private static string? GetTransferMatchTitle(InsightTransactionRow transaction)
+        {
+            if (!transaction.IsMatchedInternalTransfer)
+            {
+                return null;
+            }
+
+            return transaction.IsMatchedCrossBankTransfer
+                ? "Matched cross-bank transfer"
+                : "Matched inter-account transfer";
+        }
 
         private void BeginTransactionDescriptionEdit(InsightTransactionRow transaction)
         {
@@ -2500,6 +2522,8 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
         {
             var provider = FinancialProviders.Resolve(transaction.Provider)?.Name ?? transaction.Provider;
             var providerKey = FinancialProviders.Resolve(transaction.Provider)?.Key ?? transaction.Provider;
+            var isMatchedCrossBankTransfer = transaction.IsMatchedInternalTransfer &&
+                IsCrossBankTransferRow(providerKey, transaction);
 
             return new InsightTransactionRow(
                 provider,
@@ -2516,7 +2540,16 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
                 transaction.MoneyOut,
                 transaction.Fee,
                 transaction.Balance,
-                transaction.IsMatchedInternalTransfer);
+                transaction.IsMatchedInternalTransfer,
+                isMatchedCrossBankTransfer);
+        }
+
+        private static bool IsCrossBankTransferRow(string providerKey, ZInTransaction transaction)
+        {
+            return (string.Equals(providerKey, FinancialProviders.Capitec.Key, StringComparison.OrdinalIgnoreCase) &&
+                    transaction.Description.Contains("Discovery Bank Acc", StringComparison.OrdinalIgnoreCase)) ||
+                (string.Equals(providerKey, FinancialProviders.Discovery.Key, StringComparison.OrdinalIgnoreCase) &&
+                    string.Equals(transaction.Category.Trim(), "RPP PayShap", StringComparison.OrdinalIgnoreCase));
         }
 
         private static void AddColumn(RenderTreeBuilder builder, int sequence, string width)
@@ -2661,7 +2694,8 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
             decimal? MoneyOut,
             decimal? Fee,
             decimal? Balance,
-            bool IsMatchedInternalTransfer)
+            bool IsMatchedInternalTransfer,
+            bool IsMatchedCrossBankTransfer)
         {
             public bool HasDescriptionOverride => !string.IsNullOrWhiteSpace(DescriptionOverride);
         }

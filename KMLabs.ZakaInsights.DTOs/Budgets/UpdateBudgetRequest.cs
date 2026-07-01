@@ -7,6 +7,7 @@ namespace KMLabs.ZakaInsights.DTOs.Budgets
         DateTime SalaryMonth,
         DateTime? FromDate,
         DateTime? ToDate,
+        bool IsRecurring,
         int? TransactionCategoryId,
         IReadOnlyList<CreateBudgetRuleRequest> Rules,
         IReadOnlyList<int> ComponentBudgetIds,

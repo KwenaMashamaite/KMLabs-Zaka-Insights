@@ -20,6 +20,7 @@ namespace KMLabs.ZakaInsights.Application.Mapping
                 .ForCtorParam(nameof(Budget.Name), options => options.MapFrom(source => source.Name))
                 .ForCtorParam(nameof(Budget.Amount), options => options.MapFrom(source => source.BudgetAmount))
                 .ForCtorParam(nameof(Budget.IsSystemGenerated), options => options.MapFrom(source => source.Budget.IsSystemGenerated))
+                .ForCtorParam(nameof(Budget.IsRecurring), options => options.MapFrom(source => source.Budget.IsRecurring))
                 .ForCtorParam(nameof(Budget.IsComponent), options => options.MapFrom(source => source.IsComponent))
                 .ForCtorParam(nameof(Budget.ParentBudgetId), options => options.MapFrom(source => source.ParentBudgetId))
                 .ForCtorParam(nameof(Budget.ParentBudgetName), options => options.MapFrom(source => source.ParentBudgetName))

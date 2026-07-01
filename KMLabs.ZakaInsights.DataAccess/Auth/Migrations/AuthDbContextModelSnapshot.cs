@@ -138,6 +138,11 @@ namespace KMLabs.ZakaInsights.DataAccess.Auth.Migrations
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)");
 
+                    b.Property<bool>("CrossBankTransferMatchingEnabled")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true);
+
                     b.Property<bool>("InternalTransferMatchingEnabled")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("boolean")

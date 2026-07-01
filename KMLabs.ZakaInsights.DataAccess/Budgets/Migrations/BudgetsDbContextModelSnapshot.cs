@@ -41,6 +41,11 @@ namespace KMLabs.ZakaInsights.DataAccess.Budgets.Migrations
                     b.Property<DateTime?>("FromDate")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<bool>("IsRecurring")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false);
+
                     b.Property<bool>("IsSystemGenerated")
                         .HasColumnType("boolean");
 

@@ -11,5 +11,7 @@ namespace KMLabs.ZakaInsights.Application.Interfaces
             CancellationToken ct = default);
 
         Task<bool> IsInternalTransferMatchingEnabledAsync(CancellationToken ct = default);
+
+        Task<bool> IsCrossBankTransferMatchingEnabledAsync(CancellationToken ct = default);
     }
 }

@@ -560,8 +560,8 @@
                                         {
                                             @foreach (var transaction in transactions)
                                             {
-                                                <tr class="@(transaction.IsMatchedInternalTransfer ? "matched-internal-transfer" : null)"
-                                                    title="@(transaction.IsMatchedInternalTransfer ? "Matched inter-account transfer" : null)">
+                                                <tr class="@GetTransferMatchRowClass(transaction)"
+                                                    title="@GetTransferMatchTitle(transaction)">
                                                     <td>@transaction.Date.ToString("dd MMM yyyy")</td>
                                                     @if (IsMultipleProvidersSelected)
                                                     {
@@ -1032,8 +1032,8 @@
                                                         <tbody>
                                                             @foreach (var transaction in SelectedCategoryTransactionGroup.Transactions)
                                                             {
-                                                                <tr class="@(transaction.IsMatchedInternalTransfer ? "matched-internal-transfer" : null)"
-                                                                    title="@(transaction.IsMatchedInternalTransfer ? "Matched inter-account transfer" : null)">
+                                                                <tr class="@GetTransferMatchRowClass(transaction)"
+                                                                    title="@GetTransferMatchTitle(transaction)">
                                                                     <td>@transaction.Provider</td>
                                                                     <td>@transaction.Date.ToString("dd MMM yyyy")</td>
                                                                     <td class="transaction-description-cell">

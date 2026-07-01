@@ -12,6 +12,8 @@ namespace KMLabs.ZakaInsights.DataAccess.Budgets.Entities
 
         public bool IsSystemGenerated { get; set; }
 
+        public bool IsRecurring { get; set; }
+
         public int? SalaryId { get; set; }
 
         public BudgetSalary? Salary { get; set; }

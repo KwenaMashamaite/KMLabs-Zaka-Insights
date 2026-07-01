@@ -15,6 +15,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Settings.Pages
 
         private bool isDarkMode;
         private bool internalTransferMatchingEnabled = true;
+        private bool crossBankTransferMatchingEnabled = true;
         private string? errorMessage;
         private bool isLoadingFinancialSettings;
 
@@ -56,6 +57,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Settings.Pages
                 var settings = await ZakaInsightsClient
                     .GetAsync<FinancialSettings>("api/settings/financial");
                 internalTransferMatchingEnabled = settings.InternalTransferMatchingEnabled;
+                crossBankTransferMatchingEnabled = settings.CrossBankTransferMatchingEnabled;
             }
             catch (Exception ex)
             {
@@ -74,8 +76,26 @@ namespace KMLabs.ZakaInsights.Web.Features.Settings.Pages
                 errorMessage = null;
                 var settings = await ZakaInsightsClient.PutAsync<FinancialSettings, FinancialSettings>(
                     "api/settings/financial",
-                    new FinancialSettings(enabled));
+                    new FinancialSettings(enabled, crossBankTransferMatchingEnabled));
                 internalTransferMatchingEnabled = settings.InternalTransferMatchingEnabled;
+                crossBankTransferMatchingEnabled = settings.CrossBankTransferMatchingEnabled;
+            }
+            catch (Exception ex)
+            {
+                errorMessage = ex.Message;
+            }
+        }
+
+        private async Task SetCrossBankTransferMatchingAsync(bool enabled)
+        {
+            try
+            {
+                errorMessage = null;
+                var settings = await ZakaInsightsClient.PutAsync<FinancialSettings, FinancialSettings>(
+                    "api/settings/financial",
+                    new FinancialSettings(internalTransferMatchingEnabled, enabled));
+                internalTransferMatchingEnabled = settings.InternalTransferMatchingEnabled;
+                crossBankTransferMatchingEnabled = settings.CrossBankTransferMatchingEnabled;
             }
             catch (Exception ex)
             {

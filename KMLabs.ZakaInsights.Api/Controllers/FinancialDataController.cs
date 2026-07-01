@@ -140,6 +140,22 @@ namespace KMLabs.ZakaInsights.Api.Controllers
         }
 
         /// <summary>
+        /// Gets matching transactions across selected providers and their calculated summaries.
+        /// </summary>
+        [HttpPost("transactions/query")]
+        public async Task<IActionResult> QueryTransactions(
+            [FromBody] ZInMultiProviderTransactionQueryRequest request,
+            CancellationToken ct)
+        {
+            var queryResult = await _financialDataService.QueryTransactionsAsync(request, ct);
+            var result = ApiResponse<ZInTransactionQueryResult>.SuccessResponse(
+                "Transactions retrieved successfully.",
+                queryResult);
+
+            return Ok(result);
+        }
+
+        /// <summary>
         /// Sets a user-defined transaction description override.
         /// </summary>
         [HttpPut("providers/{provider}/transactions/{transactionId:int}/description-override")]

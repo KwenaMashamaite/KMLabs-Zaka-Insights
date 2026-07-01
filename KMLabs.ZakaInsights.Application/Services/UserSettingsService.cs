@@ -27,7 +27,8 @@ namespace KMLabs.ZakaInsights.Application.Services
                 .FirstOrDefaultAsync(settings => settings.UserId == _currentUser.UserId, ct);
 
             return new FinancialSettings(
-                settings?.InternalTransferMatchingEnabled ?? true);
+                settings?.InternalTransferMatchingEnabled ?? true,
+                settings?.CrossBankTransferMatchingEnabled ?? true);
         }
 
         public async Task<FinancialSettings> UpdateFinancialSettingsAsync(
@@ -47,17 +48,26 @@ namespace KMLabs.ZakaInsights.Application.Services
             }
 
             entity.InternalTransferMatchingEnabled = settings.InternalTransferMatchingEnabled;
+            entity.CrossBankTransferMatchingEnabled = settings.CrossBankTransferMatchingEnabled;
             entity.UpdatedAt = DateTime.UtcNow;
 
             await _authDb.SaveChangesAsync(ct);
 
-            return new FinancialSettings(entity.InternalTransferMatchingEnabled);
+            return new FinancialSettings(
+                entity.InternalTransferMatchingEnabled,
+                entity.CrossBankTransferMatchingEnabled);
         }
 
         public async Task<bool> IsInternalTransferMatchingEnabledAsync(CancellationToken ct = default)
         {
             var settings = await GetFinancialSettingsAsync(ct);
             return settings.InternalTransferMatchingEnabled;
+        }
+
+        public async Task<bool> IsCrossBankTransferMatchingEnabledAsync(CancellationToken ct = default)
+        {
+            var settings = await GetFinancialSettingsAsync(ct);
+            return settings.CrossBankTransferMatchingEnabled;
         }
     }
 }

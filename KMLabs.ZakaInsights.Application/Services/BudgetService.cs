@@ -65,6 +65,8 @@ namespace KMLabs.ZakaInsights.Application.Services
         /// <inheritdoc />
         public async Task<IReadOnlyList<Budget>> GetBudgetsAsync(CancellationToken ct = default)
         {
+            await EnsureStartedBudgetPeriodsAsync(ct);
+
             var budgets = await _budgetsDb.Budgets
                 .AsNoTracking()
                 .Include(budget => budget.Salary)
@@ -84,6 +86,8 @@ namespace KMLabs.ZakaInsights.Application.Services
         /// <inheritdoc />
         public async Task<IReadOnlyList<BudgetSalary>> GetSalariesAsync(CancellationToken ct = default)
         {
+            await EnsureStartedBudgetPeriodsAsync(ct);
+
             var salaries = await _budgetsDb.BudgetSalaries
                 .AsNoTracking()
                 .Where(salary => salary.UserId == _currentUser.UserId)
@@ -124,7 +128,7 @@ namespace KMLabs.ZakaInsights.Application.Services
 
             _budgetsDb.BudgetSalaries.Add(salary);
             await _budgetsDb.SaveChangesAsync(ct);
-            await CreateSystemBudgetsAsync(salary, ct);
+            await CreateStartedBudgetPeriodsAsync(salary, GetCurrentBudgetDate(), ct);
             await _budgetsDb.SaveChangesAsync(ct);
             await transaction.CommitAsync(ct);
 
@@ -164,6 +168,8 @@ namespace KMLabs.ZakaInsights.Application.Services
             salary.FromMonth = fromMonth;
             salary.ToMonth = toMonth;
 
+            await _budgetsDb.SaveChangesAsync(ct);
+            await CreateStartedBudgetPeriodsAsync(salary, GetCurrentBudgetDate(), ct);
             await _budgetsDb.SaveChangesAsync(ct);
 
             return await MapSalariesAsync(new[] { salary }, ct);
@@ -262,6 +268,7 @@ namespace KMLabs.ZakaInsights.Application.Services
                 UserId = _currentUser.UserId,
                 Name = request.Name.Trim(),
                 Amount = request.Amount,
+                IsRecurring = request.IsRecurring,
                 SalaryId = salary.Id,
                 Salary = salary,
                 SalaryMonth = AsUtcMonth(request.SalaryMonth),
@@ -360,6 +367,7 @@ namespace KMLabs.ZakaInsights.Application.Services
 
             budget.Name = request.Name.Trim();
             budget.Amount = request.Amount;
+            budget.IsRecurring = request.IsRecurring;
             budget.SalaryId = salary.Id;
             budget.Salary = salary;
             budget.SalaryMonth = AsUtcMonth(request.SalaryMonth);
@@ -886,6 +894,8 @@ namespace KMLabs.ZakaInsights.Application.Services
             var transactions = new List<BudgetTransaction>();
             var internalTransferMatchingEnabled = await _userSettingsService
                 .IsInternalTransferMatchingEnabledAsync(ct);
+            var crossBankTransferMatchingEnabled = await _userSettingsService
+                .IsCrossBankTransferMatchingEnabledAsync(ct);
 
             var capitecTransactions = await _capitecBankService.GetTransactionsAsync(
                 new CapitecBankTransactionFilter
@@ -896,14 +906,30 @@ namespace KMLabs.ZakaInsights.Application.Services
                 ct);
 
             var capitecBudgetTransactions = capitecTransactions
-                .Select(transaction => new BudgetTransaction(
-                    FinancialProviders.CapitecName,
-                    transaction.Date,
-                    transaction.Description,
-                    transaction.Classification,
-                    Math.Abs(transaction.MoneyIn ?? transaction.MoneyOut ?? 0m) + Math.Abs(transaction.Fee ?? 0m),
-                    transaction.AccountNumber,
-                    transaction.MoneyIn.HasValue && transaction.MoneyIn.Value != 0m))
+                .Select(transaction => new BudgetTransactionCandidate(
+                    new BudgetTransaction(
+                        FinancialProviders.CapitecName,
+                        transaction.Date,
+                        transaction.Description,
+                        transaction.Classification,
+                        Math.Abs(transaction.MoneyIn ?? transaction.MoneyOut ?? 0m) + Math.Abs(transaction.Fee ?? 0m),
+                        transaction.AccountNumber,
+                        transaction.MoneyIn.HasValue && transaction.MoneyIn.Value != 0m),
+                    new ZInTransaction(
+                        FinancialProviders.CapitecName,
+                        transaction.Id,
+                        transaction.AccountNumber,
+                        transaction.Date,
+                        transaction.Description,
+                        transaction.OriginalDescription,
+                        transaction.DescriptionOverride,
+                        transaction.Classification,
+                        transaction.MoneyIn,
+                        transaction.MoneyOut,
+                        transaction.Fee,
+                        transaction.Balance,
+                        null,
+                        null)))
                 .ToList();
 
             var matchedCapitecIndexes = internalTransferMatchingEnabled
@@ -911,17 +937,17 @@ namespace KMLabs.ZakaInsights.Application.Services
                     capitecBudgetTransactions
                         .Select((transaction, index) => new CapitecInternalTransferCandidate(
                             index,
-                            transaction.AccountNumber ?? string.Empty,
-                            transaction.Date,
-                            transaction.Description,
-                            transaction.Amount,
-                            transaction.IsMoneyIn))
+                            transaction.BudgetTransaction.AccountNumber ?? string.Empty,
+                            transaction.BudgetTransaction.Date,
+                            transaction.BudgetTransaction.Description,
+                            transaction.BudgetTransaction.Amount,
+                            transaction.BudgetTransaction.IsMoneyIn))
                         .ToList())
                 : new HashSet<int>();
 
-            transactions.AddRange(capitecBudgetTransactions
-                .Where((transaction, index) => !matchedCapitecIndexes.Contains(index))
-                .Where(transaction => !transaction.IsMoneyIn));
+            var remainingCapitecTransactions = capitecBudgetTransactions
+                .Where((_, index) => !matchedCapitecIndexes.Contains(index))
+                .ToList();
 
             var discoveryTransactions = await _discoveryBankService.GetTransactionsAsync(
                 new DiscoveryBankTransactionFilter
@@ -932,14 +958,30 @@ namespace KMLabs.ZakaInsights.Application.Services
                 ct);
 
             var discoveryBudgetTransactions = discoveryTransactions
-                .Select(transaction => new BudgetTransaction(
-                    FinancialProviders.DiscoveryName,
-                    transaction.Date,
-                    transaction.Details,
-                    transaction.Type,
-                    Math.Abs(transaction.Amount),
-                    transaction.AccountNumber,
-                    transaction.IsCredit))
+                .Select(transaction => new BudgetTransactionCandidate(
+                    new BudgetTransaction(
+                        FinancialProviders.DiscoveryName,
+                        transaction.Date,
+                        transaction.Details,
+                        transaction.Type,
+                        Math.Abs(transaction.Amount),
+                        transaction.AccountNumber,
+                        transaction.IsCredit),
+                    new ZInTransaction(
+                        FinancialProviders.DiscoveryName,
+                        transaction.Id,
+                        transaction.AccountNumber,
+                        transaction.Date,
+                        transaction.Details,
+                        transaction.Details,
+                        null,
+                        transaction.Type,
+                        transaction.IsCredit ? Math.Abs(transaction.Amount) : null,
+                        transaction.IsCredit ? null : Math.Abs(transaction.Amount),
+                        null,
+                        null,
+                        null,
+                        null)))
                 .ToList();
 
             var matchedDiscoveryIndexes = internalTransferMatchingEnabled
@@ -947,16 +989,32 @@ namespace KMLabs.ZakaInsights.Application.Services
                     discoveryBudgetTransactions
                         .Select((transaction, index) => new DiscoveryInternalTransferCandidate(
                             index,
-                            transaction.AccountNumber ?? string.Empty,
-                            transaction.Date,
-                            transaction.Description,
-                            transaction.Amount,
-                            transaction.IsMoneyIn))
+                            transaction.BudgetTransaction.AccountNumber ?? string.Empty,
+                            transaction.BudgetTransaction.Date,
+                            transaction.BudgetTransaction.Description,
+                            transaction.BudgetTransaction.Amount,
+                            transaction.BudgetTransaction.IsMoneyIn))
                         .ToList())
                 : new HashSet<int>();
 
-            transactions.AddRange(discoveryBudgetTransactions
-                .Where((transaction, index) => !matchedDiscoveryIndexes.Contains(index))
+            var remainingDiscoveryTransactions = discoveryBudgetTransactions
+                .Where((_, index) => !matchedDiscoveryIndexes.Contains(index))
+                .ToList();
+
+            var crossBankCandidates = remainingCapitecTransactions
+                .Concat(remainingDiscoveryTransactions)
+                .ToList();
+
+            var matchedCrossBankIndexes = crossBankTransferMatchingEnabled
+                ? CrossBankTransferMatcher.FindMatchedIndexes(
+                    crossBankCandidates
+                        .Select(candidate => candidate.QueryTransaction)
+                        .ToList())
+                : new HashSet<int>();
+
+            transactions.AddRange(crossBankCandidates
+                .Where((_, index) => !matchedCrossBankIndexes.Contains(index))
+                .Select(candidate => candidate.BudgetTransaction)
                 .Where(transaction => !transaction.IsMoneyIn));
 
             return transactions
@@ -1590,8 +1648,18 @@ namespace KMLabs.ZakaInsights.Application.Services
                 for (var month = salary.FromMonth; month <= salary.ToMonth; month = month.AddMonths(1))
                 {
                     var period = GetSalaryPeriod(month, salary.PayDay);
+                    var normalizedMonth = AsUtcMonth(month);
                     var userAllocated = await GetAllocatedSalaryAmountAsync(salary.Id, month, null, ct);
-                    var systemAllocated = salary.IsCommitted
+                    var hasSystemBudget = salary.IsCommitted &&
+                        await _budgetsDb.Budgets
+                            .AsNoTracking()
+                            .AnyAsync(
+                                budget => budget.UserId == salary.UserId &&
+                                    budget.SalaryId == salary.Id &&
+                                    budget.SalaryMonth == normalizedMonth &&
+                                    budget.IsSystemGenerated,
+                                ct);
+                    var systemAllocated = hasSystemBudget
                         ? Math.Max(0m, salary.Amount - userAllocated)
                         : 0m;
                     result.Add(_mapper.Map<BudgetSalary>(new BudgetSalaryMappingSource(
@@ -1677,12 +1745,45 @@ namespace KMLabs.ZakaInsights.Application.Services
             }
         }
 
-        private async Task CreateSystemBudgetsAsync(BudgetSalaryEntity salary, CancellationToken ct)
+        private async Task EnsureStartedBudgetPeriodsAsync(CancellationToken ct)
+        {
+            var today = GetCurrentBudgetDate();
+            var salaries = await _budgetsDb.BudgetSalaries
+                .Where(salary => salary.UserId == _currentUser.UserId && salary.IsCommitted)
+                .OrderBy(salary => salary.FromMonth)
+                .ToListAsync(ct);
+
+            foreach (var salary in salaries)
+            {
+                await CreateStartedBudgetPeriodsAsync(salary, today, ct);
+            }
+
+            await _budgetsDb.SaveChangesAsync(ct);
+        }
+
+        private async Task CreateStartedBudgetPeriodsAsync(
+            BudgetSalaryEntity salary,
+            DateTime today,
+            CancellationToken ct)
+        {
+            await CreateSystemBudgetsAsync(salary, today, ct);
+            await CreateRecurringBudgetsAsync(salary, today, ct);
+        }
+
+        private async Task CreateSystemBudgetsAsync(
+            BudgetSalaryEntity salary,
+            DateTime today,
+            CancellationToken ct)
         {
             for (var month = salary.FromMonth; month <= salary.ToMonth; month = month.AddMonths(1))
             {
                 var normalizedMonth = AsUtcMonth(month);
                 var period = GetSalaryPeriod(normalizedMonth, salary.PayDay);
+                if (period.Start.Date > today.Date)
+                {
+                    continue;
+                }
+
                 var exists = await _budgetsDb.Budgets
                     .AsNoTracking()
                     .AnyAsync(
@@ -1711,6 +1812,155 @@ namespace KMLabs.ZakaInsights.Application.Services
                     CreatedAtUtc = DateTime.UtcNow
                 });
             }
+        }
+
+        private async Task CreateRecurringBudgetsAsync(
+            BudgetSalaryEntity salary,
+            DateTime today,
+            CancellationToken ct)
+        {
+            for (var month = salary.FromMonth; month <= salary.ToMonth; month = month.AddMonths(1))
+            {
+                var targetMonth = AsUtcMonth(month);
+                var sourceMonth = targetMonth.AddMonths(-1);
+                var targetPeriod = GetSalaryPeriod(targetMonth, salary.PayDay);
+                if (targetPeriod.Start.Date > today.Date)
+                {
+                    continue;
+                }
+
+                var sourcePeriod = GetSalaryPeriod(sourceMonth, salary.PayDay);
+
+                var sourceBudgets = await _budgetsDb.Budgets
+                    .Include(budget => budget.Rules)
+                    .Include(budget => budget.Components)
+                    .AsSplitQuery()
+                    .Where(budget => budget.UserId == salary.UserId &&
+                        budget.SalaryMonth == sourceMonth &&
+                        budget.IsRecurring &&
+                        !budget.IsSystemGenerated)
+                    .OrderBy(budget => budget.ParentComponents.Count)
+                    .ThenBy(budget => budget.Name)
+                    .ToListAsync(ct);
+
+                if (sourceBudgets.Count == 0)
+                {
+                    continue;
+                }
+
+                var targetBudgets = await _budgetsDb.Budgets
+                    .Include(budget => budget.Components)
+                    .Where(budget => budget.UserId == salary.UserId &&
+                        budget.SalaryId == salary.Id &&
+                        budget.SalaryMonth == targetMonth &&
+                        !budget.IsSystemGenerated)
+                    .ToListAsync(ct);
+
+                var targetByName = targetBudgets
+                    .GroupBy(budget => budget.Name, StringComparer.OrdinalIgnoreCase)
+                    .ToDictionary(group => group.Key, group => group.First(), StringComparer.OrdinalIgnoreCase);
+                var copiedBySourceId = new Dictionary<int, BudgetEntity>();
+
+                foreach (var sourceBudget in sourceBudgets)
+                {
+                    if (targetByName.TryGetValue(sourceBudget.Name, out var existingBudget))
+                    {
+                        copiedBySourceId[sourceBudget.Id] = existingBudget;
+                        continue;
+                    }
+
+                    var shiftedDates = ShiftBudgetDateRange(
+                        sourceBudget,
+                        sourcePeriod,
+                        targetPeriod);
+                    var copiedBudget = new BudgetEntity
+                    {
+                        UserId = salary.UserId,
+                        Name = sourceBudget.Name,
+                        Amount = sourceBudget.Amount,
+                        IsRecurring = sourceBudget.IsRecurring,
+                        SalaryId = salary.Id,
+                        Salary = salary,
+                        SalaryMonth = targetMonth,
+                        FromDate = shiftedDates.FromDate,
+                        ToDate = shiftedDates.ToDate,
+                        TransactionCategoryId = sourceBudget.TransactionCategoryId,
+                        TransactionCategoryName = sourceBudget.TransactionCategoryName,
+                        CreatedAtUtc = DateTime.UtcNow
+                    };
+
+                    foreach (var rule in sourceBudget.Rules)
+                    {
+                        copiedBudget.Rules.Add(new BudgetRuleEntity
+                        {
+                            UserId = salary.UserId,
+                            Provider = rule.Provider,
+                            Category = rule.Category,
+                            DescriptionValue = rule.DescriptionValue,
+                            DescriptionMatchType = rule.DescriptionMatchType,
+                            IsExcluded = rule.IsExcluded,
+                            Name = rule.Name
+                        });
+                    }
+
+                    _budgetsDb.Budgets.Add(copiedBudget);
+                    copiedBySourceId[sourceBudget.Id] = copiedBudget;
+                    targetByName[copiedBudget.Name] = copiedBudget;
+                }
+
+                await _budgetsDb.SaveChangesAsync(ct);
+
+                foreach (var sourceBudget in sourceBudgets)
+                {
+                    if (!copiedBySourceId.TryGetValue(sourceBudget.Id, out var copiedBudget))
+                    {
+                        continue;
+                    }
+
+                    foreach (var sourceComponent in sourceBudget.Components)
+                    {
+                        if (!copiedBySourceId.TryGetValue(sourceComponent.ChildBudgetId, out var copiedChildBudget) ||
+                            copiedBudget.Components.Any(component => component.ChildBudgetId == copiedChildBudget.Id))
+                        {
+                            continue;
+                        }
+
+                        copiedBudget.Components.Add(new BudgetComponentEntity
+                        {
+                            UserId = salary.UserId,
+                            ChildBudgetId = copiedChildBudget.Id,
+                            ChildBudget = copiedChildBudget,
+                            IsExcluded = sourceComponent.IsExcluded
+                        });
+                    }
+                }
+            }
+        }
+
+        private static (DateTime? FromDate, DateTime? ToDate) ShiftBudgetDateRange(
+            BudgetEntity sourceBudget,
+            (DateTime Start, DateTime End) sourcePeriod,
+            (DateTime Start, DateTime End) targetPeriod)
+        {
+            return (
+                ShiftDate(sourceBudget.FromDate, sourcePeriod.Start, targetPeriod.Start, targetPeriod.End),
+                ShiftDate(sourceBudget.ToDate, sourcePeriod.Start, targetPeriod.Start, targetPeriod.End));
+        }
+
+        private static DateTime? ShiftDate(
+            DateTime? sourceDate,
+            DateTime sourcePeriodStart,
+            DateTime targetPeriodStart,
+            DateTime targetPeriodEnd)
+        {
+            if (!sourceDate.HasValue)
+            {
+                return null;
+            }
+
+            var offset = Math.Max(0, (sourceDate.Value.Date - sourcePeriodStart.Date).Days);
+            var shifted = targetPeriodStart.AddDays(offset);
+            return shifted > targetPeriodEnd ? targetPeriodEnd : shifted;
         }
 
         private async Task<BudgetSalaryEntity> ValidateSalaryAllocationAsync(
@@ -1922,6 +2172,11 @@ namespace KMLabs.ZakaInsights.Application.Services
                 : null;
         }
 
+        private static DateTime GetCurrentBudgetDate()
+        {
+            return DateTime.SpecifyKind(DateTime.Now.Date, DateTimeKind.Utc);
+        }
+
         private static DateTime AsUtcMonth(DateTime value)
         {
             return DateTime.SpecifyKind(new DateTime(value.Year, value.Month, 1), DateTimeKind.Utc);
@@ -1991,5 +2246,9 @@ namespace KMLabs.ZakaInsights.Application.Services
                     transaction.Amount);
             }
         }
+
+        private sealed record BudgetTransactionCandidate(
+            BudgetTransaction BudgetTransaction,
+            ZInTransaction QueryTransaction);
     }
 }

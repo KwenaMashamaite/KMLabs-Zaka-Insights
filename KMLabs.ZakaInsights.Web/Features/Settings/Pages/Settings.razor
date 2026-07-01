@@ -52,5 +52,17 @@
                        Disabled="isLoadingFinancialSettings"
                        Color="Color.Primary" />
         </div>
+
+        <div class="settings-row">
+            <div>
+                <strong>Cross-bank transfer matching</strong>
+                <span>Highlight matched transfers between your banks and exclude cancel-out pairs from Insights totals and uncategorised budgets.</span>
+            </div>
+            <MudSwitch T="bool"
+                       Value="crossBankTransferMatchingEnabled"
+                       ValueChanged="SetCrossBankTransferMatchingAsync"
+                       Disabled="isLoadingFinancialSettings"
+                       Color="Color.Primary" />
+        </div>
     </MudPaper>
 </section>

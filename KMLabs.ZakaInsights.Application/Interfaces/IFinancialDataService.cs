@@ -63,6 +63,10 @@ namespace KMLabs.ZakaInsights.Application.Interfaces
             ZInTransactionFilter filter,
             CancellationToken ct = default);
 
+        Task<ZInTransactionQueryResult> QueryTransactionsAsync(
+            ZInMultiProviderTransactionQueryRequest request,
+            CancellationToken ct = default);
+
         Task<ZInTransaction> UpdateTransactionDescriptionOverrideAsync(
             string provider,
             int transactionId,

@@ -237,7 +237,13 @@
                                         class="@GetBudgetCardClass(budget)"
                                         @onclick="() => SelectBudget(budget.Id)">
                                     <span>
-                                        <strong>@budget.Name</strong>
+                                        <strong>
+                                            @budget.Name
+                                            @if (budget.IsRecurring)
+                                            {
+                                                <small class="budget-recurring-badge">Recurring</small>
+                                            }
+                                        </strong>
                                         <em>@GetBudgetPeriodLabel(budget)</em>
                                     </span>
                                     <i>@FormatBudgetListAmount(budget)</i>
@@ -734,6 +740,16 @@
                                Margin="Margin.Dense"
                                Date="budgetToDate"
                                DateChanged="value => budgetToDate = value" />
+                <div class="budget-recurring-row">
+                    <div>
+                        <strong>Recurring budget</strong>
+                        <span>Automatically add this budget to the next salary month.</span>
+                    </div>
+                    <MudSwitch T="bool"
+                               Value="budgetIsRecurring"
+                               ValueChanged="value => budgetIsRecurring = value"
+                               Color="Color.Primary" />
+                </div>
             </div>
 
             <div class="budget-rule-builder">
@@ -1053,7 +1069,7 @@
             </div>
 
             <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true">
-                The monthly amount applies to each covered month. Saving this salary will create a protected uncategorised spend item for each month.
+                The monthly amount applies to each covered month. ZakaInsights creates each budget period when that period starts.
             </MudAlert>
 
             <div class="modal-actions">
@@ -1093,7 +1109,7 @@
             }
 
             <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Dense="true">
-                Once saved, this salary is committed and cannot be changed. ZakaInsights will create an uncategorised spend item for transactions that do not belong to any budget.
+                Once saved, this salary is committed and cannot be changed. ZakaInsights will create each uncategorised spend item when its budget period starts.
             </MudAlert>
 
             <div class="budget-current-salary">

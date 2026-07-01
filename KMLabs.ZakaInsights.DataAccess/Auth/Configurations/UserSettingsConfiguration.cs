@@ -18,6 +18,9 @@ namespace KMLabs.ZakaInsights.DataAccess.Auth.Configurations
             builder.Property(settings => settings.InternalTransferMatchingEnabled)
                 .HasDefaultValue(true);
 
+            builder.Property(settings => settings.CrossBankTransferMatchingEnabled)
+                .HasDefaultValue(true);
+
             builder.HasOne(settings => settings.User)
                 .WithOne(user => user.Settings)
                 .HasForeignKey<UserSettings>(settings => settings.UserId)
