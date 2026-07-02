@@ -15,11 +15,11 @@
     <ProjectReference Include="..\KMLabs.ZakaInsights.DTOs\KMLabs.ZakaInsights.DTOs.csproj" />
     <ProjectReference Include="..\KMLabs.ZakaInsights.Domain\KMLabs.ZakaInsights.Domain.csproj" />
     <ProjectReference Include="..\KMLabs.ZakaInsights.StatementsProcessor\KMLabs.ZakaInsights.StatementsImporter.csproj" />
-    <ProjectReference Include="..\KMLabs.Notifications\KMLabs.Notifications.csproj" />
   </ItemGroup>
 
   <ItemGroup>
     <PackageReference Include="AutoMapper" Version="16.1.1" />
+    <PackageReference Include="KMLabs.Notifications" Version="1.0.0" />
   </ItemGroup>
 
 </Project>
