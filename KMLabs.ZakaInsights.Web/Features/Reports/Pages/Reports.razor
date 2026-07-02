@@ -1,0 +1,247 @@
+@page "/reports"
+
+<PageTitle>ZakaInsights | Reports</PageTitle>
+
+<section class="insights-page reports-page">
+    <div class="insights-header">
+        <div class="reference-copy insights-copy">
+            <p class="section-kicker">Reports</p>
+        </div>
+    </div>
+
+    <MudPaper Class="insight-panel reports-workspace" Elevation="0">
+        <div class="panel-heading reports-heading">
+            <div>
+                <h2>Budget spending report</h2>
+                <span class="insights-date-range">@SelectedPeriodLabel</span>
+            </div>
+
+            <div class="reports-controls">
+                <MudSelect T="ReportView"
+                           Label="Report view"
+                           Variant="Variant.Outlined"
+                           Margin="Margin.Dense"
+                           Dense="true"
+                           @bind-Value="selectedReportView"
+                           Disabled="isLoading">
+                    <MudSelectItem T="ReportView" Value="ReportView.Snapshot">Snapshot</MudSelectItem>
+                    <MudSelectItem T="ReportView" Value="ReportView.Analysis">Analysis</MudSelectItem>
+                    <MudSelectItem T="ReportView" Value="ReportView.Details">Details</MudSelectItem>
+                </MudSelect>
+
+                <MudSelect T="string"
+                           Label="Budget period"
+                           Variant="Variant.Outlined"
+                           Margin="Margin.Dense"
+                           Dense="true"
+                           Value="selectedSalaryKey"
+                           ValueChanged="OnSalaryPeriodChanged"
+                           Disabled="isLoading || salaries.Count == 0">
+                    @foreach (var salary in salaries)
+                    {
+                        <MudSelectItem T="string" Value="@GetSalaryKey(salary)">
+                            @FormatSalaryPeriod(salary)
+                        </MudSelectItem>
+                    }
+                </MudSelect>
+            </div>
+        </div>
+
+        @if (isLoading)
+        {
+            <section class="insights-loading compact-loading">
+                <MudProgressCircular Color="Color.Primary" Indeterminate="true" />
+                <MudText Typo="Typo.body2">Loading reports...</MudText>
+            </section>
+        }
+        else if (!string.IsNullOrWhiteSpace(errorMessage))
+        {
+            <MudAlert Severity="Severity.Error" Variant="Variant.Outlined">@errorMessage</MudAlert>
+        }
+        else if (SelectedSalary == null)
+        {
+            <div class="budget-empty-state compact-empty-state">
+                <strong>No budget periods found</strong>
+                <span>Add a salary and budgets before viewing reports.</span>
+            </div>
+        }
+        else if (ReportRows.Count == 0)
+        {
+            <div class="budget-empty-state compact-empty-state">
+                <strong>No budget activity found</strong>
+                <span>This period does not have budget activity to report on yet.</span>
+            </div>
+        }
+        else
+        {
+            @if (selectedReportView == ReportView.Snapshot)
+            {
+                <section class="report-snapshot">
+                    <div class="report-position-card @GetVarianceClass(TotalVariance)">
+                        <span>Spending position</span>
+                        <h3>@SpendingHeadline</h3>
+                        <p>@SpendingNarrative</p>
+                    </div>
+
+                    <div class="report-kpi-grid">
+                        <div>
+                            <span>Target</span>
+                            <strong>@FormatCurrency(TotalTarget)</strong>
+                        </div>
+                        <div>
+                            <span>Spent</span>
+                            <strong>@FormatCurrency(TotalSpend)</strong>
+                        </div>
+                        <div>
+                            <span>Used</span>
+                            <strong>@FormatPercent(OverallUsagePercent)</strong>
+                            <div class="report-usage-track" aria-hidden="true">
+                                <b style="width: @GetUsageWidth(OverallUsagePercent)"></b>
+                            </div>
+                        </div>
+                        <div>
+                            <span>Variance</span>
+                            <strong class="@GetVarianceClass(TotalVariance)">@FormatSignedCurrency(TotalVariance)</strong>
+                        </div>
+                    </div>
+
+                    <div class="report-snapshot-grid">
+                        <section class="report-card">
+                            <div class="report-section-heading">
+                                <span>Status</span>
+                                <strong>@ReportRows.Count.ToString("N0") budgets</strong>
+                            </div>
+                            <div class="reports-status-list">
+                                @foreach (var item in StatusSummaries)
+                                {
+                                    <div class="@GetStatusClass(item.Status)">
+                                        <span>@item.Label</span>
+                                        <strong>@item.Count.ToString("N0")</strong>
+                                        <small>@item.Detail</small>
+                                    </div>
+                                }
+                            </div>
+                        </section>
+
+                        <section class="report-card">
+                            <div class="report-section-heading">
+                                <span>@PriorityHeading</span>
+                                <strong>@PriorityRows.Count.ToString("N0") shown</strong>
+                            </div>
+                            <div class="report-priority-list">
+                                @foreach (var row in PriorityRows)
+                                {
+                                    <div>
+                                        <strong>@row.Name</strong>
+                                        <span>@GetRowInsight(row)</span>
+                                    </div>
+                                }
+                            </div>
+                        </section>
+                    </div>
+                </section>
+            }
+            else if (selectedReportView == ReportView.Analysis)
+            {
+                <section class="report-card report-analysis-card">
+                    <div class="report-section-heading report-analysis-heading">
+                        <div>
+                            <span>@ActiveHealthTitle</span>
+                            <strong>@ActiveHealthSummary</strong>
+                        </div>
+                        <MudSelect T="BudgetHealthView"
+                                   Label="Budget health"
+                                   Variant="Variant.Outlined"
+                                   Margin="Margin.Dense"
+                                   Dense="true"
+                                   @bind-Value="selectedHealthView">
+                            <MudSelectItem T="BudgetHealthView" Value="BudgetHealthView.Overspending">Overspending</MudSelectItem>
+                            <MudSelectItem T="BudgetHealthView" Value="BudgetHealthView.GoingWell">Going well</MudSelectItem>
+                            <MudSelectItem T="BudgetHealthView" Value="BudgetHealthView.Underspending">Underspending</MudSelectItem>
+                        </MudSelect>
+                    </div>
+
+                    @if (HealthChartRows.Count == 0)
+                    {
+                        <div class="budget-empty-state compact-empty-state">
+                            <strong>No budgets in this status</strong>
+                            <span>Choose another budget health view.</span>
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="apex-chart-scroll" style="--apex-min-width: @($"{Math.Max(HealthChartRows.Count * 112, 760)}px")">
+                            <div class="apex-chart-panel report-chart">
+                                <ApexCharts.ApexChart TItem="BudgetSpendingReportRow" Height="380" Options="budgetHealthChartOptions">
+                                    <ApexCharts.ApexPointSeries TItem="BudgetSpendingReportRow"
+                                                                 Items="HealthChartRows"
+                                                                 Name="@ActiveHealthSeriesName"
+                                                                 SeriesType="ApexCharts.SeriesType.Bar"
+                                                                 XValue="row => row.Name"
+                                                                 YValue="row => GetHealthChartAmount(row)" />
+                                </ApexCharts.ApexChart>
+                            </div>
+                        </div>
+                    }
+                </section>
+            }
+            else
+            {
+                <section class="report-card">
+                    <div class="report-section-heading">
+                        <span>Budget details</span>
+                        <strong>@OverspendingRows.Count over budget</strong>
+                    </div>
+                    <div class="reports-table-wrap">
+                        <table class="transactions-table reports-table">
+                            <colgroup>
+                                <col style="width: 24%;" />
+                                <col style="width: 14%;" />
+                                <col style="width: 14%;" />
+                                <col style="width: 14%;" />
+                                <col style="width: 16%;" />
+                                <col style="width: 18%;" />
+                            </colgroup>
+                            <thead>
+                                <tr>
+                                    <th>Budget</th>
+                                    <th>Status</th>
+                                    <th>Target</th>
+                                    <th>Spent</th>
+                                    <th>Usage</th>
+                                    <th>Impact</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var row in ReportRows)
+                                {
+                                    <tr>
+                                        <td>
+                                            <strong>@row.Name</strong>
+                                            <small>@row.Basis</small>
+                                        </td>
+                                        <td>
+                                            <span class="report-status-pill @GetStatusClass(row.Status)">@GetStatusLabel(row.Status)</span>
+                                        </td>
+                                        <td>@FormatCurrency(row.Target)</td>
+                                        <td>@FormatCurrency(row.Spent)</td>
+                                        <td>
+                                            <span class="report-usage">@FormatPercent(row.UsagePercent)</span>
+                                            <div class="report-row-usage-track" aria-hidden="true">
+                                                <b class="@GetStatusClass(row.Status)" style="width: @GetUsageWidth(row.UsagePercent)"></b>
+                                            </div>
+                                        </td>
+                                        <td>
+                                            <strong class="@GetVarianceClass(row.Variance)">@FormatSignedCurrency(row.Variance)</strong>
+                                            <small>@GetRowInsight(row)</small>
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                </section>
+            }
+        }
+    </MudPaper>
+</section>
