@@ -29,6 +29,22 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
         [SupplyParameterFromQuery(Name = "categoryId")]
         public int? InitialCategoryId { get; set; }
 
+        [Parameter]
+        [SupplyParameterFromQuery(Name = "provider")]
+        public string? InitialProvider { get; set; }
+
+        [Parameter]
+        [SupplyParameterFromQuery(Name = "account")]
+        public string? InitialAccountNumber { get; set; }
+
+        [Parameter]
+        [SupplyParameterFromQuery(Name = "from")]
+        public string? InitialFromDate { get; set; }
+
+        [Parameter]
+        [SupplyParameterFromQuery(Name = "to")]
+        public string? InitialToDate { get; set; }
+
         private HashSet<string> selectedProviderKeys = new(StringComparer.OrdinalIgnoreCase)
         {
             FinancialProviders.Capitec.Key
@@ -488,6 +504,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
             }
 
             RestoreFilterState();
+            ApplyInitialTransactionQuery();
             await LoadInsightsAsync();
             await LoadCategorizationAsync();
         }
@@ -1035,6 +1052,50 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
             categoryDateRangeKey = InferDateRangeKey(categoryFromDate, categoryToDate);
         }
 
+        private void ApplyInitialTransactionQuery()
+        {
+            var provider = Clean(InitialProvider);
+            var accountNumber = Clean(InitialAccountNumber);
+            var hasTransactionQuery =
+                !string.IsNullOrWhiteSpace(provider) ||
+                !string.IsNullOrWhiteSpace(accountNumber) ||
+                !string.IsNullOrWhiteSpace(InitialFromDate) ||
+                !string.IsNullOrWhiteSpace(InitialToDate);
+
+            if (!hasTransactionQuery)
+            {
+                return;
+            }
+
+            activeView = InsightView.Transactions;
+
+            if (!string.IsNullOrWhiteSpace(provider) &&
+                AvailableProviderKeys.Contains(provider, StringComparer.OrdinalIgnoreCase))
+            {
+                selectedProviderKeys = new HashSet<string>([provider], StringComparer.OrdinalIgnoreCase);
+
+                if (!string.IsNullOrWhiteSpace(accountNumber))
+                {
+                    selectedAccountKeys = new HashSet<string>(
+                        [$"{provider}:{accountNumber}"],
+                        StringComparer.OrdinalIgnoreCase);
+                }
+            }
+
+            if (TryParseQueryDate(InitialFromDate, out var queryFromDate))
+            {
+                fromDate = queryFromDate;
+            }
+
+            if (TryParseQueryDate(InitialToDate, out var queryToDate))
+            {
+                toDate = queryToDate;
+            }
+
+            transactionDateRangeKey = InferDateRangeKey(fromDate, toDate);
+            filtersExpanded = true;
+        }
+
         private void CaptureFilterState()
         {
             FilterState.Snapshot = new InsightsFilterSnapshot(
@@ -1401,6 +1462,16 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
                 CultureInfo.InvariantCulture,
                 DateTimeStyles.None,
                 out month);
+        }
+
+        private static bool TryParseQueryDate(string? value, out DateTime date)
+        {
+            return DateTime.TryParseExact(
+                value,
+                "yyyy-MM-dd",
+                CultureInfo.InvariantCulture,
+                DateTimeStyles.None,
+                out date);
         }
 
         private static string FormatMonthKey(DateTime month)

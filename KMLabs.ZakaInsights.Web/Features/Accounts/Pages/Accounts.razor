@@ -212,6 +212,13 @@
                                             <div class="statement-history-item">
                                                 <span class="statement-history-index">@(index + 1)</span>
                                                 <strong>@month.ToString("MMMM yyyy")</strong>
+                                                <MudButton Variant="Variant.Outlined"
+                                                           Color="Color.Primary"
+                                                           Size="Size.Small"
+                                                           StartIcon="@Icons.Material.Rounded.ReceiptLong"
+                                                           OnClick="() => ViewStatementTransactions(month)">
+                                                    View transactions
+                                                </MudButton>
                                             </div>
                                         }
                                     </div>

@@ -4,6 +4,7 @@ using KMLabs.ZakaInsights.Web.Clients;
 using KMLabs.ZakaInsights.Web.Features.Accounts.Services;
 using KMLabs.ZakaInsights.Web.Shared.Charts;
 using Microsoft.AspNetCore.Components;
+using System.Globalization;
 
 namespace KMLabs.ZakaInsights.Web.Features.Accounts.Pages
 {
@@ -21,6 +22,9 @@ namespace KMLabs.ZakaInsights.Web.Features.Accounts.Pages
 
         [Inject]
         private IAccountsFilterState FilterState { get; set; } = default!;
+
+        [Inject]
+        private NavigationManager NavigationManager { get; set; } = default!;
 
         private IReadOnlyList<ZInAccount> accounts = [];
         private string providerFilter = AllFilterValue;
@@ -146,6 +150,31 @@ namespace KMLabs.ZakaInsights.Web.Features.Accounts.Pages
             selectedProvider = account.Provider;
             selectedAccountNumber = account.AccountNumber;
             await Task.CompletedTask;
+        }
+
+        private void ViewStatementTransactions(DateTime statementMonth)
+        {
+            if (SelectedAccount == null)
+            {
+                return;
+            }
+
+            var monthStart = new DateTime(statementMonth.Year, statementMonth.Month, 1);
+            var monthEnd = new DateTime(
+                statementMonth.Year,
+                statementMonth.Month,
+                DateTime.DaysInMonth(statementMonth.Year, statementMonth.Month));
+
+            var query = new Dictionary<string, object?>
+            {
+                ["view"] = "transactions",
+                ["provider"] = SelectedAccount.Provider,
+                ["account"] = SelectedAccount.AccountNumber,
+                ["from"] = monthStart.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+                ["to"] = monthEnd.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)
+            };
+
+            NavigationManager.NavigateTo(NavigationManager.GetUriWithQueryParameters("/transactions", query));
         }
 
         private async Task SetWorkspaceViewAsync(AccountsWorkspaceView view)
