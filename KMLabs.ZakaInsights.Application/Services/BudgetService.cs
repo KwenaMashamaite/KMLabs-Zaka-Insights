@@ -3,6 +3,7 @@ using System.Transactions;
 using AutoMapper;
 using KMLabs.ZakaInsights.Application.Interfaces;
 using KMLabs.ZakaInsights.Application.Mapping;
+using KMLabs.ZakaInsights.Application.Models.Budgets;
 using KMLabs.ZakaInsights.Application.Providers;
 using KMLabs.ZakaInsights.Application.Security;
 using KMLabs.ZakaInsights.DataAccess.Budgets.Context;
@@ -26,7 +27,7 @@ using TransactionCategoryEntity = KMLabs.ZakaInsights.DataAccess.Categorization.
 namespace KMLabs.ZakaInsights.Application.Services
 {
     /// <inheritdoc />
-    public sealed class BudgetService : IBudgetService
+    public sealed class BudgetService : IBudgetService, IBudgetPeriodAutomationService
     {
         private const string SystemBudgetName = "Uncategorised spend";
 
@@ -1761,180 +1762,233 @@ namespace KMLabs.ZakaInsights.Application.Services
             await _budgetsDb.SaveChangesAsync(ct);
         }
 
-        private async Task CreateStartedBudgetPeriodsAsync(
+        public async Task<BudgetPeriodCreationResult> CreateStartedBudgetPeriodsAsync(CancellationToken ct = default)
+        {
+            var today = GetCurrentBudgetDate();
+            var createdPeriods = new List<CreatedBudgetPeriod>();
+            var activeSalaryPeriodExists = false;
+            var salaries = await _budgetsDb.BudgetSalaries
+                .Where(salary => salary.IsCommitted)
+                .OrderBy(salary => salary.UserId)
+                .ThenBy(salary => salary.FromMonth)
+                .ToListAsync(ct);
+
+            foreach (var salary in salaries)
+            {
+                if (GetActiveBudgetMonth(salary, today).HasValue)
+                {
+                    activeSalaryPeriodExists = true;
+                }
+
+                var createdPeriod = await CreateStartedBudgetPeriodsAsync(salary, today, ct);
+                if (createdPeriod != null)
+                {
+                    createdPeriods.Add(createdPeriod);
+                }
+            }
+
+            await _budgetsDb.SaveChangesAsync(ct);
+
+            return new BudgetPeriodCreationResult(createdPeriods, activeSalaryPeriodExists);
+        }
+
+        private async Task<CreatedBudgetPeriod?> CreateStartedBudgetPeriodsAsync(
             BudgetSalaryEntity salary,
             DateTime today,
             CancellationToken ct)
         {
-            await CreateSystemBudgetsAsync(salary, today, ct);
-            await CreateRecurringBudgetsAsync(salary, today, ct);
+            var activeMonth = GetActiveBudgetMonth(salary, today);
+            if (!activeMonth.HasValue)
+            {
+                return null;
+            }
+
+            var systemBudgetCreated = await CreateSystemBudgetAsync(salary, activeMonth.Value, ct);
+            var recurringBudgetCount = await CreateRecurringBudgetsAsync(salary, activeMonth.Value, ct);
+            if (!systemBudgetCreated)
+            {
+                return null;
+            }
+
+            var period = GetSalaryPeriod(AsUtcMonth(activeMonth.Value), salary.PayDay);
+            return new CreatedBudgetPeriod(
+                salary.UserId,
+                AsUtcMonth(activeMonth.Value),
+                period.Start,
+                period.End,
+                1 + recurringBudgetCount);
         }
 
-        private async Task CreateSystemBudgetsAsync(
+        private async Task<bool> CreateSystemBudgetAsync(
             BudgetSalaryEntity salary,
-            DateTime today,
+            DateTime salaryMonth,
             CancellationToken ct)
+        {
+            var normalizedMonth = AsUtcMonth(salaryMonth);
+            var period = GetSalaryPeriod(normalizedMonth, salary.PayDay);
+            var exists = await _budgetsDb.Budgets
+                .AsNoTracking()
+                .AnyAsync(
+                    budget => budget.UserId == salary.UserId &&
+                        budget.SalaryId == salary.Id &&
+                        budget.SalaryMonth == normalizedMonth &&
+                        budget.IsSystemGenerated,
+                    ct);
+
+            if (exists)
+            {
+                return false;
+            }
+
+            _budgetsDb.Budgets.Add(new BudgetEntity
+            {
+                UserId = salary.UserId,
+                Name = SystemBudgetName,
+                Amount = 0m,
+                IsSystemGenerated = true,
+                SalaryId = salary.Id,
+                Salary = salary,
+                SalaryMonth = normalizedMonth,
+                FromDate = period.Start,
+                ToDate = period.End,
+                CreatedAtUtc = DateTime.UtcNow
+            });
+
+            return true;
+        }
+
+        private async Task<int> CreateRecurringBudgetsAsync(
+            BudgetSalaryEntity salary,
+            DateTime salaryMonth,
+            CancellationToken ct)
+        {
+            var targetMonth = AsUtcMonth(salaryMonth);
+            var sourceMonth = targetMonth.AddMonths(-1);
+            var targetPeriod = GetSalaryPeriod(targetMonth, salary.PayDay);
+            var sourcePeriod = GetSalaryPeriod(sourceMonth, salary.PayDay);
+
+            var sourceBudgets = await _budgetsDb.Budgets
+                .Include(budget => budget.Rules)
+                .Include(budget => budget.Components)
+                .AsSplitQuery()
+                .Where(budget => budget.UserId == salary.UserId &&
+                    budget.SalaryMonth == sourceMonth &&
+                    budget.IsRecurring &&
+                    !budget.IsSystemGenerated)
+                .OrderBy(budget => budget.ParentComponents.Count)
+                .ThenBy(budget => budget.Name)
+                .ToListAsync(ct);
+
+            if (sourceBudgets.Count == 0)
+            {
+                return 0;
+            }
+
+            var targetBudgets = await _budgetsDb.Budgets
+                .Include(budget => budget.Components)
+                .Where(budget => budget.UserId == salary.UserId &&
+                    budget.SalaryId == salary.Id &&
+                    budget.SalaryMonth == targetMonth &&
+                    !budget.IsSystemGenerated)
+                .ToListAsync(ct);
+
+            var targetByName = targetBudgets
+                .GroupBy(budget => budget.Name, StringComparer.OrdinalIgnoreCase)
+                .ToDictionary(group => group.Key, group => group.First(), StringComparer.OrdinalIgnoreCase);
+            var copiedBySourceId = new Dictionary<int, BudgetEntity>();
+            var copiedBudgetCount = 0;
+
+            foreach (var sourceBudget in sourceBudgets)
+            {
+                if (targetByName.TryGetValue(sourceBudget.Name, out var existingBudget))
+                {
+                    copiedBySourceId[sourceBudget.Id] = existingBudget;
+                    continue;
+                }
+
+                var shiftedDates = ShiftBudgetDateRange(
+                    sourceBudget,
+                    sourcePeriod,
+                    targetPeriod);
+                var copiedBudget = new BudgetEntity
+                {
+                    UserId = salary.UserId,
+                    Name = sourceBudget.Name,
+                    Amount = sourceBudget.Amount,
+                    IsRecurring = sourceBudget.IsRecurring,
+                    SalaryId = salary.Id,
+                    Salary = salary,
+                    SalaryMonth = targetMonth,
+                    FromDate = shiftedDates.FromDate,
+                    ToDate = shiftedDates.ToDate,
+                    TransactionCategoryId = sourceBudget.TransactionCategoryId,
+                    TransactionCategoryName = sourceBudget.TransactionCategoryName,
+                    CreatedAtUtc = DateTime.UtcNow
+                };
+
+                foreach (var rule in sourceBudget.Rules)
+                {
+                    copiedBudget.Rules.Add(new BudgetRuleEntity
+                    {
+                        UserId = salary.UserId,
+                        Provider = rule.Provider,
+                        Category = rule.Category,
+                        DescriptionValue = rule.DescriptionValue,
+                        DescriptionMatchType = rule.DescriptionMatchType,
+                        IsExcluded = rule.IsExcluded,
+                        Name = rule.Name
+                    });
+                }
+
+                _budgetsDb.Budgets.Add(copiedBudget);
+                copiedBySourceId[sourceBudget.Id] = copiedBudget;
+                targetByName[copiedBudget.Name] = copiedBudget;
+                copiedBudgetCount++;
+            }
+
+            await _budgetsDb.SaveChangesAsync(ct);
+
+            foreach (var sourceBudget in sourceBudgets)
+            {
+                if (!copiedBySourceId.TryGetValue(sourceBudget.Id, out var copiedBudget))
+                {
+                    continue;
+                }
+
+                foreach (var sourceComponent in sourceBudget.Components)
+                {
+                    if (!copiedBySourceId.TryGetValue(sourceComponent.ChildBudgetId, out var copiedChildBudget) ||
+                        copiedBudget.Components.Any(component => component.ChildBudgetId == copiedChildBudget.Id))
+                    {
+                        continue;
+                    }
+
+                    copiedBudget.Components.Add(new BudgetComponentEntity
+                    {
+                        UserId = salary.UserId,
+                        ChildBudgetId = copiedChildBudget.Id,
+                        ChildBudget = copiedChildBudget,
+                        IsExcluded = sourceComponent.IsExcluded
+                    });
+                }
+            }
+
+            return copiedBudgetCount;
+        }
+
+        private static DateTime? GetActiveBudgetMonth(BudgetSalaryEntity salary, DateTime today)
         {
             for (var month = salary.FromMonth; month <= salary.ToMonth; month = month.AddMonths(1))
             {
                 var normalizedMonth = AsUtcMonth(month);
                 var period = GetSalaryPeriod(normalizedMonth, salary.PayDay);
-                if (period.Start.Date > today.Date)
+                if (period.Start.Date <= today.Date && today.Date <= period.End.Date)
                 {
-                    continue;
-                }
-
-                var exists = await _budgetsDb.Budgets
-                    .AsNoTracking()
-                    .AnyAsync(
-                        budget => budget.UserId == salary.UserId &&
-                            budget.SalaryId == salary.Id &&
-                            budget.SalaryMonth == normalizedMonth &&
-                            budget.IsSystemGenerated,
-                        ct);
-
-                if (exists)
-                {
-                    continue;
-                }
-
-                _budgetsDb.Budgets.Add(new BudgetEntity
-                {
-                    UserId = salary.UserId,
-                    Name = SystemBudgetName,
-                    Amount = 0m,
-                    IsSystemGenerated = true,
-                    SalaryId = salary.Id,
-                    Salary = salary,
-                    SalaryMonth = normalizedMonth,
-                    FromDate = period.Start,
-                    ToDate = period.End,
-                    CreatedAtUtc = DateTime.UtcNow
-                });
-            }
-        }
-
-        private async Task CreateRecurringBudgetsAsync(
-            BudgetSalaryEntity salary,
-            DateTime today,
-            CancellationToken ct)
-        {
-            for (var month = salary.FromMonth; month <= salary.ToMonth; month = month.AddMonths(1))
-            {
-                var targetMonth = AsUtcMonth(month);
-                var sourceMonth = targetMonth.AddMonths(-1);
-                var targetPeriod = GetSalaryPeriod(targetMonth, salary.PayDay);
-                if (targetPeriod.Start.Date > today.Date)
-                {
-                    continue;
-                }
-
-                var sourcePeriod = GetSalaryPeriod(sourceMonth, salary.PayDay);
-
-                var sourceBudgets = await _budgetsDb.Budgets
-                    .Include(budget => budget.Rules)
-                    .Include(budget => budget.Components)
-                    .AsSplitQuery()
-                    .Where(budget => budget.UserId == salary.UserId &&
-                        budget.SalaryMonth == sourceMonth &&
-                        budget.IsRecurring &&
-                        !budget.IsSystemGenerated)
-                    .OrderBy(budget => budget.ParentComponents.Count)
-                    .ThenBy(budget => budget.Name)
-                    .ToListAsync(ct);
-
-                if (sourceBudgets.Count == 0)
-                {
-                    continue;
-                }
-
-                var targetBudgets = await _budgetsDb.Budgets
-                    .Include(budget => budget.Components)
-                    .Where(budget => budget.UserId == salary.UserId &&
-                        budget.SalaryId == salary.Id &&
-                        budget.SalaryMonth == targetMonth &&
-                        !budget.IsSystemGenerated)
-                    .ToListAsync(ct);
-
-                var targetByName = targetBudgets
-                    .GroupBy(budget => budget.Name, StringComparer.OrdinalIgnoreCase)
-                    .ToDictionary(group => group.Key, group => group.First(), StringComparer.OrdinalIgnoreCase);
-                var copiedBySourceId = new Dictionary<int, BudgetEntity>();
-
-                foreach (var sourceBudget in sourceBudgets)
-                {
-                    if (targetByName.TryGetValue(sourceBudget.Name, out var existingBudget))
-                    {
-                        copiedBySourceId[sourceBudget.Id] = existingBudget;
-                        continue;
-                    }
-
-                    var shiftedDates = ShiftBudgetDateRange(
-                        sourceBudget,
-                        sourcePeriod,
-                        targetPeriod);
-                    var copiedBudget = new BudgetEntity
-                    {
-                        UserId = salary.UserId,
-                        Name = sourceBudget.Name,
-                        Amount = sourceBudget.Amount,
-                        IsRecurring = sourceBudget.IsRecurring,
-                        SalaryId = salary.Id,
-                        Salary = salary,
-                        SalaryMonth = targetMonth,
-                        FromDate = shiftedDates.FromDate,
-                        ToDate = shiftedDates.ToDate,
-                        TransactionCategoryId = sourceBudget.TransactionCategoryId,
-                        TransactionCategoryName = sourceBudget.TransactionCategoryName,
-                        CreatedAtUtc = DateTime.UtcNow
-                    };
-
-                    foreach (var rule in sourceBudget.Rules)
-                    {
-                        copiedBudget.Rules.Add(new BudgetRuleEntity
-                        {
-                            UserId = salary.UserId,
-                            Provider = rule.Provider,
-                            Category = rule.Category,
-                            DescriptionValue = rule.DescriptionValue,
-                            DescriptionMatchType = rule.DescriptionMatchType,
-                            IsExcluded = rule.IsExcluded,
-                            Name = rule.Name
-                        });
-                    }
-
-                    _budgetsDb.Budgets.Add(copiedBudget);
-                    copiedBySourceId[sourceBudget.Id] = copiedBudget;
-                    targetByName[copiedBudget.Name] = copiedBudget;
-                }
-
-                await _budgetsDb.SaveChangesAsync(ct);
-
-                foreach (var sourceBudget in sourceBudgets)
-                {
-                    if (!copiedBySourceId.TryGetValue(sourceBudget.Id, out var copiedBudget))
-                    {
-                        continue;
-                    }
-
-                    foreach (var sourceComponent in sourceBudget.Components)
-                    {
-                        if (!copiedBySourceId.TryGetValue(sourceComponent.ChildBudgetId, out var copiedChildBudget) ||
-                            copiedBudget.Components.Any(component => component.ChildBudgetId == copiedChildBudget.Id))
-                        {
-                            continue;
-                        }
-
-                        copiedBudget.Components.Add(new BudgetComponentEntity
-                        {
-                            UserId = salary.UserId,
-                            ChildBudgetId = copiedChildBudget.Id,
-                            ChildBudget = copiedChildBudget,
-                            IsExcluded = sourceComponent.IsExcluded
-                        });
-                    }
+                    return normalizedMonth;
                 }
             }
+
+            return null;
         }
 
         private static (DateTime? FromDate, DateTime? ToDate) ShiftBudgetDateRange(

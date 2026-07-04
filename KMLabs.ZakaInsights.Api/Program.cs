@@ -24,6 +24,7 @@ try
     // Add services
     builder.Services.AddAgents(builder.Configuration);
     builder.Services.AddApplication(builder.Configuration);
+    builder.Services.AddBudgetCreationJob(builder.Configuration);
     builder.Services.AddApiServices();
     builder.Services.AddHttpClient();
     builder.Services.AddHttpContextAccessor();
