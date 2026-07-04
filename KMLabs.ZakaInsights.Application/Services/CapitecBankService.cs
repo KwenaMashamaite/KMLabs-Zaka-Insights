@@ -26,6 +26,14 @@ namespace KMLabs.ZakaInsights.Application.Services
         private readonly ICurrentUserContext _currentUser;
         private readonly IMapper _mapper;
 
+        /// <summary>
+        /// Creates a new Capitec Bank service.
+        /// </summary>
+        /// <param name="statementImportService">The statement import service.</param>
+        /// <param name="db">The Capitec Bank data context.</param>
+        /// <param name="logger">The logger used for Capitec Bank diagnostics.</param>
+        /// <param name="currentUser">The signed-in user context.</param>
+        /// <param name="mapper">The object mapper.</param>
         public CapitecBankService(
             IStatementImportService statementImportService,
             CapitecBankDbContext db,

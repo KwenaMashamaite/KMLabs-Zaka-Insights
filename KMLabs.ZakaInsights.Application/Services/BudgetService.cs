@@ -41,6 +41,18 @@ namespace KMLabs.ZakaInsights.Application.Services
         private readonly ILogger<BudgetService> _logger;
         private readonly IMapper _mapper;
 
+        /// <summary>
+        /// Creates a new budget service.
+        /// </summary>
+        /// <param name="budgetsDb">The budgets data context.</param>
+        /// <param name="categorizationDb">The categorization data context.</param>
+        /// <param name="capitecBankService">The Capitec Bank service.</param>
+        /// <param name="discoveryBankService">The Discovery Bank service.</param>
+        /// <param name="transactionCategorizationService">The transaction categorization service.</param>
+        /// <param name="userSettingsService">The user settings service.</param>
+        /// <param name="currentUser">The signed-in user context.</param>
+        /// <param name="logger">The logger used for budget diagnostics.</param>
+        /// <param name="mapper">The object mapper.</param>
         public BudgetService(
             BudgetsDbContext budgetsDb,
             CategorizationDbContext categorizationDb,
@@ -1762,6 +1774,7 @@ namespace KMLabs.ZakaInsights.Application.Services
             await _budgetsDb.SaveChangesAsync(ct);
         }
 
+        /// <inheritdoc />
         public async Task<BudgetPeriodCreationResult> CreateStartedBudgetPeriodsAsync(CancellationToken ct = default)
         {
             var today = GetCurrentBudgetDate();

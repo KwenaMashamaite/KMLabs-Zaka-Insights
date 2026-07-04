@@ -54,6 +54,10 @@ namespace KMLabs.ZakaInsights.Application.Interfaces
         /// <summary>
         /// Updates an imported Discovery Bank account.
         /// </summary>
+        /// <param name="accountNumber">The imported account number.</param>
+        /// <param name="name">The account display name.</param>
+        /// <param name="ct">A token used to cancel the request.</param>
+        /// <returns>The updated account information.</returns>
         Task<BankAccountInfo> UpdateAccountAsync(
             string accountNumber,
             string name,
@@ -62,16 +66,24 @@ namespace KMLabs.ZakaInsights.Application.Interfaces
         /// <summary>
         /// Permanently deletes an imported account and its associated statement data.
         /// </summary>
+        /// <param name="accountNumber">The imported account number.</param>
+        /// <param name="ct">A token used to cancel the request.</param>
         Task DeleteAccountAsync(string accountNumber, CancellationToken ct = default);
 
         /// <summary>
         /// Gets the current-month credit utilization for an imported account.
         /// </summary>
+        /// <param name="accountNumber">The imported account number.</param>
+        /// <param name="ct">A token used to cancel the request.</param>
+        /// <returns>The account's credit utilization information.</returns>
         Task<BankCreditUtilizationInfo> GetCreditUtilizationAsync(string accountNumber, CancellationToken ct = default);
 
         /// <summary>
         /// Sets the utilization target for an imported credit account.
         /// </summary>
+        /// <param name="accountNumber">The imported account number.</param>
+        /// <param name="targetPercent">The target utilization percentage.</param>
+        /// <param name="ct">A token used to cancel the request.</param>
         Task SetCreditUtilizationTargetAsync(string accountNumber, decimal targetPercent, CancellationToken ct = default);
 
         /// <summary>
@@ -91,11 +103,24 @@ namespace KMLabs.ZakaInsights.Application.Interfaces
             DiscoveryBankTransactionFilter filter,
             CancellationToken ct = default);
 
+        /// <summary>
+        /// Sets a user-defined description override for an imported transaction.
+        /// </summary>
+        /// <param name="transactionId">The transaction identifier.</param>
+        /// <param name="descriptionOverride">The description to use for display and matching.</param>
+        /// <param name="ct">A token used to cancel the request.</param>
+        /// <returns>The updated transaction.</returns>
         Task<DiscoveryBankTransaction> UpdateTransactionDescriptionOverrideAsync(
             int transactionId,
             string descriptionOverride,
             CancellationToken ct = default);
 
+        /// <summary>
+        /// Clears a user-defined description override from an imported transaction.
+        /// </summary>
+        /// <param name="transactionId">The transaction identifier.</param>
+        /// <param name="ct">A token used to cancel the request.</param>
+        /// <returns>The updated transaction.</returns>
         Task<DiscoveryBankTransaction> ClearTransactionDescriptionOverrideAsync(
             int transactionId,
             CancellationToken ct = default);

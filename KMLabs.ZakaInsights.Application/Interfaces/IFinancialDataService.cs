@@ -10,16 +10,26 @@ namespace KMLabs.ZakaInsights.Application.Interfaces
         /// <summary>
         /// Gets imported accounts for a financial institution.
         /// </summary>
+        /// <param name="provider">The financial provider name.</param>
+        /// <param name="ct">A token used to cancel the request.</param>
+        /// <returns>The imported accounts for the provider.</returns>
         Task<IReadOnlyList<ZInAccount>> GetAccountsAsync(string provider, CancellationToken ct = default);
 
         /// <summary>
         /// Gets imported accounts across supported financial institutions.
         /// </summary>
+        /// <param name="ct">A token used to cancel the request.</param>
+        /// <returns>The imported accounts across supported providers.</returns>
         Task<IReadOnlyList<ZInAccount>> GetAccountsAsync(CancellationToken ct = default);
 
         /// <summary>
         /// Updates the selected financial account.
         /// </summary>
+        /// <param name="provider">The financial provider name.</param>
+        /// <param name="accountNumber">The imported account number.</param>
+        /// <param name="request">The account details to update.</param>
+        /// <param name="ct">A token used to cancel the request.</param>
+        /// <returns>The updated account.</returns>
         Task<ZInAccount> UpdateAccountAsync(
             string provider,
             string accountNumber,
@@ -29,11 +39,18 @@ namespace KMLabs.ZakaInsights.Application.Interfaces
         /// <summary>
         /// Permanently deletes an account and all information associated with it.
         /// </summary>
+        /// <param name="provider">The financial provider name.</param>
+        /// <param name="accountNumber">The imported account number.</param>
+        /// <param name="ct">A token used to cancel the request.</param>
         Task DeleteAccountAsync(string provider, string accountNumber, CancellationToken ct = default);
 
         /// <summary>
         /// Gets the current-month credit utilization for an account.
         /// </summary>
+        /// <param name="provider">The financial provider name.</param>
+        /// <param name="accountNumber">The imported account number.</param>
+        /// <param name="ct">A token used to cancel the request.</param>
+        /// <returns>The account's credit utilization information.</returns>
         Task<ZInCreditUtilization> GetCreditUtilizationAsync(
             string provider,
             string accountNumber,
@@ -42,6 +59,9 @@ namespace KMLabs.ZakaInsights.Application.Interfaces
         /// <summary>
         /// Gets combined credit utilization across selected accounts.
         /// </summary>
+        /// <param name="request">The accounts to include in the combined utilization calculation.</param>
+        /// <param name="ct">A token used to cancel the request.</param>
+        /// <returns>The combined credit utilization information.</returns>
         Task<ZInCreditUtilization> GetCombinedCreditUtilizationAsync(
             ZInCombinedCreditUtilizationRequest request,
             CancellationToken ct = default);
@@ -49,6 +69,11 @@ namespace KMLabs.ZakaInsights.Application.Interfaces
         /// <summary>
         /// Sets the utilization target for a credit account.
         /// </summary>
+        /// <param name="provider">The financial provider name.</param>
+        /// <param name="accountNumber">The imported account number.</param>
+        /// <param name="request">The utilization target.</param>
+        /// <param name="ct">A token used to cancel the request.</param>
+        /// <returns>The updated credit utilization information.</returns>
         Task<ZInCreditUtilization> SetCreditUtilizationTargetAsync(
             string provider,
             string accountNumber,
@@ -58,21 +83,46 @@ namespace KMLabs.ZakaInsights.Application.Interfaces
         /// <summary>
         /// Gets transactions and calculated summaries matching the supplied criteria.
         /// </summary>
+        /// <param name="provider">The financial provider name.</param>
+        /// <param name="filter">The transaction filter.</param>
+        /// <param name="ct">A token used to cancel the request.</param>
+        /// <returns>The matching transactions and summaries.</returns>
         Task<ZInTransactionQueryResult> QueryTransactionsAsync(
             string provider,
             ZInTransactionFilter filter,
             CancellationToken ct = default);
 
+        /// <summary>
+        /// Gets transactions and calculated summaries across selected providers.
+        /// </summary>
+        /// <param name="request">The multi-provider transaction query.</param>
+        /// <param name="ct">A token used to cancel the request.</param>
+        /// <returns>The matching transactions and summaries.</returns>
         Task<ZInTransactionQueryResult> QueryTransactionsAsync(
             ZInMultiProviderTransactionQueryRequest request,
             CancellationToken ct = default);
 
+        /// <summary>
+        /// Sets a user-defined description override for a transaction.
+        /// </summary>
+        /// <param name="provider">The financial provider name.</param>
+        /// <param name="transactionId">The transaction identifier.</param>
+        /// <param name="request">The description override.</param>
+        /// <param name="ct">A token used to cancel the request.</param>
+        /// <returns>The updated transaction.</returns>
         Task<ZInTransaction> UpdateTransactionDescriptionOverrideAsync(
             string provider,
             int transactionId,
             UpdateZInTransactionDescriptionOverrideRequest request,
             CancellationToken ct = default);
 
+        /// <summary>
+        /// Clears a user-defined description override from a transaction.
+        /// </summary>
+        /// <param name="provider">The financial provider name.</param>
+        /// <param name="transactionId">The transaction identifier.</param>
+        /// <param name="ct">A token used to cancel the request.</param>
+        /// <returns>The updated transaction.</returns>
         Task<ZInTransaction> ClearTransactionDescriptionOverrideAsync(
             string provider,
             int transactionId,

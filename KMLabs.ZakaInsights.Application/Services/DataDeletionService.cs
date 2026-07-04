@@ -17,6 +17,16 @@ namespace KMLabs.ZakaInsights.Application.Services
         private readonly AuthDbContext _authDb;
         private readonly ILogger<DataDeletionService> _logger;
 
+        /// <summary>
+        /// Creates a new data deletion service.
+        /// </summary>
+        /// <param name="capitecBankService">The Capitec Bank data service.</param>
+        /// <param name="discoveryBankService">The Discovery Bank data service.</param>
+        /// <param name="savingsService">The savings data service.</param>
+        /// <param name="budgetService">The budget data service.</param>
+        /// <param name="transactionCategorizationService">The transaction categorization data service.</param>
+        /// <param name="authDb">The authentication data context.</param>
+        /// <param name="logger">The logger used for deletion diagnostics.</param>
         public DataDeletionService(
             ICapitecBankService capitecBankService,
             IDiscoveryBankService discoveryBankService,

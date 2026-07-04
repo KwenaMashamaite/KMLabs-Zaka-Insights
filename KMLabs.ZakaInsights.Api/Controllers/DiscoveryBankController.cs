@@ -21,6 +21,11 @@ namespace KMLabs.ZakaInsights.Api.Controllers
         private readonly IDiscoveryBankService _discoveryBankService;
         private readonly ILogger<DiscoveryBankController> _logger;
 
+        /// <summary>
+        /// Creates a new Discovery Bank controller.
+        /// </summary>
+        /// <param name="discoveryBankService">The service that manages Discovery Bank imports.</param>
+        /// <param name="logger">The logger used for import request diagnostics.</param>
         public DiscoveryBankController(
             IDiscoveryBankService discoveryBankService,
             ILogger<DiscoveryBankController> logger)

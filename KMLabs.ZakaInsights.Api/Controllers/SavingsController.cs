@@ -16,15 +16,19 @@ namespace KMLabs.ZakaInsights.Api.Controllers
     {
         private readonly ISavingsService _savingsService;
 
+        /// <summary>
+        /// Creates a new savings controller.
+        /// </summary>
+        /// <param name="savingsService">The service that manages savings accounts, goals, and targets.</param>
         public SavingsController(ISavingsService savingsService)
         {
             _savingsService = savingsService;
         }
 
         /// <summary>
-        /// Gets savings accounts
+        /// Gets savings accounts.
         /// </summary>
-        /// <param name="ct">A token used to cancel the request.</param>
+        /// <param name="ct">Stops the request when the client disconnects.</param>
         /// <returns>The user's savings bank accounts.</returns>
         [HttpGet("accounts")]
         public async Task<IActionResult> GetAccounts(CancellationToken ct)
@@ -40,7 +44,7 @@ namespace KMLabs.ZakaInsights.Api.Controllers
         /// <summary>
         /// Gets savings goals.
         /// </summary>
-        /// <param name="ct">A token used to cancel the request.</param>
+        /// <param name="ct">Stops the request when the client disconnects.</param>
         /// <returns>The user's savings goals.</returns>
         [HttpGet("goals")]
         public async Task<IActionResult> GetGoals(CancellationToken ct)
@@ -57,7 +61,7 @@ namespace KMLabs.ZakaInsights.Api.Controllers
         /// Creates a savings goal.
         /// </summary>
         /// <param name="request">The savings goal details.</param>
-        /// <param name="ct">A token used to cancel the request.</param>
+        /// <param name="ct">Stops the request when the client disconnects.</param>
         /// <returns>The created savings goal.</returns>
         [HttpPost("goals")]
         public async Task<IActionResult> CreateGoal([FromBody] CreateSavingsGoalRequest request, CancellationToken ct)
@@ -79,7 +83,7 @@ namespace KMLabs.ZakaInsights.Api.Controllers
         /// <summary>
         /// Gets savings targets.
         /// </summary>
-        /// <param name="ct">A token used to cancel the request.</param>
+        /// <param name="ct">Stops the request when the client disconnects.</param>
         /// <returns>The user's savings targets.</returns>
         [HttpGet("targets")]
         public async Task<IActionResult> GetTargets(CancellationToken ct)
@@ -96,7 +100,7 @@ namespace KMLabs.ZakaInsights.Api.Controllers
         /// Creates a savings target under the active goal.
         /// </summary>
         /// <param name="request">The savings target details.</param>
-        /// <param name="ct">A token used to cancel the request.</param>
+        /// <param name="ct">Stops the request when the client disconnects.</param>
         /// <returns>The created savings target.</returns>
         [HttpPost("targets")]
         public async Task<IActionResult> CreateTarget([FromBody] CreateSavingsTargetRequest request, CancellationToken ct)
@@ -120,7 +124,7 @@ namespace KMLabs.ZakaInsights.Api.Controllers
         /// </summary>
         /// <param name="id">The savings target identifier.</param>
         /// <param name="request">The savings target details.</param>
-        /// <param name="ct">A token used to cancel the request.</param>
+        /// <param name="ct">Stops the request when the client disconnects.</param>
         /// <returns>The updated savings target.</returns>
         [HttpPut("targets/{id:int}")]
         public async Task<IActionResult> UpdateTarget(
@@ -146,7 +150,7 @@ namespace KMLabs.ZakaInsights.Api.Controllers
         /// Deletes a savings target.
         /// </summary>
         /// <param name="id">The savings target identifier.</param>
-        /// <param name="ct">A token used to cancel the request.</param>
+        /// <param name="ct">Stops the request when the client disconnects.</param>
         /// <returns>A success response when the target has been deleted.</returns>
         [HttpDelete("targets/{id:int}")]
         public async Task<IActionResult> DeleteTarget(int id, CancellationToken ct)
@@ -170,7 +174,7 @@ namespace KMLabs.ZakaInsights.Api.Controllers
         /// </summary>
         /// <param name="id">The savings goal identifier.</param>
         /// <param name="request">The allocation details.</param>
-        /// <param name="ct">A token used to cancel the request.</param>
+        /// <param name="ct">Stops the request when the client disconnects.</param>
         /// <returns>The updated savings goal.</returns>
         [HttpPost("goals/{id:int}/allocation-commits")]
         public async Task<IActionResult> CommitAllocation(
@@ -196,7 +200,7 @@ namespace KMLabs.ZakaInsights.Api.Controllers
         /// Closes a savings goal that has already been met.
         /// </summary>
         /// <param name="id">The savings goal identifier.</param>
-        /// <param name="ct">A token used to cancel the request.</param>
+        /// <param name="ct">Stops the request when the client disconnects.</param>
         /// <returns>The closed savings goal.</returns>
         [HttpPost("goals/{id:int}/close")]
         public async Task<IActionResult> CloseGoal(int id, CancellationToken ct)

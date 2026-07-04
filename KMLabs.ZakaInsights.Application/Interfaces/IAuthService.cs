@@ -42,11 +42,17 @@ namespace KMLabs.ZakaInsights.Application.Interfaces
         /// <summary>
         /// Verifies the one-time password sent after a successful sign-in attempt.
         /// </summary>
+        /// <param name="request">The sign-in challenge and verification code.</param>
+        /// <param name="ct">A token used to cancel the request.</param>
+        /// <returns>An access token for the verified account.</returns>
         Task<AuthTokenResponse> VerifySignInOtpAsync(VerifySignInOtpRequest request, CancellationToken ct = default);
 
         /// <summary>
         /// Resends the one-time password for an active sign-in challenge.
         /// </summary>
+        /// <param name="request">The active sign-in challenge.</param>
+        /// <param name="ct">A token used to cancel the request.</param>
+        /// <returns>The refreshed sign-in challenge details.</returns>
         Task<AuthSignInResponse> ResendSignInOtpAsync(ResendSignInOtpRequest request, CancellationToken ct = default);
 
         /// <summary>

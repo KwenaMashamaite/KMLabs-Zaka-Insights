@@ -2,16 +2,40 @@ using KMLabs.ZakaInsights.DTOs.Settings;
 
 namespace KMLabs.ZakaInsights.Application.Interfaces
 {
+    /// <summary>
+    /// Provides user-specific application settings.
+    /// </summary>
     public interface IUserSettingsService
     {
+        /// <summary>
+        /// Gets the signed-in user's financial settings.
+        /// </summary>
+        /// <param name="ct">A token used to cancel the request.</param>
+        /// <returns>The user's financial settings.</returns>
         Task<FinancialSettings> GetFinancialSettingsAsync(CancellationToken ct = default);
 
+        /// <summary>
+        /// Updates the signed-in user's financial settings.
+        /// </summary>
+        /// <param name="settings">The financial settings to save.</param>
+        /// <param name="ct">A token used to cancel the request.</param>
+        /// <returns>The saved financial settings.</returns>
         Task<FinancialSettings> UpdateFinancialSettingsAsync(
             FinancialSettings settings,
             CancellationToken ct = default);
 
+        /// <summary>
+        /// Indicates whether internal transfer matching is enabled for the signed-in user.
+        /// </summary>
+        /// <param name="ct">A token used to cancel the request.</param>
+        /// <returns><c>true</c> when internal transfer matching is enabled; otherwise <c>false</c>.</returns>
         Task<bool> IsInternalTransferMatchingEnabledAsync(CancellationToken ct = default);
 
+        /// <summary>
+        /// Indicates whether cross-bank transfer matching is enabled for the signed-in user.
+        /// </summary>
+        /// <param name="ct">A token used to cancel the request.</param>
+        /// <returns><c>true</c> when cross-bank transfer matching is enabled; otherwise <c>false</c>.</returns>
         Task<bool> IsCrossBankTransferMatchingEnabledAsync(CancellationToken ct = default);
     }
 }

@@ -7,11 +7,17 @@ using Microsoft.EntityFrameworkCore;
 
 namespace KMLabs.ZakaInsights.Application.Services
 {
+    /// <inheritdoc />
     internal sealed class UserSettingsService : IUserSettingsService
     {
         private readonly AuthDbContext _authDb;
         private readonly ICurrentUserContext _currentUser;
 
+        /// <summary>
+        /// Creates a new user settings service.
+        /// </summary>
+        /// <param name="authDb">The authentication data context that stores user settings.</param>
+        /// <param name="currentUser">The signed-in user context.</param>
         public UserSettingsService(
             AuthDbContext authDb,
             ICurrentUserContext currentUser)
@@ -20,6 +26,7 @@ namespace KMLabs.ZakaInsights.Application.Services
             _currentUser = currentUser;
         }
 
+        /// <inheritdoc />
         public async Task<FinancialSettings> GetFinancialSettingsAsync(CancellationToken ct = default)
         {
             var settings = await _authDb.UserSettings
@@ -31,6 +38,7 @@ namespace KMLabs.ZakaInsights.Application.Services
                 settings?.CrossBankTransferMatchingEnabled ?? true);
         }
 
+        /// <inheritdoc />
         public async Task<FinancialSettings> UpdateFinancialSettingsAsync(
             FinancialSettings settings,
             CancellationToken ct = default)
@@ -58,12 +66,14 @@ namespace KMLabs.ZakaInsights.Application.Services
                 entity.CrossBankTransferMatchingEnabled);
         }
 
+        /// <inheritdoc />
         public async Task<bool> IsInternalTransferMatchingEnabledAsync(CancellationToken ct = default)
         {
             var settings = await GetFinancialSettingsAsync(ct);
             return settings.InternalTransferMatchingEnabled;
         }
 
+        /// <inheritdoc />
         public async Task<bool> IsCrossBankTransferMatchingEnabledAsync(CancellationToken ct = default)
         {
             var settings = await GetFinancialSettingsAsync(ct);

@@ -100,6 +100,9 @@ namespace KMLabs.ZakaInsights.Api.Controllers
         /// <summary>
         /// Verifies the OTP sent after a successful sign-in attempt.
         /// </summary>
+        /// <param name="request">The sign-in challenge details and verification code.</param>
+        /// <param name="ct">Stops the request when the client disconnects.</param>
+        /// <returns>An access token for the verified sign-in.</returns>
         [AllowAnonymous]
         [HttpPost("verify-sign-in-otp")]
         public async Task<IActionResult> VerifySignInOtp(
@@ -115,6 +118,9 @@ namespace KMLabs.ZakaInsights.Api.Controllers
         /// <summary>
         /// Resends the OTP for an active sign-in challenge.
         /// </summary>
+        /// <param name="request">The active sign-in challenge to resend.</param>
+        /// <param name="ct">Stops the request when the client disconnects.</param>
+        /// <returns>The refreshed sign-in challenge details.</returns>
         [AllowAnonymous]
         [HttpPost("resend-sign-in-otp")]
         public async Task<IActionResult> ResendSignInOtp(

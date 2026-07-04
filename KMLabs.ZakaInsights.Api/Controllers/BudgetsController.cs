@@ -16,15 +16,19 @@ namespace KMLabs.ZakaInsights.Api.Controllers
     {
         private readonly IBudgetService _budgetService;
 
+        /// <summary>
+        /// Creates a new budgets controller.
+        /// </summary>
+        /// <param name="budgetService">The service that manages budgets and salary allocations.</param>
         public BudgetsController(IBudgetService budgetService)
         {
             _budgetService = budgetService;
         }
 
         /// <summary>
-        /// Budget plans with spend progress.
+        /// Gets budget plans with spend progress.
         /// </summary>
-        /// <param name="ct">A token used to cancel the request.</param>
+        /// <param name="ct">Stops the request when the client disconnects.</param>
         /// <returns>The user's budgets.</returns>
         [HttpGet]
         public async Task<IActionResult> GetBudgets(CancellationToken ct)
@@ -38,9 +42,9 @@ namespace KMLabs.ZakaInsights.Api.Controllers
         }
 
         /// <summary>
-        /// Salary allocations available for budget planning.
+        /// Gets salary allocations available for budget planning.
         /// </summary>
-        /// <param name="ct">A token used to cancel the request.</param>
+        /// <param name="ct">Stops the request when the client disconnects.</param>
         /// <returns>The user's salary allocations.</returns>
         [HttpGet("salaries")]
         public async Task<IActionResult> GetSalaries(CancellationToken ct)
@@ -54,10 +58,10 @@ namespace KMLabs.ZakaInsights.Api.Controllers
         }
 
         /// <summary>
-        /// A salary allocation used to constrain budget planning.
+        /// Creates a salary allocation used to constrain budget planning.
         /// </summary>
         /// <param name="request">The salary details.</param>
-        /// <param name="ct">A token used to cancel the request.</param>
+        /// <param name="ct">Stops the request when the client disconnects.</param>
         /// <returns>The created salary allocations.</returns>
         [HttpPost("salaries")]
         public async Task<IActionResult> CreateSalary(
@@ -81,11 +85,11 @@ namespace KMLabs.ZakaInsights.Api.Controllers
         }
 
         /// <summary>
-        /// A revised salary allocation used for budget planning.
+        /// Updates a salary allocation used for budget planning.
         /// </summary>
         /// <param name="id">The salary allocation identifier.</param>
         /// <param name="request">The salary details.</param>
-        /// <param name="ct">A token used to cancel the request.</param>
+        /// <param name="ct">Stops the request when the client disconnects.</param>
         /// <returns>The revised salary allocations.</returns>
         [HttpPut("salaries/{id:int}")]
         public async Task<IActionResult> UpdateSalary(
@@ -110,9 +114,9 @@ namespace KMLabs.ZakaInsights.Api.Controllers
         }
 
         /// <summary>
-        /// Provider-specific transaction values used for budget matching.
+        /// Gets provider-specific transaction values used for budget matching.
         /// </summary>
-        /// <param name="ct">A token used to cancel the request.</param>
+        /// <param name="ct">Stops the request when the client disconnects.</param>
         /// <returns>The transaction values available for budget matching.</returns>
         [HttpGet("rule-options")]
         [HttpPost("rule-options")]
@@ -127,10 +131,10 @@ namespace KMLabs.ZakaInsights.Api.Controllers
         }
 
         /// <summary>
-        /// A budget plan defined by spend-matching rules.
+        /// Creates a budget plan defined by spend-matching rules.
         /// </summary>
         /// <param name="request">The budget details.</param>
-        /// <param name="ct">A token used to cancel the request.</param>
+        /// <param name="ct">Stops the request when the client disconnects.</param>
         /// <returns>The budget with its calculated spend progress.</returns>
         [HttpPost]
         public async Task<IActionResult> CreateBudget([FromBody] CreateBudgetRequest request, CancellationToken ct)
@@ -150,11 +154,11 @@ namespace KMLabs.ZakaInsights.Api.Controllers
         }
 
         /// <summary>
-        /// A revised budget plan and its spend-matching rules.
+        /// Updates a budget plan and its spend-matching rules.
         /// </summary>
         /// <param name="id">The budget identifier.</param>
         /// <param name="request">The budget details.</param>
-        /// <param name="ct">A token used to cancel the request.</param>
+        /// <param name="ct">Stops the request when the client disconnects.</param>
         /// <returns>The budget with its calculated spend progress.</returns>
         [HttpPut("{id:int}")]
         public async Task<IActionResult> UpdateBudget(
@@ -177,10 +181,10 @@ namespace KMLabs.ZakaInsights.Api.Controllers
         }
 
         /// <summary>
-        /// Budget plan removal.
+        /// Deletes a budget plan.
         /// </summary>
         /// <param name="id">The budget identifier.</param>
-        /// <param name="ct">A token used to cancel the request.</param>
+        /// <param name="ct">Stops the request when the client disconnects.</param>
         /// <returns>A success response.</returns>
         [HttpDelete("{id:int}")]
         public async Task<IActionResult> DeleteBudget(int id, CancellationToken ct)
@@ -200,10 +204,10 @@ namespace KMLabs.ZakaInsights.Api.Controllers
         }
 
         /// <summary>
-        /// Transactions that contribute to a budget's spend progress.
+        /// Gets transactions that contribute to a budget's spend progress.
         /// </summary>
         /// <param name="id">The budget identifier.</param>
-        /// <param name="ct">A token used to cancel the request.</param>
+        /// <param name="ct">Stops the request when the client disconnects.</param>
         /// <returns>The transactions matched by the budget rules.</returns>
         [HttpGet("{id:int}/transactions")]
         public async Task<IActionResult> GetBudgetTransactions(int id, CancellationToken ct)

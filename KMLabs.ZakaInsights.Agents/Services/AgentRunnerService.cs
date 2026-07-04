@@ -6,20 +6,29 @@ using System.Runtime.CompilerServices;
 
 namespace KMLabs.ZakaInsights.Agents.Services
 {
-    /// <summary>
-    /// Runs the financial insights agent and streams the response back to the caller.
-    /// The session ID is emitted as the final item in the stream using the sentinel
-    /// format <c>[SESSION:&lt;id&gt;]</c> so the caller can persist it for the next turn.
-    /// </summary>
+    /// <inheritdoc />
     public sealed class AgentRunnerService : IFinancialInsightsAgent
     {
+        /// <summary>
+        /// Prefix used to identify a streamed session identifier.
+        /// </summary>
         public const string SessionIdPrefix = "[SESSION:";
+
+        /// <summary>
+        /// Suffix used to identify a streamed session identifier.
+        /// </summary>
         public const string SessionIdSuffix = "]";
 
         private readonly FinancialInsightsAgentFactory _agentFactory;
         private readonly SessionChatHistoryProvider _historyProvider;
         private readonly ILogger<AgentRunnerService> _logger;
 
+        /// <summary>
+        /// Creates a new agent runner service.
+        /// </summary>
+        /// <param name="agentFactory">The factory that creates financial insights agents.</param>
+        /// <param name="historyProvider">The provider that restores and stores session history.</param>
+        /// <param name="logger">The logger used for agent run diagnostics.</param>
         public AgentRunnerService(
             FinancialInsightsAgentFactory agentFactory,
             SessionChatHistoryProvider historyProvider,
@@ -30,6 +39,7 @@ namespace KMLabs.ZakaInsights.Agents.Services
             _logger = logger;
         }
 
+        /// <inheritdoc />
         public async IAsyncEnumerable<string> StreamAsync(
             string message,
             string? sessionId,

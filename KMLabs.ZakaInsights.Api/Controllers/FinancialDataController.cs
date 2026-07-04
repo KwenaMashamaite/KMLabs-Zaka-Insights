@@ -16,6 +16,10 @@ namespace KMLabs.ZakaInsights.Api.Controllers
     {
         private readonly IFinancialDataService _financialDataService;
 
+        /// <summary>
+        /// Creates a new financial data controller.
+        /// </summary>
+        /// <param name="financialDataService">The service that provides account and transaction data.</param>
         public FinancialDataController(IFinancialDataService financialDataService)
         {
             _financialDataService = financialDataService;
@@ -24,6 +28,8 @@ namespace KMLabs.ZakaInsights.Api.Controllers
         /// <summary>
         /// Gets financial accounts across supported providers.
         /// </summary>
+        /// <param name="ct">Stops the request when the client disconnects.</param>
+        /// <returns>The user's financial accounts.</returns>
         [HttpGet("accounts")]
         public async Task<IActionResult> GetAccounts(CancellationToken ct)
         {
@@ -38,6 +44,9 @@ namespace KMLabs.ZakaInsights.Api.Controllers
         /// <summary>
         /// Gets financial accounts for the selected provider.
         /// </summary>
+        /// <param name="provider">The provider key.</param>
+        /// <param name="ct">Stops the request when the client disconnects.</param>
+        /// <returns>The user's financial accounts for the selected provider.</returns>
         [HttpGet("providers/{provider}/accounts")]
         public async Task<IActionResult> GetAccounts(string provider, CancellationToken ct)
         {
@@ -52,6 +61,11 @@ namespace KMLabs.ZakaInsights.Api.Controllers
         /// <summary>
         /// Updates the selected financial account.
         /// </summary>
+        /// <param name="provider">The provider key.</param>
+        /// <param name="accountNumber">The account number.</param>
+        /// <param name="request">The account details to save.</param>
+        /// <param name="ct">Stops the request when the client disconnects.</param>
+        /// <returns>The updated financial account.</returns>
         [HttpPut("providers/{provider}/accounts/{accountNumber}")]
         public async Task<IActionResult> UpdateAccount(
             string provider,
@@ -67,6 +81,10 @@ namespace KMLabs.ZakaInsights.Api.Controllers
         /// <summary>
         /// Permanently deletes the selected financial account and its associated information.
         /// </summary>
+        /// <param name="provider">The provider key.</param>
+        /// <param name="accountNumber">The account number.</param>
+        /// <param name="ct">Stops the request when the client disconnects.</param>
+        /// <returns>A confirmation that the account was deleted.</returns>
         [HttpDelete("providers/{provider}/accounts/{accountNumber}")]
         public async Task<IActionResult> DeleteAccount(
             string provider,
@@ -81,6 +99,10 @@ namespace KMLabs.ZakaInsights.Api.Controllers
         /// <summary>
         /// Gets the current-month credit utilization for the selected account.
         /// </summary>
+        /// <param name="provider">The provider key.</param>
+        /// <param name="accountNumber">The account number.</param>
+        /// <param name="ct">Stops the request when the client disconnects.</param>
+        /// <returns>The account's credit utilization.</returns>
         [HttpGet("providers/{provider}/accounts/{accountNumber}/credit-utilization")]
         public async Task<IActionResult> GetCreditUtilization(
             string provider,
@@ -95,6 +117,9 @@ namespace KMLabs.ZakaInsights.Api.Controllers
         /// <summary>
         /// Gets combined credit utilization across selected accounts.
         /// </summary>
+        /// <param name="request">The accounts to include in the utilization calculation.</param>
+        /// <param name="ct">Stops the request when the client disconnects.</param>
+        /// <returns>The combined credit utilization.</returns>
         [HttpPost("credit-utilization/combined")]
         public async Task<IActionResult> GetCombinedCreditUtilization(
             [FromBody] ZInCombinedCreditUtilizationRequest request,
@@ -110,6 +135,11 @@ namespace KMLabs.ZakaInsights.Api.Controllers
         /// <summary>
         /// Sets the utilization target for the selected credit account.
         /// </summary>
+        /// <param name="provider">The provider key.</param>
+        /// <param name="accountNumber">The account number.</param>
+        /// <param name="request">The utilization target to save.</param>
+        /// <param name="ct">Stops the request when the client disconnects.</param>
+        /// <returns>The updated credit utilization.</returns>
         [HttpPut("providers/{provider}/accounts/{accountNumber}/credit-utilization-target")]
         public async Task<IActionResult> SetCreditUtilizationTarget(
             string provider,
@@ -125,6 +155,10 @@ namespace KMLabs.ZakaInsights.Api.Controllers
         /// <summary>
         /// Gets matching transactions and their calculated summaries.
         /// </summary>
+        /// <param name="provider">The provider key.</param>
+        /// <param name="filter">The transaction filters to apply.</param>
+        /// <param name="ct">Stops the request when the client disconnects.</param>
+        /// <returns>The matching transactions and summary values.</returns>
         [HttpPost("providers/{provider}/transactions/query")]
         public async Task<IActionResult> QueryTransactions(
             string provider,
@@ -142,6 +176,9 @@ namespace KMLabs.ZakaInsights.Api.Controllers
         /// <summary>
         /// Gets matching transactions across selected providers and their calculated summaries.
         /// </summary>
+        /// <param name="request">The providers and transaction filters to apply.</param>
+        /// <param name="ct">Stops the request when the client disconnects.</param>
+        /// <returns>The matching transactions and summary values.</returns>
         [HttpPost("transactions/query")]
         public async Task<IActionResult> QueryTransactions(
             [FromBody] ZInMultiProviderTransactionQueryRequest request,
@@ -158,6 +195,11 @@ namespace KMLabs.ZakaInsights.Api.Controllers
         /// <summary>
         /// Sets a user-defined transaction description override.
         /// </summary>
+        /// <param name="provider">The provider key.</param>
+        /// <param name="transactionId">The transaction identifier.</param>
+        /// <param name="request">The description override to save.</param>
+        /// <param name="ct">Stops the request when the client disconnects.</param>
+        /// <returns>The updated transaction.</returns>
         [HttpPut("providers/{provider}/transactions/{transactionId:int}/description-override")]
         public async Task<IActionResult> UpdateTransactionDescriptionOverride(
             string provider,
@@ -181,6 +223,10 @@ namespace KMLabs.ZakaInsights.Api.Controllers
         /// <summary>
         /// Clears a user-defined transaction description override.
         /// </summary>
+        /// <param name="provider">The provider key.</param>
+        /// <param name="transactionId">The transaction identifier.</param>
+        /// <param name="ct">Stops the request when the client disconnects.</param>
+        /// <returns>The updated transaction.</returns>
         [HttpDelete("providers/{provider}/transactions/{transactionId:int}/description-override")]
         public async Task<IActionResult> ClearTransactionDescriptionOverride(
             string provider,

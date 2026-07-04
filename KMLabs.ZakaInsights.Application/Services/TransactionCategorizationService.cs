@@ -29,6 +29,16 @@ namespace KMLabs.ZakaInsights.Application.Services
         private readonly ILogger<TransactionCategorizationService> _logger;
         private readonly IMapper _mapper;
 
+        /// <summary>
+        /// Creates a new transaction categorization service.
+        /// </summary>
+        /// <param name="categorizationDb">The categorization data context.</param>
+        /// <param name="capitecBankService">The Capitec Bank service.</param>
+        /// <param name="discoveryBankService">The Discovery Bank service.</param>
+        /// <param name="financialDataService">The unified financial data service.</param>
+        /// <param name="currentUser">The signed-in user context.</param>
+        /// <param name="logger">The logger used for categorization diagnostics.</param>
+        /// <param name="mapper">The object mapper.</param>
         public TransactionCategorizationService(
             CategorizationDbContext categorizationDb,
             ICapitecBankService capitecBankService,

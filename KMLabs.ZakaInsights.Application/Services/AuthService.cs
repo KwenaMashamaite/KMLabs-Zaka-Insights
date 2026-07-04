@@ -28,6 +28,18 @@ namespace KMLabs.ZakaInsights.Application.Services
         private readonly AuthenticationOptions _authenticationOptions;
         private readonly ILogger<AuthService> _logger;
 
+        /// <summary>
+        /// Creates a new authentication service.
+        /// </summary>
+        /// <param name="db">The authentication data context.</param>
+        /// <param name="dataDeletionService">The service that deletes account-owned data.</param>
+        /// <param name="passwordHasher">The password hashing service.</param>
+        /// <param name="verificationCodeService">The verification code service.</param>
+        /// <param name="emailSender">The email sender.</param>
+        /// <param name="razorComponentRenderer">The email template renderer.</param>
+        /// <param name="googleTokenValidator">The Google identity token validator.</param>
+        /// <param name="authenticationOptions">The authentication configuration.</param>
+        /// <param name="logger">The logger used for authentication diagnostics.</param>
         public AuthService(
             AuthDbContext db,
             IDataDeletionService dataDeletionService,

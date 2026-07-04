@@ -4,15 +4,21 @@ using KMLabs.ZakaInsights.StatementsImporter.Core.Models;
 
 namespace KMLabs.ZakaInsights.StatementsImporter.Services
 {
+    /// <inheritdoc />
     public class StatementImportService : IStatementImportService
     {
         private readonly IEnumerable<IStatementImporter> _importers;
 
+        /// <summary>
+        /// Creates a new statement import service.
+        /// </summary>
+        /// <param name="importers">The registered statement importers.</param>
         internal StatementImportService(IEnumerable<IStatementImporter> importers)
         {
             _importers = importers;
         }
 
+        /// <inheritdoc />
         public Task ImportAsync(
             StatementProvider provider,
             Enum importType,

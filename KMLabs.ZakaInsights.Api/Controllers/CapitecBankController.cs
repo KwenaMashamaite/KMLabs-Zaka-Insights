@@ -21,6 +21,11 @@ namespace KMLabs.ZakaInsights.Api.Controllers
         private readonly ICapitecBankService _capitecBankService;
         private readonly ILogger<CapitecBankController> _logger;
 
+        /// <summary>
+        /// Creates a new Capitec Bank controller.
+        /// </summary>
+        /// <param name="capitecBankService">The service that manages Capitec Bank statement imports.</param>
+        /// <param name="logger">The logger used for import request diagnostics.</param>
         public CapitecBankController(
             ICapitecBankService capitecBankService,
             ILogger<CapitecBankController> logger)

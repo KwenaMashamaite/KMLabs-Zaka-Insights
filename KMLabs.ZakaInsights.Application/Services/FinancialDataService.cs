@@ -12,6 +12,12 @@ namespace KMLabs.ZakaInsights.Application.Services
         private readonly ISavingsService _savingsService;
         private readonly IUserSettingsService _userSettingsService;
 
+        /// <summary>
+        /// Creates a new financial data service.
+        /// </summary>
+        /// <param name="providers">The registered financial provider adapters.</param>
+        /// <param name="savingsService">The savings data service.</param>
+        /// <param name="userSettingsService">The user settings service.</param>
         public FinancialDataService(
             IEnumerable<IFinancialProviderAdapter> providers,
             ISavingsService savingsService,

@@ -18,6 +18,11 @@ namespace KMLabs.ZakaInsights.Api.Controllers
         private readonly IFinancialInsightsAgent _agent;
         private readonly ILogger<AgentController> _logger;
 
+        /// <summary>
+        /// Creates a new agent controller.
+        /// </summary>
+        /// <param name="agent">The financial insights agent used to process chat messages.</param>
+        /// <param name="logger">The logger used for chat request diagnostics.</param>
         public AgentController(
             IFinancialInsightsAgent agent,
             ILogger<AgentController> logger)
@@ -36,7 +41,7 @@ namespace KMLabs.ZakaInsights.Api.Controllers
         /// and pass it as <c>sessionId</c> on the next request to continue the conversation.
         /// </remarks>
         /// <param name="request">The user message and optional session identifier.</param>
-        /// <param name="ct">Cancellation token.</param>
+        /// <param name="ct">Stops the request when the client disconnects.</param>
         [HttpPost("chat")]
         [Produces("text/event-stream")]
         public async Task Chat([FromBody] AgentChatRequest request, CancellationToken ct)
@@ -83,6 +88,8 @@ namespace KMLabs.ZakaInsights.Api.Controllers
         /// Parses the session ID out of the sentinel chunk emitted at the end of a stream.
         /// Returns null if the chunk is not a session sentinel.
         /// </summary>
+        /// <param name="chunk">The streamed response chunk to inspect.</param>
+        /// <returns>The session identifier when the chunk contains one; otherwise, <see langword="null" />.</returns>
         public static string? TryParseSessionId(string chunk)
         {
             if (chunk.StartsWith(AgentRunnerService.SessionIdPrefix, StringComparison.Ordinal) &&

@@ -27,6 +27,14 @@ namespace KMLabs.ZakaInsights.Application.Services
         private readonly ILogger<SavingsService> _logger;
         private readonly IMapper _mapper;
 
+        /// <summary>
+        /// Creates a new savings service.
+        /// </summary>
+        /// <param name="savingsDb">The savings data context.</param>
+        /// <param name="discoveryBankService">The Discovery Bank service used to read savings accounts.</param>
+        /// <param name="currentUser">The signed-in user context.</param>
+        /// <param name="logger">The logger used for savings diagnostics.</param>
+        /// <param name="mapper">The object mapper.</param>
         public SavingsService(
             SavingsDbContext savingsDb,
             IDiscoveryBankService discoveryBankService,

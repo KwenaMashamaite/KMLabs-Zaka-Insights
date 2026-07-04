@@ -63,6 +63,8 @@ namespace KMLabs.ZakaInsights.Application.Interfaces
         /// <summary>
         /// Permanently deletes savings planning data associated with an imported account.
         /// </summary>
+        /// <param name="accountNumber">The imported account number.</param>
+        /// <param name="ct">A token used to cancel the request.</param>
         Task DeleteAccountDataAsync(string accountNumber, CancellationToken ct = default);
 
         /// <summary>

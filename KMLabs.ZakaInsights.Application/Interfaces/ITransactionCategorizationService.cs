@@ -18,6 +18,9 @@ namespace KMLabs.ZakaInsights.Application.Interfaces
         /// <summary>
         /// Gets the assignment rules represented by a category, including rules inherited from child categories.
         /// </summary>
+        /// <param name="id">The category identifier.</param>
+        /// <param name="ct">A token used to cancel the request.</param>
+        /// <returns>The effective category rules.</returns>
         Task<IReadOnlyList<TransactionCategoryRule>> GetEffectiveRulesAsync(
             int id,
             CancellationToken ct = default);
@@ -25,6 +28,10 @@ namespace KMLabs.ZakaInsights.Application.Interfaces
         /// <summary>
         /// Gets transactions assigned to a category after applying category rules and exclusions.
         /// </summary>
+        /// <param name="id">The category identifier.</param>
+        /// <param name="filter">The transaction filter.</param>
+        /// <param name="ct">A token used to cancel the request.</param>
+        /// <returns>The matching transactions and summaries.</returns>
         Task<ZInTransactionQueryResult> QueryTransactionsAsync(
             int id,
             ZInTransactionFilter filter,

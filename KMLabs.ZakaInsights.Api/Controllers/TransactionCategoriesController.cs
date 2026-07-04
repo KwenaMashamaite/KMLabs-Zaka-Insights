@@ -17,15 +17,19 @@ namespace KMLabs.ZakaInsights.Api.Controllers
     {
         private readonly ITransactionCategorizationService _categorizationService;
 
+        /// <summary>
+        /// Creates a new transaction categories controller.
+        /// </summary>
+        /// <param name="categorizationService">The service that manages transaction categories and matching rules.</param>
         public TransactionCategoriesController(ITransactionCategorizationService categorizationService)
         {
             _categorizationService = categorizationService;
         }
 
         /// <summary>
-        /// Transaction categories owned by the signed-in user.
+        /// Gets transaction categories owned by the signed-in user.
         /// </summary>
-        /// <param name="ct">A token used to cancel the request.</param>
+        /// <param name="ct">Stops the request when the client disconnects.</param>
         /// <returns>The user's transaction categories.</returns>
         [HttpGet]
         public async Task<IActionResult> GetCategories(CancellationToken ct)
@@ -39,8 +43,11 @@ namespace KMLabs.ZakaInsights.Api.Controllers
         }
 
         /// <summary>
-        /// Assignment rules represented by a transaction category hierarchy.
+        /// Gets assignment rules represented by a transaction category hierarchy.
         /// </summary>
+        /// <param name="id">The category identifier.</param>
+        /// <param name="ct">Stops the request when the client disconnects.</param>
+        /// <returns>The effective category rules.</returns>
         [HttpGet("{id:int}/effective-rules")]
         public async Task<IActionResult> GetEffectiveRules(int id, CancellationToken ct)
         {
@@ -55,6 +62,10 @@ namespace KMLabs.ZakaInsights.Api.Controllers
         /// <summary>
         /// Gets transactions assigned to a category.
         /// </summary>
+        /// <param name="id">The category identifier.</param>
+        /// <param name="filter">The transaction filters to apply.</param>
+        /// <param name="ct">Stops the request when the client disconnects.</param>
+        /// <returns>The matching transactions and summary values.</returns>
         [HttpPost("{id:int}/transactions/query")]
         public async Task<IActionResult> QueryTransactions(
             int id,
@@ -70,9 +81,9 @@ namespace KMLabs.ZakaInsights.Api.Controllers
         }
 
         /// <summary>
-        /// Provider-specific transaction values used for category rules.
+        /// Gets provider-specific transaction values used for category rules.
         /// </summary>
-        /// <param name="ct">A token used to cancel the request.</param>
+        /// <param name="ct">Stops the request when the client disconnects.</param>
         /// <returns>The values available for category rules.</returns>
         [HttpGet("rule-options")]
         public async Task<IActionResult> GetRuleOptions(CancellationToken ct)
@@ -86,10 +97,10 @@ namespace KMLabs.ZakaInsights.Api.Controllers
         }
 
         /// <summary>
-        /// A transaction category with assignment rules.
+        /// Creates a transaction category with assignment rules.
         /// </summary>
         /// <param name="request">The category details.</param>
-        /// <param name="ct">A token used to cancel the request.</param>
+        /// <param name="ct">Stops the request when the client disconnects.</param>
         /// <returns>The saved category.</returns>
         [HttpPost]
         public async Task<IActionResult> CreateCategory(
@@ -113,11 +124,11 @@ namespace KMLabs.ZakaInsights.Api.Controllers
         }
 
         /// <summary>
-        /// A revised transaction category and its assignment rules.
+        /// Updates a transaction category and its assignment rules.
         /// </summary>
         /// <param name="id">The category identifier.</param>
         /// <param name="request">The category details.</param>
-        /// <param name="ct">A token used to cancel the request.</param>
+        /// <param name="ct">Stops the request when the client disconnects.</param>
         /// <returns>The saved category.</returns>
         [HttpPut("{id:int}")]
         public async Task<IActionResult> UpdateCategory(
@@ -142,10 +153,10 @@ namespace KMLabs.ZakaInsights.Api.Controllers
         }
 
         /// <summary>
-        /// Transaction category removal.
+        /// Deletes a transaction category.
         /// </summary>
         /// <param name="id">The category identifier.</param>
-        /// <param name="ct">A token used to cancel the request.</param>
+        /// <param name="ct">Stops the request when the client disconnects.</param>
         /// <returns>A success response.</returns>
         [HttpDelete("{id:int}")]
         public async Task<IActionResult> DeleteCategory(int id, CancellationToken ct)
