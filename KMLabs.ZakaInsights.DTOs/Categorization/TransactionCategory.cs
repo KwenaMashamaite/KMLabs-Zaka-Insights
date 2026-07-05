@@ -3,6 +3,7 @@ namespace KMLabs.ZakaInsights.DTOs.Categorization
     public sealed record TransactionCategory(
         int Id,
         string Name,
+        string Icon,
         DateTime CreatedAtUtc,
         int? ParentCategoryId,
         string? ParentCategoryName,

@@ -87,6 +87,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
         private int? categoryParentId;
         private int? editingCategoryRuleIndex;
         private string? categoryName;
+        private string categoryIcon = DefaultCategoryIconKey;
         private HashSet<string> categoryRuleProviders = new(StringComparer.OrdinalIgnoreCase);
         private string? categoryRuleCategory;
         private string? categoryRuleDescription;
@@ -103,12 +104,56 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
 
         private static readonly CultureInfo CurrencyCulture = CultureInfo.GetCultureInfo("en-ZA");
         private const string CustomDateRangeKey = "custom";
+        private const string DefaultCategoryIconKey = "category";
         private static DateTime CurrentMonthStart => new(DateTime.Today.Year, DateTime.Today.Month, 1);
         private static string CurrentMonthKey => FormatMonthKey(CurrentMonthStart);
         private static readonly IReadOnlyList<string> AvailableProviderKeys =
         [
             FinancialProviders.Capitec.Key,
             FinancialProviders.Discovery.Key
+        ];
+        private static readonly IReadOnlyList<CategoryIconOption> CategoryIconOptions =
+        [
+            new("category", "General", Icons.Material.Rounded.Category),
+            new("shopping", "Shopping", Icons.Material.Rounded.ShoppingBag),
+            new("groceries", "Groceries", Icons.Material.Rounded.LocalGroceryStore),
+            new("restaurant", "Food", Icons.Material.Rounded.Restaurant),
+            new("fast-food", "Takeaways", Icons.Material.Rounded.Fastfood),
+            new("coffee", "Coffee", Icons.Material.Rounded.LocalCafe),
+            new("transport", "Transport", Icons.Material.Rounded.DirectionsCar),
+            new("bus", "Bus", Icons.Material.Rounded.DirectionsBus),
+            new("train", "Train", Icons.Material.Rounded.Train),
+            new("flight", "Travel", Icons.Material.Rounded.Flight),
+            new("fuel", "Fuel", Icons.Material.Rounded.LocalGasStation),
+            new("home", "Home", Icons.Material.Rounded.Home),
+            new("rent", "Rent", Icons.Material.Rounded.House),
+            new("utilities", "Utilities", Icons.Material.Rounded.Bolt),
+            new("electricity", "Electricity", Icons.Material.Rounded.ElectricalServices),
+            new("water", "Water", Icons.Material.Rounded.WaterDrop),
+            new("wifi", "Internet", Icons.Material.Rounded.Wifi),
+            new("receipt", "Bills", Icons.Material.Rounded.ReceiptLong),
+            new("payments", "Payments", Icons.Material.Rounded.Payments),
+            new("bank", "Banking", Icons.Material.Rounded.AccountBalance),
+            new("card", "Card", Icons.Material.Rounded.CreditCard),
+            new("cash", "Cash", Icons.Material.Rounded.Paid),
+            new("savings", "Savings", Icons.Material.Rounded.Savings),
+            new("phone", "Phone", Icons.Material.Rounded.PhoneIphone),
+            new("work", "Work", Icons.Material.Rounded.Work),
+            new("school", "Education", Icons.Material.Rounded.School),
+            new("health", "Health", Icons.Material.Rounded.MedicalServices),
+            new("fitness", "Fitness", Icons.Material.Rounded.FitnessCenter),
+            new("family", "Family", Icons.Material.Rounded.FamilyRestroom),
+            new("childcare", "Child care", Icons.Material.Rounded.ChildCare),
+            new("clothes", "Clothes", Icons.Material.Rounded.Checkroom),
+            new("personal-care", "Personal care", Icons.Material.Rounded.Spa),
+            new("hair", "Hair", Icons.Material.Rounded.ContentCut),
+            new("gifts", "Gifts", Icons.Material.Rounded.CardGiftcard),
+            new("entertainment", "Entertainment", Icons.Material.Rounded.Movie),
+            new("music", "Music", Icons.Material.Rounded.MusicNote),
+            new("games", "Games", Icons.Material.Rounded.SportsEsports),
+            new("repairs", "Repairs", Icons.Material.Rounded.Handyman),
+            new("insurance", "Insurance", Icons.Material.Rounded.Shield),
+            new("heart", "Support", Icons.Material.Rounded.Favorite)
         ];
 
         private readonly ApexCharts.ApexChartOptions<CashflowPoint> cashflowChartOptions = ZakaApexChartOptions.Currency<CashflowPoint>();
@@ -373,6 +418,8 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
         }
 
         private string CategoryDialogTitle => editingCategoryId.HasValue ? "Edit category" : "New category";
+
+        private sealed record CategoryIconOption(string Key, string Label, string Icon);
 
         private bool IsAddCategoryRuleDisabled =>
             categoryRuleProviders.Count == 0 ||
@@ -1443,6 +1490,21 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
             return SelectedTransactionCategory?.Id == category.Id ? "selected" : string.Empty;
         }
 
+        private static string GetCategoryIcon(string? icon)
+        {
+            var selectedIcon = CategoryIconOptions.FirstOrDefault(option =>
+                string.Equals(option.Key, icon, StringComparison.OrdinalIgnoreCase));
+
+            return selectedIcon?.Icon ?? Icons.Material.Rounded.Category;
+        }
+
+        private string GetCategoryIconOptionClass(CategoryIconOption option)
+        {
+            return string.Equals(option.Key, categoryIcon, StringComparison.OrdinalIgnoreCase)
+                ? "selected"
+                : string.Empty;
+        }
+
         private bool CanNavigateBackCategory => categoryNavigationBackIds.Count > 0;
 
         private bool CanNavigateForwardCategory => categoryNavigationForwardIds.Count > 0;
@@ -1780,6 +1842,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
             editingCategoryId = null;
             categoryParentId = null;
             categoryName = null;
+            categoryIcon = DefaultCategoryIconKey;
             categoryRules = [];
             componentCategoryIds = [];
             excludedComponentCategoryIds = [];
@@ -1793,6 +1856,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
             editingCategoryId = null;
             categoryParentId = parentCategory.Id;
             categoryName = null;
+            categoryIcon = DefaultCategoryIconKey;
             categoryRules = [];
             componentCategoryIds = [];
             excludedComponentCategoryIds = [];
@@ -1806,6 +1870,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
             editingCategoryId = category.Id;
             categoryParentId = category.ParentCategoryId;
             categoryName = category.Name;
+            categoryIcon = string.IsNullOrWhiteSpace(category.Icon) ? DefaultCategoryIconKey : category.Icon;
             categoryRules = category.Rules
                 .Select(rule => new SaveTransactionCategoryRuleRequest(
                     rule.Provider,
@@ -1833,6 +1898,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
             isCategoryRuleDialogOpen = false;
             editingCategoryId = null;
             categoryParentId = null;
+            categoryIcon = DefaultCategoryIconKey;
             categoryActionErrorMessage = null;
             componentCategoryIds = [];
             excludedComponentCategoryIds = [];
@@ -1855,7 +1921,8 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
                     categoryRules,
                     componentCategoryIds,
                     excludedComponentCategoryIds,
-                    categoryParentId);
+                    categoryParentId,
+                    categoryIcon);
 
                 TransactionCategory savedCategory;
                 if (editingCategoryId.HasValue)

@@ -8,6 +8,8 @@ namespace KMLabs.ZakaInsights.DataAccess.Categorization.Entities
 
         public string Name { get; set; } = string.Empty;
 
+        public string Icon { get; set; } = string.Empty;
+
         public DateTime CreatedAtUtc { get; set; }
 
         public int? ParentCategoryId { get; set; }

@@ -2577,8 +2577,53 @@ body.dark-mode .apexcharts-menu-item:hover {
 .transaction-category-modal > .panel-heading,
 .transaction-category-modal > .mud-alert,
 .transaction-category-modal > .mud-input-control,
+.transaction-category-modal > .category-icon-picker,
 .transaction-category-modal > .modal-actions {
     flex: 0 0 auto;
+}
+
+.category-icon-picker {
+    display: grid;
+    gap: 8px;
+}
+
+.category-icon-picker > span {
+    color: #606060;
+    font-size: 0.76rem;
+    font-weight: 900;
+    text-transform: uppercase;
+}
+
+.category-icon-picker > div {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(42px, 42px));
+    gap: 8px;
+    max-height: 150px;
+    overflow-y: auto;
+    overflow-x: hidden;
+    padding: 8px;
+    border: 1px solid #e1e1e1;
+    border-radius: 10px;
+    scrollbar-gutter: stable;
+}
+
+.category-icon-picker button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 42px;
+    height: 42px;
+    color: #202020;
+    background: #ffffff;
+    border: 1px solid #d8d8d8;
+    border-radius: 8px;
+    cursor: pointer;
+}
+
+.category-icon-picker button.selected {
+    color: #ffffff;
+    background: #050505;
+    border-color: #050505;
 }
 
 .transaction-category-modal-body {
@@ -3073,6 +3118,35 @@ body.dark-mode .apexcharts-menu-item:hover {
     box-shadow: inset 0 0 0 2px #050505;
 }
 
+.transaction-category-list .savings-goal-list button {
+    grid-template-columns: 42px minmax(0, 1fr);
+    align-items: center;
+    gap: 12px;
+    min-height: 78px;
+    max-height: 78px;
+    padding: 12px 14px;
+}
+
+.category-card-icon,
+.category-detail-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 42px;
+    height: 42px;
+    color: #050505;
+    background: #f1f1f1;
+    border: 1px solid #d8d8d8;
+    border-radius: 8px;
+    flex: 0 0 42px;
+}
+
+.category-card-copy {
+    min-width: 0;
+    display: grid !important;
+    gap: 5px;
+}
+
 .savings-goal-list button span,
 .savings-goal-detail-header {
     display: flex;
@@ -3081,8 +3155,16 @@ body.dark-mode .apexcharts-menu-item:hover {
     gap: 12px;
 }
 
+.transaction-category-list .category-card-icon,
+.category-detail-icon {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+}
+
 .category-detail-header {
     justify-content: flex-start;
+    align-items: center;
 }
 
 .category-detail-nav {
@@ -3101,11 +3183,37 @@ body.dark-mode .apexcharts-menu-item:hover {
     margin-left: auto;
 }
 
+.category-detail-title {
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.category-detail-title > div {
+    min-width: 0;
+    display: grid;
+    gap: 2px;
+}
+
+.category-detail-title h3 {
+    overflow-wrap: anywhere;
+}
+
 .savings-goal-list button strong {
     min-width: 0;
     color: #050505;
     font-size: 0.86rem;
     font-weight: 950;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.transaction-category-list .savings-goal-list button strong,
+.transaction-category-list .savings-goal-list button small {
+    display: block;
+    min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -5614,6 +5722,20 @@ body.dark-mode .savings-goal-detail-panel strong,
 body.dark-mode .transaction-category-list strong,
 body.dark-mode .transaction-category-detail strong {
     color: #f4f4f4 !important;
+}
+
+body.dark-mode .category-card-icon,
+body.dark-mode .category-detail-icon,
+body.dark-mode .category-icon-picker button {
+    color: #f4f4f4 !important;
+    background: #242424 !important;
+    border-color: #3a3a3a !important;
+}
+
+body.dark-mode .category-icon-picker button.selected {
+    color: #050505 !important;
+    background: #f4f4f4 !important;
+    border-color: #f4f4f4 !important;
 }
 
 body.dark-mode .savings-empty-panel span,

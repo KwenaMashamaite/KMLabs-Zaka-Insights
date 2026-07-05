@@ -239,6 +239,7 @@ namespace KMLabs.ZakaInsights.Application.Services
             {
                 UserId = _currentUser.UserId,
                 Name = request.Name.Trim(),
+                Icon = NormalizeCategoryIcon(request.Icon),
                 ParentCategoryId = parentCategory?.Id,
                 ParentCategory = parentCategory,
                 CreatedAtUtc = DateTime.UtcNow
@@ -293,6 +294,7 @@ namespace KMLabs.ZakaInsights.Application.Services
 
             var parentCategory = await GetParentCategoryAsync(request.ParentCategoryId, id, ct);
             category.Name = request.Name.Trim();
+            category.Icon = NormalizeCategoryIcon(request.Icon);
             category.ParentCategoryId = parentCategory?.Id;
             category.ParentCategory = parentCategory;
             _categorizationDb.TransactionCategoryRules.RemoveRange(category.Rules);
@@ -374,6 +376,11 @@ namespace KMLabs.ZakaInsights.Application.Services
                 await DeleteSubcategoriesAsync(subcategory.Id, ct);
                 _categorizationDb.TransactionCategories.Remove(subcategory);
             }
+        }
+
+        private static string NormalizeCategoryIcon(string? icon)
+        {
+            return string.IsNullOrWhiteSpace(icon) ? "category" : icon.Trim();
         }
 
         /// <inheritdoc />

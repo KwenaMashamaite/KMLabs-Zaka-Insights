@@ -668,10 +668,13 @@
                                         <button type="button"
                                                 class="@GetCategoryCardClass(category)"
                                                 @onclick="() => SelectTransactionCategory(category.Id)">
-                                            <span>
-                                                <strong>@category.Name</strong>
+                                            <span class="category-card-icon">
+                                                <MudIcon Icon="@GetCategoryIcon(category.Icon)" Size="Size.Small" />
                                             </span>
-                                            <small>Created @category.CreatedAtUtc.ToString("dd MMM yyyy")</small>
+                                            <span class="category-card-copy">
+                                                <strong>@category.Name</strong>
+                                                <small>Created @category.CreatedAtUtc.ToString("dd MMM yyyy")</small>
+                                            </span>
                                         </button>
                                     }
                                     </div>
@@ -708,9 +711,14 @@
                                                                aria-label="Forward" />
                                             }
                                         </div>
-                                        <div>
-                                            <span>Selected category</span>
-                                            <h3>@SelectedTransactionCategory.Name</h3>
+                                        <div class="category-detail-title">
+                                            <span class="category-detail-icon">
+                                                <MudIcon Icon="@GetCategoryIcon(SelectedTransactionCategory.Icon)" Size="Size.Medium" />
+                                            </span>
+                                            <div>
+                                                <span>Selected category</span>
+                                                <h3>@SelectedTransactionCategory.Name</h3>
+                                            </div>
                                         </div>
                                         <div class="savings-goal-header-actions">
                                             <button type="button" @onclick="() => OpenCreateSubcategoryDialog(SelectedTransactionCategory)">Add subcategory</button>
@@ -1444,6 +1452,22 @@
                               Variant="Variant.Outlined"
                               Margin="Margin.Dense"
                               @bind-Value="categoryName" />
+
+                <div class="category-icon-picker">
+                    <span>Icon</span>
+                    <div>
+                        @foreach (var iconOption in CategoryIconOptions)
+                        {
+                            <button type="button"
+                                    class="@GetCategoryIconOptionClass(iconOption)"
+                                    title="@iconOption.Label"
+                                    aria-label="@iconOption.Label"
+                                    @onclick="() => categoryIcon = iconOption.Key">
+                                <MudIcon Icon="@iconOption.Icon" Size="Size.Small" />
+                            </button>
+                        }
+                    </div>
+                </div>
 
                 <div class="modal-scroll-body transaction-category-modal-body">
                 <div class="category-rule-builder">

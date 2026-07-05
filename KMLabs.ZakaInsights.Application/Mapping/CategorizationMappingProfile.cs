@@ -28,6 +28,7 @@ namespace KMLabs.ZakaInsights.Application.Mapping
             return new TransactionCategory(
                 category.Id,
                 category.Name,
+                string.IsNullOrWhiteSpace(category.Icon) ? "category" : category.Icon,
                 category.CreatedAtUtc,
                 category.ParentCategoryId,
                 category.ParentCategory?.Name,

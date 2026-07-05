@@ -20,6 +20,10 @@ namespace KMLabs.ZakaInsights.DataAccess.Categorization.Configurations
                 .IsRequired()
                 .HasMaxLength(120);
 
+            builder.Property(category => category.Icon)
+                .IsRequired()
+                .HasMaxLength(40);
+
             builder.HasIndex(category => new { category.UserId, category.Name })
                 .IsUnique();
 
