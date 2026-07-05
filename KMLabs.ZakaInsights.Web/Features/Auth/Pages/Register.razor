@@ -44,13 +44,18 @@
                 <input name="Password" type="password" autocomplete="new-password" minlength="8" required />
             </label>
 
+            <label class="auth-field">
+                <span>Confirm password</span>
+                <input name="ConfirmPassword" type="password" autocomplete="new-password" minlength="8" required />
+            </label>
+
             <button class="auth-submit" type="submit">Create account</button>
         </form>
 
         @if (!string.IsNullOrWhiteSpace(GoogleClientId))
         {
             <div class="auth-divider"><span>Or continue with</span></div>
-            <form id="register-google-auth-form" method="post" action="/auth/google">
+            <form id="register-google-auth-form" method="post" action="/auth/google/register">
                 <input id="register-google-id-token" type="hidden" name="IdToken" />
             </form>
             <div id="register-google-button" class="google-auth-button"></div>

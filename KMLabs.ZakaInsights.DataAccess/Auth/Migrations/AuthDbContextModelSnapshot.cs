@@ -102,6 +102,13 @@ namespace KMLabs.ZakaInsights.DataAccess.Auth.Migrations
                         .HasMaxLength(1000)
                         .HasColumnType("character varying(1000)");
 
+                    b.Property<DateTime?>("PasswordResetCodeExpiresAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("PasswordResetCodeHash")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
                     b.Property<string>("SignInOtpChallengeHash")
                         .HasMaxLength(128)
                         .HasColumnType("character varying(128)");

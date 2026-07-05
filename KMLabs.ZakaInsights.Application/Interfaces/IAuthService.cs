@@ -40,6 +40,14 @@ namespace KMLabs.ZakaInsights.Application.Interfaces
         Task<AuthSignInResponse> GoogleLoginAsync(GoogleLoginRequest request, CancellationToken ct = default);
 
         /// <summary>
+        /// Creates an account using a verified Google identity token.
+        /// </summary>
+        /// <param name="request">The Google registration token.</param>
+        /// <param name="ct">A token used to cancel the request.</param>
+        /// <returns>A sign-in result requiring OTP verification or an access token when OTP is disabled.</returns>
+        Task<AuthSignInResponse> GoogleRegisterAsync(GoogleLoginRequest request, CancellationToken ct = default);
+
+        /// <summary>
         /// Verifies the one-time password sent after a successful sign-in attempt.
         /// </summary>
         /// <param name="request">The sign-in challenge and verification code.</param>
@@ -54,6 +62,22 @@ namespace KMLabs.ZakaInsights.Application.Interfaces
         /// <param name="ct">A token used to cancel the request.</param>
         /// <returns>The refreshed sign-in challenge details.</returns>
         Task<AuthSignInResponse> ResendSignInOtpAsync(ResendSignInOtpRequest request, CancellationToken ct = default);
+
+        /// <summary>
+        /// Sends a short-lived password reset code to an email/password account.
+        /// </summary>
+        /// <param name="request">The password reset request details.</param>
+        /// <param name="ct">A token used to cancel the request.</param>
+        /// <returns>A task that completes when the reset request has been processed.</returns>
+        Task RequestPasswordResetAsync(RequestPasswordResetRequest request, CancellationToken ct = default);
+
+        /// <summary>
+        /// Resets an email/password account password using a valid reset code.
+        /// </summary>
+        /// <param name="request">The reset code and replacement password.</param>
+        /// <param name="ct">A token used to cancel the request.</param>
+        /// <returns>A task that completes when the password has been reset.</returns>
+        Task ResetPasswordAsync(ResetPasswordRequest request, CancellationToken ct = default);
 
         /// <summary>
         /// Gets the profile for a signed-in account.

@@ -23,6 +23,9 @@ namespace KMLabs.ZakaInsights.Web.Features.Auth.Pages
         [SupplyParameterFromQuery(Name = "accountDeleted")]
         public bool AccountDeleted { get; set; }
 
+        [SupplyParameterFromQuery(Name = "passwordReset")]
+        public bool PasswordReset { get; set; }
+
         private string? GoogleClientId => Configuration["Authentication:Google:ClientId"];
 
         private string? googleErrorMessage;

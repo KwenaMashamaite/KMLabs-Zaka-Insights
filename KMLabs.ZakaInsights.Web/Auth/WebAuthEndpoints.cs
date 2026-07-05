@@ -18,7 +18,10 @@ namespace KMLabs.ZakaInsights.Web.Auth
             endpoints.MapPost("/auth/verify-email", VerifyEmailAsync).DisableAntiforgery();
             endpoints.MapPost("/auth/verify-sign-in-otp", VerifySignInOtpAsync).DisableAntiforgery();
             endpoints.MapPost("/auth/resend-sign-in-otp", ResendSignInOtpAsync).DisableAntiforgery();
+            endpoints.MapPost("/auth/password-reset/request", RequestPasswordResetAsync).DisableAntiforgery();
+            endpoints.MapPost("/auth/password-reset/confirm", ResetPasswordAsync).DisableAntiforgery();
             endpoints.MapPost("/auth/google", GoogleLoginAsync).DisableAntiforgery();
+            endpoints.MapPost("/auth/google/register", GoogleRegisterAsync).DisableAntiforgery();
             endpoints.MapPost("/auth/profile", UpdateProfileAsync).DisableAntiforgery().RequireAuthorization();
             endpoints.MapPost("/auth/logout", LogoutAsync).DisableAntiforgery().RequireAuthorization();
             endpoints.MapPost("/auth/account/delete", DeleteAccountAsync).DisableAntiforgery().RequireAuthorization();
@@ -62,6 +65,11 @@ namespace KMLabs.ZakaInsights.Web.Auth
             IHttpClientFactory httpClientFactory,
             CancellationToken ct)
         {
+            if (!string.Equals(form.Password, form.ConfirmPassword, StringComparison.Ordinal))
+            {
+                return RedirectWithError("/register", "Passwords do not match.", form.Email);
+            }
+
             var response = await PostAsync<RegisterForm, object>(
                 httpClientFactory,
                 "api/auth/register",
@@ -153,6 +161,45 @@ namespace KMLabs.ZakaInsights.Web.Auth
             return RedirectToOtp(httpContext, response.Data, form.ReturnUrl);
         }
 
+        private static async Task<IResult> RequestPasswordResetAsync(
+            [FromForm] RequestPasswordResetForm form,
+            IHttpClientFactory httpClientFactory,
+            CancellationToken ct)
+        {
+            var response = await PostAsync<RequestPasswordResetForm, object>(
+                httpClientFactory,
+                "api/auth/password-reset/request",
+                form,
+                ct);
+
+            return response.Success
+                ? Results.Redirect($"/reset-password?email={Uri.EscapeDataString(form.Email)}&requested=true")
+                : RedirectWithError("/forgot-password", response.Message, form.Email);
+        }
+
+        private static async Task<IResult> ResetPasswordAsync(
+            [FromForm] ResetPasswordForm form,
+            IHttpClientFactory httpClientFactory,
+            CancellationToken ct)
+        {
+            if (!string.Equals(form.Password, form.ConfirmPassword, StringComparison.Ordinal))
+            {
+                return RedirectWithError("/reset-password", "Passwords do not match.", form.Email);
+            }
+
+            var request = new ResetPasswordRequest(form.Email, form.Code, form.Password);
+
+            var response = await PostAsync<ResetPasswordRequest, object>(
+                httpClientFactory,
+                "api/auth/password-reset/confirm",
+                request,
+                ct);
+
+            return response.Success
+                ? Results.Redirect("/login?passwordReset=true")
+                : RedirectWithError("/reset-password", response.Message, form.Email);
+        }
+
         private static async Task<IResult> GoogleLoginAsync(
             [FromForm] GoogleLoginForm form,
             IHttpClientFactory httpClientFactory,
@@ -178,6 +225,37 @@ namespace KMLabs.ZakaInsights.Web.Auth
             if (response.Data.Token == null)
             {
                 return RedirectWithError("/login", "Sign-in could not be completed.", null);
+            }
+
+            await SignInAsync(httpContext, response.Data.Token);
+            return Results.Redirect("/insights");
+        }
+
+        private static async Task<IResult> GoogleRegisterAsync(
+            [FromForm] GoogleLoginForm form,
+            IHttpClientFactory httpClientFactory,
+            HttpContext httpContext,
+            CancellationToken ct)
+        {
+            var response = await PostAsync<GoogleLoginForm, AuthSignInResponse>(
+                httpClientFactory,
+                "api/auth/google/register",
+                form,
+                ct);
+
+            if (!response.Success || response.Data == null)
+            {
+                return RedirectWithError("/register", response.Message, null);
+            }
+
+            if (response.Data.RequiresOtp)
+            {
+                return RedirectToOtp(httpContext, response.Data, "/insights");
+            }
+
+            if (response.Data.Token == null)
+            {
+                return RedirectWithError("/register", "Account could not be created.", null);
             }
 
             await SignInAsync(httpContext, response.Data.Token);

@@ -2033,6 +2033,26 @@ body.dark-mode .apexcharts-menu-item:hover {
     background: #ffffff;
 }
 
+.table-sort-header {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    max-width: 100%;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    font-weight: 950;
+    cursor: pointer;
+}
+
+.table-sort-header .mud-icon-root {
+    width: 16px;
+    height: 16px;
+    font-size: 16px;
+}
+
 .insights-native-table tbody tr:nth-child(even) td {
     background: #f7f7f7;
 }

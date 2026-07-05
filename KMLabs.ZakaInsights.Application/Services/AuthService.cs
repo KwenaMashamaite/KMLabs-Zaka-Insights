@@ -147,34 +147,67 @@ namespace KMLabs.ZakaInsights.Application.Services
             }
 
             var email = NormalizeEmail(googleProfile.Email);
-            var user = await _db.Users.FirstOrDefaultAsync(item => item.NormalizedEmail == email, ct);
+            var user = await _db.Users.FirstOrDefaultAsync(
+                item => item.NormalizedEmail == email && item.GoogleSubject == googleProfile.Subject,
+                ct);
 
             if (user == null)
             {
-                user = new AuthUser
-                {
-                    Name = googleProfile.GivenName,
-                    Surname = googleProfile.FamilyName,
-                    Email = googleProfile.Email,
-                    NormalizedEmail = email,
-                    EmailVerified = true,
-                    GoogleSubject = googleProfile.Subject,
-                    CreatedAt = DateTime.UtcNow,
-                    UpdatedAt = DateTime.UtcNow
-                };
-
-                _db.Users.Add(user);
-            }
-            else
-            {
-                user.GoogleSubject ??= googleProfile.Subject;
-                user.EmailVerified = true;
-                user.UpdatedAt = DateTime.UtcNow;
+                throw new AuthUnauthorizedException("No Google account was found for this sign-in.");
             }
 
+            user.EmailVerified = true;
+            user.UpdatedAt = DateTime.UtcNow;
             await _db.SaveChangesAsync(ct);
 
-            return await CreateSignInResponseAsync(user, ct);
+            return new AuthSignInResponse(
+                false,
+                MaskEmail(user.Email),
+                null,
+                null,
+                _authenticationOptions.VerificationCodeLength,
+                await CreateTokenResponseAsync(user, ct));
+        }
+
+        /// <inheritdoc />
+        public async Task<AuthSignInResponse> GoogleRegisterAsync(GoogleLoginRequest request, CancellationToken ct = default)
+        {
+            var googleProfile = await _googleTokenValidator.ValidateAsync(request.IdToken, ct);
+            if (googleProfile == null)
+            {
+                throw new AuthUnauthorizedException("Google registration could not be verified.");
+            }
+
+            var email = NormalizeEmail(googleProfile.Email);
+            var existing = await _db.Users.FirstOrDefaultAsync(item => item.NormalizedEmail == email, ct);
+            if (existing != null)
+            {
+                throw new AuthConflictException("An account with this email already exists.");
+            }
+
+            var user = new AuthUser
+            {
+                Name = googleProfile.GivenName,
+                Surname = googleProfile.FamilyName,
+                Email = googleProfile.Email,
+                NormalizedEmail = email,
+                EmailVerified = true,
+                GoogleSubject = googleProfile.Subject,
+                CreatedAt = DateTime.UtcNow,
+                UpdatedAt = DateTime.UtcNow
+            };
+
+            _db.Users.Add(user);
+            await _db.SaveChangesAsync(ct);
+
+            _logger.LogInformation("Registered Google account for {Email}.", user.Email);
+            return new AuthSignInResponse(
+                false,
+                MaskEmail(user.Email),
+                null,
+                null,
+                _authenticationOptions.VerificationCodeLength,
+                await CreateTokenResponseAsync(user, ct));
         }
 
         /// <inheritdoc />
@@ -224,6 +257,61 @@ namespace KMLabs.ZakaInsights.Application.Services
                 user.SignInOtpCodeExpiresAt,
                 _authenticationOptions.VerificationCodeLength,
                 null);
+        }
+
+        /// <inheritdoc />
+        public async Task RequestPasswordResetAsync(
+            RequestPasswordResetRequest request,
+            CancellationToken ct = default)
+        {
+            var user = await FindByEmailAsync(request.Email, ct);
+            if (user == null)
+            {
+                throw new AuthValidationException("No account was found with this email address.");
+            }
+
+            if (string.IsNullOrWhiteSpace(user.PasswordHash))
+            {
+                throw new AuthValidationException("This account uses Google sign-in and does not have a password to reset.");
+            }
+
+            await SetPasswordResetCodeAsync(user, ct);
+            await _db.SaveChangesAsync(ct);
+        }
+
+        /// <inheritdoc />
+        public async Task ResetPasswordAsync(ResetPasswordRequest request, CancellationToken ct = default)
+        {
+            var user = await FindByEmailAsync(request.Email, ct);
+            if (user == null ||
+                string.IsNullOrWhiteSpace(user.PasswordHash) ||
+                user.PasswordResetCodeHash == null ||
+                user.PasswordResetCodeExpiresAt < DateTime.UtcNow ||
+                !_verificationCodeService.Verify(request.Code.Trim(), user.PasswordResetCodeHash))
+            {
+                throw new AuthValidationException("The reset code is invalid or has expired.");
+            }
+
+            user.PasswordHash = _passwordHasher.HashPassword(user, request.Password);
+            user.PasswordResetCodeHash = null;
+            user.PasswordResetCodeExpiresAt = null;
+            user.SignInOtpCodeHash = null;
+            user.SignInOtpCodeExpiresAt = null;
+            user.SignInOtpChallengeHash = null;
+            user.UpdatedAt = DateTime.UtcNow;
+
+            var activeTokens = await _db.AccessTokens
+                .Where(token => token.UserId == user.Id && token.RevokedAt == null)
+                .ToListAsync(ct);
+
+            foreach (var token in activeTokens)
+            {
+                token.RevokedAt = DateTime.UtcNow;
+            }
+
+            await _db.SaveChangesAsync(ct);
+            await SendPasswordResetConfirmationAsync(user, ct);
+            _logger.LogInformation("Password reset completed for {Email}.", user.Email);
         }
 
         /// <inheritdoc />
@@ -336,6 +424,40 @@ namespace KMLabs.ZakaInsights.Application.Services
             await _emailSender.SendAsync(message, ct);
         }
 
+        private async Task SetPasswordResetCodeAsync(AuthUser user, CancellationToken ct)
+        {
+            var code = _verificationCodeService.CreateCode();
+            user.PasswordResetCodeHash = _verificationCodeService.Hash(code);
+            user.PasswordResetCodeExpiresAt = DateTime.UtcNow.AddMinutes(_authenticationOptions.PasswordResetCodeMinutes);
+            user.UpdatedAt = DateTime.UtcNow;
+
+            var body = await RenderPasswordResetOtpEmailAsync(
+                user.Name,
+                code,
+                _authenticationOptions.PasswordResetCodeMinutes);
+
+            var message = new EmailMessage(
+                user.Email,
+                user.Name,
+                "Reset your ZakaInsights password",
+                body);
+
+            await _emailSender.SendAsync(message, ct);
+        }
+
+        private async Task SendPasswordResetConfirmationAsync(AuthUser user, CancellationToken ct)
+        {
+            var body = await RenderPasswordResetConfirmationEmailAsync(user.Name);
+
+            var message = new EmailMessage(
+                user.Email,
+                user.Name,
+                "Your ZakaInsights password was reset",
+                body);
+
+            await _emailSender.SendAsync(message, ct);
+        }
+
         private async Task<AuthSignInResponse> CreateSignInResponseAsync(
             AuthUser user,
             CancellationToken ct)
@@ -401,6 +523,24 @@ namespace KMLabs.ZakaInsights.Application.Services
                 [nameof(SignInOtp.Name)] = name,
                 [nameof(SignInOtp.Code)] = code,
                 [nameof(SignInOtp.ExpiresInMinutes)] = expiresInMinutes
+            });
+        }
+
+        private Task<string> RenderPasswordResetOtpEmailAsync(string name, string code, int expiresInMinutes)
+        {
+            return _razorComponentRenderer.RenderAsync<PasswordResetOtp>(new Dictionary<string, object?>
+            {
+                [nameof(PasswordResetOtp.Name)] = name,
+                [nameof(PasswordResetOtp.Code)] = code,
+                [nameof(PasswordResetOtp.ExpiresInMinutes)] = expiresInMinutes
+            });
+        }
+
+        private Task<string> RenderPasswordResetConfirmationEmailAsync(string name)
+        {
+            return _razorComponentRenderer.RenderAsync<PasswordResetConfirmation>(new Dictionary<string, object?>
+            {
+                [nameof(PasswordResetConfirmation.Name)] = name
             });
         }
 

@@ -26,6 +26,10 @@ namespace KMLabs.ZakaInsights.DataAccess.Auth.Entities
 
         public string? SignInOtpChallengeHash { get; set; }
 
+        public string? PasswordResetCodeHash { get; set; }
+
+        public DateTime? PasswordResetCodeExpiresAt { get; set; }
+
         public string? GoogleSubject { get; set; }
 
         public DateTime CreatedAt { get; set; }

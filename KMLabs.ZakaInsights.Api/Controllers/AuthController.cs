@@ -98,6 +98,24 @@ namespace KMLabs.ZakaInsights.Api.Controllers
         }
 
         /// <summary>
+        /// Creates an account with a Google identity token.
+        /// </summary>
+        /// <param name="request">The Google identity token returned by Google sign-up.</param>
+        /// <param name="ct">Stops the request when the client disconnects.</param>
+        /// <returns>A sign-in result. OTP verification is required when configured.</returns>
+        [AllowAnonymous]
+        [HttpPost("google/register")]
+        public async Task<IActionResult> GoogleRegister(GoogleLoginRequest request, CancellationToken ct)
+        {
+            var signIn = await _authService.GoogleRegisterAsync(request, ct);
+            var result = ApiResponse<AuthSignInResponse>.SuccessResponse(
+                signIn.RequiresOtp ? "Sign-in code sent." : "Account created successfully.",
+                signIn);
+
+            return Ok(result);
+        }
+
+        /// <summary>
         /// Verifies the OTP sent after a successful sign-in attempt.
         /// </summary>
         /// <param name="request">The sign-in challenge details and verification code.</param>
@@ -129,6 +147,42 @@ namespace KMLabs.ZakaInsights.Api.Controllers
         {
             var signIn = await _authService.ResendSignInOtpAsync(request, ct);
             var result = ApiResponse<AuthSignInResponse>.SuccessResponse("Sign-in code sent.", signIn);
+
+            return Ok(result);
+        }
+
+        /// <summary>
+        /// Sends a password reset code to an email/password account.
+        /// </summary>
+        /// <param name="request">The email address requesting a password reset.</param>
+        /// <param name="ct">Stops the request when the client disconnects.</param>
+        /// <returns>A generic confirmation that the request was processed.</returns>
+        [AllowAnonymous]
+        [HttpPost("password-reset/request")]
+        public async Task<IActionResult> RequestPasswordReset(
+            RequestPasswordResetRequest request,
+            CancellationToken ct)
+        {
+            await _authService.RequestPasswordResetAsync(request, ct);
+            var result = ApiResponse<object>.SuccessResponse("Reset code sent.");
+
+            return Ok(result);
+        }
+
+        /// <summary>
+        /// Resets an email/password account password using a valid reset code.
+        /// </summary>
+        /// <param name="request">The reset code and new password.</param>
+        /// <param name="ct">Stops the request when the client disconnects.</param>
+        /// <returns>A confirmation that the password was reset.</returns>
+        [AllowAnonymous]
+        [HttpPost("password-reset/confirm")]
+        public async Task<IActionResult> ResetPassword(
+            ResetPasswordRequest request,
+            CancellationToken ct)
+        {
+            await _authService.ResetPasswordAsync(request, ct);
+            var result = ApiResponse<object>.SuccessResponse("Password reset successfully.");
 
             return Ok(result);
         }

@@ -494,7 +494,15 @@
                                     </colgroup>
                                     <thead>
                                         <tr>
-                                            <th>Date</th>
+                                            <th>
+                                                <button type="button"
+                                                        class="table-sort-header @(IsDateSortActive ? "active" : string.Empty)"
+                                                        @onclick="SortTransactionsByDateAsync"
+                                                        aria-label="Sort transactions by date">
+                                                    <span>Date</span>
+                                                    <MudIcon Icon="@DateSortIcon" Size="Size.Small" />
+                                                </button>
+                                            </th>
                                             @if (IsMultipleProvidersSelected)
                                             {
                                                 <th>Bank</th>

@@ -16,6 +16,11 @@
             <MudAlert Severity="Severity.Success" Variant="Variant.Outlined" Dense="true">Your account has been deleted.</MudAlert>
         }
 
+        @if (PasswordReset)
+        {
+            <MudAlert Severity="Severity.Success" Variant="Variant.Outlined" Dense="true">Your password has been reset. Sign in with your new password.</MudAlert>
+        }
+
         @if (!string.IsNullOrWhiteSpace(Error))
         {
             <MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Dense="true">@Error</MudAlert>
@@ -41,6 +46,10 @@
 
             <button class="auth-submit" type="submit">Sign in</button>
         </form>
+
+        <p class="auth-secondary auth-secondary-tight">
+            <a href="/forgot-password">Forgot password?</a>
+        </p>
 
         @if (!string.IsNullOrWhiteSpace(GoogleClientId))
         {

@@ -10,6 +10,8 @@ namespace KMLabs.ZakaInsights.Application.Options
 
         public int VerificationCodeLength { get; set; }
 
+        public int PasswordResetCodeMinutes { get; set; }
+
         public bool OtpVerificationEnabled { get; set; }
     }
 }

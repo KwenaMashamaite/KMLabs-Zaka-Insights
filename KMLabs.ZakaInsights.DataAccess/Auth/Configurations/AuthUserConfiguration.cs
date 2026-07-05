@@ -43,6 +43,9 @@ namespace KMLabs.ZakaInsights.DataAccess.Auth.Configurations
             builder.Property(user => user.SignInOtpChallengeHash)
                 .HasMaxLength(128);
 
+            builder.Property(user => user.PasswordResetCodeHash)
+                .HasMaxLength(128);
+
             builder.Property(user => user.GoogleSubject)
                 .HasMaxLength(256);
 

@@ -9,6 +9,7 @@ using KMLabs.ZakaInsights.Web.Shared.Charts;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Rendering;
 using Microsoft.AspNetCore.Components.Web;
+using MudBlazor;
 using System.Globalization;
 
 namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
@@ -174,6 +175,13 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
         private string FilterButtonText => filtersExpanded ? "Hide filters" : "Show filters";
 
         private string SortButtonText => sortExpanded ? "Hide sort" : "Show sort";
+
+        private bool IsDateSortActive =>
+            string.Equals(sortBy, nameof(ZInTransactionSortBy.Date), StringComparison.OrdinalIgnoreCase);
+
+        private string DateSortIcon => sortDirection == TransactionSortDirection.Ascending
+            ? Icons.Material.Rounded.ArrowUpward
+            : Icons.Material.Rounded.ArrowDownward;
 
         private string ActiveViewTitle => activeView switch
         {
@@ -698,6 +706,23 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
         private async Task OnSortDirectionChanged(TransactionSortDirection value)
         {
             sortDirection = value;
+            await LoadInsightsAsync();
+        }
+
+        private async Task SortTransactionsByDateAsync()
+        {
+            if (IsDateSortActive)
+            {
+                sortDirection = sortDirection == TransactionSortDirection.Ascending
+                    ? TransactionSortDirection.Descending
+                    : TransactionSortDirection.Ascending;
+            }
+            else
+            {
+                sortBy = nameof(ZInTransactionSortBy.Date);
+                sortDirection = TransactionSortDirection.Descending;
+            }
+
             await LoadInsightsAsync();
         }
 
