@@ -789,8 +789,7 @@ namespace KMLabs.ZakaInsights.Application.Services
                 new ZInTransactionFilter
                 {
                     FromDate = fromDate,
-                    ToDate = toDate,
-                    MinimumMoneyOut = 0.01m
+                    ToDate = toDate
                 },
                 ct);
 
@@ -821,8 +820,7 @@ namespace KMLabs.ZakaInsights.Application.Services
                     new CapitecBankTransactionFilter
                     {
                         FromDate = fromDate,
-                        ToDate = toDate,
-                        MinimumMoneyOut = 0.01m
+                        ToDate = toDate
                     },
                     ct);
 
