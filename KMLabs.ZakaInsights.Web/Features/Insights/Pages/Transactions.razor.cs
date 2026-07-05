@@ -709,7 +709,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
             await LoadInsightsAsync();
         }
 
-        private async Task SortTransactionsByDateAsync()
+        private Task SortTransactionsByDateAsync()
         {
             if (IsDateSortActive)
             {
@@ -723,7 +723,9 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
                 sortDirection = TransactionSortDirection.Descending;
             }
 
-            await LoadInsightsAsync();
+            transactions = SortTransactionRows(transactions).ToList();
+            CaptureFilterState();
+            return Task.CompletedTask;
         }
 
         private async Task LoadInsightsAsync()
@@ -799,13 +801,36 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
                     "api/financial-data/transactions/query",
                     new ZInMultiProviderTransactionQueryRequest(queries));
 
-            transactions = result.Transactions
+            var transactionRows = result.Transactions
                 .Select(ToInsightTransactionRow)
-                .OrderByDescending(transaction => transaction.Date)
-                .ThenBy(transaction => transaction.Provider)
-                .ThenBy(transaction => transaction.Description)
                 .ToList();
+            transactions = SortTransactionRows(transactionRows).ToList();
             summaries = result.Summaries;
+        }
+
+        private IEnumerable<InsightTransactionRow> SortTransactionRows(IEnumerable<InsightTransactionRow> rows)
+        {
+            return ParseFinancialSort() switch
+            {
+                ZInTransactionSortBy.Description => SortDirection(rows, row => row.Description)
+                    .ThenBy(row => row.Date),
+                ZInTransactionSortBy.Category => SortDirection(rows, row => row.Category)
+                    .ThenByDescending(row => row.Date),
+                ZInTransactionSortBy.Amount => SortDirection(rows, row => (row.MoneyIn ?? row.MoneyOut ?? row.Fee) ?? 0m)
+                    .ThenByDescending(row => row.Date),
+                _ => SortDirection(rows, row => row.Date)
+                    .ThenBy(row => row.Provider)
+                    .ThenBy(row => row.Description)
+            };
+        }
+
+        private IOrderedEnumerable<InsightTransactionRow> SortDirection<TKey>(
+            IEnumerable<InsightTransactionRow> rows,
+            Func<InsightTransactionRow, TKey> keySelector)
+        {
+            return sortDirection == TransactionSortDirection.Ascending
+                ? rows.OrderBy(keySelector)
+                : rows.OrderByDescending(keySelector);
         }
 
         private bool IsEditingTransactionCategory(InsightTransactionRow transaction) =>
