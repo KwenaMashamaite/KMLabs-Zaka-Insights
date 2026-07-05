@@ -740,16 +740,16 @@
                                Margin="Margin.Dense"
                                Date="budgetToDate"
                                DateChanged="value => budgetToDate = value" />
-                <div class="budget-recurring-row">
-                    <div>
-                        <strong>Recurring budget</strong>
-                        <span>Automatically add this budget to the next salary month.</span>
-                    </div>
+                <label class="budget-recurring-row">
                     <MudSwitch T="bool"
                                Value="budgetIsRecurring"
                                ValueChanged="value => budgetIsRecurring = value"
                                Color="Color.Primary" />
-                </div>
+                    <div>
+                        <strong>Recurring budget</strong>
+                        <span>Automatically add this budget to the next salary month.</span>
+                    </div>
+                </label>
             </div>
 
             <div class="budget-rule-builder">

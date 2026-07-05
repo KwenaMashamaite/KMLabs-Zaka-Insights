@@ -162,7 +162,9 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
 
         private bool IsMultipleProvidersSelected => selectedProviderKeys.Count > 1;
 
-        private int TransactionColumnCount => IsMultipleProvidersSelected ? 9 : 8;
+        private bool ShowBalanceColumn => selectedAccountKeys.Count == 1;
+
+        private int TransactionColumnCount => (IsMultipleProvidersSelected ? 8 : 7) + (ShowBalanceColumn ? 1 : 0);
 
         private TransactionSummary? SelectedSummary =>
             summaries.FirstOrDefault(summary => summary.Name == selectedSummaryName) ?? summaries.FirstOrDefault();
@@ -217,6 +219,12 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
         private decimal TransactionMoneyOutTotal => AggregateTransactions.Sum(transaction => transaction.MoneyOut ?? 0m);
 
         private decimal TransactionFeeTotal => AggregateTransactions.Sum(transaction => transaction.Fee ?? 0m);
+
+        private decimal? TransactionBalanceTotal => transactions
+            .Where(transaction => transaction.Balance.HasValue)
+            .OrderByDescending(transaction => transaction.Date)
+            .FirstOrDefault()
+            ?.Balance;
 
         private IReadOnlyList<CashflowPoint> CashflowPoints => BuildCashflowPoints();
 
@@ -472,13 +480,27 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
                 AddColumn(builder, sequence++, "8%");
             }
 
-            AddColumn(builder, sequence++, IsMultipleProvidersSelected ? "10%" : "13%");
-            AddColumn(builder, sequence++, IsMultipleProvidersSelected ? "30%" : "31%");
-            AddColumn(builder, sequence++, IsMultipleProvidersSelected ? "17%" : "16%");
+            AddColumn(builder, sequence++, IsMultipleProvidersSelected
+                ? "10%"
+                : ShowBalanceColumn ? "13%" : "14%");
+            AddColumn(builder, sequence++, IsMultipleProvidersSelected
+                ? ShowBalanceColumn ? "30%" : "33%"
+                : ShowBalanceColumn ? "31%" : "34%");
+            AddColumn(builder, sequence++, IsMultipleProvidersSelected
+                ? ShowBalanceColumn ? "17%" : "19%"
+                : ShowBalanceColumn ? "16%" : "20%");
             AddColumn(builder, sequence++, "8%");
-            AddColumn(builder, sequence++, "8%");
-            AddColumn(builder, sequence++, IsMultipleProvidersSelected ? "5%" : "6%");
-            AddColumn(builder, sequence, IsMultipleProvidersSelected ? "7%" : "10%");
+            AddColumn(builder, sequence++, IsMultipleProvidersSelected
+                ? "8%"
+                : ShowBalanceColumn ? "8%" : "9%");
+            AddColumn(builder, sequence++, IsMultipleProvidersSelected
+                ? ShowBalanceColumn ? "5%" : "7%"
+                : ShowBalanceColumn ? "6%" : "7%");
+
+            if (ShowBalanceColumn)
+            {
+                AddColumn(builder, sequence, IsMultipleProvidersSelected ? "7%" : "10%");
+            }
         };
 
         private RenderFragment CategoryTransactionColumnGroup => builder =>
