@@ -140,11 +140,15 @@ namespace KMLabs.ZakaInsights.Application.Interfaces
         /// </summary>
         /// <param name="transactionId">The transaction identifier.</param>
         /// <param name="categoryOverride">The provider category to use for display and matching.</param>
+        /// <param name="applyToMatchingTransactions">Whether matching existing transactions should receive the same override.</param>
+        /// <param name="applyToFutureTransactions">Whether future imported transactions should receive the same override.</param>
         /// <param name="ct">A token used to cancel the request.</param>
         /// <returns>The updated transaction.</returns>
         Task<DiscoveryBankTransaction> UpdateTransactionCategoryOverrideAsync(
             int transactionId,
             string categoryOverride,
+            bool applyToMatchingTransactions = false,
+            bool applyToFutureTransactions = false,
             CancellationToken ct = default);
 
         /// <summary>

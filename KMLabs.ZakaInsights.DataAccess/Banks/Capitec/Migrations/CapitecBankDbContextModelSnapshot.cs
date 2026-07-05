@@ -285,6 +285,44 @@ namespace KMLabs.ZakaInsights.DataAccess.Banks.Capitec.Migrations
                     b.ToTable("Transactions", "capitec");
                 });
 
+            modelBuilder.Entity("KMLabs.ZakaInsights.DataAccess.Banks.Capitec.Entities.TransactionCategoryOverrideRule", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Category")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<string>("OverrideCategory")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId", "Description", "Category")
+                        .IsUnique();
+
+                    b.ToTable("TransactionCategoryOverrideRules", "capitec");
+                });
+
             modelBuilder.Entity("KMLabs.ZakaInsights.DataAccess.Banks.Capitec.Entities.Account", b =>
                 {
                     b.HasOne("KMLabs.ZakaInsights.DataAccess.Banks.Capitec.Entities.AccountType", "AccountType")

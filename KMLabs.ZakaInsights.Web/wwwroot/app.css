@@ -1285,6 +1285,14 @@ a {
     grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
+.transactions-filter-grid {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+}
+
+.transactions-filter-grid .date-filter-group.custom-date-filter-group {
+    grid-column: auto / span 2;
+}
+
 .date-filter-group {
     min-width: 0;
     display: grid;
@@ -1360,6 +1368,7 @@ a {
     align-items: start;
     padding-top: 34px;
     min-height: 0;
+    min-width: 0;
 }
 
 .insights-mode-bar {
@@ -1376,11 +1385,13 @@ a {
 .insight-panel {
     padding: 18px;
     border-radius: 14px;
+    min-width: 0;
 }
 
 .insights-workspace-panel {
     max-height: none;
     overflow: visible;
+    min-width: 0;
 }
 
 .category-workspace-panel {
@@ -1969,27 +1980,36 @@ body.dark-mode .apexcharts-menu-item:hover {
 }
 
 .transactions-table-shell {
-    overflow-x: auto;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    overflow-x: hidden;
+    overflow-y: hidden;
     border: 1px solid #e3e3e3;
     border-radius: 12px;
 }
 
 .transactions-table-header,
 .transactions-table-footer {
-    min-width: 1280px;
+    min-width: 0;
     background: #ffffff;
 }
 
 .transactions-table-body {
-    min-width: 1280px;
+    min-width: 0;
     max-height: min(520px, calc(100vh - 360px));
     overflow-y: auto;
     overflow-x: hidden;
 }
 
+.transactions-table-shell .insights-native-table {
+    width: 100%;
+    min-width: 0;
+    table-layout: fixed;
+}
+
 .insights-native-table {
     width: 100%;
-    min-width: 1080px;
     table-layout: fixed;
     border-collapse: collapse;
 }
@@ -2001,6 +2021,11 @@ body.dark-mode .apexcharts-menu-item:hover {
     color: #050505;
     text-align: left;
     vertical-align: top;
+}
+
+.transactions-table-shell .numeric-cell {
+    padding-left: 10px;
+    padding-right: 10px;
 }
 
 .insights-native-table th {
@@ -2132,13 +2157,23 @@ body.dark-mode .apexcharts-menu-item:hover {
 
 .transaction-category-edit {
     display: grid;
-    grid-template-columns: minmax(190px, 1fr) auto auto auto;
+    grid-template-columns: minmax(220px, 1fr) auto auto auto;
     gap: 6px;
     align-items: center;
-    min-width: 410px;
+    min-width: 440px;
 }
 
-.transaction-category-edit select {
+.transaction-category-select {
+    position: relative;
+    min-width: 0;
+}
+
+.transaction-category-trigger {
+    display: inline-flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    width: 100%;
     min-width: 0;
     height: 36px;
     padding: 0 10px;
@@ -2147,6 +2182,151 @@ body.dark-mode .apexcharts-menu-item:hover {
     background: #ffffff;
     color: #050505;
     font: inherit;
+}
+
+.transaction-category-trigger span {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.transaction-category-panel {
+    position: absolute;
+    top: calc(100% + 6px);
+    left: 0;
+    z-index: 40;
+    display: flex;
+    flex-direction: column;
+    width: min(360px, max(100%, 320px));
+    max-height: 280px;
+    padding: 8px;
+    border: 1px solid #cfcfcf;
+    border-radius: 8px;
+    background: #ffffff;
+    box-shadow: 0 18px 36px rgba(0, 0, 0, 0.18);
+}
+
+.transaction-category-options {
+    display: grid;
+    gap: 4px;
+    min-height: 0;
+    max-height: 198px;
+    overflow-y: auto;
+    padding-top: 6px;
+}
+
+.transaction-category-option {
+    display: inline-flex;
+    align-items: center;
+    justify-content: flex-start;
+    width: 100%;
+    height: auto;
+    min-height: 34px;
+    padding: 7px 9px;
+    text-align: left;
+    white-space: normal;
+}
+
+.transaction-category-option {
+    border: 1px solid #d0d0d0;
+    border-radius: 8px;
+    background: #ffffff;
+    color: #111111;
+    font-weight: 800;
+    cursor: pointer;
+}
+
+.transaction-category-empty {
+    margin: 8px 4px 6px;
+    color: #626262;
+    font-weight: 800;
+}
+
+.transaction-category-override-modal {
+    width: min(680px, calc(100vw - 32px));
+    max-height: min(760px, calc(100vh - 48px));
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+}
+
+.transaction-category-override-summary {
+    display: grid;
+    grid-template-columns: 1.4fr 0.8fr;
+    gap: 12px;
+}
+
+.transaction-category-override-summary > div,
+.transaction-category-scope-options label {
+    border: 1px solid #d0d0d0;
+    border-radius: 8px;
+    background: #ffffff;
+}
+
+.transaction-category-override-summary > div {
+    display: grid;
+    gap: 6px;
+    padding: 14px;
+}
+
+.transaction-category-override-summary span,
+.transaction-category-modal-field label,
+.transaction-category-scope-options small {
+    color: #606060;
+    font-size: 0.78rem;
+    font-weight: 850;
+}
+
+.transaction-category-override-summary strong {
+    color: #111111;
+    font-size: 0.95rem;
+    line-height: 1.35;
+}
+
+.transaction-category-modal-field {
+    display: grid;
+    gap: 8px;
+}
+
+.transaction-category-modal-picker {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 10px;
+    align-items: center;
+}
+
+.transaction-category-modal-picker .transaction-category-trigger {
+    height: 44px;
+}
+
+.transaction-category-scope-options {
+    display: grid;
+    gap: 10px;
+}
+
+.transaction-category-scope-options label {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 10px;
+    align-items: flex-start;
+    padding: 13px 14px;
+}
+
+.transaction-category-scope-options input {
+    width: 16px;
+    height: 16px;
+    margin-top: 2px;
+}
+
+.transaction-category-scope-options span {
+    display: grid;
+    gap: 3px;
+}
+
+.transaction-category-scope-options strong {
+    color: #111111;
+    font-size: 0.92rem;
 }
 
 .transaction-category-edit button {
@@ -2166,6 +2346,28 @@ body.dark-mode .apexcharts-menu-item:hover {
 
 .transaction-category-edit .transaction-category-add-button {
     min-width: 74px;
+}
+
+.transaction-category-override-options {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    align-items: center;
+}
+
+.transaction-category-override-options label {
+    display: inline-flex;
+    gap: 6px;
+    align-items: center;
+    color: #3f3f3f;
+    font-size: 0.78rem;
+    font-weight: 850;
+}
+
+.transaction-category-override-options input {
+    width: 14px;
+    height: 14px;
 }
 
 .transaction-category-edit button:disabled {
@@ -2291,22 +2493,22 @@ body.dark-mode .apexcharts-menu-item:hover {
     overflow-x: hidden;
 }
 
-.category-transactions-table {
+.budget-table.category-transactions-table {
     display: flex;
     flex-direction: column;
     flex: 1 1 auto;
     height: auto;
     max-height: none;
-    overflow-x: auto;
+    overflow-x: hidden;
     overflow-y: hidden;
 }
 
-.category-transactions-table table,
-.category-transactions-table .category-fixed-table-header,
-.category-transactions-table .category-fixed-table-body,
-.category-transactions-table .category-fixed-table-footer {
+.budget-table.category-transactions-table table,
+.budget-table.category-transactions-table .category-fixed-table-header,
+.budget-table.category-transactions-table .category-fixed-table-body,
+.budget-table.category-transactions-table .category-fixed-table-footer {
     width: 100%;
-    min-width: 1150px;
+    min-width: 0;
     table-layout: fixed;
 }
 
@@ -2316,12 +2518,24 @@ body.dark-mode .apexcharts-menu-item:hover {
     overflow-wrap: anywhere;
 }
 
+.category-transactions-table th {
+    overflow-wrap: normal;
+    word-break: normal;
+}
+
 .category-transactions-table .transaction-category-cell {
     overflow-wrap: normal;
 }
 
 .category-transactions-table .category-fixed-table-body {
     min-height: 160px;
+    overflow-x: hidden;
+    scrollbar-gutter: stable;
+}
+
+.category-transactions-table .numeric-cell {
+    padding-left: 8px;
+    padding-right: 8px;
 }
 
 .category-transactions-table .category-fixed-table-footer td {
@@ -6095,10 +6309,37 @@ html.dark-mode body.dark-mode .transaction-category-edit button {
 
 html.dark-mode body.dark-mode .transaction-description-edit input,
 html.dark-mode body.dark-mode .transaction-description-edit select,
-html.dark-mode body.dark-mode .transaction-category-edit select {
+html.dark-mode body.dark-mode .transaction-category-trigger {
     border-color: #7a7a7a;
     background: #151515;
     color: #ffffff;
+}
+
+html.dark-mode body.dark-mode .transaction-category-panel {
+    border-color: #343434;
+    background: #181818;
+    box-shadow: 0 18px 36px rgba(0, 0, 0, 0.45);
+}
+
+html.dark-mode body.dark-mode .transaction-category-option,
+html.dark-mode body.dark-mode .transaction-category-override-summary > div,
+html.dark-mode body.dark-mode .transaction-category-scope-options label {
+    border-color: #343434;
+    background: #181818;
+    color: #f5f5f5;
+}
+
+html.dark-mode body.dark-mode .transaction-category-override-summary strong,
+html.dark-mode body.dark-mode .transaction-category-scope-options strong {
+    color: #f5f5f5;
+}
+
+html.dark-mode body.dark-mode .transaction-category-empty,
+html.dark-mode body.dark-mode .transaction-category-override-options label,
+html.dark-mode body.dark-mode .transaction-category-override-summary span,
+html.dark-mode body.dark-mode .transaction-category-modal-field label,
+html.dark-mode body.dark-mode .transaction-category-scope-options small {
+    color: #b8b8b8;
 }
 
 @media (max-width: 1100px) {

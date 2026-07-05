@@ -19,6 +19,7 @@ namespace KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Context
 
         public DbSet<DiscoveryTransaction> Transactions => Set<DiscoveryTransaction>();
         public DbSet<DiscoveryTransactionType> TransactionTypes => Set<DiscoveryTransactionType>();
+        public DbSet<DiscoveryTransactionCategoryOverrideRule> TransactionCategoryOverrideRules => Set<DiscoveryTransactionCategoryOverrideRule>();
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {

@@ -127,11 +127,16 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
         private IEnumerable<InsightTransactionRow> AggregateTransactions =>
             transactions.Where(transaction => !transaction.IsMatchedInternalTransfer);
         private IReadOnlyList<InsightTransactionRow> selectedCategoryTransactions = Array.Empty<InsightTransactionRow>();
-        private string? editingDescriptionKey;
+        private InsightTransactionRow? editingDescriptionTransaction;
         private string editingDescriptionValue = string.Empty;
         private bool isSavingTransactionDescription;
         private string? editingTransactionCategoryKey;
+        private InsightTransactionRow? editingTransactionCategoryTransaction;
         private string editingTransactionCategoryValue = string.Empty;
+        private bool isTransactionCategoryDropdownOpen;
+        private string? transactionCategorySearch;
+        private bool applyCategoryOverrideToMatchingTransactions;
+        private bool applyCategoryOverrideToFutureTransactions;
         private bool isProviderCategoryDialogOpen;
         private string providerCategoryDialogName = string.Empty;
         private string? providerCategoryDialogErrorMessage;
@@ -460,31 +465,31 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
 
         private RenderFragment TransactionColumnGroup => builder =>
         {
-            AddColumn(builder, 0, "110px");
+            AddColumn(builder, 0, IsMultipleProvidersSelected ? "7%" : "8%");
             var sequence = 1;
             if (IsMultipleProvidersSelected)
             {
-                AddColumn(builder, sequence++, "130px");
+                AddColumn(builder, sequence++, "8%");
             }
 
-            AddColumn(builder, sequence++, "160px");
-            AddColumn(builder, sequence++, IsMultipleProvidersSelected ? "330px" : "360px");
-            AddColumn(builder, sequence++, "240px");
-            AddColumn(builder, sequence++, "130px");
-            AddColumn(builder, sequence++, "130px");
-            AddColumn(builder, sequence++, "110px");
-            AddColumn(builder, sequence, "140px");
+            AddColumn(builder, sequence++, IsMultipleProvidersSelected ? "10%" : "13%");
+            AddColumn(builder, sequence++, IsMultipleProvidersSelected ? "30%" : "31%");
+            AddColumn(builder, sequence++, IsMultipleProvidersSelected ? "17%" : "16%");
+            AddColumn(builder, sequence++, "8%");
+            AddColumn(builder, sequence++, "8%");
+            AddColumn(builder, sequence++, IsMultipleProvidersSelected ? "5%" : "6%");
+            AddColumn(builder, sequence, IsMultipleProvidersSelected ? "7%" : "10%");
         };
 
         private RenderFragment CategoryTransactionColumnGroup => builder =>
         {
-            AddColumn(builder, 0, "110px");
-            AddColumn(builder, 1, "120px");
-            AddColumn(builder, 2, "330px");
-            AddColumn(builder, 3, "240px");
-            AddColumn(builder, 4, "120px");
-            AddColumn(builder, 5, "120px");
-            AddColumn(builder, 6, "110px");
+            AddColumn(builder, 0, "12%");
+            AddColumn(builder, 1, "11%");
+            AddColumn(builder, 2, "30%");
+            AddColumn(builder, 3, "17%");
+            AddColumn(builder, 4, "10%");
+            AddColumn(builder, 5, "11%");
+            AddColumn(builder, 6, "9%");
         };
 
         private static readonly IReadOnlyList<SortOption> TransactionSortOptions =
@@ -756,9 +761,6 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
             summaries = result.Summaries;
         }
 
-        private bool IsEditingDescription(InsightTransactionRow transaction) =>
-            editingDescriptionKey == GetTransactionKey(transaction);
-
         private bool IsEditingTransactionCategory(InsightTransactionRow transaction) =>
             editingTransactionCategoryKey == GetTransactionKey(transaction);
 
@@ -769,6 +771,9 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
                 .Distinct(StringComparer.OrdinalIgnoreCase)
                 .OrderBy(value => value)
                 .ToList();
+
+        private IReadOnlyList<string> GetFilteredTransactionProviderCategoryOptions(InsightTransactionRow transaction) =>
+            FilterOptions(GetTransactionProviderCategoryOptions(transaction), transactionCategorySearch).ToList();
 
         private static string? GetTransferMatchRowClass(InsightTransactionRow transaction)
         {
@@ -796,39 +801,51 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
 
         private void BeginTransactionDescriptionEdit(InsightTransactionRow transaction)
         {
-            editingDescriptionKey = GetTransactionKey(transaction);
+            editingDescriptionTransaction = transaction;
             editingDescriptionValue = transaction.Description;
             errorMessage = null;
         }
 
         private void CancelTransactionDescriptionEdit()
         {
-            editingDescriptionKey = null;
+            editingDescriptionTransaction = null;
             editingDescriptionValue = string.Empty;
-        }
-
-        private void OnEditingDescriptionChanged(ChangeEventArgs args)
-        {
-            editingDescriptionValue = args.Value?.ToString() ?? string.Empty;
         }
 
         private void BeginTransactionCategoryEdit(InsightTransactionRow transaction)
         {
             editingTransactionCategoryKey = GetTransactionKey(transaction);
+            editingTransactionCategoryTransaction = transaction;
             editingTransactionCategoryValue = transaction.Category;
+            isTransactionCategoryDropdownOpen = false;
+            transactionCategorySearch = null;
+            applyCategoryOverrideToMatchingTransactions = false;
+            applyCategoryOverrideToFutureTransactions = false;
             errorMessage = null;
         }
 
         private void CancelTransactionCategoryEdit()
         {
             editingTransactionCategoryKey = null;
+            editingTransactionCategoryTransaction = null;
             editingTransactionCategoryValue = string.Empty;
+            isTransactionCategoryDropdownOpen = false;
+            transactionCategorySearch = null;
+            applyCategoryOverrideToMatchingTransactions = false;
+            applyCategoryOverrideToFutureTransactions = false;
             CloseProviderCategoryDialog();
         }
 
-        private void OnEditingTransactionCategoryChanged(ChangeEventArgs args)
+        private void ToggleTransactionCategoryDropdown()
         {
-            editingTransactionCategoryValue = args.Value?.ToString() ?? string.Empty;
+            isTransactionCategoryDropdownOpen = !isTransactionCategoryDropdownOpen;
+        }
+
+        private void SelectTransactionCategoryOption(string category)
+        {
+            editingTransactionCategoryValue = category;
+            isTransactionCategoryDropdownOpen = false;
+            transactionCategorySearch = null;
         }
 
         private void OpenProviderCategoryDialog(InsightTransactionRow transaction)
@@ -872,6 +889,8 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
 
                 AddTransactionProviderCategoryOption(providerCategoryDialogTransaction.ProviderKey, category);
                 editingTransactionCategoryValue = category;
+                isTransactionCategoryDropdownOpen = false;
+                transactionCategorySearch = null;
                 CloseProviderCategoryDialog();
             }
             catch (Exception ex)
@@ -890,7 +909,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
         {
             if (args.Key == "Enter")
             {
-                await SaveTransactionCategoryAsync(transaction);
+                await SaveTransactionCategoryAsync();
             }
             else if (args.Key == "Escape")
             {
@@ -898,27 +917,14 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
             }
         }
 
-        private async Task OnDescriptionEditKeyDown(
-            KeyboardEventArgs args,
-            InsightTransactionRow transaction)
+        private async Task SaveTransactionCategoryAsync()
         {
-            if (args.Key == "Enter")
-            {
-                await SaveTransactionDescriptionAsync(transaction);
-            }
-            else if (args.Key == "Escape")
-            {
-                CancelTransactionDescriptionEdit();
-            }
-        }
-
-        private async Task SaveTransactionCategoryAsync(InsightTransactionRow transaction)
-        {
-            if (isSavingTransactionCategory)
+            if (isSavingTransactionCategory || editingTransactionCategoryTransaction == null)
             {
                 return;
             }
 
+            var transaction = editingTransactionCategoryTransaction;
             var cleanCategory = Clean(editingTransactionCategoryValue);
             if (cleanCategory == null)
             {
@@ -933,7 +939,10 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
             {
                 await ZakaInsightsClient.PutAsync<UpdateZInTransactionCategoryOverrideRequest, ZInTransaction>(
                     $"api/financial-data/providers/{Uri.EscapeDataString(transaction.ProviderKey)}/transactions/{transaction.Id}/category-override",
-                    new UpdateZInTransactionCategoryOverrideRequest(cleanCategory));
+                    new UpdateZInTransactionCategoryOverrideRequest(
+                        cleanCategory,
+                        applyCategoryOverrideToMatchingTransactions,
+                        applyCategoryOverrideToFutureTransactions));
 
                 AddTransactionProviderCategoryOption(transaction.ProviderKey, cleanCategory);
                 CancelTransactionCategoryEdit();

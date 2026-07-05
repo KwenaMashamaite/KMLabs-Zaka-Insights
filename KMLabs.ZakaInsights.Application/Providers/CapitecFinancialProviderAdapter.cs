@@ -139,6 +139,8 @@ namespace KMLabs.ZakaInsights.Application.Providers
             var transaction = await _bankService.UpdateTransactionCategoryOverrideAsync(
                 transactionId,
                 request.Category,
+                request.ApplyToMatchingTransactions,
+                request.ApplyToFutureTransactions,
                 ct);
 
             return _mapper.Map<ZInTransaction>(transaction);

@@ -141,7 +141,7 @@
                         else
                         {
                         <MudStack Spacing="2">
-                            <div class="filter-grid">
+                            <div class="filter-grid transactions-filter-grid">
                                 <MudSelect T="string"
                                            Label="Banks"
                                            Variant="Variant.Outlined"
@@ -208,7 +208,7 @@
                                 </div>
                             </div>
 
-                            <div class="filter-grid">
+                            <div class="filter-grid transactions-filter-grid">
                                 <MudAutocomplete T="string"
                                                  Label="Category"
                                                  Variant="Variant.Outlined"
@@ -233,7 +233,7 @@
                                 </MudSelect>
                                 <MudNumericField T="decimal?" Label="Min amount" Variant="Variant.Outlined" Margin="Margin.Dense" Min="0" @bind-Value="minimumAmount" />
                             </div>
-                            <div class="filter-grid filter-grid-half">
+                            <div class="filter-grid filter-grid-half transactions-filter-grid">
                                 <MudNumericField T="decimal?" Label="Max amount" Variant="Variant.Outlined" Margin="Margin.Dense" Min="0" @bind-Value="maximumAmount" />
                             </div>
 
@@ -536,115 +536,60 @@
                                                     }
                                                     <td>@transaction.AccountNumber</td>
                                                     <td class="transaction-description-cell">
-                                                        @if (IsEditingDescription(transaction))
-                                                        {
-                                                            <div class="transaction-description-edit">
-                                                                <input value="@editingDescriptionValue"
-                                                                       @oninput="OnEditingDescriptionChanged"
-                                                                       @onkeydown="@(args => OnDescriptionEditKeyDown(args, transaction))"
-                                                                       aria-label="Transaction description" />
+                                                        <div class="transaction-description-display">
+                                                            <span>@transaction.Description</span>
+                                                            @if (transaction.HasDescriptionOverride)
+                                                            {
+                                                                <span class="transaction-description-override"
+                                                                      title="@($"Original: {transaction.OriginalDescription}")">
+                                                                    Override
+                                                                </span>
+                                                            }
+                                                            <div class="transaction-description-actions">
                                                                 <button type="button"
-                                                                        disabled="@isSavingTransactionDescription"
-                                                                        @onclick="() => SaveTransactionDescriptionAsync(transaction)">
-                                                                    Save
+                                                                        aria-label="Edit transaction description"
+                                                                        @onclick="() => BeginTransactionDescriptionEdit(transaction)">
+                                                                    <MudIcon Icon="@Icons.Material.Rounded.Edit" Size="Size.Small" />
                                                                 </button>
-                                                                <button type="button"
-                                                                        disabled="@isSavingTransactionDescription"
-                                                                        @onclick="CancelTransactionDescriptionEdit">
-                                                                    Cancel
-                                                                </button>
-                                                            </div>
-                                                        }
-                                                        else
-                                                        {
-                                                            <div class="transaction-description-display">
-                                                                <span>@transaction.Description</span>
                                                                 @if (transaction.HasDescriptionOverride)
                                                                 {
-                                                                    <span class="transaction-description-override"
-                                                                          title="@($"Original: {transaction.OriginalDescription}")">
-                                                                        Override
-                                                                    </span>
-                                                                }
-                                                                <div class="transaction-description-actions">
                                                                     <button type="button"
-                                                                            aria-label="Edit transaction description"
-                                                                            @onclick="() => BeginTransactionDescriptionEdit(transaction)">
-                                                                        <MudIcon Icon="@Icons.Material.Rounded.Edit" Size="Size.Small" />
+                                                                            aria-label="Revert transaction description"
+                                                                            disabled="@isSavingTransactionDescription"
+                                                                            @onclick="() => RevertTransactionDescriptionAsync(transaction)">
+                                                                        <MudIcon Icon="@Icons.Material.Rounded.Restore" Size="Size.Small" />
                                                                     </button>
-                                                                    @if (transaction.HasDescriptionOverride)
-                                                                    {
-                                                                        <button type="button"
-                                                                                aria-label="Revert transaction description"
-                                                                                disabled="@isSavingTransactionDescription"
-                                                                                @onclick="() => RevertTransactionDescriptionAsync(transaction)">
-                                                                            <MudIcon Icon="@Icons.Material.Rounded.Restore" Size="Size.Small" />
-                                                                        </button>
-                                                                    }
-                                                                </div>
+                                                                }
                                                             </div>
-                                                        }
+                                                        </div>
                                                     </td>
                                                     <td class="transaction-category-cell">
-                                                        @if (IsEditingTransactionCategory(transaction))
-                                                        {
-                                                            <div class="transaction-category-edit">
-                                                                <select value="@editingTransactionCategoryValue"
-                                                                        @onchange="OnEditingTransactionCategoryChanged"
-                                                                        @onkeydown="@(args => OnTransactionCategoryEditKeyDown(args, transaction))"
-                                                                        aria-label="Transaction category">
-                                                                    @foreach (var categoryOption in GetTransactionProviderCategoryOptions(transaction))
-                                                                    {
-                                                                        <option value="@categoryOption">@categoryOption</option>
-                                                                    }
-                                                                </select>
+                                                        <div class="transaction-category-display">
+                                                            <span>@transaction.Category</span>
+                                                            @if (transaction.HasCategoryOverride)
+                                                            {
+                                                                <span class="transaction-description-override"
+                                                                      title="@($"Original: {transaction.OriginalCategory}")">
+                                                                    Override
+                                                                </span>
+                                                            }
+                                                            <div class="transaction-description-actions">
                                                                 <button type="button"
-                                                                        class="transaction-category-add-button"
-                                                                        disabled="@isSavingTransactionCategory"
-                                                                        @onclick="() => OpenProviderCategoryDialog(transaction)">
-                                                                    Add new
+                                                                        aria-label="Edit transaction category"
+                                                                        @onclick="() => BeginTransactionCategoryEdit(transaction)">
+                                                                    <MudIcon Icon="@Icons.Material.Rounded.Edit" Size="Size.Small" />
                                                                 </button>
-                                                                <button type="button"
-                                                                        disabled="@isSavingTransactionCategory"
-                                                                        @onclick="() => SaveTransactionCategoryAsync(transaction)">
-                                                                    Save
-                                                                </button>
-                                                                <button type="button"
-                                                                        disabled="@isSavingTransactionCategory"
-                                                                        @onclick="CancelTransactionCategoryEdit">
-                                                                    Cancel
-                                                                </button>
-                                                            </div>
-                                                        }
-                                                        else
-                                                        {
-                                                            <div class="transaction-category-display">
-                                                                <span>@transaction.Category</span>
                                                                 @if (transaction.HasCategoryOverride)
                                                                 {
-                                                                    <span class="transaction-description-override"
-                                                                          title="@($"Original: {transaction.OriginalCategory}")">
-                                                                        Override
-                                                                    </span>
-                                                                }
-                                                                <div class="transaction-description-actions">
                                                                     <button type="button"
-                                                                            aria-label="Edit transaction category"
-                                                                            @onclick="() => BeginTransactionCategoryEdit(transaction)">
-                                                                        <MudIcon Icon="@Icons.Material.Rounded.Edit" Size="Size.Small" />
+                                                                            aria-label="Revert transaction category"
+                                                                            disabled="@isSavingTransactionCategory"
+                                                                            @onclick="() => RevertTransactionCategoryAsync(transaction)">
+                                                                        <MudIcon Icon="@Icons.Material.Rounded.Restore" Size="Size.Small" />
                                                                     </button>
-                                                                    @if (transaction.HasCategoryOverride)
-                                                                    {
-                                                                        <button type="button"
-                                                                                aria-label="Revert transaction category"
-                                                                                disabled="@isSavingTransactionCategory"
-                                                                                @onclick="() => RevertTransactionCategoryAsync(transaction)">
-                                                                            <MudIcon Icon="@Icons.Material.Rounded.Restore" Size="Size.Small" />
-                                                                        </button>
-                                                                    }
-                                                                </div>
+                                                                }
                                                             </div>
-                                                        }
+                                                        </div>
                                                     </td>
                                                     <td class="numeric-cell">@FormatOptionalCurrency(transaction.MoneyIn)</td>
                                                     <td class="numeric-cell">@FormatOptionalCurrency(transaction.MoneyOut)</td>
@@ -1064,115 +1009,60 @@
                                                                     <td>@transaction.Provider</td>
                                                                     <td>@transaction.Date.ToString("dd MMM yyyy")</td>
                                                                     <td class="transaction-description-cell">
-                                                                        @if (IsEditingDescription(transaction))
-                                                                        {
-                                                                            <div class="transaction-description-edit">
-                                                                                <input value="@editingDescriptionValue"
-                                                                                       @oninput="OnEditingDescriptionChanged"
-                                                                                       @onkeydown="@(args => OnDescriptionEditKeyDown(args, transaction))"
-                                                                                       aria-label="Transaction description" />
+                                                                        <div class="transaction-description-display">
+                                                                            <span>@transaction.Description</span>
+                                                                            @if (transaction.HasDescriptionOverride)
+                                                                            {
+                                                                                <span class="transaction-description-override"
+                                                                                      title="@($"Original: {transaction.OriginalDescription}")">
+                                                                                    Override
+                                                                                </span>
+                                                                            }
+                                                                            <div class="transaction-description-actions">
                                                                                 <button type="button"
-                                                                                        disabled="@isSavingTransactionDescription"
-                                                                                        @onclick="() => SaveTransactionDescriptionAsync(transaction)">
-                                                                                    Save
+                                                                                        aria-label="Edit transaction description"
+                                                                                        @onclick="() => BeginTransactionDescriptionEdit(transaction)">
+                                                                                    <MudIcon Icon="@Icons.Material.Rounded.Edit" Size="Size.Small" />
                                                                                 </button>
-                                                                                <button type="button"
-                                                                                        disabled="@isSavingTransactionDescription"
-                                                                                        @onclick="CancelTransactionDescriptionEdit">
-                                                                                    Cancel
-                                                                                </button>
-                                                                            </div>
-                                                                        }
-                                                                        else
-                                                                        {
-                                                                            <div class="transaction-description-display">
-                                                                                <span>@transaction.Description</span>
                                                                                 @if (transaction.HasDescriptionOverride)
                                                                                 {
-                                                                                    <span class="transaction-description-override"
-                                                                                          title="@($"Original: {transaction.OriginalDescription}")">
-                                                                                        Override
-                                                                                    </span>
-                                                                                }
-                                                                                <div class="transaction-description-actions">
                                                                                     <button type="button"
-                                                                                            aria-label="Edit transaction description"
-                                                                                            @onclick="() => BeginTransactionDescriptionEdit(transaction)">
-                                                                                        <MudIcon Icon="@Icons.Material.Rounded.Edit" Size="Size.Small" />
+                                                                                            aria-label="Revert transaction description"
+                                                                                            disabled="@isSavingTransactionDescription"
+                                                                                            @onclick="() => RevertTransactionDescriptionAsync(transaction)">
+                                                                                        <MudIcon Icon="@Icons.Material.Rounded.Restore" Size="Size.Small" />
                                                                                     </button>
-                                                                                    @if (transaction.HasDescriptionOverride)
-                                                                                    {
-                                                                                        <button type="button"
-                                                                                                aria-label="Revert transaction description"
-                                                                                                disabled="@isSavingTransactionDescription"
-                                                                                                @onclick="() => RevertTransactionDescriptionAsync(transaction)">
-                                                                                            <MudIcon Icon="@Icons.Material.Rounded.Restore" Size="Size.Small" />
-                                                                                        </button>
-                                                                                    }
-                                                                                </div>
+                                                                                }
                                                                             </div>
-                                                                        }
+                                                                        </div>
                                                                     </td>
                                                                     <td class="transaction-category-cell">
-                                                                        @if (IsEditingTransactionCategory(transaction))
-                                                                        {
-                                                                            <div class="transaction-category-edit">
-                                                                                <select value="@editingTransactionCategoryValue"
-                                                                                        @onchange="OnEditingTransactionCategoryChanged"
-                                                                                        @onkeydown="@(args => OnTransactionCategoryEditKeyDown(args, transaction))"
-                                                                                        aria-label="Transaction category">
-                                                                                    @foreach (var categoryOption in GetTransactionProviderCategoryOptions(transaction))
-                                                                                    {
-                                                                                        <option value="@categoryOption">@categoryOption</option>
-                                                                                    }
-                                                                                </select>
+                                                                        <div class="transaction-category-display">
+                                                                            <span>@transaction.Category</span>
+                                                                            @if (transaction.HasCategoryOverride)
+                                                                            {
+                                                                                <span class="transaction-description-override"
+                                                                                      title="@($"Original: {transaction.OriginalCategory}")">
+                                                                                    Override
+                                                                                </span>
+                                                                            }
+                                                                            <div class="transaction-description-actions">
                                                                                 <button type="button"
-                                                                                        class="transaction-category-add-button"
-                                                                                        disabled="@isSavingTransactionCategory"
-                                                                                        @onclick="() => OpenProviderCategoryDialog(transaction)">
-                                                                                    Add new
+                                                                                        aria-label="Edit transaction category"
+                                                                                        @onclick="() => BeginTransactionCategoryEdit(transaction)">
+                                                                                    <MudIcon Icon="@Icons.Material.Rounded.Edit" Size="Size.Small" />
                                                                                 </button>
-                                                                                <button type="button"
-                                                                                        disabled="@isSavingTransactionCategory"
-                                                                                        @onclick="() => SaveTransactionCategoryAsync(transaction)">
-                                                                                    Save
-                                                                                </button>
-                                                                                <button type="button"
-                                                                                        disabled="@isSavingTransactionCategory"
-                                                                                        @onclick="CancelTransactionCategoryEdit">
-                                                                                    Cancel
-                                                                                </button>
-                                                                            </div>
-                                                                        }
-                                                                        else
-                                                                        {
-                                                                            <div class="transaction-category-display">
-                                                                                <span>@transaction.Category</span>
                                                                                 @if (transaction.HasCategoryOverride)
                                                                                 {
-                                                                                    <span class="transaction-description-override"
-                                                                                          title="@($"Original: {transaction.OriginalCategory}")">
-                                                                                        Override
-                                                                                    </span>
-                                                                                }
-                                                                                <div class="transaction-description-actions">
                                                                                     <button type="button"
-                                                                                            aria-label="Edit transaction category"
-                                                                                            @onclick="() => BeginTransactionCategoryEdit(transaction)">
-                                                                                        <MudIcon Icon="@Icons.Material.Rounded.Edit" Size="Size.Small" />
+                                                                                            aria-label="Revert transaction category"
+                                                                                            disabled="@isSavingTransactionCategory"
+                                                                                            @onclick="() => RevertTransactionCategoryAsync(transaction)">
+                                                                                        <MudIcon Icon="@Icons.Material.Rounded.Restore" Size="Size.Small" />
                                                                                     </button>
-                                                                                    @if (transaction.HasCategoryOverride)
-                                                                                    {
-                                                                                        <button type="button"
-                                                                                                aria-label="Revert transaction category"
-                                                                                                disabled="@isSavingTransactionCategory"
-                                                                                                @onclick="() => RevertTransactionCategoryAsync(transaction)">
-                                                                                            <MudIcon Icon="@Icons.Material.Rounded.Restore" Size="Size.Small" />
-                                                                                        </button>
-                                                                                    }
-                                                                                </div>
+                                                                                }
                                                                             </div>
-                                                                        }
+                                                                        </div>
                                                                     </td>
                                                                     <td class="numeric-cell">@FormatOptionalCurrency(transaction.MoneyIn)</td>
                                                                     <td class="numeric-cell">@FormatOptionalCurrency(transaction.MoneyOut)</td>
@@ -1291,6 +1181,174 @@
                     </MudButton>
                     <MudButton Variant="Variant.Filled" Color="Color.Error" OnClick="ConfirmDeleteCategoryAsync">
                         Remove category
+                    </MudButton>
+                </div>
+            </div>
+        </div>
+    }
+
+    @if (editingTransactionCategoryTransaction != null)
+    {
+        var transaction = editingTransactionCategoryTransaction;
+        var categoryOptions = GetFilteredTransactionProviderCategoryOptions(transaction);
+        <div class="savings-modal-backdrop">
+            <div class="savings-target-modal transaction-category-override-modal" @onclick:stopPropagation>
+                <div class="modal-header">
+                    <div>
+                        <span>@transaction.Provider</span>
+                        <h3>Change transaction category</h3>
+                    </div>
+                    <button type="button" @onclick="CancelTransactionCategoryEdit" aria-label="Close category override dialog">
+                        <MudIcon Icon="@Icons.Material.Rounded.Close" Size="Size.Small" />
+                    </button>
+                </div>
+
+                <div class="transaction-category-override-summary">
+                    <div>
+                        <span>Description</span>
+                        <strong>@transaction.Description</strong>
+                    </div>
+                    <div>
+                        <span>Current category</span>
+                        <strong>@transaction.Category</strong>
+                    </div>
+                </div>
+
+                <div class="transaction-category-modal-field">
+                    <label>New category</label>
+                    <div class="transaction-category-modal-picker">
+                        <div class="transaction-category-select">
+                            <button type="button"
+                                    class="transaction-category-trigger"
+                                    aria-label="Transaction category"
+                                    aria-expanded="@isTransactionCategoryDropdownOpen"
+                                    @onclick="ToggleTransactionCategoryDropdown">
+                                <span>@editingTransactionCategoryValue</span>
+                                <MudIcon Icon="@Icons.Material.Rounded.KeyboardArrowDown" Size="Size.Small" />
+                            </button>
+                            @if (isTransactionCategoryDropdownOpen)
+                            {
+                                <div class="transaction-category-panel">
+                                    <MudTextField T="string"
+                                                  @bind-Value="transactionCategorySearch"
+                                                  Placeholder="Search categories"
+                                                  Variant="Variant.Outlined"
+                                                  Margin="Margin.Dense"
+                                                  Immediate="true" />
+                                    <div class="transaction-category-options">
+                                        @foreach (var categoryOption in categoryOptions)
+                                        {
+                                            <button type="button"
+                                                    class="transaction-category-option"
+                                                    @onclick="() => SelectTransactionCategoryOption(categoryOption)">
+                                                @categoryOption
+                                            </button>
+                                        }
+                                        @if (categoryOptions.Count == 0)
+                                        {
+                                            <p class="transaction-category-empty">No categories found.</p>
+                                        }
+                                    </div>
+                                </div>
+                            }
+                        </div>
+                        <MudButton Variant="Variant.Outlined"
+                                   Color="Color.Primary"
+                                   Disabled="@isSavingTransactionCategory"
+                                   OnClick="() => OpenProviderCategoryDialog(transaction)">
+                            Add new
+                        </MudButton>
+                    </div>
+                </div>
+
+                <div class="transaction-category-scope-options">
+                    <label>
+                        <input type="checkbox" @bind="applyCategoryOverrideToMatchingTransactions" />
+                        <span>
+                            <strong>Apply to all transactions</strong>
+                            <small>Update matching existing transactions.</small>
+                        </span>
+                    </label>
+                    <label>
+                        <input type="checkbox" @bind="applyCategoryOverrideToFutureTransactions" />
+                        <span>
+                            <strong>Apply to future transactions</strong>
+                            <small>Automatically update matching transactions after future imports.</small>
+                        </span>
+                    </label>
+                </div>
+
+                <div class="modal-actions">
+                    <MudButton Variant="Variant.Outlined"
+                               Color="Color.Primary"
+                               Disabled="@isSavingTransactionCategory"
+                               OnClick="CancelTransactionCategoryEdit">
+                        Cancel
+                    </MudButton>
+                    <MudButton Variant="Variant.Filled"
+                               Color="Color.Primary"
+                               Disabled="@isSavingTransactionCategory"
+                               OnClick="SaveTransactionCategoryAsync">
+                        Save category
+                    </MudButton>
+                </div>
+            </div>
+        </div>
+    }
+
+    @if (editingDescriptionTransaction != null)
+    {
+        var transaction = editingDescriptionTransaction;
+        <div class="savings-modal-backdrop">
+            <div class="savings-target-modal transaction-category-override-modal" @onclick:stopPropagation>
+                <div class="modal-header">
+                    <div>
+                        <span>@transaction.Provider</span>
+                        <h3>Change transaction description</h3>
+                    </div>
+                    <button type="button" @onclick="CancelTransactionDescriptionEdit" aria-label="Close description override dialog">
+                        <MudIcon Icon="@Icons.Material.Rounded.Close" Size="Size.Small" />
+                    </button>
+                </div>
+
+                <div class="transaction-category-override-summary">
+                    <div>
+                        <span>Current description</span>
+                        <strong>@transaction.Description</strong>
+                    </div>
+                    <div>
+                        <span>Category</span>
+                        <strong>@transaction.Category</strong>
+                    </div>
+                    @if (transaction.HasDescriptionOverride)
+                    {
+                        <div>
+                            <span>Original description</span>
+                            <strong>@transaction.OriginalDescription</strong>
+                        </div>
+                    }
+                </div>
+
+                <MudTextField T="string"
+                              Label="New description"
+                              Variant="Variant.Outlined"
+                              Margin="Margin.Dense"
+                              Lines="4"
+                              Immediate="true"
+                              @bind-Value="editingDescriptionValue" />
+
+                <div class="modal-actions">
+                    <MudButton Variant="Variant.Outlined"
+                               Color="Color.Primary"
+                               Disabled="@isSavingTransactionDescription"
+                               OnClick="CancelTransactionDescriptionEdit">
+                        Cancel
+                    </MudButton>
+                    <MudButton Variant="Variant.Filled"
+                               Color="Color.Primary"
+                               Disabled="@isSavingTransactionDescription"
+                               OnClick="() => SaveTransactionDescriptionAsync(transaction)">
+                        Save description
                     </MudButton>
                 </div>
             </div>

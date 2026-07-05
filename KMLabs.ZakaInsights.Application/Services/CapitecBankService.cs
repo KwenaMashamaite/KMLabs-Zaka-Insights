@@ -13,6 +13,7 @@ using KMLabs.ZakaInsights.StatementsImporter.Interfaces;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using CapitecClassificationEntity = KMLabs.ZakaInsights.DataAccess.Banks.Capitec.Entities.Classification;
+using CapitecCategoryOverrideRuleEntity = KMLabs.ZakaInsights.DataAccess.Banks.Capitec.Entities.TransactionCategoryOverrideRule;
 using CapitecTransactionEntity = KMLabs.ZakaInsights.DataAccess.Banks.Capitec.Entities.Transaction;
 using ImporterStatementImportOptions = KMLabs.ZakaInsights.StatementsImporter.Core.Models.StatementImportOptions;
 
@@ -50,20 +51,22 @@ namespace KMLabs.ZakaInsights.Application.Services
         }
 
         /// <inheritdoc />
-        public Task ImportStatementAsync(
+        public async Task ImportStatementAsync(
             Stream stream,
             StatementImportOptions? options = null,
             CancellationToken ct = default)
         {
             _logger.LogDebug("Importing Capitec PDF statement.");
 
-            return _statementImportService.ImportAsync(
+            await _statementImportService.ImportAsync(
                 StatementProvider.Capitec,
                 CapitecStatementImportType.Pdf,
                 stream,
                 _currentUser.UserId,
                 ToImporterOptions(options),
                 ct);
+
+            await ApplyFutureTransactionCategoryOverridesAsync(ct);
         }
 
         /// <inheritdoc />
@@ -360,6 +363,8 @@ namespace KMLabs.ZakaInsights.Application.Services
         public async Task<CapitecBankTransaction> UpdateTransactionCategoryOverrideAsync(
             int transactionId,
             string categoryOverride,
+            bool applyToMatchingTransactions = false,
+            bool applyToFutureTransactions = false,
             CancellationToken ct = default)
         {
             var cleanCategory = Clean(categoryOverride)
@@ -375,12 +380,32 @@ namespace KMLabs.ZakaInsights.Application.Services
                 .FirstOrDefaultAsync(ct)
                 ?? throw new InvalidOperationException("Choose a valid Capitec transaction category.");
 
-            transaction.CategoryOverride = string.Equals(
+            var categoryOverrideValue = string.Equals(
                 transaction.Classification.Name,
                 matchingCategory,
                 StringComparison.Ordinal)
                     ? null
                     : matchingCategory;
+
+            if (applyToMatchingTransactions)
+            {
+                await UpdateMatchingTransactionCategoryOverridesAsync(
+                    transaction.Description,
+                    transaction.Classification.Name,
+                    categoryOverrideValue,
+                    ct);
+            }
+
+            transaction.CategoryOverride = categoryOverrideValue;
+
+            if (applyToFutureTransactions)
+            {
+                await SaveFutureTransactionCategoryOverrideAsync(
+                    transaction.Description,
+                    transaction.Classification.Name,
+                    matchingCategory,
+                    ct);
+            }
 
             await _db.SaveChangesAsync(ct);
             return _mapper.Map<CapitecBankTransaction>(transaction);
@@ -790,6 +815,94 @@ namespace KMLabs.ZakaInsights.Application.Services
                     transaction.Id == transactionId &&
                     transaction.Statement.Account.UserId == _currentUser.UserId, ct)
                 ?? throw new InvalidOperationException("The selected transaction could not be found.");
+        }
+
+        private async Task UpdateMatchingTransactionCategoryOverridesAsync(
+            string description,
+            string category,
+            string? categoryOverride,
+            CancellationToken ct)
+        {
+            var normalizedDescription = NormalizeMatchText(description);
+            var transactions = await _db.Transactions
+                .Include(transaction => transaction.Statement)
+                .ThenInclude(statement => statement.Account)
+                .Include(transaction => transaction.Classification)
+                .Where(transaction =>
+                    transaction.Statement.Account.UserId == _currentUser.UserId)
+                .ToListAsync(ct);
+
+            foreach (var transaction in transactions.Where(transaction =>
+                NormalizeMatchText(transaction.Description) == normalizedDescription &&
+                string.Equals(transaction.Classification.Name, category, StringComparison.OrdinalIgnoreCase)))
+            {
+                transaction.CategoryOverride = categoryOverride;
+            }
+        }
+
+        private async Task SaveFutureTransactionCategoryOverrideAsync(
+            string description,
+            string category,
+            string overrideCategory,
+            CancellationToken ct)
+        {
+            var normalizedDescription = NormalizeMatchText(description);
+            var existingRule = (await _db.TransactionCategoryOverrideRules
+                .Where(rule => rule.UserId == _currentUser.UserId)
+                .ToListAsync(ct))
+                .SingleOrDefault(rule =>
+                    NormalizeMatchText(rule.Description) == normalizedDescription &&
+                    string.Equals(rule.Category, category, StringComparison.OrdinalIgnoreCase));
+
+            if (string.Equals(category, overrideCategory, StringComparison.Ordinal))
+            {
+                if (existingRule != null)
+                {
+                    _db.TransactionCategoryOverrideRules.Remove(existingRule);
+                }
+
+                return;
+            }
+
+            if (existingRule == null)
+            {
+                _db.TransactionCategoryOverrideRules.Add(new CapitecCategoryOverrideRuleEntity
+                {
+                    UserId = _currentUser.UserId,
+                    Description = description,
+                    Category = category,
+                    OverrideCategory = overrideCategory,
+                    CreatedAtUtc = DateTime.UtcNow
+                });
+                return;
+            }
+
+            existingRule.OverrideCategory = overrideCategory;
+        }
+
+        private async Task ApplyFutureTransactionCategoryOverridesAsync(CancellationToken ct)
+        {
+            var rules = await _db.TransactionCategoryOverrideRules
+                .AsNoTracking()
+                .Where(rule => rule.UserId == _currentUser.UserId)
+                .ToListAsync(ct);
+
+            foreach (var rule in rules)
+            {
+                await UpdateMatchingTransactionCategoryOverridesAsync(
+                    rule.Description,
+                    rule.Category,
+                    rule.OverrideCategory,
+                    ct);
+            }
+
+            await _db.SaveChangesAsync(ct);
+        }
+
+        private static string NormalizeMatchText(string value)
+        {
+            return string.Concat(value.Where(character => !char.IsWhiteSpace(character)))
+                .ToUpperInvariant();
         }
 
         private static IReadOnlyList<string> Clean(IReadOnlyCollection<string>? values)

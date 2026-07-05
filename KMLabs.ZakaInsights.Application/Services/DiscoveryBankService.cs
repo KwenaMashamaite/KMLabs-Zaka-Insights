@@ -17,6 +17,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using DiscoveryCreditCardStatement = KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Entities.DiscoveryCreditCardStatement;
 using DiscoverySavingsAccountStatement = KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Entities.DiscoverySavingsAccountStatement;
+using DiscoveryCategoryOverrideRuleEntity = KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Entities.DiscoveryTransactionCategoryOverrideRule;
 using DiscoveryTransactionEntity = KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Entities.DiscoveryTransaction;
 using DiscoveryTransactionType = KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Entities.DiscoveryTransactionType;
 using ImporterStatementImportOptions = KMLabs.ZakaInsights.StatementsImporter.Core.Models.StatementImportOptions;
@@ -55,37 +56,41 @@ namespace KMLabs.ZakaInsights.Application.Services
         }
 
         /// <inheritdoc />
-        public Task ImportStatementAsync(
+        public async Task ImportStatementAsync(
             Stream stream,
             StatementImportOptions? options = null,
             CancellationToken ct = default)
         {
             _logger.LogDebug("Importing Discovery PDF statement.");
 
-            return _statementImportService.ImportAsync(
+            await _statementImportService.ImportAsync(
                 StatementProvider.Discovery,
                 DiscoveryStatementImportType.Pdf,
                 stream,
                 _currentUser.UserId,
                 ToImporterOptions(options),
                 ct);
+
+            await ApplyFutureTransactionCategoryOverridesAsync(ct);
         }
 
         /// <inheritdoc />
-        public Task ImportTransactionsCsvAsync(
+        public async Task ImportTransactionsCsvAsync(
             Stream stream,
             string fileName,
             CancellationToken ct = default)
         {
             _logger.LogDebug("Importing Discovery CSV transactions from {FileName}.", fileName);
 
-            return _statementImportService.ImportAsync(
+            await _statementImportService.ImportAsync(
                 StatementProvider.Discovery,
                 DiscoveryStatementImportType.Csv,
                 stream,
                 _currentUser.UserId,
                 new ImporterStatementImportOptions(false, null, fileName),
                 ct);
+
+            await ApplyFutureTransactionCategoryOverridesAsync(ct);
         }
 
         /// <inheritdoc />
@@ -432,6 +437,8 @@ namespace KMLabs.ZakaInsights.Application.Services
         public async Task<DiscoveryBankTransaction> UpdateTransactionCategoryOverrideAsync(
             int transactionId,
             string categoryOverride,
+            bool applyToMatchingTransactions = false,
+            bool applyToFutureTransactions = false,
             CancellationToken ct = default)
         {
             var cleanCategory = Clean(categoryOverride)
@@ -447,12 +454,32 @@ namespace KMLabs.ZakaInsights.Application.Services
                 .FirstOrDefaultAsync(ct)
                 ?? throw new InvalidOperationException("Choose a valid Discovery transaction category.");
 
-            transaction.TypeOverride = string.Equals(
+            var categoryOverrideValue = string.Equals(
                 transaction.Type,
                 matchingCategory,
                 StringComparison.Ordinal)
                     ? null
                     : matchingCategory;
+
+            if (applyToMatchingTransactions)
+            {
+                await UpdateMatchingTransactionCategoryOverridesAsync(
+                    transaction.Details,
+                    transaction.Type,
+                    categoryOverrideValue,
+                    ct);
+            }
+
+            transaction.TypeOverride = categoryOverrideValue;
+
+            if (applyToFutureTransactions)
+            {
+                await SaveFutureTransactionCategoryOverrideAsync(
+                    transaction.Details,
+                    transaction.Type,
+                    matchingCategory,
+                    ct);
+            }
 
             await _db.SaveChangesAsync(ct);
             return _mapper.Map<DiscoveryBankTransaction>(transaction);
@@ -755,6 +782,93 @@ namespace KMLabs.ZakaInsights.Application.Services
                     transaction.Id == transactionId &&
                     transaction.Statement.Account.UserId == _currentUser.UserId, ct)
                 ?? throw new InvalidOperationException("The selected transaction could not be found.");
+        }
+
+        private async Task UpdateMatchingTransactionCategoryOverridesAsync(
+            string description,
+            string category,
+            string? categoryOverride,
+            CancellationToken ct)
+        {
+            var normalizedDescription = NormalizeMatchText(description);
+            var transactions = await _db.Transactions
+                .Include(transaction => transaction.Statement)
+                .ThenInclude(statement => statement.Account)
+                .Where(transaction =>
+                    transaction.Statement.Account.UserId == _currentUser.UserId)
+                .ToListAsync(ct);
+
+            foreach (var transaction in transactions.Where(transaction =>
+                NormalizeMatchText(transaction.Details) == normalizedDescription &&
+                string.Equals(transaction.Type, category, StringComparison.OrdinalIgnoreCase)))
+            {
+                transaction.TypeOverride = categoryOverride;
+            }
+        }
+
+        private async Task SaveFutureTransactionCategoryOverrideAsync(
+            string description,
+            string category,
+            string overrideCategory,
+            CancellationToken ct)
+        {
+            var normalizedDescription = NormalizeMatchText(description);
+            var existingRule = (await _db.TransactionCategoryOverrideRules
+                .Where(rule => rule.UserId == _currentUser.UserId)
+                .ToListAsync(ct))
+                .SingleOrDefault(rule =>
+                    NormalizeMatchText(rule.Description) == normalizedDescription &&
+                    string.Equals(rule.Category, category, StringComparison.OrdinalIgnoreCase));
+
+            if (string.Equals(category, overrideCategory, StringComparison.Ordinal))
+            {
+                if (existingRule != null)
+                {
+                    _db.TransactionCategoryOverrideRules.Remove(existingRule);
+                }
+
+                return;
+            }
+
+            if (existingRule == null)
+            {
+                _db.TransactionCategoryOverrideRules.Add(new DiscoveryCategoryOverrideRuleEntity
+                {
+                    UserId = _currentUser.UserId,
+                    Description = description,
+                    Category = category,
+                    OverrideCategory = overrideCategory,
+                    CreatedAtUtc = DateTime.UtcNow
+                });
+                return;
+            }
+
+            existingRule.OverrideCategory = overrideCategory;
+        }
+
+        private async Task ApplyFutureTransactionCategoryOverridesAsync(CancellationToken ct)
+        {
+            var rules = await _db.TransactionCategoryOverrideRules
+                .AsNoTracking()
+                .Where(rule => rule.UserId == _currentUser.UserId)
+                .ToListAsync(ct);
+
+            foreach (var rule in rules)
+            {
+                await UpdateMatchingTransactionCategoryOverridesAsync(
+                    rule.Description,
+                    rule.Category,
+                    rule.OverrideCategory,
+                    ct);
+            }
+
+            await _db.SaveChangesAsync(ct);
+        }
+
+        private static string NormalizeMatchText(string value)
+        {
+            return string.Concat(value.Where(character => !char.IsWhiteSpace(character)))
+                .ToUpperInvariant();
         }
 
         private static TransactionSummary BuildSummary(

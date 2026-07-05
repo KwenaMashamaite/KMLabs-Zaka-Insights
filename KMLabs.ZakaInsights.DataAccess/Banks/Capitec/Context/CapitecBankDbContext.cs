@@ -13,6 +13,7 @@ public class CapitecBankDbContext : DbContext
     public DbSet<AccountType> AccountTypes => Set<AccountType>();
     public DbSet<Statement> Statements => Set<Statement>();
     public DbSet<Transaction> Transactions => Set<Transaction>();
+    public DbSet<TransactionCategoryOverrideRule> TransactionCategoryOverrideRules => Set<TransactionCategoryOverrideRule>();
     public DbSet<Classification> Classifications => Set<Classification>();
     public DbSet<SummaryGroup> SummaryGroups => Set<SummaryGroup>();
     public DbSet<StatementIssuedSummary> StatementIssuedSummaries => Set<StatementIssuedSummary>();
