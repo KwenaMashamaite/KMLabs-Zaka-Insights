@@ -9,6 +9,8 @@ namespace KMLabs.ZakaInsights.DTOs.Financial
         string OriginalDescription,
         string? DescriptionOverride,
         string Category,
+        string OriginalCategory,
+        string? CategoryOverride,
         decimal? MoneyIn,
         decimal? MoneyOut,
         decimal? Fee,

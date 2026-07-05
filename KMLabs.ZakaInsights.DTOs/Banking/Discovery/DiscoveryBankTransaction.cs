@@ -5,6 +5,8 @@ namespace KMLabs.ZakaInsights.DTOs.Banking.Discovery
         string AccountNumber,
         DateTime Date,
         string Type,
+        string OriginalType,
+        string? TypeOverride,
         string? CardNumberMasked,
         string Details,
         string OriginalDetails,

@@ -12,6 +12,7 @@ using KMLabs.ZakaInsights.StatementsImporter.Core.Enums;
 using KMLabs.ZakaInsights.StatementsImporter.Interfaces;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using CapitecClassificationEntity = KMLabs.ZakaInsights.DataAccess.Banks.Capitec.Entities.Classification;
 using CapitecTransactionEntity = KMLabs.ZakaInsights.DataAccess.Banks.Capitec.Entities.Transaction;
 using ImporterStatementImportOptions = KMLabs.ZakaInsights.StatementsImporter.Core.Models.StatementImportOptions;
 
@@ -327,6 +328,76 @@ namespace KMLabs.ZakaInsights.Application.Services
         }
 
         /// <inheritdoc />
+        public async Task<string> CreateTransactionCategoryAsync(
+            string category,
+            CancellationToken ct = default)
+        {
+            var cleanCategory = Clean(category)
+                ?? throw new InvalidOperationException("Category is required.");
+            var matchingCategory = await _db.Classifications
+                .Where(classification =>
+                    classification.UserId == _currentUser.UserId &&
+                    classification.Name == cleanCategory)
+                .FirstOrDefaultAsync(ct);
+
+            if (matchingCategory != null)
+            {
+                return matchingCategory.Name;
+            }
+
+            matchingCategory = new CapitecClassificationEntity
+            {
+                Name = cleanCategory,
+                UserId = _currentUser.UserId
+            };
+            _db.Classifications.Add(matchingCategory);
+            await _db.SaveChangesAsync(ct);
+
+            return matchingCategory.Name;
+        }
+
+        /// <inheritdoc />
+        public async Task<CapitecBankTransaction> UpdateTransactionCategoryOverrideAsync(
+            int transactionId,
+            string categoryOverride,
+            CancellationToken ct = default)
+        {
+            var cleanCategory = Clean(categoryOverride)
+                ?? throw new InvalidOperationException("Category is required.");
+            var transaction = await GetEditableTransactionAsync(transactionId, ct);
+            var matchingCategory = await _db.Classifications
+                .AsNoTracking()
+                .Where(classification =>
+                    classification.Name == cleanCategory &&
+                    (classification.UserId == _currentUser.UserId ||
+                     classification.Transactions.Any(transaction => transaction.Statement.Account.UserId == _currentUser.UserId)))
+                .Select(classification => classification.Name)
+                .FirstOrDefaultAsync(ct)
+                ?? throw new InvalidOperationException("Choose a valid Capitec transaction category.");
+
+            transaction.CategoryOverride = string.Equals(
+                transaction.Classification.Name,
+                matchingCategory,
+                StringComparison.Ordinal)
+                    ? null
+                    : matchingCategory;
+
+            await _db.SaveChangesAsync(ct);
+            return _mapper.Map<CapitecBankTransaction>(transaction);
+        }
+
+        /// <inheritdoc />
+        public async Task<CapitecBankTransaction> ClearTransactionCategoryOverrideAsync(
+            int transactionId,
+            CancellationToken ct = default)
+        {
+            var transaction = await GetEditableTransactionAsync(transactionId, ct);
+            transaction.CategoryOverride = null;
+            await _db.SaveChangesAsync(ct);
+            return _mapper.Map<CapitecBankTransaction>(transaction);
+        }
+
+        /// <inheritdoc />
         public async Task<IReadOnlyList<TransactionSummary>> GetTransactionSummariesAsync(
             CapitecBankTransactionFilter filter,
             CancellationToken ct = default)
@@ -342,7 +413,7 @@ namespace KMLabs.ZakaInsights.Application.Services
                     transaction.Statement.Account.AccountNumber,
                     transaction.Date,
                     transaction.DescriptionOverride ?? transaction.Description,
-                    transaction.Classification.Name,
+                    transaction.CategoryOverride ?? transaction.Classification.Name,
                     transaction.MoneyIn,
                     transaction.MoneyOut,
                     transaction.Fee))
@@ -392,13 +463,22 @@ namespace KMLabs.ZakaInsights.Application.Services
         {
             var userId = _currentUser.UserId;
 
-            return await _db.Transactions
+            var userCategories = await _db.Classifications
+                .AsNoTracking()
+                .Where(classification => classification.UserId == userId)
+                .Select(classification => classification.Name)
+                .ToListAsync(ct);
+            var transactionCategories = await _db.Transactions
                 .AsNoTracking()
                 .Where(transaction => transaction.Statement.Account.UserId == userId)
                 .Select(transaction => transaction.Classification.Name)
-                .Distinct()
-                .OrderBy(classification => classification)
                 .ToListAsync(ct);
+
+            return userCategories
+                .Concat(transactionCategories)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .OrderBy(classification => classification)
+                .ToList();
         }
 
         /// <inheritdoc />
@@ -448,6 +528,9 @@ namespace KMLabs.ZakaInsights.Application.Services
 
             if (accountIds.Count == 0)
             {
+                await _db.Classifications
+                    .Where(classification => classification.UserId == userId)
+                    .ExecuteDeleteAsync(ct);
                 return;
             }
 
@@ -485,6 +568,10 @@ namespace KMLabs.ZakaInsights.Application.Services
 
             await _db.Accounts
                 .Where(account => accountIds.Contains(account.Id))
+                .ExecuteDeleteAsync(ct);
+
+            await _db.Classifications
+                .Where(classification => classification.UserId == userId)
                 .ExecuteDeleteAsync(ct);
         }
 
@@ -539,7 +626,7 @@ namespace KMLabs.ZakaInsights.Application.Services
             var classification = Clean(filter.Classification);
             if (classification != null)
             {
-                query = query.Where(transaction => transaction.Classification.Name == classification);
+                query = query.Where(transaction => (transaction.CategoryOverride ?? transaction.Classification.Name) == classification);
             }
 
             if (filter.MinimumMoneyIn.HasValue)
@@ -594,7 +681,7 @@ namespace KMLabs.ZakaInsights.Application.Services
                     transaction.Statement.AccountId,
                     transaction.Date,
                     transaction.Description,
-                    Classification = transaction.Classification.Name,
+                    Classification = transaction.CategoryOverride ?? transaction.Classification.Name,
                     transaction.MoneyIn,
                     transaction.MoneyOut,
                     transaction.Fee,
@@ -612,7 +699,7 @@ namespace KMLabs.ZakaInsights.Application.Services
             var ordered = sort.SortBy switch
             {
                 CapitecBankTransactionSortBy.Description => Sort(query, sort.Direction, transaction => transaction.DescriptionOverride ?? transaction.Description),
-                CapitecBankTransactionSortBy.Classification => Sort(query, sort.Direction, transaction => transaction.Classification.Name),
+                CapitecBankTransactionSortBy.Classification => Sort(query, sort.Direction, transaction => transaction.CategoryOverride ?? transaction.Classification.Name),
                 CapitecBankTransactionSortBy.MoneyIn => Sort(query, sort.Direction, transaction => transaction.MoneyIn),
                 CapitecBankTransactionSortBy.MoneyOut => Sort(query, sort.Direction, transaction => transaction.MoneyOut),
                 CapitecBankTransactionSortBy.Fee => Sort(query, sort.Direction, transaction => transaction.Fee),

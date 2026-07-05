@@ -79,6 +79,7 @@ namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Capitec.Persistance
             };
 
             var classifications = await _db.Classifications
+                .Where(c => c.UserId == userId)
                 .ToDictionaryAsync(c => c.Name, ct);
 
             foreach (var tx in data.Transactions)
@@ -95,7 +96,8 @@ namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Capitec.Persistance
                 {
                     classification = new Classification
                     {
-                        Name = tx.Classification
+                        Name = tx.Classification,
+                        UserId = userId
                     };
 
                     _db.Classifications.Add(classification);

@@ -127,5 +127,43 @@ namespace KMLabs.ZakaInsights.Application.Interfaces
             string provider,
             int transactionId,
             CancellationToken ct = default);
+
+        /// <summary>
+        /// Creates a transaction category for the selected financial provider.
+        /// </summary>
+        /// <param name="provider">The financial provider name.</param>
+        /// <param name="request">The provider category to create.</param>
+        /// <param name="ct">A token used to cancel the request.</param>
+        /// <returns>The provider category name.</returns>
+        Task<string> CreateProviderCategoryAsync(
+            string provider,
+            CreateZInProviderCategoryRequest request,
+            CancellationToken ct = default);
+
+        /// <summary>
+        /// Sets a user-defined category override for a transaction.
+        /// </summary>
+        /// <param name="provider">The financial provider name.</param>
+        /// <param name="transactionId">The transaction identifier.</param>
+        /// <param name="request">The provider category override.</param>
+        /// <param name="ct">A token used to cancel the request.</param>
+        /// <returns>The updated transaction.</returns>
+        Task<ZInTransaction> UpdateTransactionCategoryOverrideAsync(
+            string provider,
+            int transactionId,
+            UpdateZInTransactionCategoryOverrideRequest request,
+            CancellationToken ct = default);
+
+        /// <summary>
+        /// Clears a user-defined category override from a transaction.
+        /// </summary>
+        /// <param name="provider">The financial provider name.</param>
+        /// <param name="transactionId">The transaction identifier.</param>
+        /// <param name="ct">A token used to cancel the request.</param>
+        /// <returns>The updated transaction.</returns>
+        Task<ZInTransaction> ClearTransactionCategoryOverrideAsync(
+            string provider,
+            int transactionId,
+            CancellationToken ct = default);
     }
 }

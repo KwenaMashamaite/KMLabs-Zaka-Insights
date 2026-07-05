@@ -180,13 +180,15 @@ namespace KMLabs.ZakaInsights.Application.Services
         {
             var capitecTransactions = await _capitecBankService.GetTransactionsAsync(new KMLabs.ZakaInsights.DTOs.Banking.Capitec.CapitecBankTransactionFilter(), ct);
             var discoveryTransactions = await _discoveryBankService.GetTransactionsAsync(new KMLabs.ZakaInsights.DTOs.Banking.Discovery.DiscoveryBankTransactionFilter(), ct);
+            var capitecCategories = await _capitecBankService.GetTransactionCategoriesAsync(ct);
+            var discoveryCategories = await _discoveryBankService.GetTransactionCategoriesAsync(ct);
 
             return
             [
                 new TransactionCategoryRuleOptions(
                     FinancialProviders.CapitecName,
-                    capitecTransactions
-                        .Select(transaction => transaction.Classification)
+                    capitecCategories
+                        .Concat(capitecTransactions.Select(transaction => transaction.Classification))
                         .Distinct(StringComparer.OrdinalIgnoreCase)
                         .OrderBy(type => type)
                         .ToList(),
@@ -201,8 +203,8 @@ namespace KMLabs.ZakaInsights.Application.Services
                             transaction.Description)))),
                 new TransactionCategoryRuleOptions(
                     FinancialProviders.DiscoveryName,
-                    discoveryTransactions
-                        .Select(transaction => transaction.Type)
+                    discoveryCategories
+                        .Concat(discoveryTransactions.Select(transaction => transaction.Type))
                         .Distinct(StringComparer.OrdinalIgnoreCase)
                         .OrderBy(type => type)
                         .ToList(),

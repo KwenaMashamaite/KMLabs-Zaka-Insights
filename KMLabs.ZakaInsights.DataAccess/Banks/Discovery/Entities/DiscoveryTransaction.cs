@@ -17,6 +17,7 @@ namespace KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Entities
         public DiscoveryTransactionType TransactionType { get; set; } = null!;
 
         public string Type { get; set; } = string.Empty;
+        public string? TypeOverride { get; set; }
 
         public string Details { get; set; } = string.Empty;
         public string? DetailsOverride { get; set; }

@@ -244,5 +244,83 @@ namespace KMLabs.ZakaInsights.Api.Controllers
 
             return Ok(result);
         }
+
+        /// <summary>
+        /// Creates a transaction category for a financial provider.
+        /// </summary>
+        /// <param name="provider">The provider key.</param>
+        /// <param name="request">The provider category to create.</param>
+        /// <param name="ct">Stops the request when the client disconnects.</param>
+        /// <returns>The created provider category name.</returns>
+        [HttpPost("providers/{provider}/transaction-categories")]
+        public async Task<IActionResult> CreateProviderCategory(
+            string provider,
+            [FromBody] CreateZInProviderCategoryRequest request,
+            CancellationToken ct)
+        {
+            var category = await _financialDataService.CreateProviderCategoryAsync(
+                provider,
+                request,
+                ct);
+
+            var result = ApiResponse<string>.SuccessResponse(
+                "Provider category saved successfully.",
+                category);
+
+            return Ok(result);
+        }
+
+        /// <summary>
+        /// Sets a user-defined transaction category override.
+        /// </summary>
+        /// <param name="provider">The provider key.</param>
+        /// <param name="transactionId">The transaction identifier.</param>
+        /// <param name="request">The provider category override to save.</param>
+        /// <param name="ct">Stops the request when the client disconnects.</param>
+        /// <returns>The updated transaction.</returns>
+        [HttpPut("providers/{provider}/transactions/{transactionId:int}/category-override")]
+        public async Task<IActionResult> UpdateTransactionCategoryOverride(
+            string provider,
+            int transactionId,
+            [FromBody] UpdateZInTransactionCategoryOverrideRequest request,
+            CancellationToken ct)
+        {
+            var transaction = await _financialDataService.UpdateTransactionCategoryOverrideAsync(
+                provider,
+                transactionId,
+                request,
+                ct);
+
+            var result = ApiResponse<ZInTransaction>.SuccessResponse(
+                "Transaction category updated successfully.",
+                transaction);
+
+            return Ok(result);
+        }
+
+        /// <summary>
+        /// Clears a user-defined transaction category override.
+        /// </summary>
+        /// <param name="provider">The provider key.</param>
+        /// <param name="transactionId">The transaction identifier.</param>
+        /// <param name="ct">Stops the request when the client disconnects.</param>
+        /// <returns>The updated transaction.</returns>
+        [HttpDelete("providers/{provider}/transactions/{transactionId:int}/category-override")]
+        public async Task<IActionResult> ClearTransactionCategoryOverride(
+            string provider,
+            int transactionId,
+            CancellationToken ct)
+        {
+            var transaction = await _financialDataService.ClearTransactionCategoryOverrideAsync(
+                provider,
+                transactionId,
+                ct);
+
+            var result = ApiResponse<ZInTransaction>.SuccessResponse(
+                "Transaction category override cleared successfully.",
+                transaction);
+
+            return Ok(result);
+        }
     }
 }

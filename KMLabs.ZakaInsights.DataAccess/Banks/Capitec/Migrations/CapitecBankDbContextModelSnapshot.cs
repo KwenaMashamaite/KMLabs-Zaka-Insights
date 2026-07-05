@@ -103,9 +103,13 @@ namespace KMLabs.ZakaInsights.DataAccess.Banks.Capitec.Migrations
                         .HasMaxLength(150)
                         .HasColumnType("character varying(150)");
 
+                    b.Property<string>("UserId")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
                     b.HasKey("Id");
 
-                    b.HasIndex("Name")
+                    b.HasIndex("UserId", "Name")
                         .IsUnique();
 
                     b.ToTable("Classifications", "capitec");
@@ -237,6 +241,10 @@ namespace KMLabs.ZakaInsights.DataAccess.Banks.Capitec.Migrations
                     b.Property<decimal>("Balance")
                         .HasPrecision(18, 2)
                         .HasColumnType("numeric(18,2)");
+
+                    b.Property<string>("CategoryOverride")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
 
                     b.Property<int>("ClassificationId")
                         .HasColumnType("integer");

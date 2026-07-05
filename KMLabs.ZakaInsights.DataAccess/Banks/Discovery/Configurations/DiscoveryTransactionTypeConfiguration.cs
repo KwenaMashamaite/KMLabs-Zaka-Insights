@@ -15,6 +15,9 @@ namespace KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Configurations
             builder.Property(x => x.Id).UseIdentityByDefaultColumn();
 
             builder.Property(x => x.Name).IsRequired();
+            builder.Property(x => x.UserId).HasMaxLength(64);
+
+            builder.HasIndex(x => new { x.UserId, x.Name }).IsUnique();
         }
     }
 }

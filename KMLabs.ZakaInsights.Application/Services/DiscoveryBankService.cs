@@ -18,6 +18,7 @@ using Microsoft.Extensions.Logging;
 using DiscoveryCreditCardStatement = KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Entities.DiscoveryCreditCardStatement;
 using DiscoverySavingsAccountStatement = KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Entities.DiscoverySavingsAccountStatement;
 using DiscoveryTransactionEntity = KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Entities.DiscoveryTransaction;
+using DiscoveryTransactionType = KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Entities.DiscoveryTransactionType;
 using ImporterStatementImportOptions = KMLabs.ZakaInsights.StatementsImporter.Core.Models.StatementImportOptions;
 
 namespace KMLabs.ZakaInsights.Application.Services
@@ -399,6 +400,76 @@ namespace KMLabs.ZakaInsights.Application.Services
         }
 
         /// <inheritdoc />
+        public async Task<string> CreateTransactionCategoryAsync(
+            string category,
+            CancellationToken ct = default)
+        {
+            var cleanCategory = Clean(category)
+                ?? throw new InvalidOperationException("Category is required.");
+            var matchingCategory = await _db.TransactionTypes
+                .Where(type =>
+                    type.UserId == _currentUser.UserId &&
+                    type.Name == cleanCategory)
+                .FirstOrDefaultAsync(ct);
+
+            if (matchingCategory != null)
+            {
+                return matchingCategory.Name;
+            }
+
+            matchingCategory = new DiscoveryTransactionType
+            {
+                Name = cleanCategory,
+                UserId = _currentUser.UserId
+            };
+            _db.TransactionTypes.Add(matchingCategory);
+            await _db.SaveChangesAsync(ct);
+
+            return matchingCategory.Name;
+        }
+
+        /// <inheritdoc />
+        public async Task<DiscoveryBankTransaction> UpdateTransactionCategoryOverrideAsync(
+            int transactionId,
+            string categoryOverride,
+            CancellationToken ct = default)
+        {
+            var cleanCategory = Clean(categoryOverride)
+                ?? throw new InvalidOperationException("Category is required.");
+            var transaction = await GetEditableTransactionAsync(transactionId, ct);
+            var matchingCategory = await _db.TransactionTypes
+                .AsNoTracking()
+                .Where(type =>
+                    type.Name == cleanCategory &&
+                    (type.UserId == _currentUser.UserId ||
+                     type.Transactions.Any(transaction => transaction.Statement.Account.UserId == _currentUser.UserId)))
+                .Select(type => type.Name)
+                .FirstOrDefaultAsync(ct)
+                ?? throw new InvalidOperationException("Choose a valid Discovery transaction category.");
+
+            transaction.TypeOverride = string.Equals(
+                transaction.Type,
+                matchingCategory,
+                StringComparison.Ordinal)
+                    ? null
+                    : matchingCategory;
+
+            await _db.SaveChangesAsync(ct);
+            return _mapper.Map<DiscoveryBankTransaction>(transaction);
+        }
+
+        /// <inheritdoc />
+        public async Task<DiscoveryBankTransaction> ClearTransactionCategoryOverrideAsync(
+            int transactionId,
+            CancellationToken ct = default)
+        {
+            var transaction = await GetEditableTransactionAsync(transactionId, ct);
+            transaction.TypeOverride = null;
+            await _db.SaveChangesAsync(ct);
+            return _mapper.Map<DiscoveryBankTransaction>(transaction);
+        }
+
+        /// <inheritdoc />
         public async Task<IReadOnlyList<TransactionSummary>> GetTransactionSummariesAsync(
             DiscoveryBankTransactionFilter filter,
             CancellationToken ct = default)
@@ -418,7 +489,7 @@ namespace KMLabs.ZakaInsights.Application.Services
                 .Select(transaction => new DiscoverySummaryTransaction(
                     transaction.Statement.Account.AccountNumber,
                     transaction.Date,
-                    transaction.Type,
+                    transaction.TypeOverride ?? transaction.Type,
                     transaction.Details,
                     transaction.Amount,
                     transaction.IsCredit))
@@ -472,13 +543,22 @@ namespace KMLabs.ZakaInsights.Application.Services
         {
             var userId = _currentUser.UserId;
 
-            return await _db.Transactions
+            var userCategories = await _db.TransactionTypes
+                .AsNoTracking()
+                .Where(type => type.UserId == userId)
+                .Select(type => type.Name)
+                .ToListAsync(ct);
+            var transactionCategories = await _db.Transactions
                 .AsNoTracking()
                 .Where(transaction => transaction.Statement.Account.UserId == userId)
-                .Select(transaction => transaction.Type)
-                .Distinct()
-                .OrderBy(type => type)
+                .Select(transaction => transaction.TransactionType.Name)
                 .ToListAsync(ct);
+
+            return userCategories
+                .Concat(transactionCategories)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .OrderBy(type => type)
+                .ToList();
         }
 
         /// <inheritdoc />
@@ -528,6 +608,9 @@ namespace KMLabs.ZakaInsights.Application.Services
 
             if (accountIds.Count == 0)
             {
+                await _db.TransactionTypes
+                    .Where(type => type.UserId == userId)
+                    .ExecuteDeleteAsync(ct);
                 return;
             }
 
@@ -552,6 +635,10 @@ namespace KMLabs.ZakaInsights.Application.Services
 
             await _db.Accounts
                 .Where(account => accountIds.Contains(account.Id))
+                .ExecuteDeleteAsync(ct);
+
+            await _db.TransactionTypes
+                .Where(type => type.UserId == userId)
                 .ExecuteDeleteAsync(ct);
         }
 
@@ -595,7 +682,7 @@ namespace KMLabs.ZakaInsights.Application.Services
             var type = Clean(filter.Type);
             if (type != null)
             {
-                query = query.Where(transaction => transaction.Type == type);
+                query = query.Where(transaction => (transaction.TypeOverride ?? transaction.Type) == type);
             }
 
             var cardNumberMasked = Clean(filter.CardNumberMasked);
@@ -636,7 +723,7 @@ namespace KMLabs.ZakaInsights.Application.Services
         {
             var ordered = sort.SortBy switch
             {
-                DiscoveryBankTransactionSortBy.Type => Sort(query, sort.Direction, transaction => transaction.Type),
+                DiscoveryBankTransactionSortBy.Type => Sort(query, sort.Direction, transaction => transaction.TypeOverride ?? transaction.Type),
                 DiscoveryBankTransactionSortBy.CardNumberMasked => Sort(query, sort.Direction, transaction => transaction.CardNumberMasked),
                 DiscoveryBankTransactionSortBy.Details => Sort(query, sort.Direction, transaction => transaction.DetailsOverride ?? transaction.Details),
                 DiscoveryBankTransactionSortBy.Amount => Sort(query, sort.Direction, transaction => transaction.Amount),

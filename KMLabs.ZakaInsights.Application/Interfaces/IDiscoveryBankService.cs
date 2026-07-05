@@ -126,6 +126,38 @@ namespace KMLabs.ZakaInsights.Application.Interfaces
             CancellationToken ct = default);
 
         /// <summary>
+        /// Creates a Discovery Bank transaction category when it does not already exist.
+        /// </summary>
+        /// <param name="category">The transaction category name.</param>
+        /// <param name="ct">A token used to cancel the request.</param>
+        /// <returns>The provider category name.</returns>
+        Task<string> CreateTransactionCategoryAsync(
+            string category,
+            CancellationToken ct = default);
+
+        /// <summary>
+        /// Sets a user-defined category override for an imported transaction.
+        /// </summary>
+        /// <param name="transactionId">The transaction identifier.</param>
+        /// <param name="categoryOverride">The provider category to use for display and matching.</param>
+        /// <param name="ct">A token used to cancel the request.</param>
+        /// <returns>The updated transaction.</returns>
+        Task<DiscoveryBankTransaction> UpdateTransactionCategoryOverrideAsync(
+            int transactionId,
+            string categoryOverride,
+            CancellationToken ct = default);
+
+        /// <summary>
+        /// Clears a user-defined category override from an imported transaction.
+        /// </summary>
+        /// <param name="transactionId">The transaction identifier.</param>
+        /// <param name="ct">A token used to cancel the request.</param>
+        /// <returns>The updated transaction.</returns>
+        Task<DiscoveryBankTransaction> ClearTransactionCategoryOverrideAsync(
+            int transactionId,
+            CancellationToken ct = default);
+
+        /// <summary>
         /// Gets Discovery Bank transaction summaries that match the supplied filter.
         /// </summary>
         /// <param name="filter">The transaction filter used to calculate the summaries.</param>

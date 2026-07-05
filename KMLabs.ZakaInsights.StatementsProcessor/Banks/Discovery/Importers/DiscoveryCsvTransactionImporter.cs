@@ -82,7 +82,7 @@ namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Discovery.Importers
                     continue;
                 }
 
-                var typeId = await FindOrCreateTransactionTypeIdAsync(t.Type, ct);
+                var typeId = await FindOrCreateTransactionTypeIdAsync(userId, t.Type, ct);
 
                 transactions.Add(new DiscoveryTransaction
                 {
@@ -124,7 +124,10 @@ namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Discovery.Importers
             await _db.SaveChangesAsync(ct);
         }
 
-        private async Task<int> FindOrCreateTransactionTypeIdAsync(string type, CancellationToken ct)
+        private async Task<int> FindOrCreateTransactionTypeIdAsync(
+            string userId,
+            string type,
+            CancellationToken ct)
         {
             var name = type.Trim();
             if (string.IsNullOrWhiteSpace(name))
@@ -132,13 +135,19 @@ namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Discovery.Importers
                 throw new StatementImportValidationException("Transaction type is required.");
             }
 
-            var existing = await _db.TransactionTypes.FirstOrDefaultAsync(x => x.Name == name, ct);
+            var existing = await _db.TransactionTypes.FirstOrDefaultAsync(
+                x => x.UserId == userId && x.Name == name,
+                ct);
             if (existing != null)
             {
                 return existing.Id;
             }
 
-            var transactionType = new DiscoveryTransactionType { Name = name };
+            var transactionType = new DiscoveryTransactionType
+            {
+                Name = name,
+                UserId = userId
+            };
             _db.TransactionTypes.Add(transactionType);
             await _db.SaveChangesAsync(ct);
 

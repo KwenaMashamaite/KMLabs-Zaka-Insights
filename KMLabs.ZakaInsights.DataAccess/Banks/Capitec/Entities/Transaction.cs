@@ -13,6 +13,7 @@
 
         public int ClassificationId { get; set; }
         public Classification Classification { get; set; } = null!;
+        public string? CategoryOverride { get; set; }
 
         public decimal? MoneyIn { get; set; }
         public decimal? MoneyOut { get; set; }

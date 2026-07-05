@@ -199,6 +199,34 @@ namespace KMLabs.ZakaInsights.Application.Services
             CancellationToken ct = default) =>
             GetProvider(provider).ClearTransactionDescriptionOverrideAsync(transactionId, ct);
 
+        /// <inheritdoc />
+        public Task<string> CreateProviderCategoryAsync(
+            string provider,
+            CreateZInProviderCategoryRequest request,
+            CancellationToken ct = default)
+        {
+            ArgumentNullException.ThrowIfNull(request);
+            return GetProvider(provider).CreateProviderCategoryAsync(request, ct);
+        }
+
+        /// <inheritdoc />
+        public Task<ZInTransaction> UpdateTransactionCategoryOverrideAsync(
+            string provider,
+            int transactionId,
+            UpdateZInTransactionCategoryOverrideRequest request,
+            CancellationToken ct = default)
+        {
+            ArgumentNullException.ThrowIfNull(request);
+            return GetProvider(provider).UpdateTransactionCategoryOverrideAsync(transactionId, request, ct);
+        }
+
+        /// <inheritdoc />
+        public Task<ZInTransaction> ClearTransactionCategoryOverrideAsync(
+            string provider,
+            int transactionId,
+            CancellationToken ct = default) =>
+            GetProvider(provider).ClearTransactionCategoryOverrideAsync(transactionId, ct);
+
         private IFinancialProviderAdapter GetProvider(string provider)
         {
             if (string.IsNullOrWhiteSpace(provider) || !_providers.TryGetValue(provider, out var adapter))

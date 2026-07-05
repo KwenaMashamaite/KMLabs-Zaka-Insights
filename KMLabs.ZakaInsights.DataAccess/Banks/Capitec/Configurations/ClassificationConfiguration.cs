@@ -18,7 +18,9 @@ namespace KMLabs.ZakaInsights.DataAccess.Banks.Capitec.Configurations
                 .IsRequired()
                 .HasMaxLength(150);
 
-            builder.HasIndex(x => x.Name).IsUnique();
+            builder.Property(x => x.UserId).HasMaxLength(64);
+
+            builder.HasIndex(x => new { x.UserId, x.Name }).IsUnique();
         }
     }
 }

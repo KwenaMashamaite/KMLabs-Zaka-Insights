@@ -147,6 +147,10 @@ namespace KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<string>("TypeOverride")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
                     b.HasKey("Id");
 
                     b.HasIndex("StatementId");
@@ -168,7 +172,14 @@ namespace KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<string>("UserId")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
                     b.HasKey("Id");
+
+                    b.HasIndex("UserId", "Name")
+                        .IsUnique();
 
                     b.ToTable("TransactionTypes", "discovery");
                 });

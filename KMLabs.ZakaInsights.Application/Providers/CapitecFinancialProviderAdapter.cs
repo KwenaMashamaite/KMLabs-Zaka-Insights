@@ -124,6 +124,34 @@ namespace KMLabs.ZakaInsights.Application.Providers
             return _mapper.Map<ZInTransaction>(transaction);
         }
 
+        public Task<string> CreateProviderCategoryAsync(
+            CreateZInProviderCategoryRequest request,
+            CancellationToken ct)
+        {
+            return _bankService.CreateTransactionCategoryAsync(request.Category, ct);
+        }
+
+        public async Task<ZInTransaction> UpdateTransactionCategoryOverrideAsync(
+            int transactionId,
+            UpdateZInTransactionCategoryOverrideRequest request,
+            CancellationToken ct)
+        {
+            var transaction = await _bankService.UpdateTransactionCategoryOverrideAsync(
+                transactionId,
+                request.Category,
+                ct);
+
+            return _mapper.Map<ZInTransaction>(transaction);
+        }
+
+        public async Task<ZInTransaction> ClearTransactionCategoryOverrideAsync(
+            int transactionId,
+            CancellationToken ct)
+        {
+            var transaction = await _bankService.ClearTransactionCategoryOverrideAsync(transactionId, ct);
+            return _mapper.Map<ZInTransaction>(transaction);
+        }
+
         private static CapitecBankTransactionSortBy MapSort(ZInTransactionSortBy sortBy)
         {
             return sortBy switch

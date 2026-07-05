@@ -8,6 +8,8 @@ namespace KMLabs.ZakaInsights.DTOs.Banking.Capitec
         string OriginalDescription,
         string? DescriptionOverride,
         string Classification,
+        string OriginalClassification,
+        string? ClassificationOverride,
         decimal? MoneyIn,
         decimal? MoneyOut,
         decimal? Fee,

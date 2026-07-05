@@ -193,13 +193,15 @@ namespace KMLabs.ZakaInsights.Application.Services
         {
             var capitecTransactions = await _capitecBankService.GetTransactionsAsync(new CapitecBankTransactionFilter(), ct);
             var discoveryTransactions = await _discoveryBankService.GetTransactionsAsync(new DiscoveryBankTransactionFilter(), ct);
+            var capitecCategories = await _capitecBankService.GetTransactionCategoriesAsync(ct);
+            var discoveryCategories = await _discoveryBankService.GetTransactionCategoriesAsync(ct);
 
             return
             [
                 new BudgetRuleOptions(
                     FinancialProviders.CapitecName,
-                    capitecTransactions
-                        .Select(transaction => transaction.Classification)
+                    capitecCategories
+                        .Concat(capitecTransactions.Select(transaction => transaction.Classification))
                         .Distinct(StringComparer.OrdinalIgnoreCase)
                         .OrderBy(category => category)
                         .ToList(),
@@ -214,8 +216,8 @@ namespace KMLabs.ZakaInsights.Application.Services
                             transaction.Description)))),
                 new BudgetRuleOptions(
                     FinancialProviders.DiscoveryName,
-                    discoveryTransactions
-                        .Select(transaction => transaction.Type)
+                    discoveryCategories
+                        .Concat(discoveryTransactions.Select(transaction => transaction.Type))
                         .Distinct(StringComparer.OrdinalIgnoreCase)
                         .OrderBy(category => category)
                         .ToList(),
@@ -937,6 +939,8 @@ namespace KMLabs.ZakaInsights.Application.Services
                         transaction.OriginalDescription,
                         transaction.DescriptionOverride,
                         transaction.Classification,
+                        transaction.OriginalClassification,
+                        transaction.ClassificationOverride,
                         transaction.MoneyIn,
                         transaction.MoneyOut,
                         transaction.Fee,
@@ -986,9 +990,11 @@ namespace KMLabs.ZakaInsights.Application.Services
                         transaction.AccountNumber,
                         transaction.Date,
                         transaction.Details,
-                        transaction.Details,
-                        null,
+                        transaction.OriginalDetails,
+                        transaction.DetailsOverride,
                         transaction.Type,
+                        transaction.OriginalType,
+                        transaction.TypeOverride,
                         transaction.IsCredit ? Math.Abs(transaction.Amount) : null,
                         transaction.IsCredit ? null : Math.Abs(transaction.Amount),
                         null,
