@@ -78,6 +78,13 @@ namespace KMLabs.ZakaInsights.Application.Interfaces
         Task<IReadOnlyList<BudgetTransaction>> GetBudgetTransactionsAsync(int id, CancellationToken ct = default);
 
         /// <summary>
+        /// Verifies that budgets which depend on a transaction category still allocate distinct transactions.
+        /// </summary>
+        /// <param name="categoryId">The transaction category identifier.</param>
+        /// <param name="ct">A token used to cancel the request.</param>
+        Task EnsureCategoryBudgetsRemainValidAsync(int categoryId, CancellationToken ct = default);
+
+        /// <summary>
         /// Permanently deletes budget data owned by an account.
         /// </summary>
         /// <param name="userId">The account identifier.</param>

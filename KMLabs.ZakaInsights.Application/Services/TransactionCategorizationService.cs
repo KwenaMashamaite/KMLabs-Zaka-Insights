@@ -10,6 +10,7 @@ using KMLabs.ZakaInsights.DTOs.Financial;
 using KMLabs.ZakaInsights.Domain.Providers;
 using KMLabs.ZakaInsights.DTOs.Rules;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using ComponentEntity = KMLabs.ZakaInsights.DataAccess.Categorization.Entities.TransactionCategoryComponent;
 using CategoryEntity = KMLabs.ZakaInsights.DataAccess.Categorization.Entities.TransactionCategory;
@@ -26,6 +27,7 @@ namespace KMLabs.ZakaInsights.Application.Services
         private readonly IDiscoveryBankService _discoveryBankService;
         private readonly IFinancialDataService _financialDataService;
         private readonly ICurrentUserContext _currentUser;
+        private readonly IServiceProvider _serviceProvider;
         private readonly ILogger<TransactionCategorizationService> _logger;
         private readonly IMapper _mapper;
 
@@ -37,6 +39,7 @@ namespace KMLabs.ZakaInsights.Application.Services
         /// <param name="discoveryBankService">The Discovery Bank service.</param>
         /// <param name="financialDataService">The unified financial data service.</param>
         /// <param name="currentUser">The signed-in user context.</param>
+        /// <param name="serviceProvider">The scoped service provider.</param>
         /// <param name="logger">The logger used for categorization diagnostics.</param>
         /// <param name="mapper">The object mapper.</param>
         public TransactionCategorizationService(
@@ -45,6 +48,7 @@ namespace KMLabs.ZakaInsights.Application.Services
             IDiscoveryBankService discoveryBankService,
             IFinancialDataService financialDataService,
             ICurrentUserContext currentUser,
+            IServiceProvider serviceProvider,
             ILogger<TransactionCategorizationService> logger,
             IMapper mapper)
         {
@@ -53,6 +57,7 @@ namespace KMLabs.ZakaInsights.Application.Services
             _discoveryBankService = discoveryBankService;
             _financialDataService = financialDataService;
             _currentUser = currentUser;
+            _serviceProvider = serviceProvider;
             _logger = logger;
             _mapper = mapper;
         }
@@ -284,6 +289,8 @@ namespace KMLabs.ZakaInsights.Application.Services
                 throw new InvalidOperationException("Transaction category not found.");
             }
 
+            await using var transaction = await _categorizationDb.Database.BeginTransactionAsync(ct);
+
             var componentSelections = await GetValidatedComponentsAsync(
                 request.ComponentCategoryIds,
                 request.ExcludedComponentCategoryIds,
@@ -315,6 +322,10 @@ namespace KMLabs.ZakaInsights.Application.Services
             }
 
             await _categorizationDb.SaveChangesAsync(ct);
+            await _serviceProvider
+                .GetRequiredService<IBudgetService>()
+                .EnsureCategoryBudgetsRemainValidAsync(category.Id, ct);
+            await transaction.CommitAsync(ct);
 
             return await GetCategoryAsync(category.Id, ct);
         }

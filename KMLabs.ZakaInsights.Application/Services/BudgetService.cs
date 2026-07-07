@@ -22,6 +22,7 @@ using BudgetEntity = KMLabs.ZakaInsights.DataAccess.Budgets.Entities.Budget;
 using BudgetRuleEntity = KMLabs.ZakaInsights.DataAccess.Budgets.Entities.BudgetRule;
 using BudgetSalaryEntity = KMLabs.ZakaInsights.DataAccess.Budgets.Entities.BudgetSalary;
 using EntityDescriptionMatchType = KMLabs.ZakaInsights.DataAccess.Rules.DescriptionMatchType;
+using TransactionCategoryComponentEntity = KMLabs.ZakaInsights.DataAccess.Categorization.Entities.TransactionCategoryComponent;
 using TransactionCategoryEntity = KMLabs.ZakaInsights.DataAccess.Categorization.Entities.TransactionCategory;
 
 namespace KMLabs.ZakaInsights.Application.Services
@@ -276,6 +277,7 @@ namespace KMLabs.ZakaInsights.Application.Services
                 request.FromDate,
                 request.ToDate,
                 null,
+                BudgetOverlapValidationContext.BudgetChange,
                 ct);
 
             var budget = new BudgetEntity
@@ -361,6 +363,7 @@ namespace KMLabs.ZakaInsights.Application.Services
                 request.FromDate,
                 request.ToDate,
                 id,
+                BudgetOverlapValidationContext.BudgetChange,
                 ct);
 
             var budget = await _budgetsDb.Budgets
@@ -505,6 +508,42 @@ namespace KMLabs.ZakaInsights.Application.Services
             }
 
             return await GetMatchingTransactionsAsync(budget, ct);
+        }
+
+        /// <inheritdoc />
+        public async Task EnsureCategoryBudgetsRemainValidAsync(int categoryId, CancellationToken ct = default)
+        {
+            var affectedCategoryIds = await GetBudgetCategoryIdsAffectedByCategoryAsync(categoryId, ct);
+            if (affectedCategoryIds.Count == 0)
+            {
+                return;
+            }
+
+            var budgets = await _budgetsDb.Budgets
+                .AsNoTracking()
+                .Include(budget => budget.Rules)
+                .Where(budget => budget.UserId == _currentUser.UserId)
+                .Where(budget => !budget.IsSystemGenerated)
+                .Where(budget => budget.SalaryId.HasValue && budget.SalaryMonth.HasValue)
+                .Where(budget => budget.TransactionCategoryId.HasValue &&
+                    affectedCategoryIds.Contains(budget.TransactionCategoryId.Value))
+                .ToListAsync(ct);
+
+            foreach (var budget in budgets)
+            {
+                await EnsureBudgetDoesNotOverlapExistingBudgetsAsync(
+                    budget.Name,
+                    await GetEffectiveRulesAsync(budget, ct),
+                    await GetBudgetCategoryNameAsync(budget.TransactionCategoryId, ct) ??
+                        budget.TransactionCategoryName,
+                    budget.SalaryId!.Value,
+                    budget.SalaryMonth!.Value,
+                    budget.FromDate,
+                    budget.ToDate,
+                    budget.Id,
+                    BudgetOverlapValidationContext.CategoryUpdate,
+                    ct);
+            }
         }
 
         /// <inheritdoc />
@@ -1407,6 +1446,97 @@ namespace KMLabs.ZakaInsights.Application.Services
             return result;
         }
 
+        private async Task<HashSet<int>> GetBudgetCategoryIdsAffectedByCategoryAsync(
+            int categoryId,
+            CancellationToken ct)
+        {
+            var categoryExists = await _categorizationDb.TransactionCategories
+                .AsNoTracking()
+                .AnyAsync(category => category.Id == categoryId && category.UserId == _currentUser.UserId, ct);
+            if (!categoryExists)
+            {
+                return [];
+            }
+
+            var categories = await _categorizationDb.TransactionCategories
+                .AsNoTracking()
+                .Where(category => category.UserId == _currentUser.UserId)
+                .Select(category => new BudgetCategoryTreeNode(category.Id, category.ParentCategoryId))
+                .ToListAsync(ct);
+            var components = await _categorizationDb.TransactionCategoryComponents
+                .AsNoTracking()
+                .Where(component => component.UserId == _currentUser.UserId)
+                .ToListAsync(ct);
+            var usedCategoryIds = await _budgetsDb.Budgets
+                .AsNoTracking()
+                .Where(budget => budget.UserId == _currentUser.UserId)
+                .Where(budget => budget.TransactionCategoryId.HasValue)
+                .Select(budget => budget.TransactionCategoryId!.Value)
+                .Distinct()
+                .ToListAsync(ct);
+
+            return usedCategoryIds
+                .Where(usedCategoryId =>
+                {
+                    var dependencies = new HashSet<int>();
+                    AddDependentCategoryIds(usedCategoryId, categories, components, dependencies, []);
+                    return dependencies.Contains(categoryId);
+                })
+                .ToHashSet();
+        }
+
+        private async Task<string?> GetBudgetCategoryNameAsync(
+            int? categoryId,
+            CancellationToken ct)
+        {
+            if (!categoryId.HasValue)
+            {
+                return null;
+            }
+
+            return await _categorizationDb.TransactionCategories
+                .AsNoTracking()
+                .Where(category => category.UserId == _currentUser.UserId)
+                .Where(category => category.Id == categoryId.Value)
+                .Select(category => category.Name)
+                .FirstOrDefaultAsync(ct);
+        }
+
+        private static void AddDependentCategoryIds(
+            int categoryId,
+            IReadOnlyList<BudgetCategoryTreeNode> categories,
+            IReadOnlyList<TransactionCategoryComponentEntity> components,
+            ISet<int> result,
+            HashSet<int> visitedCategoryIds)
+        {
+            if (!visitedCategoryIds.Add(categoryId))
+            {
+                return;
+            }
+
+            result.Add(categoryId);
+
+            foreach (var subcategory in categories.Where(category => category.ParentCategoryId == categoryId))
+            {
+                AddDependentCategoryIds(
+                    subcategory.Id,
+                    categories,
+                    components,
+                    result,
+                    [.. visitedCategoryIds]);
+            }
+
+            foreach (var component in components.Where(component => component.ParentCategoryId == categoryId))
+            {
+                AddDependentCategoryIds(
+                    component.ChildCategoryId,
+                    categories,
+                    components,
+                    result,
+                    [.. visitedCategoryIds]);
+            }
+        }
+
         private async Task EnsureBudgetDoesNotOverlapExistingBudgetsAsync(
             string budgetName,
             IReadOnlyList<BudgetRuleEntity> proposedRules,
@@ -1416,6 +1546,7 @@ namespace KMLabs.ZakaInsights.Application.Services
             DateTime? fromDate,
             DateTime? toDate,
             int? excludeBudgetId,
+            BudgetOverlapValidationContext context,
             CancellationToken ct)
         {
             if (proposedRules.Count == 0)
@@ -1477,8 +1608,13 @@ namespace KMLabs.ZakaInsights.Application.Services
                     overlappingTransaction,
                     existingBudget.Name);
 
-                throw new InvalidOperationException(
-                    $"'{budgetName.Trim()}' overlaps with '{existingBudget.Name}' on {overlappingTransaction.Date:dd MMM yyyy} '{overlappingTransaction.Description}' ({overlappingTransaction.Amount:C}). New budget source: {proposedReason}. Existing budget source: {existingReason}. A transaction can only belong to one budget.");
+                throw new InvalidOperationException(BuildBudgetOverlapMessage(
+                    budgetName,
+                    existingBudget.Name,
+                    overlappingTransaction,
+                    proposedReason,
+                    existingReason,
+                    context));
             }
         }
 
@@ -1495,6 +1631,23 @@ namespace KMLabs.ZakaInsights.Application.Services
 
             return leftFrom.Value.Date <= rightTo.Value.Date &&
                 rightFrom.Value.Date <= leftTo.Value.Date;
+        }
+
+        private static string BuildBudgetOverlapMessage(
+            string budgetName,
+            string existingBudgetName,
+            BudgetTransaction overlappingTransaction,
+            string proposedReason,
+            string existingReason,
+            BudgetOverlapValidationContext context)
+        {
+            var budgetNameValue = budgetName.Trim();
+            var transactionSummary =
+                $"{overlappingTransaction.Date:dd MMM yyyy} '{overlappingTransaction.Description}' ({overlappingTransaction.Amount:C})";
+
+            return context == BudgetOverlapValidationContext.CategoryUpdate
+                ? $"Updating this category would make '{budgetNameValue}' overlap with '{existingBudgetName}' on {transactionSummary}. '{budgetNameValue}' source after the category change: {proposedReason}. '{existingBudgetName}' source: {existingReason}. A transaction can only belong to one budget."
+                : $"'{budgetNameValue}' overlaps with '{existingBudgetName}' on {transactionSummary}. New budget source: {proposedReason}. Existing budget source: {existingReason}. A transaction can only belong to one budget.";
         }
 
         private static string DescribeBudgetSource(
@@ -2308,6 +2461,14 @@ namespace KMLabs.ZakaInsights.Application.Services
         }
 
         private sealed record TransactionRuleOptionSource(string Category, string Description);
+
+        private enum BudgetOverlapValidationContext
+        {
+            BudgetChange,
+            CategoryUpdate
+        }
+
+        private sealed record BudgetCategoryTreeNode(int Id, int? ParentCategoryId);
 
         private sealed record ValidatedBudgetComponent(BudgetEntity Budget, bool IsExcluded);
 
