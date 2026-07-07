@@ -264,19 +264,12 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
                 }
 
                 var currentId = editingBudgetId;
-                var selectedIds = componentBudgetIds.ToHashSet();
-                var assignedComponentIds = budgets
-                    .Where(budget => !currentId.HasValue || budget.Id != currentId.Value)
-                    .SelectMany(budget => budget.Components.Select(component => component.BudgetId))
-                    .ToHashSet();
-
                 return budgets
                     .Where(budget => !budget.IsSystemGenerated)
                     .Where(budget => !currentId.HasValue || budget.Id != currentId.Value)
-                    .Where(budget => budget.Components.Count == 0)
+                    .Where(budget => !budget.Components.Any(component => !component.IsExcluded))
                     .Where(budget => budget.SalaryId == SelectedSalary.Id && budget.SalaryMonth == SelectedSalary.Month)
                     .Where(budget => budget.FromDate >= budgetFromDate && budget.ToDate <= budgetToDate)
-                    .Where(budget => !assignedComponentIds.Contains(budget.Id) || selectedIds.Contains(budget.Id))
                     .OrderBy(budget => budget.Name)
                     .ToList();
             }

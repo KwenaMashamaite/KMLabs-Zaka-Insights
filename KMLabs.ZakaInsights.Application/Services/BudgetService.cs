@@ -602,7 +602,7 @@ namespace KMLabs.ZakaInsights.Application.Services
                 var budgetAmount = budget.IsSystemGenerated && budget.Salary != null
                     ? Math.Max(0m, budget.Salary.Amount - allocatedAmount)
                     : budget.Amount;
-                var parentComponent = budget.ParentComponents.FirstOrDefault();
+                var parentComponent = budget.ParentComponents.FirstOrDefault(component => !component.IsExcluded);
                 var parentBudget = parentComponent?.ParentBudget;
                 var parentSpent = parentBudget == null
                     ? (decimal?)null
@@ -612,7 +612,7 @@ namespace KMLabs.ZakaInsights.Application.Services
                     budget,
                     budget.IsSystemGenerated ? SystemBudgetName : budget.Name,
                     budgetAmount,
-                    budget.ParentComponents.Count > 0,
+                    budget.ParentComponents.Any(component => !component.IsExcluded),
                     parentComponent?.ParentBudgetId,
                     parentComponent?.ParentBudget?.Name,
                     parentBudget?.Amount,
@@ -1380,13 +1380,16 @@ namespace KMLabs.ZakaInsights.Application.Services
                 throw new InvalidOperationException("System budgets cannot be used to build another budget.");
             }
 
-            if (components.Any(budget => budget.Components.Count > 0))
+            if (components.Any(budget => budget.Components.Any(component => !component.IsExcluded)))
             {
                 throw new InvalidOperationException("A budget that is already based on other budgets cannot be used as a component.");
             }
 
-            if (components.Any(budget => budget.ParentComponents.Any(component =>
-                    !parentBudgetId.HasValue || component.ParentBudgetId != parentBudgetId.Value)))
+            if (components
+                .Where(budget => includedIds.Contains(budget.Id))
+                .Any(budget => budget.ParentComponents
+                    .Where(component => !component.IsExcluded)
+                    .Any(component => !parentBudgetId.HasValue || component.ParentBudgetId != parentBudgetId.Value)))
             {
                 throw new InvalidOperationException("One or more selected budgets already belong to another budget.");
             }
@@ -1776,12 +1779,13 @@ namespace KMLabs.ZakaInsights.Application.Services
             DateTime? toDate,
             CancellationToken ct)
         {
-            if (budget.ParentComponents.Count == 0)
+            var parentComponent = budget.ParentComponents.FirstOrDefault(component => !component.IsExcluded);
+            if (parentComponent == null)
             {
                 return;
             }
 
-            var parent = budget.ParentComponents.First().ParentBudget;
+            var parent = parentComponent.ParentBudget;
             var month = AsUtcMonth(salaryMonth);
             if (parent.SalaryId != salaryId || parent.SalaryMonth != month)
             {
@@ -1799,6 +1803,7 @@ namespace KMLabs.ZakaInsights.Application.Services
             var siblingTotal = await _budgetsDb.BudgetComponents
                 .AsNoTracking()
                 .Where(component => component.ParentBudgetId == parent.Id)
+                .Where(component => !component.IsExcluded)
                 .Where(component => component.ChildBudgetId != budget.Id)
                 .Select(component => component.ChildBudget.Amount)
                 .SumAsync(ct);
