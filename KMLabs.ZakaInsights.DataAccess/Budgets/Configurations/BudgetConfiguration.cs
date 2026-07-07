@@ -20,6 +20,10 @@ namespace KMLabs.ZakaInsights.DataAccess.Budgets.Configurations
                 .IsRequired()
                 .HasMaxLength(120);
 
+            builder.Property(budget => budget.Icon)
+                .IsRequired()
+                .HasMaxLength(40);
+
             builder.Property(budget => budget.Amount)
                 .HasPrecision(18, 2);
 

@@ -282,6 +282,7 @@ namespace KMLabs.ZakaInsights.Application.Services
             {
                 UserId = _currentUser.UserId,
                 Name = request.Name.Trim(),
+                Icon = NormalizeBudgetIcon(request.Icon),
                 Amount = request.Amount,
                 IsRecurring = request.IsRecurring,
                 SalaryId = salary.Id,
@@ -381,6 +382,7 @@ namespace KMLabs.ZakaInsights.Application.Services
             }
 
             budget.Name = request.Name.Trim();
+            budget.Icon = NormalizeBudgetIcon(request.Icon);
             budget.Amount = request.Amount;
             budget.IsRecurring = request.IsRecurring;
             budget.SalaryId = salary.Id;
@@ -1861,6 +1863,7 @@ namespace KMLabs.ZakaInsights.Application.Services
             {
                 UserId = salary.UserId,
                 Name = SystemBudgetName,
+                Icon = "budget",
                 Amount = 0m,
                 IsSystemGenerated = true,
                 SalaryId = salary.Id,
@@ -1931,6 +1934,7 @@ namespace KMLabs.ZakaInsights.Application.Services
                 {
                     UserId = salary.UserId,
                     Name = sourceBudget.Name,
+                    Icon = NormalizeBudgetIcon(sourceBudget.Icon),
                     Amount = sourceBudget.Amount,
                     IsRecurring = sourceBudget.IsRecurring,
                     SalaryId = salary.Id,
@@ -2234,6 +2238,13 @@ namespace KMLabs.ZakaInsights.Application.Services
         private static string? Clean(string? value)
         {
             return string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+        }
+
+        private static string NormalizeBudgetIcon(string? icon)
+        {
+            return string.IsNullOrWhiteSpace(icon)
+                ? "budget"
+                : icon.Trim();
         }
 
         private static DateTime? AsUtcDate(DateTime? value)

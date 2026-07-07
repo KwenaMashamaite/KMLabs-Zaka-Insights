@@ -153,7 +153,22 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
             new("games", "Games", Icons.Material.Rounded.SportsEsports),
             new("repairs", "Repairs", Icons.Material.Rounded.Handyman),
             new("insurance", "Insurance", Icons.Material.Rounded.Shield),
-            new("heart", "Support", Icons.Material.Rounded.Favorite)
+            new("heart", "Support", Icons.Material.Rounded.Favorite),
+            new("income", "Income", Icons.Material.Rounded.TrendingUp),
+            new("debt", "Debt", Icons.Material.Rounded.RequestQuote),
+            new("tax", "Tax", Icons.Material.Rounded.Assignment),
+            new("wallet", "Wallet", Icons.Material.Rounded.Wallet),
+            new("atm", "ATM", Icons.Material.Rounded.LocalAtm),
+            new("store", "Store", Icons.Material.Rounded.Storefront),
+            new("subscriptions", "Subscriptions", Icons.Material.Rounded.Subscriptions),
+            new("cloud", "Cloud", Icons.Material.Rounded.Cloud),
+            new("laptop", "Technology", Icons.Material.Rounded.LaptopMac),
+            new("pets", "Pets", Icons.Material.Rounded.Pets),
+            new("travel-stay", "Stay", Icons.Material.Rounded.Hotel),
+            new("holiday", "Holiday", Icons.Material.Rounded.BeachAccess),
+            new("parking", "Parking", Icons.Material.Rounded.LocalParking),
+            new("cleaning", "Cleaning", Icons.Material.Rounded.CleaningServices),
+            new("charity", "Giving", Icons.Material.Rounded.VolunteerActivism)
         ];
 
         private readonly ApexCharts.ApexChartOptions<CashflowPoint> cashflowChartOptions = ZakaApexChartOptions.Currency<CashflowPoint>();

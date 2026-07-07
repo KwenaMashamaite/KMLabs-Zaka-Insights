@@ -6,6 +6,7 @@ using KMLabs.ZakaInsights.Web.Clients;
 using KMLabs.ZakaInsights.Web.Shared.Charts;
 using Microsoft.AspNetCore.Components;
 using Microsoft.JSInterop;
+using MudBlazor;
 
 namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
 {
@@ -14,7 +15,67 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
         private const string EmptyValue = "";
         private const string CapitecProvider = "Capitec";
         private const string DiscoveryProvider = "Discovery";
+        private const string DefaultBudgetIconKey = "budget";
         private static readonly CultureInfo CurrencyCulture = CultureInfo.GetCultureInfo("en-ZA");
+        private static readonly IReadOnlyList<BudgetIconOption> BudgetIconOptions =
+        [
+            new("budget", "Budget", Icons.Material.Rounded.AccountBalanceWallet),
+            new("category", "General", Icons.Material.Rounded.Category),
+            new("shopping", "Shopping", Icons.Material.Rounded.ShoppingBag),
+            new("groceries", "Groceries", Icons.Material.Rounded.LocalGroceryStore),
+            new("restaurant", "Food", Icons.Material.Rounded.Restaurant),
+            new("fast-food", "Takeaways", Icons.Material.Rounded.Fastfood),
+            new("coffee", "Coffee", Icons.Material.Rounded.LocalCafe),
+            new("transport", "Transport", Icons.Material.Rounded.DirectionsCar),
+            new("bus", "Bus", Icons.Material.Rounded.DirectionsBus),
+            new("train", "Train", Icons.Material.Rounded.Train),
+            new("flight", "Travel", Icons.Material.Rounded.Flight),
+            new("fuel", "Fuel", Icons.Material.Rounded.LocalGasStation),
+            new("home", "Home", Icons.Material.Rounded.Home),
+            new("rent", "Rent", Icons.Material.Rounded.House),
+            new("utilities", "Utilities", Icons.Material.Rounded.Bolt),
+            new("electricity", "Electricity", Icons.Material.Rounded.ElectricalServices),
+            new("water", "Water", Icons.Material.Rounded.WaterDrop),
+            new("wifi", "Internet", Icons.Material.Rounded.Wifi),
+            new("receipt", "Bills", Icons.Material.Rounded.ReceiptLong),
+            new("payments", "Payments", Icons.Material.Rounded.Payments),
+            new("bank", "Banking", Icons.Material.Rounded.AccountBalance),
+            new("card", "Card", Icons.Material.Rounded.CreditCard),
+            new("cash", "Cash", Icons.Material.Rounded.Paid),
+            new("savings", "Savings", Icons.Material.Rounded.Savings),
+            new("phone", "Phone", Icons.Material.Rounded.PhoneIphone),
+            new("work", "Work", Icons.Material.Rounded.Work),
+            new("school", "Education", Icons.Material.Rounded.School),
+            new("health", "Health", Icons.Material.Rounded.MedicalServices),
+            new("fitness", "Fitness", Icons.Material.Rounded.FitnessCenter),
+            new("family", "Family", Icons.Material.Rounded.FamilyRestroom),
+            new("childcare", "Child care", Icons.Material.Rounded.ChildCare),
+            new("clothes", "Clothes", Icons.Material.Rounded.Checkroom),
+            new("personal-care", "Personal care", Icons.Material.Rounded.Spa),
+            new("hair", "Hair", Icons.Material.Rounded.ContentCut),
+            new("gifts", "Gifts", Icons.Material.Rounded.CardGiftcard),
+            new("entertainment", "Entertainment", Icons.Material.Rounded.Movie),
+            new("music", "Music", Icons.Material.Rounded.MusicNote),
+            new("games", "Games", Icons.Material.Rounded.SportsEsports),
+            new("repairs", "Repairs", Icons.Material.Rounded.Handyman),
+            new("insurance", "Insurance", Icons.Material.Rounded.Shield),
+            new("support", "Support", Icons.Material.Rounded.Favorite),
+            new("income", "Income", Icons.Material.Rounded.TrendingUp),
+            new("debt", "Debt", Icons.Material.Rounded.RequestQuote),
+            new("tax", "Tax", Icons.Material.Rounded.Assignment),
+            new("wallet", "Wallet", Icons.Material.Rounded.Wallet),
+            new("atm", "ATM", Icons.Material.Rounded.LocalAtm),
+            new("store", "Store", Icons.Material.Rounded.Storefront),
+            new("subscriptions", "Subscriptions", Icons.Material.Rounded.Subscriptions),
+            new("cloud", "Cloud", Icons.Material.Rounded.Cloud),
+            new("laptop", "Technology", Icons.Material.Rounded.LaptopMac),
+            new("pets", "Pets", Icons.Material.Rounded.Pets),
+            new("travel-stay", "Stay", Icons.Material.Rounded.Hotel),
+            new("holiday", "Holiday", Icons.Material.Rounded.BeachAccess),
+            new("parking", "Parking", Icons.Material.Rounded.LocalParking),
+            new("cleaning", "Cleaning", Icons.Material.Rounded.CleaningServices),
+            new("charity", "Giving", Icons.Material.Rounded.VolunteerActivism)
+        ];
 
         private readonly ApexCharts.ApexChartOptions<BudgetBreakdownItem> salaryBreakdownChartOptions = ZakaApexChartOptions.Currency<BudgetBreakdownItem>();
         private readonly ApexCharts.ApexChartOptions<BudgetBreakdownItem> budgetBreakdownChartOptions = ZakaApexChartOptions.Currency<BudgetBreakdownItem>();
@@ -45,6 +106,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
         private int? selectedTransactionCategoryId;
         private string? selectedSalaryKey;
         private string? budgetName;
+        private string budgetIcon = DefaultBudgetIconKey;
         private decimal? budgetAmount;
         private DateTime? budgetFromDate = DateTime.Today.AddDays(1 - DateTime.Today.Day);
         private DateTime? budgetToDate = DateTime.Today.AddDays(1 - DateTime.Today.Day).AddMonths(1).AddDays(-1);
@@ -607,6 +669,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
         {
             editingBudgetId = null;
             budgetName = null;
+            budgetIcon = DefaultBudgetIconKey;
             budgetAmount = null;
             budgetIsRecurring = false;
             selectedSalaryKey ??= GetInitialSalaryKey();
@@ -687,6 +750,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
 
             editingBudgetId = SelectedBudget.Id;
             budgetName = SelectedBudget.Name;
+            budgetIcon = string.IsNullOrWhiteSpace(SelectedBudget.Icon) ? DefaultBudgetIconKey : SelectedBudget.Icon;
             budgetAmount = SelectedBudget.Amount;
             budgetIsRecurring = SelectedBudget.IsRecurring;
             selectedSalaryKey = SelectedBudget.SalaryId.HasValue && SelectedBudget.SalaryMonth.HasValue
@@ -721,6 +785,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
             isBudgetDialogOpen = false;
             editingBudgetId = null;
             selectedTransactionCategoryId = null;
+            budgetIcon = DefaultBudgetIconKey;
             budgetIsRecurring = false;
             componentBudgetIds = [];
             excludedComponentBudgetIds = [];
@@ -845,7 +910,8 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
                         transactionCategoryId,
                         rules,
                         componentIds,
-                        excludedComponentIds);
+                        excludedComponentIds,
+                        budgetIcon);
 
                     var budget = await ZakaInsightsClient.PutAsync<UpdateBudgetRequest, Budget>(
                         $"api/budgets/{editingBudgetId.Value}",
@@ -865,7 +931,8 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
                         transactionCategoryId,
                         rules,
                         componentIds,
-                        excludedComponentIds);
+                        excludedComponentIds,
+                        budgetIcon);
 
                     var budget = await ZakaInsightsClient.PostAsync<CreateBudgetRequest, Budget>(
                         "api/budgets",
@@ -1008,6 +1075,29 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
             return budget.Id == SelectedBudget?.Id ? "selected" : string.Empty;
         }
 
+        private static string GetBudgetIcon(string? icon)
+        {
+            var selectedIcon = BudgetIconOptions.FirstOrDefault(option =>
+                string.Equals(option.Key, icon, StringComparison.OrdinalIgnoreCase));
+
+            return selectedIcon?.Icon ?? BudgetIconOptions[0].Icon;
+        }
+
+        private static string GetBudgetIconLabel(string? icon)
+        {
+            var selectedIcon = BudgetIconOptions.FirstOrDefault(option =>
+                string.Equals(option.Key, icon, StringComparison.OrdinalIgnoreCase));
+
+            return selectedIcon?.Label ?? BudgetIconOptions[0].Label;
+        }
+
+        private string GetBudgetIconOptionClass(BudgetIconOption option)
+        {
+            return string.Equals(budgetIcon, option.Key, StringComparison.OrdinalIgnoreCase)
+                ? "selected"
+                : string.Empty;
+        }
+
         private string GetBudgetViewButtonClass(BudgetDetailView view)
         {
             return budgetDetailView == view ? "active-view-button" : string.Empty;
@@ -1142,11 +1232,22 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
             };
         }
 
-        private static string FormatBudgetListAmount(Budget budget)
+        private string FormatBudgetListAmount(Budget budget)
         {
+            var usage = GetBudgetUsage(budget).ToString("0.#", CultureInfo.InvariantCulture);
             return budget.IsSystemGenerated
-                ? FormatCurrency(budget.SpentAmount)
-                : $"{FormatCurrency(budget.SpentAmount)} / {FormatCurrency(budget.Amount)}";
+                ? $"{FormatCurrency(budget.SpentAmount)} ({usage}%)"
+                : $"{FormatCurrency(budget.SpentAmount)} / {FormatCurrency(budget.Amount)} ({usage}%)";
+        }
+
+        private static string? GetBudgetListMetaLabel(Budget budget)
+        {
+            if (budget.IsSystemGenerated)
+            {
+                return "System budget";
+            }
+
+            return GetBudgetParentLabel(budget);
         }
 
         private static string GetBudgetBasisLabel(Budget budget)
@@ -1584,6 +1685,8 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
             Bar,
             Movement
         }
+
+        private sealed record BudgetIconOption(string Key, string Label, string Icon);
 
         private sealed record DailySpendPoint(DateTime Date, decimal Amount);
 

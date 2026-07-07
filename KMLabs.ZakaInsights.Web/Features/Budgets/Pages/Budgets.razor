@@ -236,25 +236,23 @@
                                 <button type="button"
                                         class="@GetBudgetCardClass(budget)"
                                         @onclick="() => SelectBudget(budget.Id)">
-                                    <span>
-                                        <strong>
+                                    <span class="budget-card-icon" aria-hidden="true">
+                                        <MudIcon Icon="@GetBudgetIcon(budget.Icon)" Size="Size.Small" />
+                                    </span>
+                                    <span class="budget-card-copy">
+                                        <strong class="budget-card-title">
                                             @budget.Name
-                                            @if (budget.IsRecurring)
-                                            {
-                                                <small class="budget-recurring-badge">Recurring</small>
-                                            }
                                         </strong>
                                         <em>@GetBudgetPeriodLabel(budget)</em>
+                                        @if (GetBudgetListMetaLabel(budget) is { } metaLabel)
+                                        {
+                                            <small class="budget-card-meta">@metaLabel</small>
+                                        }
                                     </span>
-                                    <i>@FormatBudgetListAmount(budget)</i>
-                                    <small>@GetBudgetBasisLabel(budget)</small>
-                                    @if (GetBudgetParentLabel(budget) is { } parentLabel)
+                                    @if (budget.IsRecurring)
                                     {
-                                        <small>@parentLabel</small>
+                                        <small class="budget-recurring-badge">Recurring</small>
                                     }
-                                    <div class="budget-progress">
-                                        <b style="--width: @GetBudgetProgressWidth(budget)%"></b>
-                                    </div>
                                 </button>
                             }
                         </div>
@@ -272,10 +270,15 @@
                     else
                     {
                         <div class="budget-detail-header">
-                            <div>
-                                <span>@BudgetDetailContextLabel</span>
-                                <h3>@SelectedBudget.Name</h3>
-                                <small>@BudgetDetailMetaLabel</small>
+                            <div class="budget-detail-title">
+                                <span class="budget-detail-icon" aria-hidden="true">
+                                    <MudIcon Icon="@GetBudgetIcon(SelectedBudget.Icon)" Size="Size.Medium" />
+                                </span>
+                                <div>
+                                    <span>@BudgetDetailContextLabel</span>
+                                    <h3>@SelectedBudget.Name</h3>
+                                    <small>@BudgetDetailMetaLabel</small>
+                                </div>
                             </div>
                             @if (!SelectedBudget.IsSystemGenerated)
                             {
@@ -740,6 +743,30 @@
                                Margin="Margin.Dense"
                                Date="budgetToDate"
                                DateChanged="value => budgetToDate = value" />
+                <div class="budget-icon-picker">
+                    <div class="budget-icon-summary">
+                        <span class="budget-icon-preview" aria-hidden="true">
+                            <MudIcon Icon="@GetBudgetIcon(budgetIcon)" Size="Size.Small" />
+                        </span>
+                        <div>
+                            <span>Icon</span>
+                            <strong>@GetBudgetIconLabel(budgetIcon)</strong>
+                        </div>
+                    </div>
+                    <div class="budget-icon-options" role="list" aria-label="Budget icons">
+                        @foreach (var iconOption in BudgetIconOptions)
+                        {
+                            <button type="button"
+                                    role="listitem"
+                                    class="@GetBudgetIconOptionClass(iconOption)"
+                                    title="@iconOption.Label"
+                                    aria-label="@iconOption.Label"
+                                    @onclick="() => budgetIcon = iconOption.Key">
+                                <MudIcon Icon="@iconOption.Icon" Size="Size.Small" />
+                            </button>
+                        }
+                    </div>
+                </div>
                 <label class="budget-recurring-row">
                     <MudSwitch T="bool"
                                Value="budgetIsRecurring"

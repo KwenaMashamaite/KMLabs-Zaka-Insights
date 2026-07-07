@@ -3,6 +3,7 @@ namespace KMLabs.ZakaInsights.DTOs.Budgets
     public sealed record Budget(
         int Id,
         string Name,
+        string Icon,
         decimal Amount,
         bool IsSystemGenerated,
         bool IsRecurring,

@@ -11,5 +11,6 @@ namespace KMLabs.ZakaInsights.DTOs.Budgets
         int? TransactionCategoryId,
         IReadOnlyList<CreateBudgetRuleRequest> Rules,
         IReadOnlyList<int> ComponentBudgetIds,
-        IReadOnlyList<int> ExcludedComponentBudgetIds);
+        IReadOnlyList<int> ExcludedComponentBudgetIds,
+        string? Icon = null);
 }

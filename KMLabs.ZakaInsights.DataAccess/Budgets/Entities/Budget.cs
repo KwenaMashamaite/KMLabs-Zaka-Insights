@@ -8,6 +8,8 @@ namespace KMLabs.ZakaInsights.DataAccess.Budgets.Entities
 
         public string Name { get; set; } = string.Empty;
 
+        public string Icon { get; set; } = string.Empty;
+
         public decimal Amount { get; set; }
 
         public bool IsSystemGenerated { get; set; }

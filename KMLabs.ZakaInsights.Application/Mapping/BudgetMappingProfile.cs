@@ -18,6 +18,7 @@ namespace KMLabs.ZakaInsights.Application.Mapping
             CreateMap<BudgetMappingSource, Budget>()
                 .ForCtorParam(nameof(Budget.Id), options => options.MapFrom(source => source.Budget.Id))
                 .ForCtorParam(nameof(Budget.Name), options => options.MapFrom(source => source.Name))
+                .ForCtorParam(nameof(Budget.Icon), options => options.MapFrom(source => GetBudgetIcon(source.Budget.Icon)))
                 .ForCtorParam(nameof(Budget.Amount), options => options.MapFrom(source => source.BudgetAmount))
                 .ForCtorParam(nameof(Budget.IsSystemGenerated), options => options.MapFrom(source => source.Budget.IsSystemGenerated))
                 .ForCtorParam(nameof(Budget.IsRecurring), options => options.MapFrom(source => source.Budget.IsRecurring))
@@ -75,6 +76,13 @@ namespace KMLabs.ZakaInsights.Application.Mapping
                 null => null,
                 _ => throw new InvalidOperationException("Unsupported description match type.")
             };
+        }
+
+        private static string GetBudgetIcon(string? icon)
+        {
+            return string.IsNullOrWhiteSpace(icon)
+                ? "budget"
+                : icon.Trim();
         }
     }
 
