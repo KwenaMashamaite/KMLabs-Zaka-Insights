@@ -20,7 +20,8 @@ namespace KMLabs.ZakaInsights.DataAccess.Budgets.Configurations
                 .IsRequired();
 
             builder.HasIndex(component => component.ChildBudgetId)
-                .IsUnique();
+                .IsUnique()
+                .HasFilter("\"IsExcluded\" = FALSE");
 
             builder.HasOne(component => component.ParentBudget)
                 .WithMany(budget => budget.Components)

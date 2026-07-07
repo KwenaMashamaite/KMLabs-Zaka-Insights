@@ -268,10 +268,18 @@ namespace KMLabs.ZakaInsights.Application.Services
                 null,
                 ct);
             var proposedRules = BuildEffectiveRulesForRequest(category, request.Rules);
+            var proposedTransactions = await GetProposedMatchingTransactionsAsync(
+                category?.Id,
+                request.Rules,
+                components,
+                request.FromDate,
+                request.ToDate,
+                ct);
             await EnsureBudgetDoesNotOverlapExistingBudgetsAsync(
                 request.Name,
                 proposedRules,
                 category?.Name,
+                proposedTransactions,
                 request.SalaryId,
                 request.SalaryMonth,
                 request.FromDate,
@@ -354,10 +362,18 @@ namespace KMLabs.ZakaInsights.Application.Services
                 id,
                 ct);
             var proposedRules = BuildEffectiveRulesForRequest(category, request.Rules);
+            var proposedTransactions = await GetProposedMatchingTransactionsAsync(
+                category?.Id,
+                request.Rules,
+                components,
+                request.FromDate,
+                request.ToDate,
+                ct);
             await EnsureBudgetDoesNotOverlapExistingBudgetsAsync(
                 request.Name,
                 proposedRules,
                 category?.Name,
+                proposedTransactions,
                 request.SalaryId,
                 request.SalaryMonth,
                 request.FromDate,
@@ -522,6 +538,8 @@ namespace KMLabs.ZakaInsights.Application.Services
             var budgets = await _budgetsDb.Budgets
                 .AsNoTracking()
                 .Include(budget => budget.Rules)
+                .Include(budget => budget.Components)
+                    .ThenInclude(component => component.ChildBudget)
                 .Where(budget => budget.UserId == _currentUser.UserId)
                 .Where(budget => !budget.IsSystemGenerated)
                 .Where(budget => budget.SalaryId.HasValue && budget.SalaryMonth.HasValue)
@@ -536,6 +554,7 @@ namespace KMLabs.ZakaInsights.Application.Services
                     await GetEffectiveRulesAsync(budget, ct),
                     await GetBudgetCategoryNameAsync(budget.TransactionCategoryId, ct) ??
                         budget.TransactionCategoryName,
+                    await GetMatchingTransactionsAsync(budget, ct),
                     budget.SalaryId!.Value,
                     budget.SalaryMonth!.Value,
                     budget.FromDate,
@@ -759,6 +778,42 @@ namespace KMLabs.ZakaInsights.Application.Services
             }
 
             return await GetTransactionsForBudgetSourcesAsync(budget, rules, ct);
+        }
+
+        private async Task<IReadOnlyList<BudgetTransaction>> GetProposedMatchingTransactionsAsync(
+            int? transactionCategoryId,
+            IReadOnlyList<CreateBudgetRuleRequest> rules,
+            IReadOnlyCollection<ValidatedBudgetComponent> components,
+            DateTime? fromDate,
+            DateTime? toDate,
+            CancellationToken ct)
+        {
+            var budget = new BudgetEntity
+            {
+                UserId = _currentUser.UserId,
+                TransactionCategoryId = transactionCategoryId,
+                FromDate = AsUtcDate(fromDate),
+                ToDate = AsUtcDate(toDate)
+            };
+
+            foreach (var rule in rules.Select(ToRuleEntity))
+            {
+                rule.UserId = _currentUser.UserId;
+                budget.Rules.Add(rule);
+            }
+
+            foreach (var component in components)
+            {
+                budget.Components.Add(new BudgetComponentEntity
+                {
+                    UserId = _currentUser.UserId,
+                    ChildBudgetId = component.Budget.Id,
+                    ChildBudget = component.Budget,
+                    IsExcluded = component.IsExcluded
+                });
+            }
+
+            return await GetMatchingTransactionsAsync(budget, ct);
         }
 
         private async Task<IReadOnlyList<BudgetTransaction>> GetTransactionsForBudgetSourcesAsync(
@@ -1544,6 +1599,7 @@ namespace KMLabs.ZakaInsights.Application.Services
             string budgetName,
             IReadOnlyList<BudgetRuleEntity> proposedRules,
             string? proposedCategoryName,
+            IReadOnlyList<BudgetTransaction> proposedTransactions,
             int salaryId,
             DateTime salaryMonth,
             DateTime? fromDate,
@@ -1552,7 +1608,7 @@ namespace KMLabs.ZakaInsights.Application.Services
             BudgetOverlapValidationContext context,
             CancellationToken ct)
         {
-            if (proposedRules.Count == 0)
+            if (proposedRules.Count == 0 && proposedTransactions.Count == 0)
             {
                 return;
             }
@@ -1571,11 +1627,6 @@ namespace KMLabs.ZakaInsights.Application.Services
                 .Where(budget => !excludeBudgetId.HasValue || budget.Id != excludeBudgetId.Value)
                 .ToListAsync(ct);
 
-            var proposedTransactions = await GetTransactionsForRulesAsync(
-                proposedRules,
-                fromDate,
-                toDate,
-                ct);
             if (proposedTransactions.Count == 0)
             {
                 return;

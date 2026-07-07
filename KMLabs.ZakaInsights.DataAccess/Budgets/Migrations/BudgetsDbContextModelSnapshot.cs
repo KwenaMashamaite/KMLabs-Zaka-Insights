@@ -112,7 +112,8 @@ namespace KMLabs.ZakaInsights.DataAccess.Budgets.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("ChildBudgetId")
-                        .IsUnique();
+                        .IsUnique()
+                        .HasFilter("\"IsExcluded\" = FALSE");
 
                     b.HasIndex("ParentBudgetId");
 
