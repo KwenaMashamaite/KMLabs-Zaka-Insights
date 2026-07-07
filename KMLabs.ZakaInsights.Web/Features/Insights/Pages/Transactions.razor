@@ -1453,19 +1453,43 @@
                               Margin="Margin.Dense"
                               @bind-Value="categoryName" />
 
-                <div class="category-icon-picker">
-                    <span>Icon</span>
-                    <div>
-                        @foreach (var iconOption in CategoryIconOptions)
-                        {
-                            <button type="button"
-                                    class="@GetCategoryIconOptionClass(iconOption)"
-                                    title="@iconOption.Label"
-                                    aria-label="@iconOption.Label"
-                                    @onclick="() => categoryIcon = iconOption.Key">
-                                <MudIcon Icon="@iconOption.Icon" Size="Size.Small" />
-                            </button>
-                        }
+                <div class="budget-icon-picker">
+                    <div class="budget-icon-summary">
+                        <span class="budget-icon-preview" aria-hidden="true">
+                            <MudIcon Icon="@GetCategoryIcon(categoryIcon)" Size="Size.Small" />
+                        </span>
+                        <div>
+                            <span>Icon</span>
+                            <strong>@GetCategoryIconLabel(categoryIcon)</strong>
+                        </div>
+                    </div>
+                    <div class="icon-picker-panel">
+                        <input class="icon-picker-search"
+                               type="search"
+                               placeholder="Search icons"
+                               aria-label="Search category icons"
+                               @bind="categoryIconSearch"
+                               @bind:event="oninput" />
+                        <div class="budget-icon-options" role="list" aria-label="Category icons">
+                            @if (FilteredCategoryIconOptions.Count == 0)
+                            {
+                                <span class="icon-picker-empty">No icons found.</span>
+                            }
+                            else
+                            {
+                                @foreach (var iconOption in FilteredCategoryIconOptions)
+                                {
+                                    <button type="button"
+                                            role="listitem"
+                                            class="@GetCategoryIconOptionClass(iconOption)"
+                                            title="@iconOption.Label"
+                                            aria-label="@iconOption.Label"
+                                            @onclick="() => categoryIcon = iconOption.Key">
+                                        <MudIcon Icon="@iconOption.Icon" Size="Size.Small" />
+                                    </button>
+                                }
+                            }
+                        </div>
                     </div>
                 </div>
 

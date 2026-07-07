@@ -753,18 +753,33 @@
                             <strong>@GetBudgetIconLabel(budgetIcon)</strong>
                         </div>
                     </div>
-                    <div class="budget-icon-options" role="list" aria-label="Budget icons">
-                        @foreach (var iconOption in BudgetIconOptions)
-                        {
-                            <button type="button"
-                                    role="listitem"
-                                    class="@GetBudgetIconOptionClass(iconOption)"
-                                    title="@iconOption.Label"
-                                    aria-label="@iconOption.Label"
-                                    @onclick="() => budgetIcon = iconOption.Key">
-                                <MudIcon Icon="@iconOption.Icon" Size="Size.Small" />
-                            </button>
-                        }
+                    <div class="icon-picker-panel">
+                        <input class="icon-picker-search"
+                               type="search"
+                               placeholder="Search icons"
+                               aria-label="Search budget icons"
+                               @bind="budgetIconSearch"
+                               @bind:event="oninput" />
+                        <div class="budget-icon-options" role="list" aria-label="Budget icons">
+                            @if (FilteredBudgetIconOptions.Count == 0)
+                            {
+                                <span class="icon-picker-empty">No icons found.</span>
+                            }
+                            else
+                            {
+                                @foreach (var iconOption in FilteredBudgetIconOptions)
+                                {
+                                    <button type="button"
+                                            role="listitem"
+                                            class="@GetBudgetIconOptionClass(iconOption)"
+                                            title="@iconOption.Label"
+                                            aria-label="@iconOption.Label"
+                                            @onclick="() => budgetIcon = iconOption.Key">
+                                        <MudIcon Icon="@iconOption.Icon" Size="Size.Small" />
+                                    </button>
+                                }
+                            }
+                        </div>
                     </div>
                 </div>
                 <label class="budget-recurring-row">

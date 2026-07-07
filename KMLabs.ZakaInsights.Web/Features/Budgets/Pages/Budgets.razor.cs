@@ -107,6 +107,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
         private string? selectedSalaryKey;
         private string? budgetName;
         private string budgetIcon = DefaultBudgetIconKey;
+        private string? budgetIconSearch;
         private decimal? budgetAmount;
         private DateTime? budgetFromDate = DateTime.Today.AddDays(1 - DateTime.Today.Day);
         private DateTime? budgetToDate = DateTime.Today.AddDays(1 - DateTime.Today.Day).AddMonths(1).AddDays(-1);
@@ -253,6 +254,10 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
         private IReadOnlyList<string> FilteredDescriptionOptions => FilterOptions(DescriptionOptions, descriptionSearch).ToList();
 
         private bool IsDescriptionExactMatch => ruleDescriptionMatchType == DescriptionMatchType.Equals;
+
+        private IReadOnlyList<BudgetIconOption> FilteredBudgetIconOptions => FilterIconOptions(
+            BudgetIconOptions,
+            budgetIconSearch);
 
         private IReadOnlyList<Budget> ComponentBudgetOptions
         {
@@ -663,6 +668,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
             editingBudgetId = null;
             budgetName = null;
             budgetIcon = DefaultBudgetIconKey;
+            budgetIconSearch = null;
             budgetAmount = null;
             budgetIsRecurring = false;
             selectedSalaryKey ??= GetInitialSalaryKey();
@@ -744,6 +750,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
             editingBudgetId = SelectedBudget.Id;
             budgetName = SelectedBudget.Name;
             budgetIcon = string.IsNullOrWhiteSpace(SelectedBudget.Icon) ? DefaultBudgetIconKey : SelectedBudget.Icon;
+            budgetIconSearch = null;
             budgetAmount = SelectedBudget.Amount;
             budgetIsRecurring = SelectedBudget.IsRecurring;
             selectedSalaryKey = SelectedBudget.SalaryId.HasValue && SelectedBudget.SalaryMonth.HasValue
@@ -779,6 +786,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
             editingBudgetId = null;
             selectedTransactionCategoryId = null;
             budgetIcon = DefaultBudgetIconKey;
+            budgetIconSearch = null;
             budgetIsRecurring = false;
             componentBudgetIds = [];
             excludedComponentBudgetIds = [];
@@ -1082,6 +1090,23 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
                 string.Equals(option.Key, icon, StringComparison.OrdinalIgnoreCase));
 
             return selectedIcon?.Label ?? BudgetIconOptions[0].Label;
+        }
+
+        private static IReadOnlyList<BudgetIconOption> FilterIconOptions(
+            IReadOnlyList<BudgetIconOption> options,
+            string? search)
+        {
+            if (string.IsNullOrWhiteSpace(search))
+            {
+                return options;
+            }
+
+            var value = search.Trim();
+            return options
+                .Where(option =>
+                    option.Label.Contains(value, StringComparison.OrdinalIgnoreCase) ||
+                    option.Key.Contains(value, StringComparison.OrdinalIgnoreCase))
+                .ToList();
         }
 
         private string GetBudgetIconOptionClass(BudgetIconOption option)

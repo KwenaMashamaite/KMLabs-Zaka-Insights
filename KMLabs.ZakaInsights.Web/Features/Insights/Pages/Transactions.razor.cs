@@ -88,6 +88,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
         private int? editingCategoryRuleIndex;
         private string? categoryName;
         private string categoryIcon = DefaultCategoryIconKey;
+        private string? categoryIconSearch;
         private HashSet<string> categoryRuleProviders = new(StringComparer.OrdinalIgnoreCase);
         private string? categoryRuleCategory;
         private string? categoryRuleDescription;
@@ -507,6 +508,10 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
         private IReadOnlyList<string> FilteredCategoryRuleDescriptionOptions => FilterOptions(
             CategoryRuleDescriptionOptions,
             categoryRuleDescriptionSearch).ToList();
+
+        private IReadOnlyList<CategoryIconOption> FilteredCategoryIconOptions => FilterIconOptions(
+            CategoryIconOptions,
+            categoryIconSearch);
 
         private IReadOnlyList<EditableCategoryRuleRow> CategoryRuleRows => GetCategoryRuleRows(categoryRules);
 
@@ -1513,6 +1518,31 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
             return selectedIcon?.Icon ?? Icons.Material.Rounded.Category;
         }
 
+        private static string GetCategoryIconLabel(string? icon)
+        {
+            var selectedIcon = CategoryIconOptions.FirstOrDefault(option =>
+                string.Equals(option.Key, icon, StringComparison.OrdinalIgnoreCase));
+
+            return selectedIcon?.Label ?? CategoryIconOptions[0].Label;
+        }
+
+        private static IReadOnlyList<CategoryIconOption> FilterIconOptions(
+            IReadOnlyList<CategoryIconOption> options,
+            string? search)
+        {
+            if (string.IsNullOrWhiteSpace(search))
+            {
+                return options;
+            }
+
+            var value = search.Trim();
+            return options
+                .Where(option =>
+                    option.Label.Contains(value, StringComparison.OrdinalIgnoreCase) ||
+                    option.Key.Contains(value, StringComparison.OrdinalIgnoreCase))
+                .ToList();
+        }
+
         private string GetCategoryIconOptionClass(CategoryIconOption option)
         {
             return string.Equals(option.Key, categoryIcon, StringComparison.OrdinalIgnoreCase)
@@ -1858,6 +1888,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
             categoryParentId = null;
             categoryName = null;
             categoryIcon = DefaultCategoryIconKey;
+            categoryIconSearch = null;
             categoryRules = [];
             componentCategoryIds = [];
             excludedComponentCategoryIds = [];
@@ -1872,6 +1903,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
             categoryParentId = parentCategory.Id;
             categoryName = null;
             categoryIcon = DefaultCategoryIconKey;
+            categoryIconSearch = null;
             categoryRules = [];
             componentCategoryIds = [];
             excludedComponentCategoryIds = [];
@@ -1886,6 +1918,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
             categoryParentId = category.ParentCategoryId;
             categoryName = category.Name;
             categoryIcon = string.IsNullOrWhiteSpace(category.Icon) ? DefaultCategoryIconKey : category.Icon;
+            categoryIconSearch = null;
             categoryRules = category.Rules
                 .Select(rule => new SaveTransactionCategoryRuleRequest(
                     rule.Provider,
@@ -1914,6 +1947,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
             editingCategoryId = null;
             categoryParentId = null;
             categoryIcon = DefaultCategoryIconKey;
+            categoryIconSearch = null;
             categoryActionErrorMessage = null;
             componentCategoryIds = [];
             excludedComponentCategoryIds = [];
