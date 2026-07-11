@@ -14,7 +14,7 @@ namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Discovery.Parser
 
         private static readonly string[] TransactionPrefixes =
         [
-            "Declined Dom Card Purch",
+            "POS Withdrawal",
             "POS Purchase",
             "Purchase",
             "Debit Order",
@@ -214,6 +214,7 @@ namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Discovery.Parser
             if (start == -1) return transactions;
 
             var pendingPrefixLines = new List<string>();
+            var pendingTypeLines = new List<string>();
             Transaction? current = null;
             var currentHasLeadingContinuations = false;
 
@@ -241,8 +242,15 @@ namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Discovery.Parser
                     currentHasLeadingContinuations = pendingPrefixLines.Count > 0;
                     current = isSavings
                         ? ParseSavingsTransaction(line, pendingPrefixLines)
-                        : ParseTransaction(line, pendingPrefixLines);
+                        : ParseTransaction(line, pendingPrefixLines, pendingTypeLines);
                     pendingPrefixLines.Clear();
+                    pendingTypeLines.Clear();
+                    continue;
+                }
+
+                if (!isSavings && ShouldCarryTypeFragmentToNextTransaction(lines, i))
+                {
+                    pendingTypeLines.Add(line);
                     continue;
                 }
 
@@ -281,24 +289,50 @@ namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Discovery.Parser
 
         private static bool TryApplyWrappedTransactionType(Transaction transaction, string line)
         {
-            if (!string.IsNullOrWhiteSpace(transaction.Type))
+            if (!line.Equals("Withdrawal", StringComparison.OrdinalIgnoreCase))
             {
                 return false;
             }
 
-            if (!line.Equals("Withdrawal", StringComparison.OrdinalIgnoreCase) ||
-                !transaction.Details.StartsWith("POS ", StringComparison.OrdinalIgnoreCase))
+            if (transaction.Type.Equals("POS", StringComparison.OrdinalIgnoreCase))
+            {
+                transaction.Type = "POS Withdrawal";
+                return true;
+            }
+
+            if (!string.IsNullOrWhiteSpace(transaction.Type) ||
+                !TryRemoveLeadingTypeFragment(transaction.Details, "POS", out var details))
             {
                 return false;
             }
 
             transaction.Type = "POS Withdrawal";
-            transaction.Details = NormalizeSpaces(transaction.Details["POS ".Length..]);
+            transaction.Details = details;
 
             return true;
         }
 
-        private static Transaction ParseTransaction(string line, List<string> pendingPrefixLines)
+        private static bool TryRemoveLeadingTypeFragment(string value, string fragment, out string remaining)
+        {
+            remaining = string.Empty;
+            if (!value.StartsWith(fragment, StringComparison.OrdinalIgnoreCase))
+            {
+                return false;
+            }
+
+            if (value.Length > fragment.Length && !char.IsWhiteSpace(value[fragment.Length]))
+            {
+                return false;
+            }
+
+            remaining = NormalizeSpaces(value[fragment.Length..]);
+            return true;
+        }
+
+        private static Transaction ParseTransaction(
+            string line,
+            List<string> pendingPrefixLines,
+            List<string> pendingTypeLines)
         {
             var dateMatch = DateRegex.Match(line);
             var date = ParseDiscoveryDate(dateMatch.Value);
@@ -326,6 +360,10 @@ namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Discovery.Parser
             if (type != null)
             {
                 details = details[type.Length..].Trim();
+            }
+            else if (pendingTypeLines.Count > 0)
+            {
+                type = string.Join(" ", pendingTypeLines);
             }
 
             return new Transaction
@@ -415,6 +453,57 @@ namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Discovery.Parser
         private static string? FindTransactionPrefix(string details)
         {
             return TransactionPrefixes.FirstOrDefault(prefix => details.StartsWith(prefix, StringComparison.OrdinalIgnoreCase));
+        }
+
+        private static bool ShouldCarryTypeFragmentToNextTransaction(List<string> lines, int currentIndex)
+        {
+            var line = lines[currentIndex];
+            if (!line.Equals("POS", StringComparison.OrdinalIgnoreCase))
+            {
+                return false;
+            }
+
+            for (var i = currentIndex + 1; i < lines.Count; i++)
+            {
+                var nextLine = lines[i];
+
+                if (IsTransactionTableEnd(nextLine))
+                {
+                    return false;
+                }
+
+                if (IsNonTransactionLine(nextLine))
+                {
+                    continue;
+                }
+
+                if (!DateRegex.IsMatch(nextLine))
+                {
+                    continue;
+                }
+
+                return FindTransactionPrefix(ExtractTransactionText(nextLine)) == null;
+            }
+
+            return false;
+        }
+
+        private static string ExtractTransactionText(string line)
+        {
+            var dateMatch = DateRegex.Match(line);
+            var amountMatches = AmountRegex.Matches(line);
+            if (amountMatches.Count == 0)
+            {
+                return string.Empty;
+            }
+
+            var amountMatch = amountMatches[^1];
+            var details = line.Remove(amountMatch.Index, amountMatch.Length);
+            details = details.Remove(dateMatch.Index, dateMatch.Length).Trim();
+            details = details.Replace("!!", "", StringComparison.OrdinalIgnoreCase).Trim();
+            details = CardNumberRegex.Replace(details, "");
+
+            return NormalizeTransactionPrefix(details);
         }
 
         private static bool ShouldCarryContinuationToNextTransaction(List<string> lines, int currentIndex, bool isSavings)
