@@ -1331,6 +1331,47 @@ a {
     gap: 12px;
 }
 
+.app-loading-state {
+    min-height: 260px;
+    display: grid;
+    place-items: center;
+    padding: 24px;
+}
+
+.app-loading-state.compact-loading {
+    min-height: 120px;
+    padding: 16px;
+}
+
+.app-loading-card {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    min-width: 220px;
+    padding: 16px 18px;
+    color: #050505;
+    background: #ffffff;
+    border: 1px solid #d8d8d8;
+    border-radius: 10px;
+    font-size: 0.86rem;
+    font-weight: 850;
+}
+
+.compact-loading .app-loading-card {
+    min-width: 0;
+    padding: 10px 12px;
+    font-size: 0.78rem;
+}
+
+.busy-button-content {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    line-height: 1;
+}
+
 .insights-summary-grid {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -5925,14 +5966,16 @@ body.dark-mode .savings-goal-summary-card,
 body.dark-mode .savings-target-card,
 body.dark-mode .budget-rules span,
 body.dark-mode .budget-breakdown-list div,
-body.dark-mode .table-empty-cell {
+body.dark-mode .table-empty-cell,
+body.dark-mode .app-loading-card {
     background: #222222 !important;
     border-color: #3a3a3a !important;
 }
 
 body.dark-mode .budget-breakdown-toolbar strong,
 body.dark-mode .budget-breakdown-list strong,
-body.dark-mode .budget-breakdown-columns strong {
+body.dark-mode .budget-breakdown-columns strong,
+body.dark-mode .app-loading-card {
     color: #f4f4f4 !important;
 }
 

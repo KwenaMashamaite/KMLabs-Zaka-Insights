@@ -14,10 +14,7 @@
     <MudPaper Class="insight-panel budgets-workspace" Elevation="0">
         @if (isLoading)
         {
-            <section class="insights-loading">
-                <MudProgressCircular Color="Color.Primary" Indeterminate="true" />
-                <MudText Typo="Typo.body2">Loading budgets...</MudText>
-            </section>
+            <AppLoading Message="Loading budgets..." />
         }
         else if (!string.IsNullOrWhiteSpace(errorMessage))
         {
@@ -557,10 +554,7 @@
 
                             @if (isLoadingTransactions)
                             {
-                                <section class="insights-loading compact-loading">
-                                    <MudProgressCircular Color="Color.Primary" Indeterminate="true" Size="Size.Small" />
-                                    <MudText Typo="Typo.body2">Loading transactions...</MudText>
-                                </section>
+                                <AppLoading Message="Loading transactions..." Compact="true" />
                             }
                             else if (budgetTransactions.Count == 0)
                             {
@@ -1029,12 +1023,14 @@
                 <MudButton Variant="Variant.Outlined" Color="Color.Primary" OnClick="CloseBudgetDialog">
                     Cancel
                 </MudButton>
-                <MudButton Variant="Variant.Filled"
-                           Color="Color.Primary"
-                           Disabled="@IsSaveBudgetDisabled"
-                           OnClick="SaveBudget">
+                <BusyButton Variant="Variant.Filled"
+                            Color="Color.Primary"
+                            Disabled="@IsSaveBudgetDisabled"
+                            IsBusy="@isSavingBudget"
+                            BusyText="Saving..."
+                            OnClick="SaveBudget">
                     @BudgetSaveButtonText
-                </MudButton>
+                </BusyButton>
             </div>
         </MudPaper>
     </div>
@@ -1069,11 +1065,14 @@
                 <MudButton Variant="Variant.Outlined" Color="Color.Primary" OnClick="CloseDeleteBudgetDialog">
                     Cancel
                 </MudButton>
-                <MudButton Variant="Variant.Filled"
-                           Color="Color.Error"
-                           OnClick="ConfirmDeleteSelectedBudget">
+                <BusyButton Variant="Variant.Filled"
+                            Color="Color.Error"
+                            Disabled="@isDeletingBudget"
+                            IsBusy="@isDeletingBudget"
+                            BusyText="Removing..."
+                            OnClick="ConfirmDeleteSelectedBudget">
                     Remove budget
-                </MudButton>
+                </BusyButton>
             </div>
         </MudPaper>
     </div>
@@ -1134,12 +1133,14 @@
                 <MudButton Variant="Variant.Outlined" Color="Color.Primary" OnClick="CloseSalaryDialog">
                     Cancel
                 </MudButton>
-                <MudButton Variant="Variant.Filled"
-                           Color="Color.Primary"
-                           Disabled="@IsSaveSalaryDisabled"
-                           OnClick="SaveSalary">
+                <BusyButton Variant="Variant.Filled"
+                            Color="Color.Primary"
+                            Disabled="@IsSaveSalaryDisabled"
+                            IsBusy="@isSavingSalary"
+                            BusyText="Saving..."
+                            OnClick="SaveSalary">
                     @SalarySaveButtonText
-                </MudButton>
+                </BusyButton>
             </div>
         </MudPaper>
     </div>
@@ -1180,12 +1181,14 @@
                 <MudButton Variant="Variant.Outlined" Color="Color.Primary" OnClick="CloseSalaryConfirmation">
                     Back
                 </MudButton>
-                <MudButton Variant="Variant.Filled"
-                           Color="Color.Primary"
-                           Disabled="@IsSaveSalaryDisabled"
-                           OnClick="ConfirmSalary">
+                <BusyButton Variant="Variant.Filled"
+                            Color="Color.Primary"
+                            Disabled="@IsSaveSalaryDisabled"
+                            IsBusy="@isSavingSalary"
+                            BusyText="Saving..."
+                            OnClick="ConfirmSalary">
                     Confirm and save
-                </MudButton>
+                </BusyButton>
             </div>
         </MudPaper>
     </div>

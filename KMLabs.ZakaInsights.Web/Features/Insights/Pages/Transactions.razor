@@ -14,10 +14,7 @@
 
     @if (isLoading)
     {
-        <section class="insights-loading">
-            <MudProgressCircular Color="Color.Primary" Indeterminate="true" />
-            <MudText Typo="Typo.body2">Loading transactions...</MudText>
-        </section>
+        <AppLoading Message="Loading transactions..." />
     }
     else if (!string.IsNullOrWhiteSpace(errorMessage))
     {
@@ -1325,12 +1322,14 @@
                                OnClick="CancelTransactionCategoryEdit">
                         Cancel
                     </MudButton>
-                    <MudButton Variant="Variant.Filled"
-                               Color="Color.Primary"
-                               Disabled="@isSavingTransactionCategory"
-                               OnClick="SaveTransactionCategoryAsync">
+                    <BusyButton Variant="Variant.Filled"
+                                Color="Color.Primary"
+                                Disabled="@isSavingTransactionCategory"
+                                IsBusy="@isSavingTransactionCategory"
+                                BusyText="Saving..."
+                                OnClick="SaveTransactionCategoryAsync">
                         Save category
-                    </MudButton>
+                    </BusyButton>
                 </div>
             </div>
         </div>
@@ -1384,12 +1383,14 @@
                                OnClick="CancelTransactionDescriptionEdit">
                         Cancel
                     </MudButton>
-                    <MudButton Variant="Variant.Filled"
-                               Color="Color.Primary"
-                               Disabled="@isSavingTransactionDescription"
-                               OnClick="() => SaveTransactionDescriptionAsync(transaction)">
+                    <BusyButton Variant="Variant.Filled"
+                                Color="Color.Primary"
+                                Disabled="@isSavingTransactionDescription"
+                                IsBusy="@isSavingTransactionDescription"
+                                BusyText="Saving..."
+                                OnClick="() => SaveTransactionDescriptionAsync(transaction)">
                         Save description
-                    </MudButton>
+                    </BusyButton>
                 </div>
             </div>
         </div>
@@ -1430,12 +1431,14 @@
                                OnClick="CloseProviderCategoryDialog">
                         Cancel
                     </MudButton>
-                    <MudButton Variant="Variant.Filled"
-                               Color="Color.Primary"
-                               Disabled="@isSavingProviderCategory"
-                               OnClick="SaveProviderCategoryAsync">
+                    <BusyButton Variant="Variant.Filled"
+                                Color="Color.Primary"
+                                Disabled="@isSavingProviderCategory"
+                                IsBusy="@isSavingProviderCategory"
+                                BusyText="Adding..."
+                                OnClick="SaveProviderCategoryAsync">
                         Add category
-                    </MudButton>
+                    </BusyButton>
                 </div>
             </div>
         </div>
@@ -1586,12 +1589,14 @@
                 </div>
 
                 <div class="modal-actions">
-                    <MudButton Variant="Variant.Filled"
-                               Color="Color.Primary"
-                               Disabled="@IsSaveCategoryDisabled"
-                               OnClick="SaveCategoryAsync">
+                    <BusyButton Variant="Variant.Filled"
+                                Color="Color.Primary"
+                                Disabled="@IsSaveCategoryDisabled"
+                                IsBusy="@isSavingCategory"
+                                BusyText="Saving..."
+                                OnClick="SaveCategoryAsync">
                         Save category
-                    </MudButton>
+                    </BusyButton>
                     <MudButton Variant="Variant.Outlined"
                                Color="Color.Primary"
                                OnClick="CloseCategoryDialog">

@@ -14,10 +14,7 @@
 
     @if (isLoading)
     {
-        <section class="insights-loading">
-            <MudProgressCircular Color="Color.Primary" Indeterminate="true" />
-            <MudText Typo="Typo.body2">Loading insights...</MudText>
-        </section>
+        <AppLoading Message="Loading insights..." />
     }
     else if (!string.IsNullOrWhiteSpace(errorMessage))
     {

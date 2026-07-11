@@ -129,6 +129,9 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
         private List<int> excludedComponentBudgetIds = [];
         private bool isLoading;
         private bool isLoadingTransactions;
+        private bool isSavingBudget;
+        private bool isSavingSalary;
+        private bool isDeletingBudget;
         private bool isBudgetDialogOpen;
         private bool isSalaryDialogOpen;
         private bool isSalaryConfirmationOpen;
@@ -217,6 +220,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
 
         private bool IsSaveBudgetDisabled =>
             isLoading ||
+            isSavingBudget ||
             string.IsNullOrWhiteSpace(budgetName) ||
             budgetAmount is null or <= 0m ||
             SelectedSalary == null ||
@@ -227,6 +231,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
             SelectedComponentBudgetTotal > (budgetAmount ?? 0m);
 
         private bool IsSaveSalaryDisabled =>
+            isSavingSalary ||
             salaryAmount is null or <= 0m ||
             salaryPayDay is null or < 1 or > 31 ||
             !salaryFromMonth.HasValue ||
@@ -892,60 +897,73 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
 
         private async Task SaveBudget()
         {
-            await ExecuteBudgetActionAsync(async () =>
+            if (isSavingBudget)
             {
-                var transactionCategoryId = selectedTransactionCategoryId;
-                var rules = budgetRules;
-                var componentIds = componentBudgetIds;
-                var excludedComponentIds = excludedComponentBudgetIds;
-                var salary = SelectedSalary ?? throw new InvalidOperationException("Choose a salary month.");
+                return;
+            }
 
-                if (editingBudgetId.HasValue)
+            isSavingBudget = true;
+            try
+            {
+                await ExecuteBudgetActionAsync(async () =>
                 {
-                    var request = new UpdateBudgetRequest(
-                        budgetName?.Trim() ?? string.Empty,
-                        budgetAmount ?? 0m,
-                        salary.Id,
-                        salary.Month,
-                        budgetFromDate,
-                        budgetToDate,
-                        budgetIsRecurring,
-                        transactionCategoryId,
-                        rules,
-                        componentIds,
-                        excludedComponentIds,
-                        budgetIcon);
+                    var transactionCategoryId = selectedTransactionCategoryId;
+                    var rules = budgetRules;
+                    var componentIds = componentBudgetIds;
+                    var excludedComponentIds = excludedComponentBudgetIds;
+                    var salary = SelectedSalary ?? throw new InvalidOperationException("Choose a salary month.");
 
-                    var budget = await ZakaInsightsClient.PutAsync<UpdateBudgetRequest, Budget>(
-                        $"api/budgets/{editingBudgetId.Value}",
-                        request);
-                    selectedBudgetId = budget.Id;
-                }
-                else
-                {
-                    var request = new CreateBudgetRequest(
-                        budgetName?.Trim() ?? string.Empty,
-                        budgetAmount ?? 0m,
-                        salary.Id,
-                        salary.Month,
-                        budgetFromDate,
-                        budgetToDate,
-                        budgetIsRecurring,
-                        transactionCategoryId,
-                        rules,
-                        componentIds,
-                        excludedComponentIds,
-                        budgetIcon);
+                    if (editingBudgetId.HasValue)
+                    {
+                        var request = new UpdateBudgetRequest(
+                            budgetName?.Trim() ?? string.Empty,
+                            budgetAmount ?? 0m,
+                            salary.Id,
+                            salary.Month,
+                            budgetFromDate,
+                            budgetToDate,
+                            budgetIsRecurring,
+                            transactionCategoryId,
+                            rules,
+                            componentIds,
+                            excludedComponentIds,
+                            budgetIcon);
 
-                    var budget = await ZakaInsightsClient.PostAsync<CreateBudgetRequest, Budget>(
-                        "api/budgets",
-                        request);
-                    selectedBudgetId = budget.Id;
-                }
+                        var budget = await ZakaInsightsClient.PutAsync<UpdateBudgetRequest, Budget>(
+                            $"api/budgets/{editingBudgetId.Value}",
+                            request);
+                        selectedBudgetId = budget.Id;
+                    }
+                    else
+                    {
+                        var request = new CreateBudgetRequest(
+                            budgetName?.Trim() ?? string.Empty,
+                            budgetAmount ?? 0m,
+                            salary.Id,
+                            salary.Month,
+                            budgetFromDate,
+                            budgetToDate,
+                            budgetIsRecurring,
+                            transactionCategoryId,
+                            rules,
+                            componentIds,
+                            excludedComponentIds,
+                            budgetIcon);
 
-                isBudgetDialogOpen = false;
-                await LoadBudgetsAsync();
-            });
+                        var budget = await ZakaInsightsClient.PostAsync<CreateBudgetRequest, Budget>(
+                            "api/budgets",
+                            request);
+                        selectedBudgetId = budget.Id;
+                    }
+
+                    isBudgetDialogOpen = false;
+                    await LoadBudgetsAsync();
+                });
+            }
+            finally
+            {
+                isSavingBudget = false;
+            }
         }
 
         private async Task SaveSalary()
@@ -967,42 +985,55 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
 
         private async Task SaveSalaryCore(bool confirmed)
         {
-            await ExecuteBudgetActionAsync(async () =>
+            if (isSavingSalary)
             {
-                var request = new CreateBudgetSalaryRequest(
-                    salaryAmount ?? 0m,
-                    salaryPayDay ?? 1,
-                    salaryFromMonth ?? DateTime.Today,
-                    salaryToMonth ?? DateTime.Today,
-                    confirmed);
+                return;
+            }
 
-                IReadOnlyList<BudgetSalary> created;
-                if (editingSalaryId.HasValue)
+            isSavingSalary = true;
+            try
+            {
+                await ExecuteBudgetActionAsync(async () =>
                 {
-                    var updateRequest = new UpdateBudgetSalaryRequest(
-                        request.Amount,
-                        request.PayDay,
-                        request.FromMonth,
-                        request.ToMonth);
-                    created = await ZakaInsightsClient.PutAsync<UpdateBudgetSalaryRequest, IReadOnlyList<BudgetSalary>>(
-                        $"api/budgets/salaries/{editingSalaryId.Value}",
-                        updateRequest);
-                }
-                else
-                {
-                    created = await ZakaInsightsClient.PostAsync<CreateBudgetSalaryRequest, IReadOnlyList<BudgetSalary>>(
-                        "api/budgets/salaries",
-                        request);
-                }
+                    var request = new CreateBudgetSalaryRequest(
+                        salaryAmount ?? 0m,
+                        salaryPayDay ?? 1,
+                        salaryFromMonth ?? DateTime.Today,
+                        salaryToMonth ?? DateTime.Today,
+                        confirmed);
 
-                await LoadSalariesAsync();
-                selectedSalaryKey = GetInitialSalaryKey();
-                ApplySelectedSalaryMonthToBudgetDates();
-                isSalaryDialogOpen = false;
-                isSalaryConfirmationOpen = false;
-                editingSalaryId = null;
-                await LoadBudgetsAsync();
-            });
+                    IReadOnlyList<BudgetSalary> created;
+                    if (editingSalaryId.HasValue)
+                    {
+                        var updateRequest = new UpdateBudgetSalaryRequest(
+                            request.Amount,
+                            request.PayDay,
+                            request.FromMonth,
+                            request.ToMonth);
+                        created = await ZakaInsightsClient.PutAsync<UpdateBudgetSalaryRequest, IReadOnlyList<BudgetSalary>>(
+                            $"api/budgets/salaries/{editingSalaryId.Value}",
+                            updateRequest);
+                    }
+                    else
+                    {
+                        created = await ZakaInsightsClient.PostAsync<CreateBudgetSalaryRequest, IReadOnlyList<BudgetSalary>>(
+                            "api/budgets/salaries",
+                            request);
+                    }
+
+                    await LoadSalariesAsync();
+                    selectedSalaryKey = GetInitialSalaryKey();
+                    ApplySelectedSalaryMonthToBudgetDates();
+                    isSalaryDialogOpen = false;
+                    isSalaryConfirmationOpen = false;
+                    editingSalaryId = null;
+                    await LoadBudgetsAsync();
+                });
+            }
+            finally
+            {
+                isSavingSalary = false;
+            }
         }
 
         private void OpenDeleteBudgetDialog()
@@ -1024,11 +1055,12 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
 
         private async Task ConfirmDeleteSelectedBudget()
         {
-            if (SelectedBudget == null)
+            if (SelectedBudget == null || isDeletingBudget)
             {
                 return;
             }
 
+            isDeletingBudget = true;
             actionErrorMessage = null;
             try
             {
@@ -1040,6 +1072,10 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
             catch (Exception ex)
             {
                 actionErrorMessage = ex.Message;
+            }
+            finally
+            {
+                isDeletingBudget = false;
             }
         }
 

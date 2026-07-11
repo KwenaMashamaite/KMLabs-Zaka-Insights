@@ -1,0 +1,22 @@
+@namespace KMLabs.ZakaInsights.Web.Shared.Loading
+@using Microsoft.AspNetCore.Components
+@using MudBlazor
+
+<section class="@LoadingClass" aria-live="polite" aria-busy="true">
+    <div class="app-loading-card">
+        <MudProgressCircular Color="Color.Primary" Indeterminate="true" Size="@SpinnerSize" />
+        <span>@Message</span>
+    </div>
+</section>
+
+@code {
+    [Parameter]
+    public string Message { get; set; } = "Loading...";
+
+    [Parameter]
+    public bool Compact { get; set; }
+
+    private string LoadingClass => Compact ? "app-loading-state compact-loading" : "app-loading-state";
+
+    private Size SpinnerSize => Compact ? Size.Small : Size.Medium;
+}

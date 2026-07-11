@@ -61,7 +61,7 @@
 
         @if (isLoading)
         {
-            <div class="accounts-loading"><MudProgressCircular Indeterminate="true" Color="Color.Primary" /></div>
+            <AppLoading Message="Loading accounts..." />
         }
         else
         {
@@ -70,7 +70,7 @@
                 <section class="combined-credit-workspace">
                     @if (isLoadingUtilization)
                     {
-                        <div class="accounts-loading compact-loading"><MudProgressCircular Indeterminate="true" Color="Color.Primary" Size="Size.Small" /></div>
+                        <AppLoading Message="Loading utilization..." Compact="true" />
                     }
                     else if (!string.IsNullOrWhiteSpace(utilizationErrorMessage))
                     {
@@ -262,9 +262,14 @@
             </div>
             <div class="modal-actions">
                 <MudButton Variant="Variant.Outlined" Color="Color.Primary" OnClick="CloseEditDialog">Cancel</MudButton>
-                <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="@IsSaveDisabled" OnClick="SaveAccountAsync">
+                <BusyButton Variant="Variant.Filled"
+                            Color="Color.Primary"
+                            Disabled="@IsSaveDisabled"
+                            IsBusy="@isSaving"
+                            BusyText="Saving..."
+                            OnClick="SaveAccountAsync">
                     Save account
-                </MudButton>
+                </BusyButton>
             </div>
         </MudPaper>
     </div>
@@ -291,9 +296,14 @@
             </div>
             <div class="modal-actions">
                 <MudButton Variant="Variant.Outlined" Color="Color.Primary" OnClick="CloseDeleteStatementDialog">Cancel</MudButton>
-                <MudButton Variant="Variant.Filled" Color="Color.Error" Disabled="@isDeletingStatement" OnClick="DeleteStatementAsync">
-                    @(isDeletingStatement ? "Deleting..." : "Delete statement")
-                </MudButton>
+                <BusyButton Variant="Variant.Filled"
+                            Color="Color.Error"
+                            Disabled="@isDeletingStatement"
+                            IsBusy="@isDeletingStatement"
+                            BusyText="Deleting..."
+                            OnClick="DeleteStatementAsync">
+                    Delete statement
+                </BusyButton>
             </div>
         </MudPaper>
     </div>
@@ -320,9 +330,14 @@
             </div>
             <div class="modal-actions">
                 <MudButton Variant="Variant.Outlined" Color="Color.Primary" OnClick="CloseDeleteDialog">Cancel</MudButton>
-                <MudButton Variant="Variant.Filled" Color="Color.Error" Disabled="@isDeleting" OnClick="DeleteAccountAsync">
-                    @(isDeleting ? "Deleting..." : "Delete account")
-                </MudButton>
+                <BusyButton Variant="Variant.Filled"
+                            Color="Color.Error"
+                            Disabled="@isDeleting"
+                            IsBusy="@isDeleting"
+                            BusyText="Deleting..."
+                            OnClick="DeleteAccountAsync">
+                    Delete account
+                </BusyButton>
             </div>
         </MudPaper>
     </div>

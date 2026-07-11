@@ -98,6 +98,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
         private string? categoryRuleCategorySearch;
         private string? categoryRuleDescriptionSearch;
         private string? categoryActionErrorMessage;
+        private bool isSavingCategory;
         private TransactionCategory? categoryPendingDeletion;
         private List<int> componentCategoryIds = [];
         private List<int> excludedComponentCategoryIds = [];
@@ -447,6 +448,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
                 !categoryRuleDescriptionMatchType.HasValue);
 
         private bool IsSaveCategoryDisabled =>
+            isSavingCategory ||
             string.IsNullOrWhiteSpace(categoryName) ||
             (categoryRules.Count == 0 && componentCategoryIds.Count == 0);
 
@@ -1963,6 +1965,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
                 return;
             }
 
+            isSavingCategory = true;
             categoryActionErrorMessage = null;
 
             try
@@ -1997,6 +2000,10 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
             catch (Exception ex)
             {
                 categoryActionErrorMessage = ex.Message;
+            }
+            finally
+            {
+                isSavingCategory = false;
             }
         }
 

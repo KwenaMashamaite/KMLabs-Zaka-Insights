@@ -42,6 +42,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Savings.Pages
         private bool autoCommitAllocations;
         private bool showGoalMetrics = true;
         private bool isLoading;
+        private bool isSavingAction;
         private string? errorMessage;
         private string? actionErrorMessage;
         private SavingsTarget? targetPendingDeletion;
@@ -115,6 +116,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Savings.Pages
 
         private bool IsCreateGoalDisabled =>
             isLoading ||
+            isSavingAction ||
             ActiveGoal != null ||
             string.IsNullOrWhiteSpace(selectedAccountNumber) ||
             string.IsNullOrWhiteSpace(goalName) ||
@@ -138,6 +140,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Savings.Pages
 
         private bool IsSaveTargetDisabled =>
             isLoading ||
+            isSavingAction ||
             ActiveGoal == null ||
             SelectedGoal?.Status != "In progress" ||
             string.IsNullOrWhiteSpace(targetAccountNumber) ||
@@ -149,6 +152,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Savings.Pages
 
         private bool IsCommitAllocationDisabled =>
             isLoading ||
+            isSavingAction ||
             SelectedGoal == null ||
             AllocationBudget <= 0m ||
             (!commitAutomaticAllocation && ManualAllocatedAmount <= 0m) ||
@@ -414,7 +418,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Savings.Pages
 
         private async Task CloseGoal()
         {
-            if (!CanCloseGoalEarly || SelectedGoal == null)
+            if (!CanCloseGoalEarly || SelectedGoal == null || isSavingAction)
             {
                 return;
             }
@@ -455,7 +459,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Savings.Pages
 
         private async Task ConfirmDeleteTarget()
         {
-            if (targetPendingDeletion == null)
+            if (targetPendingDeletion == null || isSavingAction)
             {
                 return;
             }
@@ -472,6 +476,12 @@ namespace KMLabs.ZakaInsights.Web.Features.Savings.Pages
 
         private async Task ExecuteSavingsActionAsync(Func<Task> action)
         {
+            if (isSavingAction)
+            {
+                return;
+            }
+
+            isSavingAction = true;
             actionErrorMessage = null;
 
             try
@@ -481,6 +491,10 @@ namespace KMLabs.ZakaInsights.Web.Features.Savings.Pages
             catch (Exception ex)
             {
                 actionErrorMessage = ex.Message;
+            }
+            finally
+            {
+                isSavingAction = false;
             }
         }
 

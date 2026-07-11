@@ -45,13 +45,15 @@
                                        DateChanged="value => goalTargetDate = value" />
                     </div>
 
-                    <MudButton Variant="Variant.Filled"
-                               Color="Color.Primary"
-                               Size="Size.Medium"
-                               Disabled="@IsCreateGoalDisabled"
-                               OnClick="AddGoal">
+                    <BusyButton Variant="Variant.Filled"
+                                Color="Color.Primary"
+                                Size="Size.Medium"
+                                Disabled="@IsCreateGoalDisabled"
+                                IsBusy="@isSavingAction"
+                                BusyText="Creating..."
+                                OnClick="AddGoal">
                         Create goal
-                    </MudButton>
+                    </BusyButton>
                 }
                 else
                 {
@@ -81,10 +83,7 @@
         <MudPaper Class="insight-panel savings-workspace-panel" Elevation="0">
             @if (isLoading)
             {
-                <section class="insights-loading">
-                    <MudProgressCircular Color="Color.Primary" Indeterminate="true" />
-                    <MudText Typo="Typo.body2">Loading savings...</MudText>
-                </section>
+                <AppLoading Message="Loading savings..." />
             }
             else if (!string.IsNullOrWhiteSpace(errorMessage))
             {
@@ -384,9 +383,14 @@
                     <MudButton Variant="Variant.Outlined" Color="Color.Primary" OnClick="CloseDeleteTargetDialog">
                         Cancel
                     </MudButton>
-                    <MudButton Variant="Variant.Filled" Color="Color.Error" OnClick="ConfirmDeleteTarget">
+                    <BusyButton Variant="Variant.Filled"
+                                Color="Color.Error"
+                                Disabled="@isSavingAction"
+                                IsBusy="@isSavingAction"
+                                BusyText="Removing..."
+                                OnClick="ConfirmDeleteTarget">
                         Remove target
-                    </MudButton>
+                    </BusyButton>
                 </div>
             </section>
         </div>
@@ -441,13 +445,15 @@
                                OnClick="CloseTargetDialog">
                         Cancel
                     </MudButton>
-                    <MudButton Variant="Variant.Filled"
-                               Color="Color.Primary"
-                               Size="Size.Medium"
-                               Disabled="@IsSaveTargetDisabled"
-                               OnClick="SaveTarget">
+                    <BusyButton Variant="Variant.Filled"
+                                Color="Color.Primary"
+                                Size="Size.Medium"
+                                Disabled="@IsSaveTargetDisabled"
+                                IsBusy="@isSavingAction"
+                                BusyText="Saving..."
+                                OnClick="SaveTarget">
                         @TargetSaveButtonText
-                    </MudButton>
+                    </BusyButton>
                 </div>
             </section>
         </div>
@@ -500,13 +506,15 @@
                                OnClick="CloseGoalDialog">
                         Cancel
                     </MudButton>
-                    <MudButton Variant="Variant.Filled"
-                               Color="Color.Primary"
-                               Size="Size.Medium"
-                               Disabled="@IsCreateGoalDisabled"
-                               OnClick="AddGoal">
+                    <BusyButton Variant="Variant.Filled"
+                                Color="Color.Primary"
+                                Size="Size.Medium"
+                                Disabled="@IsCreateGoalDisabled"
+                                IsBusy="@isSavingAction"
+                                BusyText="Creating..."
+                                OnClick="AddGoal">
                         Create goal
-                    </MudButton>
+                    </BusyButton>
                 </div>
             </section>
         </div>
@@ -581,13 +589,15 @@
                                OnClick="CloseAllocationDialog">
                         Cancel
                     </MudButton>
-                    <MudButton Variant="Variant.Filled"
-                               Color="Color.Primary"
-                               Size="Size.Medium"
-                               Disabled="@IsCommitAllocationDisabled"
-                               OnClick="CommitAllocation">
+                    <BusyButton Variant="Variant.Filled"
+                                Color="Color.Primary"
+                                Size="Size.Medium"
+                                Disabled="@IsCommitAllocationDisabled"
+                                IsBusy="@isSavingAction"
+                                BusyText="Committing..."
+                                OnClick="CommitAllocation">
                         Commit allocation
-                    </MudButton>
+                    </BusyButton>
                 </div>
             </section>
         </div>
