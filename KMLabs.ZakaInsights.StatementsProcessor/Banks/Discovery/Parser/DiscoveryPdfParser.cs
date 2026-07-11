@@ -6,7 +6,7 @@ namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Discovery.Parser
 {
     public class DiscoveryPdfParser : IDiscoveryPdfParser
     {
-        private static readonly Regex DateRegex = new(@"^\d{1,2} \w{3} \d{4}\b", RegexOptions.Compiled);
+        private static readonly Regex DateRegex = new(@"^\d{1,2} \w{3,9} \d{4}\b", RegexOptions.Compiled);
         private static readonly Regex AmountRegex = new(@"(?<sign>-)?\s?R\s?\d[\d\s]*\.\d{2}", RegexOptions.Compiled);
         private static readonly Regex AccountSummaryRegex = new(@"^Discovery .+ (?<account>\d{10,})$", RegexOptions.Compiled);
         private static readonly Regex SavingsAccountSummaryRegex = new(@"^Discovery .+ (?<account>\d{8,})$", RegexOptions.Compiled);
@@ -597,6 +597,8 @@ namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Discovery.Parser
 
         private static DateTime ParseDiscoveryDate(string value)
         {
+            value = Regex.Replace(value, @"\bSept\b", "Sep", RegexOptions.IgnoreCase);
+
             return DateTime.ParseExact(
                 value,
                 ["d MMM yyyy", "d MMMM yyyy", "dd MMM yyyy", "dd MMMM yyyy"],
