@@ -212,13 +212,22 @@
                                             <div class="statement-history-item">
                                                 <span class="statement-history-index">@(index + 1)</span>
                                                 <strong>@month.ToString("MMMM yyyy")</strong>
-                                                <MudButton Variant="Variant.Outlined"
-                                                           Color="Color.Primary"
-                                                           Size="Size.Small"
-                                                           StartIcon="@Icons.Material.Rounded.ReceiptLong"
-                                                           OnClick="() => ViewStatementTransactions(month)">
-                                                    View transactions
-                                                </MudButton>
+                                                <span class="statement-history-actions">
+                                                    <MudButton Variant="Variant.Outlined"
+                                                               Color="Color.Primary"
+                                                               Size="Size.Small"
+                                                               StartIcon="@Icons.Material.Rounded.ReceiptLong"
+                                                               OnClick="() => ViewStatementTransactions(month)">
+                                                        View transactions
+                                                    </MudButton>
+                                                    <MudButton Variant="Variant.Outlined"
+                                                               Color="Color.Error"
+                                                               Size="Size.Small"
+                                                               StartIcon="@Icons.Material.Rounded.Delete"
+                                                               OnClick="() => OpenDeleteStatementDialog(month)">
+                                                        Delete
+                                                    </MudButton>
+                                                </span>
                                             </div>
                                         }
                                     </div>
@@ -255,6 +264,35 @@
                 <MudButton Variant="Variant.Outlined" Color="Color.Primary" OnClick="CloseEditDialog">Cancel</MudButton>
                 <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="@IsSaveDisabled" OnClick="SaveAccountAsync">
                     Save account
+                </MudButton>
+            </div>
+        </MudPaper>
+    </div>
+}
+
+@if (isDeleteStatementDialogOpen && SelectedAccount != null && statementPendingDeletion.HasValue)
+{
+    <div class="savings-modal-backdrop" role="presentation">
+        <MudPaper Class="savings-target-modal account-delete-dialog" Elevation="0" @onclick:stopPropagation="true">
+            <div class="modal-header">
+                <div><span>Statement</span><h3>Delete statement?</h3></div>
+                <button type="button" @onclick="CloseDeleteStatementDialog" aria-label="Close delete statement dialog">
+                    <MudIcon Icon="@Icons.Material.Rounded.Close" Size="Size.Small" />
+                </button>
+            </div>
+            <div class="modal-scroll-body">
+                @if (!string.IsNullOrWhiteSpace(actionErrorMessage))
+                {
+                    <MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Dense="true">@actionErrorMessage</MudAlert>
+                }
+                <p class="account-delete-warning">
+                    <strong>@statementPendingDeletion.Value.ToString("MMMM yyyy")</strong> for <strong>@SelectedAccount.Name</strong> will be permanently deleted, including the imported transactions from that statement.
+                </p>
+            </div>
+            <div class="modal-actions">
+                <MudButton Variant="Variant.Outlined" Color="Color.Primary" OnClick="CloseDeleteStatementDialog">Cancel</MudButton>
+                <MudButton Variant="Variant.Filled" Color="Color.Error" Disabled="@isDeletingStatement" OnClick="DeleteStatementAsync">
+                    @(isDeletingStatement ? "Deleting..." : "Delete statement")
                 </MudButton>
             </div>
         </MudPaper>

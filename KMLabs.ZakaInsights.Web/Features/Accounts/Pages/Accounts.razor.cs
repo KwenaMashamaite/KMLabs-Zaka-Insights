@@ -38,10 +38,13 @@ namespace KMLabs.ZakaInsights.Web.Features.Accounts.Pages
         private bool isSaving;
         private bool isEditDialogOpen;
         private bool isDeleteDialogOpen;
+        private bool isDeleteStatementDialogOpen;
         private bool isDeleting;
+        private bool isDeletingStatement;
         private bool showFilters;
         private bool isLoadingUtilization;
         private string? utilizationErrorMessage;
+        private DateTime? statementPendingDeletion;
         private ZInCreditUtilization? combinedCreditUtilization;
         private AccountsWorkspaceView workspaceView;
         private readonly ApexCharts.ApexChartOptions<ZInCreditUtilizationPoint> utilizationChartOptions =
@@ -255,6 +258,20 @@ namespace KMLabs.ZakaInsights.Web.Features.Accounts.Pages
             actionErrorMessage = null;
         }
 
+        private void OpenDeleteStatementDialog(DateTime statementMonth)
+        {
+            statementPendingDeletion = new DateTime(statementMonth.Year, statementMonth.Month, 1);
+            actionErrorMessage = null;
+            isDeleteStatementDialogOpen = true;
+        }
+
+        private void CloseDeleteStatementDialog()
+        {
+            isDeleteStatementDialogOpen = false;
+            statementPendingDeletion = null;
+            actionErrorMessage = null;
+        }
+
         private async Task DeleteAccountAsync()
         {
             if (SelectedAccount == null || isDeleting) return;
@@ -278,6 +295,35 @@ namespace KMLabs.ZakaInsights.Web.Features.Accounts.Pages
             finally
             {
                 isDeleting = false;
+            }
+        }
+
+        private async Task DeleteStatementAsync()
+        {
+            if (SelectedAccount == null || statementPendingDeletion == null || isDeletingStatement) return;
+
+            isDeletingStatement = true;
+            actionErrorMessage = null;
+            try
+            {
+                var provider = Uri.EscapeDataString(SelectedAccount.Provider);
+                var accountNumber = Uri.EscapeDataString(SelectedAccount.AccountNumber);
+                var statementMonth = statementPendingDeletion.Value;
+
+                await ZakaInsightsClient.DeleteAsync(
+                    $"api/financial-data/providers/{provider}/accounts/{accountNumber}/statements/{statementMonth.Year}/{statementMonth.Month}");
+
+                isDeleteStatementDialogOpen = false;
+                statementPendingDeletion = null;
+                await LoadAccountsAsync();
+            }
+            catch (Exception ex)
+            {
+                actionErrorMessage = ex.Message;
+            }
+            finally
+            {
+                isDeletingStatement = false;
             }
         }
 

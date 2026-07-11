@@ -16,6 +16,8 @@ namespace KMLabs.ZakaInsights.Application.Providers
 
         Task DeleteAccountAsync(string accountNumber, CancellationToken ct);
 
+        Task DeleteStatementAsync(string accountNumber, DateTime statementMonth, CancellationToken ct);
+
         Task<ZInCreditUtilization> GetCreditUtilizationAsync(string accountNumber, CancellationToken ct);
 
         Task<ZInCreditUtilization> SetCreditUtilizationTargetAsync(

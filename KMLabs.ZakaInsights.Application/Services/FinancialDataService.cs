@@ -79,6 +79,16 @@ namespace KMLabs.ZakaInsights.Application.Services
         }
 
         /// <inheritdoc />
+        public Task DeleteStatementAsync(
+            string provider,
+            string accountNumber,
+            DateTime statementMonth,
+            CancellationToken ct = default)
+        {
+            return GetProvider(provider).DeleteStatementAsync(accountNumber, statementMonth, ct);
+        }
+
+        /// <inheritdoc />
         public Task<ZInCreditUtilization> GetCreditUtilizationAsync(
             string provider,
             string accountNumber,

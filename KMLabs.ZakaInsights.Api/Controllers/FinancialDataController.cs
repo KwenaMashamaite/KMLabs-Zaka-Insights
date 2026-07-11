@@ -97,6 +97,34 @@ namespace KMLabs.ZakaInsights.Api.Controllers
         }
 
         /// <summary>
+        /// Permanently deletes a statement and its imported transaction data.
+        /// </summary>
+        /// <param name="provider">The provider key.</param>
+        /// <param name="accountNumber">The account number.</param>
+        /// <param name="year">The statement year.</param>
+        /// <param name="month">The statement month.</param>
+        /// <param name="ct">Stops the request when the client disconnects.</param>
+        /// <returns>A confirmation that the statement was deleted.</returns>
+        [HttpDelete("providers/{provider}/accounts/{accountNumber}/statements/{year:int}/{month:int}")]
+        public async Task<IActionResult> DeleteStatement(
+            string provider,
+            string accountNumber,
+            int year,
+            int month,
+            CancellationToken ct)
+        {
+            if (month < 1 || month > 12)
+            {
+                return BadRequest(ApiResponse<object>.ErrorResponse("Statement month is invalid."));
+            }
+
+            var statementMonth = new DateTime(year, month, 1);
+            await _financialDataService.DeleteStatementAsync(provider, accountNumber, statementMonth, ct);
+            var result = ApiResponse<object>.SuccessResponse("Statement deleted successfully.", new { });
+            return Ok(result);
+        }
+
+        /// <summary>
         /// Gets the current-month credit utilization for the selected account.
         /// </summary>
         /// <param name="provider">The provider key.</param>

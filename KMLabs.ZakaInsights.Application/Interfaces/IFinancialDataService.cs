@@ -45,6 +45,19 @@ namespace KMLabs.ZakaInsights.Application.Interfaces
         Task DeleteAccountAsync(string provider, string accountNumber, CancellationToken ct = default);
 
         /// <summary>
+        /// Permanently deletes imported statement data for an account and statement month.
+        /// </summary>
+        /// <param name="provider">The financial provider name.</param>
+        /// <param name="accountNumber">The imported account number.</param>
+        /// <param name="statementMonth">Any date in the statement month to delete.</param>
+        /// <param name="ct">A token used to cancel the request.</param>
+        Task DeleteStatementAsync(
+            string provider,
+            string accountNumber,
+            DateTime statementMonth,
+            CancellationToken ct = default);
+
+        /// <summary>
         /// Gets the current-month credit utilization for an account.
         /// </summary>
         /// <param name="provider">The financial provider name.</param>

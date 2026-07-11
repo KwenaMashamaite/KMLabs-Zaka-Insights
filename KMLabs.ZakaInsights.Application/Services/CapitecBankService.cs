@@ -222,6 +222,68 @@ namespace KMLabs.ZakaInsights.Application.Services
         }
 
         /// <inheritdoc />
+        public async Task DeleteStatementAsync(
+            string accountNumber,
+            DateTime statementMonth,
+            CancellationToken ct = default)
+        {
+            var cleanAccountNumber = Clean(accountNumber) ?? throw new InvalidOperationException("Account number is required.");
+            var monthStart = new DateTime(statementMonth.Year, statementMonth.Month, 1, 0, 0, 0, DateTimeKind.Utc);
+            var monthEnd = monthStart.AddMonths(1);
+
+            var account = await _db.Accounts
+                .AsNoTracking()
+                .SingleOrDefaultAsync(item =>
+                    item.UserId == _currentUser.UserId &&
+                    item.AccountNumber == cleanAccountNumber, ct)
+                ?? throw new InvalidOperationException("The selected account could not be found.");
+
+            var statementIds = await _db.Statements
+                .Where(item =>
+                    item.AccountId == account.Id &&
+                    item.ToDate >= monthStart &&
+                    item.ToDate < monthEnd)
+                .Select(item => item.Id)
+                .ToListAsync(ct);
+
+            if (statementIds.Count == 0)
+                throw new InvalidOperationException("The selected statement could not be found.");
+
+            await using var transaction = await _db.Database.BeginTransactionAsync(ct);
+            try
+            {
+                var summaryIds = await _db.StatementIssuedSummaries
+                    .Where(item => statementIds.Contains(item.StatementId))
+                    .Select(item => item.Id)
+                    .ToListAsync(ct);
+
+                if (summaryIds.Count > 0)
+                {
+                    await _db.StatementIssuedSummaryItems
+                        .Where(item => summaryIds.Contains(item.StatementIssuedSummaryId))
+                        .ExecuteDeleteAsync(ct);
+                }
+
+                await _db.StatementIssuedSummaries
+                    .Where(item => statementIds.Contains(item.StatementId))
+                    .ExecuteDeleteAsync(ct);
+                await _db.Transactions
+                    .Where(item => statementIds.Contains(item.StatementId))
+                    .ExecuteDeleteAsync(ct);
+                await _db.Statements
+                    .Where(item => statementIds.Contains(item.Id))
+                    .ExecuteDeleteAsync(ct);
+
+                await transaction.CommitAsync(ct);
+            }
+            catch
+            {
+                await transaction.RollbackAsync(ct);
+                throw;
+            }
+        }
+
+        /// <inheritdoc />
         public async Task<BankCreditUtilizationInfo> GetCreditUtilizationAsync(
             string accountNumber,
             CancellationToken ct = default)

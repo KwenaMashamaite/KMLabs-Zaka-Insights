@@ -45,6 +45,9 @@ namespace KMLabs.ZakaInsights.Application.Providers
         public Task DeleteAccountAsync(string accountNumber, CancellationToken ct) =>
             _bankService.DeleteAccountAsync(accountNumber, ct);
 
+        public Task DeleteStatementAsync(string accountNumber, DateTime statementMonth, CancellationToken ct) =>
+            _bankService.DeleteStatementAsync(accountNumber, statementMonth, ct);
+
         public async Task<ZInCreditUtilization> GetCreditUtilizationAsync(string accountNumber, CancellationToken ct) =>
             _mapper.Map<ZInCreditUtilization>(await _bankService.GetCreditUtilizationAsync(accountNumber, ct));
 

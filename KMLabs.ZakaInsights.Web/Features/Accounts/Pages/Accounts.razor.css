@@ -8,12 +8,12 @@
 .accounts-list-panel, .account-detail-panel { min-height: 0; border: 1px solid var(--app-border); border-radius: 10px; padding: 20px; background: var(--app-surface); }
 .accounts-list-panel { display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 14px; }
 .accounts-list { min-height: 0; max-height: none; height: 100%; overflow-y: auto; }
-.account-list-item { color: var(--app-text); }
+.account-list-item { display: flex !important; flex-direction: column; align-items: stretch !important; justify-content: center !important; gap: 12px !important; grid-template-columns: none !important; color: var(--app-text); text-align: left; min-height: 104px !important; max-height: none !important; padding: 16px 18px !important; }
 .account-list-primary { display: grid !important; width: 100%; gap: 5px; text-align: left; }
-.account-list-primary strong { min-width: 0; overflow-wrap: anywhere; }
+.account-list-primary strong { display: block !important; min-width: 0; overflow-wrap: normal; word-break: normal; line-height: 1.25; }
 .account-list-primary em { display: block; width: 100%; color: var(--app-muted); font-style: normal; }
 .account-pill-row, .account-detail-pills { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
-.account-pill-row { width: 100%; justify-content: flex-start !important; }
+.account-pill-row { display: flex !important; width: 100%; justify-content: flex-start !important; }
 .account-detail-pills { margin-top: 12px; }
 .provider-pill, .account-kind-pill { display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--app-border); border-radius: 999px; background: var(--app-surface); color: var(--app-text); padding: 4px 10px; font-size: .7rem; font-style: normal; font-weight: 800; }
 .account-kind-pill { width: auto !important; max-width: max-content; background: var(--app-surface-soft); color: var(--app-text); }
@@ -41,6 +41,7 @@
 .statement-history-item { min-height: 54px; display: grid; grid-template-columns: 32px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 12px 16px; border: 1px solid var(--app-border); border-radius: 6px; background: var(--app-surface-soft); color: var(--app-text); }
 .statement-history-item strong { min-width: 0; overflow-wrap: anywhere; }
 .statement-history-index { color: var(--app-muted); font-weight: 800; }
+.statement-history-actions { display: flex !important; align-items: center !important; justify-content: flex-end !important; gap: 10px !important; flex-wrap: wrap; }
 .utilization-view-panel { display: flex; flex-direction: column; height: auto; min-height: 430px; }
 .utilization-toolbar { display: flex; align-items: center; justify-content: flex-end; gap: 10px; margin-bottom: 14px; }
 .utilization-toolbar .mud-input-control { width: 220px; flex: none; }
