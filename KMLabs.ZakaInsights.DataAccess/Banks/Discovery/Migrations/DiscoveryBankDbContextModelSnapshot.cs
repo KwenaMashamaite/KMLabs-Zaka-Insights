@@ -140,7 +140,7 @@ namespace KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Migrations
                     b.Property<int>("StatementId")
                         .HasColumnType("integer");
 
-                    b.Property<int>("TransactionTypeId")
+                    b.Property<int?>("TransactionTypeId")
                         .HasColumnType("integer");
 
                     b.Property<string>("Type")
@@ -282,8 +282,7 @@ namespace KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Migrations
                     b.HasOne("KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Entities.DiscoveryTransactionType", "TransactionType")
                         .WithMany("Transactions")
                         .HasForeignKey("TransactionTypeId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.Navigation("Statement");
 

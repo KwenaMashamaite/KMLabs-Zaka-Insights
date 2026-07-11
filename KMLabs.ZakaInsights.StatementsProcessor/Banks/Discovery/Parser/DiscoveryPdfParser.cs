@@ -257,6 +257,10 @@ namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Discovery.Parser
                     current.Details = NormalizeSpaces($"{current.Details} {line}");
                     currentHasLeadingContinuations = false;
                 }
+                else if (TryApplyWrappedTransactionType(current, line))
+                {
+                    continue;
+                }
                 else if (ShouldCarryContinuationToNextTransaction(lines, i, isSavings))
                 {
                     pendingPrefixLines.Add(line);
@@ -273,6 +277,25 @@ namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Discovery.Parser
             }
 
             return transactions;
+        }
+
+        private static bool TryApplyWrappedTransactionType(Transaction transaction, string line)
+        {
+            if (!string.IsNullOrWhiteSpace(transaction.Type))
+            {
+                return false;
+            }
+
+            if (!line.Equals("Withdrawal", StringComparison.OrdinalIgnoreCase) ||
+                !transaction.Details.StartsWith("POS ", StringComparison.OrdinalIgnoreCase))
+            {
+                return false;
+            }
+
+            transaction.Type = "POS Withdrawal";
+            transaction.Details = NormalizeSpaces(transaction.Details["POS ".Length..]);
+
+            return true;
         }
 
         private static Transaction ParseTransaction(string line, List<string> pendingPrefixLines)
@@ -299,14 +322,16 @@ namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Discovery.Parser
             }
 
             details = NormalizeTransactionPrefix(details);
-            var type = FindTransactionPrefix(details)
-                ?? throw new Exception($"Transaction type not found: {line}");
-            details = details[type.Length..].Trim();
+            var type = FindTransactionPrefix(details);
+            if (type != null)
+            {
+                details = details[type.Length..].Trim();
+            }
 
             return new Transaction
             {
                 Date = date,
-                Type = NormalizeType(type),
+                Type = type == null ? string.Empty : NormalizeType(type),
                 CardNumberMasked = string.IsNullOrWhiteSpace(cardNumberMasked) ? null : cardNumberMasked,
                 Details = NormalizeSpaces(details),
                 Amount = Math.Abs(amount),

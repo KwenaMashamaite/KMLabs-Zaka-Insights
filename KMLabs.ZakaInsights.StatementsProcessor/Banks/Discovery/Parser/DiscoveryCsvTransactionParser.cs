@@ -84,7 +84,7 @@ namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Discovery.Parser
                         "yyyy-MM-dd",
                         CultureInfo.InvariantCulture,
                         DateTimeStyles.None),
-                    Type = NormalizeStatementType(GetRequiredCsvValue(values, indexes, "Type")),
+                    Type = NormalizeStatementType(GetCsvValue(values, indexes, "Type")),
                     Details = GetRequiredCsvValue(values, indexes, "Description"),
                     Amount = Math.Abs(amount),
                     IsCredit = amount > 0m

@@ -577,8 +577,10 @@ namespace KMLabs.ZakaInsights.Application.Services
                 .ToListAsync(ct);
             var transactionCategories = await _db.Transactions
                 .AsNoTracking()
-                .Where(transaction => transaction.Statement.Account.UserId == userId)
-                .Select(transaction => transaction.TransactionType.Name)
+                .Where(transaction =>
+                    transaction.Statement.Account.UserId == userId &&
+                    transaction.Type != string.Empty)
+                .Select(transaction => transaction.Type)
                 .ToListAsync(ct);
 
             return userCategories

@@ -124,7 +124,7 @@ namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Discovery.Importers
             await _db.SaveChangesAsync(ct);
         }
 
-        private async Task<int> FindOrCreateTransactionTypeIdAsync(
+        private async Task<int?> FindOrCreateTransactionTypeIdAsync(
             string userId,
             string type,
             CancellationToken ct)
@@ -132,7 +132,7 @@ namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Discovery.Importers
             var name = type.Trim();
             if (string.IsNullOrWhiteSpace(name))
             {
-                throw new StatementImportValidationException("Transaction type is required.");
+                return null;
             }
 
             var existing = await _db.TransactionTypes.FirstOrDefaultAsync(

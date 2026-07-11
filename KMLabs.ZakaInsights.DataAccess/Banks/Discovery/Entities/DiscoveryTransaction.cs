@@ -13,8 +13,8 @@ namespace KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Entities
 
         public string? CardNumberMasked { get; set; }
 
-        public int TransactionTypeId { get; set; }
-        public DiscoveryTransactionType TransactionType { get; set; } = null!;
+        public int? TransactionTypeId { get; set; }
+        public DiscoveryTransactionType? TransactionType { get; set; }
 
         public string Type { get; set; } = string.Empty;
         public string? TypeOverride { get; set; }
