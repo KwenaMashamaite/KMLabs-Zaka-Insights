@@ -105,6 +105,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
         private int? editingSalaryId;
         private int? selectedTransactionCategoryId;
         private string? selectedSalaryKey;
+        private string? budgetListSearch;
         private string? budgetName;
         private string budgetIcon = DefaultBudgetIconKey;
         private string? budgetIconSearch;
@@ -164,6 +165,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
 
         private IReadOnlyList<Budget> VisibleBudgets => SalaryMonthBudgets
             .Where(budget => !budget.IsComponent)
+            .Where(MatchesBudgetListSearch)
             .ToList();
 
         private Budget? SelectedBudget =>
@@ -1627,6 +1629,19 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
         private static string? Clean(string? value)
         {
             return string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+        }
+
+        private bool MatchesBudgetListSearch(Budget budget)
+        {
+            var search = Clean(budgetListSearch);
+            if (search == null)
+            {
+                return true;
+            }
+
+            return budget.Name.Contains(search, StringComparison.OrdinalIgnoreCase) ||
+                GetBudgetPeriodLabel(budget).Contains(search, StringComparison.OrdinalIgnoreCase) ||
+                (GetBudgetListMetaLabel(budget)?.Contains(search, StringComparison.OrdinalIgnoreCase) ?? false);
         }
 
         private static string GetSalaryKey(BudgetSalary salary)

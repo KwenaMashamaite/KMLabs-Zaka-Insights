@@ -212,6 +212,14 @@
                         <strong>@VisibleBudgets.Count total</strong>
                     </div>
 
+                    <label class="list-search-box">
+                        <MudIcon Icon="@Icons.Material.Rounded.Search" Size="Size.Small" />
+                        <input type="search"
+                               placeholder="Search budgets"
+                               @bind="budgetListSearch"
+                               @bind:event="oninput" />
+                    </label>
+
                     <MudButton Variant="Variant.Filled"
                                Color="Color.Primary"
                                Size="Size.Small"
@@ -224,8 +232,16 @@
                     @if (VisibleBudgets.Count == 0)
                     {
                         <div class="budget-empty-state">
-                            <strong>No budgets yet</strong>
-                            <span>No budgets exist for the selected salary month.</span>
+                            @if (Clean(budgetListSearch) == null)
+                            {
+                                <strong>No budgets yet</strong>
+                                <span>No budgets exist for the selected salary month.</span>
+                            }
+                            else
+                            {
+                                <strong>No budgets found</strong>
+                                <span>Try another budget name.</span>
+                            }
                         </div>
                     }
                     else

@@ -83,6 +83,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
         private DailySpendGraphView dailySpendGraphView = DailySpendGraphView.Bar;
         private string? agentInstruction;
         private int? selectedCategoryId;
+        private string? categoryListSearch;
         private int? editingCategoryId;
         private int? categoryParentId;
         private int? editingCategoryRuleIndex;
@@ -335,6 +336,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
         private IReadOnlyList<TransactionCategory> VisibleTransactionCategories =>
             transactionCategories
                 .Where(category => !category.ParentCategoryId.HasValue)
+                .Where(MatchesCategoryListSearch)
                 .OrderBy(category => category.Name)
                 .ToList();
 
@@ -2880,6 +2882,13 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
         private static string? Clean(string? value)
         {
             return string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+        }
+
+        private bool MatchesCategoryListSearch(TransactionCategory category)
+        {
+            var search = Clean(categoryListSearch);
+            return search == null ||
+                category.Name.Contains(search, StringComparison.OrdinalIgnoreCase);
         }
 
         private static IReadOnlyList<string> Clean(IEnumerable<string> values)

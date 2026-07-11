@@ -645,6 +645,13 @@
                                     <span>Categories</span>
                                     <strong>@VisibleTransactionCategories.Count</strong>
                                 </div>
+                                <label class="list-search-box">
+                                    <MudIcon Icon="@Icons.Material.Rounded.Search" Size="Size.Small" />
+                                    <input type="search"
+                                           placeholder="Search categories"
+                                           @bind="categoryListSearch"
+                                           @bind:event="oninput" />
+                                </label>
                                 <MudButton Variant="Variant.Filled"
                                            Color="Color.Primary"
                                            Size="Size.Small"
@@ -656,8 +663,16 @@
                                 @if (!VisibleTransactionCategories.Any())
                                 {
                                     <div class="budget-empty-state">
-                                        <strong>No categories yet</strong>
-                                        <span>Create categories to group transactions across banks.</span>
+                                        @if (Clean(categoryListSearch) == null)
+                                        {
+                                            <strong>No categories yet</strong>
+                                            <span>Create categories to group transactions across banks.</span>
+                                        }
+                                        else
+                                        {
+                                            <strong>No categories found</strong>
+                                            <span>Try another category name.</span>
+                                        }
                                     </div>
                                 }
                                 else
