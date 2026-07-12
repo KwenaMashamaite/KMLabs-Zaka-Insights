@@ -134,11 +134,13 @@ namespace KMLabs.ZakaInsights.Application.Interfaces
         /// </summary>
         /// <param name="provider">The financial provider name.</param>
         /// <param name="transactionId">The transaction identifier.</param>
+        /// <param name="applyToMatchingTransactions">Whether matching existing transactions should have their description overrides cleared.</param>
         /// <param name="ct">A token used to cancel the request.</param>
         /// <returns>The updated transaction.</returns>
         Task<ZInTransaction> ClearTransactionDescriptionOverrideAsync(
             string provider,
             int transactionId,
+            bool applyToMatchingTransactions = false,
             CancellationToken ct = default);
 
         /// <summary>
@@ -172,11 +174,13 @@ namespace KMLabs.ZakaInsights.Application.Interfaces
         /// </summary>
         /// <param name="provider">The financial provider name.</param>
         /// <param name="transactionId">The transaction identifier.</param>
+        /// <param name="applyToMatchingTransactions">Whether matching existing transactions should have their category overrides cleared.</param>
         /// <param name="ct">A token used to cancel the request.</param>
         /// <returns>The updated transaction.</returns>
         Task<ZInTransaction> ClearTransactionCategoryOverrideAsync(
             string provider,
             int transactionId,
+            bool applyToMatchingTransactions = false,
             CancellationToken ct = default);
     }
 }

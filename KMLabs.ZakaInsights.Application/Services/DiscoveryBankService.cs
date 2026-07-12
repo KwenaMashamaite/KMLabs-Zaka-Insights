@@ -464,9 +464,20 @@ namespace KMLabs.ZakaInsights.Application.Services
         /// <inheritdoc />
         public async Task<DiscoveryBankTransaction> ClearTransactionDescriptionOverrideAsync(
             int transactionId,
+            bool applyToMatchingTransactions = false,
             CancellationToken ct = default)
         {
             var transaction = await GetEditableTransactionAsync(transactionId, ct);
+
+            if (applyToMatchingTransactions)
+            {
+                await UpdateMatchingTransactionDescriptionOverridesAsync(
+                    transaction.Details,
+                    transaction.Type,
+                    null,
+                    ct);
+            }
+
             transaction.DetailsOverride = null;
             await _db.SaveChangesAsync(ct);
             return _mapper.Map<DiscoveryBankTransaction>(transaction);
@@ -556,9 +567,20 @@ namespace KMLabs.ZakaInsights.Application.Services
         /// <inheritdoc />
         public async Task<DiscoveryBankTransaction> ClearTransactionCategoryOverrideAsync(
             int transactionId,
+            bool applyToMatchingTransactions = false,
             CancellationToken ct = default)
         {
             var transaction = await GetEditableTransactionAsync(transactionId, ct);
+
+            if (applyToMatchingTransactions)
+            {
+                await UpdateMatchingTransactionCategoryOverridesAsync(
+                    transaction.Details,
+                    transaction.Type,
+                    null,
+                    ct);
+            }
+
             transaction.TypeOverride = null;
             await _db.SaveChangesAsync(ct);
             return _mapper.Map<DiscoveryBankTransaction>(transaction);

@@ -206,8 +206,12 @@ namespace KMLabs.ZakaInsights.Application.Services
         public Task<ZInTransaction> ClearTransactionDescriptionOverrideAsync(
             string provider,
             int transactionId,
+            bool applyToMatchingTransactions = false,
             CancellationToken ct = default) =>
-            GetProvider(provider).ClearTransactionDescriptionOverrideAsync(transactionId, ct);
+            GetProvider(provider).ClearTransactionDescriptionOverrideAsync(
+                transactionId,
+                applyToMatchingTransactions,
+                ct);
 
         /// <inheritdoc />
         public Task<string> CreateProviderCategoryAsync(
@@ -234,8 +238,12 @@ namespace KMLabs.ZakaInsights.Application.Services
         public Task<ZInTransaction> ClearTransactionCategoryOverrideAsync(
             string provider,
             int transactionId,
+            bool applyToMatchingTransactions = false,
             CancellationToken ct = default) =>
-            GetProvider(provider).ClearTransactionCategoryOverrideAsync(transactionId, ct);
+            GetProvider(provider).ClearTransactionCategoryOverrideAsync(
+                transactionId,
+                applyToMatchingTransactions,
+                ct);
 
         private IFinancialProviderAdapter GetProvider(string provider)
         {

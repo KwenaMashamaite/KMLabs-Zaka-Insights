@@ -564,7 +564,7 @@
                                                                     <button type="button"
                                                                             aria-label="Revert transaction description"
                                                                             disabled="@isSavingTransactionDescription"
-                                                                            @onclick="() => RevertTransactionDescriptionAsync(transaction)">
+                                                                            @onclick="() => BeginTransactionDescriptionRevert(transaction)">
                                                                         <MudIcon Icon="@Icons.Material.Rounded.Restore" Size="Size.Small" />
                                                                     </button>
                                                                 }
@@ -592,7 +592,7 @@
                                                                     <button type="button"
                                                                             aria-label="Revert transaction category"
                                                                             disabled="@isSavingTransactionCategory"
-                                                                            @onclick="() => RevertTransactionCategoryAsync(transaction)">
+                                                                            @onclick="() => BeginTransactionCategoryRevert(transaction)">
                                                                         <MudIcon Icon="@Icons.Material.Rounded.Restore" Size="Size.Small" />
                                                                     </button>
                                                                 }
@@ -1066,7 +1066,7 @@
                                                                                     <button type="button"
                                                                                             aria-label="Revert transaction description"
                                                                                             disabled="@isSavingTransactionDescription"
-                                                                                            @onclick="() => RevertTransactionDescriptionAsync(transaction)">
+                                                                                            @onclick="() => BeginTransactionDescriptionRevert(transaction)">
                                                                                         <MudIcon Icon="@Icons.Material.Rounded.Restore" Size="Size.Small" />
                                                                                     </button>
                                                                                 }
@@ -1094,7 +1094,7 @@
                                                                                     <button type="button"
                                                                                             aria-label="Revert transaction category"
                                                                                             disabled="@isSavingTransactionCategory"
-                                                                                            @onclick="() => RevertTransactionCategoryAsync(transaction)">
+                                                                                            @onclick="() => BeginTransactionCategoryRevert(transaction)">
                                                                                         <MudIcon Icon="@Icons.Material.Rounded.Restore" Size="Size.Small" />
                                                                                     </button>
                                                                                 }
@@ -1400,6 +1400,126 @@
                                 BusyText="Saving..."
                                 OnClick="() => SaveTransactionDescriptionAsync(transaction)">
                         Save description
+                    </BusyButton>
+                </div>
+            </div>
+        </div>
+    }
+
+    @if (revertingCategoryTransaction != null)
+    {
+        var transaction = revertingCategoryTransaction;
+        <div class="savings-modal-backdrop">
+            <div class="savings-target-modal transaction-category-override-modal" @onclick:stopPropagation>
+                <div class="modal-header">
+                    <div>
+                        <span>@transaction.Provider</span>
+                        <h3>Revert transaction category</h3>
+                    </div>
+                    <button type="button" @onclick="CancelTransactionCategoryRevert" aria-label="Close category revert dialog">
+                        <MudIcon Icon="@Icons.Material.Rounded.Close" Size="Size.Small" />
+                    </button>
+                </div>
+
+                <div class="transaction-category-override-summary">
+                    <div>
+                        <span>Current category</span>
+                        <strong>@transaction.Category</strong>
+                    </div>
+                    <div>
+                        <span>Original category</span>
+                        <strong>@transaction.OriginalCategory</strong>
+                    </div>
+                    <div>
+                        <span>Description</span>
+                        <strong>@transaction.Description</strong>
+                    </div>
+                </div>
+
+                <div class="transaction-category-scope-options">
+                    <label>
+                        <input type="checkbox" @bind="applyCategoryRevertToMatchingTransactions" />
+                        <span>
+                            <strong>Apply to all transactions</strong>
+                            <small>Revert matching existing transactions.</small>
+                        </span>
+                    </label>
+                </div>
+
+                <div class="modal-actions">
+                    <MudButton Variant="Variant.Outlined"
+                               Color="Color.Primary"
+                               Disabled="@isSavingTransactionCategory"
+                               OnClick="CancelTransactionCategoryRevert">
+                        Cancel
+                    </MudButton>
+                    <BusyButton Variant="Variant.Filled"
+                                Color="Color.Primary"
+                                Disabled="@isSavingTransactionCategory"
+                                IsBusy="@isSavingTransactionCategory"
+                                BusyText="Reverting..."
+                                OnClick="() => RevertTransactionCategoryAsync(transaction)">
+                        Revert category
+                    </BusyButton>
+                </div>
+            </div>
+        </div>
+    }
+
+    @if (revertingDescriptionTransaction != null)
+    {
+        var transaction = revertingDescriptionTransaction;
+        <div class="savings-modal-backdrop">
+            <div class="savings-target-modal transaction-category-override-modal" @onclick:stopPropagation>
+                <div class="modal-header">
+                    <div>
+                        <span>@transaction.Provider</span>
+                        <h3>Revert transaction description</h3>
+                    </div>
+                    <button type="button" @onclick="CancelTransactionDescriptionRevert" aria-label="Close description revert dialog">
+                        <MudIcon Icon="@Icons.Material.Rounded.Close" Size="Size.Small" />
+                    </button>
+                </div>
+
+                <div class="transaction-category-override-summary">
+                    <div>
+                        <span>Current description</span>
+                        <strong>@transaction.Description</strong>
+                    </div>
+                    <div>
+                        <span>Original description</span>
+                        <strong>@transaction.OriginalDescription</strong>
+                    </div>
+                    <div>
+                        <span>Category</span>
+                        <strong>@transaction.Category</strong>
+                    </div>
+                </div>
+
+                <div class="transaction-category-scope-options">
+                    <label>
+                        <input type="checkbox" @bind="applyDescriptionRevertToMatchingTransactions" />
+                        <span>
+                            <strong>Apply to all transactions</strong>
+                            <small>Revert matching existing transactions.</small>
+                        </span>
+                    </label>
+                </div>
+
+                <div class="modal-actions">
+                    <MudButton Variant="Variant.Outlined"
+                               Color="Color.Primary"
+                               Disabled="@isSavingTransactionDescription"
+                               OnClick="CancelTransactionDescriptionRevert">
+                        Cancel
+                    </MudButton>
+                    <BusyButton Variant="Variant.Filled"
+                                Color="Color.Primary"
+                                Disabled="@isSavingTransactionDescription"
+                                IsBusy="@isSavingTransactionDescription"
+                                BusyText="Reverting..."
+                                OnClick="() => RevertTransactionDescriptionAsync(transaction)">
+                        Revert description
                     </BusyButton>
                 </div>
             </div>

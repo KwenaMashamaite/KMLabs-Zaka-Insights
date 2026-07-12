@@ -194,6 +194,8 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
         private InsightTransactionRow? editingDescriptionTransaction;
         private string editingDescriptionValue = string.Empty;
         private bool applyDescriptionOverrideToMatchingTransactions;
+        private InsightTransactionRow? revertingDescriptionTransaction;
+        private bool applyDescriptionRevertToMatchingTransactions;
         private bool isSavingTransactionDescription;
         private string? editingTransactionCategoryKey;
         private InsightTransactionRow? editingTransactionCategoryTransaction;
@@ -202,6 +204,8 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
         private string? transactionCategorySearch;
         private bool applyCategoryOverrideToMatchingTransactions;
         private bool applyCategoryOverrideToFutureTransactions;
+        private InsightTransactionRow? revertingCategoryTransaction;
+        private bool applyCategoryRevertToMatchingTransactions;
         private bool isProviderCategoryDialogOpen;
         private string providerCategoryDialogName = string.Empty;
         private string? providerCategoryDialogErrorMessage;
@@ -951,11 +955,24 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
             errorMessage = null;
         }
 
+        private void BeginTransactionDescriptionRevert(InsightTransactionRow transaction)
+        {
+            revertingDescriptionTransaction = transaction;
+            applyDescriptionRevertToMatchingTransactions = false;
+            errorMessage = null;
+        }
+
         private void CancelTransactionDescriptionEdit()
         {
             editingDescriptionTransaction = null;
             editingDescriptionValue = string.Empty;
             applyDescriptionOverrideToMatchingTransactions = false;
+        }
+
+        private void CancelTransactionDescriptionRevert()
+        {
+            revertingDescriptionTransaction = null;
+            applyDescriptionRevertToMatchingTransactions = false;
         }
 
         private void BeginTransactionCategoryEdit(InsightTransactionRow transaction)
@@ -970,6 +987,13 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
             errorMessage = null;
         }
 
+        private void BeginTransactionCategoryRevert(InsightTransactionRow transaction)
+        {
+            revertingCategoryTransaction = transaction;
+            applyCategoryRevertToMatchingTransactions = false;
+            errorMessage = null;
+        }
+
         private void CancelTransactionCategoryEdit()
         {
             editingTransactionCategoryKey = null;
@@ -980,6 +1004,12 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
             applyCategoryOverrideToMatchingTransactions = false;
             applyCategoryOverrideToFutureTransactions = false;
             CloseProviderCategoryDialog();
+        }
+
+        private void CancelTransactionCategoryRevert()
+        {
+            revertingCategoryTransaction = null;
+            applyCategoryRevertToMatchingTransactions = false;
         }
 
         private void ToggleTransactionCategoryDropdown()
@@ -1117,9 +1147,9 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
             try
             {
                 await ZakaInsightsClient.DeleteAsync(
-                    $"api/financial-data/providers/{Uri.EscapeDataString(transaction.ProviderKey)}/transactions/{transaction.Id}/category-override");
+                    $"api/financial-data/providers/{Uri.EscapeDataString(transaction.ProviderKey)}/transactions/{transaction.Id}/category-override?applyToMatchingTransactions={applyCategoryRevertToMatchingTransactions.ToString().ToLowerInvariant()}");
 
-                CancelTransactionCategoryEdit();
+                CancelTransactionCategoryRevert();
                 await RefreshTransactionViewsAfterTransactionChangeAsync();
             }
             catch (Exception ex)
@@ -1206,9 +1236,9 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
             try
             {
                 await ZakaInsightsClient.DeleteAsync(
-                    $"api/financial-data/providers/{Uri.EscapeDataString(transaction.ProviderKey)}/transactions/{transaction.Id}/description-override");
+                    $"api/financial-data/providers/{Uri.EscapeDataString(transaction.ProviderKey)}/transactions/{transaction.Id}/description-override?applyToMatchingTransactions={applyDescriptionRevertToMatchingTransactions.ToString().ToLowerInvariant()}");
 
-                CancelTransactionDescriptionEdit();
+                CancelTransactionDescriptionRevert();
                 await RefreshTransactionViewsAfterTransactionChangeAsync();
             }
             catch (Exception ex)

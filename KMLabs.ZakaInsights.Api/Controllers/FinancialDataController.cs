@@ -253,17 +253,20 @@ namespace KMLabs.ZakaInsights.Api.Controllers
         /// </summary>
         /// <param name="provider">The provider key.</param>
         /// <param name="transactionId">The transaction identifier.</param>
+        /// <param name="applyToMatchingTransactions">Whether matching existing transactions should have their description overrides cleared.</param>
         /// <param name="ct">Stops the request when the client disconnects.</param>
         /// <returns>The updated transaction.</returns>
         [HttpDelete("providers/{provider}/transactions/{transactionId:int}/description-override")]
         public async Task<IActionResult> ClearTransactionDescriptionOverride(
             string provider,
             int transactionId,
+            [FromQuery] bool applyToMatchingTransactions,
             CancellationToken ct)
         {
             var transaction = await _financialDataService.ClearTransactionDescriptionOverrideAsync(
                 provider,
                 transactionId,
+                applyToMatchingTransactions,
                 ct);
 
             var result = ApiResponse<ZInTransaction>.SuccessResponse(
@@ -331,17 +334,20 @@ namespace KMLabs.ZakaInsights.Api.Controllers
         /// </summary>
         /// <param name="provider">The provider key.</param>
         /// <param name="transactionId">The transaction identifier.</param>
+        /// <param name="applyToMatchingTransactions">Whether matching existing transactions should have their category overrides cleared.</param>
         /// <param name="ct">Stops the request when the client disconnects.</param>
         /// <returns>The updated transaction.</returns>
         [HttpDelete("providers/{provider}/transactions/{transactionId:int}/category-override")]
         public async Task<IActionResult> ClearTransactionCategoryOverride(
             string provider,
             int transactionId,
+            [FromQuery] bool applyToMatchingTransactions,
             CancellationToken ct)
         {
             var transaction = await _financialDataService.ClearTransactionCategoryOverrideAsync(
                 provider,
                 transactionId,
+                applyToMatchingTransactions,
                 ct);
 
             var result = ApiResponse<ZInTransaction>.SuccessResponse(

@@ -122,9 +122,13 @@ namespace KMLabs.ZakaInsights.Application.Providers
 
         public async Task<ZInTransaction> ClearTransactionDescriptionOverrideAsync(
             int transactionId,
+            bool applyToMatchingTransactions,
             CancellationToken ct)
         {
-            var transaction = await _bankService.ClearTransactionDescriptionOverrideAsync(transactionId, ct);
+            var transaction = await _bankService.ClearTransactionDescriptionOverrideAsync(
+                transactionId,
+                applyToMatchingTransactions,
+                ct);
             return _mapper.Map<ZInTransaction>(transaction);
         }
 
@@ -152,9 +156,13 @@ namespace KMLabs.ZakaInsights.Application.Providers
 
         public async Task<ZInTransaction> ClearTransactionCategoryOverrideAsync(
             int transactionId,
+            bool applyToMatchingTransactions,
             CancellationToken ct)
         {
-            var transaction = await _bankService.ClearTransactionCategoryOverrideAsync(transactionId, ct);
+            var transaction = await _bankService.ClearTransactionCategoryOverrideAsync(
+                transactionId,
+                applyToMatchingTransactions,
+                ct);
             return _mapper.Map<ZInTransaction>(transaction);
         }
 
