@@ -41,6 +41,7 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
 
     private readonly IBudgetService _budgetService;
     private readonly IUserSettingsService _userSettingsService;
+    private readonly IBudgetAnalysisAgent _budgetAnalysisAgent;
 
     static DocumentGenerationService()
     {
@@ -54,10 +55,12 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
     /// <param name="userSettingsService">The service that provides document protection settings.</param>
     public DocumentGenerationService(
         IBudgetService budgetService,
-        IUserSettingsService userSettingsService)
+        IUserSettingsService userSettingsService,
+        IBudgetAnalysisAgent budgetAnalysisAgent)
     {
         _budgetService = budgetService;
         _userSettingsService = userSettingsService;
+        _budgetAnalysisAgent = budgetAnalysisAgent;
     }
 
     /// <inheritdoc />
@@ -87,29 +90,36 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
     }
 
     /// <inheritdoc />
-    public async Task<GeneratedDocument> GenerateAsync(string documentId, CancellationToken ct = default)
+    public async Task<GeneratedDocument> GenerateAsync(
+        string documentId,
+        BudgetReportType reportType = BudgetReportType.Standard,
+        CancellationToken ct = default)
     {
         var currentMonth = new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1);
         return await GenerateAsync(
             documentId,
             salary => salary.Month.Date < currentMonth,
+            reportType,
             ct);
     }
 
     /// <inheritdoc />
     public Task<GeneratedDocument> GenerateDeliverableAsync(
         string documentId,
+        BudgetReportType reportType = BudgetReportType.Standard,
         CancellationToken ct = default)
     {
         return GenerateAsync(
             documentId,
             salary => salary.PeriodEndDate.Date < DateTime.Today,
+            reportType,
             ct);
     }
 
     private async Task<GeneratedDocument> GenerateAsync(
         string documentId,
         Func<BudgetSalary, bool> isEligible,
+        BudgetReportType reportType,
         CancellationToken ct)
     {
         var password = await _userSettingsService.GetDocumentPasswordAsync(ct)
@@ -121,7 +131,8 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
                 isEligible(item))
             ?? throw new KeyNotFoundException("The requested document was not found.");
 
-        var budgets = (await _budgetService.GetBudgetsAsync(ct))
+        var allBudgets = await _budgetService.GetBudgetsAsync(ct);
+        var budgets = allBudgets
             .Where(item => item.SalaryId == salary.Id && item.SalaryMonth == salary.Month && !item.IsComponent)
             .OrderByDescending(item => item.Amount)
             .ToList();
@@ -141,15 +152,55 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
             categories.Add(new BudgetReportCategory(budget, expenses));
         }
 
-        var report = new BudgetReportData(salary, categories);
+        var previousPeriod = await BuildPreviousPeriodAsync(salary, salaries, allBudgets, ct);
+        var report = new BudgetReportData(salary, categories, previousPeriod);
+        BudgetAnalysisInsight? analysis = null;
+        if (reportType == BudgetReportType.Advanced)
+            analysis = await _budgetAnalysisAgent.AnalyzeAsync(report.ToAnalysisInput(), ct);
         var info = ToInfo(salary);
 
         ct.ThrowIfCancellationRequested();
-        var unprotectedContent = Document.Create(container => Compose(container, report, ct)).GeneratePdf();
+        var unprotectedContent = Document.Create(container => Compose(container, report, reportType, analysis, ct)).GeneratePdf();
         ct.ThrowIfCancellationRequested();
         var content = ProtectDocument(unprotectedContent, password, ct);
 
-        return new GeneratedDocument(info.FileName, ContentType, content);
+        var fileName = $"ZakaInsights_Budget_Insight_{reportType}_{salary.Month:MMMM_yyyy}.pdf";
+        return new GeneratedDocument(fileName, ContentType, content);
+    }
+
+    private async Task<BudgetPreviousPeriod?> BuildPreviousPeriodAsync(
+        BudgetSalary salary,
+        IReadOnlyList<BudgetSalary> salaries,
+        IReadOnlyList<Budget> allBudgets,
+        CancellationToken ct)
+    {
+        var previousSalary = salaries
+            .Where(item => item.PeriodEndDate < salary.PeriodStartDate)
+            .OrderByDescending(item => item.PeriodEndDate)
+            .FirstOrDefault();
+        if (previousSalary == null)
+            return null;
+
+        var previousBudgets = allBudgets
+            .Where(item => item.SalaryId == previousSalary.Id &&
+                item.SalaryMonth == previousSalary.Month &&
+                !item.IsComponent)
+            .ToList();
+        var totalSpend = 0m;
+        foreach (var budget in previousBudgets)
+        {
+            ct.ThrowIfCancellationRequested();
+            totalSpend += (await _budgetService.GetBudgetTransactionsAsync(budget.Id, ct))
+                .Where(item => !item.IsMoneyIn)
+                .Sum(item => item.Amount);
+        }
+
+        var totalBudget = previousBudgets.Sum(item => item.Amount);
+        return new BudgetPreviousPeriod(
+            previousSalary.Month,
+            totalBudget,
+            totalSpend,
+            totalSpend - totalBudget);
     }
 
     private static byte[] ProtectDocument(
@@ -191,101 +242,80 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
         }
     }
 
-    private static void Compose(IDocumentContainer document, BudgetReportData report, CancellationToken ct)
+    private static void Compose(
+        IDocumentContainer document,
+        BudgetReportData report,
+        BudgetReportType reportType,
+        BudgetAnalysisInsight? analysis,
+        CancellationToken ct)
     {
-        CoverPage(document, report, ct);
-        OverviewPage(document, report, ct);
+        if (reportType == BudgetReportType.Standard)
+            StandardCoverPage(document, report, ct);
+        else
+        {
+            AdvancedCoverPage(document, report, analysis!, ct);
+            KeyInsightsPage(document, report, analysis!, ct);
+        }
+        OverviewPage(document, report, analysis, ct);
         CategoryPage(document, report, ct);
-        DailySpendPages(document, report, ct);
+        SpendingAnalysisPage(document, report, analysis, ct);
+        DailySpendPages(document, report, analysis, ct);
         TransactionPages(document, report, ct);
-        SummaryPage(document, report, ct);
+        if (reportType == BudgetReportType.Advanced)
+        {
+            SummaryPage(document, report, ct);
+            RecommendationsPage(document, report, analysis!, ct);
+        }
     }
 
-    private static void CoverPage(IDocumentContainer document, BudgetReportData report, CancellationToken ct)
+    private static void StandardCoverPage(
+        IDocumentContainer document,
+        BudgetReportData report,
+        CancellationToken ct)
     {
         document.Page(page =>
         {
-            PageDefaults(page, report);
+            PageDefaults(page, report, "STANDARD REPORT");
+            page.Content().Column(column =>
+            {
+                ct.ThrowIfCancellationRequested();
+                ReportHero(column, report);
+                column.Item().PaddingTop(14).Element(container => MetricCards(container, report));
+                column.Item().PaddingTop(20).Text("Period summary").FontSize(20).Bold();
+                column.Item().PaddingTop(5).Text("Final calculated results for the budget period.");
+                column.Item().PaddingTop(12).Element(container => PeriodSummaryTable(container, report));
+            });
+        });
+    }
+
+    private static void AdvancedCoverPage(
+        IDocumentContainer document,
+        BudgetReportData report,
+        BudgetAnalysisInsight analysis,
+        CancellationToken ct)
+    {
+        document.Page(page =>
+        {
+            PageDefaults(page, report, "ADVANCED REPORT");
 
             page.Content().Column(column =>
             {
                 ct.ThrowIfCancellationRequested();
 
-                column.Item()
-                    .PaddingTop(16)
-                    .Background(Purple)
-                    .PaddingHorizontal(18)
-                    .PaddingVertical(17)
-                    .Row(row =>
-                    {
-                        row.Spacing(20);
-
-                        row.RelativeItem(2).Column(left =>
-                        {
-                            left.Spacing(6);
-                            left.Item().Text("BUDGET INSIGHT REPORT").FontSize(9).FontColor(Colors.White);
-                            left.Item().Text(report.Salary.Month.ToString("MMMM yyyy")).FontSize(20).Bold().FontColor(Colors.White);
-                            left.Item()
-                                .PaddingTop(8)
-                                .Text("A structured review of budget performance, category results, daily spending and transaction activity.")
-                                .FontSize(9)
-                                .LineHeight(1.25f)
-                                .FontColor(Colors.White);
-                        });
-
-                        row.RelativeItem().Column(right =>
-                        {
-                            right.Spacing(7);
-                            right.Item().Text("Budget result").FontSize(9).FontColor(Colors.White);
-                            right.Item().Text(report.ResultHeadline).FontSize(18).Bold().FontColor(Colors.White);
-                            right.Item().Text($"{report.ResultDetail}.").FontSize(8.5f).FontColor(Colors.White);
-                        });
-                    });
-
-                column.Item().PaddingTop(14).Row(row =>
-                {
-                    row.Spacing(7);
-
-                    MetricCard(
-                        row.RelativeItem(),
-                        "INCOME",
-                        report.Income,
-                        "Total income for the period",
-                        PurpleLight,
-                        Ink);
-
-                    MetricCard(
-                        row.RelativeItem(),
-                        "BUDGETED",
-                        report.TotalBudget,
-                        PercentOfIncome(report.TotalBudget, report.Income),
-                        PurpleLight,
-                        Ink);
-
-                    MetricCard(
-                        row.RelativeItem(),
-                        "ACTUAL SPEND",
-                        report.TotalSpend,
-                        PercentOfIncome(report.TotalSpend, report.Income),
-                        RedLight,
-                        Red);
-
-                    MetricCard(
-                        row.RelativeItem(),
-                        "CASH REMAINING",
-                        report.CashRemaining,
-                        PercentOfIncome(report.CashRemaining, report.Income),
-                        report.CashRemaining < 0m ? RedLight : GreenLight,
-                        report.CashRemaining < 0m ? Red : Green);
-                });
+                ReportHero(column, report);
+                column.Item().PaddingTop(14).Element(container => MetricCards(container, report));
 
                 column.Item().PaddingTop(18).Text("Executive summary").FontSize(18).Bold();
-                column.Item().PaddingTop(10).Element(container => ExecutiveSummaryTable(container, report));
+                column.Item().PaddingTop(10).Element(container => NarrativeTable(container, analysis.ExecutiveSummary));
             });
         });
     }
 
-    private static void OverviewPage(IDocumentContainer document, BudgetReportData report, CancellationToken ct)
+    private static void OverviewPage(
+        IDocumentContainer document,
+        BudgetReportData report,
+        BudgetAnalysisInsight? analysis,
+        CancellationToken ct)
     {
         document.Page(page =>
         {
@@ -305,34 +335,36 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
                     .Svg(BuildBudgetActualChart(report.Categories))
                     .FitArea();
 
-                column.Item().PaddingTop(10).Row(row =>
+                if (analysis == null)
                 {
-                    row.Spacing(10);
-
-                    row.RelativeItem()
-                        .AspectRatio(340f / 260f)
-                        .Svg(BuildSpendingMixChart(report))
-                        .FitArea();
-
-                    row.RelativeItem()
+                    column.Item().PaddingTop(10).AlignCenter().Width(340)
                         .AspectRatio(340f / 260f)
                         .Svg(BuildOverspendChart(report))
                         .FitArea();
-                });
-
-                column.Item().PaddingTop(10).Text("Calculated findings").FontSize(15).Bold();
-
-                var findings = report.Findings;
-                for (var index = 0; index < findings.Count; index++)
-                {
-                    ct.ThrowIfCancellationRequested();
-
-                    column.Item()
-                        .PaddingTop(5)
-                        .Text($"{index + 1}. {findings[index]}")
-                        .FontSize(9.5f)
-                        .LineHeight(1.2f);
                 }
+                else
+                {
+                    column.Item().PaddingTop(10).Row(row =>
+                    {
+                        row.Spacing(10);
+                        row.RelativeItem()
+                            .AspectRatio(340f / 260f)
+                            .Svg(BuildOverspendChart(report))
+                            .FitArea();
+                        row.RelativeItem().Element(container => InsightBox(container, "Interpretation", analysis.PerformanceInterpretation, Soft, Border));
+                    });
+                }
+
+                column.Item().PaddingTop(12).Table(table =>
+                {
+                    table.ColumnsDefinition(columns => { columns.RelativeColumn(); columns.RelativeColumn(1.1f); });
+                    table.Header(header => { DarkHeader(header.Cell(), "Calculated finding"); DarkHeader(header.Cell(), "Result"); });
+                    foreach (var finding in report.CalculatedFindings)
+                    {
+                        DataCell(table.Cell(), finding.Title, Soft);
+                        DataCell(table.Cell(), finding.Result, "#FFFFFF");
+                    }
+                });
             });
         });
     }
@@ -366,10 +398,10 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
                     table.Header(header =>
                     {
                         DarkHeader(header.Cell(), "Category");
-                        DarkHeader(header.Cell(), "Budget");
                         DarkHeader(header.Cell(), "Allocation");
+                        DarkHeader(header.Cell(), "Budget");
                         DarkHeader(header.Cell(), "Actual");
-                        DarkHeader(header.Cell(), "Difference");
+                        DarkHeader(header.Cell(), "Variance");
                         DarkHeader(header.Cell(), "Usage");
                         DarkHeader(header.Cell(), "Status");
                     });
@@ -381,35 +413,40 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
 
                         var background = rowIndex++ % 2 == 0 ? "#FFFFFF" : Soft;
                         CategoryDataCell(table.Cell(), category.Name, background);
-                        CategoryDataCell(table.Cell(), Money(category.BudgetAmount), background, true);
                         CategoryDataCell(table.Cell(), Percent(category.BudgetAmount, report.Income), background, true);
+                        CategoryDataCell(table.Cell(), Money(category.BudgetAmount), background, true);
                         CategoryDataCell(table.Cell(), Money(category.Actual), background, true);
-                        CategoryDataCell(table.Cell(), Money(Math.Abs(category.Variance)), background, true);
+                        CategoryDataCell(table.Cell(), Money(category.Variance), background, true);
                         CategoryDataCell(table.Cell(), $"{category.Usage:0.0}%", background, true);
                         CategoryDataCell(table.Cell(), category.StatusLabel, background, false, category.StatusColor);
+
+                        foreach (var subcategory in category.Transactions
+                            .Where(item => !string.IsNullOrWhiteSpace(item.Category) &&
+                                !string.Equals(item.Category, category.Name, StringComparison.OrdinalIgnoreCase))
+                            .GroupBy(item => item.Category, StringComparer.OrdinalIgnoreCase)
+                            .Select(group => new { Name = group.Key, Amount = group.Sum(item => item.Amount) })
+                            .OrderByDescending(item => item.Amount))
+                        {
+                            CategoryDataCell(table.Cell(), $"  - {subcategory.Name}", "#FFFFFF");
+                            CategoryDataCell(table.Cell(), string.Empty, "#FFFFFF");
+                            CategoryDataCell(table.Cell(), string.Empty, "#FFFFFF");
+                            CategoryDataCell(table.Cell(), Money(subcategory.Amount), "#FFFFFF", true);
+                            CategoryDataCell(table.Cell(), string.Empty, "#FFFFFF");
+                            CategoryDataCell(table.Cell(), Percent(subcategory.Amount, category.BudgetAmount), "#FFFFFF", true);
+                            CategoryDataCell(table.Cell(), string.Empty, "#FFFFFF");
+                        }
                     }
                 });
 
-                CategoryNarratives(
-                    column,
-                    "Overspent category summaries",
-                    report.Overspent,
-                    true,
-                    report.TotalOverspend,
-                    ct);
-
-                CategoryNarratives(
-                    column,
-                    "Underspent category summaries",
-                    report.Underspent,
-                    false,
-                    report.TotalUnderspend,
-                    ct);
             });
         });
     }
 
-    private static void DailySpendPages(IDocumentContainer document, BudgetReportData report, CancellationToken ct)
+    private static void DailySpendPages(
+        IDocumentContainer document,
+        BudgetReportData report,
+        BudgetAnalysisInsight? analysis,
+        CancellationToken ct)
     {
         document.Page(page =>
         {
@@ -444,7 +481,7 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
                     });
 
                     var index = 0;
-                    foreach (var day in report.DailySpendRows)
+                    foreach (var day in report.DailySpendRows.OrderByDescending(item => item.Amount).Take(6))
                     {
                         ct.ThrowIfCancellationRequested();
 
@@ -454,6 +491,9 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
                         DataCell(table.Cell(), Percent(day.Amount, report.TotalSpend), background, true);
                     }
                 });
+
+                if (analysis != null)
+                    column.Item().PaddingTop(12).Element(container => InsightBox(container, "What the daily pattern shows", analysis.DailyPatternInterpretation, Soft, Border));
             });
         });
     }
@@ -468,8 +508,8 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
             {
                 SectionHeading(
                     column,
-                    "Transactions by budget category",
-                    "Transactions grouped under the budget category used in the report.");
+                    "Transaction appendix",
+                    "Transactions grouped by the category used in this report.");
 
                 foreach (var category in report.TransactionCategories)
                 {
@@ -530,57 +570,232 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
                     "Period summary",
                     "Final calculated results for the budget period.");
 
-                var rows = new[]
-                {
-                    ("Income", Money(report.Income)),
-                    ("Total category budget", Money(report.TotalBudget)),
-                    ("Actual spend", Money(report.TotalSpend)),
-                    ("Net category result", report.ResultDetail),
-                    ("Cash remaining", Money(report.CashRemaining)),
-                    ("Savings rate", Percent(report.CashRemaining, report.Income)),
-                    ("Overspent categories", report.Overspent.Count.ToString()),
-                    ("Underspent categories", report.Underspent.Count.ToString()),
-                    ("On-budget categories", report.OnBudget.Count.ToString()),
-                    ("Expense transactions", report.TransactionCount.ToString())
-                };
+                column.Item().Element(container => PeriodSummaryTable(container, report));
+                column.Item().PaddingTop(15).Text("Reporting note").FontSize(13).Bold();
+                column.Item().PaddingTop(5)
+                    .Text("Cash remaining is not automatically treated as savings. It becomes confirmed savings only when allocated to a savings account, investment or financial goal.")
+                    .FontSize(9)
+                    .LineHeight(1.3f);
 
-                column.Item().Table(table =>
-                {
-                    table.ColumnsDefinition(columns =>
-                    {
-                        columns.RelativeColumn();
-                        columns.RelativeColumn(1.2f);
-                    });
-
-                    table.Header(header =>
-                    {
-                        DarkHeader(header.Cell(), "Measure");
-                        DarkHeader(header.Cell(), "Result");
-                    });
-
-                    for (var index = 0; index < rows.Length; index++)
-                    {
-                        var background = index % 2 == 0 ? "#FFFFFF" : Soft;
-                        DataCell(table.Cell(), rows[index].Item1, background);
-                        DataCell(table.Cell(), rows[index].Item2, background, true);
-                    }
-                });
             });
         });
     }
 
-    private static void PageDefaults(PageDescriptor page, BudgetReportData report)
+    private static void KeyInsightsPage(
+        IDocumentContainer document,
+        BudgetReportData report,
+        BudgetAnalysisInsight analysis,
+        CancellationToken ct)
+    {
+        document.Page(page =>
+        {
+            PageDefaults(page, report);
+            page.Content().Column(column =>
+            {
+                SectionHeading(column, "Key insights", "A closer look at the spending patterns that shaped the month.");
+                foreach (var item in analysis.KeyInsights.Take(6))
+                {
+                    ct.ThrowIfCancellationRequested();
+                    var (background, border) = ToneColors(item.Tone);
+                    column.Item().PaddingTop(5).Element(container => InsightBox(container, item.Title, item.Content, background, border));
+                }
+                column.Item().PaddingTop(12).Text("Spending highlights").FontSize(16).Bold();
+                column.Item().PaddingTop(8).Element(container => NarrativeTable(container, analysis.SpendingHighlights));
+            });
+        });
+    }
+
+    private static void SpendingAnalysisPage(
+        IDocumentContainer document,
+        BudgetReportData report,
+        BudgetAnalysisInsight? analysis,
+        CancellationToken ct)
+    {
+        document.Page(page =>
+        {
+            PageDefaults(page, report);
+            page.Content().Column(column =>
+            {
+                ct.ThrowIfCancellationRequested();
+                SectionHeading(column, "Spending analysis", "Current budget performance compared with the previous month.");
+                column.Item().AspectRatio(700f / 310f).Svg(BuildPeriodComparisonChart(report)).FitArea();
+                column.Item().PaddingTop(12).Element(container => PeriodComparisonTable(container, report));
+                if (analysis != null)
+                    column.Item().PaddingTop(14).Element(container => InsightBox(container, "Comparison summary", analysis.ComparisonSummary, Soft, Border));
+            });
+        });
+    }
+
+    private static void RecommendationsPage(
+        IDocumentContainer document,
+        BudgetReportData report,
+        BudgetAnalysisInsight analysis,
+        CancellationToken ct)
+    {
+        document.Page(page =>
+        {
+            PageDefaults(page, report);
+            page.Content().Column(column =>
+            {
+                SectionHeading(column, "Recommendations", "A retrospective on what went well and where to improve next period.");
+                foreach (var item in analysis.Recommendations.Take(4))
+                {
+                    ct.ThrowIfCancellationRequested();
+                    var (background, border) = ToneColors(item.Tone);
+                    column.Item().PaddingTop(8).Element(container => InsightBox(container, item.Title, item.Content, background, border));
+                }
+                column.Item().PaddingTop(8).Element(container => InsightBox(container, "Next-period focus", analysis.NextPeriodFocus, Soft, Border));
+            });
+        });
+    }
+
+    private static void ReportHero(ColumnDescriptor column, BudgetReportData report)
+    {
+        column.Item().PaddingTop(16).Background(Ink).Padding(18).Row(row =>
+        {
+            row.RelativeItem(2).Column(left =>
+            {
+                left.Item().Text("BUDGET INSIGHT REPORT").FontSize(9).FontColor(Colors.White);
+                left.Item().PaddingTop(8).Text(report.Salary.Month.ToString("MMMM yyyy")).FontSize(20).Bold().FontColor(Colors.White);
+                left.Item().PaddingTop(18).Text($"Budget period: {report.Salary.PeriodStartDate:dd MMMM yyyy} - {report.Salary.PeriodEndDate:dd MMMM yyyy}").FontSize(8).FontColor(Colors.White);
+            });
+            row.RelativeItem().Column(right =>
+            {
+                right.Item().Text("BUDGET RESULT").FontSize(9).FontColor(Colors.White);
+                right.Item().PaddingTop(8).Text(report.ResultHeadline).FontSize(18).Bold().FontColor(Colors.White);
+                right.Item().PaddingTop(18).Text($"{report.ResultDetail}.").FontSize(8).FontColor(Colors.White);
+            });
+        });
+    }
+
+    private static void MetricCards(IContainer container, BudgetReportData report)
+    {
+        container.Row(row =>
+        {
+            row.Spacing(7);
+            MetricCard(row.RelativeItem(), "INCOME", report.Income, "Total income for the period", Soft, Ink);
+            MetricCard(row.RelativeItem(), "BUDGETED", report.TotalBudget, PercentOfIncome(report.TotalBudget, report.Income), Soft, Ink);
+            MetricCard(row.RelativeItem(), "ACTUAL SPEND", report.TotalSpend, PercentOfIncome(report.TotalSpend, report.Income), Soft, Red);
+            MetricCard(row.RelativeItem(), "CASH REMAINING", report.CashRemaining, PercentOfIncome(report.CashRemaining, report.Income), Soft, report.CashRemaining < 0 ? Red : Green);
+        });
+    }
+
+    private static void PeriodSummaryTable(IContainer container, BudgetReportData report)
+    {
+        var rows = new[]
+        {
+            ("Budget period", $"{report.Salary.PeriodStartDate:dd MMMM yyyy} - {report.Salary.PeriodEndDate:dd MMMM yyyy}"),
+            ("Income", Money(report.Income)), ("Total category budget", Money(report.TotalBudget)),
+            ("Actual spend", Money(report.TotalSpend)), ("Net category result", report.ResultDetail),
+            ("Cash remaining", Money(report.CashRemaining)), ("Cash retention rate", Percent(report.CashRemaining, report.Income)),
+            ("Overspent categories", report.Overspent.Count.ToString()), ("Underspent categories", report.Underspent.Count.ToString()),
+            ("On-budget categories", report.OnBudget.Count.ToString()), ("Expense transactions", report.TransactionCount.ToString())
+        };
+        container.Table(table =>
+        {
+            table.ColumnsDefinition(columns => { columns.RelativeColumn(); columns.RelativeColumn(1.1f); });
+            table.Header(header => { DarkHeader(header.Cell(), "Measure"); DarkHeader(header.Cell(), "Result"); });
+            foreach (var row in rows) { DataCell(table.Cell(), row.Item1, Soft); DataCell(table.Cell(), row.Item2, "#FFFFFF"); }
+        });
+    }
+
+    private static void NarrativeTable(IContainer container, IReadOnlyList<BudgetAnalysisNarrative> rows)
+    {
+        container.Table(table =>
+        {
+            table.ColumnsDefinition(columns => { columns.ConstantColumn(135); columns.RelativeColumn(); });
+            foreach (var row in rows) { DataCell(table.Cell(), row.Title, Soft, false); DataCell(table.Cell(), row.Content, "#FFFFFF"); }
+        });
+    }
+
+    private static void InsightBox(IContainer container, string title, string content, string background, string border)
+    {
+        container.Background(background).Border(1).BorderColor(border).CornerRadius(10).Padding(12).Column(column =>
+        {
+            column.Item().Text(title).FontSize(10).Bold();
+            column.Item().PaddingTop(7).Text(content).FontSize(8.5f).LineHeight(1.25f);
+        });
+    }
+
+    private static (string Background, string Border) ToneColors(string tone) => tone.ToLowerInvariant() switch
+    {
+        "positive" => (GreenLight, Green),
+        "warning" or "negative" => (RedLight, Red),
+        "focus" => (PurpleLight, PurpleAccent),
+        _ => (Soft, Border)
+    };
+
+    private static void PeriodComparisonTable(IContainer container, BudgetReportData report)
+    {
+        container.Table(table =>
+        {
+            table.ColumnsDefinition(columns => { columns.RelativeColumn(); columns.RelativeColumn(); columns.RelativeColumn(); columns.RelativeColumn(1.2f); });
+            table.Header(header => { DarkHeader(header.Cell(), "Month"); DarkHeader(header.Cell(), "Budget"); DarkHeader(header.Cell(), "Actual spend"); DarkHeader(header.Cell(), "Budget result"); });
+            if (report.PreviousPeriod != null)
+            {
+                DataCell(table.Cell(), report.PreviousPeriod.Month.ToString("MMMM yyyy"), "#FFFFFF");
+                DataCell(table.Cell(), Money(report.PreviousPeriod.TotalBudget), "#FFFFFF");
+                DataCell(table.Cell(), Money(report.PreviousPeriod.TotalSpend), "#FFFFFF");
+                DataCell(table.Cell(), VarianceLabel(report.PreviousPeriod.Variance), "#FFFFFF");
+            }
+            DataCell(table.Cell(), report.Salary.Month.ToString("MMMM yyyy"), PurpleLight);
+            DataCell(table.Cell(), Money(report.TotalBudget), PurpleLight);
+            DataCell(table.Cell(), Money(report.TotalSpend), PurpleLight);
+            DataCell(table.Cell(), VarianceLabel(report.Variance), PurpleLight);
+        });
+    }
+
+    private static string BuildPeriodComparisonChart(BudgetReportData report)
+    {
+        var values = report.PreviousPeriod == null
+            ? new[] { (report.Salary.Month.ToString("MMM yyyy"), report.TotalBudget, report.TotalSpend) }
+            : new[] { (report.PreviousPeriod.Month.ToString("MMM yyyy"), report.PreviousPeriod.TotalBudget, report.PreviousPeriod.TotalSpend), (report.Salary.Month.ToString("MMM yyyy"), report.TotalBudget, report.TotalSpend) };
+        var max = NiceAxisMaximum(values.SelectMany(item => new[] { item.Item2, item.Item3 }).Max(), 5);
+        var svg = SvgStart(700, 310);
+        for (var tick = 0; tick <= 5; tick++)
+        {
+            var y = 250 - tick * 40d; var value = max * tick / 5;
+            svg.Append($"<line x1='60' y1='{SvgNumber(y)}' x2='670' y2='{SvgNumber(y)}' stroke='#E5E7EB'/><text x='52' y='{SvgNumber(y + 3)}' text-anchor='end' font-size='7'>{AxisValue(value)}</text>");
+        }
+        var group = 500d / values.Length;
+        for (var index = 0; index < values.Length; index++)
+        {
+            var center = 120 + index * group + group / 2; var bh = (double)(values[index].Item2 / max) * 200; var ah = (double)(values[index].Item3 / max) * 200;
+            svg.Append($"<rect x='{SvgNumber(center - 45)}' y='{SvgNumber(250 - bh)}' width='45' height='{SvgNumber(bh)}' fill='{PurpleAccent}'/><rect x='{SvgNumber(center)}' y='{SvgNumber(250 - ah)}' width='45' height='{SvgNumber(ah)}' fill='{Ink}'/><text x='{SvgNumber(center)}' y='270' text-anchor='middle' font-size='8'>{values[index].Item1}</text>");
+        }
+        svg.Append("<line x1='60' y1='250' x2='670' y2='250' stroke='#333'/><text x='580' y='22' font-size='8'>Budget</text><rect x='560' y='14' width='12' height='8' fill='#6D47FF'/><text x='640' y='22' font-size='8'>Actual</text><rect x='620' y='14' width='12' height='8' fill='#171717'/></svg>");
+        return svg.ToString();
+    }
+
+    private static string VarianceLabel(decimal variance) => variance > 0 ? $"{Money(variance)} above budget" : variance < 0 ? $"{Money(Math.Abs(variance))} below budget" : "On budget";
+
+    private static void PageDefaults(PageDescriptor page, BudgetReportData report, string? reportLabel = null)
     {
         page.Size(PageSizes.A4);
-        page.MarginHorizontal(54);
-        page.MarginVertical(34);
+        page.PageColor(Colors.White);
+        page.MarginHorizontal(36);
+        page.MarginVertical(24);
         page.DefaultTextStyle(style => style.FontSize(9).FontColor(Ink));
 
         page.Header().Column(column =>
         {
-            column.Item().Text("ZakaInsights").FontSize(10).Bold();
-            column.Item().PaddingTop(8).Width(18).Height(6).Background(PurpleAccent);
+            column.Item().Row(row =>
+            {
+                row.ConstantItem(27)
+                    .Height(27)
+                    .Background(Ink)
+                    .AlignCenter()
+                    .AlignMiddle()
+                    .Text("Z")
+                    .FontSize(15)
+                    .Bold()
+                    .FontColor(Colors.White);
+                row.ConstantItem(8);
+                row.RelativeItem().AlignMiddle().Text("ZakaInsights").FontSize(14).Bold();
+                row.RelativeItem().AlignRight().Text("KMLabs").FontSize(14).Bold();
+            });
             column.Item().PaddingTop(10).LineHorizontal(1).LineColor(Border);
+            if (reportLabel != null) column.Item().PaddingTop(6).AlignRight().Text(reportLabel).FontSize(6).FontColor(Muted);
         });
 
         page.Footer().Column(column =>
@@ -607,7 +822,7 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
 
     private static void SectionHeading(ColumnDescriptor column, string heading, string subtitle)
     {
-        column.Item().PaddingTop(12).Text(heading).FontSize(18).Bold();
+        column.Item().PaddingTop(12).Text(heading).FontSize(20).Bold();
         column.Item().PaddingTop(7).PaddingBottom(9).Text(subtitle).FontSize(9.5f);
     }
 
@@ -761,13 +976,13 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
             .Border(.5f)
             .BorderColor(Border)
             .PaddingHorizontal(6)
-            .PaddingVertical(5);
+            .PaddingVertical(3);
 
         var descriptor = right
             ? cell.AlignRight().Text(text)
             : cell.Text(text);
 
-        descriptor.FontSize(8);
+        descriptor.FontSize(7.5f);
 
         if (color != null)
             descriptor.SemiBold().FontColor(color);
@@ -856,17 +1071,17 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
             var budgetX = centerX - barWidth - 1d;
             var actualX = centerX + 1d;
 
-            svg.Append($"<rect x='{SvgNumber(budgetX)}' y='{SvgNumber(plotBottom - budgetHeight)}' width='{SvgNumber(barWidth)}' height='{SvgNumber(budgetHeight)}' fill='{Blue}'/>");
-            svg.Append($"<rect x='{SvgNumber(actualX)}' y='{SvgNumber(plotBottom - actualHeight)}' width='{SvgNumber(barWidth)}' height='{SvgNumber(actualHeight)}' fill='{Orange}'/>");
+            svg.Append($"<rect x='{SvgNumber(budgetX)}' y='{SvgNumber(plotBottom - budgetHeight)}' width='{SvgNumber(barWidth)}' height='{SvgNumber(budgetHeight)}' fill='{PurpleAccent}'/>");
+            svg.Append($"<rect x='{SvgNumber(actualX)}' y='{SvgNumber(plotBottom - actualHeight)}' width='{SvgNumber(barWidth)}' height='{SvgNumber(actualHeight)}' fill='{Ink}'/>");
 
             var labelX = centerX + 4d;
             var labelY = plotBottom + 18d;
             svg.Append($"<text x='{SvgNumber(labelX)}' y='{SvgNumber(labelY)}' text-anchor='end' font-size='{SvgNumber(labelFontSize)}' transform='rotate(-35 {SvgNumber(labelX)} {SvgNumber(labelY)})'>{Escape(item.Name)}</text>");
         }
 
-        svg.Append("<rect x='565' y='28' width='10' height='7' fill='#247DB3'/>");
+        svg.Append("<rect x='565' y='28' width='10' height='7' fill='#6D47FF'/>");
         svg.Append("<text x='579' y='35' font-size='8'>Budget</text>");
-        svg.Append("<rect x='625' y='28' width='10' height='7' fill='#FF7F0E'/>");
+        svg.Append("<rect x='625' y='28' width='10' height='7' fill='#171717'/>");
         svg.Append("<text x='639' y='35' font-size='8'>Actual</text>");
         svg.Append("<text x='370' y='342' text-anchor='middle' font-size='8'>Category</text>");
         svg.Append("</svg>");
@@ -954,7 +1169,7 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
             var barWidth = (double)(item.Variance / axisMaximum) * plotWidth;
 
             svg.Append($"<text x='{SvgNumber(plotLeft - 7)}' y='{SvgNumber(centerY + 3)}' text-anchor='end' font-size='7.5'>{Escape(item.Name)}</text>");
-            svg.Append($"<rect x='{SvgNumber(plotLeft)}' y='{SvgNumber(y)}' width='{SvgNumber(barWidth)}' height='{SvgNumber(barHeight)}' fill='{Blue}'/>");
+            svg.Append($"<rect x='{SvgNumber(plotLeft)}' y='{SvgNumber(y)}' width='{SvgNumber(barWidth)}' height='{SvgNumber(barHeight)}' fill='{Red}'/>");
             svg.Append($"<text x='{SvgNumber(Math.Min(plotRight - 2d, plotLeft + barWidth + 5d))}' y='{SvgNumber(centerY + 3)}' font-size='7'>{Escape(Percent(item.Variance, report.TotalOverspend))}</text>");
         }
 
@@ -1012,10 +1227,10 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
         var areaPoints = $"{SvgNumber(coordinates[0].X)},{SvgNumber(plotBottom)} {linePoints} {SvgNumber(coordinates[^1].X)},{SvgNumber(plotBottom)}";
 
         svg.Append($"<polygon points='{areaPoints}' fill='#DCECF6' fill-opacity='0.85'/>");
-        svg.Append($"<polyline points='{linePoints}' fill='none' stroke='{Blue}' stroke-width='2.5'/>");
+        svg.Append($"<polyline points='{linePoints}' fill='none' stroke='{PurpleAccent}' stroke-width='2.5'/>");
 
         foreach (var point in coordinates)
-            svg.Append($"<circle cx='{SvgNumber(point.X)}' cy='{SvgNumber(point.Y)}' r='3.2' fill='{Blue}'/>");
+            svg.Append($"<circle cx='{SvgNumber(point.X)}' cy='{SvgNumber(point.Y)}' r='3.2' fill='{PurpleAccent}'/>");
 
         var tickIndexes = SelectTickIndexes(days.Count, 7);
         foreach (var index in tickIndexes)
@@ -1090,7 +1305,7 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
             $"<svg xmlns='http://www.w3.org/2000/svg' " +
             $"viewBox='0 0 {width} {height}' " +
             $"preserveAspectRatio='xMidYMid meet' " +
-            $"font-family='Arial' fill='{Ink}'>" +
+            $"font-family='Lato' fill='{Ink}'>" +
             "<rect width='100%' height='100%' fill='white'/>");
     }
 
@@ -1102,6 +1317,9 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
 
     private static string Money(decimal value) =>
         value.ToString("C", CurrencyCulture);
+
+    private static string SignedMoney(decimal value) =>
+        value > 0m ? $"+{Money(value)}" : Money(value);
 
     private static string Percent(decimal value, decimal total) =>
         total <= 0m ? "0.0%" : $"{value / total * 100m:0.0}%";
@@ -1124,10 +1342,14 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
 
     private sealed class BudgetReportData
     {
-        public BudgetReportData(BudgetSalary salary, IReadOnlyList<BudgetReportCategory> categories)
+        public BudgetReportData(
+            BudgetSalary salary,
+            IReadOnlyList<BudgetReportCategory> categories,
+            BudgetPreviousPeriod? previousPeriod)
         {
             Salary = salary;
             Categories = categories;
+            PreviousPeriod = previousPeriod;
             DailySpend = BuildDailySpend(salary, categories);
             DailySpendRows = DailySpend.Where(item => item.Amount != 0m).ToList();
         }
@@ -1136,6 +1358,7 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
         public IReadOnlyList<BudgetReportCategory> Categories { get; }
         public IReadOnlyList<DailySpend> DailySpend { get; }
         public IReadOnlyList<DailySpend> DailySpendRows { get; }
+        public BudgetPreviousPeriod? PreviousPeriod { get; }
         public decimal Income => Salary.Amount;
         public decimal TotalBudget => Categories.Sum(item => item.BudgetAmount);
         public decimal TotalSpend => Categories.Sum(item => item.Actual);
@@ -1165,7 +1388,7 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
         public decimal TotalOverspend => Overspent.Sum(item => item.Variance);
         public decimal TotalUnderspend => Underspent.Sum(item => Math.Abs(item.Variance));
         public int TransactionCount => Categories.Sum(item => item.Transactions.Count);
-        public string ResultHeadline => Variance > 0m ? "Above plan" : Variance < 0m ? "Below plan" : "On plan";
+        public string ResultHeadline => Variance > 0m ? "Over budget" : Variance < 0m ? "Under budget" : "On budget";
 
         public string ResultDetail => Variance > 0m
             ? $"{Money(Variance)} above category budgets"
@@ -1226,6 +1449,136 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
 
                 return findings;
             }
+        }
+
+        public IReadOnlyList<(string Title, string Result)> CalculatedFindings =>
+        [
+            ("Largest overspend", Overspent.Count == 0 ? "None" : $"{Overspent[0].Name}: {Money(Overspent[0].Variance)}"),
+            ("Top three overspends", $"{Percent(Overspent.Take(3).Sum(item => item.Variance), TotalOverspend)} of all overspending"),
+            ("Largest spending category", Categories.Count == 0 ? "None" : $"{Categories.MaxBy(item => item.Actual)!.Name}: {Percent(Categories.Max(item => item.Actual), TotalSpend)} of total spend"),
+            ("Categories using at least 110%", Categories.Count(item => item.Usage >= 110m).ToString()),
+            ("Categories using 80% or less", Categories.Count(item => item.Usage <= 80m).ToString())
+        ];
+
+        public BudgetAnalysisInput ToAnalysisInput()
+        {
+            var transactions = Categories.SelectMany(category => category.Transactions).ToList();
+            var previous = PreviousPeriod == null
+                ? null
+                : new BudgetAnalysisPreviousPeriod(
+                    PreviousPeriod.Month.ToString("MMMM yyyy"),
+                    Money(PreviousPeriod.TotalBudget),
+                    Money(PreviousPeriod.TotalSpend),
+                    VarianceLabel(PreviousPeriod.Variance),
+                    SignedMoney(TotalSpend - PreviousPeriod.TotalSpend),
+                    PercentageMovement(TotalSpend, PreviousPeriod.TotalSpend),
+                    SignedMoney(Variance - PreviousPeriod.Variance),
+                    OverspendMovement(Variance, PreviousPeriod.Variance));
+
+            return new BudgetAnalysisInput(
+                $"{Salary.PeriodStartDate:dd MMMM yyyy} - {Salary.PeriodEndDate:dd MMMM yyyy}",
+                Money(Income),
+                Money(TotalBudget),
+                Money(TotalSpend),
+                VarianceLabel(Variance),
+                Money(CashRemaining),
+                Percent(CashRemaining, Income),
+                previous,
+                Categories.Select(category => new BudgetAnalysisCategory(
+                    category.Name,
+                    Money(category.BudgetAmount),
+                    Money(category.Actual),
+                    VarianceLabel(category.Variance),
+                    $"{category.Usage:0.0}%",
+                    Percent(category.Actual, TotalSpend),
+                    category.Transactions.Count,
+                    category.Transactions.OrderByDescending(item => item.Amount).Take(3)
+                        .Select(item => new BudgetAnalysisTransaction(
+                            item.Description,
+                            Money(item.Amount),
+                            item.Date.ToString("dd MMMM yyyy"))).ToList(),
+                    category.Transactions
+                        .Where(item => !string.IsNullOrWhiteSpace(item.Category) &&
+                            !string.Equals(item.Category, category.Name, StringComparison.OrdinalIgnoreCase))
+                        .GroupBy(item => item.Category, StringComparer.OrdinalIgnoreCase)
+                        .OrderByDescending(group => group.Sum(item => item.Amount))
+                        .Select(group => new BudgetAnalysisSubcategory(
+                            group.Key,
+                            Money(group.Sum(item => item.Amount)),
+                            Percent(group.Sum(item => item.Amount), category.Actual),
+                            group.Count()))
+                        .ToList())).ToList(),
+                DailySpendRows.OrderByDescending(item => item.Amount).Take(6)
+                    .Select(item => new BudgetAnalysisDailySpend(
+                        item.Date.ToString("dd MMMM yyyy"),
+                        Money(item.Amount),
+                        Percent(item.Amount, TotalSpend))).ToList(),
+                BuildPeriodSegments(transactions),
+                transactions
+                    .Where(item => !string.IsNullOrWhiteSpace(item.Description))
+                    .GroupBy(item => new { item.Description, item.Category })
+                    .Where(group => group.Count() >= 2)
+                    .OrderByDescending(group => group.Sum(item => item.Amount))
+                    .Take(12)
+                    .Select(group => new BudgetAnalysisSpendingGroup(
+                        group.Key.Description,
+                        group.Key.Category,
+                        Money(group.Sum(item => item.Amount)),
+                        Percent(group.Sum(item => item.Amount), TotalSpend),
+                        group.Count(),
+                        Money(group.Average(item => item.Amount)),
+                        Money(group.Max(item => item.Amount))))
+                    .ToList(),
+                TransactionCount);
+        }
+
+        private IReadOnlyList<BudgetAnalysisPeriodSegment> BuildPeriodSegments(
+            IReadOnlyList<BudgetTransaction> transactions)
+        {
+            var start = Salary.PeriodStartDate.Date;
+            var end = Salary.PeriodEndDate.Date;
+            var firstEnd = start.AddDays(6) < end ? start.AddDays(6) : end;
+            var lastStart = end.AddDays(-6) > firstEnd ? end.AddDays(-6) : firstEnd.AddDays(1);
+
+            return
+            [
+                PeriodSegment("First 7 days", start, firstEnd, transactions),
+                PeriodSegment("Middle of period", firstEnd.AddDays(1), lastStart.AddDays(-1), transactions),
+                PeriodSegment("Last 7 days", lastStart, end, transactions)
+            ];
+        }
+
+        private BudgetAnalysisPeriodSegment PeriodSegment(
+            string label,
+            DateTime start,
+            DateTime end,
+            IReadOnlyList<BudgetTransaction> transactions)
+        {
+            IReadOnlyList<BudgetTransaction> segment = start > end
+                ? Array.Empty<BudgetTransaction>()
+                : transactions.Where(item => item.Date.Date >= start && item.Date.Date <= end).ToList();
+            var amount = segment.Sum(item => item.Amount);
+            return new BudgetAnalysisPeriodSegment(label, Money(amount), Percent(amount, TotalSpend), segment.Count);
+        }
+
+        private static string PercentageMovement(decimal current, decimal previous)
+        {
+            if (previous == 0m)
+                return "Not comparable because the previous value was zero";
+
+            var change = (current - previous) / Math.Abs(previous) * 100m;
+            return change > 0m ? $"{change:0.0}% increase" : change < 0m ? $"{Math.Abs(change):0.0}% decrease" : "No change";
+        }
+
+        private static string OverspendMovement(decimal currentVariance, decimal previousVariance)
+        {
+            if (previousVariance <= 0m)
+                return currentVariance > 0m ? "Moved from not overspent to overspent" : "Neither period was overspent";
+            if (currentVariance <= 0m)
+                return "Previous-period overspending was fully eliminated";
+
+            var reduction = (previousVariance - currentVariance) / previousVariance * 100m;
+            return reduction >= 0m ? $"Overspending reduced by {reduction:0.0}%" : $"Overspending increased by {Math.Abs(reduction):0.0}%";
         }
 
         private static IReadOnlyList<DailySpend> BuildDailySpend(
@@ -1290,6 +1643,7 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
     }
 
     private sealed record DailySpend(DateTime Date, decimal Amount);
+    private sealed record BudgetPreviousPeriod(DateTime Month, decimal TotalBudget, decimal TotalSpend, decimal Variance);
 
     private enum BudgetStatus
     {

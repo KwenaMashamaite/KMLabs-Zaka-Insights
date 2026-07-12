@@ -1,6 +1,7 @@
 @page "/documents"
 @implements IAsyncDisposable
 @using KMLabs.ZakaInsights.Web.Features.Documents.Components
+@using KMLabs.ZakaInsights.DTOs.Documents
 
 <PageTitle>ZakaInsights | Documents</PageTitle>
 
@@ -56,11 +57,21 @@
                     else
                     {
                         <div class="document-toolbar">
-                            <div><strong>@selectedDocument.Name</strong><span>@selectedDocument.Description</span></div>
+                            <div class="document-toolbar-summary"><strong>@selectedDocument.Name</strong><span>@selectedDocument.Description</span></div>
                             <div class="document-toolbar-actions">
                                 <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Rounded.Email" Disabled="isGenerating" OnClick="OpenEmailDialog">Email</MudButton>
                                 <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Rounded.Download" Disabled="isGenerating" OnClick="DownloadAsync">Download PDF</MudButton>
                             </div>
+                        </div>
+                        <div class="report-type-selector">
+                            <div class="report-type-copy">
+                                <strong>Report type</strong>
+                                <span>@ReportTypeDescription</span>
+                            </div>
+                            <MudButtonGroup Color="Color.Primary" Variant="Variant.Outlined" Size="Size.Medium" Class="report-type-buttons">
+                                <MudButton Class="@(reportType == BudgetReportType.Standard ? "active-view-button" : null)" OnClick="() => SetReportTypeAsync(BudgetReportType.Standard)">Standard</MudButton>
+                                <MudButton Class="@(reportType == BudgetReportType.Advanced ? "active-view-button" : null)" OnClick="() => SetReportTypeAsync(BudgetReportType.Advanced)">Advanced</MudButton>
+                            </MudButtonGroup>
                         </div>
                         @if (isGenerating) { <AppLoading Message="Generating PDF..." /> }
                         <iframe id="document-pdf-viewer" class="document-frame @(isGenerating ? "is-loading" : null)" title="@selectedDocument.Name"></iframe>
@@ -96,7 +107,7 @@
             }
 
             <p class="document-email-confirmation">
-                Send <strong>@selectedDocument.Name</strong> to your registered email address?
+                Send the <strong>@reportType</strong> version of <strong>@selectedDocument.Name</strong> to your registered email address?
             </p>
 
             <div class="modal-actions">

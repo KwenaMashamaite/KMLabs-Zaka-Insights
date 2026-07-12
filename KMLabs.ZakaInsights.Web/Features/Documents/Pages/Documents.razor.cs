@@ -21,9 +21,14 @@ public partial class Documents
     private bool isGenerating;
     private bool isEmailDialogOpen;
     private bool isSendingEmail;
+    private BudgetReportType reportType = BudgetReportType.Standard;
     private string? errorMessage;
     private string? emailErrorMessage;
     private string? emailSuccessMessage;
+
+    private string ReportTypeDescription => reportType == BudgetReportType.Standard
+        ? "A clear breakdown of your budget performance, spending and transactions."
+        : "A deeper review with tailored insights, interpretations and recommendations.";
 
     private IReadOnlyList<GeneratedDocumentInfo> VisibleDocuments => string.IsNullOrWhiteSpace(documentSearch)
         ? documents
@@ -61,7 +66,7 @@ public partial class Documents
         selectedDocument = document; selectedContent = null; errorMessage = null; isGenerating = true;
         try
         {
-            selectedContent = await Client.GetBytesAsync($"api/documents/{Uri.EscapeDataString(document.Id)}", ct);
+            selectedContent = await Client.GetBytesAsync($"api/documents/{Uri.EscapeDataString(document.Id)}?reportType={reportType}", ct);
             ct.ThrowIfCancellationRequested();
             await Js.InvokeVoidAsync("zakaDocuments.show", ViewerId, selectedContent, document.ContentType);
         }
@@ -74,14 +79,22 @@ public partial class Documents
         }
     }
 
+    private async Task SetReportTypeAsync(BudgetReportType value)
+    {
+        if (reportType == value) return;
+        reportType = value;
+        if (selectedDocument != null) await ViewAsync(selectedDocument);
+    }
+
     private async Task DownloadAsync()
     {
         if (selectedDocument == null) return;
         isGenerating = true;
         try
         {
-            var content = selectedContent ?? await Client.GetBytesAsync($"api/documents/{Uri.EscapeDataString(selectedDocument.Id)}?download=true");
-            await Js.InvokeVoidAsync("zakaDocuments.download", content, selectedDocument.ContentType, selectedDocument.FileName);
+            var content = selectedContent ?? await Client.GetBytesAsync($"api/documents/{Uri.EscapeDataString(selectedDocument.Id)}?download=true&reportType={reportType}");
+            var fileName = $"ZakaInsights_Budget_Insight_{reportType}_{selectedDocument.PeriodEnd:MMMM_yyyy}.pdf";
+            await Js.InvokeVoidAsync("zakaDocuments.download", content, selectedDocument.ContentType, fileName);
         }
         catch (Exception ex) { errorMessage = ex.Message; }
         finally { isGenerating = false; }
@@ -114,7 +127,7 @@ public partial class Documents
         try
         {
             await Client.PostAsync<object, bool>(
-                $"api/documents/{Uri.EscapeDataString(selectedDocument.Id)}/email",
+                $"api/documents/{Uri.EscapeDataString(selectedDocument.Id)}/email?reportType={reportType}",
                 new { });
             isEmailDialogOpen = false;
             emailSuccessMessage = "The document was sent to your registered email address.";

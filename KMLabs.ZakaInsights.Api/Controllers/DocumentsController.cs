@@ -46,17 +46,19 @@ namespace KMLabs.ZakaInsights.Api.Controllers
         /// </summary>
         /// <param name="id">The document identifier.</param>
         /// <param name="download">Whether the browser should download the document.</param>
+        /// <param name="reportType">The report template to generate.</param>
         /// <param name="ct">Stops the request when the client disconnects.</param>
         /// <returns>The generated document file.</returns>
         [HttpGet("{id}")]
         public async Task<IActionResult> Generate(
             string id,
             [FromQuery] bool download,
-            CancellationToken ct)
+            [FromQuery] BudgetReportType reportType = BudgetReportType.Standard,
+            CancellationToken ct = default)
         {
             try
             {
-                var document = await _documentGenerationService.GenerateAsync(id, ct);
+                var document = await _documentGenerationService.GenerateAsync(id, reportType, ct);
                 var disposition = download ? "attachment" : "inline";
                 Response.Headers.ContentDisposition = $"{disposition}; filename=\"{document.FileName}\"";
 
@@ -73,17 +75,19 @@ namespace KMLabs.ZakaInsights.Api.Controllers
         /// </summary>
         /// <param name="id">The document identifier.</param>
         /// <param name="deliveryService">The service that generates and emails the document.</param>
+        /// <param name="reportType">The report template to email.</param>
         /// <param name="ct">Stops the request when the client disconnects.</param>
         /// <returns>A successful response when the email is sent.</returns>
         [HttpPost("{id}/email")]
         public async Task<IActionResult> Email(
             string id,
             [FromServices] IBudgetDocumentDeliveryService deliveryService,
-            CancellationToken ct)
+            [FromQuery] BudgetReportType reportType = BudgetReportType.Standard,
+            CancellationToken ct = default)
         {
             try
             {
-                await deliveryService.DeliverAsync(id, ct);
+                await deliveryService.DeliverAsync(id, reportType, ct);
                 return Ok(ApiResponse<bool>.SuccessResponse(
                     "The document was sent to your registered email address.",
                     true));

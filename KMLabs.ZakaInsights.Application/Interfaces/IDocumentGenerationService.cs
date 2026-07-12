@@ -21,7 +21,10 @@ public interface IDocumentGenerationService
     /// <param name="documentId">The identifier of the document to generate.</param>
     /// <param name="ct">A token used to cancel the request.</param>
     /// <returns>The generated document content and file metadata.</returns>
-    Task<GeneratedDocument> GenerateAsync(string documentId, CancellationToken ct = default);
+    Task<GeneratedDocument> GenerateAsync(
+        string documentId,
+        BudgetReportType reportType = BudgetReportType.Standard,
+        CancellationToken ct = default);
 
     /// <summary>
     /// Gets documents whose budget periods have closed and are eligible for automated delivery.
@@ -33,5 +36,6 @@ public interface IDocumentGenerationService
     /// </summary>
     Task<GeneratedDocument> GenerateDeliverableAsync(
         string documentId,
+        BudgetReportType reportType = BudgetReportType.Standard,
         CancellationToken ct = default);
 }

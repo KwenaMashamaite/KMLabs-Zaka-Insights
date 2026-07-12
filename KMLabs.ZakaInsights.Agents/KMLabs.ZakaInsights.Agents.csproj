@@ -8,6 +8,7 @@
 
   <ItemGroup>
     <EmbeddedResource Include="Instructions\system-instructions.md" />
+    <EmbeddedResource Include="Instructions\budget-analysis-instructions.md" />
   </ItemGroup>
 
   <ItemGroup>

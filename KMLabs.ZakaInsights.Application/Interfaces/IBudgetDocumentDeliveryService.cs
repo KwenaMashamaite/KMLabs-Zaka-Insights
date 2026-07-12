@@ -17,6 +17,9 @@ namespace KMLabs.ZakaInsights.Application.Interfaces
         /// </summary>
         /// <param name="documentId">The identifier of the document to deliver.</param>
         /// <param name="ct">A token used to cancel the operation.</param>
-        Task DeliverAsync(string documentId, CancellationToken ct = default);
+        Task DeliverAsync(
+            string documentId,
+            KMLabs.ZakaInsights.DTOs.Documents.BudgetReportType reportType,
+            CancellationToken ct = default);
     }
 }

@@ -40,7 +40,10 @@ namespace KMLabs.ZakaInsights.Application.Services
         }
 
         /// <inheritdoc />
-        public async Task DeliverAsync(string documentId, CancellationToken ct = default)
+        public async Task DeliverAsync(
+            string documentId,
+            KMLabs.ZakaInsights.DTOs.Documents.BudgetReportType reportType,
+            CancellationToken ct = default)
         {
             var user = await _authDb.Users
                 .AsNoTracking()
@@ -50,7 +53,7 @@ namespace KMLabs.ZakaInsights.Application.Services
                 .FirstOrDefault(document => document.Id == documentId)
                 ?? throw new KeyNotFoundException("The requested document was not found.");
 
-            await DeliverAsync(user.Email, user.Name, documentInfo, false, ct);
+            await DeliverAsync(user.Email, user.Name, documentInfo, false, reportType, ct);
         }
 
         /// <inheritdoc />
@@ -84,7 +87,7 @@ namespace KMLabs.ZakaInsights.Application.Services
                         continue;
                     }
 
-                    await DeliverAsync(user.Email, user.Name, documentInfo, true, ct);
+                    await DeliverAsync(user.Email, user.Name, documentInfo, true, KMLabs.ZakaInsights.DTOs.Documents.BudgetReportType.Standard, ct);
                     deliveredCount++;
                 }
                 catch (OperationCanceledException) when (ct.IsCancellationRequested)
@@ -108,11 +111,12 @@ namespace KMLabs.ZakaInsights.Application.Services
             string name,
             KMLabs.ZakaInsights.DTOs.Documents.GeneratedDocumentInfo documentInfo,
             bool automated,
+            KMLabs.ZakaInsights.DTOs.Documents.BudgetReportType reportType,
             CancellationToken ct)
         {
             var document = automated
-                ? await _documentGenerationService.GenerateDeliverableAsync(documentInfo.Id, ct)
-                : await _documentGenerationService.GenerateAsync(documentInfo.Id, ct);
+                ? await _documentGenerationService.GenerateDeliverableAsync(documentInfo.Id, reportType, ct)
+                : await _documentGenerationService.GenerateAsync(documentInfo.Id, reportType, ct);
             var body = await _razorComponentRenderer.RenderAsync<BudgetDocumentReady>(
                 new Dictionary<string, object?>
                 {

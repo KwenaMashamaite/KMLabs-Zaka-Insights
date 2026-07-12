@@ -6,6 +6,7 @@ using KMLabs.ZakaInsights.Agents.Services;
 using KMLabs.ZakaInsights.Agents.Tools;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using KMLabs.ZakaInsights.Application.Interfaces;
 
 namespace KMLabs.ZakaInsights.Agents.Extensions
 {
@@ -27,6 +28,8 @@ namespace KMLabs.ZakaInsights.Agents.Extensions
 
             // Factory is scoped so it receives the scoped providers and history.
             services.AddScoped<FinancialInsightsAgentFactory>();
+            services.AddScoped<BudgetAnalysisAgentFactory>();
+            services.AddScoped<IBudgetAnalysisAgent, BudgetAnalysisAgentService>();
 
             return services;
         }
