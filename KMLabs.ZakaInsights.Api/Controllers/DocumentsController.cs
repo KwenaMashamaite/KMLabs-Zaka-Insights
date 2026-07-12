@@ -67,5 +67,31 @@ namespace KMLabs.ZakaInsights.Api.Controllers
                 return NotFound();
             }
         }
+
+        /// <summary>
+        /// Emails a selected document to the signed-in user's registered address.
+        /// </summary>
+        /// <param name="id">The document identifier.</param>
+        /// <param name="deliveryService">The service that generates and emails the document.</param>
+        /// <param name="ct">Stops the request when the client disconnects.</param>
+        /// <returns>A successful response when the email is sent.</returns>
+        [HttpPost("{id}/email")]
+        public async Task<IActionResult> Email(
+            string id,
+            [FromServices] IBudgetDocumentDeliveryService deliveryService,
+            CancellationToken ct)
+        {
+            try
+            {
+                await deliveryService.DeliverAsync(id, ct);
+                return Ok(ApiResponse<bool>.SuccessResponse(
+                    "The document was sent to your registered email address.",
+                    true));
+            }
+            catch (KeyNotFoundException)
+            {
+                return NotFound();
+            }
+        }
     }
 }

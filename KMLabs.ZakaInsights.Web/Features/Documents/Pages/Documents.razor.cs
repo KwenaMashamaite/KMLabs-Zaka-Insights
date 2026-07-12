@@ -17,7 +17,11 @@ public partial class Documents
     private string documentSearch = string.Empty;
     private bool isLoading = true;
     private bool isGenerating;
+    private bool isEmailDialogOpen;
+    private bool isSendingEmail;
     private string? errorMessage;
+    private string? emailErrorMessage;
+    private string? emailSuccessMessage;
 
     private IReadOnlyList<GeneratedDocumentInfo> VisibleDocuments => string.IsNullOrWhiteSpace(documentSearch)
         ? documents
@@ -64,6 +68,48 @@ public partial class Documents
         }
         catch (Exception ex) { errorMessage = ex.Message; }
         finally { isGenerating = false; }
+    }
+
+    private void OpenEmailDialog()
+    {
+        emailErrorMessage = null;
+        emailSuccessMessage = null;
+        isEmailDialogOpen = true;
+    }
+
+    private void CloseEmailDialog()
+    {
+        if (isSendingEmail)
+            return;
+
+        isEmailDialogOpen = false;
+        emailErrorMessage = null;
+    }
+
+    private async Task ConfirmEmailAsync()
+    {
+        if (selectedDocument == null)
+            return;
+
+        isSendingEmail = true;
+        emailErrorMessage = null;
+
+        try
+        {
+            await Client.PostAsync<object, bool>(
+                $"api/documents/{Uri.EscapeDataString(selectedDocument.Id)}/email",
+                new { });
+            isEmailDialogOpen = false;
+            emailSuccessMessage = "The document was sent to your registered email address.";
+        }
+        catch (Exception ex)
+        {
+            emailErrorMessage = ex.Message;
+        }
+        finally
+        {
+            isSendingEmail = false;
+        }
     }
 
     private string GetDocumentClass(GeneratedDocumentInfo document) => document.Id == selectedDocument?.Id ? "document-list-item selected" : "document-list-item";

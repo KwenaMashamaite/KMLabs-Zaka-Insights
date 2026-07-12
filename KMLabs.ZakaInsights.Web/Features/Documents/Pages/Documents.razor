@@ -23,6 +23,10 @@
         }
         else
         {
+            @if (!string.IsNullOrWhiteSpace(emailSuccessMessage))
+            {
+                <MudAlert Severity="Severity.Success" Variant="Variant.Outlined" Dense="true">@emailSuccessMessage</MudAlert>
+            }
             <div class="documents-layout">
                 <aside class="documents-list" aria-label="Available documents">
                     <div class="panel-subheading"><span>Documents</span><strong>@VisibleDocuments.Count</strong></div>
@@ -50,7 +54,13 @@
                     }
                     else
                     {
-                        <div class="document-toolbar"><div><strong>@selectedDocument.Name</strong><span>@selectedDocument.Description</span></div><MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Rounded.Download" Disabled="isGenerating" OnClick="DownloadAsync">Download PDF</MudButton></div>
+                        <div class="document-toolbar">
+                            <div><strong>@selectedDocument.Name</strong><span>@selectedDocument.Description</span></div>
+                            <div class="document-toolbar-actions">
+                                <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Rounded.Email" Disabled="isGenerating" OnClick="OpenEmailDialog">Email</MudButton>
+                                <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Rounded.Download" Disabled="isGenerating" OnClick="DownloadAsync">Download PDF</MudButton>
+                            </div>
+                        </div>
                         @if (isGenerating) { <AppLoading Message="Generating PDF..." /> }
                         <iframe id="document-pdf-viewer" class="document-frame @(isGenerating ? "is-loading" : null)" title="@selectedDocument.Name"></iframe>
                     }
@@ -59,3 +69,40 @@
         }
     </MudPaper>
 </section>
+
+@if (isEmailDialogOpen && selectedDocument != null)
+{
+    <div class="savings-modal-backdrop" role="presentation">
+        <MudPaper Class="savings-target-modal compact-budget-dialog" Elevation="0" @onclick:stopPropagation="true">
+            <div class="modal-header">
+                <div>
+                    <span>Document delivery</span>
+                    <h3>Email document</h3>
+                </div>
+                <button type="button" @onclick="CloseEmailDialog" aria-label="Close email document dialog" disabled="@isSendingEmail">
+                    <MudIcon Icon="@Icons.Material.Rounded.Close" Size="Size.Small" />
+                </button>
+            </div>
+
+            @if (!string.IsNullOrWhiteSpace(emailErrorMessage))
+            {
+                <MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Dense="true">@emailErrorMessage</MudAlert>
+            }
+
+            <p class="document-email-confirmation">
+                Send <strong>@selectedDocument.Name</strong> to your registered email address?
+            </p>
+
+            <div class="modal-actions">
+                <MudButton Variant="Variant.Outlined" Color="Color.Primary" Disabled="isSendingEmail" OnClick="CloseEmailDialog">Cancel</MudButton>
+                <BusyButton Variant="Variant.Filled"
+                            Color="Color.Primary"
+                            IsBusy="isSendingEmail"
+                            BusyText="Sending..."
+                            OnClick="ConfirmEmailAsync">
+                    Send email
+                </BusyButton>
+            </div>
+        </MudPaper>
+    </div>
+}
