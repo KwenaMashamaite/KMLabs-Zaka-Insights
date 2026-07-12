@@ -380,7 +380,7 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
                 SectionHeading(
                     column,
                     "Category performance",
-                    "Budget allocation, actual spend and utilisation for every category.");
+                    "Budget, actual spend and utilisation for every category. Indented rows show how much each subcategory contributed within its parent category.");
 
                 column.Item().Table(table =>
                 {
@@ -406,19 +406,19 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
                         DarkHeader(header.Cell(), "Status");
                     });
 
-                    var rowIndex = 0;
+                    var parentRowIndex = 0;
                     foreach (var category in report.Categories)
                     {
                         ct.ThrowIfCancellationRequested();
 
-                        var background = rowIndex++ % 2 == 0 ? "#FFFFFF" : Soft;
-                        CategoryDataCell(table.Cell(), category.Name, background);
-                        CategoryDataCell(table.Cell(), Percent(category.BudgetAmount, report.Income), background, true);
-                        CategoryDataCell(table.Cell(), Money(category.BudgetAmount), background, true);
-                        CategoryDataCell(table.Cell(), Money(category.Actual), background, true);
-                        CategoryDataCell(table.Cell(), Money(category.Variance), background, true);
-                        CategoryDataCell(table.Cell(), $"{category.Usage:0.0}%", background, true);
-                        CategoryDataCell(table.Cell(), category.StatusLabel, background, false, category.StatusColor);
+                        var parentBackground = parentRowIndex++ % 2 == 0 ? Soft : "#E8E8ED";
+                        ParentCategoryDataCell(table.Cell(), category.Name, parentBackground);
+                        ParentCategoryDataCell(table.Cell(), Percent(category.BudgetAmount, report.Income), parentBackground, true);
+                        ParentCategoryDataCell(table.Cell(), Money(category.BudgetAmount), parentBackground, true);
+                        ParentCategoryDataCell(table.Cell(), Money(category.Actual), parentBackground, true);
+                        ParentCategoryDataCell(table.Cell(), Money(category.Variance), parentBackground, true);
+                        ParentCategoryDataCell(table.Cell(), $"{category.Usage:0.0}%", parentBackground, true);
+                        ParentCategoryDataCell(table.Cell(), category.StatusLabel, parentBackground, false, category.StatusColor);
 
                         foreach (var subcategory in category.Transactions
                             .Where(item => !string.IsNullOrWhiteSpace(item.Category) &&
@@ -427,7 +427,7 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
                             .Select(group => new { Name = group.Key, Amount = group.Sum(item => item.Amount) })
                             .OrderByDescending(item => item.Amount))
                         {
-                            CategoryDataCell(table.Cell(), $"  - {subcategory.Name}", "#FFFFFF");
+                            SubcategoryNameCell(table.Cell(), subcategory.Name);
                             CategoryDataCell(table.Cell(), string.Empty, "#FFFFFF");
                             CategoryDataCell(table.Cell(), string.Empty, "#FFFFFF");
                             CategoryDataCell(table.Cell(), Money(subcategory.Amount), "#FFFFFF", true);
@@ -781,18 +781,8 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
         {
             column.Item().Row(row =>
             {
-                row.ConstantItem(27)
-                    .Height(27)
-                    .Background(Ink)
-                    .AlignCenter()
-                    .AlignMiddle()
-                    .Text("Z")
-                    .FontSize(15)
-                    .Bold()
-                    .FontColor(Colors.White);
-                row.ConstantItem(8);
-                row.RelativeItem().AlignMiddle().Text("ZakaInsights").FontSize(14).Bold();
-                row.RelativeItem().AlignRight().Text("KMLabs").FontSize(14).Bold();
+                row.RelativeItem().Element(ZakaInsightsWordmark);
+                row.ConstantItem(112).Element(KMLabsWordmark);
             });
             column.Item().PaddingTop(10).LineHorizontal(1).LineColor(Border);
             if (reportLabel != null) column.Item().PaddingTop(6).AlignRight().Text(reportLabel).FontSize(6).FontColor(Muted);
@@ -817,6 +807,33 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
                         text.CurrentPageNumber();
                     });
             });
+        });
+    }
+
+    private static void ZakaInsightsWordmark(IContainer container)
+    {
+        container.Row(row =>
+        {
+            row.ConstantItem(28)
+                .Height(28)
+                .Svg("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'><rect width='28' height='28' rx='5' fill='#171717'/><path d='M8 7.5h12.5l-6.2 5.2h5.3L8.2 21h-2l6.4-6.2H7.4l6.4-5.2H8z' fill='#fff'/></svg>")
+                .FitArea();
+            row.ConstantItem(8);
+            row.RelativeItem().AlignMiddle().Text("ZakaInsights").FontSize(14).Bold();
+        });
+    }
+
+    private static void KMLabsWordmark(IContainer container)
+    {
+        container.AlignRight().Row(row =>
+        {
+            row.ConstantItem(32)
+                .Height(24)
+                .AlignMiddle()
+                .Svg("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 24'><path d='M1 2h4v8l7-8h5l-9 10 9 10h-5l-7-8v8H1z' fill='#171717'/><path d='M17 22V2h4l5.5 8L32 2h4v20h-4V9l-5.5 8L21 9v13z' fill='#171717'/></svg>")
+                .FitArea();
+            row.ConstantItem(6);
+            row.RelativeItem().AlignMiddle().Text("KMLabs").FontSize(13).Bold();
         });
     }
 
@@ -962,6 +979,49 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
             .FontSize(8)
             .Bold()
             .FontColor(Colors.White);
+    }
+
+    private static void ParentCategoryDataCell(
+        IContainer container,
+        string text,
+        string background,
+        bool right = false,
+        string? color = null)
+    {
+        var cell = container
+            .Background(background)
+            .Border(.5f)
+            .BorderColor(Border)
+            .PaddingHorizontal(6)
+            .PaddingVertical(4);
+
+        var descriptor = right
+            ? cell.AlignRight().Text(text)
+            : cell.Text(text);
+
+        descriptor.FontSize(7.5f).SemiBold();
+
+        if (color != null)
+            descriptor.FontColor(color);
+    }
+
+    private static void SubcategoryNameCell(IContainer container, string name)
+    {
+        container
+            .Background(Colors.White)
+            .Border(.5f)
+            .BorderColor(Border)
+            .PaddingHorizontal(6)
+            .PaddingVertical(3)
+            .Row(row =>
+            {
+                row.ConstantItem(17)
+                    .Height(11)
+                    .AlignMiddle()
+                    .Svg("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 17 11'><path d='M3 0 V6 H15' fill='none' stroke='#6B6B76' stroke-width='1'/></svg>")
+                    .FitArea();
+                row.RelativeItem().Text(name).FontSize(7.5f);
+            });
     }
 
     private static void CategoryDataCell(
