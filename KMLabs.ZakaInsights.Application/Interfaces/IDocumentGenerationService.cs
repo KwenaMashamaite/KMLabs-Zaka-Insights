@@ -22,4 +22,16 @@ public interface IDocumentGenerationService
     /// <param name="ct">A token used to cancel the request.</param>
     /// <returns>The generated document content and file metadata.</returns>
     Task<GeneratedDocument> GenerateAsync(string documentId, CancellationToken ct = default);
+
+    /// <summary>
+    /// Gets documents whose budget periods have closed and are eligible for automated delivery.
+    /// </summary>
+    Task<IReadOnlyList<GeneratedDocumentInfo>> GetDeliverableDocumentsAsync(CancellationToken ct = default);
+
+    /// <summary>
+    /// Generates a closed-period document for automated delivery.
+    /// </summary>
+    Task<GeneratedDocument> GenerateDeliverableAsync(
+        string documentId,
+        CancellationToken ct = default);
 }

@@ -74,14 +74,51 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
     }
 
     /// <inheritdoc />
+    public async Task<IReadOnlyList<GeneratedDocumentInfo>> GetDeliverableDocumentsAsync(
+        CancellationToken ct = default)
+    {
+        var salaries = await _budgetService.GetSalariesAsync(ct);
+
+        return salaries
+            .Where(item => item.PeriodEndDate.Date < DateTime.Today)
+            .OrderByDescending(item => item.PeriodEndDate)
+            .Select(ToInfo)
+            .ToList();
+    }
+
+    /// <inheritdoc />
     public async Task<GeneratedDocument> GenerateAsync(string documentId, CancellationToken ct = default)
+    {
+        var currentMonth = new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1);
+        return await GenerateAsync(
+            documentId,
+            salary => salary.Month.Date < currentMonth,
+            ct);
+    }
+
+    /// <inheritdoc />
+    public Task<GeneratedDocument> GenerateDeliverableAsync(
+        string documentId,
+        CancellationToken ct = default)
+    {
+        return GenerateAsync(
+            documentId,
+            salary => salary.PeriodEndDate.Date < DateTime.Today,
+            ct);
+    }
+
+    private async Task<GeneratedDocument> GenerateAsync(
+        string documentId,
+        Func<BudgetSalary, bool> isEligible,
+        CancellationToken ct)
     {
         var password = await _userSettingsService.GetDocumentPasswordAsync(ct)
             ?? throw new InvalidOperationException(
                 "Set a document password in Settings before viewing documents.");
-        var currentMonth = new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1);
         var salaries = await _budgetService.GetSalariesAsync(ct);
-        var salary = salaries.FirstOrDefault(item => GetId(item) == documentId && item.Month.Date < currentMonth)
+        var salary = salaries.FirstOrDefault(item =>
+                GetId(item) == documentId &&
+                isEligible(item))
             ?? throw new KeyNotFoundException("The requested document was not found.");
 
         var budgets = (await _budgetService.GetBudgetsAsync(ct))
