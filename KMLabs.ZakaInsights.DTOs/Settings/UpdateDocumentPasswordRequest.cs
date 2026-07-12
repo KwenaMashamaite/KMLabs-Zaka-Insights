@@ -7,6 +7,8 @@ namespace KMLabs.ZakaInsights.DTOs.Settings
     /// </summary>
     public sealed record UpdateDocumentPasswordRequest
     {
+        public string? CurrentPasswordOrOtp { get; init; }
+
         [Required]
         [MinLength(8)]
         public string Password { get; init; } = string.Empty;

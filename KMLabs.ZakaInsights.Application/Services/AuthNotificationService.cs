@@ -101,5 +101,26 @@ namespace KMLabs.ZakaInsights.Application.Services
                 "Your ZakaInsights password was reset",
                 body), ct);
         }
+
+        /// <inheritdoc />
+        public async Task SendDocumentPasswordResetOtpAsync(
+            string email,
+            string name,
+            string code,
+            int expiresInMinutes,
+            CancellationToken ct = default)
+        {
+            var body = await _razorComponentRenderer.RenderAsync<DocumentPasswordResetOtp>(new Dictionary<string, object?>
+            {
+                [nameof(DocumentPasswordResetOtp.Name)] = name,
+                [nameof(DocumentPasswordResetOtp.Code)] = code,
+                [nameof(DocumentPasswordResetOtp.ExpiresInMinutes)] = expiresInMinutes
+            });
+            await _emailSender.SendAsync(new EmailMessage(
+                email,
+                name,
+                "Reset your ZakaInsights document password",
+                body), ct);
+        }
     }
 }

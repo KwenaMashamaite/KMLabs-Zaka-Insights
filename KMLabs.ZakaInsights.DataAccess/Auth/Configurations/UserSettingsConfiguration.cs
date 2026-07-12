@@ -24,6 +24,9 @@ namespace KMLabs.ZakaInsights.DataAccess.Auth.Configurations
             builder.Property(settings => settings.ProtectedDocumentPassword)
                 .HasMaxLength(2000);
 
+            builder.Property(settings => settings.DocumentPasswordResetCodeHash)
+                .HasMaxLength(128);
+
             builder.HasOne(settings => settings.User)
                 .WithOne(user => user.Settings)
                 .HasForeignKey<UserSettings>(settings => settings.UserId)

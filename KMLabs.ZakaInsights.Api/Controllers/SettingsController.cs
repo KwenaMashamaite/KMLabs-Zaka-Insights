@@ -86,5 +86,21 @@ namespace KMLabs.ZakaInsights.Api.Controllers
                 return BadRequest(ApiResponse<object>.ErrorResponse(ex.Message));
             }
         }
+
+        [HttpPost("document-password/reset-code")]
+        public async Task<IActionResult> RequestDocumentPasswordResetCode(CancellationToken ct)
+        {
+            try
+            {
+                await _userSettingsService.RequestDocumentPasswordResetCodeAsync(ct);
+                return Ok(ApiResponse<bool>.SuccessResponse(
+                    "A one-time code was sent to your registered email address.",
+                    true));
+            }
+            catch (InvalidOperationException ex)
+            {
+                return BadRequest(ApiResponse<object>.ErrorResponse(ex.Message));
+            }
+        }
     }
 }

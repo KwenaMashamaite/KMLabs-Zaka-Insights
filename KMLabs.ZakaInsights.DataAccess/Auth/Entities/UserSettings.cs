@@ -10,6 +10,10 @@ namespace KMLabs.ZakaInsights.DataAccess.Auth.Entities
 
         public string? ProtectedDocumentPassword { get; set; }
 
+        public string? DocumentPasswordResetCodeHash { get; set; }
+
+        public DateTime? DocumentPasswordResetCodeExpiresAt { get; set; }
+
         public DateTime UpdatedAt { get; set; }
 
         public AuthUser User { get; set; } = null!;

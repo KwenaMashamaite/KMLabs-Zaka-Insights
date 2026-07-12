@@ -54,5 +54,10 @@ namespace KMLabs.ZakaInsights.Application.Interfaces
         /// Gets the document password for document generation.
         /// </summary>
         Task<string?> GetDocumentPasswordAsync(CancellationToken ct = default);
+
+        /// <summary>
+        /// Sends a one-time code that can authorize a document password reset.
+        /// </summary>
+        Task RequestDocumentPasswordResetCodeAsync(CancellationToken ct = default);
     }
 }

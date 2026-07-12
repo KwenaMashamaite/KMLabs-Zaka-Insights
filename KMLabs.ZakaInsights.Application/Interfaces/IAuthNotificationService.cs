@@ -41,5 +41,15 @@ namespace KMLabs.ZakaInsights.Application.Interfaces
         /// <param name="name">The recipient display name.</param>
         /// <param name="ct">A token used to cancel the request.</param>
         Task SendPasswordResetConfirmationAsync(string email, string name, CancellationToken ct = default);
+
+        /// <summary>
+        /// Sends a one-time code used to reset the user's document password.
+        /// </summary>
+        Task SendDocumentPasswordResetOtpAsync(
+            string email,
+            string name,
+            string code,
+            int expiresInMinutes,
+            CancellationToken ct = default);
     }
 }

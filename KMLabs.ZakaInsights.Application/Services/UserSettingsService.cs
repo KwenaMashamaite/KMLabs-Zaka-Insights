@@ -5,6 +5,8 @@ using KMLabs.ZakaInsights.DataAccess.Auth.Entities;
 using KMLabs.ZakaInsights.DTOs.Settings;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.DataProtection;
+using KMLabs.ZakaInsights.Application.Options;
+using Microsoft.Extensions.Options;
 
 namespace KMLabs.ZakaInsights.Application.Services
 {
@@ -14,6 +16,9 @@ namespace KMLabs.ZakaInsights.Application.Services
         private readonly AuthDbContext _authDb;
         private readonly ICurrentUserContext _currentUser;
         private readonly IDataProtector _documentPasswordProtector;
+        private readonly IVerificationCodeService _verificationCodeService;
+        private readonly IAuthNotificationService _authNotificationService;
+        private readonly AuthenticationOptions _authenticationOptions;
 
         /// <summary>
         /// Creates a new user settings service.
@@ -23,12 +28,18 @@ namespace KMLabs.ZakaInsights.Application.Services
         public UserSettingsService(
             AuthDbContext authDb,
             ICurrentUserContext currentUser,
-            IDataProtectionProvider dataProtectionProvider)
+            IDataProtectionProvider dataProtectionProvider,
+            IVerificationCodeService verificationCodeService,
+            IAuthNotificationService authNotificationService,
+            IOptions<AuthenticationOptions> authenticationOptions)
         {
             _authDb = authDb;
             _currentUser = currentUser;
             _documentPasswordProtector = dataProtectionProvider.CreateProtector(
                 "KMLabs.ZakaInsights.DocumentPassword.v1");
+            _verificationCodeService = verificationCodeService;
+            _authNotificationService = authNotificationService;
+            _authenticationOptions = authenticationOptions.Value;
         }
 
         /// <inheritdoc />
@@ -116,7 +127,26 @@ namespace KMLabs.ZakaInsights.Application.Services
                 _authDb.UserSettings.Add(entity);
             }
 
+            if (entity.ProtectedDocumentPassword != null)
+            {
+                var currentValue = request.CurrentPasswordOrOtp?.Trim();
+                var currentPasswordMatches = !string.IsNullOrEmpty(currentValue) &&
+                    string.Equals(
+                        _documentPasswordProtector.Unprotect(entity.ProtectedDocumentPassword),
+                        currentValue,
+                        StringComparison.Ordinal);
+                var otpMatches = !string.IsNullOrEmpty(currentValue) &&
+                    entity.DocumentPasswordResetCodeHash != null &&
+                    entity.DocumentPasswordResetCodeExpiresAt >= DateTime.UtcNow &&
+                    _verificationCodeService.Verify(currentValue, entity.DocumentPasswordResetCodeHash);
+
+                if (!currentPasswordMatches && !otpMatches)
+                    throw new InvalidOperationException("The current document password or one-time code is incorrect.");
+            }
+
             entity.ProtectedDocumentPassword = _documentPasswordProtector.Protect(request.Password);
+            entity.DocumentPasswordResetCodeHash = null;
+            entity.DocumentPasswordResetCodeExpiresAt = null;
             entity.UpdatedAt = DateTime.UtcNow;
             await _authDb.SaveChangesAsync(ct);
 
@@ -135,6 +165,32 @@ namespace KMLabs.ZakaInsights.Application.Services
             return protectedPassword == null
                 ? null
                 : _documentPasswordProtector.Unprotect(protectedPassword);
+        }
+
+        /// <inheritdoc />
+        public async Task RequestDocumentPasswordResetCodeAsync(CancellationToken ct = default)
+        {
+            var settings = await _authDb.UserSettings
+                .FirstOrDefaultAsync(item => item.UserId == _currentUser.UserId, ct)
+                ?? throw new InvalidOperationException("Set a document password before requesting a reset code.");
+            if (settings.ProtectedDocumentPassword == null)
+                throw new InvalidOperationException("Set a document password before requesting a reset code.");
+
+            var user = await _authDb.Users
+                .AsNoTracking()
+                .FirstAsync(item => item.Id == _currentUser.UserId, ct);
+            var code = _verificationCodeService.CreateCode();
+            settings.DocumentPasswordResetCodeHash = _verificationCodeService.Hash(code);
+            settings.DocumentPasswordResetCodeExpiresAt = DateTime.UtcNow.AddMinutes(
+                _authenticationOptions.PasswordResetCodeMinutes);
+            settings.UpdatedAt = DateTime.UtcNow;
+            await _authDb.SaveChangesAsync(ct);
+            await _authNotificationService.SendDocumentPasswordResetOtpAsync(
+                user.Email,
+                user.Name,
+                code,
+                _authenticationOptions.PasswordResetCodeMinutes,
+                ct);
         }
     }
 }
