@@ -67,7 +67,10 @@ namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Discovery.Importers
             }
             else
             {
-                account.Name = CleanAccountName(parsed.Name, parsed.AccountNumber);
+                if (string.IsNullOrWhiteSpace(account.Name))
+                {
+                    account.Name = CleanAccountName(parsed.Name, parsed.AccountNumber);
+                }
                 account.AccountType = accountType;
                 ApplySavingsName(account, accountType, options?.SavingsName);
                 await _db.SaveChangesAsync(ct);

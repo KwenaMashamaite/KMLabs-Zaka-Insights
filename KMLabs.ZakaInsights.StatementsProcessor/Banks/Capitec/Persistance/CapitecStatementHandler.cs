@@ -56,7 +56,10 @@ namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Capitec.Persistance
             }
             else
             {
-                account.Name = CleanAccountName(data.AccountName, data.AccountType);
+                if (string.IsNullOrWhiteSpace(account.Name))
+                {
+                    account.Name = CleanAccountName(data.AccountName, data.AccountType);
+                }
                 ApplySavingsOptions(account, options);
                 await _db.SaveChangesAsync(ct);
             }
