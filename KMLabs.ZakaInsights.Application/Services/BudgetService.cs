@@ -2060,12 +2060,12 @@ namespace KMLabs.ZakaInsights.Application.Services
             }
 
             var systemBudgetCreated = await CreateSystemBudgetAsync(salary, activeMonth.Value, ct);
-            var recurringBudgetCount = await CreateRecurringBudgetsAsync(salary, activeMonth.Value, ct);
             if (!systemBudgetCreated)
             {
                 return null;
             }
 
+            var recurringBudgetCount = await CreateRecurringBudgetsAsync(salary, activeMonth.Value, ct);
             var period = GetSalaryPeriod(AsUtcMonth(activeMonth.Value), salary.PayDay);
             return new CreatedBudgetPeriod(
                 salary.UserId,
