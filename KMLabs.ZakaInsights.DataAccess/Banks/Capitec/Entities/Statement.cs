@@ -10,6 +10,7 @@
         public DateTime FromDate { get; set; }
         public DateTime ToDate { get; set; }
         public DateTime PrintDate { get; set; }
+        public DateTime CreatedAtUtc { get; set; }
 
         public decimal OpeningBalance { get; set; }
         public decimal ClosingBalance { get; set; }

@@ -32,7 +32,10 @@ namespace KMLabs.ZakaInsights.Application.Mapping
                 .ForCtorParam(nameof(ZInAccount.PaymentDate), options => options.MapFrom(source => source.Account.PaymentDate))
                 .ForCtorParam(nameof(ZInAccount.NoticePeriodDays), options => options.MapFrom(source => source.Account.NoticePeriodDays))
                 .ForCtorParam(nameof(ZInAccount.CreditInterestRatePercent), options => options.MapFrom(source => source.Account.CreditInterestRatePercent))
-                .ForCtorParam(nameof(ZInAccount.StatementMonths), options => options.MapFrom(source => source.Account.StatementMonths ?? Array.Empty<DateTime>()));
+                .ForCtorParam(nameof(ZInAccount.StatementMonths), options => options.MapFrom(source => source.Account.StatementMonths ?? Array.Empty<DateTime>()))
+                .ForCtorParam(nameof(ZInAccount.StatementHistory), options => options.MapFrom(source => source.Account.StatementHistory ?? Array.Empty<StatementHistoryItem>()));
+
+            CreateMap<StatementHistoryItem, ZInStatementHistory>();
 
             CreateMap<CapitecBankTransaction, ZInTransaction>()
                 .ForCtorParam(nameof(ZInTransaction.Provider), options => options.MapFrom(_ => FinancialProviders.Capitec.Key))

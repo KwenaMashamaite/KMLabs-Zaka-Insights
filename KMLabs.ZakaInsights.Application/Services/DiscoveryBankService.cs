@@ -181,10 +181,17 @@ namespace KMLabs.ZakaInsights.Application.Services
                     creditStatement?.PaymentDate,
                     savingsStatement?.NoticePeriodDays,
                     savingsStatement?.CreditInterestRatePercent,
-                    account.Statements
+                    StatementMonths: account.Statements
                         .Select(item => new DateTime(item.PeriodTo.Year, item.PeriodTo.Month, 1))
                         .Distinct()
                         .OrderByDescending(item => item)
+                        .ToList(),
+                    StatementHistory: account.Statements
+                        .GroupBy(item => new DateTime(item.PeriodTo.Year, item.PeriodTo.Month, 1))
+                        .Select(group => new StatementHistoryItem(
+                            group.Key,
+                            group.Max(item => item.CreatedAtUtc)))
+                        .OrderByDescending(item => item.Month)
                         .ToList());
             }).ToList();
         }
@@ -426,19 +433,30 @@ namespace KMLabs.ZakaInsights.Application.Services
         public async Task<DiscoveryBankTransaction> UpdateTransactionDescriptionOverrideAsync(
             int transactionId,
             string descriptionOverride,
+            bool applyToMatchingTransactions = false,
             CancellationToken ct = default)
         {
             var cleanDescription = Clean(descriptionOverride)
                 ?? throw new InvalidOperationException("Description is required.");
             var transaction = await GetEditableTransactionAsync(transactionId, ct);
 
-            transaction.DetailsOverride = string.Equals(
+            var descriptionOverrideValue = string.Equals(
                 transaction.Details,
                 cleanDescription,
                 StringComparison.Ordinal)
                     ? null
                     : cleanDescription;
 
+            if (applyToMatchingTransactions)
+            {
+                await UpdateMatchingTransactionDescriptionOverridesAsync(
+                    transaction.Details,
+                    transaction.Type,
+                    descriptionOverrideValue,
+                    ct);
+            }
+
+            transaction.DetailsOverride = descriptionOverrideValue;
             await _db.SaveChangesAsync(ct);
             return _mapper.Map<DiscoveryBankTransaction>(transaction);
         }
@@ -855,6 +873,28 @@ namespace KMLabs.ZakaInsights.Application.Services
                 string.Equals(transaction.Type, category, StringComparison.OrdinalIgnoreCase)))
             {
                 transaction.TypeOverride = categoryOverride;
+            }
+        }
+
+        private async Task UpdateMatchingTransactionDescriptionOverridesAsync(
+            string description,
+            string category,
+            string? descriptionOverride,
+            CancellationToken ct)
+        {
+            var normalizedDescription = NormalizeMatchText(description);
+            var transactions = await _db.Transactions
+                .Include(transaction => transaction.Statement)
+                .ThenInclude(statement => statement.Account)
+                .Where(transaction =>
+                    transaction.Statement.Account.UserId == _currentUser.UserId)
+                .ToListAsync(ct);
+
+            foreach (var transaction in transactions.Where(transaction =>
+                NormalizeMatchText(transaction.Details) == normalizedDescription &&
+                string.Equals(transaction.Type, category, StringComparison.OrdinalIgnoreCase)))
+            {
+                transaction.DetailsOverride = descriptionOverride;
             }
         }
 

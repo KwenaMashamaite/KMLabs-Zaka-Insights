@@ -99,7 +99,7 @@
                         <small>@GetSalaryRemainingUsage(SelectedSalary).ToString("0.#")% remaining</small>
                     </div>
                     <div class="budget-summary-pill budget-salary-meter budget-unbudgeted-meter">
-                        <span>Uncategorised</span>
+                        <span>Unallocated</span>
                         <strong>@FormatCurrency(SelectedUnbudgetedSpentAmount)</strong>
                         <small>@GetUnbudgetedContribution().ToString("0.#")% of spend</small>
                         <strong>@SelectedUnbudgetedTransactionCount.ToString("N0")</strong>
@@ -277,7 +277,7 @@
                     {
                         <div class="savings-empty-panel">
                             <strong>Select a budget</strong>
-                            <span>Once salary is confirmed, ZakaInsights creates a protected uncategorised spend item for transactions that do not belong to any budget.</span>
+                            <span>Once salary is confirmed, ZakaInsights creates a protected unallocated spend item for transactions that do not belong to any budget.</span>
                         </div>
                     }
                     else
@@ -383,11 +383,11 @@
                                         </table>
                                     </div>
 
-                                    @if (SelectedBudget.Rules.Count > 0)
+                                    @if (SelectedBudgetRuleRows.Count > 0)
                                     {
                                         <div class="panel-subheading">
                                             <span>Rules</span>
-                                            <strong>@SelectedBudget.Rules.Count</strong>
+                                            <strong>@SelectedBudgetRuleRows.Count</strong>
                                         </div>
                                         <div class="budget-rules-table">
                                             <table class="insights-native-table">
@@ -400,13 +400,13 @@
                                                     </tr>
                                                 </thead>
                                                 <tbody>
-                                                    @foreach (var rule in SelectedBudget.Rules)
+                                                    @foreach (var rule in SelectedBudgetRuleRows)
                                                     {
                                                         <tr>
                                                             <td>@(rule.Name ?? "-")</td>
-                                                            <td>@FormatRuleProvider(rule)</td>
+                                                            <td>@rule.Providers</td>
                                                             <td>@(rule.Category ?? "-")</td>
-                                                            <td>@FormatRuleValue(rule)</td>
+                                                            <td>@rule.Description</td>
                                                         </tr>
                                                     }
                                                 </tbody>
@@ -483,11 +483,11 @@
                                         </div>
                                     }
 
-                                    @if (SelectedBudget.Rules.Count > 0)
+                                    @if (SelectedBudgetRuleRows.Count > 0)
                                     {
                                         <div class="panel-subheading">
                                             <span>Rules</span>
-                                            <strong>@SelectedBudget.Rules.Count</strong>
+                                            <strong>@SelectedBudgetRuleRows.Count</strong>
                                         </div>
                                         <div class="budget-rules-table">
                                             <table class="insights-native-table">
@@ -500,13 +500,13 @@
                                                     </tr>
                                                 </thead>
                                                 <tbody>
-                                                    @foreach (var rule in SelectedBudget.Rules)
+                                                    @foreach (var rule in SelectedBudgetRuleRows)
                                                     {
                                                         <tr>
                                                             <td>@(rule.Name ?? "-")</td>
-                                                            <td>@FormatRuleProvider(rule)</td>
+                                                            <td>@rule.Providers</td>
                                                             <td>@(rule.Category ?? "-")</td>
-                                                            <td>@FormatRuleValue(rule)</td>
+                                                            <td>@rule.Description</td>
                                                         </tr>
                                                     }
                                                 </tbody>
@@ -728,7 +728,7 @@
                 <div class="budget-current-salary">
                     <span>Current salary period</span>
                     <strong>@FormatMonth(SelectedSalary.Month)</strong>
-                    <small>@FormatDate(SelectedSalary.PeriodStartDate) to @FormatDate(SelectedSalary.PeriodEndDate) - @FormatCurrency(SelectedSalary.AvailableAmount) in uncategorised spend</small>
+                    <small>@FormatDate(SelectedSalary.PeriodStartDate) to @FormatDate(SelectedSalary.PeriodEndDate) - @FormatCurrency(SelectedSalary.AvailableAmount) in unallocated spend</small>
                 </div>
             }
 
@@ -882,7 +882,7 @@
 
                 <div class="panel-subheading">
                     <span>Rules</span>
-                    <strong>@budgetRules.Count</strong>
+                    <strong>@BudgetDialogRuleRows.Count</strong>
                 </div>
 
                     <MudButton Variant="Variant.Outlined"
@@ -893,16 +893,14 @@
                     </MudButton>
 
                     <div class="budget-rules category-rules-window">
-                        @for (var ruleIndex = 0; ruleIndex < budgetRules.Count; ruleIndex++)
+                        @foreach (var rule in BudgetDialogRuleRows)
                         {
-                            var currentRuleIndex = ruleIndex;
-                            var rule = budgetRules[currentRuleIndex];
                             <span>
-                                @GetRuleLabel(rule)
-                                <button type="button" @onclick="() => EditRule(currentRuleIndex)" aria-label="Edit rule">
+                                @rule.Label
+                                <button type="button" @onclick="() => EditRule(rule.RuleIndexes)" aria-label="Edit rule">
                                     <MudIcon Icon="@Icons.Material.Rounded.Edit" Size="Size.Small" />
                                 </button>
-                                <button type="button" @onclick="() => RemoveRule(currentRuleIndex)" aria-label="Remove rule">
+                                <button type="button" @onclick="() => RemoveRule(rule.RuleIndexes)" aria-label="Remove rule">
                                     <MudIcon Icon="@Icons.Material.Rounded.Close" Size="Size.Small" />
                                 </button>
                             </span>
@@ -1210,7 +1208,7 @@
             }
 
             <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Dense="true">
-                Once saved, this salary is committed and cannot be changed. ZakaInsights will create each uncategorised spend item when its budget period starts.
+                Once saved, this salary is committed and cannot be changed. ZakaInsights will create each unallocated spend item when its budget period starts.
             </MudAlert>
 
             <div class="budget-current-salary">

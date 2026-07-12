@@ -4,9 +4,6 @@ using KMLabs.ZakaInsights.Application.Interfaces;
 using KMLabs.ZakaInsights.Application.Options;
 using KMLabs.ZakaInsights.Application.Security;
 using KMLabs.ZakaInsights.DTOs.Auth;
-using KMLabs.Notifications.Interfaces;
-using KMLabs.Notifications.Models;
-using KMLabs.ZakaInsights.Application.Templates.Emails;
 using KMLabs.ZakaInsights.DataAccess.Auth.Context;
 using KMLabs.ZakaInsights.DataAccess.Auth.Entities;
 using Microsoft.EntityFrameworkCore;
@@ -22,8 +19,7 @@ namespace KMLabs.ZakaInsights.Application.Services
         private readonly IDataDeletionService _dataDeletionService;
         private readonly IAuthPasswordHasher _passwordHasher;
         private readonly IVerificationCodeService _verificationCodeService;
-        private readonly IEmailSender _emailSender;
-        private readonly IRazorComponentRenderer _razorComponentRenderer;
+        private readonly IAuthNotificationService _authNotificationService;
         private readonly IGoogleTokenValidator _googleTokenValidator;
         private readonly AuthenticationOptions _authenticationOptions;
         private readonly ILogger<AuthService> _logger;
@@ -35,8 +31,7 @@ namespace KMLabs.ZakaInsights.Application.Services
         /// <param name="dataDeletionService">The service that deletes account-owned data.</param>
         /// <param name="passwordHasher">The password hashing service.</param>
         /// <param name="verificationCodeService">The verification code service.</param>
-        /// <param name="emailSender">The email sender.</param>
-        /// <param name="razorComponentRenderer">The email template renderer.</param>
+        /// <param name="authNotificationService">The service that sends authentication notifications.</param>
         /// <param name="googleTokenValidator">The Google identity token validator.</param>
         /// <param name="authenticationOptions">The authentication configuration.</param>
         /// <param name="logger">The logger used for authentication diagnostics.</param>
@@ -45,8 +40,7 @@ namespace KMLabs.ZakaInsights.Application.Services
             IDataDeletionService dataDeletionService,
             IAuthPasswordHasher passwordHasher,
             IVerificationCodeService verificationCodeService,
-            IEmailSender emailSender,
-            IRazorComponentRenderer razorComponentRenderer,
+            IAuthNotificationService authNotificationService,
             IGoogleTokenValidator googleTokenValidator,
             IOptions<AuthenticationOptions> authenticationOptions,
             ILogger<AuthService> logger)
@@ -55,8 +49,7 @@ namespace KMLabs.ZakaInsights.Application.Services
             _dataDeletionService = dataDeletionService;
             _passwordHasher = passwordHasher;
             _verificationCodeService = verificationCodeService;
-            _emailSender = emailSender;
-            _razorComponentRenderer = razorComponentRenderer;
+            _authNotificationService = authNotificationService;
             _googleTokenValidator = googleTokenValidator;
             _authenticationOptions = authenticationOptions.Value;
             _logger = logger;
@@ -413,15 +406,7 @@ namespace KMLabs.ZakaInsights.Application.Services
             var code = _verificationCodeService.CreateCode();
             user.EmailVerificationCodeHash = _verificationCodeService.Hash(code);
             user.EmailVerificationCodeExpiresAt = DateTime.UtcNow.AddMinutes(_authenticationOptions.VerificationCodeMinutes);
-            var body = await RenderVerificationEmailAsync(user.Name, code);
-
-            var message = new EmailMessage(
-                user.Email,
-                user.Name,
-                "Verify your ZakaInsights account",
-                body);
-
-            await _emailSender.SendAsync(message, ct);
+            await _authNotificationService.SendEmailVerificationAsync(user.Email, user.Name, code, ct);
         }
 
         private async Task SetPasswordResetCodeAsync(AuthUser user, CancellationToken ct)
@@ -431,31 +416,17 @@ namespace KMLabs.ZakaInsights.Application.Services
             user.PasswordResetCodeExpiresAt = DateTime.UtcNow.AddMinutes(_authenticationOptions.PasswordResetCodeMinutes);
             user.UpdatedAt = DateTime.UtcNow;
 
-            var body = await RenderPasswordResetOtpEmailAsync(
-                user.Name,
-                code,
-                _authenticationOptions.PasswordResetCodeMinutes);
-
-            var message = new EmailMessage(
+            await _authNotificationService.SendPasswordResetOtpAsync(
                 user.Email,
                 user.Name,
-                "Reset your ZakaInsights password",
-                body);
-
-            await _emailSender.SendAsync(message, ct);
+                code,
+                _authenticationOptions.PasswordResetCodeMinutes,
+                ct);
         }
 
         private async Task SendPasswordResetConfirmationAsync(AuthUser user, CancellationToken ct)
         {
-            var body = await RenderPasswordResetConfirmationEmailAsync(user.Name);
-
-            var message = new EmailMessage(
-                user.Email,
-                user.Name,
-                "Your ZakaInsights password was reset",
-                body);
-
-            await _emailSender.SendAsync(message, ct);
+            await _authNotificationService.SendPasswordResetConfirmationAsync(user.Email, user.Name, ct);
         }
 
         private async Task<AuthSignInResponse> CreateSignInResponseAsync(
@@ -493,55 +464,12 @@ namespace KMLabs.ZakaInsights.Application.Services
             user.SignInOtpCodeHash = _verificationCodeService.Hash(code);
             user.SignInOtpCodeExpiresAt = DateTime.UtcNow.AddMinutes(_authenticationOptions.VerificationCodeMinutes);
             user.UpdatedAt = DateTime.UtcNow;
-            var body = await RenderSignInOtpEmailAsync(
-                user.Name,
-                code,
-                _authenticationOptions.VerificationCodeMinutes);
-
-            var message = new EmailMessage(
+            await _authNotificationService.SendSignInOtpAsync(
                 user.Email,
                 user.Name,
-                "Your ZakaInsights sign-in code",
-                body);
-
-            await _emailSender.SendAsync(message, ct);
-        }
-
-        private Task<string> RenderVerificationEmailAsync(string name, string code)
-        {
-            return _razorComponentRenderer.RenderAsync<EmailVerification>(new Dictionary<string, object?>
-            {
-                [nameof(EmailVerification.Name)] = name,
-                [nameof(EmailVerification.Code)] = code
-            });
-        }
-
-        private Task<string> RenderSignInOtpEmailAsync(string name, string code, int expiresInMinutes)
-        {
-            return _razorComponentRenderer.RenderAsync<SignInOtp>(new Dictionary<string, object?>
-            {
-                [nameof(SignInOtp.Name)] = name,
-                [nameof(SignInOtp.Code)] = code,
-                [nameof(SignInOtp.ExpiresInMinutes)] = expiresInMinutes
-            });
-        }
-
-        private Task<string> RenderPasswordResetOtpEmailAsync(string name, string code, int expiresInMinutes)
-        {
-            return _razorComponentRenderer.RenderAsync<PasswordResetOtp>(new Dictionary<string, object?>
-            {
-                [nameof(PasswordResetOtp.Name)] = name,
-                [nameof(PasswordResetOtp.Code)] = code,
-                [nameof(PasswordResetOtp.ExpiresInMinutes)] = expiresInMinutes
-            });
-        }
-
-        private Task<string> RenderPasswordResetConfirmationEmailAsync(string name)
-        {
-            return _razorComponentRenderer.RenderAsync<PasswordResetConfirmation>(new Dictionary<string, object?>
-            {
-                [nameof(PasswordResetConfirmation.Name)] = name
-            });
+                code,
+                _authenticationOptions.VerificationCodeMinutes,
+                ct);
         }
 
         private async Task<AuthTokenResponse> CreateTokenResponseAsync(AuthUser user, CancellationToken ct)

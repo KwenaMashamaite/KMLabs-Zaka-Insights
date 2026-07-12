@@ -102,6 +102,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
         private int? selectedBudgetId;
         private int? editingBudgetId;
         private int? editingBudgetRuleIndex;
+        private List<int> editingBudgetRuleIndexes = [];
         private int? editingSalaryId;
         private int? selectedTransactionCategoryId;
         private string? selectedSalaryKey;
@@ -180,6 +181,11 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
         private BudgetSalary? SelectedSalary => salaries.FirstOrDefault(salary => GetSalaryKey(salary) == selectedSalaryKey);
 
         private Budget? SelectedUnbudgetedBudget => FilteredBudgets.FirstOrDefault(budget => budget.IsSystemGenerated);
+
+        private IReadOnlyList<BudgetRuleDisplayRow> SelectedBudgetRuleRows =>
+            SelectedBudget == null ? [] : GetBudgetRuleRows(SelectedBudget.Rules);
+
+        private IReadOnlyList<BudgetRuleDisplayRow> BudgetDialogRuleRows => GetBudgetRuleRows(budgetRules);
 
         private decimal SelectedSalaryBudgetedAmount => SelectedSalary == null
             ? 0m
@@ -355,7 +361,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
 
                 return budgetTransactions
                     .GroupBy(transaction => string.IsNullOrWhiteSpace(transaction.Category)
-                        ? "Uncategorised"
+                        ? "Unallocated"
                         : transaction.Category.Trim())
                     .Select(group => CreateBudgetRuleBreakdownItem(group.Key, group))
                     .Where(item => item.Amount > 0m)
@@ -823,7 +829,20 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
                     Clean(ruleName)))
                 .ToList();
 
-            if (editingBudgetRuleIndex is { } ruleIndex && ruleIndex >= 0 && ruleIndex < budgetRules.Count)
+            if (editingBudgetRuleIndexes.Count > 0)
+            {
+                var insertIndex = editingBudgetRuleIndexes.Min();
+                foreach (var index in editingBudgetRuleIndexes
+                    .Where(index => index >= 0 && index < budgetRules.Count)
+                    .Distinct()
+                    .OrderByDescending(index => index))
+                {
+                    budgetRules.RemoveAt(index);
+                }
+
+                budgetRules.InsertRange(Math.Min(insertIndex, budgetRules.Count), rules);
+            }
+            else if (editingBudgetRuleIndex is { } ruleIndex && ruleIndex >= 0 && ruleIndex < budgetRules.Count)
             {
                 budgetRules[ruleIndex] = rules[0];
                 budgetRules.InsertRange(ruleIndex + 1, rules.Skip(1));
@@ -845,16 +864,30 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
 
         private void EditRule(int ruleIndex)
         {
-            if (ruleIndex < 0 || ruleIndex >= budgetRules.Count)
+            EditRule([ruleIndex]);
+        }
+
+        private void EditRule(IReadOnlyList<int> ruleIndexes)
+        {
+            var indexes = ruleIndexes
+                .Where(index => index >= 0 && index < budgetRules.Count)
+                .Distinct()
+                .OrderBy(index => index)
+                .ToList();
+            if (indexes.Count == 0)
             {
                 return;
             }
 
+            var ruleIndex = indexes[0];
             var rule = budgetRules[ruleIndex];
             editingBudgetRuleIndex = ruleIndex;
-            ruleProviders = string.IsNullOrWhiteSpace(rule.Provider)
-                ? new HashSet<string>(StringComparer.OrdinalIgnoreCase)
-                : new HashSet<string>([rule.Provider], StringComparer.OrdinalIgnoreCase);
+            editingBudgetRuleIndexes = indexes;
+            ruleProviders = indexes
+                .Select(index => budgetRules[index].Provider)
+                .Where(provider => !string.IsNullOrWhiteSpace(provider))
+                .Select(provider => provider!)
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
             ruleCategory = rule.Category;
             ruleDescription = rule.DescriptionValue;
             ruleDescriptionMatchType = rule.DescriptionMatchType;
@@ -903,12 +936,26 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
 
         private void RemoveRule(int ruleIndex)
         {
-            if (ruleIndex < 0 || ruleIndex >= budgetRules.Count)
+            RemoveRule([ruleIndex]);
+        }
+
+        private void RemoveRule(IReadOnlyList<int> ruleIndexes)
+        {
+            var indexes = ruleIndexes
+                .Where(index => index >= 0 && index < budgetRules.Count)
+                .Distinct()
+                .OrderByDescending(index => index)
+                .ToList();
+            if (indexes.Count == 0)
             {
                 return;
             }
 
-            budgetRules.RemoveAt(ruleIndex);
+            foreach (var index in indexes)
+            {
+                budgetRules.RemoveAt(index);
+            }
+
             ClearRuleForm();
         }
 
@@ -1390,16 +1437,78 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
                 : "Custom rules";
         }
 
+        private static IReadOnlyList<BudgetRuleDisplayRow> GetBudgetRuleRows(IReadOnlyList<BudgetRule> rules)
+        {
+            return GetBudgetRuleRows(rules.Select((rule, index) => new BudgetRuleGroupSource(
+                index,
+                rule.Name,
+                rule.Provider,
+                rule.Category,
+                rule.DescriptionValue,
+                rule.DescriptionMatchType)));
+        }
+
+        private static IReadOnlyList<BudgetRuleDisplayRow> GetBudgetRuleRows(IReadOnlyList<CreateBudgetRuleRequest> rules)
+        {
+            return GetBudgetRuleRows(rules.Select((rule, index) => new BudgetRuleGroupSource(
+                index,
+                rule.Name,
+                rule.Provider,
+                rule.Category,
+                rule.DescriptionValue,
+                rule.DescriptionMatchType)));
+        }
+
+        private static IReadOnlyList<BudgetRuleDisplayRow> GetBudgetRuleRows(IEnumerable<BudgetRuleGroupSource> rules)
+        {
+            return rules
+                .GroupBy(rule => new BudgetRuleGroupKey(
+                    NormalizeRuleGroupValue(rule.Name),
+                    NormalizeRuleGroupValue(rule.Category),
+                    NormalizeRuleGroupValue(rule.DescriptionValue),
+                    rule.DescriptionMatchType))
+                .Select(group =>
+                {
+                    var first = group.First();
+                    var providers = group
+                        .Select(rule => string.IsNullOrWhiteSpace(rule.Provider) ? "All providers" : rule.Provider)
+                        .Distinct(StringComparer.OrdinalIgnoreCase)
+                        .OrderBy(provider => provider)
+                        .ToList();
+                    var providerText = string.Join(", ", providers);
+                    var description = FormatRuleDescription(first.DescriptionValue, first.DescriptionMatchType);
+                    var label = GetRuleLabel(new CreateBudgetRuleRequest(
+                        providerText,
+                        first.Category,
+                        first.DescriptionValue,
+                        first.DescriptionMatchType,
+                        first.Name));
+
+                    return new BudgetRuleDisplayRow(
+                        first.Name,
+                        providerText,
+                        first.Category,
+                        description,
+                        label,
+                        group.Select(rule => rule.Index).OrderBy(index => index).ToList());
+                })
+                .OrderBy(row => row.Name ?? row.Category ?? row.Description)
+                .ThenBy(row => row.Providers)
+                .ToList();
+        }
+
         private static int GetBudgetRuleSectionCount(Budget budget)
         {
+            var ruleCount = GetBudgetRuleRows(budget.Rules).Count;
+
             if (budget.ParentBudgetId.HasValue)
             {
-                return 1 + budget.Rules.Count;
+                return 1 + ruleCount;
             }
 
             return (budget.TransactionCategoryId.HasValue ? 1 : 0) +
                 budget.Components.Count +
-                budget.Rules.Count;
+                ruleCount;
         }
 
         private static string GetRuleLabel(BudgetRule rule)
@@ -1439,6 +1548,13 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
             return string.Join(" + ", parts);
         }
 
+        private static string FormatRuleDescription(string? descriptionValue, DescriptionMatchType? matchType)
+        {
+            return string.IsNullOrWhiteSpace(descriptionValue)
+                ? "-"
+                : $"{FormatDescriptionMatchType(matchType)} \"{descriptionValue}\"";
+        }
+
         private static string GetRuleLabel(CreateBudgetRuleRequest rule)
         {
             var parts = new[]
@@ -1461,6 +1577,9 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
                 _ => "contains"
             };
         }
+
+        private static string NormalizeRuleGroupValue(string? value) =>
+            string.IsNullOrWhiteSpace(value) ? string.Empty : value.Trim().ToUpperInvariant();
 
         private static string FormatCurrency(decimal amount)
         {
@@ -1585,6 +1704,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
         private void ClearRuleForm()
         {
             editingBudgetRuleIndex = null;
+            editingBudgetRuleIndexes = [];
             ruleProviders = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             ruleCategory = null;
             ruleDescription = null;
@@ -1773,6 +1893,28 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
         }
 
         private sealed record BudgetIconOption(string Key, string Label, string Icon);
+
+        private sealed record BudgetRuleDisplayRow(
+            string? Name,
+            string Providers,
+            string? Category,
+            string Description,
+            string Label,
+            IReadOnlyList<int> RuleIndexes);
+
+        private sealed record BudgetRuleGroupSource(
+            int Index,
+            string? Name,
+            string? Provider,
+            string? Category,
+            string? DescriptionValue,
+            DescriptionMatchType? DescriptionMatchType);
+
+        private sealed record BudgetRuleGroupKey(
+            string Name,
+            string Category,
+            string DescriptionValue,
+            DescriptionMatchType? DescriptionMatchType);
 
         private sealed record DailySpendPoint(DateTime Date, decimal Amount);
 

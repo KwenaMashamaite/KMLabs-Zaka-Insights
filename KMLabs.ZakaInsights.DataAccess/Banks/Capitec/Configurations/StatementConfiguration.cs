@@ -17,6 +17,9 @@ namespace KMLabs.ZakaInsights.DataAccess.Banks.Capitec.Configurations
             builder.Property(x => x.OpeningBalance).HasPrecision(18, 2);
             builder.Property(x => x.ClosingBalance).HasPrecision(18, 2);
             builder.Property(x => x.AvailableBalance).HasPrecision(18, 2);
+            builder.Property(x => x.CreatedAtUtc)
+                .HasDefaultValueSql("now()")
+                .ValueGeneratedOnAdd();
 
             builder.HasMany(x => x.Transactions)
                 .WithOne(x => x.Statement)

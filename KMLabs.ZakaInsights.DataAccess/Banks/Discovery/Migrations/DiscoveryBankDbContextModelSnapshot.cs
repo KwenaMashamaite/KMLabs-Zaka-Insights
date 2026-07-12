@@ -78,6 +78,11 @@ namespace KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Migrations
                     b.Property<decimal>("ClosingBalance")
                         .HasColumnType("numeric");
 
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasDefaultValueSql("now()");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasColumnType("text");

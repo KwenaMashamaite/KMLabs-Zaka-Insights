@@ -10,6 +10,7 @@
         public string Name { get; set; } = null!;
 
         public DateTime StatementDate { get; set; }
+        public DateTime CreatedAtUtc { get; set; }
 
         public DateTime PeriodFrom { get; set; }
         public DateTime PeriodTo { get; set; }

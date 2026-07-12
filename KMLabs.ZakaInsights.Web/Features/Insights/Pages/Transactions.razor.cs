@@ -193,6 +193,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
         private IReadOnlyList<InsightTransactionRow> selectedCategoryTransactions = Array.Empty<InsightTransactionRow>();
         private InsightTransactionRow? editingDescriptionTransaction;
         private string editingDescriptionValue = string.Empty;
+        private bool applyDescriptionOverrideToMatchingTransactions;
         private bool isSavingTransactionDescription;
         private string? editingTransactionCategoryKey;
         private InsightTransactionRow? editingTransactionCategoryTransaction;
@@ -946,6 +947,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
         {
             editingDescriptionTransaction = transaction;
             editingDescriptionValue = transaction.Description;
+            applyDescriptionOverrideToMatchingTransactions = false;
             errorMessage = null;
         }
 
@@ -953,6 +955,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
         {
             editingDescriptionTransaction = null;
             editingDescriptionValue = string.Empty;
+            applyDescriptionOverrideToMatchingTransactions = false;
         }
 
         private void BeginTransactionCategoryEdit(InsightTransactionRow transaction)
@@ -1173,7 +1176,9 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
             {
                 await ZakaInsightsClient.PutAsync<UpdateZInTransactionDescriptionOverrideRequest, ZInTransaction>(
                     $"api/financial-data/providers/{Uri.EscapeDataString(transaction.ProviderKey)}/transactions/{transaction.Id}/description-override",
-                    new UpdateZInTransactionDescriptionOverrideRequest(cleanDescription));
+                    new UpdateZInTransactionDescriptionOverrideRequest(
+                        cleanDescription,
+                        applyDescriptionOverrideToMatchingTransactions));
 
                 CancelTransactionDescriptionEdit();
                 await RefreshTransactionViewsAfterTransactionChangeAsync();

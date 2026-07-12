@@ -119,11 +119,13 @@ namespace KMLabs.ZakaInsights.Application.Interfaces
         /// </summary>
         /// <param name="transactionId">The transaction identifier.</param>
         /// <param name="descriptionOverride">The description to use for display and matching.</param>
+        /// <param name="applyToMatchingTransactions">Whether matching existing transactions should receive the same description override.</param>
         /// <param name="ct">A token used to cancel the request.</param>
         /// <returns>The updated transaction.</returns>
         Task<DiscoveryBankTransaction> UpdateTransactionDescriptionOverrideAsync(
             int transactionId,
             string descriptionOverride,
+            bool applyToMatchingTransactions = false,
             CancellationToken ct = default);
 
         /// <summary>

@@ -30,6 +30,7 @@ namespace KMLabs.ZakaInsights.Application.Extensions
 
             // Application services
             services.AddScoped<IAuthService, AuthService>();
+            services.AddScoped<IAuthNotificationService, AuthNotificationService>();
             services.AddScoped<IDataDeletionService, DataDeletionService>();
             services.AddScoped<IVerificationCodeService, VerificationCodeService>();
             services.AddScoped<IDiscoveryBankService, DiscoveryBankService>();

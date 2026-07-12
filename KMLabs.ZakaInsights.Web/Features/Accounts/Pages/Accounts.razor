@@ -194,9 +194,9 @@
                             <section class="statement-history-panel">
                                 <div class="statement-history-heading">
                                     <span>Statement upload history</span>
-                                    <strong>@SelectedAccount.StatementMonths.Count</strong>
+                                    <strong>@SelectedStatementHistory.Count</strong>
                                 </div>
-                                @if (SelectedAccount.StatementMonths.Count == 0)
+                                @if (SelectedStatementHistory.Count == 0)
                                 {
                                     <div class="budget-empty-state compact-empty-state">
                                         <strong>No statement history</strong>
@@ -206,12 +206,16 @@
                                 else
                                 {
                                     <div class="statement-history-list">
-                                        @for (var index = 0; index < SelectedAccount.StatementMonths.Count; index++)
+                                        @for (var index = 0; index < SelectedStatementHistory.Count; index++)
                                         {
-                                            var month = SelectedAccount.StatementMonths[index];
+                                            var statement = SelectedStatementHistory[index];
+                                            var month = statement.Month;
                                             <div class="statement-history-item">
                                                 <span class="statement-history-index">@(index + 1)</span>
-                                                <strong>@month.ToString("MMMM yyyy")</strong>
+                                                <span class="statement-history-details">
+                                                    <strong>@month.ToString("MMMM yyyy")</strong>
+                                                    <small>Uploaded @FormatUploadedAt(statement.UploadedAtUtc)</small>
+                                                </span>
                                                 <span class="statement-history-actions">
                                                     <MudButton Variant="Variant.Outlined"
                                                                Color="Color.Primary"

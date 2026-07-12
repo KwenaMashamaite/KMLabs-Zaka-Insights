@@ -149,6 +149,13 @@ namespace KMLabs.ZakaInsights.Application.Services
                         .Select(item => new DateTime(item.ToDate.Year, item.ToDate.Month, 1))
                         .Distinct()
                         .OrderByDescending(item => item)
+                        .ToList(),
+                    StatementHistory: account.Statements
+                        .GroupBy(item => new DateTime(item.ToDate.Year, item.ToDate.Month, 1))
+                        .Select(group => new StatementHistoryItem(
+                            group.Key,
+                            group.Max(item => item.CreatedAtUtc)))
+                        .OrderByDescending(item => item.Month)
                         .ToList());
             }).ToList();
         }
@@ -364,19 +371,30 @@ namespace KMLabs.ZakaInsights.Application.Services
         public async Task<CapitecBankTransaction> UpdateTransactionDescriptionOverrideAsync(
             int transactionId,
             string descriptionOverride,
+            bool applyToMatchingTransactions = false,
             CancellationToken ct = default)
         {
             var cleanDescription = Clean(descriptionOverride)
                 ?? throw new InvalidOperationException("Description is required.");
             var transaction = await GetEditableTransactionAsync(transactionId, ct);
 
-            transaction.DescriptionOverride = string.Equals(
+            var descriptionOverrideValue = string.Equals(
                 transaction.Description,
                 cleanDescription,
                 StringComparison.Ordinal)
                     ? null
                     : cleanDescription;
 
+            if (applyToMatchingTransactions)
+            {
+                await UpdateMatchingTransactionDescriptionOverridesAsync(
+                    transaction.Description,
+                    transaction.Classification.Name,
+                    descriptionOverrideValue,
+                    ct);
+            }
+
+            transaction.DescriptionOverride = descriptionOverrideValue;
             await _db.SaveChangesAsync(ct);
             return _mapper.Map<CapitecBankTransaction>(transaction);
         }
@@ -899,6 +917,29 @@ namespace KMLabs.ZakaInsights.Application.Services
                 string.Equals(transaction.Classification.Name, category, StringComparison.OrdinalIgnoreCase)))
             {
                 transaction.CategoryOverride = categoryOverride;
+            }
+        }
+
+        private async Task UpdateMatchingTransactionDescriptionOverridesAsync(
+            string description,
+            string category,
+            string? descriptionOverride,
+            CancellationToken ct)
+        {
+            var normalizedDescription = NormalizeMatchText(description);
+            var transactions = await _db.Transactions
+                .Include(transaction => transaction.Statement)
+                .ThenInclude(statement => statement.Account)
+                .Include(transaction => transaction.Classification)
+                .Where(transaction =>
+                    transaction.Statement.Account.UserId == _currentUser.UserId)
+                .ToListAsync(ct);
+
+            foreach (var transaction in transactions.Where(transaction =>
+                NormalizeMatchText(transaction.Description) == normalizedDescription &&
+                string.Equals(transaction.Classification.Name, category, StringComparison.OrdinalIgnoreCase)))
+            {
+                transaction.DescriptionOverride = descriptionOverride;
             }
         }
 

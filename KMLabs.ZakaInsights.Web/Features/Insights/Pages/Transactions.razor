@@ -1376,6 +1376,16 @@
                               Immediate="true"
                               @bind-Value="editingDescriptionValue" />
 
+                <div class="transaction-category-scope-options">
+                    <label>
+                        <input type="checkbox" @bind="applyDescriptionOverrideToMatchingTransactions" />
+                        <span>
+                            <strong>Apply to all transactions</strong>
+                            <small>Update existing transactions with the same description and category.</small>
+                        </span>
+                    </label>
+                </div>
+
                 <div class="modal-actions">
                     <MudButton Variant="Variant.Outlined"
                                Color="Color.Primary"

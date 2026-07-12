@@ -17,5 +17,10 @@ namespace KMLabs.ZakaInsights.DTOs.Banking.Common
         DateTime? PaymentDate = null,
         int? NoticePeriodDays = null,
         decimal? CreditInterestRatePercent = null,
-        IReadOnlyList<DateTime>? StatementMonths = null);
+        IReadOnlyList<DateTime>? StatementMonths = null,
+        IReadOnlyList<StatementHistoryItem>? StatementHistory = null);
+
+    public sealed record StatementHistoryItem(
+        DateTime Month,
+        DateTime UploadedAtUtc);
 }

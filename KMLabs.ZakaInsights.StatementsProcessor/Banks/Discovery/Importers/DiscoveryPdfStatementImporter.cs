@@ -135,6 +135,7 @@ namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Discovery.Importers
                     StatementDate = statementDate,
                     PeriodFrom = periodFrom,
                     PeriodTo = periodTo,
+                    CreatedAtUtc = DateTime.UtcNow,
                     OpeningBalance = parsed.OpeningBalance,
                     ClosingBalance = parsed.ClosingBalance,
                     CreditLimit = parsed.CreditLimit,
@@ -153,6 +154,7 @@ namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Discovery.Importers
                     StatementDate = statementDate,
                     PeriodFrom = periodFrom,
                     PeriodTo = periodTo,
+                    CreatedAtUtc = DateTime.UtcNow,
                     OpeningBalance = parsed.OpeningBalance,
                     ClosingBalance = parsed.ClosingBalance,
                     NoticePeriodDays = parsed.NoticePeriodDays,
@@ -169,6 +171,7 @@ namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Discovery.Importers
                     StatementDate = statementDate,
                     PeriodFrom = periodFrom,
                     PeriodTo = periodTo,
+                    CreatedAtUtc = DateTime.UtcNow,
                     OpeningBalance = parsed.OpeningBalance,
                     ClosingBalance = parsed.ClosingBalance,
                     Transactions = transactions

@@ -19,5 +19,6 @@ namespace KMLabs.ZakaInsights.DTOs.Financial
         DateTime? PaymentDate,
         int? NoticePeriodDays,
         decimal? CreditInterestRatePercent,
-        IReadOnlyList<DateTime> StatementMonths);
+        IReadOnlyList<DateTime> StatementMonths,
+        IReadOnlyList<ZInStatementHistory> StatementHistory);
 }

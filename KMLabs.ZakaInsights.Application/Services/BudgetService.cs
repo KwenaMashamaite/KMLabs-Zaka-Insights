@@ -30,7 +30,7 @@ namespace KMLabs.ZakaInsights.Application.Services
     /// <inheritdoc />
     public sealed class BudgetService : IBudgetService, IBudgetPeriodAutomationService
     {
-        private const string SystemBudgetName = "Uncategorised spend";
+        private const string SystemBudgetName = "Unallocated spend";
 
         private readonly BudgetsDbContext _budgetsDb;
         private readonly CategorizationDbContext _categorizationDb;

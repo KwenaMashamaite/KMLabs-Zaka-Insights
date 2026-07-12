@@ -15,6 +15,9 @@ namespace KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Configurations
             builder.Property(x => x.Id).UseIdentityByDefaultColumn();
 
             builder.Property(x => x.Name).IsRequired();
+            builder.Property(x => x.CreatedAtUtc)
+                .HasDefaultValueSql("now()")
+                .ValueGeneratedOnAdd();
 
             builder.HasOne(x => x.Account)
                    .WithMany(x => x.Statements)

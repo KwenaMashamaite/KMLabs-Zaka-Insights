@@ -73,6 +73,7 @@ namespace KMLabs.ZakaInsights.StatementsImporter.Banks.Capitec.Persistance
                 FromDate = fromDate,
                 ToDate = toDate,
                 PrintDate = printDate,
+                CreatedAtUtc = DateTime.UtcNow,
                 OpeningBalance = data.OpeningBalance,
                 ClosingBalance = data.ClosingBalance,
                 AvailableBalance = data.AvailableBalance

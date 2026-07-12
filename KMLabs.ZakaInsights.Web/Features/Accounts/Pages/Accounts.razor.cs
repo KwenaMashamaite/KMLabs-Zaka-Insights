@@ -65,6 +65,13 @@ namespace KMLabs.ZakaInsights.Web.Features.Accounts.Pages
             string.Equals(account.Provider, selectedProvider, StringComparison.OrdinalIgnoreCase) &&
             string.Equals(account.AccountNumber, selectedAccountNumber, StringComparison.OrdinalIgnoreCase));
 
+        private IReadOnlyList<ZInStatementHistory> SelectedStatementHistory =>
+            SelectedAccount?.StatementHistory is { Count: > 0 } history
+                ? history
+                : SelectedAccount?.StatementMonths
+                    .Select(month => new ZInStatementHistory(month, month))
+                    .ToList() ?? [];
+
         private IReadOnlyList<ZInAccount> FilteredCreditAccounts => FilteredAccounts
             .Where(account => account.Kind == ZInAccountKind.Credit)
             .ToList();
@@ -393,6 +400,15 @@ namespace KMLabs.ZakaInsights.Web.Features.Accounts.Pages
 
         private static string FormatStatementMonth(DateTime? value) =>
             value.HasValue ? value.Value.ToString("MMMM yyyy") : "Not available";
+
+        private static string FormatUploadedAt(DateTime value)
+        {
+            var displayValue = value.Kind == DateTimeKind.Utc
+                ? value.ToLocalTime()
+                : value;
+
+            return displayValue.ToString("dd MMM yyyy HH:mm", CultureInfo.InvariantCulture);
+        }
 
         private static ApexCharts.ApexChartOptions<ZInCreditUtilizationPoint> CreateUtilizationChartOptions()
         {
