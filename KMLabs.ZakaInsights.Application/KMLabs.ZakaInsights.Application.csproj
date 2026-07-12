@@ -1,4 +1,4 @@
-<Project Sdk="Microsoft.NET.Sdk.Razor">
+﻿<Project Sdk="Microsoft.NET.Sdk.Razor">
 
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
@@ -21,7 +21,7 @@
     <PackageReference Include="AutoMapper" Version="16.1.1" />
     <PackageReference Include="KMLabs.Notifications" Version="1.0.0" />
     <PackageReference Include="KMLabs.Schedulling" Version="1.0.2" />
-    <PackageReference Include="QuestPDF" Version="2025.7.4" />
+    <PackageReference Include="QuestPDF" Version="2026.7.1" />
   </ItemGroup>
 
 </Project>
