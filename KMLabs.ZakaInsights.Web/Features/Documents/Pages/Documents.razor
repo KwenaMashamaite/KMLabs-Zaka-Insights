@@ -1,0 +1,61 @@
+@page "/documents"
+@implements IAsyncDisposable
+
+<PageTitle>ZakaInsights | Documents</PageTitle>
+
+<section class="insights-page documents-page">
+    <div class="insights-header"><div class="reference-copy insights-copy"><p class="section-kicker">Documents</p></div></div>
+    <MudPaper Class="insight-panel documents-workspace" Elevation="0">
+        <div class="panel-heading documents-heading">
+            <div><h2>Documents</h2></div>
+        </div>
+        @if (isLoading)
+        {
+            <AppLoading Message="Loading documents..." />
+        }
+        else if (!string.IsNullOrWhiteSpace(errorMessage))
+        {
+            <MudAlert Severity="Severity.Error" Variant="Variant.Outlined">@errorMessage</MudAlert>
+        }
+        else if (documents.Count == 0)
+        {
+            <div class="budget-empty-state compact-empty-state"><strong>No documents available</strong><span>Budget PDFs appear here after a budget month has ended.</span></div>
+        }
+        else
+        {
+            <div class="documents-layout">
+                <aside class="documents-list" aria-label="Available documents">
+                    <div class="panel-subheading"><span>Documents</span><strong>@VisibleDocuments.Count</strong></div>
+                    <label class="list-search-box">
+                        <MudIcon Icon="@Icons.Material.Rounded.Search" Size="Size.Small" />
+                        <input type="search"
+                               placeholder="Search documents"
+                               @bind="documentSearch"
+                               @bind:event="oninput" />
+                    </label>
+                    <div class="documents-list-scroll">
+                    @foreach (var document in VisibleDocuments)
+                    {
+                        <button type="button" class="@GetDocumentClass(document)" @onclick="() => ViewAsync(document)">
+                            <span class="document-icon"><MudIcon Icon="@Icons.Material.Rounded.PictureAsPdf" /></span>
+                            <span><strong>@document.Name</strong><small>@document.PeriodStart.ToString("dd MMM yyyy") - @document.PeriodEnd.ToString("dd MMM yyyy")</small></span>
+                        </button>
+                    }
+                    </div>
+                </aside>
+                <section class="document-viewer">
+                    @if (selectedDocument == null)
+                    {
+                        <div class="document-placeholder"><MudIcon Icon="@Icons.Material.Rounded.Description" Size="Size.Large" /><strong>Select a document</strong><span>Choose a document to view its details.</span></div>
+                    }
+                    else
+                    {
+                        <div class="document-toolbar"><div><strong>@selectedDocument.Name</strong><span>@selectedDocument.Description</span></div><MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Rounded.Download" Disabled="isGenerating" OnClick="DownloadAsync">Download PDF</MudButton></div>
+                        @if (isGenerating) { <AppLoading Message="Generating PDF..." /> }
+                        <iframe id="document-pdf-viewer" class="document-frame @(isGenerating ? "is-loading" : null)" title="@selectedDocument.Name"></iframe>
+                    }
+                </section>
+            </div>
+        }
+    </MudPaper>
+</section>

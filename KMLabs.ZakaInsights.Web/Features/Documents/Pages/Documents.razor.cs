@@ -1,0 +1,84 @@
+using KMLabs.ZakaInsights.DTOs.Documents;
+using KMLabs.ZakaInsights.Web.Clients;
+using Microsoft.AspNetCore.Components;
+using Microsoft.JSInterop;
+
+namespace KMLabs.ZakaInsights.Web.Features.Documents.Pages;
+
+public partial class Documents
+{
+    private const string ViewerId = "document-pdf-viewer";
+    [Inject] private IZakaInsightsClient Client { get; set; } = default!;
+    [Inject] private IJSRuntime Js { get; set; } = default!;
+    private IReadOnlyList<GeneratedDocumentInfo> documents = [];
+    private GeneratedDocumentInfo? selectedDocument;
+    private byte[]? selectedContent;
+    private CancellationTokenSource? generationCancellation;
+    private string documentSearch = string.Empty;
+    private bool isLoading = true;
+    private bool isGenerating;
+    private string? errorMessage;
+
+    private IReadOnlyList<GeneratedDocumentInfo> VisibleDocuments => string.IsNullOrWhiteSpace(documentSearch)
+        ? documents
+        : documents
+            .Where(document => document.Name.Contains(documentSearch.Trim(), StringComparison.OrdinalIgnoreCase))
+            .ToList();
+
+    protected override async Task OnInitializedAsync()
+    {
+        try { documents = await Client.GetAsync<IReadOnlyList<GeneratedDocumentInfo>>("api/documents"); }
+        catch (Exception ex) { errorMessage = ex.Message; }
+        finally { isLoading = false; }
+    }
+
+    private async Task ViewAsync(GeneratedDocumentInfo document)
+    {
+        await CancelGenerationAsync();
+        generationCancellation = new CancellationTokenSource();
+        var ct = generationCancellation.Token;
+        selectedDocument = document; selectedContent = null; errorMessage = null; isGenerating = true;
+        try
+        {
+            selectedContent = await Client.GetBytesAsync($"api/documents/{Uri.EscapeDataString(document.Id)}", ct);
+            ct.ThrowIfCancellationRequested();
+            await Js.InvokeVoidAsync("zakaDocuments.show", ViewerId, selectedContent, document.ContentType);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
+        catch (Exception ex) { errorMessage = ex.Message; }
+        finally
+        {
+            if (selectedDocument?.Id == document.Id)
+                isGenerating = false;
+        }
+    }
+
+    private async Task DownloadAsync()
+    {
+        if (selectedDocument == null) return;
+        isGenerating = true;
+        try
+        {
+            var content = selectedContent ?? await Client.GetBytesAsync($"api/documents/{Uri.EscapeDataString(selectedDocument.Id)}?download=true");
+            await Js.InvokeVoidAsync("zakaDocuments.download", content, selectedDocument.ContentType, selectedDocument.FileName);
+        }
+        catch (Exception ex) { errorMessage = ex.Message; }
+        finally { isGenerating = false; }
+    }
+
+    private string GetDocumentClass(GeneratedDocumentInfo document) => document.Id == selectedDocument?.Id ? "document-list-item selected" : "document-list-item";
+    private Task CancelGenerationAsync()
+    {
+        generationCancellation?.Cancel();
+        generationCancellation?.Dispose();
+        generationCancellation = null;
+        return Task.CompletedTask;
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        await CancelGenerationAsync();
+        try { await Js.InvokeVoidAsync("zakaDocuments.release", ViewerId); }
+        catch (JSDisconnectedException) { }
+    }
+}

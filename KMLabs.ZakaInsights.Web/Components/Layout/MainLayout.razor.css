@@ -18,7 +18,7 @@
     position: relative;
     z-index: 50;
     display: grid;
-    grid-template-columns: 1fr auto 1fr;
+    grid-template-columns: auto minmax(0, 1fr) auto;
     align-items: center;
     gap: 28px;
     padding: 0 clamp(28px, 7vw, 112px);
@@ -80,7 +80,8 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: clamp(24px, 4vw, 58px);
+    min-width: 0;
+    gap: clamp(16px, 2.25vw, 42px);
 }
 
 .top-tabs ::deep .mud-nav-link {
@@ -123,6 +124,28 @@
     justify-self: end;
     display: flex;
     align-items: center;
+}
+
+@media (max-width: 1680px) {
+    .window-header {
+        gap: 20px;
+        padding-inline: clamp(24px, 3.5vw, 56px);
+    }
+
+    .top-tabs {
+        gap: clamp(12px, 1.6vw, 26px);
+    }
+
+    .profile-name {
+        max-width: 110px;
+    }
+}
+
+@media (max-width: 1280px) {
+    .brand-lockup > span:last-child,
+    .profile-name {
+        display: none;
+    }
 }
 
 .profile-trigger,

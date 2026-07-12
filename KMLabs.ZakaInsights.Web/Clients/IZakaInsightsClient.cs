@@ -6,6 +6,8 @@ namespace KMLabs.ZakaInsights.Web.Clients
             string endpoint,
             CancellationToken ct = default);
 
+        Task<byte[]> GetBytesAsync(string endpoint, CancellationToken ct = default);
+
         Task<TResponse> PostAsync<TRequest, TResponse>(
             string endpoint,
             TRequest request,

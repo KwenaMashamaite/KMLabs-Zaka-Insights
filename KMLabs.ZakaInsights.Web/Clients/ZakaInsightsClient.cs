@@ -28,6 +28,16 @@ namespace KMLabs.ZakaInsights.Web.Clients
             return await ReadDataAsync<T>(response, ct);
         }
 
+        public async Task<byte[]> GetBytesAsync(string endpoint, CancellationToken ct = default)
+        {
+            EnsureConfigured();
+            await AddBearerTokenAsync(ct);
+            using var response = await SendAsync(() => _httpClient.GetAsync(endpoint, ct), ct);
+            if (!response.IsSuccessStatusCode)
+                throw new InvalidOperationException($"The document request failed with status {(int)response.StatusCode}.");
+            return await response.Content.ReadAsByteArrayAsync(ct);
+        }
+
         public async Task<TResponse> PostAsync<TRequest, TResponse>(
             string endpoint,
             TRequest request,
