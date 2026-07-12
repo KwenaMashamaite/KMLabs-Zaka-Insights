@@ -4846,6 +4846,51 @@ body.dark-mode .apexcharts-menu-item:hover {
     color: #7a1f1f;
 }
 
+.budget-dialog .budget-rule-builder > .mud-button-root {
+    justify-self: stretch;
+    width: 100%;
+    min-height: 44px;
+    align-self: stretch;
+}
+
+.budget-dialog .budget-rule-builder > .category-rules-window {
+    display: grid;
+    grid-auto-rows: min-content;
+    gap: 8px;
+    min-height: 170px;
+    max-height: min(310px, 34dvh);
+    overflow-y: auto;
+    overflow-x: hidden;
+    padding: 10px;
+    border: 1px solid #e1e1e1;
+    border-radius: 10px;
+    scrollbar-gutter: stable;
+}
+
+.budget-dialog .budget-rule-builder > .category-rules-window > span {
+    box-sizing: border-box;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 24px 24px;
+    align-items: center;
+    column-gap: 10px;
+    width: 100%;
+    max-width: none;
+    min-height: 42px;
+    margin: 0;
+    padding: 8px 10px;
+    border: 1px solid #000;
+    border-radius: 10px;
+    overflow: hidden;
+    line-height: 1.25;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+.budget-dialog .budget-rule-builder > .category-rules-window > span > button {
+    width: 24px;
+    height: 24px;
+}
+
 .budget-table {
     min-height: 0;
     height: clamp(300px, calc(100vh - 390px), 460px);
@@ -5196,6 +5241,8 @@ body.dark-mode .apexcharts-menu-item:hover {
 .budget-dialog {
     width: min(920px, calc(100vw - 36px));
     max-height: calc(100dvh - 48px);
+    display: flex;
+    flex-direction: column;
     overflow: hidden;
     scrollbar-gutter: stable;
 }
@@ -5208,6 +5255,26 @@ body.dark-mode .apexcharts-menu-item:hover {
     display: grid;
     gap: 16px;
     padding-right: 8px;
+    margin-right: -8px;
+}
+
+.budget-dialog > .modal-header,
+.budget-dialog > .mud-alert,
+.budget-dialog > .budget-current-salary,
+.budget-dialog > .modal-actions {
+    flex: 0 0 auto;
+}
+
+.budget-dialog > .budget-current-salary {
+    margin: 0;
+}
+
+.budget-dialog > .modal-scroll-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+    padding: 0 8px 28px 0;
     margin-right: -8px;
 }
 
@@ -5242,6 +5309,12 @@ body.dark-mode .apexcharts-menu-item:hover {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 14px;
+}
+
+.budget-dialog > .modal-actions {
+    position: relative;
+    bottom: auto;
+    z-index: 6;
 }
 
 .budget-icon-picker {
@@ -5399,6 +5472,7 @@ body.dark-mode .apexcharts-menu-item:hover {
 .budget-dialog .budget-rule-builder {
     margin-top: 0;
     padding-top: 14px;
+    padding-bottom: 18px;
     border-top: 1px solid #e1e1e1;
 }
 
@@ -5410,19 +5484,6 @@ body.dark-mode .apexcharts-menu-item:hover {
 .budget-dialog .budget-rule-builder > .budget-form-grid > .mud-button-root {
     min-height: 44px;
     align-self: stretch;
-}
-
-.budget-dialog .budget-rule-builder > .budget-rules {
-    max-height: 112px;
-    overflow-y: auto;
-    overflow-x: hidden;
-    align-content: flex-start;
-    padding: 4px 6px 8px 2px;
-    scrollbar-gutter: stable;
-}
-
-.budget-dialog .budget-rule-builder > .budget-rules > span {
-    flex: 0 0 auto;
 }
 
 .budget-basis-switch {

@@ -136,6 +136,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
         private bool isSalaryDialogOpen;
         private bool isSalaryConfirmationOpen;
         private bool isDeleteBudgetDialogOpen;
+        private bool isBudgetRuleDialogOpen;
         private bool wasBudgetDialogOpen;
         private bool isCategoryDropdownOpen;
         private bool isDescriptionDropdownOpen;
@@ -149,6 +150,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
 
         private bool IsAnyDialogOpen =>
             isBudgetDialogOpen ||
+            isBudgetRuleDialogOpen ||
             isSalaryDialogOpen ||
             isSalaryConfirmationOpen ||
             isDeleteBudgetDialogOpen;
@@ -790,6 +792,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
         private void CloseBudgetDialog()
         {
             isBudgetDialogOpen = false;
+            isBudgetRuleDialogOpen = false;
             editingBudgetId = null;
             selectedTransactionCategoryId = null;
             budgetIcon = DefaultBudgetIconKey;
@@ -831,6 +834,13 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
             }
 
             ClearRuleForm();
+            isBudgetRuleDialogOpen = false;
+        }
+
+        private void OpenCreateBudgetRuleDialog()
+        {
+            ClearRuleForm();
+            isBudgetRuleDialogOpen = true;
         }
 
         private void EditRule(int ruleIndex)
@@ -853,6 +863,13 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
             descriptionSearch = null;
             isCategoryDropdownOpen = false;
             isDescriptionDropdownOpen = false;
+            isBudgetRuleDialogOpen = true;
+        }
+
+        private void CloseBudgetRuleDialog()
+        {
+            ClearRuleForm();
+            isBudgetRuleDialogOpen = false;
         }
 
         private void OnBudgetCategoryChanged(int? categoryId)

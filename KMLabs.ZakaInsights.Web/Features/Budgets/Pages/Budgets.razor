@@ -715,7 +715,6 @@
                 </button>
             </div>
 
-            <div class="modal-scroll-body">
             @if (!string.IsNullOrWhiteSpace(actionErrorMessage))
             {
                 <MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Dense="true">
@@ -723,15 +722,18 @@
                 </MudAlert>
             }
 
+
+            @if (SelectedSalary != null)
+            {
+                <div class="budget-current-salary">
+                    <span>Current salary period</span>
+                    <strong>@FormatMonth(SelectedSalary.Month)</strong>
+                    <small>@FormatDate(SelectedSalary.PeriodStartDate) to @FormatDate(SelectedSalary.PeriodEndDate) - @FormatCurrency(SelectedSalary.AvailableAmount) in uncategorised spend</small>
+                </div>
+            }
+
+            <div class="modal-scroll-body budget-dialog-body">
             <div class="budget-form-grid">
-                @if (SelectedSalary != null)
-                {
-                    <div class="budget-current-salary">
-                        <span>Current salary period</span>
-                        <strong>@FormatMonth(SelectedSalary.Month)</strong>
-                        <small>@FormatDate(SelectedSalary.PeriodStartDate) to @FormatDate(SelectedSalary.PeriodEndDate) · @FormatCurrency(SelectedSalary.AvailableAmount) in uncategorised spend</small>
-                    </div>
-                }
                 <MudTextField T="string"
                               Label="Budget name"
                               Variant="Variant.Outlined"
@@ -883,124 +885,14 @@
                     <strong>@budgetRules.Count</strong>
                 </div>
 
-                    <div class="budget-form-grid">
-                        <MudTextField T="string"
-                                      Label="Rule name (optional)"
-                                      Variant="Variant.Outlined"
-                                      Margin="Margin.Dense"
-                                      Immediate="true"
-                                      @bind-Value="ruleName" />
-                        <MudSelect T="string"
-                                   Label="Providers"
-                                   Variant="Variant.Outlined"
-                                   Margin="Margin.Dense"
-                                   MultiSelection="true"
-                                   SelectedValues="ruleProviders"
-                                   SelectedValuesChanged="OnRuleProvidersChanged"
-                                   MultiSelectionTextFunc="FormatSelectedRuleProviders">
-                            <MudSelectItem T="string" Value="@CapitecProvider">Capitec</MudSelectItem>
-                            <MudSelectItem T="string" Value="@DiscoveryProvider">Discovery</MudSelectItem>
-                        </MudSelect>
-                        <div class="budget-search-select">
-                            <span class="budget-search-label">Category</span>
-                            <button type="button"
-                                    class="budget-search-trigger"
-                                    disabled="@(ruleProviders.Count == 0)"
-                                    aria-expanded="@isCategoryDropdownOpen"
-                                    @onclick="ToggleCategoryDropdown">
-                                <span>@(ruleCategory ?? "Select category")</span>
-                                <span aria-hidden="true">v</span>
-                            </button>
-                            @if (isCategoryDropdownOpen)
-                            {
-                                <div class="budget-search-panel">
-                                    <MudTextField T="string"
-                                                  Placeholder="Search categories"
-                                                  Variant="Variant.Outlined"
-                                                  Margin="Margin.Dense"
-                                                  Immediate="true"
-                                                  @bind-Value="categorySearch" />
-                                    <div class="budget-search-options">
-                                        @foreach (var category in FilteredCategoryOptions)
-                                        {
-                                            <button type="button" @onclick="() => SelectCategory(category)">
-                                                @category
-                                            </button>
-                                        }
-                                        @if (FilteredCategoryOptions.Count == 0)
-                                        {
-                                            <p>No categories found.</p>
-                                        }
-                                    </div>
-                                </div>
-                            }
-                        </div>
-                        <MudSelect T="DescriptionMatchType?"
-                                   Label="Description match"
-                                   Variant="Variant.Outlined"
-                                   Margin="Margin.Dense"
-                                   Value="ruleDescriptionMatchType"
-                                   ValueChanged="OnRuleDescriptionMatchTypeChanged">
-                            <MudSelectItem T="DescriptionMatchType?" Value="@((DescriptionMatchType?)DescriptionMatchType.Equals)">Equals</MudSelectItem>
-                            <MudSelectItem T="DescriptionMatchType?" Value="@((DescriptionMatchType?)DescriptionMatchType.Contains)">Contains</MudSelectItem>
-                            <MudSelectItem T="DescriptionMatchType?" Value="@((DescriptionMatchType?)DescriptionMatchType.NotContains)">Not contains</MudSelectItem>
-                        </MudSelect>
-                        @if (IsDescriptionExactMatch)
-                        {
-                            <div class="budget-search-select">
-                            <span class="budget-search-label">Description</span>
-                            <button type="button"
-                                    class="budget-search-trigger"
-                                    disabled="@(ruleProviders.Count == 0)"
-                                    aria-expanded="@isDescriptionDropdownOpen"
-                                    @onclick="ToggleDescriptionDropdown">
-                                <span>@(ruleDescription ?? "Select description")</span>
-                                <span aria-hidden="true">v</span>
-                            </button>
-                            @if (isDescriptionDropdownOpen)
-                            {
-                                <div class="budget-search-panel">
-                                    <MudTextField T="string"
-                                                  Placeholder="Search descriptions"
-                                                  Variant="Variant.Outlined"
-                                                  Margin="Margin.Dense"
-                                                  Immediate="true"
-                                                  @bind-Value="descriptionSearch" />
-                                    <div class="budget-search-options">
-                                        @foreach (var description in FilteredDescriptionOptions)
-                                        {
-                                            <button type="button" @onclick="() => SelectDescription(description)">
-                                                @description
-                                            </button>
-                                        }
-                                        @if (FilteredDescriptionOptions.Count == 0)
-                                        {
-                                            <p>No descriptions found.</p>
-                                        }
-                                    </div>
-                                </div>
-                            }
-                            </div>
-                        }
-                        else
-                        {
-                            <MudTextField T="string"
-                                          Label="Description text"
-                                          Variant="Variant.Outlined"
-                                          Margin="Margin.Dense"
-                                          Immediate="true"
-                                          @bind-Value="ruleDescription" />
-                        }
-                        <MudButton Variant="Variant.Outlined"
-                                   Color="Color.Primary"
-                                   Size="Size.Medium"
-                                   OnClick="AddRule"
-                                   Disabled="@IsAddRuleDisabled">
-                            @(editingBudgetRuleIndex.HasValue ? "Update rule" : "Add rule")
-                        </MudButton>
-                    </div>
+                    <MudButton Variant="Variant.Outlined"
+                               Color="Color.Primary"
+                               Size="Size.Medium"
+                               OnClick="OpenCreateBudgetRuleDialog">
+                        Add rule
+                    </MudButton>
 
-                    <div class="budget-rules">
+                    <div class="budget-rules category-rules-window">
                         @for (var ruleIndex = 0; ruleIndex < budgetRules.Count; ruleIndex++)
                         {
                             var currentRuleIndex = ruleIndex;
@@ -1033,6 +925,156 @@
                 </BusyButton>
             </div>
         </MudPaper>
+    </div>
+}
+
+@if (isBudgetRuleDialogOpen)
+{
+    <div class="savings-modal-backdrop category-rule-modal-backdrop">
+        <div class="savings-target-modal category-rule-modal" @onclick:stopPropagation>
+            <div class="modal-header">
+                <div>
+                    <h3>@(editingBudgetRuleIndex.HasValue ? "Edit rule" : "Add rule")</h3>
+                </div>
+                <MudIconButton Icon="@Icons.Material.Rounded.Close"
+                               Size="Size.Small"
+                               Color="Color.Primary"
+                               OnClick="CloseBudgetRuleDialog" />
+            </div>
+
+            <div class="category-rule-modal-fields">
+                <div class="category-rule-modal-row">
+                    <MudTextField T="string"
+                                  Label="Rule name (optional)"
+                                  Variant="Variant.Outlined"
+                                  Margin="Margin.Dense"
+                                  Immediate="true"
+                                  @bind-Value="ruleName" />
+                </div>
+
+                <div class="category-rule-modal-row">
+                    <MudSelect T="string"
+                               Label="Providers"
+                               Variant="Variant.Outlined"
+                               Margin="Margin.Dense"
+                               MultiSelection="true"
+                               SelectedValues="ruleProviders"
+                               SelectedValuesChanged="OnRuleProvidersChanged"
+                               MultiSelectionTextFunc="FormatSelectedRuleProviders">
+                        <MudSelectItem T="string" Value="@CapitecProvider">Capitec</MudSelectItem>
+                        <MudSelectItem T="string" Value="@DiscoveryProvider">Discovery</MudSelectItem>
+                    </MudSelect>
+                </div>
+
+                <div class="budget-search-select category-rule-modal-row">
+                    <span class="budget-search-label">Category</span>
+                    <button type="button"
+                            class="budget-search-trigger"
+                            disabled="@(ruleProviders.Count == 0)"
+                            aria-expanded="@isCategoryDropdownOpen"
+                            @onclick="ToggleCategoryDropdown">
+                        <span>@(ruleCategory ?? "Select category")</span>
+                        <span aria-hidden="true">v</span>
+                    </button>
+                    @if (isCategoryDropdownOpen)
+                    {
+                        <div class="budget-search-panel">
+                            <MudTextField T="string"
+                                          Placeholder="Search categories"
+                                          Variant="Variant.Outlined"
+                                          Margin="Margin.Dense"
+                                          Immediate="true"
+                                          @bind-Value="categorySearch" />
+                            <div class="budget-search-options">
+                                @foreach (var category in FilteredCategoryOptions)
+                                {
+                                    <button type="button" @onclick="() => SelectCategory(category)">
+                                        @category
+                                    </button>
+                                }
+                                @if (FilteredCategoryOptions.Count == 0)
+                                {
+                                    <p>No categories found.</p>
+                                }
+                            </div>
+                        </div>
+                    }
+                </div>
+
+                <div class="category-rule-description-row">
+                    <MudSelect T="DescriptionMatchType?"
+                               Label="Description match"
+                               Variant="Variant.Outlined"
+                               Margin="Margin.Dense"
+                               Value="ruleDescriptionMatchType"
+                               ValueChanged="OnRuleDescriptionMatchTypeChanged">
+                        <MudSelectItem T="DescriptionMatchType?" Value="@((DescriptionMatchType?)DescriptionMatchType.Equals)">Equals</MudSelectItem>
+                        <MudSelectItem T="DescriptionMatchType?" Value="@((DescriptionMatchType?)DescriptionMatchType.Contains)">Contains</MudSelectItem>
+                        <MudSelectItem T="DescriptionMatchType?" Value="@((DescriptionMatchType?)DescriptionMatchType.NotContains)">Not contains</MudSelectItem>
+                    </MudSelect>
+                    @if (IsDescriptionExactMatch)
+                    {
+                        <div class="budget-search-select">
+                            <span class="budget-search-label">Description</span>
+                            <button type="button"
+                                    class="budget-search-trigger"
+                                    disabled="@(ruleProviders.Count == 0)"
+                                    aria-expanded="@isDescriptionDropdownOpen"
+                                    @onclick="ToggleDescriptionDropdown">
+                                <span>@(ruleDescription ?? "Select description")</span>
+                                <span aria-hidden="true">v</span>
+                            </button>
+                            @if (isDescriptionDropdownOpen)
+                            {
+                                <div class="budget-search-panel">
+                                    <MudTextField T="string"
+                                                  Placeholder="Search descriptions"
+                                                  Variant="Variant.Outlined"
+                                                  Margin="Margin.Dense"
+                                                  Immediate="true"
+                                                  @bind-Value="descriptionSearch" />
+                                    <div class="budget-search-options">
+                                        @foreach (var description in FilteredDescriptionOptions)
+                                        {
+                                            <button type="button" @onclick="() => SelectDescription(description)">
+                                                @description
+                                            </button>
+                                        }
+                                        @if (FilteredDescriptionOptions.Count == 0)
+                                        {
+                                            <p>No descriptions found.</p>
+                                        }
+                                    </div>
+                                </div>
+                            }
+                        </div>
+                    }
+                    else
+                    {
+                        <MudTextField T="string"
+                                      Label="Description text"
+                                      Variant="Variant.Outlined"
+                                      Margin="Margin.Dense"
+                                      Immediate="true"
+                                      @bind-Value="ruleDescription" />
+                    }
+                </div>
+            </div>
+
+            <div class="modal-actions">
+                <MudButton Variant="Variant.Outlined"
+                           Color="Color.Primary"
+                           OnClick="CloseBudgetRuleDialog">
+                    Cancel
+                </MudButton>
+                <MudButton Variant="Variant.Filled"
+                           Color="Color.Primary"
+                           Disabled="@IsAddRuleDisabled"
+                           OnClick="AddRule">
+                    @(editingBudgetRuleIndex.HasValue ? "Update rule" : "Add rule")
+                </MudButton>
+            </div>
+        </div>
     </div>
 }
 
