@@ -1,5 +1,6 @@
 @page "/documents"
 @implements IAsyncDisposable
+@using KMLabs.ZakaInsights.Web.Features.Documents.Components
 
 <PageTitle>ZakaInsights | Documents</PageTitle>
 
@@ -69,6 +70,11 @@
         }
     </MudPaper>
 </section>
+
+@if (isPasswordRequired)
+{
+    <DocumentPasswordDialog Required="true" OnSaved="OnPasswordSetAsync" />
+}
 
 @if (isEmailDialogOpen && selectedDocument != null)
 {

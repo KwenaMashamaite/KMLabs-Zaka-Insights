@@ -2,6 +2,7 @@ using KMLabs.ZakaInsights.DTOs.Documents;
 using KMLabs.ZakaInsights.Web.Clients;
 using Microsoft.AspNetCore.Components;
 using Microsoft.JSInterop;
+using KMLabs.ZakaInsights.DTOs.Settings;
 
 namespace KMLabs.ZakaInsights.Web.Features.Documents.Pages;
 
@@ -16,6 +17,7 @@ public partial class Documents
     private CancellationTokenSource? generationCancellation;
     private string documentSearch = string.Empty;
     private bool isLoading = true;
+    private bool isPasswordRequired;
     private bool isGenerating;
     private bool isEmailDialogOpen;
     private bool isSendingEmail;
@@ -31,6 +33,21 @@ public partial class Documents
 
     protected override async Task OnInitializedAsync()
     {
+        try
+        {
+            var status = await Client.GetAsync<DocumentPasswordStatus>("api/settings/document-password");
+            isPasswordRequired = !status.IsSet;
+            if (!isPasswordRequired)
+                documents = await Client.GetAsync<IReadOnlyList<GeneratedDocumentInfo>>("api/documents");
+        }
+        catch (Exception ex) { errorMessage = ex.Message; }
+        finally { isLoading = false; }
+    }
+
+    private async Task OnPasswordSetAsync()
+    {
+        isPasswordRequired = false;
+        isLoading = true;
         try { documents = await Client.GetAsync<IReadOnlyList<GeneratedDocumentInfo>>("api/documents"); }
         catch (Exception ex) { errorMessage = ex.Message; }
         finally { isLoading = false; }

@@ -40,6 +40,7 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
     };
 
     private readonly IBudgetService _budgetService;
+    private readonly IUserSettingsService _userSettingsService;
 
     static DocumentGenerationService()
     {
@@ -50,9 +51,13 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
     /// Creates a new document generation service.
     /// </summary>
     /// <param name="budgetService">The service that provides budget and salary information.</param>
-    public DocumentGenerationService(IBudgetService budgetService)
+    /// <param name="userSettingsService">The service that provides document protection settings.</param>
+    public DocumentGenerationService(
+        IBudgetService budgetService,
+        IUserSettingsService userSettingsService)
     {
         _budgetService = budgetService;
+        _userSettingsService = userSettingsService;
     }
 
     /// <inheritdoc />
@@ -71,6 +76,9 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
     /// <inheritdoc />
     public async Task<GeneratedDocument> GenerateAsync(string documentId, CancellationToken ct = default)
     {
+        var password = await _userSettingsService.GetDocumentPasswordAsync(ct)
+            ?? throw new InvalidOperationException(
+                "Set a document password in Settings before viewing documents.");
         var currentMonth = new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1);
         var salaries = await _budgetService.GetSalariesAsync(ct);
         var salary = salaries.FirstOrDefault(item => GetId(item) == documentId && item.Month.Date < currentMonth)
@@ -100,10 +108,50 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
         var info = ToInfo(salary);
 
         ct.ThrowIfCancellationRequested();
-        var content = Document.Create(container => Compose(container, report, ct)).GeneratePdf();
+        var unprotectedContent = Document.Create(container => Compose(container, report, ct)).GeneratePdf();
         ct.ThrowIfCancellationRequested();
+        var content = ProtectDocument(unprotectedContent, password, ct);
 
         return new GeneratedDocument(info.FileName, ContentType, content);
+    }
+
+    private static byte[] ProtectDocument(
+        byte[] content,
+        string password,
+        CancellationToken ct)
+    {
+        var inputPath = Path.Combine(Path.GetTempPath(), $"zaka-{Guid.NewGuid():N}.pdf");
+        var outputPath = Path.Combine(Path.GetTempPath(), $"zaka-{Guid.NewGuid():N}.pdf");
+
+        try
+        {
+            File.WriteAllBytes(inputPath, content);
+            ct.ThrowIfCancellationRequested();
+            QuestPDF.Fluent.DocumentOperation
+                .LoadFile(inputPath)
+                .Encrypt(new QuestPDF.Fluent.DocumentOperation.Encryption256Bit
+                {
+                    UserPassword = password,
+                    OwnerPassword = Convert.ToHexString(Guid.NewGuid().ToByteArray()),
+                    AllowPrinting = true,
+                    AllowContentExtraction = false,
+                    AllowAnnotation = false,
+                    AllowAssembly = false,
+                    AllowFillingForms = false,
+                    EncryptMetadata = true
+                })
+                .Save(outputPath);
+            ct.ThrowIfCancellationRequested();
+
+            return File.ReadAllBytes(outputPath);
+        }
+        finally
+        {
+            if (File.Exists(inputPath))
+                File.Delete(inputPath);
+            if (File.Exists(outputPath))
+                File.Delete(outputPath);
+        }
     }
 
     private static void Compose(IDocumentContainer document, BudgetReportData report, CancellationToken ct)

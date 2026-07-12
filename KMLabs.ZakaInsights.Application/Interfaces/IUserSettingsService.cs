@@ -37,5 +37,22 @@ namespace KMLabs.ZakaInsights.Application.Interfaces
         /// <param name="ct">A token used to cancel the request.</param>
         /// <returns><c>true</c> when cross-bank transfer matching is enabled; otherwise <c>false</c>.</returns>
         Task<bool> IsCrossBankTransferMatchingEnabledAsync(CancellationToken ct = default);
+
+        /// <summary>
+        /// Gets the document-password configuration state for the signed-in user.
+        /// </summary>
+        Task<DocumentPasswordStatus> GetDocumentPasswordStatusAsync(CancellationToken ct = default);
+
+        /// <summary>
+        /// Saves a new document password for the signed-in user.
+        /// </summary>
+        Task<DocumentPasswordStatus> UpdateDocumentPasswordAsync(
+            UpdateDocumentPasswordRequest request,
+            CancellationToken ct = default);
+
+        /// <summary>
+        /// Gets the document password for document generation.
+        /// </summary>
+        Task<string?> GetDocumentPasswordAsync(CancellationToken ct = default);
     }
 }

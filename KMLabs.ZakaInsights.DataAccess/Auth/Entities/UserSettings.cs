@@ -8,6 +8,8 @@ namespace KMLabs.ZakaInsights.DataAccess.Auth.Entities
 
         public bool CrossBankTransferMatchingEnabled { get; set; } = true;
 
+        public string? ProtectedDocumentPassword { get; set; }
+
         public DateTime UpdatedAt { get; set; }
 
         public AuthUser User { get; set; } = null!;

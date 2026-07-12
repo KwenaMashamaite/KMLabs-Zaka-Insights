@@ -21,6 +21,9 @@ namespace KMLabs.ZakaInsights.DataAccess.Auth.Configurations
             builder.Property(settings => settings.CrossBankTransferMatchingEnabled)
                 .HasDefaultValue(true);
 
+            builder.Property(settings => settings.ProtectedDocumentPassword)
+                .HasMaxLength(2000);
+
             builder.HasOne(settings => settings.User)
                 .WithOne(user => user.Settings)
                 .HasForeignKey<UserSettings>(settings => settings.UserId)

@@ -59,5 +59,32 @@ namespace KMLabs.ZakaInsights.Api.Controllers
 
             return Ok(result);
         }
+
+        [HttpGet("document-password")]
+        public async Task<IActionResult> GetDocumentPasswordStatus(CancellationToken ct)
+        {
+            var status = await _userSettingsService.GetDocumentPasswordStatusAsync(ct);
+            return Ok(ApiResponse<DocumentPasswordStatus>.SuccessResponse(
+                "Document password status retrieved successfully.",
+                status));
+        }
+
+        [HttpPut("document-password")]
+        public async Task<IActionResult> UpdateDocumentPassword(
+            [FromBody] UpdateDocumentPasswordRequest request,
+            CancellationToken ct)
+        {
+            try
+            {
+                var status = await _userSettingsService.UpdateDocumentPasswordAsync(request, ct);
+                return Ok(ApiResponse<DocumentPasswordStatus>.SuccessResponse(
+                    "Document password updated successfully.",
+                    status));
+            }
+            catch (InvalidOperationException ex)
+            {
+                return BadRequest(ApiResponse<object>.ErrorResponse(ex.Message));
+            }
+        }
     }
 }

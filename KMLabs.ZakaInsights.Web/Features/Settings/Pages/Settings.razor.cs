@@ -18,6 +18,8 @@ namespace KMLabs.ZakaInsights.Web.Features.Settings.Pages
         private bool crossBankTransferMatchingEnabled = true;
         private string? errorMessage;
         private bool isLoadingFinancialSettings;
+        private bool isDocumentPasswordSet;
+        private bool isDocumentPasswordDialogOpen;
 
         protected override void OnInitialized()
         {
@@ -28,6 +30,25 @@ namespace KMLabs.ZakaInsights.Web.Features.Settings.Pages
         protected override async Task OnInitializedAsync()
         {
             await LoadFinancialSettingsAsync();
+            await LoadDocumentPasswordStatusAsync();
+        }
+
+        private async Task LoadDocumentPasswordStatusAsync()
+        {
+            try
+            {
+                var status = await ZakaInsightsClient.GetAsync<DocumentPasswordStatus>("api/settings/document-password");
+                isDocumentPasswordSet = status.IsSet;
+            }
+            catch (Exception ex) { errorMessage = ex.Message; }
+        }
+
+        private void OpenDocumentPasswordDialog() => isDocumentPasswordDialogOpen = true;
+        private void CloseDocumentPasswordDialog() => isDocumentPasswordDialogOpen = false;
+        private void DocumentPasswordSaved()
+        {
+            isDocumentPasswordSet = true;
+            isDocumentPasswordDialogOpen = false;
         }
 
         public void Dispose()

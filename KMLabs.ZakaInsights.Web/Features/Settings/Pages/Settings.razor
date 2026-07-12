@@ -1,4 +1,5 @@
 @page "/settings"
+@using KMLabs.ZakaInsights.Web.Features.Documents.Components
 
 <PageTitle>ZakaInsights | Settings</PageTitle>
 
@@ -65,4 +66,27 @@
                        Color="Color.Primary" />
         </div>
     </MudPaper>
+
+    <MudPaper Class="settings-panel" Elevation="0">
+        <div class="settings-panel-header">
+            <div>
+                <h2>Document security</h2>
+                <p>Control the password used to open your budget documents.</p>
+            </div>
+        </div>
+        <div class="settings-row">
+            <div>
+                <strong>Budget document password</strong>
+                <span>@(isDocumentPasswordSet ? "Your budget PDFs are password protected." : "Set a password before viewing budget documents.")</span>
+            </div>
+            <MudButton Variant="Variant.Outlined" Color="Color.Primary" OnClick="OpenDocumentPasswordDialog">
+                @(isDocumentPasswordSet ? "Reset password" : "Set password")
+            </MudButton>
+        </div>
+    </MudPaper>
 </section>
+
+@if (isDocumentPasswordDialogOpen)
+{
+    <DocumentPasswordDialog Required="false" OnSaved="DocumentPasswordSaved" OnCancel="CloseDocumentPasswordDialog" />
+}
