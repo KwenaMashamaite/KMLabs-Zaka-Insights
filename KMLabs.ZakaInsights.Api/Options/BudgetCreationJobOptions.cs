@@ -6,9 +6,6 @@ namespace KMLabs.ZakaInsights.Api.Options
     {
         public const string SectionName = "BudgetCreationJob";
 
-        [Range(1, 31)]
-        public int StartDay { get; set; }
-
         [Required]
         public TimeOnly? RunAt { get; set; }
 

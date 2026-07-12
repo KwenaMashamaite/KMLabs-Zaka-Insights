@@ -25,8 +25,7 @@ namespace KMLabs.ZakaInsights.Api.Extensions
             services.AddScheduledJob<BudgetCreationJob>(options =>
             {
                 options.JobName = "Budget creation";
-                options.Frequency = ScheduleFrequency.Monthly;
-                options.DaysOfMonth = [jobOptions.StartDay];
+                options.Frequency = ScheduleFrequency.Daily;
                 options.TimeOfDay = jobOptions.RunAt!.Value;
                 options.ConditionalRetry.Enabled = true;
                 options.ConditionalRetry.RetryInterval = TimeSpan.FromHours(jobOptions.RetryIntervalHours);

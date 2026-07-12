@@ -38,6 +38,7 @@ namespace KMLabs.ZakaInsights.Application.Services
         private readonly IDiscoveryBankService _discoveryBankService;
         private readonly ITransactionCategorizationService _transactionCategorizationService;
         private readonly IUserSettingsService _userSettingsService;
+        private readonly IBudgetPeriodNotificationService _budgetPeriodNotificationService;
         private readonly ICurrentUserContext _currentUser;
         private readonly ILogger<BudgetService> _logger;
         private readonly IMapper _mapper;
@@ -51,6 +52,7 @@ namespace KMLabs.ZakaInsights.Application.Services
         /// <param name="discoveryBankService">The Discovery Bank service.</param>
         /// <param name="transactionCategorizationService">The transaction categorization service.</param>
         /// <param name="userSettingsService">The user settings service.</param>
+        /// <param name="budgetPeriodNotificationService">The budget period notification service.</param>
         /// <param name="currentUser">The signed-in user context.</param>
         /// <param name="logger">The logger used for budget diagnostics.</param>
         /// <param name="mapper">The object mapper.</param>
@@ -61,6 +63,7 @@ namespace KMLabs.ZakaInsights.Application.Services
             IDiscoveryBankService discoveryBankService,
             ITransactionCategorizationService transactionCategorizationService,
             IUserSettingsService userSettingsService,
+            IBudgetPeriodNotificationService budgetPeriodNotificationService,
             ICurrentUserContext currentUser,
             ILogger<BudgetService> logger,
             IMapper mapper)
@@ -71,6 +74,7 @@ namespace KMLabs.ZakaInsights.Application.Services
             _discoveryBankService = discoveryBankService;
             _transactionCategorizationService = transactionCategorizationService;
             _userSettingsService = userSettingsService;
+            _budgetPeriodNotificationService = budgetPeriodNotificationService;
             _currentUser = currentUser;
             _logger = logger;
             _mapper = mapper;
@@ -142,9 +146,13 @@ namespace KMLabs.ZakaInsights.Application.Services
 
             _budgetsDb.BudgetSalaries.Add(salary);
             await _budgetsDb.SaveChangesAsync(ct);
-            await CreateStartedBudgetPeriodsAsync(salary, GetCurrentBudgetDate(), ct);
+            var createdPeriod = await CreateStartedBudgetPeriodsAsync(salary, GetCurrentBudgetDate(), ct);
             await _budgetsDb.SaveChangesAsync(ct);
             await transaction.CommitAsync(ct);
+            if (createdPeriod != null)
+            {
+                await _budgetPeriodNotificationService.NotifyBudgetPeriodsCreatedAsync([createdPeriod], ct);
+            }
 
             return await MapSalariesAsync(new[] { salary }, ct);
         }
@@ -183,8 +191,12 @@ namespace KMLabs.ZakaInsights.Application.Services
             salary.ToMonth = toMonth;
 
             await _budgetsDb.SaveChangesAsync(ct);
-            await CreateStartedBudgetPeriodsAsync(salary, GetCurrentBudgetDate(), ct);
+            var createdPeriod = await CreateStartedBudgetPeriodsAsync(salary, GetCurrentBudgetDate(), ct);
             await _budgetsDb.SaveChangesAsync(ct);
+            if (createdPeriod != null)
+            {
+                await _budgetPeriodNotificationService.NotifyBudgetPeriodsCreatedAsync([createdPeriod], ct);
+            }
 
             return await MapSalariesAsync(new[] { salary }, ct);
         }
@@ -1986,6 +1998,7 @@ namespace KMLabs.ZakaInsights.Application.Services
         private async Task EnsureStartedBudgetPeriodsAsync(CancellationToken ct)
         {
             var today = GetCurrentBudgetDate();
+            var createdPeriods = new List<CreatedBudgetPeriod>();
             var salaries = await _budgetsDb.BudgetSalaries
                 .Where(salary => salary.UserId == _currentUser.UserId && salary.IsCommitted)
                 .OrderBy(salary => salary.FromMonth)
@@ -1993,10 +2006,15 @@ namespace KMLabs.ZakaInsights.Application.Services
 
             foreach (var salary in salaries)
             {
-                await CreateStartedBudgetPeriodsAsync(salary, today, ct);
+                var createdPeriod = await CreateStartedBudgetPeriodsAsync(salary, today, ct);
+                if (createdPeriod != null)
+                {
+                    createdPeriods.Add(createdPeriod);
+                }
             }
 
             await _budgetsDb.SaveChangesAsync(ct);
+            await _budgetPeriodNotificationService.NotifyBudgetPeriodsCreatedAsync(createdPeriods, ct);
         }
 
         /// <inheritdoc />
@@ -2289,6 +2307,13 @@ namespace KMLabs.ZakaInsights.Application.Services
             }
 
             var period = GetSalaryPeriod(month, salary.PayDay);
+            var today = GetCurrentBudgetDate();
+            if (today.Date < period.Start.Date || today.Date > period.End.Date)
+            {
+                throw new InvalidOperationException(
+                    $"Budgets can only be created for the active salary period ({period.Start:dd MMM yyyy} - {period.End:dd MMM yyyy}).");
+            }
+
             if (fromDate!.Value.Date < period.Start.Date || toDate!.Value.Date > period.End.Date)
             {
                 throw new InvalidOperationException(
