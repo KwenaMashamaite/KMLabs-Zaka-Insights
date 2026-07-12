@@ -364,10 +364,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Accounts.Pages
 
         private void EnsureSelection()
         {
-            if (SelectedAccount != null) return;
-            var first = accounts.FirstOrDefault();
-            selectedProvider = first?.Provider;
-            selectedAccountNumber = first?.AccountNumber;
+            EnsureFilteredSelection();
         }
 
         private void EnsureFilteredSelection()
