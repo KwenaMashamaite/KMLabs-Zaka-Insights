@@ -1036,8 +1036,8 @@ namespace KMLabs.ZakaInsights.Application.Services
                         transaction.OriginalClassification,
                         transaction.ClassificationOverride,
                         transaction.MoneyIn,
-                        transaction.MoneyOut,
-                        transaction.Fee,
+                        Absolute(transaction.MoneyOut),
+                        Absolute(transaction.Fee),
                         transaction.Balance,
                         null,
                         null)))
@@ -1051,7 +1051,7 @@ namespace KMLabs.ZakaInsights.Application.Services
                             transaction.BudgetTransaction.AccountNumber ?? string.Empty,
                             transaction.BudgetTransaction.Date,
                             transaction.BudgetTransaction.Description,
-                            transaction.BudgetTransaction.Amount,
+                            GetTransferMatchAmount(transaction.QueryTransaction),
                             transaction.BudgetTransaction.IsMoneyIn))
                         .ToList())
                 : new HashSet<int>();
@@ -1105,7 +1105,7 @@ namespace KMLabs.ZakaInsights.Application.Services
                             transaction.BudgetTransaction.AccountNumber ?? string.Empty,
                             transaction.BudgetTransaction.Date,
                             transaction.BudgetTransaction.Description,
-                            transaction.BudgetTransaction.Amount,
+                            GetTransferMatchAmount(transaction.QueryTransaction),
                             transaction.BudgetTransaction.IsMoneyIn))
                         .ToList())
                 : new HashSet<int>();
@@ -1201,6 +1201,16 @@ namespace KMLabs.ZakaInsights.Application.Services
                 .ThenBy(rule => rule.Category)
                 .ThenBy(rule => rule.DescriptionValue)
                 .ToList();
+        }
+
+        private static decimal GetTransferMatchAmount(ZInTransaction transaction)
+        {
+            return Math.Abs(transaction.MoneyIn ?? transaction.MoneyOut ?? 0m);
+        }
+
+        private static decimal? Absolute(decimal? value)
+        {
+            return value.HasValue ? Math.Abs(value.Value) : null;
         }
 
         private static bool ShouldIncludeProvider(IReadOnlyList<BudgetRuleEntity> rules, string provider)
