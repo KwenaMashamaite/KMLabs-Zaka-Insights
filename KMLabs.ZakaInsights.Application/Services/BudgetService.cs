@@ -2280,7 +2280,7 @@ namespace KMLabs.ZakaInsights.Application.Services
             {
                 var normalizedMonth = AsUtcMonth(month);
                 var period = GetSalaryPeriod(normalizedMonth, salary.PayDay);
-                //if (period.Start.Date <= today.Date && today.Date <= period.End.Date)
+                if (period.Start.Date <= today.Date && today.Date <= period.End.Date)
                 {
                     return normalizedMonth;
                 }
@@ -2348,11 +2348,11 @@ namespace KMLabs.ZakaInsights.Application.Services
 
             var period = GetSalaryPeriod(month, salary.PayDay);
             var today = GetCurrentBudgetDate();
-            /*if (today.Date < period.Start.Date || today.Date > period.End.Date)
+            if (today.Date < period.Start.Date || today.Date > period.End.Date)
             {
                 throw new InvalidOperationException(
                     $"Budgets can only be created for the active salary period ({period.Start:dd MMM yyyy} - {period.End:dd MMM yyyy}).");
-            }*/
+            }
 
             if (fromDate!.Value.Date < period.Start.Date || toDate!.Value.Date > period.End.Date)
             {

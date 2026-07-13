@@ -17,6 +17,7 @@ namespace KMLabs.ZakaInsights.Application.Services;
 public sealed class DocumentGenerationService : IDocumentGenerationService
 {
     private const string ContentType = "application/pdf";
+    private const string IncomeSystemBudgetName = "Income";
     private const string Purple = "#5034BE";
     private const string PurpleAccent = "#6D47FF";
     private const string PurpleLight = "#EEE9FF";
@@ -136,8 +137,15 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
             ?? throw new KeyNotFoundException("The requested document was not found.");
 
         var allBudgets = await _budgetService.GetBudgetsAsync(ct);
-        var budgets = allBudgets
+        var periodBudgets = allBudgets
             .Where(item => item.SalaryId == salary.Id && item.SalaryMonth == salary.Month && !item.IsComponent)
+            .ToList();
+        var incomeBudget = periodBudgets.FirstOrDefault(IsIncomeSystemBudget);
+        var incomeSources = incomeBudget == null
+            ? Array.Empty<BudgetIncomeSource>()
+            : BuildIncomeSources(await _budgetService.GetBudgetTransactionsAsync(incomeBudget.Id, ct));
+        var budgets = periodBudgets
+            .Where(item => !IsIncomeSystemBudget(item))
             .OrderByDescending(item => item.Amount)
             .ToList();
 
@@ -157,7 +165,7 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
         }
 
         var previousPeriod = await BuildPreviousPeriodAsync(salary, salaries, allBudgets, ct);
-        var report = new BudgetReportData(salary, categories, previousPeriod);
+        var report = new BudgetReportData(salary, categories, incomeSources, previousPeriod);
         BudgetAnalysisInsight? analysis = null;
         if (reportType == BudgetReportType.Advanced)
             analysis = await _budgetAnalysisAgent.AnalyzeAsync(report.ToAnalysisInput(), ct);
@@ -188,7 +196,8 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
         var previousBudgets = allBudgets
             .Where(item => item.SalaryId == previousSalary.Id &&
                 item.SalaryMonth == previousSalary.Month &&
-                !item.IsComponent)
+                !item.IsComponent &&
+                !IsIncomeSystemBudget(item))
             .ToList();
         var totalSpend = 0m;
         foreach (var budget in previousBudgets)
@@ -206,6 +215,31 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
             totalSpend,
             totalSpend - totalBudget);
     }
+
+    private static IReadOnlyList<BudgetIncomeSource> BuildIncomeSources(
+        IReadOnlyList<BudgetTransaction> transactions)
+    {
+        return transactions
+            .Where(transaction => transaction.IsMoneyIn && transaction.Amount > 0m)
+            .Select(transaction => new
+            {
+                Category = string.IsNullOrWhiteSpace(transaction.Category)
+                    ? "Other Income"
+                    : transaction.Category.Trim(),
+                transaction.Amount
+            })
+            .GroupBy(transaction => transaction.Category, StringComparer.OrdinalIgnoreCase)
+            .Select(group => new BudgetIncomeSource(
+                group.Key,
+                group.Sum(transaction => transaction.Amount)))
+            .OrderByDescending(source => source.Amount)
+            .ThenBy(source => source.Name, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+    }
+
+    private static bool IsIncomeSystemBudget(Budget budget) =>
+        budget.IsSystemGenerated &&
+        string.Equals(budget.Name, IncomeSystemBudgetName, StringComparison.OrdinalIgnoreCase);
 
     private static byte[] ProtectDocument(
         byte[] content,
@@ -379,7 +413,7 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
                     row.Spacing(8);
                     IncomeMetricCard(row.RelativeItem(), "TOTAL INCOME", Money(report.Income), Ink);
                     IncomeMetricCard(row.RelativeItem(), "INCOME SOURCES", report.IncomeSources.Count.ToString(), Green);
-                    IncomeMetricCard(row.RelativeItem(), "LARGEST SOURCE", Percent(report.LargestIncomeSource.Amount, report.Income), Green);
+                    IncomeMetricCard(row.RelativeItem(), "LARGEST SOURCE", Percent(report.LargestIncomeSourceAmount, report.Income), Green);
                 });
 
                 column.Item().PaddingTop(28).Text("Income source details").FontSize(14).Bold();
@@ -411,7 +445,7 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
 
                     IncomeTotalCell(table.Cell(), "Total income");
                     IncomeTotalCell(table.Cell(), Money(report.Income));
-                    IncomeTotalCell(table.Cell(), "100.0%");
+                    IncomeTotalCell(table.Cell(), report.Income > 0m ? "100.0%" : "0.0%");
                 });
             });
         });
@@ -1442,10 +1476,12 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
         public BudgetReportData(
             BudgetSalary salary,
             IReadOnlyList<BudgetReportCategory> categories,
+            IReadOnlyList<BudgetIncomeSource> incomeSources,
             BudgetPreviousPeriod? previousPeriod)
         {
             Salary = salary;
             Categories = categories;
+            IncomeSources = incomeSources;
             PreviousPeriod = previousPeriod;
             DailySpend = BuildDailySpend(salary, categories);
             DailySpendRows = DailySpend.Where(item => item.Amount != 0m).ToList();
@@ -1456,14 +1492,11 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
         public IReadOnlyList<DailySpend> DailySpend { get; }
         public IReadOnlyList<DailySpend> DailySpendRows { get; }
         public BudgetPreviousPeriod? PreviousPeriod { get; }
-        public decimal Income => Salary.Amount;
-        public IReadOnlyList<BudgetIncomeSource> IncomeSources =>
-        [
-            new("Salary", Income)
-        ];
-        public BudgetIncomeSource LargestIncomeSource => IncomeSources
-            .OrderByDescending(source => source.Amount)
-            .First();
+        public IReadOnlyList<BudgetIncomeSource> IncomeSources { get; }
+        public decimal Income => IncomeSources.Sum(source => source.Amount);
+        public decimal LargestIncomeSourceAmount => IncomeSources.Count == 0
+            ? 0m
+            : IncomeSources.Max(source => source.Amount);
         public decimal TotalBudget => Categories.Sum(item => item.BudgetAmount);
         public decimal TotalSpend => Categories.Sum(item => item.Actual);
         public decimal CashRemaining => Income - TotalSpend;
