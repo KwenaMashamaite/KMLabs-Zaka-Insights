@@ -37,6 +37,67 @@
     <MudPaper Class="settings-panel" Elevation="0">
         <div class="settings-panel-header">
             <div>
+                <h2>Budget report delivery</h2>
+                <p>Choose when your completed budget report is sent to your registered email address.</p>
+            </div>
+        </div>
+
+        @if (isLoadingDeliverySettings)
+        {
+            <AppLoading Message="Loading delivery settings..." />
+        }
+        else
+        {
+            <div class="settings-row">
+                <div>
+                    <strong>Use the default delivery schedule</strong>
+                    <span>Send reports on day @defaultDeliveryDay at @defaultDeliveryTime.ToString(@"hh\:mm") (@deliveryTimeZoneId).</span>
+                </div>
+                <MudSwitch T="bool"
+                           Value="usesDefaultDeliverySchedule"
+                           ValueChanged="SetUsesDefaultDeliverySchedule"
+                           Color="Color.Primary" />
+            </div>
+
+            @if (!usesDefaultDeliverySchedule)
+            {
+                <div class="delivery-schedule-editor">
+                    <MudSelect T="int?"
+                               Label="Day of month"
+                               Variant="Variant.Outlined"
+                               Value="deliveryDayOfMonth"
+                               ValueChanged="SetDeliveryDayOfMonth">
+                        @foreach (var day in Enumerable.Range(1, 31))
+                        {
+                            <MudSelectItem T="int?" Value="day">Day @day</MudSelectItem>
+                        }
+                    </MudSelect>
+                    <MudTimePicker Label="Delivery time"
+                                   Variant="Variant.Outlined"
+                                   Time="deliveryTime"
+                                   TimeChanged="SetDeliveryTime" />
+                    <p>The selected date must fall after the budget period closes and before the next period closes. If a month has fewer days, delivery occurs on its final day.</p>
+                </div>
+            }
+
+            <div class="delivery-schedule-actions">
+                <MudButton Variant="Variant.Filled"
+                           Color="Color.Primary"
+                           Disabled="@(isSavingDeliverySettings || !HasDeliveryScheduleChanges)"
+                           OnClick="SaveDeliverySettingsAsync">
+                    @(isSavingDeliverySettings ? "Saving..." : "Save delivery schedule")
+                </MudButton>
+                @if (!string.IsNullOrWhiteSpace(deliverySuccessMessage))
+                {
+                    <span>@deliverySuccessMessage</span>
+                }
+            </div>
+        }
+    </MudPaper>
+
+    <MudPaper Class="settings-panel" Elevation="0">
+        <div class="settings-panel-header">
+            <div>
                 <h2>Financial data</h2>
                 <p>Control how transactions are interpreted across your accounts.</p>
             </div>

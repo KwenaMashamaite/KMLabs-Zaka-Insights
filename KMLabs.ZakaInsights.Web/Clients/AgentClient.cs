@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using System.Runtime.CompilerServices;
 using KMLabs.ZakaInsights.DTOs.Agent;
 using Microsoft.AspNetCore.Components.Authorization;
+using KMLabs.ZakaInsights.Web.Auth;
 
 namespace KMLabs.ZakaInsights.Web.Clients
 {
@@ -10,13 +11,16 @@ namespace KMLabs.ZakaInsights.Web.Clients
     {
         private readonly HttpClient _httpClient;
         private readonly AuthenticationStateProvider _authStateProvider;
+        private readonly ISessionExpiryHandler _sessionExpiryHandler;
 
         public AgentClient(
             HttpClient httpClient,
-            AuthenticationStateProvider authStateProvider)
+            AuthenticationStateProvider authStateProvider,
+            ISessionExpiryHandler sessionExpiryHandler)
         {
             _httpClient = httpClient;
             _authStateProvider = authStateProvider;
+            _sessionExpiryHandler = sessionExpiryHandler;
         }
 
         public async IAsyncEnumerable<string> StreamAsync(
@@ -43,6 +47,12 @@ namespace KMLabs.ZakaInsights.Web.Clients
                 httpRequest,
                 HttpCompletionOption.ResponseHeadersRead,
                 ct);
+
+            if (response.StatusCode == System.Net.HttpStatusCode.Unauthorized)
+            {
+                await _sessionExpiryHandler.HandleAsync();
+                throw new InvalidOperationException("Your session expired. Sign in again to continue.");
+            }
 
             response.EnsureSuccessStatusCode();
 

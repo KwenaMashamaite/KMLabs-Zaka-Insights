@@ -4,16 +4,22 @@ using KMLabs.ZakaInsights.Application.Templates.Emails;
 using KMLabs.ZakaInsights.DataAccess.Auth.Context;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using KMLabs.ZakaInsights.Application.Models;
+using KMLabs.ZakaInsights.DataAccess.Auth.Entities;
 
 namespace KMLabs.ZakaInsights.Application.Services
 {
-    /// <inheritdoc />
+    /// <summary>
+    /// Generates and emails budget reports for manual requests and due automated delivery schedules.
+    /// </summary>
     public sealed class BudgetDocumentDeliveryService : IBudgetDocumentDeliveryService
     {
         private readonly AuthDbContext _authDb;
         private readonly IUserExecutionContext _userExecutionContext;
         private readonly ICurrentUserContext _currentUserContext;
         private readonly IDocumentGenerationService _documentGenerationService;
+        private readonly IBudgetService _budgetService;
+        private readonly BudgetDocumentDeliveryDefaults _deliveryDefaults;
         private readonly IBudgetDocumentEmailSender _emailSender;
         private readonly IRazorComponentRenderer _razorComponentRenderer;
         private readonly ILogger<BudgetDocumentDeliveryService> _logger;
@@ -21,11 +27,22 @@ namespace KMLabs.ZakaInsights.Application.Services
         /// <summary>
         /// Creates a new budget document delivery service.
         /// </summary>
+        /// <param name="authDb">The authentication data context that provides users and delivery preferences.</param>
+        /// <param name="userExecutionContext">The execution context used to process each user's financial data.</param>
+        /// <param name="currentUserContext">The signed-in user context used for manual delivery.</param>
+        /// <param name="documentGenerationService">The service that generates protected budget reports.</param>
+        /// <param name="budgetService">The service that provides budget-period boundaries.</param>
+        /// <param name="deliveryDefaults">The configured fallback delivery schedule.</param>
+        /// <param name="emailSender">The service that sends generated reports by email.</param>
+        /// <param name="razorComponentRenderer">The renderer used to create the customer email body.</param>
+        /// <param name="logger">The logger used for delivery diagnostics.</param>
         public BudgetDocumentDeliveryService(
             AuthDbContext authDb,
             IUserExecutionContext userExecutionContext,
             ICurrentUserContext currentUserContext,
             IDocumentGenerationService documentGenerationService,
+            IBudgetService budgetService,
+            BudgetDocumentDeliveryDefaults deliveryDefaults,
             IBudgetDocumentEmailSender emailSender,
             IRazorComponentRenderer razorComponentRenderer,
             ILogger<BudgetDocumentDeliveryService> logger)
@@ -34,6 +51,8 @@ namespace KMLabs.ZakaInsights.Application.Services
             _userExecutionContext = userExecutionContext;
             _currentUserContext = currentUserContext;
             _documentGenerationService = documentGenerationService;
+            _budgetService = budgetService;
+            _deliveryDefaults = deliveryDefaults;
             _emailSender = emailSender;
             _razorComponentRenderer = razorComponentRenderer;
             _logger = logger;
@@ -60,7 +79,7 @@ namespace KMLabs.ZakaInsights.Application.Services
         public async Task<int> DeliverLatestClosedPeriodsAsync(CancellationToken ct = default)
         {
             var users = await _authDb.Users
-                .AsNoTracking()
+                .Include(user => user.Settings)
                 .Where(user => user.EmailVerified)
                 .OrderBy(user => user.Id)
                 .ToListAsync(ct);
@@ -75,7 +94,9 @@ namespace KMLabs.ZakaInsights.Application.Services
                     using var userScope = _userExecutionContext.BeginScope(user.Id);
                     var availableDocuments = await _documentGenerationService.GetDeliverableDocumentsAsync(ct);
                     var documentInfo = availableDocuments
-                        .Where(document => document.PeriodEnd.Date < DateTime.Today)
+                        .Where(document => document.PeriodEnd.Date < DateTime.Today &&
+                            (user.Settings?.LastBudgetDocumentDeliveredPeriodEnd is null ||
+                                document.PeriodEnd > user.Settings.LastBudgetDocumentDeliveredPeriodEnd.Value))
                         .OrderByDescending(document => document.PeriodEnd)
                         .FirstOrDefault();
 
@@ -87,7 +108,34 @@ namespace KMLabs.ZakaInsights.Application.Services
                         continue;
                     }
 
+                    var localNow = TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, _deliveryDefaults.TimeZone);
+                    var periods = await _budgetService.GetSalariesAsync(ct);
+                    var nextPeriodEnd = periods
+                        .Where(period => period.PeriodEndDate > documentInfo.PeriodEnd)
+                        .OrderBy(period => period.PeriodEndDate)
+                        .Select(period => (DateTime?)period.PeriodEndDate)
+                        .FirstOrDefault();
+                    var dayOfMonth = user.Settings?.BudgetDocumentDeliveryDayOfMonth ?? _deliveryDefaults.DayOfMonth;
+                    var runAt = user.Settings?.BudgetDocumentDeliveryTime ?? _deliveryDefaults.RunAt;
+                    var deliveryAt = BudgetDocumentDeliverySchedule.FindOccurrence(
+                        documentInfo.PeriodEnd,
+                        nextPeriodEnd,
+                        dayOfMonth,
+                        runAt);
+
+                    if (!deliveryAt.HasValue || localNow < deliveryAt.Value ||
+                        (nextPeriodEnd.HasValue && localNow >= nextPeriodEnd.Value.Date))
+                        continue;
+
                     await DeliverAsync(user.Email, user.Name, documentInfo, true, KMLabs.ZakaInsights.DTOs.Documents.BudgetReportType.Standard, ct);
+                    if (user.Settings == null)
+                    {
+                        user.Settings = new UserSettings { UserId = user.Id };
+                        _authDb.UserSettings.Add(user.Settings);
+                    }
+                    user.Settings.LastBudgetDocumentDeliveredPeriodEnd = documentInfo.PeriodEnd;
+                    user.Settings.UpdatedAt = DateTime.UtcNow;
+                    await _authDb.SaveChangesAsync(ct);
                     deliveredCount++;
                 }
                 catch (OperationCanceledException) when (ct.IsCancellationRequested)

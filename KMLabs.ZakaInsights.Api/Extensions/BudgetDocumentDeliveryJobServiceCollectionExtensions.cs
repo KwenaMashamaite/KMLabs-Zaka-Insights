@@ -2,14 +2,21 @@ using KMLabs.Schedulling.Extensions;
 using KMLabs.Schedulling.Models;
 using KMLabs.ZakaInsights.Api.Options;
 using KMLabs.ZakaInsights.Application.Jobs;
+using KMLabs.ZakaInsights.Application.Models;
 
 namespace KMLabs.ZakaInsights.Api.Extensions
 {
     /// <summary>
-    /// Registers monthly budget document delivery.
+    /// Registers the dispatcher that evaluates configured and user-specific budget report delivery schedules.
     /// </summary>
     public static class BudgetDocumentDeliveryJobServiceCollectionExtensions
     {
+        /// <summary>
+        /// Registers budget report delivery defaults and the recurring due-delivery dispatcher.
+        /// </summary>
+        /// <param name="services">The service collection to which delivery services are added.</param>
+        /// <param name="configuration">The application configuration containing delivery defaults.</param>
+        /// <returns>The supplied service collection.</returns>
         public static IServiceCollection AddBudgetDocumentDeliveryJob(
             this IServiceCollection services,
             IConfiguration configuration)
@@ -19,19 +26,24 @@ namespace KMLabs.ZakaInsights.Api.Extensions
                 .AddOptions<BudgetDocumentDeliveryJobOptions>()
                 .Bind(section)
                 .ValidateDataAnnotations()
+                .Validate(options => options.CheckEvery > TimeSpan.Zero, "CheckEvery must be greater than zero.")
                 .ValidateOnStart();
             var jobOptions = section.Get<BudgetDocumentDeliveryJobOptions>()
                 ?? throw new InvalidOperationException($"{BudgetDocumentDeliveryJobOptions.SectionName} configuration is required.");
             var timeZone = TimeZoneInfo.FindSystemTimeZoneById(jobOptions.TimeZoneId);
+            services.AddSingleton(new BudgetDocumentDeliveryDefaults(
+                jobOptions.DayOfMonth,
+                jobOptions.RunAt!.Value,
+                timeZone));
 
             services.AddSchedulling();
             services.AddScheduledJob<BudgetDocumentDeliveryJob>(options =>
             {
                 options.JobName = "Budget document delivery";
-                options.Frequency = ScheduleFrequency.Monthly;
-                options.DaysOfMonth = [jobOptions.DayOfMonth];
-                options.TimeOfDay = jobOptions.RunAt!.Value;
+                options.Frequency = ScheduleFrequency.Interval;
+                options.Interval = jobOptions.CheckEvery;
                 options.TimeZone = timeZone;
+                options.RunImmediately = true;
             });
 
             return services;

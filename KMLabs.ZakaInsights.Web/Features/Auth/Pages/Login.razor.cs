@@ -26,6 +26,9 @@ namespace KMLabs.ZakaInsights.Web.Features.Auth.Pages
         [SupplyParameterFromQuery(Name = "passwordReset")]
         public bool PasswordReset { get; set; }
 
+        [SupplyParameterFromQuery(Name = "sessionExpired")]
+        public bool SessionExpired { get; set; }
+
         private string? GoogleClientId => Configuration["Authentication:Google:ClientId"];
 
         private string? googleErrorMessage;

@@ -24,9 +24,19 @@ namespace KMLabs.ZakaInsights.Web.Auth
             endpoints.MapPost("/auth/google/register", GoogleRegisterAsync).DisableAntiforgery();
             endpoints.MapPost("/auth/profile", UpdateProfileAsync).DisableAntiforgery().RequireAuthorization();
             endpoints.MapPost("/auth/logout", LogoutAsync).DisableAntiforgery().RequireAuthorization();
+            endpoints.MapGet("/auth/session-expired", SessionExpiredAsync);
             endpoints.MapPost("/auth/account/delete", DeleteAccountAsync).DisableAntiforgery().RequireAuthorization();
 
             return endpoints;
+        }
+
+        private static async Task<IResult> SessionExpiredAsync(
+            string? returnUrl,
+            HttpContext httpContext)
+        {
+            await httpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+            var target = $"/login?sessionExpired=true&returnUrl={Uri.EscapeDataString(SafeReturnUrl(returnUrl))}";
+            return Results.Redirect(target);
         }
 
         private static async Task<IResult> LoginAsync(

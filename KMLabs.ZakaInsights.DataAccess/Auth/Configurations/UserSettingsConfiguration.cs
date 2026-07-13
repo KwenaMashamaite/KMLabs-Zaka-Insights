@@ -27,6 +27,12 @@ namespace KMLabs.ZakaInsights.DataAccess.Auth.Configurations
             builder.Property(settings => settings.DocumentPasswordResetCodeHash)
                 .HasMaxLength(128);
 
+            builder.Property(settings => settings.BudgetDocumentDeliveryDayOfMonth);
+
+            builder.Property(settings => settings.BudgetDocumentDeliveryTime);
+
+            builder.Property(settings => settings.LastBudgetDocumentDeliveredPeriodEnd);
+
             builder.HasOne(settings => settings.User)
                 .WithOne(user => user.Settings)
                 .HasForeignKey<UserSettings>(settings => settings.UserId)

@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using KMLabs.ZakaInsights.Web.Features.Auth.Models;
 using Microsoft.AspNetCore.Components.Authorization;
+using KMLabs.ZakaInsights.Web.Auth;
 
 namespace KMLabs.ZakaInsights.Web.Clients
 {
@@ -10,13 +11,16 @@ namespace KMLabs.ZakaInsights.Web.Clients
     {
         private readonly HttpClient _httpClient;
         private readonly AuthenticationStateProvider _authenticationStateProvider;
+        private readonly ISessionExpiryHandler _sessionExpiryHandler;
 
         public ZakaInsightsClient(
             HttpClient httpClient,
-            AuthenticationStateProvider authenticationStateProvider)
+            AuthenticationStateProvider authenticationStateProvider,
+            ISessionExpiryHandler sessionExpiryHandler)
         {
             _httpClient = httpClient;
             _authenticationStateProvider = authenticationStateProvider;
+            _sessionExpiryHandler = sessionExpiryHandler;
         }
 
         public async Task<T> GetAsync<T>(string endpoint, CancellationToken ct = default)
@@ -90,13 +94,21 @@ namespace KMLabs.ZakaInsights.Web.Clients
             return await SendAsync(() => _httpClient.PostAsync(endpoint, content, ct), ct);
         }
 
-        private static async Task<HttpResponseMessage> SendAsync(
+        private async Task<HttpResponseMessage> SendAsync(
             Func<Task<HttpResponseMessage>> request,
             CancellationToken ct)
         {
             try
             {
-                return await request();
+                var response = await request();
+                if (response.StatusCode == System.Net.HttpStatusCode.Unauthorized)
+                {
+                    response.Dispose();
+                    await _sessionExpiryHandler.HandleAsync();
+                    throw new InvalidOperationException("Your session expired. Sign in again to continue.");
+                }
+
+                return response;
             }
             catch (OperationCanceledException) when (ct.IsCancellationRequested)
             {

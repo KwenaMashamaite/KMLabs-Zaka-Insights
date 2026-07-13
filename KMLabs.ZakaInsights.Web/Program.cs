@@ -30,6 +30,7 @@ builder.Services.AddScoped<IStatementUploadService, StatementUploadService>();
 builder.Services.AddScoped<IThemePreferenceService, ThemePreferenceService>();
 builder.Services.AddScoped<IInsightsFilterState, InsightsFilterState>();
 builder.Services.AddScoped<IAccountsFilterState, AccountsFilterState>();
+builder.Services.AddScoped<ISessionExpiryHandler, SessionExpiryHandler>();
 
 void ConfigureApiClient(HttpClient client)
 {

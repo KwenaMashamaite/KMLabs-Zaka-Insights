@@ -1,0 +1,30 @@
+.delivery-schedule-editor {
+    display: grid;
+    grid-template-columns: minmax(180px, 240px) minmax(180px, 240px);
+    gap: 16px;
+    padding: 18px 0;
+}
+
+.delivery-schedule-editor p {
+    grid-column: 1 / -1;
+    margin: 0;
+    color: var(--app-muted);
+    font-size: .82rem;
+    line-height: 1.45;
+}
+
+.delivery-schedule-actions {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding-top: 4px;
+}
+
+.delivery-schedule-actions span {
+    color: var(--app-success, #49b982);
+    font-size: .86rem;
+}
+
+@media (max-width: 640px) {
+    .delivery-schedule-editor { grid-template-columns: 1fr; }
+}

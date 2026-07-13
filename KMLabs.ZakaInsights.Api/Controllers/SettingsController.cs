@@ -15,14 +15,19 @@ namespace KMLabs.ZakaInsights.Api.Controllers
     public sealed class SettingsController : ControllerBase
     {
         private readonly IUserSettingsService _userSettingsService;
+        private readonly IBudgetDocumentDeliverySettingsService _budgetDocumentDeliverySettingsService;
 
         /// <summary>
         /// Creates a new settings controller.
         /// </summary>
         /// <param name="userSettingsService">The service that manages user settings.</param>
-        public SettingsController(IUserSettingsService userSettingsService)
+        /// <param name="budgetDocumentDeliverySettingsService">The service that manages automated budget report delivery settings.</param>
+        public SettingsController(
+            IUserSettingsService userSettingsService,
+            IBudgetDocumentDeliverySettingsService budgetDocumentDeliverySettingsService)
         {
             _userSettingsService = userSettingsService;
+            _budgetDocumentDeliverySettingsService = budgetDocumentDeliverySettingsService;
         }
 
         /// <summary>
@@ -58,6 +63,44 @@ namespace KMLabs.ZakaInsights.Api.Controllers
                 settings);
 
             return Ok(result);
+        }
+
+        /// <summary>
+        /// Gets the signed-in user's effective automated budget report delivery schedule.
+        /// </summary>
+        /// <param name="ct">Stops the request when the client disconnects.</param>
+        /// <returns>The user's override or the configured default delivery schedule.</returns>
+        [HttpGet("budget-document-delivery")]
+        public async Task<IActionResult> GetBudgetDocumentDeliverySettings(CancellationToken ct)
+        {
+            var settings = await _budgetDocumentDeliverySettingsService.GetAsync(ct);
+            return Ok(ApiResponse<BudgetDocumentDeliverySettings>.SuccessResponse(
+                "Budget report delivery settings retrieved successfully.",
+                settings));
+        }
+
+        /// <summary>
+        /// Validates and updates the signed-in user's automated budget report delivery schedule.
+        /// </summary>
+        /// <param name="request">The default-selection or user-specific schedule to save.</param>
+        /// <param name="ct">Stops the request when the client disconnects.</param>
+        /// <returns>The effective saved delivery schedule.</returns>
+        [HttpPut("budget-document-delivery")]
+        public async Task<IActionResult> UpdateBudgetDocumentDeliverySettings(
+            [FromBody] UpdateBudgetDocumentDeliverySettings request,
+            CancellationToken ct)
+        {
+            try
+            {
+                var settings = await _budgetDocumentDeliverySettingsService.UpdateAsync(request, ct);
+                return Ok(ApiResponse<BudgetDocumentDeliverySettings>.SuccessResponse(
+                    "Budget report delivery settings updated successfully.",
+                    settings));
+            }
+            catch (InvalidOperationException ex)
+            {
+                return BadRequest(ApiResponse<object>.ErrorResponse(ex.Message));
+            }
         }
 
         [HttpGet("document-password")]

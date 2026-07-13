@@ -21,6 +21,11 @@
             <MudAlert Severity="Severity.Success" Variant="Variant.Outlined" Dense="true">Your password has been reset. Sign in with your new password.</MudAlert>
         }
 
+        @if (SessionExpired)
+        {
+            <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true">Your session expired for your security. Sign in again to continue where you left off.</MudAlert>
+        }
+
         @if (!string.IsNullOrWhiteSpace(Error))
         {
             <MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Dense="true">@Error</MudAlert>
