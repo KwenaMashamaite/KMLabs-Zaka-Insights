@@ -20,6 +20,9 @@ namespace KMLabs.ZakaInsights.DataAccess.Auth.Entities
         /// <summary>Gets or sets the user's local delivery time override.</summary>
         public TimeOnly? BudgetDocumentDeliveryTime { get; set; }
 
+        /// <summary>Gets or sets the selected automated budget report attachment option.</summary>
+        public int BudgetDocumentDeliveryReportSelection { get; set; }
+
         /// <summary>Gets or sets the closing timestamp of the last automatically delivered budget period.</summary>
         public DateTime? LastBudgetDocumentDeliveredPeriodEnd { get; set; }
 

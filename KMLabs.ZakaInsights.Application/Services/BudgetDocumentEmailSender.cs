@@ -33,10 +33,9 @@ namespace KMLabs.ZakaInsights.Application.Services
             string name,
             string subject,
             string htmlBody,
-            GeneratedDocument document,
+            IReadOnlyCollection<GeneratedDocument> documents,
             CancellationToken ct = default)
         {
-            using var attachmentContent = new MemoryStream(document.Content, writable: false);
             using var message = new MailMessage
             {
                 From = new MailAddress(_options.FromAddress, _options.FromName),
@@ -45,10 +44,14 @@ namespace KMLabs.ZakaInsights.Application.Services
                 IsBodyHtml = true
             };
             message.To.Add(new MailAddress(email, name));
-            message.Attachments.Add(new Attachment(
-                attachmentContent,
-                document.FileName,
-                document.ContentType));
+            foreach (var document in documents)
+            {
+                var attachmentContent = new MemoryStream(document.Content, writable: false);
+                message.Attachments.Add(new Attachment(
+                    attachmentContent,
+                    document.FileName,
+                    document.ContentType));
+            }
 
             using var client = new SmtpClient(_options.Smtp.Host)
             {
@@ -62,7 +65,10 @@ namespace KMLabs.ZakaInsights.Application.Services
             };
 
             await client.SendMailAsync(message, ct);
-            _logger.LogInformation("Delivered a budget document to user email {Email}.", email);
+            _logger.LogInformation(
+                "Delivered {DocumentCount} budget document(s) to user email {Email}.",
+                documents.Count,
+                email);
         }
     }
 }

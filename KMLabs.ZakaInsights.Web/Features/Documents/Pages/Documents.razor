@@ -2,6 +2,7 @@
 @implements IAsyncDisposable
 @using KMLabs.ZakaInsights.Web.Features.Documents.Components
 @using KMLabs.ZakaInsights.DTOs.Documents
+@using KMLabs.ZakaInsights.DTOs.Settings
 
 <PageTitle>ZakaInsights | Documents</PageTitle>
 
@@ -107,8 +108,21 @@
             }
 
             <p class="document-email-confirmation">
-                Send the <strong>@reportType</strong> version of <strong>@selectedDocument.Name</strong> to your registered email address?
+                Send the <strong>@EmailReportLabel</strong> of <strong>@selectedDocument.Name</strong> to your registered email address?
             </p>
+
+            <div class="document-email-selection">
+                <MudSelect T="BudgetDocumentDeliveryReportSelection"
+                           Label="Document type"
+                           Variant="Variant.Outlined"
+                           @bind-Value="emailReportSelection"
+                           Disabled="isSendingEmail">
+                    <MudSelectItem T="BudgetDocumentDeliveryReportSelection" Value="BudgetDocumentDeliveryReportSelection.Standard">Standard</MudSelectItem>
+                    <MudSelectItem T="BudgetDocumentDeliveryReportSelection" Value="BudgetDocumentDeliveryReportSelection.Advanced">Advanced</MudSelectItem>
+                    <MudSelectItem T="BudgetDocumentDeliveryReportSelection" Value="BudgetDocumentDeliveryReportSelection.Both">Standard and Advanced</MudSelectItem>
+                </MudSelect>
+                <span>@EmailReportDescription</span>
+            </div>
 
             <div class="modal-actions">
                 <MudButton Variant="Variant.Outlined" Color="Color.Primary" Disabled="isSendingEmail" OnClick="CloseEmailDialog">Cancel</MudButton>

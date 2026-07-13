@@ -148,6 +148,11 @@ namespace KMLabs.ZakaInsights.DataAccess.Auth.Migrations
                     b.Property<int?>("BudgetDocumentDeliveryDayOfMonth")
                         .HasColumnType("integer");
 
+                    b.Property<int>("BudgetDocumentDeliveryReportSelection")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0);
+
                     b.Property<TimeOnly?>("BudgetDocumentDeliveryTime")
                         .HasColumnType("time without time zone");
 

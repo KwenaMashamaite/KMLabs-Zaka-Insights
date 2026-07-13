@@ -5,6 +5,31 @@
     padding: 18px 0;
 }
 
+.delivery-report-selection {
+    display: grid;
+    grid-template-columns: minmax(260px, 1fr) minmax(220px, 300px);
+    align-items: center;
+    gap: 8px 24px;
+    padding: 20px 0 2px;
+}
+
+.delivery-report-selection div {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.delivery-report-selection span,
+.delivery-report-selection p {
+    color: var(--app-muted);
+    font-size: .86rem;
+}
+
+.delivery-report-selection p {
+    grid-column: 1 / -1;
+    margin: 0;
+}
+
 .delivery-schedule-editor p {
     grid-column: 1 / -1;
     margin: 0;
@@ -27,4 +52,5 @@
 
 @media (max-width: 640px) {
     .delivery-schedule-editor { grid-template-columns: 1fr; }
+    .delivery-report-selection { grid-template-columns: 1fr; }
 }

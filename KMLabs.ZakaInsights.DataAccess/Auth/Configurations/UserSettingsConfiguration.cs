@@ -31,6 +31,9 @@ namespace KMLabs.ZakaInsights.DataAccess.Auth.Configurations
 
             builder.Property(settings => settings.BudgetDocumentDeliveryTime);
 
+            builder.Property(settings => settings.BudgetDocumentDeliveryReportSelection)
+                .HasDefaultValue(0);
+
             builder.Property(settings => settings.LastBudgetDocumentDeliveredPeriodEnd);
 
             builder.HasOne(settings => settings.User)

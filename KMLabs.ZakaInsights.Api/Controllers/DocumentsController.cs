@@ -1,6 +1,7 @@
 using KMLabs.ZakaInsights.Api.Models;
 using KMLabs.ZakaInsights.Application.Interfaces;
 using KMLabs.ZakaInsights.DTOs.Documents;
+using KMLabs.ZakaInsights.DTOs.Settings;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -75,19 +76,20 @@ namespace KMLabs.ZakaInsights.Api.Controllers
         /// </summary>
         /// <param name="id">The document identifier.</param>
         /// <param name="deliveryService">The service that generates and emails the document.</param>
-        /// <param name="reportType">The report template to email.</param>
+        /// <param name="reportSelection">The report attachments to email.</param>
         /// <param name="ct">Stops the request when the client disconnects.</param>
         /// <returns>A successful response when the email is sent.</returns>
         [HttpPost("{id}/email")]
         public async Task<IActionResult> Email(
             string id,
             [FromServices] IBudgetDocumentDeliveryService deliveryService,
-            [FromQuery] BudgetReportType reportType = BudgetReportType.Standard,
+            [FromQuery] BudgetDocumentDeliveryReportSelection reportSelection =
+                BudgetDocumentDeliveryReportSelection.Standard,
             CancellationToken ct = default)
         {
             try
             {
-                await deliveryService.DeliverAsync(id, reportType, ct);
+                await deliveryService.DeliverAsync(id, reportSelection, ct);
                 return Ok(ApiResponse<bool>.SuccessResponse(
                     "The document was sent to your registered email address.",
                     true));

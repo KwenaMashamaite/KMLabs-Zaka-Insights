@@ -1,5 +1,6 @@
 @page "/settings"
 @using KMLabs.ZakaInsights.Web.Features.Documents.Components
+@using KMLabs.ZakaInsights.DTOs.Settings
 
 <PageTitle>ZakaInsights | Settings</PageTitle>
 
@@ -59,6 +60,23 @@
                            Color="Color.Primary" />
             </div>
 
+            <div class="delivery-report-selection">
+                <div>
+                    <strong>Report type</strong>
+                    <span>Choose which budget report is attached to the automated email.</span>
+                </div>
+                <MudSelect T="BudgetDocumentDeliveryReportSelection"
+                           Label="Document type"
+                           Variant="Variant.Outlined"
+                           Value="deliveryReportSelection"
+                           ValueChanged="SetDeliveryReportSelection">
+                    <MudSelectItem T="BudgetDocumentDeliveryReportSelection" Value="BudgetDocumentDeliveryReportSelection.Standard">Standard</MudSelectItem>
+                    <MudSelectItem T="BudgetDocumentDeliveryReportSelection" Value="BudgetDocumentDeliveryReportSelection.Advanced">Advanced</MudSelectItem>
+                    <MudSelectItem T="BudgetDocumentDeliveryReportSelection" Value="BudgetDocumentDeliveryReportSelection.Both">Standard and Advanced</MudSelectItem>
+                </MudSelect>
+                <p>@DeliveryReportDescription</p>
+            </div>
+
             @if (!usesDefaultDeliverySchedule)
             {
                 <div class="delivery-schedule-editor">
@@ -92,6 +110,12 @@
                     <span>@deliverySuccessMessage</span>
                 }
             </div>
+            @if (!string.IsNullOrWhiteSpace(deliveryWarningMessage))
+            {
+                <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Dense="true">
+                    @deliveryWarningMessage
+                </MudAlert>
+            }
         }
     </MudPaper>
 

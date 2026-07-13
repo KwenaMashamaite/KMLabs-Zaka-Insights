@@ -22,6 +22,8 @@ public partial class Documents
     private bool isEmailDialogOpen;
     private bool isSendingEmail;
     private BudgetReportType reportType = BudgetReportType.Standard;
+    private BudgetDocumentDeliveryReportSelection emailReportSelection =
+        BudgetDocumentDeliveryReportSelection.Standard;
     private string? errorMessage;
     private string? emailErrorMessage;
     private string? emailSuccessMessage;
@@ -29,6 +31,19 @@ public partial class Documents
     private string ReportTypeDescription => reportType == BudgetReportType.Standard
         ? "A clear breakdown of your budget performance, spending and transactions."
         : "A deeper review with tailored insights, interpretations and recommendations.";
+
+    private string EmailReportDescription => emailReportSelection switch
+    {
+        BudgetDocumentDeliveryReportSelection.Advanced =>
+            "The Advanced report includes tailored insights, interpretations and recommendations.",
+        BudgetDocumentDeliveryReportSelection.Both =>
+            "Both the calculation-based Standard report and the insight-rich Advanced report will be attached.",
+        _ => "The Standard report provides a calculation-based breakdown without AI-generated analysis."
+    };
+
+    private string EmailReportLabel => emailReportSelection == BudgetDocumentDeliveryReportSelection.Both
+        ? "Standard and Advanced versions"
+        : $"{emailReportSelection} version";
 
     private IReadOnlyList<GeneratedDocumentInfo> VisibleDocuments => string.IsNullOrWhiteSpace(documentSearch)
         ? documents
@@ -104,6 +119,9 @@ public partial class Documents
     {
         emailErrorMessage = null;
         emailSuccessMessage = null;
+        emailReportSelection = reportType == BudgetReportType.Advanced
+            ? BudgetDocumentDeliveryReportSelection.Advanced
+            : BudgetDocumentDeliveryReportSelection.Standard;
         isEmailDialogOpen = true;
     }
 
@@ -127,10 +145,12 @@ public partial class Documents
         try
         {
             await Client.PostAsync<object, bool>(
-                $"api/documents/{Uri.EscapeDataString(selectedDocument.Id)}/email?reportType={reportType}",
+                $"api/documents/{Uri.EscapeDataString(selectedDocument.Id)}/email?reportSelection={emailReportSelection}",
                 new { });
             isEmailDialogOpen = false;
-            emailSuccessMessage = "The document was sent to your registered email address.";
+            emailSuccessMessage = emailReportSelection == BudgetDocumentDeliveryReportSelection.Both
+                ? "Both documents were sent to your registered email address."
+                : "The document was sent to your registered email address.";
         }
         catch (Exception ex)
         {

@@ -6,6 +6,8 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using KMLabs.ZakaInsights.Application.Models;
 using KMLabs.ZakaInsights.DataAccess.Auth.Entities;
+using KMLabs.ZakaInsights.DTOs.Documents;
+using KMLabs.ZakaInsights.DTOs.Settings;
 
 namespace KMLabs.ZakaInsights.Application.Services
 {
@@ -61,9 +63,14 @@ namespace KMLabs.ZakaInsights.Application.Services
         /// <inheritdoc />
         public async Task DeliverAsync(
             string documentId,
-            KMLabs.ZakaInsights.DTOs.Documents.BudgetReportType reportType,
+            BudgetDocumentDeliveryReportSelection reportSelection,
             CancellationToken ct = default)
         {
+            if (!Enum.IsDefined(reportSelection))
+            {
+                throw new InvalidOperationException("Select a valid budget report type.");
+            }
+
             var user = await _authDb.Users
                 .AsNoTracking()
                 .FirstOrDefaultAsync(item => item.Id == _currentUserContext.UserId, ct)
@@ -72,7 +79,13 @@ namespace KMLabs.ZakaInsights.Application.Services
                 .FirstOrDefault(document => document.Id == documentId)
                 ?? throw new KeyNotFoundException("The requested document was not found.");
 
-            await DeliverAsync(user.Email, user.Name, documentInfo, false, reportType, ct);
+            await DeliverAsync(
+                user.Email,
+                user.Name,
+                documentInfo,
+                false,
+                GetReportTypes(reportSelection),
+                ct);
         }
 
         /// <inheritdoc />
@@ -127,13 +140,18 @@ namespace KMLabs.ZakaInsights.Application.Services
                         (nextPeriodEnd.HasValue && localNow >= nextPeriodEnd.Value.Date))
                         continue;
 
-                    await DeliverAsync(user.Email, user.Name, documentInfo, true, KMLabs.ZakaInsights.DTOs.Documents.BudgetReportType.Standard, ct);
+                    var reportTypes = GetAutomatedReportTypes(
+                        user.Settings?.BudgetDocumentDeliveryReportSelection ??
+                        (int)BudgetDocumentDeliveryReportSelection.Standard);
+                    await DeliverAsync(user.Email, user.Name, documentInfo, true, reportTypes, ct);
                     if (user.Settings == null)
                     {
                         user.Settings = new UserSettings { UserId = user.Id };
                         _authDb.UserSettings.Add(user.Settings);
                     }
-                    user.Settings.LastBudgetDocumentDeliveredPeriodEnd = documentInfo.PeriodEnd;
+                    user.Settings.LastBudgetDocumentDeliveredPeriodEnd = DateTime.SpecifyKind(
+                        documentInfo.PeriodEnd.Date,
+                        DateTimeKind.Utc);
                     user.Settings.UpdatedAt = DateTime.UtcNow;
                     await _authDb.SaveChangesAsync(ct);
                     deliveredCount++;
@@ -157,28 +175,66 @@ namespace KMLabs.ZakaInsights.Application.Services
         private async Task DeliverAsync(
             string email,
             string name,
-            KMLabs.ZakaInsights.DTOs.Documents.GeneratedDocumentInfo documentInfo,
+            GeneratedDocumentInfo documentInfo,
             bool automated,
-            KMLabs.ZakaInsights.DTOs.Documents.BudgetReportType reportType,
+            IReadOnlyCollection<BudgetReportType> reportTypes,
             CancellationToken ct)
         {
-            var document = automated
-                ? await _documentGenerationService.GenerateDeliverableAsync(documentInfo.Id, reportType, ct)
-                : await _documentGenerationService.GenerateAsync(documentInfo.Id, reportType, ct);
+            var documents = new List<GeneratedDocument>(reportTypes.Count);
+            foreach (var reportType in reportTypes)
+            {
+                ct.ThrowIfCancellationRequested();
+                documents.Add(automated
+                    ? await _documentGenerationService.GenerateDeliverableAsync(documentInfo.Id, reportType, ct)
+                    : await _documentGenerationService.GenerateAsync(documentInfo.Id, reportType, ct));
+            }
+
+            var reportSelection = ToReportSelection(reportTypes);
             var body = await _razorComponentRenderer.RenderAsync<BudgetDocumentReady>(
                 new Dictionary<string, object?>
                 {
                     [nameof(BudgetDocumentReady.Name)] = name,
                     [nameof(BudgetDocumentReady.PeriodStart)] = documentInfo.PeriodStart,
-                    [nameof(BudgetDocumentReady.PeriodEnd)] = documentInfo.PeriodEnd
+                    [nameof(BudgetDocumentReady.PeriodEnd)] = documentInfo.PeriodEnd,
+                    [nameof(BudgetDocumentReady.ReportSelection)] = reportSelection
                 });
             await _emailSender.SendAsync(
                 email,
                 name,
                 $"Your budget insights for {documentInfo.PeriodEnd:MMMM yyyy}",
                 body,
-                document,
+                documents,
                 ct);
+        }
+
+        private static IReadOnlyCollection<BudgetReportType> GetAutomatedReportTypes(int selection)
+        {
+            return GetReportTypes((BudgetDocumentDeliveryReportSelection)selection);
+        }
+
+        private static IReadOnlyCollection<BudgetReportType> GetReportTypes(
+            BudgetDocumentDeliveryReportSelection selection)
+        {
+            return selection switch
+            {
+                BudgetDocumentDeliveryReportSelection.Advanced => [BudgetReportType.Advanced],
+                BudgetDocumentDeliveryReportSelection.Both =>
+                    [BudgetReportType.Standard, BudgetReportType.Advanced],
+                _ => [BudgetReportType.Standard]
+            };
+        }
+
+        private static BudgetDocumentDeliveryReportSelection ToReportSelection(
+            IReadOnlyCollection<BudgetReportType> reportTypes)
+        {
+            if (reportTypes.Count > 1)
+            {
+                return BudgetDocumentDeliveryReportSelection.Both;
+            }
+
+            return reportTypes.Contains(BudgetReportType.Advanced)
+                ? BudgetDocumentDeliveryReportSelection.Advanced
+                : BudgetDocumentDeliveryReportSelection.Standard;
         }
     }
 }

@@ -16,10 +16,11 @@ namespace KMLabs.ZakaInsights.Application.Interfaces
         /// Delivers a selected document to the signed-in user's registered email address.
         /// </summary>
         /// <param name="documentId">The identifier of the document to deliver.</param>
+        /// <param name="reportSelection">The report attachments to include in the email.</param>
         /// <param name="ct">A token used to cancel the operation.</param>
         Task DeliverAsync(
             string documentId,
-            KMLabs.ZakaInsights.DTOs.Documents.BudgetReportType reportType,
+            KMLabs.ZakaInsights.DTOs.Settings.BudgetDocumentDeliveryReportSelection reportSelection,
             CancellationToken ct = default);
     }
 }

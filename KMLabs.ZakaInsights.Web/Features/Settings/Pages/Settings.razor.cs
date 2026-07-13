@@ -29,14 +29,29 @@ namespace KMLabs.ZakaInsights.Web.Features.Settings.Pages
         private TimeSpan defaultDeliveryTime;
         private string deliveryTimeZoneId = string.Empty;
         private string? deliverySuccessMessage;
+        private string? deliveryWarningMessage;
+        private BudgetDocumentDeliveryReportSelection deliveryReportSelection =
+            BudgetDocumentDeliveryReportSelection.Standard;
         private bool savedUsesDefaultDeliverySchedule = true;
         private int? savedDeliveryDayOfMonth;
         private TimeSpan? savedDeliveryTime;
+        private BudgetDocumentDeliveryReportSelection savedDeliveryReportSelection =
+            BudgetDocumentDeliveryReportSelection.Standard;
 
         private bool HasDeliveryScheduleChanges =>
             usesDefaultDeliverySchedule != savedUsesDefaultDeliverySchedule ||
+            deliveryReportSelection != savedDeliveryReportSelection ||
             (!usesDefaultDeliverySchedule &&
                 (deliveryDayOfMonth != savedDeliveryDayOfMonth || deliveryTime != savedDeliveryTime));
+
+        private string DeliveryReportDescription => deliveryReportSelection switch
+        {
+            BudgetDocumentDeliveryReportSelection.Advanced =>
+                "Includes the complete report with AI-generated insights, interpretations and recommendations.",
+            BudgetDocumentDeliveryReportSelection.Both =>
+                "Sends both the calculation-based Standard report and the insight-rich Advanced report.",
+            _ => "Includes the calculation-based report without AI-generated analysis."
+        };
 
         protected override void OnInitialized()
         {
@@ -67,19 +82,31 @@ namespace KMLabs.ZakaInsights.Web.Features.Settings.Pages
         private void SetUsesDefaultDeliverySchedule(bool value)
         {
             usesDefaultDeliverySchedule = value;
-            deliverySuccessMessage = null;
+            ClearDeliveryMessages();
         }
 
         private void SetDeliveryDayOfMonth(int? value)
         {
             deliveryDayOfMonth = value;
-            deliverySuccessMessage = null;
+            ClearDeliveryMessages();
         }
 
         private void SetDeliveryTime(TimeSpan? value)
         {
             deliveryTime = value;
+            ClearDeliveryMessages();
+        }
+
+        private void SetDeliveryReportSelection(BudgetDocumentDeliveryReportSelection value)
+        {
+            deliveryReportSelection = value;
+            ClearDeliveryMessages();
+        }
+
+        private void ClearDeliveryMessages()
+        {
             deliverySuccessMessage = null;
+            deliveryWarningMessage = null;
         }
 
         private async Task SaveDeliverySettingsAsync()
@@ -94,12 +121,16 @@ namespace KMLabs.ZakaInsights.Web.Features.Settings.Pages
                     usesDefaultDeliverySchedule ? null : deliveryDayOfMonth,
                     usesDefaultDeliverySchedule || !deliveryTime.HasValue
                         ? null
-                        : TimeOnly.FromTimeSpan(deliveryTime.Value));
+                        : TimeOnly.FromTimeSpan(deliveryTime.Value),
+                    deliveryReportSelection);
                 var settings = await ZakaInsightsClient.PutAsync<UpdateBudgetDocumentDeliverySettings, BudgetDocumentDeliverySettings>(
                     "api/settings/budget-document-delivery",
                     request);
                 ApplyDeliverySettings(settings);
                 deliverySuccessMessage = "Delivery schedule saved.";
+                deliveryWarningMessage = settings.CurrentReportWillBeResent
+                    ? "This report was already sent. It will be sent again at the newly selected date and time."
+                    : null;
             }
             catch (Exception ex) { errorMessage = ex.Message; }
             finally { isSavingDeliverySettings = false; }
@@ -113,9 +144,11 @@ namespace KMLabs.ZakaInsights.Web.Features.Settings.Pages
             defaultDeliveryDay = settings.DefaultDayOfMonth;
             defaultDeliveryTime = settings.DefaultRunAt.ToTimeSpan();
             deliveryTimeZoneId = settings.TimeZoneId;
+            deliveryReportSelection = settings.ReportSelection;
             savedUsesDefaultDeliverySchedule = usesDefaultDeliverySchedule;
             savedDeliveryDayOfMonth = deliveryDayOfMonth;
             savedDeliveryTime = deliveryTime;
+            savedDeliveryReportSelection = deliveryReportSelection;
         }
 
         private async Task LoadDocumentPasswordStatusAsync()

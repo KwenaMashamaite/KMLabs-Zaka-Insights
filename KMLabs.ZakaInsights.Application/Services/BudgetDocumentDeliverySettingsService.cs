@@ -60,6 +60,11 @@ namespace KMLabs.ZakaInsights.Application.Services
             UpdateBudgetDocumentDeliverySettings request,
             CancellationToken ct = default)
         {
+            if (!Enum.IsDefined(request.ReportSelection))
+            {
+                throw new InvalidOperationException("Select a valid budget report type.");
+            }
+
             int? dayOfMonth = null;
             TimeOnly? runAt = null;
 
@@ -70,7 +75,9 @@ namespace KMLabs.ZakaInsights.Application.Services
                 runAt = request.RunAt
                     ?? throw new InvalidOperationException("Select a delivery time.");
                 if (dayOfMonth is < 1 or > 31)
+                {
                     throw new InvalidOperationException("Select a delivery date between day 1 and day 31.");
+                }
 
                 await ValidateWindowAsync(dayOfMonth.Value, runAt.Value, ct);
             }
@@ -83,11 +90,64 @@ namespace KMLabs.ZakaInsights.Application.Services
                 _authDb.UserSettings.Add(entity);
             }
 
+            var scheduleChanged =
+                entity.BudgetDocumentDeliveryDayOfMonth != dayOfMonth ||
+                entity.BudgetDocumentDeliveryTime != runAt;
+            var effectiveDayOfMonth = dayOfMonth ?? _defaults.DayOfMonth;
+            var effectiveRunAt = runAt ?? _defaults.RunAt;
+            var currentReportWillBeResent = scheduleChanged &&
+                await WillResendCurrentReportAsync(
+                    entity.LastBudgetDocumentDeliveredPeriodEnd,
+                    effectiveDayOfMonth,
+                    effectiveRunAt,
+                    ct);
+
             entity.BudgetDocumentDeliveryDayOfMonth = dayOfMonth;
             entity.BudgetDocumentDeliveryTime = runAt;
+            entity.BudgetDocumentDeliveryReportSelection = (int)request.ReportSelection;
+            if (currentReportWillBeResent)
+            {
+                entity.LastBudgetDocumentDeliveredPeriodEnd = null;
+            }
+
             entity.UpdatedAt = DateTime.UtcNow;
             await _authDb.SaveChangesAsync(ct);
-            return ToDto(entity);
+            return ToDto(entity, currentReportWillBeResent);
+        }
+
+        private async Task<bool> WillResendCurrentReportAsync(
+            DateTime? lastDeliveredPeriodEnd,
+            int dayOfMonth,
+            TimeOnly runAt,
+            CancellationToken ct)
+        {
+            if (!lastDeliveredPeriodEnd.HasValue)
+            {
+                return false;
+            }
+
+            var periods = (await _budgetService.GetSalariesAsync(ct))
+                .OrderBy(item => item.PeriodEndDate)
+                .ToList();
+            if (periods.Count < 2)
+            {
+                return false;
+            }
+
+            var closedPeriod = periods[^2];
+            var nextPeriod = periods[^1];
+            if (lastDeliveredPeriodEnd.Value.Date != closedPeriod.PeriodEndDate.Date)
+            {
+                return false;
+            }
+
+            var deliveryAt = BudgetDocumentDeliverySchedule.FindOccurrence(
+                closedPeriod.PeriodEndDate,
+                nextPeriod.PeriodEndDate,
+                dayOfMonth,
+                runAt);
+            var localNow = TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, _defaults.TimeZone);
+            return deliveryAt.HasValue && deliveryAt.Value > localNow;
         }
 
         private async Task ValidateWindowAsync(int dayOfMonth, TimeOnly runAt, CancellationToken ct)
@@ -111,16 +171,24 @@ namespace KMLabs.ZakaInsights.Application.Services
             }
         }
 
-        private BudgetDocumentDeliverySettings ToDto(UserSettings? settings)
+        private BudgetDocumentDeliverySettings ToDto(
+            UserSettings? settings,
+            bool currentReportWillBeResent = false)
         {
             var usesDefault = settings?.BudgetDocumentDeliveryDayOfMonth is null;
+            var reportSelection = settings != null &&
+                Enum.IsDefined(typeof(BudgetDocumentDeliveryReportSelection), settings.BudgetDocumentDeliveryReportSelection)
+                    ? (BudgetDocumentDeliveryReportSelection)settings.BudgetDocumentDeliveryReportSelection
+                    : BudgetDocumentDeliveryReportSelection.Standard;
             return new BudgetDocumentDeliverySettings(
                 usesDefault,
                 settings?.BudgetDocumentDeliveryDayOfMonth ?? _defaults.DayOfMonth,
                 settings?.BudgetDocumentDeliveryTime ?? _defaults.RunAt,
                 _defaults.DayOfMonth,
                 _defaults.RunAt,
-                _defaults.TimeZone.Id);
+                _defaults.TimeZone.Id,
+                reportSelection,
+                currentReportWillBeResent);
         }
     }
 }
