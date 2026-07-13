@@ -4381,6 +4381,12 @@ body.dark-mode .apexcharts-menu-item:hover {
     box-shadow: 4px 4px 0 #000;
 }
 
+.budget-list button.system-budget-card {
+    min-height: 112px;
+    max-height: 112px;
+    align-items: center;
+}
+
 .budget-list span,
 .budget-detail-header {
     display: flex;
@@ -4440,6 +4446,11 @@ body.dark-mode .apexcharts-menu-item:hover {
 .budget-card-title {
     font-size: 1rem;
     padding-right: 56px;
+}
+
+.system-budget-card .budget-card-title {
+    line-height: 1.1;
+    padding-right: 0;
 }
 
 .budget-recurring-badge {

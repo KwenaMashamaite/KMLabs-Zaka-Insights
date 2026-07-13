@@ -312,34 +312,50 @@
                             }
                         </div>
 
-                        <div class="budget-stats">
-                            <div>
-                                <span>Budget</span>
-                                <strong>@(SelectedBudget.IsSystemGenerated ? "N/A" : FormatCurrency(SelectedBudget.Amount))</strong>
-                            </div>
-                            <div>
-                                <span>Spent</span>
-                                <strong>@FormatCurrency(SelectedBudget.SpentAmount)</strong>
-                                <small>@GetBudgetUsage(SelectedBudget).ToString("0.#")%</small>
-                            </div>
-                            @if (IsOverBudget(SelectedBudget))
-                            {
+                        @if (IsIncomeSystemBudget(SelectedBudget))
+                        {
+                            <div class="budget-stats budget-stats-compact">
                                 <div>
-                                    <span>Over budget</span>
-                                    <strong>@FormatCurrency(GetBudgetOverspendAmount(SelectedBudget))</strong>
-                                    <small>@GetBudgetOverspendUsage(SelectedBudget).ToString("0.#")%</small>
+                                    <span>Amount</span>
+                                    <strong>@FormatCurrency(SelectedBudget.SpentAmount)</strong>
                                 </div>
-                            }
-                            <div>
-                                <span>Remaining</span>
-                                <strong>@(SelectedBudget.IsSystemGenerated ? "N/A" : FormatCurrency(GetBudgetRemainingAmount(SelectedBudget)))</strong>
-                                <small>@(SelectedBudget.IsSystemGenerated ? "N/A" : $"{GetBudgetRemainingUsage(SelectedBudget):0.#}%")</small>
+                                <div>
+                                    <span>Transactions</span>
+                                    <strong>@SelectedBudget.TransactionCount.ToString("N0")</strong>
+                                </div>
                             </div>
-                            <div>
-                                <span>Transactions</span>
-                                <strong>@SelectedBudget.TransactionCount.ToString("N0")</strong>
+                        }
+                        else
+                        {
+                            <div class="budget-stats">
+                                <div>
+                                    <span>Budget</span>
+                                    <strong>@(SelectedBudget.IsSystemGenerated ? "N/A" : FormatCurrency(SelectedBudget.Amount))</strong>
+                                </div>
+                                <div>
+                                    <span>Spent</span>
+                                    <strong>@FormatCurrency(SelectedBudget.SpentAmount)</strong>
+                                    <small>@GetBudgetUsage(SelectedBudget).ToString("0.#")%</small>
+                                </div>
+                                @if (IsOverBudget(SelectedBudget))
+                                {
+                                    <div>
+                                        <span>Over budget</span>
+                                        <strong>@FormatCurrency(GetBudgetOverspendAmount(SelectedBudget))</strong>
+                                        <small>@GetBudgetOverspendUsage(SelectedBudget).ToString("0.#")%</small>
+                                    </div>
+                                }
+                                <div>
+                                    <span>Remaining</span>
+                                    <strong>@(SelectedBudget.IsSystemGenerated ? "N/A" : FormatCurrency(GetBudgetRemainingAmount(SelectedBudget)))</strong>
+                                    <small>@(SelectedBudget.IsSystemGenerated ? "N/A" : $"{GetBudgetRemainingUsage(SelectedBudget):0.#}%")</small>
+                                </div>
+                                <div>
+                                    <span>Transactions</span>
+                                    <strong>@SelectedBudget.TransactionCount.ToString("N0")</strong>
+                                </div>
                             </div>
-                        </div>
+                        }
 
                         <div class="budget-rule-summary">
                             <div class="panel-subheading">

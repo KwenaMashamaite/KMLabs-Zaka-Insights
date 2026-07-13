@@ -16,6 +16,8 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
         private const string CapitecProvider = "Capitec";
         private const string DiscoveryProvider = "Discovery";
         private const string DefaultBudgetIconKey = "budget";
+        private const string UnallocatedSystemBudgetName = "Unallocated spend";
+        private const string IncomeSystemBudgetName = "Income";
         private static readonly CultureInfo CurrencyCulture = CultureInfo.GetCultureInfo("en-ZA");
         private static readonly IReadOnlyList<BudgetIconOption> BudgetIconOptions =
         [
@@ -180,7 +182,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
 
         private BudgetSalary? SelectedSalary => salaries.FirstOrDefault(salary => GetSalaryKey(salary) == selectedSalaryKey);
 
-        private Budget? SelectedUnbudgetedBudget => FilteredBudgets.FirstOrDefault(budget => budget.IsSystemGenerated);
+        private Budget? SelectedUnbudgetedBudget => FilteredBudgets.FirstOrDefault(IsUnallocatedSystemBudget);
 
         private IReadOnlyList<BudgetRuleDisplayRow> SelectedBudgetRuleRows =>
             SelectedBudget == null ? [] : GetBudgetRuleRows(SelectedBudget.Rules);
@@ -199,7 +201,9 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
 
         private int SelectedUnbudgetedTransactionCount => SelectedUnbudgetedBudget?.TransactionCount ?? 0;
 
-        private decimal SelectedTotalBudgetSpend => FilteredBudgets.Sum(budget => budget.SpentAmount);
+        private decimal SelectedTotalBudgetSpend => FilteredBudgets
+            .Where(budget => !IsIncomeSystemBudget(budget))
+            .Sum(budget => budget.SpentAmount);
 
         private string BudgetDialogTitle => editingBudgetId.HasValue ? "Edit budget" : "New budget";
 
@@ -425,6 +429,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
                 }
 
                 var items = FilteredBudgets
+                    .Where(budget => !IsIncomeSystemBudget(budget))
                     .Select(budget => new BudgetBreakdownItem(
                         budget.Name,
                         budget.IsSystemGenerated ? budget.SpentAmount : budget.Amount,
@@ -1175,7 +1180,18 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
 
         private string GetBudgetCardClass(Budget budget)
         {
-            return budget.Id == SelectedBudget?.Id ? "selected" : string.Empty;
+            var classes = new List<string>();
+            if (budget.Id == SelectedBudget?.Id)
+            {
+                classes.Add("selected");
+            }
+
+            if (budget.IsSystemGenerated)
+            {
+                classes.Add("system-budget-card");
+            }
+
+            return string.Join(' ', classes);
         }
 
         private static string GetBudgetIcon(string? icon)
@@ -1250,6 +1266,11 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
 
         private decimal GetBudgetUsage(Budget budget)
         {
+            if (IsIncomeSystemBudget(budget))
+            {
+                return 0m;
+            }
+
             if (budget.IsSystemGenerated)
             {
                 return GetUnbudgetedContribution();
@@ -1286,6 +1307,18 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
         private static bool IsOverBudget(Budget budget)
         {
             return GetBudgetOverspendAmount(budget) > 0m;
+        }
+
+        private static bool IsUnallocatedSystemBudget(Budget budget)
+        {
+            return budget.IsSystemGenerated &&
+                string.Equals(budget.Name, UnallocatedSystemBudgetName, StringComparison.OrdinalIgnoreCase);
+        }
+
+        private static bool IsIncomeSystemBudget(Budget budget)
+        {
+            return budget.IsSystemGenerated &&
+                string.Equals(budget.Name, IncomeSystemBudgetName, StringComparison.OrdinalIgnoreCase);
         }
 
         private static decimal GetBudgetOverspendUsage(Budget budget)
@@ -1354,6 +1387,11 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
 
         private string FormatBudgetListAmount(Budget budget)
         {
+            if (IsIncomeSystemBudget(budget))
+            {
+                return FormatCurrency(budget.SpentAmount);
+            }
+
             var usage = GetBudgetUsage(budget).ToString("0.#", CultureInfo.InvariantCulture);
             return budget.IsSystemGenerated
                 ? $"{FormatCurrency(budget.SpentAmount)} ({usage}%)"
@@ -1372,6 +1410,11 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
 
         private static string GetBudgetBasisLabel(Budget budget)
         {
+            if (IsIncomeSystemBudget(budget))
+            {
+                return "System income";
+            }
+
             if (budget.IsSystemGenerated)
             {
                 return "System budget";
