@@ -4,6 +4,7 @@ using KMLabs.ZakaInsights.Application.Interfaces;
 using KMLabs.ZakaInsights.Application.Models;
 using KMLabs.ZakaInsights.DTOs.Budgets;
 using KMLabs.ZakaInsights.DTOs.Documents;
+using KMLabs.ZakaInsights.DTOs.Features;
 using QuestPDF.Fluent;
 using QuestPDF.Helpers;
 using QuestPDF.Infrastructure;
@@ -42,6 +43,7 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
     private readonly IBudgetService _budgetService;
     private readonly IUserSettingsService _userSettingsService;
     private readonly IBudgetAnalysisAgent _budgetAnalysisAgent;
+    private readonly IFeatureAvailabilityService _featureAvailability;
 
     static DocumentGenerationService()
     {
@@ -53,14 +55,18 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
     /// </summary>
     /// <param name="budgetService">The service that provides budget and salary information.</param>
     /// <param name="userSettingsService">The service that provides document protection settings.</param>
+    /// <param name="budgetAnalysisAgent">The focused agent that produces Advanced report narratives.</param>
+    /// <param name="featureAvailability">The service that controls optional report capabilities.</param>
     public DocumentGenerationService(
         IBudgetService budgetService,
         IUserSettingsService userSettingsService,
-        IBudgetAnalysisAgent budgetAnalysisAgent)
+        IBudgetAnalysisAgent budgetAnalysisAgent,
+        IFeatureAvailabilityService featureAvailability)
     {
         _budgetService = budgetService;
         _userSettingsService = userSettingsService;
         _budgetAnalysisAgent = budgetAnalysisAgent;
+        _featureAvailability = featureAvailability;
     }
 
     /// <inheritdoc />
@@ -122,6 +128,12 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
         BudgetReportType reportType,
         CancellationToken ct)
     {
+        if (reportType == BudgetReportType.Advanced &&
+            !await _featureAvailability.IsEnabledAsync(FeatureNames.AdvancedBudgetReports, ct))
+        {
+            throw new InvalidOperationException("Advanced budget reports are not currently available.");
+        }
+
         var password = await _userSettingsService.GetDocumentPasswordAsync(ct)
             ?? throw new InvalidOperationException(
                 "Set a document password in Settings before viewing documents.");

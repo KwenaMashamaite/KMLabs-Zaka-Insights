@@ -4,6 +4,7 @@ using KMLabs.ZakaInsights.Application.Security;
 using KMLabs.ZakaInsights.DataAccess.Auth.Context;
 using KMLabs.ZakaInsights.DataAccess.Auth.Entities;
 using KMLabs.ZakaInsights.DTOs.Settings;
+using KMLabs.ZakaInsights.DTOs.Features;
 using Microsoft.EntityFrameworkCore;
 
 namespace KMLabs.ZakaInsights.Application.Services
@@ -17,6 +18,7 @@ namespace KMLabs.ZakaInsights.Application.Services
         private readonly IBudgetService _budgetService;
         private readonly ICurrentUserContext _currentUser;
         private readonly BudgetDocumentDeliveryDefaults _defaults;
+        private readonly IFeatureAvailabilityService _featureAvailability;
 
         /// <summary>
         /// Creates a service that manages user-specific automated budget report delivery settings.
@@ -25,16 +27,19 @@ namespace KMLabs.ZakaInsights.Application.Services
         /// <param name="budgetService">The service that provides budget-period boundaries for validation.</param>
         /// <param name="currentUser">The signed-in user context.</param>
         /// <param name="defaults">The application-configured fallback delivery schedule.</param>
+        /// <param name="featureAvailability">The service that controls optional report capabilities.</param>
         public BudgetDocumentDeliverySettingsService(
             AuthDbContext authDb,
             IBudgetService budgetService,
             ICurrentUserContext currentUser,
-            BudgetDocumentDeliveryDefaults defaults)
+            BudgetDocumentDeliveryDefaults defaults,
+            IFeatureAvailabilityService featureAvailability)
         {
             _authDb = authDb;
             _budgetService = budgetService;
             _currentUser = currentUser;
             _defaults = defaults;
+            _featureAvailability = featureAvailability;
         }
 
         /// <summary>
@@ -63,6 +68,12 @@ namespace KMLabs.ZakaInsights.Application.Services
             if (!Enum.IsDefined(request.ReportSelection))
             {
                 throw new InvalidOperationException("Select a valid budget report type.");
+            }
+
+            if (request.ReportSelection != BudgetDocumentDeliveryReportSelection.Standard &&
+                !await _featureAvailability.IsEnabledAsync(FeatureNames.AdvancedBudgetReports, ct))
+            {
+                throw new InvalidOperationException("Advanced budget reports are not currently available.");
             }
 
             int? dayOfMonth = null;

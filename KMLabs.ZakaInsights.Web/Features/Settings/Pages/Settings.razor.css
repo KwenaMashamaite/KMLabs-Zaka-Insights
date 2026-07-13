@@ -25,6 +25,10 @@
     font-size: .86rem;
 }
 
+.delivery-report-selection ::deep .mud-alert {
+    grid-column: 1 / -1;
+}
+
 .delivery-report-selection p {
     grid-column: 1 / -1;
     margin: 0;

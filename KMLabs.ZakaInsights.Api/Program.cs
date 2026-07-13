@@ -3,7 +3,10 @@ using KMLabs.ZakaInsights.Api.Auth;
 using KMLabs.ZakaInsights.Api.ExceptionHandling;
 using KMLabs.ZakaInsights.Api.Extensions;
 using KMLabs.ZakaInsights.Application.Extensions;
+using KMLabs.ZakaInsights.Application.Interfaces;
+using KMLabs.ZakaInsights.Api.Services;
 using Microsoft.AspNetCore.Authentication;
+using Microsoft.FeatureManagement;
 using Microsoft.OpenApi;
 using NLog;
 using NLog.Web;
@@ -27,6 +30,8 @@ try
     builder.Services.AddBudgetCreationJob(builder.Configuration);
     builder.Services.AddBudgetDocumentDeliveryJob(builder.Configuration);
     builder.Services.AddApiServices();
+    builder.Services.AddFeatureManagement();
+    builder.Services.AddScoped<IFeatureAvailabilityService, FeatureAvailabilityService>();
     builder.Services.AddHttpClient();
     builder.Services.AddHttpContextAccessor();
 

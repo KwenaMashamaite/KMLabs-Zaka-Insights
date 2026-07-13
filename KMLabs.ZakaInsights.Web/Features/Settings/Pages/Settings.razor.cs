@@ -2,6 +2,8 @@ using KMLabs.ZakaInsights.DTOs.Settings;
 using KMLabs.ZakaInsights.Web.Clients;
 using KMLabs.ZakaInsights.Web.Features.Settings.Services;
 using Microsoft.AspNetCore.Components;
+using KMLabs.ZakaInsights.DTOs.Features;
+using KMLabs.ZakaInsights.Web.Features.FeatureManagement.Services;
 
 namespace KMLabs.ZakaInsights.Web.Features.Settings.Pages
 {
@@ -13,6 +15,9 @@ namespace KMLabs.ZakaInsights.Web.Features.Settings.Pages
         [Inject]
         private IZakaInsightsClient ZakaInsightsClient { get; set; } = default!;
 
+        [Inject]
+        private IClientFeatureService ClientFeatureService { get; set; } = default!;
+
         private bool isDarkMode;
         private bool internalTransferMatchingEnabled = true;
         private bool crossBankTransferMatchingEnabled = true;
@@ -22,6 +27,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Settings.Pages
         private bool isDocumentPasswordDialogOpen;
         private bool isLoadingDeliverySettings;
         private bool isSavingDeliverySettings;
+        private bool isAdvancedReportsEnabled;
         private bool usesDefaultDeliverySchedule = true;
         private int? deliveryDayOfMonth;
         private TimeSpan? deliveryTime;
@@ -44,6 +50,10 @@ namespace KMLabs.ZakaInsights.Web.Features.Settings.Pages
             (!usesDefaultDeliverySchedule &&
                 (deliveryDayOfMonth != savedDeliveryDayOfMonth || deliveryTime != savedDeliveryTime));
 
+        private bool HasUnavailableDeliveryReportSelection =>
+            !isAdvancedReportsEnabled &&
+            deliveryReportSelection != BudgetDocumentDeliveryReportSelection.Standard;
+
         private string DeliveryReportDescription => deliveryReportSelection switch
         {
             BudgetDocumentDeliveryReportSelection.Advanced =>
@@ -61,9 +71,23 @@ namespace KMLabs.ZakaInsights.Web.Features.Settings.Pages
 
         protected override async Task OnInitializedAsync()
         {
+            await LoadFeatureStatesAsync();
             await LoadFinancialSettingsAsync();
             await LoadDocumentPasswordStatusAsync();
             await LoadDeliverySettingsAsync();
+        }
+
+        private async Task LoadFeatureStatesAsync()
+        {
+            try
+            {
+                isAdvancedReportsEnabled = await ClientFeatureService.IsEnabledAsync(
+                    FeatureNames.AdvancedBudgetReports);
+            }
+            catch (Exception ex)
+            {
+                errorMessage = ex.Message;
+            }
         }
 
         private async Task LoadDeliverySettingsAsync()

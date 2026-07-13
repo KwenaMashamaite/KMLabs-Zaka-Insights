@@ -71,9 +71,17 @@
                             </div>
                             <MudButtonGroup Color="Color.Primary" Variant="Variant.Outlined" Size="Size.Medium" Class="report-type-buttons">
                                 <MudButton Class="@(reportType == BudgetReportType.Standard ? "active-view-button" : null)" OnClick="() => SetReportTypeAsync(BudgetReportType.Standard)">Standard</MudButton>
-                                <MudButton Class="@(reportType == BudgetReportType.Advanced ? "active-view-button" : null)" OnClick="() => SetReportTypeAsync(BudgetReportType.Advanced)">Advanced</MudButton>
+                                <MudButton Class="@(reportType == BudgetReportType.Advanced ? "active-view-button" : null)"
+                                           Disabled="@(!isAdvancedReportsEnabled)"
+                                           OnClick="() => SetReportTypeAsync(BudgetReportType.Advanced)">Advanced</MudButton>
                             </MudButtonGroup>
                         </div>
+                        @if (!isAdvancedReportsEnabled)
+                        {
+                            <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true" Class="advanced-feature-message">
+                                Advanced reports are not currently available. Standard reports remain available.
+                            </MudAlert>
+                        }
                         @if (isGenerating) { <AppLoading Message="Generating PDF..." /> }
                         <iframe id="document-pdf-viewer" class="document-frame @(isGenerating ? "is-loading" : null)" title="@selectedDocument.Name"></iframe>
                     }
@@ -118,10 +126,20 @@
                            @bind-Value="emailReportSelection"
                            Disabled="isSendingEmail">
                     <MudSelectItem T="BudgetDocumentDeliveryReportSelection" Value="BudgetDocumentDeliveryReportSelection.Standard">Standard</MudSelectItem>
-                    <MudSelectItem T="BudgetDocumentDeliveryReportSelection" Value="BudgetDocumentDeliveryReportSelection.Advanced">Advanced</MudSelectItem>
-                    <MudSelectItem T="BudgetDocumentDeliveryReportSelection" Value="BudgetDocumentDeliveryReportSelection.Both">Standard and Advanced</MudSelectItem>
+                    <MudSelectItem T="BudgetDocumentDeliveryReportSelection"
+                                   Value="BudgetDocumentDeliveryReportSelection.Advanced"
+                                   Disabled="@(!isAdvancedReportsEnabled)">Advanced</MudSelectItem>
+                    <MudSelectItem T="BudgetDocumentDeliveryReportSelection"
+                                   Value="BudgetDocumentDeliveryReportSelection.Both"
+                                   Disabled="@(!isAdvancedReportsEnabled)">Standard and Advanced</MudSelectItem>
                 </MudSelect>
                 <span>@EmailReportDescription</span>
+                @if (!isAdvancedReportsEnabled)
+                {
+                    <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true">
+                        Advanced attachments are not currently available.
+                    </MudAlert>
+                }
             </div>
 
             <div class="modal-actions">

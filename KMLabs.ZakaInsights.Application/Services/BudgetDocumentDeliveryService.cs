@@ -8,6 +8,7 @@ using KMLabs.ZakaInsights.Application.Models;
 using KMLabs.ZakaInsights.DataAccess.Auth.Entities;
 using KMLabs.ZakaInsights.DTOs.Documents;
 using KMLabs.ZakaInsights.DTOs.Settings;
+using KMLabs.ZakaInsights.DTOs.Features;
 
 namespace KMLabs.ZakaInsights.Application.Services
 {
@@ -25,6 +26,7 @@ namespace KMLabs.ZakaInsights.Application.Services
         private readonly IBudgetDocumentEmailSender _emailSender;
         private readonly IRazorComponentRenderer _razorComponentRenderer;
         private readonly ILogger<BudgetDocumentDeliveryService> _logger;
+        private readonly IFeatureAvailabilityService _featureAvailability;
 
         /// <summary>
         /// Creates a new budget document delivery service.
@@ -38,6 +40,7 @@ namespace KMLabs.ZakaInsights.Application.Services
         /// <param name="emailSender">The service that sends generated reports by email.</param>
         /// <param name="razorComponentRenderer">The renderer used to create the customer email body.</param>
         /// <param name="logger">The logger used for delivery diagnostics.</param>
+        /// <param name="featureAvailability">The service that controls optional report capabilities.</param>
         public BudgetDocumentDeliveryService(
             AuthDbContext authDb,
             IUserExecutionContext userExecutionContext,
@@ -47,7 +50,8 @@ namespace KMLabs.ZakaInsights.Application.Services
             BudgetDocumentDeliveryDefaults deliveryDefaults,
             IBudgetDocumentEmailSender emailSender,
             IRazorComponentRenderer razorComponentRenderer,
-            ILogger<BudgetDocumentDeliveryService> logger)
+            ILogger<BudgetDocumentDeliveryService> logger,
+            IFeatureAvailabilityService featureAvailability)
         {
             _authDb = authDb;
             _userExecutionContext = userExecutionContext;
@@ -58,6 +62,7 @@ namespace KMLabs.ZakaInsights.Application.Services
             _emailSender = emailSender;
             _razorComponentRenderer = razorComponentRenderer;
             _logger = logger;
+            _featureAvailability = featureAvailability;
         }
 
         /// <inheritdoc />
@@ -69,6 +74,12 @@ namespace KMLabs.ZakaInsights.Application.Services
             if (!Enum.IsDefined(reportSelection))
             {
                 throw new InvalidOperationException("Select a valid budget report type.");
+            }
+
+            if (reportSelection != BudgetDocumentDeliveryReportSelection.Standard &&
+                !await _featureAvailability.IsEnabledAsync(FeatureNames.AdvancedBudgetReports, ct))
+            {
+                throw new InvalidOperationException("Advanced budget reports are not currently available.");
             }
 
             var user = await _authDb.Users
@@ -140,9 +151,16 @@ namespace KMLabs.ZakaInsights.Application.Services
                         (nextPeriodEnd.HasValue && localNow >= nextPeriodEnd.Value.Date))
                         continue;
 
-                    var reportTypes = GetAutomatedReportTypes(
+                    var reportSelection = ToReportSelection(
                         user.Settings?.BudgetDocumentDeliveryReportSelection ??
                         (int)BudgetDocumentDeliveryReportSelection.Standard);
+                    if (reportSelection != BudgetDocumentDeliveryReportSelection.Standard &&
+                        !await _featureAvailability.IsEnabledAsync(FeatureNames.AdvancedBudgetReports, ct))
+                    {
+                        reportSelection = BudgetDocumentDeliveryReportSelection.Standard;
+                    }
+
+                    var reportTypes = GetReportTypes(reportSelection);
                     await DeliverAsync(user.Email, user.Name, documentInfo, true, reportTypes, ct);
                     if (user.Settings == null)
                     {
@@ -207,9 +225,11 @@ namespace KMLabs.ZakaInsights.Application.Services
                 ct);
         }
 
-        private static IReadOnlyCollection<BudgetReportType> GetAutomatedReportTypes(int selection)
+        private static BudgetDocumentDeliveryReportSelection ToReportSelection(int selection)
         {
-            return GetReportTypes((BudgetDocumentDeliveryReportSelection)selection);
+            return Enum.IsDefined(typeof(BudgetDocumentDeliveryReportSelection), selection)
+                ? (BudgetDocumentDeliveryReportSelection)selection
+                : BudgetDocumentDeliveryReportSelection.Standard;
         }
 
         private static IReadOnlyCollection<BudgetReportType> GetReportTypes(

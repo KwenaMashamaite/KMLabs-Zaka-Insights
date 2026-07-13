@@ -69,6 +69,10 @@ namespace KMLabs.ZakaInsights.Api.Controllers
             {
                 return NotFound();
             }
+            catch (InvalidOperationException ex)
+            {
+                return BadRequest(ApiResponse<object>.ErrorResponse(ex.Message));
+            }
         }
 
         /// <summary>
@@ -97,6 +101,10 @@ namespace KMLabs.ZakaInsights.Api.Controllers
             catch (KeyNotFoundException)
             {
                 return NotFound();
+            }
+            catch (InvalidOperationException ex)
+            {
+                return BadRequest(ApiResponse<object>.ErrorResponse(ex.Message));
             }
         }
     }

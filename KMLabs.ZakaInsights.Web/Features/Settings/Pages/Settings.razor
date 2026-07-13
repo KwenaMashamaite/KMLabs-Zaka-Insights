@@ -71,10 +71,20 @@
                            Value="deliveryReportSelection"
                            ValueChanged="SetDeliveryReportSelection">
                     <MudSelectItem T="BudgetDocumentDeliveryReportSelection" Value="BudgetDocumentDeliveryReportSelection.Standard">Standard</MudSelectItem>
-                    <MudSelectItem T="BudgetDocumentDeliveryReportSelection" Value="BudgetDocumentDeliveryReportSelection.Advanced">Advanced</MudSelectItem>
-                    <MudSelectItem T="BudgetDocumentDeliveryReportSelection" Value="BudgetDocumentDeliveryReportSelection.Both">Standard and Advanced</MudSelectItem>
+                    <MudSelectItem T="BudgetDocumentDeliveryReportSelection"
+                                   Value="BudgetDocumentDeliveryReportSelection.Advanced"
+                                   Disabled="@(!isAdvancedReportsEnabled)">Advanced</MudSelectItem>
+                    <MudSelectItem T="BudgetDocumentDeliveryReportSelection"
+                                   Value="BudgetDocumentDeliveryReportSelection.Both"
+                                   Disabled="@(!isAdvancedReportsEnabled)">Standard and Advanced</MudSelectItem>
                 </MudSelect>
                 <p>@DeliveryReportDescription</p>
+                @if (!isAdvancedReportsEnabled)
+                {
+                    <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true">
+                        Advanced reports are not currently available. Existing Advanced delivery preferences will use the Standard report until the feature is enabled.
+                    </MudAlert>
+                }
             </div>
 
             @if (!usesDefaultDeliverySchedule)
@@ -101,7 +111,7 @@
             <div class="delivery-schedule-actions">
                 <MudButton Variant="Variant.Filled"
                            Color="Color.Primary"
-                           Disabled="@(isSavingDeliverySettings || !HasDeliveryScheduleChanges)"
+                           Disabled="@(isSavingDeliverySettings || !HasDeliveryScheduleChanges || HasUnavailableDeliveryReportSelection)"
                            OnClick="SaveDeliverySettingsAsync">
                     @(isSavingDeliverySettings ? "Saving..." : "Save delivery schedule")
                 </MudButton>

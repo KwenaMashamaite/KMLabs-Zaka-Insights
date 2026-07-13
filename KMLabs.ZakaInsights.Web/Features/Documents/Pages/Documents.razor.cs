@@ -3,6 +3,8 @@ using KMLabs.ZakaInsights.Web.Clients;
 using Microsoft.AspNetCore.Components;
 using Microsoft.JSInterop;
 using KMLabs.ZakaInsights.DTOs.Settings;
+using KMLabs.ZakaInsights.DTOs.Features;
+using KMLabs.ZakaInsights.Web.Features.FeatureManagement.Services;
 
 namespace KMLabs.ZakaInsights.Web.Features.Documents.Pages;
 
@@ -11,6 +13,7 @@ public partial class Documents
     private const string ViewerId = "document-pdf-viewer";
     [Inject] private IZakaInsightsClient Client { get; set; } = default!;
     [Inject] private IJSRuntime Js { get; set; } = default!;
+    [Inject] private IClientFeatureService ClientFeatureService { get; set; } = default!;
     private IReadOnlyList<GeneratedDocumentInfo> documents = [];
     private GeneratedDocumentInfo? selectedDocument;
     private byte[]? selectedContent;
@@ -21,6 +24,7 @@ public partial class Documents
     private bool isGenerating;
     private bool isEmailDialogOpen;
     private bool isSendingEmail;
+    private bool isAdvancedReportsEnabled;
     private BudgetReportType reportType = BudgetReportType.Standard;
     private BudgetDocumentDeliveryReportSelection emailReportSelection =
         BudgetDocumentDeliveryReportSelection.Standard;
@@ -55,6 +59,8 @@ public partial class Documents
     {
         try
         {
+            isAdvancedReportsEnabled = await ClientFeatureService.IsEnabledAsync(
+                FeatureNames.AdvancedBudgetReports);
             var status = await Client.GetAsync<DocumentPasswordStatus>("api/settings/document-password");
             isPasswordRequired = !status.IsSet;
             if (!isPasswordRequired)

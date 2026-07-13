@@ -22,6 +22,7 @@
 .report-type-copy span { color: var(--app-muted); font-size: .8rem; line-height: 1.4; }
 .report-type-buttons { flex: 0 0 auto; }
 .report-type-buttons ::deep .mud-button-root { min-width: 112px; padding-inline: 18px; }
+.advanced-feature-message { margin: 0 18px 16px; }
 .document-email-confirmation { margin: 0; color: var(--app-text); font-size: .95rem; line-height: 1.55; }
 .document-email-selection { display: grid; gap: 8px; }
 .document-email-selection span { color: var(--app-muted); font-size: .84rem; line-height: 1.45; }
