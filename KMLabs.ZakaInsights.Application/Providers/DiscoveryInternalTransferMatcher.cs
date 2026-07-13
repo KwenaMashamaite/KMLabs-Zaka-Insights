@@ -7,6 +7,9 @@ namespace KMLabs.ZakaInsights.Application.Providers
         private static readonly Regex TransferPattern = new(
             @"^\s*inter\s+account\s+transfer\s+(?<direction>to|from)\s+account(?<reference>.*)$",
             RegexOptions.Compiled | RegexOptions.CultureInvariant | RegexOptions.IgnoreCase);
+        private static readonly Regex DiscoveryDebitOrderPattern = new(
+            @"^\s*discbank\s+(?<reference>\d[\d\s-]*)\s*$",
+            RegexOptions.Compiled | RegexOptions.CultureInvariant | RegexOptions.IgnoreCase);
 
         public static IReadOnlySet<int> FindMatchedIndexes(
             IReadOnlyList<DiscoveryInternalTransferCandidate> transactions)
@@ -18,13 +21,18 @@ namespace KMLabs.ZakaInsights.Application.Providers
                 .ToList();
 
             var incoming = parsed
-                .Where(transfer => transfer.IsMoneyIn && transfer.Direction == TransferDirection.From)
+                .Where(transfer =>
+                    transfer.IsMoneyIn &&
+                    transfer.Kind == TransferKind.AccountTransfer &&
+                    transfer.Direction == TransferDirection.From)
                 .ToList();
             var usedIncomingIndexes = new HashSet<int>();
             var matchedIndexes = new HashSet<int>();
 
             foreach (var outgoing in parsed.Where(transfer =>
-                         !transfer.IsMoneyIn && transfer.Direction == TransferDirection.To))
+                         !transfer.IsMoneyIn &&
+                         transfer.Kind == TransferKind.AccountTransfer &&
+                         transfer.Direction == TransferDirection.To))
             {
                 var match = incoming.FirstOrDefault(candidate =>
                     !usedIncomingIndexes.Contains(candidate.Index) &&
@@ -44,10 +52,70 @@ namespace KMLabs.ZakaInsights.Application.Providers
                 usedIncomingIndexes.Add(match.Index);
             }
 
+            var debitOrderIncoming = parsed
+                .Where(transfer => transfer.IsMoneyIn && transfer.Kind == TransferKind.DebitOrder)
+                .ToList();
+            var usedDebitOrderIncomingIndexes = new HashSet<int>();
+
+            foreach (var outgoing in parsed.Where(transfer =>
+                         !transfer.IsMoneyIn && transfer.Kind == TransferKind.DebitOrder))
+            {
+                var match = debitOrderIncoming.FirstOrDefault(candidate =>
+                    !usedDebitOrderIncomingIndexes.Contains(candidate.Index) &&
+                    candidate.Date.Date == outgoing.Date.Date &&
+                    candidate.Amount == outgoing.Amount &&
+                    !string.Equals(candidate.AccountNumber, outgoing.AccountNumber, StringComparison.OrdinalIgnoreCase) &&
+                    DebitOrderReferencesMatch(outgoing, candidate));
+
+                if (match == null)
+                {
+                    continue;
+                }
+
+                matchedIndexes.Add(outgoing.Index);
+                matchedIndexes.Add(match.Index);
+                usedDebitOrderIncomingIndexes.Add(match.Index);
+            }
+
             return matchedIndexes;
         }
 
+        private static ParsedTransfer? ParseDebitOrder(DiscoveryInternalTransferCandidate transaction)
+        {
+            if (!string.Equals(transaction.Category, "Debit Order", StringComparison.OrdinalIgnoreCase))
+            {
+                return null;
+            }
+
+            var accountSuffix = LastFourDigits(transaction.AccountNumber);
+            if (accountSuffix == null)
+            {
+                return null;
+            }
+
+            var referencedAccountSuffix =
+                DiscoveryDebitOrderPattern.Match(transaction.Description) is { Success: true } match
+                    ? LastFourDebitOrderReferenceDigits(match.Groups["reference"].Value)
+                    : null;
+
+            return new ParsedTransfer(
+                transaction.Index,
+                transaction.AccountNumber,
+                accountSuffix,
+                referencedAccountSuffix,
+                transaction.Date,
+                Math.Abs(transaction.Amount),
+                transaction.IsMoneyIn,
+                TransferKind.DebitOrder,
+                transaction.IsMoneyIn ? TransferDirection.From : TransferDirection.To);
+        }
+
         private static ParsedTransfer? Parse(DiscoveryInternalTransferCandidate transaction)
+        {
+            return ParseAccountTransfer(transaction) ?? ParseDebitOrder(transaction);
+        }
+
+        private static ParsedTransfer? ParseAccountTransfer(DiscoveryInternalTransferCandidate transaction)
         {
             var match = TransferPattern.Match(transaction.Description);
             if (!match.Success)
@@ -70,9 +138,25 @@ namespace KMLabs.ZakaInsights.Application.Providers
                 transaction.Date,
                 Math.Abs(transaction.Amount),
                 transaction.IsMoneyIn,
+                TransferKind.AccountTransfer,
                 string.Equals(match.Groups["direction"].Value, "from", StringComparison.OrdinalIgnoreCase)
                     ? TransferDirection.From
                     : TransferDirection.To);
+        }
+
+        private static bool DebitOrderReferencesMatch(ParsedTransfer outgoing, ParsedTransfer incoming)
+        {
+            if (outgoing.ReferencedAccountSuffix == null && incoming.ReferencedAccountSuffix == null)
+            {
+                return true;
+            }
+
+            return
+                (outgoing.ReferencedAccountSuffix == null ||
+                 outgoing.ReferencedAccountSuffix == incoming.AccountSuffix) &&
+                (incoming.ReferencedAccountSuffix == null ||
+                 incoming.ReferencedAccountSuffix == incoming.AccountSuffix ||
+                 incoming.ReferencedAccountSuffix == outgoing.AccountSuffix);
         }
 
         private static string? LastFourDigits(string value)
@@ -81,20 +165,33 @@ namespace KMLabs.ZakaInsights.Application.Providers
             return digits.Length < 4 ? null : digits[^4..];
         }
 
+        private static string? LastFourDebitOrderReferenceDigits(string value)
+        {
+            var accountReference = value.Split('-', 2)[0];
+            return LastFourDigits(accountReference);
+        }
+
         private enum TransferDirection
         {
             To,
             From
         }
 
+        private enum TransferKind
+        {
+            AccountTransfer,
+            DebitOrder
+        }
+
         private sealed record ParsedTransfer(
             int Index,
             string AccountNumber,
             string AccountSuffix,
-            string ReferencedAccountSuffix,
+            string? ReferencedAccountSuffix,
             DateTime Date,
             decimal Amount,
             bool IsMoneyIn,
+            TransferKind Kind,
             TransferDirection Direction);
     }
 
@@ -104,5 +201,6 @@ namespace KMLabs.ZakaInsights.Application.Providers
         DateTime Date,
         string Description,
         decimal Amount,
-        bool IsMoneyIn);
+        bool IsMoneyIn,
+        string Category = "");
 }

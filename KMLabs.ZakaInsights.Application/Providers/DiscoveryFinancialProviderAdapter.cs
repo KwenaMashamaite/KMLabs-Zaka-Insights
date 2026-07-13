@@ -176,7 +176,8 @@ namespace KMLabs.ZakaInsights.Application.Providers
                         transaction.Date,
                         transaction.Description,
                         transaction.MoneyIn ?? transaction.MoneyOut ?? 0m,
-                        transaction.MoneyIn.HasValue))
+                        transaction.MoneyIn.HasValue,
+                        transaction.Category))
                     .ToList());
         }
     }

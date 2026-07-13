@@ -1118,7 +1118,8 @@ namespace KMLabs.ZakaInsights.Application.Services
                             transaction.BudgetTransaction.Date,
                             transaction.BudgetTransaction.Description,
                             GetTransferMatchAmount(transaction.QueryTransaction),
-                            transaction.BudgetTransaction.IsMoneyIn))
+                            transaction.BudgetTransaction.IsMoneyIn,
+                            transaction.BudgetTransaction.Category))
                         .ToList())
                 : new HashSet<int>();
 

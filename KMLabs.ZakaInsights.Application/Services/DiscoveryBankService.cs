@@ -609,7 +609,8 @@ namespace KMLabs.ZakaInsights.Application.Services
                     transaction.TypeOverride ?? transaction.Type,
                     transaction.Details,
                     transaction.Amount,
-                    transaction.IsCredit))
+                    transaction.IsCredit,
+                    transaction.TypeOverride ?? transaction.Type))
                 .ToListAsync(ct);
 
             var matchedIndexes = DiscoveryInternalTransferMatcher.FindMatchedIndexes(
@@ -620,7 +621,8 @@ namespace KMLabs.ZakaInsights.Application.Services
                         transaction.Date,
                         transaction.Description,
                         transaction.Amount,
-                        transaction.IsCredit))
+                        transaction.IsCredit,
+                        transaction.Category))
                     .ToList());
             var aggregateTransactions = summaryTransactions
                 .Where((_, index) => !matchedIndexes.Contains(index))
@@ -1054,6 +1056,7 @@ namespace KMLabs.ZakaInsights.Application.Services
             string Type,
             string Description,
             decimal Amount,
-            bool IsCredit);
+            bool IsCredit,
+            string Category);
     }
 }
