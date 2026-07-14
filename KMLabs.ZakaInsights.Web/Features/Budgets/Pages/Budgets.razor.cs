@@ -113,6 +113,8 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
         private string budgetIcon = DefaultBudgetIconKey;
         private string? budgetIconSearch;
         private decimal? budgetAmount;
+        private decimal? budgetPercentage;
+        private BudgetAmountEntryMode budgetAmountEntryMode = BudgetAmountEntryMode.Amount;
         private DateTime? budgetFromDate = DateTime.Today.AddDays(1 - DateTime.Today.Day);
         private DateTime? budgetToDate = DateTime.Today.AddDays(1 - DateTime.Today.Day).AddMonths(1).AddDays(-1);
         private bool budgetIsRecurring;
@@ -196,6 +198,13 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
 
         private decimal SelectedUnbudgetedSpentAmount => SelectedUnbudgetedBudget?.SpentAmount ?? 0m;
 
+        private decimal ResolvedBudgetAmount => budgetAmountEntryMode switch
+        {
+            BudgetAmountEntryMode.Percentage when SelectedSalary != null && budgetPercentage.HasValue =>
+                Math.Round(SelectedSalary.AvailableAmount * budgetPercentage.Value / 100m, 2, MidpointRounding.AwayFromZero),
+            _ => budgetAmount ?? 0m
+        };
+
         private decimal SelectedSalaryRemainingAmount => SelectedSalary == null
             ? 0m
             : Math.Max(0m, SelectedSalary.Amount - SelectedSalaryBudgetedAmount - SelectedUnbudgetedSpentAmount);
@@ -235,13 +244,15 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
             isLoading ||
             isSavingBudget ||
             string.IsNullOrWhiteSpace(budgetName) ||
-            budgetAmount is null or <= 0m ||
+            ResolvedBudgetAmount <= 0m ||
+            (budgetAmountEntryMode == BudgetAmountEntryMode.Percentage &&
+                (budgetPercentage is null or <= 0m or > 100m)) ||
             SelectedSalary == null ||
             (!selectedTransactionCategoryId.HasValue &&
                 budgetRules.Count == 0 &&
                 componentBudgetIds.Count == 0 &&
                 excludedComponentBudgetIds.Count == 0) ||
-            SelectedComponentBudgetTotal > (budgetAmount ?? 0m);
+            SelectedComponentBudgetTotal > ResolvedBudgetAmount;
 
         private bool IsSaveSalaryDisabled =>
             isSavingSalary ||
@@ -691,6 +702,8 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
             budgetIcon = DefaultBudgetIconKey;
             budgetIconSearch = null;
             budgetAmount = null;
+            budgetPercentage = null;
+            budgetAmountEntryMode = BudgetAmountEntryMode.Amount;
             budgetIsRecurring = false;
             selectedSalaryKey ??= GetInitialSalaryKey();
             ApplySelectedSalaryMonthToBudgetDates();
@@ -794,6 +807,8 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
             budgetIcon = string.IsNullOrWhiteSpace(SelectedBudget.Icon) ? DefaultBudgetIconKey : SelectedBudget.Icon;
             budgetIconSearch = null;
             budgetAmount = SelectedBudget.Amount;
+            budgetPercentage = null;
+            budgetAmountEntryMode = BudgetAmountEntryMode.Amount;
             budgetIsRecurring = SelectedBudget.IsRecurring;
             selectedSalaryKey = SelectedBudget.SalaryId.HasValue && SelectedBudget.SalaryMonth.HasValue
                 ? GetSalaryKey(SelectedBudget.SalaryId.Value, SelectedBudget.SalaryMonth.Value)
@@ -1008,7 +1023,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
                     {
                         var request = new UpdateBudgetRequest(
                             budgetName?.Trim() ?? string.Empty,
-                            budgetAmount ?? 0m,
+                            ResolvedBudgetAmount,
                             salary.Id,
                             salary.Month,
                             budgetFromDate,
@@ -1029,7 +1044,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
                     {
                         var request = new CreateBudgetRequest(
                             budgetName?.Trim() ?? string.Empty,
-                            budgetAmount ?? 0m,
+                            ResolvedBudgetAmount,
                             salary.Id,
                             salary.Month,
                             budgetFromDate,
@@ -1651,6 +1666,20 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
             return amount.ToString("C", CurrencyCulture);
         }
 
+        private string FormatBudgetPercentagePreview()
+        {
+            return SelectedSalary == null || budgetPercentage is null or <= 0m
+                ? string.Empty
+                : $"{budgetPercentage.Value:0.##}% of {FormatCurrency(SelectedSalary.AvailableAmount)} remaining spend = {FormatCurrency(ResolvedBudgetAmount)}";
+        }
+
+        private void SetBudgetPercentage(decimal? value)
+        {
+            budgetPercentage = value.HasValue
+                ? Math.Clamp(value.Value, 0m, 100m)
+                : null;
+        }
+
         private static string FormatCompactCurrency(decimal amount)
         {
             if (amount >= 1000m)
@@ -1936,6 +1965,12 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
             Transactions,
             DailySpend,
             Breakdown
+        }
+
+        private enum BudgetAmountEntryMode
+        {
+            Amount,
+            Percentage
         }
 
         private enum BudgetWorkspaceView

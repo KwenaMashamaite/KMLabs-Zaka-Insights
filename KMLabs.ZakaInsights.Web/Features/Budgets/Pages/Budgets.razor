@@ -758,12 +758,43 @@
                               Variant="Variant.Outlined"
                               Margin="Margin.Dense"
                               @bind-Value="budgetName" />
-                <MudNumericField T="decimal?"
-                                 Label="Salary slice"
-                                 Variant="Variant.Outlined"
-                                 Margin="Margin.Dense"
-                                 Min="0"
-                                 @bind-Value="budgetAmount" />
+                <div class="budget-salary-slice-fields">
+                    <MudSelect T="BudgetAmountEntryMode"
+                               Label="Salary slice type"
+                               Variant="Variant.Outlined"
+                               Margin="Margin.Dense"
+                               @bind-Value="budgetAmountEntryMode">
+                        <MudSelectItem T="BudgetAmountEntryMode" Value="BudgetAmountEntryMode.Amount">Amount</MudSelectItem>
+                        <MudSelectItem T="BudgetAmountEntryMode" Value="BudgetAmountEntryMode.Percentage">Percentage</MudSelectItem>
+                    </MudSelect>
+
+                    @if (budgetAmountEntryMode == BudgetAmountEntryMode.Percentage)
+                    {
+                        <MudNumericField T="decimal?"
+                                         Label="Salary percentage"
+                                         Variant="Variant.Outlined"
+                                         Margin="Margin.Dense"
+                                         Min="0"
+                                         Max="100"
+                                         Adornment="Adornment.End"
+                                         AdornmentText="%"
+                                         Value="budgetPercentage"
+                                         ValueChanged="SetBudgetPercentage" />
+                        @if (budgetPercentage is > 0m)
+                        {
+                            <small>@FormatBudgetPercentagePreview()</small>
+                        }
+                    }
+                    else
+                    {
+                        <MudNumericField T="decimal?"
+                                         Label="Salary slice"
+                                         Variant="Variant.Outlined"
+                                         Margin="Margin.Dense"
+                                         Min="0"
+                                         @bind-Value="budgetAmount" />
+                    }
+                </div>
                 <MudDatePicker Label="From"
                                Variant="Variant.Outlined"
                                Margin="Margin.Dense"
@@ -891,7 +922,7 @@
                         </div>
                     }
 
-                    @if (SelectedComponentBudgetTotal > (budgetAmount ?? 0m))
+                    @if (SelectedComponentBudgetTotal > ResolvedBudgetAmount)
                     {
                         <MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Dense="true">
                             Selected budgets exceed the parent budget amount.
