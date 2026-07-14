@@ -42,6 +42,16 @@ namespace KMLabs.ZakaInsights.Web.Features.Documents.Services
                 $"api/{FinancialProviders.DiscoveryKey}-bank/transactions/import/csv")
         ];
 
+        public IReadOnlyList<StatementProviderOption> PaySlipProviders { get; } =
+        [
+            new(
+                "Sage",
+                "Sage",
+                "Sage payslips.",
+                "api/salary/payslips/import/Sage",
+                "api/salary/payslips/import/Sage")
+        ];
+
         public async Task<StatementUploadResult> UploadAsync(
             StatementProviderOption provider,
             IReadOnlyCollection<IBrowserFile> files,
@@ -67,6 +77,33 @@ namespace KMLabs.ZakaInsights.Web.Features.Documents.Services
             var importedCount = results.Count(result => result.Success);
             var failedCount = results.Count - importedCount;
             var message = FormatUploadMessage(importedCount, failedCount, results.Count);
+
+            return new StatementUploadResult(importedCount > 0, message, results);
+        }
+
+        public async Task<StatementUploadResult> UploadPaySlipsAsync(
+            StatementProviderOption provider,
+            IReadOnlyCollection<IBrowserFile> files,
+            CancellationToken ct = default)
+        {
+            var results = new List<StatementUploadFileResult>();
+
+            foreach (var file in files)
+            {
+                try
+                {
+                    var result = await UploadPaySlipFileAsync(provider, file, ct);
+                    results.Add(new StatementUploadFileResult(file.Name, result.Success, result.Message));
+                }
+                catch (Exception ex)
+                {
+                    results.Add(new StatementUploadFileResult(file.Name, false, ex.Message));
+                }
+            }
+
+            var importedCount = results.Count(result => result.Success);
+            var failedCount = results.Count - importedCount;
+            var message = FormatUploadMessage(importedCount, failedCount, results.Count, "payslip", "payslips");
 
             return new StatementUploadResult(importedCount > 0, message, results);
         }
@@ -120,6 +157,23 @@ namespace KMLabs.ZakaInsights.Web.Features.Documents.Services
         }
 
         private async Task<StatementUploadResult> UploadTransactionFileAsync(
+            StatementProviderOption provider,
+            IBrowserFile file,
+            CancellationToken ct)
+        {
+            using var content = new MultipartFormDataContent();
+            await using var stream = file.OpenReadStream(long.MaxValue, ct);
+            using var fileContent = new StreamContent(stream);
+
+            content.Add(fileContent, "file", file.Name);
+
+            using var response = await _zakaInsightsClient.PostMultipartAsync(provider.SingleFileEndpoint, content, ct);
+            var result = await ReadApiResultAsync(response, ct);
+
+            return result with { Success = response.IsSuccessStatusCode };
+        }
+
+        private async Task<StatementUploadResult> UploadPaySlipFileAsync(
             StatementProviderOption provider,
             IBrowserFile file,
             CancellationToken ct)

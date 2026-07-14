@@ -16,24 +16,31 @@
             <MudStack Spacing="3">
                 <div class="upload-tabs" role="tablist" aria-label="Upload type">
                     <button type="button"
-                            class="upload-tab @(activeUploadMode == UploadMode.Statements ? "active" : null)"
+                            class="upload-tab @(activeUploadMode == UploadMode.Statements ? "active-view-button" : null)"
                             role="tab"
                             aria-selected="@(activeUploadMode == UploadMode.Statements)"
                             @onclick="() => SetUploadModeAsync(UploadMode.Statements)">
                         Statements
                     </button>
                     <button type="button"
-                            class="upload-tab @(activeUploadMode == UploadMode.Transactions ? "active" : null)"
+                            class="upload-tab @(activeUploadMode == UploadMode.Transactions ? "active-view-button" : null)"
                             role="tab"
                             aria-selected="@(activeUploadMode == UploadMode.Transactions)"
                             @onclick="() => SetUploadModeAsync(UploadMode.Transactions)">
                         Transactions
                     </button>
+                    <button type="button"
+                            class="upload-tab @(activeUploadMode == UploadMode.PaySlips ? "active-view-button" : null)"
+                            role="tab"
+                            aria-selected="@(activeUploadMode == UploadMode.PaySlips)"
+                            @onclick="() => SetUploadModeAsync(UploadMode.PaySlips)">
+                        Payslips
+                    </button>
                 </div>
 
                 <MudSelect T="string"
                            @key="activeUploadMode"
-                           Label="Bank"
+                           Label="@ProviderLabel"
                            Variant="Variant.Outlined"
                            Value="SelectedProviderId"
                            ValueChanged="OnProviderChanged"

@@ -1,0 +1,236 @@
+using System.Globalization;
+using Microsoft.AspNetCore.Components;
+using MudBlazor;
+using KMLabs.ZakaInsights.DTOs.Salary;
+using KMLabs.ZakaInsights.Web.Clients;
+using KMLabs.ZakaInsights.Web.Shared.Charts;
+
+namespace KMLabs.ZakaInsights.Web.Features.Salary.Pages
+{
+    public partial class Salary
+    {
+        private const string AllProviders = "All";
+        private const string SageProvider = "Sage";
+        private static readonly CultureInfo CurrencyCulture = CultureInfo.GetCultureInfo("en-ZA");
+        private readonly ApexCharts.ApexChartOptions<SalaryBreakdownItem> salaryCtcBreakdownPieOptions =
+            CreateSalaryCtcBreakdownPieOptions();
+
+        [Inject]
+        private IZakaInsightsClient ZakaInsightsClient { get; set; } = default!;
+
+        private IReadOnlyList<PaySlip> paySlips = [];
+        private PaySlip? SelectedPaySlip { get; set; }
+        private string selectedProvider = AllProviders;
+        private string search = string.Empty;
+        private string? statusMessage;
+        private Severity statusSeverity = Severity.Info;
+        private bool isLoading = true;
+        private SalaryLineItemView activeLineItemView = SalaryLineItemView.CostToCompany;
+        private SalaryBreakdownBasis breakdownBasis = SalaryBreakdownBasis.Ctc;
+
+        private IReadOnlyList<PaySlip> FilteredPaySlips => paySlips
+            .Where(MatchesSearch)
+            .Where(MatchesProvider)
+            .ToList();
+
+        private string PaySlipCountLabel => paySlips.Count == 1
+            ? "1 payslip imported"
+            : $"{paySlips.Count:N0} payslips imported";
+
+        private IReadOnlyList<PaySlipItem> ActiveLineItems => (SelectedPaySlip, activeLineItemView) switch
+        {
+            ({ } paySlip, SalaryLineItemView.Earnings) => paySlip.Earnings,
+            ({ } paySlip, SalaryLineItemView.Deductions) => paySlip.Deductions,
+            ({ } paySlip, _) => paySlip.CostToCompanyItems,
+            _ => []
+        };
+
+        private IReadOnlyList<SalaryBreakdownItem> CtcBreakdownItems
+        {
+            get
+            {
+                if (SelectedPaySlip is not { } paySlip)
+                {
+                    return [];
+                }
+
+                var employeeDeductions = Math.Max(0m, paySlip.TotalDeductions);
+                var nettPay = Math.Max(0m, paySlip.NettPay);
+                SalaryBreakdownItem[] items = breakdownBasis == SalaryBreakdownBasis.Ctc
+                    ?
+                    [
+                        new("Employer contributions", Math.Max(0m, paySlip.CostToCompanyItems.Sum(item => item.Amount))),
+                        new("Employee deductions", employeeDeductions),
+                        new("Nett pay", nettPay)
+                    ]
+                    :
+                    [
+                        new("Employee deductions", employeeDeductions),
+                        new("Nett pay", nettPay)
+                    ];
+
+                return items.Where(item => item.Amount > 0m).ToList();
+            }
+        }
+
+        private string BreakdownChartName => breakdownBasis == SalaryBreakdownBasis.Ctc
+            ? "CTC breakdown"
+            : "Gross breakdown";
+
+        protected override async Task OnInitializedAsync()
+        {
+            await LoadPaySlipsAsync();
+        }
+
+        private async Task LoadPaySlipsAsync()
+        {
+            isLoading = true;
+            statusMessage = null;
+
+            try
+            {
+                paySlips = await ZakaInsightsClient.GetAsync<IReadOnlyList<PaySlip>>("api/salary/payslips");
+                SelectedPaySlip = SelectedPaySlip == null
+                    ? FilteredPaySlips.FirstOrDefault()
+                    : FilteredPaySlips.FirstOrDefault(item => item.Id == SelectedPaySlip.Id) ?? FilteredPaySlips.FirstOrDefault();
+            }
+            catch (Exception ex)
+            {
+                paySlips = [];
+                SelectedPaySlip = null;
+                ShowStatus(ex.Message, Severity.Error);
+            }
+            finally
+            {
+                isLoading = false;
+            }
+        }
+
+        private void OnProviderChanged(string value)
+        {
+            selectedProvider = value;
+            SelectedPaySlip = FilteredPaySlips.FirstOrDefault(item => item.Id == SelectedPaySlip?.Id) ??
+                FilteredPaySlips.FirstOrDefault();
+        }
+
+        private void SelectPaySlip(PaySlip paySlip)
+        {
+            SelectedPaySlip = paySlip;
+        }
+
+        private void SetLineItemView(SalaryLineItemView view)
+        {
+            activeLineItemView = view;
+        }
+
+        private void SetBreakdownBasis(SalaryBreakdownBasis basis)
+        {
+            breakdownBasis = basis;
+        }
+
+        private bool MatchesSearch(PaySlip paySlip)
+        {
+            if (string.IsNullOrWhiteSpace(search))
+            {
+                return true;
+            }
+
+            var value = search.Trim();
+            return paySlip.Provider.Contains(value, StringComparison.OrdinalIgnoreCase) ||
+                paySlip.SalaryMonth.ToString("MMMM yyyy", CultureInfo.InvariantCulture).Contains(value, StringComparison.OrdinalIgnoreCase) ||
+                paySlip.CostToCompanyItems.Any(item => MatchesItem(item, value)) ||
+                paySlip.Earnings.Any(item => MatchesItem(item, value)) ||
+                paySlip.Deductions.Any(item => MatchesItem(item, value));
+        }
+
+        private bool MatchesProvider(PaySlip paySlip)
+        {
+            return selectedProvider == AllProviders ||
+                paySlip.Provider.Equals(selectedProvider, StringComparison.OrdinalIgnoreCase);
+        }
+
+        private string GetPaySlipClass(PaySlip paySlip)
+        {
+            return paySlip.Id == SelectedPaySlip?.Id
+                ? "salary-list-item selected"
+                : "salary-list-item";
+        }
+
+        private static bool MatchesItem(PaySlipItem item, string value)
+        {
+            return item.Name.Contains(value, StringComparison.OrdinalIgnoreCase) ||
+                (item.Description?.Contains(value, StringComparison.OrdinalIgnoreCase) ?? false);
+        }
+
+        private void ShowStatus(string message, Severity severity)
+        {
+            statusMessage = message;
+            statusSeverity = severity;
+        }
+
+        private static string FormatCurrency(decimal value)
+        {
+            return string.Format(CurrencyCulture, "R{0:N2}", value);
+        }
+
+        private static ApexCharts.ApexChartOptions<SalaryBreakdownItem> CreateSalaryCtcBreakdownPieOptions()
+        {
+            var options = ZakaApexChartOptions.CurrencyPie<SalaryBreakdownItem>(useLegend: true);
+            options.Tooltip!.Enabled = false;
+            options.DataLabels!.Enabled = true;
+            options.DataLabels.Formatter = """
+                function(percentage) {
+                    return Number(percentage || 0).toFixed(1) + '%';
+                }
+                """;
+            options.PlotOptions!.Pie!.DataLabels!.MinAngleToShowLabel = 0;
+            options.PlotOptions!.Pie!.Donut = new ApexCharts.PlotOptionsDonut
+            {
+                Size = "65%",
+                Labels = new ApexCharts.DonutLabels
+                {
+                    Show = true,
+                    Total = new ApexCharts.DonutLabelTotal
+                    {
+                        Show = true,
+                        ShowAlways = true,
+                        Label = string.Empty,
+                        Formatter = """
+                            function(chart) {
+                                const total = chart.globals.seriesTotals.reduce(
+                                    (sum, amount) => sum + Number(amount || 0),
+                                    0);
+                                return 'R' + total.toLocaleString('en-ZA', {
+                                    minimumFractionDigits: 2,
+                                    maximumFractionDigits: 2
+                                });
+                            }
+                            """
+                    }
+                }
+            };
+            return options;
+        }
+
+        private string GetLineItemViewButtonClass(SalaryLineItemView view)
+        {
+            return activeLineItemView == view ? "active-view-button" : string.Empty;
+        }
+
+        private enum SalaryLineItemView
+        {
+            CostToCompany,
+            Earnings,
+            Deductions,
+            Breakdown
+        }
+
+        private enum SalaryBreakdownBasis
+        {
+            Ctc,
+            Gross
+        }
+
+        private sealed record SalaryBreakdownItem(string Name, decimal Amount);
+    }
+}

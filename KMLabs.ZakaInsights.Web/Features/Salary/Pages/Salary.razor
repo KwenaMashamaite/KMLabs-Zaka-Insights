@@ -1,0 +1,174 @@
+@page "/salary"
+
+<PageTitle>ZakaInsights | Salary</PageTitle>
+
+<section class="insights-page salary-page">
+    <div class="insights-header">
+        <div class="reference-copy insights-copy">
+            <p class="section-kicker">Salary</p>
+        </div>
+    </div>
+
+    <MudPaper Class="insight-panel salary-workspace" Elevation="0">
+        <div class="panel-heading salary-heading">
+            <div><h2>Salary</h2></div>
+            <div class="salary-provider-filter">
+                <MudSelect T="string"
+                           Label="Provider"
+                           Variant="Variant.Outlined"
+                           Margin="Margin.Dense"
+                           Value="selectedProvider"
+                           ValueChanged="OnProviderChanged">
+                    <MudSelectItem T="string" Value="@AllProviders">All providers</MudSelectItem>
+                    <MudSelectItem T="string" Value="@SageProvider">Sage</MudSelectItem>
+                </MudSelect>
+            </div>
+        </div>
+
+        @if (!string.IsNullOrWhiteSpace(statusMessage))
+        {
+            <MudAlert Severity="statusSeverity" Variant="Variant.Outlined" Dense="true">@statusMessage</MudAlert>
+        }
+
+        @if (isLoading)
+        {
+            <AppLoading Message="Loading payslips..." />
+        }
+        else
+        {
+            <div class="salary-layout">
+                <aside class="budgets-list-panel salary-list-panel" aria-label="Available payslips">
+                    <div class="panel-subheading">
+                        <span>Payslips</span>
+                        <strong>@FilteredPaySlips.Count total</strong>
+                    </div>
+                    <label class="list-search-box">
+                        <MudIcon Icon="@Icons.Material.Rounded.Search" Size="Size.Small" />
+                        <input type="search"
+                               placeholder="Search payslips"
+                               @bind="search"
+                               @bind:event="oninput" />
+                    </label>
+                    <div class="budget-list salary-list">
+                        @if (FilteredPaySlips.Count == 0)
+                        {
+                            <div class="budget-empty-state compact-empty-state">
+                                <strong>No payslips found</strong>
+                                <span>Import payslips from the uploads page or adjust the filters.</span>
+                            </div>
+                        }
+                        @foreach (var paySlip in FilteredPaySlips)
+                        {
+                            <button type="button"
+                                    class="@GetPaySlipClass(paySlip)"
+                                    @onclick="() => SelectPaySlip(paySlip)">
+                                <span class="budget-card-icon" aria-hidden="true">
+                                    <MudIcon Icon="@Icons.Material.Rounded.Payments" Size="Size.Small" />
+                                </span>
+                                <span class="budget-card-copy">
+                                    <strong class="budget-card-title">@paySlip.SalaryMonth.ToString("MMMM yyyy")</strong>
+                                    <em>@paySlip.Provider</em>
+                                </span>
+                            </button>
+                        }
+                    </div>
+                </aside>
+
+                <section class="salary-detail-panel">
+                    @if (SelectedPaySlip == null)
+                    {
+                        <div class="salary-placeholder">
+                            <MudIcon Icon="@Icons.Material.Rounded.Payments" Size="Size.Large" />
+                            <strong>Select a payslip</strong>
+                            <span>Choose a payslip to view its details.</span>
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="salary-detail-scroll">
+                            <div class="salary-detail-toolbar">
+                                <div class="salary-toolbar-summary">
+                                    <strong>@SelectedPaySlip.SalaryMonth.ToString("MMMM yyyy")</strong>
+                                    <span>Salary month</span>
+                                </div>
+                                <i>@SelectedPaySlip.Provider</i>
+                            </div>
+
+                            <div class="budget-stats salary-total-strip">
+                                <div><span>Cost to company</span><strong>@FormatCurrency(SelectedPaySlip.CostToCompany)</strong></div>
+                                <div><span>Gross pay</span><strong>@FormatCurrency(SelectedPaySlip.GrossPay)</strong></div>
+                                <div><span>Total deductions</span><strong>@FormatCurrency(SelectedPaySlip.TotalDeductions)</strong></div>
+                                <div><span>Nett pay</span><strong>@FormatCurrency(SelectedPaySlip.NettPay)</strong></div>
+                            </div>
+
+                            <div class="salary-breakdown-panel">
+                                <div class="salary-view-tabs">
+                                    <MudButtonGroup Color="Color.Primary"
+                                                    Variant="Variant.Outlined"
+                                                    Size="Size.Small">
+                                        <MudButton Class="@GetLineItemViewButtonClass(SalaryLineItemView.CostToCompany)"
+                                                   OnClick="() => SetLineItemView(SalaryLineItemView.CostToCompany)">
+                                            Cost to company
+                                        </MudButton>
+                                        <MudButton Class="@GetLineItemViewButtonClass(SalaryLineItemView.Earnings)"
+                                                   OnClick="() => SetLineItemView(SalaryLineItemView.Earnings)">
+                                            Earnings
+                                        </MudButton>
+                                        <MudButton Class="@GetLineItemViewButtonClass(SalaryLineItemView.Deductions)"
+                                                   OnClick="() => SetLineItemView(SalaryLineItemView.Deductions)">
+                                            Deductions
+                                        </MudButton>
+                                        <MudButton Class="@GetLineItemViewButtonClass(SalaryLineItemView.Breakdown)"
+                                                   OnClick="() => SetLineItemView(SalaryLineItemView.Breakdown)">
+                                            Breakdown
+                                        </MudButton>
+                                    </MudButtonGroup>
+                                </div>
+                                @if (activeLineItemView == SalaryLineItemView.Breakdown)
+                                {
+                                    <div class="salary-breakdown-filter-row">
+                                        <div class="salary-breakdown-basis-filter">
+                                            <MudSelect T="SalaryBreakdownBasis"
+                                                       Label="Basis"
+                                                       Variant="Variant.Outlined"
+                                                       Margin="Margin.Dense"
+                                                       Value="breakdownBasis"
+                                                       ValueChanged="SetBreakdownBasis">
+                                                <MudSelectItem T="SalaryBreakdownBasis" Value="SalaryBreakdownBasis.Ctc">CTC</MudSelectItem>
+                                                <MudSelectItem T="SalaryBreakdownBasis" Value="SalaryBreakdownBasis.Gross">Gross</MudSelectItem>
+                                            </MudSelect>
+                                        </div>
+                                    </div>
+                                    @if (CtcBreakdownItems.Count == 0)
+                                    {
+                                        <div class="budget-empty-state compact-empty-state">
+                                            <strong>No breakdown available</strong>
+                                            <span>This payslip does not contain contribution, deduction, or nett pay amounts.</span>
+                                        </div>
+                                    }
+                                    else
+                                    {
+                                        <div class="salary-ctc-breakdown apex-chart-panel">
+                                            <ApexCharts.ApexChart @key="breakdownBasis" TItem="SalaryBreakdownItem" Height="320" Options="salaryCtcBreakdownPieOptions">
+                                                <ApexCharts.ApexPointSeries TItem="SalaryBreakdownItem"
+                                                                             Items="CtcBreakdownItems"
+                                                                             Name="@BreakdownChartName"
+                                                                             SeriesType="ApexCharts.SeriesType.Donut"
+                                                                             XValue="item => item.Name"
+                                                                             YValue="item => item.Amount" />
+                                            </ApexCharts.ApexChart>
+                                        </div>
+                                    }
+                                }
+                                else
+                                {
+                                    <SalarySection Items="@ActiveLineItems" />
+                                }
+                            </div>
+                        </div>
+                    }
+                </section>
+            </div>
+        }
+    </MudPaper>
+</section>

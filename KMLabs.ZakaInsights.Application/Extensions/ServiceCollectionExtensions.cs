@@ -4,7 +4,7 @@ using KMLabs.ZakaInsights.Application.Options;
 using KMLabs.ZakaInsights.Application.Providers;
 using KMLabs.ZakaInsights.Application.Services;
 using KMLabs.ZakaInsights.Application.Utilities;
-using KMLabs.ZakaInsights.StatementsImporter.Extensions;
+using KMLabs.ZakaInsights.DocumentsImporter.Extensions;
 using KMLabs.Notifications.Extensions;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.Configuration;
@@ -18,7 +18,7 @@ namespace KMLabs.ZakaInsights.Application.Extensions
         public static IServiceCollection AddApplication(this IServiceCollection services, IConfiguration configuration)
         {
             services.AddDataAccess(configuration);
-            services.AddStatementImporter();
+            services.AddDocumentsImporter();
             var dataProtectionKeyPath = Path.GetFullPath(
                 configuration["DataProtection:KeyPath"] ?? "data-protection-keys");
             services
@@ -43,6 +43,7 @@ namespace KMLabs.ZakaInsights.Application.Extensions
             services.AddScoped<IDiscoveryBankService, DiscoveryBankService>();
             services.AddScoped<ICapitecBankService, CapitecBankService>();
             services.AddScoped<ISavingsService, SavingsService>();
+            services.AddScoped<ISalaryService, SalaryService>();
             services.AddScoped<IBudgetService, BudgetService>();
             services.AddScoped<IDocumentGenerationService, DocumentGenerationService>();
             services.AddScoped<IBudgetDocumentDeliveryService, BudgetDocumentDeliveryService>();

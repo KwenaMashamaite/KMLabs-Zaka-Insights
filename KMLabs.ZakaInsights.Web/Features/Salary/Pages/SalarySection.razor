@@ -1,0 +1,51 @@
+@using KMLabs.ZakaInsights.DTOs.Salary
+@using System.Globalization
+
+<section class="salary-section">
+    <div class="budget-table salary-breakdown-table">
+        <table>
+            <colgroup>
+                <col class="salary-description-column" />
+                <col class="salary-amount-column" />
+            </colgroup>
+            <thead>
+                <tr>
+                    <th>Description</th>
+                    <th>Amount</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (Items.Count == 0)
+                {
+                    <tr>
+                        <td colspan="2" class="table-empty-cell">No entries</td>
+                    </tr>
+                }
+                @foreach (var item in Items)
+                {
+                    <tr>
+                        <td>@GetDescription(item)</td>
+                        <td>@FormatCurrency(item.Amount)</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</section>
+
+@code {
+    private static readonly CultureInfo CurrencyCulture = CultureInfo.GetCultureInfo("en-ZA");
+
+    [Parameter]
+    public IReadOnlyList<PaySlipItem> Items { get; set; } = [];
+
+    private static string GetDescription(PaySlipItem item)
+    {
+        return string.IsNullOrWhiteSpace(item.Description) ? item.Name : item.Description;
+    }
+
+    private static string FormatCurrency(decimal value)
+    {
+        return string.Format(CurrencyCulture, "R{0:N2}", value);
+    }
+}

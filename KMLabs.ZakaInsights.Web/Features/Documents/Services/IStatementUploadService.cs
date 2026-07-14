@@ -9,6 +9,8 @@ namespace KMLabs.ZakaInsights.Web.Features.Documents.Services
 
         IReadOnlyList<StatementProviderOption> TransactionProviders { get; }
 
+        IReadOnlyList<StatementProviderOption> PaySlipProviders { get; }
+
         Task<StatementUploadResult> UploadAsync(
             StatementProviderOption provider,
             IReadOnlyCollection<IBrowserFile> files,
@@ -17,6 +19,11 @@ namespace KMLabs.ZakaInsights.Web.Features.Documents.Services
             CancellationToken ct = default);
 
         Task<StatementUploadResult> UploadTransactionsAsync(
+            StatementProviderOption provider,
+            IReadOnlyCollection<IBrowserFile> files,
+            CancellationToken ct = default);
+
+        Task<StatementUploadResult> UploadPaySlipsAsync(
             StatementProviderOption provider,
             IReadOnlyCollection<IBrowserFile> files,
             CancellationToken ct = default);

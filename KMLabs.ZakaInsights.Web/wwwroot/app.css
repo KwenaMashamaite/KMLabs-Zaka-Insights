@@ -474,25 +474,33 @@ a {
 
 .upload-tabs {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 6px;
-    padding: 4px;
-    background: #f3f3f3;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0;
+    padding: 0;
+    background: #ffffff;
     border: 1px solid #d8d8d8;
     border-radius: 10px;
+    overflow: hidden;
 }
 
 .upload-tab {
-    min-height: 40px;
-    color: #383838;
+    min-height: 44px;
+    padding: 10px 14px;
+    color: #050505;
     font-weight: 900;
-    background: transparent;
+    background: #ffffff;
     border: 0;
-    border-radius: 7px;
+    border-right: 1px solid #d8d8d8;
+    border-radius: 0;
     cursor: pointer;
+    white-space: nowrap;
 }
 
-.upload-tab.active {
+.upload-tab:last-child {
+    border-right: 0;
+}
+
+.upload-tab.active-view-button {
     color: #ffffff;
     background: #050505;
 }
@@ -6309,9 +6317,10 @@ body.dark-mode .upload-tab {
     background: #242424 !important;
 }
 
-body.dark-mode .upload-tab.active {
-    color: #f4f4f4 !important;
-    background: #050505 !important;
+body.dark-mode .upload-tab.active-view-button {
+    color: #050505 !important;
+    background: #f4f4f4 !important;
+    border-color: #f4f4f4 !important;
 }
 
 body.dark-mode .auth-copy h1,

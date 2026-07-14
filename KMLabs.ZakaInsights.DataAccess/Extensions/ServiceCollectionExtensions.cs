@@ -2,13 +2,23 @@ using KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Context;
 using KMLabs.ZakaInsights.DataAccess.Auth.Context;
 using KMLabs.ZakaInsights.DataAccess.Budgets.Context;
 using KMLabs.ZakaInsights.DataAccess.Categorization.Context;
+using KMLabs.ZakaInsights.DataAccess.Salary.Context;
 using KMLabs.ZakaInsights.DataAccess.Savings.Context;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
+/// <summary>
+/// Provides data access dependency registration.
+/// </summary>
 public static class ServiceCollectionExtensions
 {
+    /// <summary>
+    /// Adds data access services.
+    /// </summary>
+    /// <param name="services">The service collection.</param>
+    /// <param name="configuration">The application configuration.</param>
+    /// <returns>The service collection.</returns>
     public static IServiceCollection AddDataAccess(
         this IServiceCollection services,
         IConfiguration configuration)
@@ -53,9 +63,20 @@ public static class ServiceCollectionExtensions
                 b.MigrationsHistoryTable("__EFMigrationsHistory", "categorization"));
         });
 
+        services.AddDbContext<SalaryDbContext>(options =>
+        {
+            options.UseNpgsql(connectionString, b =>
+                b.MigrationsHistoryTable("__EFMigrationsHistory", "salary"));
+        });
+
         return services;
     }
 
+    /// <summary>
+    /// Applies pending database migrations.
+    /// </summary>
+    /// <param name="services">The service provider.</param>
+    /// <returns>A task that represents the asynchronous operation.</returns>
     public static async Task ApplyMigrationsAsync(this IServiceProvider services)
     {
         using var scope = services.CreateScope();
@@ -77,5 +98,8 @@ public static class ServiceCollectionExtensions
 
         var categorizationDb = scope.ServiceProvider.GetRequiredService<CategorizationDbContext>();
         await categorizationDb.Database.MigrateAsync();
+
+        var salaryDb = scope.ServiceProvider.GetRequiredService<SalaryDbContext>();
+        await salaryDb.Database.MigrateAsync();
     }
 }

@@ -31,7 +31,7 @@
                 <MudAlert Severity="Severity.Success" Variant="Variant.Outlined" Dense="true">@emailSuccessMessage</MudAlert>
             }
             <div class="documents-layout">
-                <aside class="documents-list" aria-label="Available documents">
+                <aside class="budgets-list-panel documents-list-panel" aria-label="Available documents">
                     <div class="panel-subheading"><span>Documents</span><strong>@VisibleDocuments.Count</strong></div>
                     <label class="list-search-box">
                         <MudIcon Icon="@Icons.Material.Rounded.Search" Size="Size.Small" />
@@ -40,12 +40,15 @@
                                @bind="documentSearch"
                                @bind:event="oninput" />
                     </label>
-                    <div class="documents-list-scroll">
+                    <div class="budget-list documents-list-scroll">
                     @foreach (var document in VisibleDocuments)
                     {
                         <button type="button" class="@GetDocumentClass(document)" @onclick="() => ViewAsync(document)">
-                            <span class="document-icon"><MudIcon Icon="@Icons.Material.Rounded.PictureAsPdf" /></span>
-                            <span><strong>@document.Name</strong><small>@document.PeriodStart.ToString("dd MMM yyyy") - @document.PeriodEnd.ToString("dd MMM yyyy")</small></span>
+                            <span class="budget-card-icon document-icon" aria-hidden="true"><MudIcon Icon="@Icons.Material.Rounded.PictureAsPdf" Size="Size.Small" /></span>
+                            <span class="budget-card-copy">
+                                <strong class="budget-card-title">@document.Name</strong>
+                                <em>@document.PeriodStart.ToString("dd MMM yyyy") - @document.PeriodEnd.ToString("dd MMM yyyy")</em>
+                            </span>
                         </button>
                     }
                     </div>
