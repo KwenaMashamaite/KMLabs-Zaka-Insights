@@ -5330,6 +5330,21 @@ body.dark-mode .apexcharts-menu-item:hover {
     gap: 14px;
 }
 
+.budget-salary-slice-fields {
+    display: grid;
+    grid-template-columns: minmax(130px, 0.9fr) minmax(140px, 1.1fr);
+    align-items: start;
+    gap: 10px;
+    min-width: 0;
+}
+
+.budget-salary-slice-fields > small {
+    grid-column: 1 / -1;
+    margin-top: -6px;
+    color: #555;
+    font-size: 0.78rem;
+}
+
 .budget-dialog > .modal-actions {
     position: relative;
     bottom: auto;
@@ -6396,6 +6411,7 @@ body.dark-mode .budget-salary-strip span,
 body.dark-mode .budget-salary-strip small,
 body.dark-mode .budget-current-salary span,
 body.dark-mode .budget-current-salary small,
+body.dark-mode .budget-salary-slice-fields > small,
 body.dark-mode .budget-salary-meter span,
 body.dark-mode .budget-salary-meter small {
     color: #c8c8c8 !important;

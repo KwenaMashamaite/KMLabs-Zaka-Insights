@@ -26,6 +26,30 @@ namespace KMLabs.ZakaInsights.DataAccess.Auth.Entities
         /// <summary>Gets or sets the closing timestamp of the last automatically delivered budget period.</summary>
         public DateTime? LastBudgetDocumentDeliveredPeriodEnd { get; set; }
 
+        /// <summary>Gets or sets a value indicating whether payslip and budget setup reminders are enabled.</summary>
+        public bool PaySlipUploadRemindersEnabled { get; set; }
+
+        /// <summary>Gets or sets the user's reminder calendar day.</summary>
+        public int? PaySlipUploadReminderDayOfMonth { get; set; }
+
+        /// <summary>Gets or sets the user's local reminder time.</summary>
+        public TimeOnly? PaySlipUploadReminderTime { get; set; }
+
+        /// <summary>Gets or sets how many days to wait between reminder attempts.</summary>
+        public int? PaySlipUploadReminderFrequencyDays { get; set; }
+
+        /// <summary>Gets or sets the maximum reminder attempts for a missing budget period.</summary>
+        public int? PaySlipUploadReminderMaxTimes { get; set; }
+
+        /// <summary>Gets or sets the budget month currently being reminded about.</summary>
+        public DateTime? PaySlipUploadReminderBudgetMonth { get; set; }
+
+        /// <summary>Gets or sets the last reminder send timestamp.</summary>
+        public DateTime? LastPaySlipUploadReminderSentAt { get; set; }
+
+        /// <summary>Gets or sets how many reminders were sent for the current missing budget period.</summary>
+        public int PaySlipUploadReminderSentCount { get; set; }
+
         public DateTime UpdatedAt { get; set; }
 
         public AuthUser User { get; set; } = null!;

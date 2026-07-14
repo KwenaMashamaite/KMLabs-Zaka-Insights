@@ -36,6 +36,19 @@ namespace KMLabs.ZakaInsights.Web.Features.Settings.Pages
         private string deliveryTimeZoneId = string.Empty;
         private string? deliverySuccessMessage;
         private string? deliveryWarningMessage;
+        private bool isLoadingReminderSettings;
+        private bool isSavingReminderSettings;
+        private bool paySlipRemindersEnabled;
+        private int? reminderDayOfMonth;
+        private TimeSpan? reminderTime;
+        private int? reminderFrequencyDays;
+        private int? reminderMaxTimes;
+        private string? reminderSuccessMessage;
+        private bool savedPaySlipRemindersEnabled;
+        private int? savedReminderDayOfMonth;
+        private TimeSpan? savedReminderTime;
+        private int? savedReminderFrequencyDays;
+        private int? savedReminderMaxTimes;
         private BudgetDocumentDeliveryReportSelection deliveryReportSelection =
             BudgetDocumentDeliveryReportSelection.Standard;
         private bool savedUsesDefaultDeliverySchedule = true;
@@ -53,6 +66,14 @@ namespace KMLabs.ZakaInsights.Web.Features.Settings.Pages
         private bool HasUnavailableDeliveryReportSelection =>
             !isAdvancedReportsEnabled &&
             deliveryReportSelection != BudgetDocumentDeliveryReportSelection.Standard;
+
+        private bool HasReminderSettingsChanges =>
+            paySlipRemindersEnabled != savedPaySlipRemindersEnabled ||
+            (paySlipRemindersEnabled &&
+                (reminderDayOfMonth != savedReminderDayOfMonth ||
+                    reminderTime != savedReminderTime ||
+                    reminderFrequencyDays != savedReminderFrequencyDays ||
+                    reminderMaxTimes != savedReminderMaxTimes));
 
         private string DeliveryReportDescription => deliveryReportSelection switch
         {
@@ -75,6 +96,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Settings.Pages
             await LoadFinancialSettingsAsync();
             await LoadDocumentPasswordStatusAsync();
             await LoadDeliverySettingsAsync();
+            await LoadReminderSettingsAsync();
         }
 
         private async Task LoadFeatureStatesAsync()
@@ -173,6 +195,95 @@ namespace KMLabs.ZakaInsights.Web.Features.Settings.Pages
             savedDeliveryDayOfMonth = deliveryDayOfMonth;
             savedDeliveryTime = deliveryTime;
             savedDeliveryReportSelection = deliveryReportSelection;
+        }
+
+        private async Task LoadReminderSettingsAsync()
+        {
+            try
+            {
+                isLoadingReminderSettings = true;
+                var settings = await ZakaInsightsClient.GetAsync<PaySlipUploadReminderSettings>(
+                    "api/settings/payslip-upload-reminders");
+                ApplyReminderSettings(settings);
+            }
+            catch (Exception ex) { errorMessage = ex.Message; }
+            finally { isLoadingReminderSettings = false; }
+        }
+
+        private void SetPaySlipRemindersEnabled(bool value)
+        {
+            paySlipRemindersEnabled = value;
+            ClearReminderMessages();
+        }
+
+        private void SetReminderDayOfMonth(int? value)
+        {
+            reminderDayOfMonth = value;
+            ClearReminderMessages();
+        }
+
+        private void SetReminderTime(TimeSpan? value)
+        {
+            reminderTime = value;
+            ClearReminderMessages();
+        }
+
+        private void SetReminderFrequencyDays(int? value)
+        {
+            reminderFrequencyDays = value;
+            ClearReminderMessages();
+        }
+
+        private void SetReminderMaxTimes(int? value)
+        {
+            reminderMaxTimes = value;
+            ClearReminderMessages();
+        }
+
+        private void ClearReminderMessages()
+        {
+            reminderSuccessMessage = null;
+        }
+
+        private async Task SaveReminderSettingsAsync()
+        {
+            try
+            {
+                isSavingReminderSettings = true;
+                errorMessage = null;
+                reminderSuccessMessage = null;
+                var request = new UpdatePaySlipUploadReminderSettings(
+                    paySlipRemindersEnabled,
+                    paySlipRemindersEnabled ? reminderDayOfMonth : null,
+                    paySlipRemindersEnabled && reminderTime.HasValue
+                        ? TimeOnly.FromTimeSpan(reminderTime.Value)
+                        : null,
+                    paySlipRemindersEnabled ? reminderFrequencyDays : null,
+                    paySlipRemindersEnabled ? reminderMaxTimes : null);
+                var settings = await ZakaInsightsClient.PutAsync<UpdatePaySlipUploadReminderSettings, PaySlipUploadReminderSettings>(
+                    "api/settings/payslip-upload-reminders",
+                    request);
+                ApplyReminderSettings(settings);
+                reminderSuccessMessage = settings.Enabled
+                    ? "Reminder settings saved."
+                    : "Payslip reminders disabled.";
+            }
+            catch (Exception ex) { errorMessage = ex.Message; }
+            finally { isSavingReminderSettings = false; }
+        }
+
+        private void ApplyReminderSettings(PaySlipUploadReminderSettings settings)
+        {
+            paySlipRemindersEnabled = settings.Enabled;
+            reminderDayOfMonth = settings.DayOfMonth;
+            reminderTime = settings.RunAt.ToTimeSpan();
+            reminderFrequencyDays = settings.FrequencyDays;
+            reminderMaxTimes = settings.MaxTimes;
+            savedPaySlipRemindersEnabled = paySlipRemindersEnabled;
+            savedReminderDayOfMonth = reminderDayOfMonth;
+            savedReminderTime = reminderTime;
+            savedReminderFrequencyDays = reminderFrequencyDays;
+            savedReminderMaxTimes = reminderMaxTimes;
         }
 
         private async Task LoadDocumentPasswordStatusAsync()

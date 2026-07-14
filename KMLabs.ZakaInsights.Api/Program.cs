@@ -29,6 +29,7 @@ try
     builder.Services.AddApplication(builder.Configuration);
     builder.Services.AddBudgetCreationJob(builder.Configuration);
     builder.Services.AddBudgetDocumentDeliveryJob(builder.Configuration);
+    builder.Services.AddPaySlipUploadReminderJob(builder.Configuration);
     builder.Services.AddApiServices();
     builder.Services.AddFeatureManagement();
     builder.Services.AddScoped<IFeatureAvailabilityService, FeatureAvailabilityService>();

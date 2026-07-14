@@ -36,6 +36,24 @@ namespace KMLabs.ZakaInsights.DataAccess.Auth.Configurations
 
             builder.Property(settings => settings.LastBudgetDocumentDeliveredPeriodEnd);
 
+            builder.Property(settings => settings.PaySlipUploadRemindersEnabled)
+                .HasDefaultValue(false);
+
+            builder.Property(settings => settings.PaySlipUploadReminderDayOfMonth);
+
+            builder.Property(settings => settings.PaySlipUploadReminderTime);
+
+            builder.Property(settings => settings.PaySlipUploadReminderFrequencyDays);
+
+            builder.Property(settings => settings.PaySlipUploadReminderMaxTimes);
+
+            builder.Property(settings => settings.PaySlipUploadReminderBudgetMonth);
+
+            builder.Property(settings => settings.LastPaySlipUploadReminderSentAt);
+
+            builder.Property(settings => settings.PaySlipUploadReminderSentCount)
+                .HasDefaultValue(0);
+
             builder.HasOne(settings => settings.User)
                 .WithOne(user => user.Settings)
                 .HasForeignKey<UserSettings>(settings => settings.UserId)

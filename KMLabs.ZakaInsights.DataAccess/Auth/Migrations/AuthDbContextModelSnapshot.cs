@@ -176,6 +176,34 @@ namespace KMLabs.ZakaInsights.DataAccess.Auth.Migrations
                     b.Property<DateTime?>("LastBudgetDocumentDeliveredPeriodEnd")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<DateTime?>("LastPaySlipUploadReminderSentAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("PaySlipUploadReminderBudgetMonth")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("PaySlipUploadReminderDayOfMonth")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("PaySlipUploadReminderFrequencyDays")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("PaySlipUploadReminderMaxTimes")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("PaySlipUploadReminderSentCount")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0);
+
+                    b.Property<TimeOnly?>("PaySlipUploadReminderTime")
+                        .HasColumnType("time without time zone");
+
+                    b.Property<bool>("PaySlipUploadRemindersEnabled")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false);
+
                     b.Property<string>("ProtectedDocumentPassword")
                         .HasMaxLength(2000)
                         .HasColumnType("character varying(2000)");

@@ -38,6 +38,81 @@
     <MudPaper Class="settings-panel" Elevation="0">
         <div class="settings-panel-header">
             <div>
+                <h2>Payslip and budget reminders</h2>
+                <p>Remind me when the next budget period still needs my payslip or budget setup.</p>
+            </div>
+        </div>
+
+        @if (isLoadingReminderSettings)
+        {
+            <AppLoading Message="Loading reminder settings..." />
+        }
+        else
+        {
+            <div class="settings-row">
+                <div>
+                    <strong>Payslip upload reminders</strong>
+                    <span>Send reminders after a budget period closes when the next budget month has not been set up.</span>
+                </div>
+                <MudSwitch T="bool"
+                           Value="paySlipRemindersEnabled"
+                           ValueChanged="SetPaySlipRemindersEnabled"
+                           Color="Color.Primary" />
+            </div>
+
+            @if (paySlipRemindersEnabled)
+            {
+                <div class="delivery-schedule-editor reminder-schedule-editor">
+                    <MudSelect T="int?"
+                               Label="Date"
+                               Variant="Variant.Outlined"
+                               Value="reminderDayOfMonth"
+                               ValueChanged="SetReminderDayOfMonth">
+                        @foreach (var day in Enumerable.Range(1, 31))
+                        {
+                            <MudSelectItem T="int?" Value="day">Day @day</MudSelectItem>
+                        }
+                    </MudSelect>
+                    <MudTimePicker Label="Time"
+                                   Variant="Variant.Outlined"
+                                   Time="reminderTime"
+                                   TimeChanged="SetReminderTime" />
+                    <MudNumericField T="int?"
+                                     Label="Repeat every"
+                                     Variant="Variant.Outlined"
+                                     Min="1"
+                                     Value="reminderFrequencyDays"
+                                     ValueChanged="SetReminderFrequencyDays"
+                                     Adornment="Adornment.End"
+                                     AdornmentText="days" />
+                    <MudNumericField T="int?"
+                                     Label="Maximum reminders"
+                                     Variant="Variant.Outlined"
+                                     Min="1"
+                                     Value="reminderMaxTimes"
+                                     ValueChanged="SetReminderMaxTimes" />
+                    <p>Reminders are sent after the previous budget period closes and before the missing budget period closes. If a month has fewer days, the final day is used.</p>
+                </div>
+            }
+
+            <div class="delivery-schedule-actions">
+                <MudButton Variant="Variant.Filled"
+                           Color="Color.Primary"
+                           Disabled="@(isSavingReminderSettings || !HasReminderSettingsChanges)"
+                           OnClick="SaveReminderSettingsAsync">
+                    @(isSavingReminderSettings ? "Saving..." : "Save reminder settings")
+                </MudButton>
+                @if (!string.IsNullOrWhiteSpace(reminderSuccessMessage))
+                {
+                    <span>@reminderSuccessMessage</span>
+                }
+            </div>
+        }
+    </MudPaper>
+
+    <MudPaper Class="settings-panel" Elevation="0">
+        <div class="settings-panel-header">
+            <div>
                 <h2>Budget report delivery</h2>
                 <p>Choose when your completed budget report is sent to your registered email address.</p>
             </div>

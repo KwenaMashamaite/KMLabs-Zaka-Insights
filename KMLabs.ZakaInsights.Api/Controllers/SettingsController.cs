@@ -16,18 +16,22 @@ namespace KMLabs.ZakaInsights.Api.Controllers
     {
         private readonly IUserSettingsService _userSettingsService;
         private readonly IBudgetDocumentDeliverySettingsService _budgetDocumentDeliverySettingsService;
+        private readonly IPaySlipUploadReminderSettingsService _paySlipUploadReminderSettingsService;
 
         /// <summary>
         /// Creates a new settings controller.
         /// </summary>
         /// <param name="userSettingsService">The service that manages user settings.</param>
         /// <param name="budgetDocumentDeliverySettingsService">The service that manages automated budget report delivery settings.</param>
+        /// <param name="paySlipUploadReminderSettingsService">The service that manages payslip and budget setup reminder settings.</param>
         public SettingsController(
             IUserSettingsService userSettingsService,
-            IBudgetDocumentDeliverySettingsService budgetDocumentDeliverySettingsService)
+            IBudgetDocumentDeliverySettingsService budgetDocumentDeliverySettingsService,
+            IPaySlipUploadReminderSettingsService paySlipUploadReminderSettingsService)
         {
             _userSettingsService = userSettingsService;
             _budgetDocumentDeliverySettingsService = budgetDocumentDeliverySettingsService;
+            _paySlipUploadReminderSettingsService = paySlipUploadReminderSettingsService;
         }
 
         /// <summary>
@@ -95,6 +99,44 @@ namespace KMLabs.ZakaInsights.Api.Controllers
                 var settings = await _budgetDocumentDeliverySettingsService.UpdateAsync(request, ct);
                 return Ok(ApiResponse<BudgetDocumentDeliverySettings>.SuccessResponse(
                     "Budget report delivery settings updated successfully.",
+                    settings));
+            }
+            catch (InvalidOperationException ex)
+            {
+                return BadRequest(ApiResponse<object>.ErrorResponse(ex.Message));
+            }
+        }
+
+        /// <summary>
+        /// Gets the signed-in user's effective payslip and budget setup reminder settings.
+        /// </summary>
+        /// <param name="ct">Stops the request when the client disconnects.</param>
+        /// <returns>The user's reminder settings.</returns>
+        [HttpGet("payslip-upload-reminders")]
+        public async Task<IActionResult> GetPaySlipUploadReminderSettings(CancellationToken ct)
+        {
+            var settings = await _paySlipUploadReminderSettingsService.GetAsync(ct);
+            return Ok(ApiResponse<PaySlipUploadReminderSettings>.SuccessResponse(
+                "Payslip reminder settings retrieved successfully.",
+                settings));
+        }
+
+        /// <summary>
+        /// Validates and updates the signed-in user's payslip and budget setup reminder settings.
+        /// </summary>
+        /// <param name="request">The reminder settings to save.</param>
+        /// <param name="ct">Stops the request when the client disconnects.</param>
+        /// <returns>The effective saved reminder settings.</returns>
+        [HttpPut("payslip-upload-reminders")]
+        public async Task<IActionResult> UpdatePaySlipUploadReminderSettings(
+            [FromBody] UpdatePaySlipUploadReminderSettings request,
+            CancellationToken ct)
+        {
+            try
+            {
+                var settings = await _paySlipUploadReminderSettingsService.UpdateAsync(request, ct);
+                return Ok(ApiResponse<PaySlipUploadReminderSettings>.SuccessResponse(
+                    "Payslip reminder settings updated successfully.",
                     settings));
             }
             catch (InvalidOperationException ex)

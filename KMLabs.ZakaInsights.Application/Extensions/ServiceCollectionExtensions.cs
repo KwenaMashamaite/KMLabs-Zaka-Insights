@@ -49,6 +49,8 @@ namespace KMLabs.ZakaInsights.Application.Extensions
             services.AddScoped<IBudgetDocumentDeliveryService, BudgetDocumentDeliveryService>();
             services.AddScoped<IBudgetDocumentDeliverySettingsService, BudgetDocumentDeliverySettingsService>();
             services.AddScoped<IBudgetDocumentEmailSender, BudgetDocumentEmailSender>();
+            services.AddScoped<IPaySlipUploadReminderSettingsService, PaySlipUploadReminderSettingsService>();
+            services.AddScoped<IPaySlipUploadReminderService, PaySlipUploadReminderService>();
             services.AddScoped<IBudgetPeriodAutomationService, BudgetService>();
             services.AddScoped<IBudgetPeriodNotificationService, BudgetPeriodNotificationService>();
             services.AddScoped<ITransactionCategorizationService, TransactionCategorizationService>();
