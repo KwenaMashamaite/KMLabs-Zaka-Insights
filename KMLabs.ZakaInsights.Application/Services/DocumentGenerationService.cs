@@ -5,6 +5,7 @@ using KMLabs.ZakaInsights.Application.Models;
 using KMLabs.ZakaInsights.DTOs.Budgets;
 using KMLabs.ZakaInsights.DTOs.Documents;
 using KMLabs.ZakaInsights.DTOs.Features;
+using KMLabs.ZakaInsights.DTOs.Salary;
 using QuestPDF.Fluent;
 using QuestPDF.Helpers;
 using QuestPDF.Infrastructure;
@@ -34,6 +35,7 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
 
     private static readonly CultureInfo CurrencyCulture = CultureInfo.GetCultureInfo("en-ZA");
     private readonly IBudgetService _budgetService;
+    private readonly ISalaryService _salaryService;
     private readonly IUserSettingsService _userSettingsService;
     private readonly IBudgetAnalysisAgent _budgetAnalysisAgent;
     private readonly IFeatureAvailabilityService _featureAvailability;
@@ -47,16 +49,19 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
     /// Creates a new document generation service.
     /// </summary>
     /// <param name="budgetService">The service that provides budget and salary information.</param>
+    /// <param name="salaryService">The service that provides imported payslip information.</param>
     /// <param name="userSettingsService">The service that provides document protection settings.</param>
     /// <param name="budgetAnalysisAgent">The focused agent that produces Advanced report narratives.</param>
     /// <param name="featureAvailability">The service that controls optional report capabilities.</param>
     public DocumentGenerationService(
         IBudgetService budgetService,
+        ISalaryService salaryService,
         IUserSettingsService userSettingsService,
         IBudgetAnalysisAgent budgetAnalysisAgent,
         IFeatureAvailabilityService featureAvailability)
     {
         _budgetService = budgetService;
+        _salaryService = salaryService;
         _userSettingsService = userSettingsService;
         _budgetAnalysisAgent = budgetAnalysisAgent;
         _featureAvailability = featureAvailability;
@@ -135,6 +140,11 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
                 GetId(item) == documentId &&
                 isEligible(item))
             ?? throw new KeyNotFoundException("The requested document was not found.");
+        var paySlip = (await _salaryService.GetPaySlipsAsync(null, ct))
+            .FirstOrDefault(item =>
+                item.SalaryMonth.Year == salary.Month.Year &&
+                item.SalaryMonth.Month == salary.Month.Month);
+        var salaryBreakdown = paySlip == null ? null : BuildSalaryBreakdown(paySlip);
 
         var allBudgets = await _budgetService.GetBudgetsAsync(ct);
         var periodBudgets = allBudgets
@@ -165,7 +175,7 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
         }
 
         var previousPeriod = await BuildPreviousPeriodAsync(salary, salaries, allBudgets, ct);
-        var report = new BudgetReportData(salary, categories, incomeSources, previousPeriod);
+        var report = new BudgetReportData(salary, categories, incomeSources, salaryBreakdown, previousPeriod);
         BudgetAnalysisInsight? analysis = null;
         if (reportType == BudgetReportType.Advanced)
             analysis = await _budgetAnalysisAgent.AnalyzeAsync(report.ToAnalysisInput(), ct);
@@ -240,6 +250,20 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
     private static bool IsIncomeSystemBudget(Budget budget) =>
         budget.IsSystemGenerated &&
         string.Equals(budget.Name, IncomeSystemBudgetName, StringComparison.OrdinalIgnoreCase);
+
+    private static BudgetSalaryBreakdown BuildSalaryBreakdown(PaySlip paySlip) =>
+        new(
+            paySlip.CostToCompany,
+            paySlip.GrossPay,
+            paySlip.NettPay,
+            paySlip.CostToCompanyItems.Select(ToSalaryLineItem).ToList(),
+            paySlip.Earnings.Select(ToSalaryLineItem).ToList(),
+            paySlip.Deductions.Select(ToSalaryLineItem).ToList());
+
+    private static BudgetSalaryLineItem ToSalaryLineItem(PaySlipItem item) =>
+        new(
+            string.IsNullOrWhiteSpace(item.Description) ? item.Name : item.Description.Trim(),
+            item.Amount);
 
     private static byte[] ProtectDocument(
         byte[] content,
@@ -447,6 +471,19 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
                     IncomeTotalCell(table.Cell(), Money(report.Income));
                     IncomeTotalCell(table.Cell(), report.Income > 0m ? "100.0%" : "0.0%");
                 });
+
+                if (report.SalaryBreakdown != null)
+                {
+                    column.Item().PaddingTop(14).Text("Salary breakdown").FontSize(14).Bold();
+                    column.Item().PaddingTop(7).Text(
+                            "Breakdown of cost to company, earnings, deductions and resulting nett salary.")
+                        .FontSize(9)
+                        .FontColor(Muted);
+                    column.Item().PaddingTop(16).Element(container => SalaryBreakdownTables(
+                        container,
+                        report.SalaryBreakdown,
+                        ct));
+                }
             });
         });
     }
@@ -1046,6 +1083,146 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
             .Bold();
     }
 
+    private static void SalaryBreakdownTables(
+        IContainer container,
+        BudgetSalaryBreakdown salary,
+        CancellationToken ct)
+    {
+        container.Column(column =>
+        {
+            column.Item().Element(section => SalaryBreakdownTable(
+                section,
+                "Cost to company",
+                salary.CostToCompany,
+                salary.CostToCompanyItems,
+                "Cash earnings",
+                salary.GrossPay,
+                Red,
+                ct));
+
+            column.Item().PaddingTop(10).Element(section => SalaryBreakdownTable(
+                section,
+                "Earnings",
+                null,
+                salary.Earnings,
+                "Gross salary",
+                salary.GrossPay,
+                Green,
+                ct));
+
+            column.Item().PaddingTop(10).Element(section => SalaryBreakdownTable(
+                section,
+                "Deductions",
+                null,
+                salary.Deductions,
+                "Nett salary",
+                salary.NettPay,
+                Red,
+                ct));
+        });
+    }
+
+    private static void SalaryBreakdownTable(
+        IContainer container,
+        string title,
+        decimal? titleAmount,
+        IReadOnlyList<BudgetSalaryLineItem> items,
+        string? resultLabel,
+        decimal? resultAmount,
+        string itemAmountColor,
+        CancellationToken ct)
+    {
+        container.Table(table =>
+        {
+            table.ColumnsDefinition(columns =>
+            {
+                columns.RelativeColumn(2f);
+                columns.RelativeColumn(1.05f);
+            });
+
+            table.Header(header =>
+            {
+                header.Cell()
+                    .ColumnSpan(2)
+                    .Element(cell => SalarySectionTitle(cell, title, titleAmount));
+                DarkHeader(header.Cell(), "Item");
+                DarkHeader(header.Cell(), "Amount");
+            });
+
+            for (var index = 0; index < items.Count; index++)
+            {
+                ct.ThrowIfCancellationRequested();
+                SalaryLineItemCell(table.Cell(), items[index].Name, false);
+                SalaryLineItemAmountCell(
+                    table.Cell(),
+                    Money(items[index].Amount),
+                    itemAmountColor,
+                    false);
+            }
+
+            if (resultLabel != null && resultAmount.HasValue)
+            {
+                SalaryLineItemCell(table.Cell(), resultLabel, true);
+                SalaryLineItemAmountCell(table.Cell(), Money(resultAmount.Value), Ink, true);
+            }
+        });
+    }
+
+    private static void SalarySectionTitle(
+        IContainer container,
+        string title,
+        decimal? amount)
+    {
+        container
+            .Background(Soft)
+            .Border(.75f)
+            .BorderColor(Border)
+            .PaddingHorizontal(10)
+            .PaddingVertical(6)
+            .Row(row =>
+            {
+                row.RelativeItem().Text(title).FontSize(10.5f).Bold();
+                if (amount.HasValue)
+                    row.RelativeItem().AlignRight().Text(Money(amount.Value)).FontSize(10.5f).Bold();
+            });
+    }
+
+    private static void SalaryLineItemCell(
+        IContainer container,
+        string text,
+        bool bold)
+    {
+        var descriptor = container
+            .Border(.5f)
+            .BorderColor(Border)
+            .PaddingHorizontal(10)
+            .PaddingVertical(3)
+            .Text(text)
+            .FontSize(7.5f);
+
+        if (bold)
+            descriptor.Bold();
+    }
+
+    private static void SalaryLineItemAmountCell(
+        IContainer container,
+        string text,
+        string color,
+        bool bold)
+    {
+        var descriptor = container
+            .Border(.5f)
+            .BorderColor(Border)
+            .PaddingHorizontal(10)
+            .PaddingVertical(3)
+            .Text(text)
+            .FontSize(7.5f)
+            .FontColor(color);
+
+        if (bold)
+            descriptor.Bold();
+    }
+
     private static void InterpretationBox(IContainer container, string content)
     {
         container
@@ -1477,11 +1654,13 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
             BudgetSalary salary,
             IReadOnlyList<BudgetReportCategory> categories,
             IReadOnlyList<BudgetIncomeSource> incomeSources,
+            BudgetSalaryBreakdown? salaryBreakdown,
             BudgetPreviousPeriod? previousPeriod)
         {
             Salary = salary;
             Categories = categories;
             IncomeSources = incomeSources;
+            SalaryBreakdown = salaryBreakdown;
             PreviousPeriod = previousPeriod;
             DailySpend = BuildDailySpend(salary, categories);
             DailySpendRows = DailySpend.Where(item => item.Amount != 0m).ToList();
@@ -1493,6 +1672,7 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
         public IReadOnlyList<DailySpend> DailySpendRows { get; }
         public BudgetPreviousPeriod? PreviousPeriod { get; }
         public IReadOnlyList<BudgetIncomeSource> IncomeSources { get; }
+        public BudgetSalaryBreakdown? SalaryBreakdown { get; }
         public decimal Income => IncomeSources.Sum(source => source.Amount);
         public decimal LargestIncomeSourceAmount => IncomeSources.Count == 0
             ? 0m
@@ -1742,6 +1922,30 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
     }
 
     private sealed record BudgetIncomeSource(string Name, decimal Amount);
+
+    /// <summary>
+    /// Represents the payslip values rendered in the salary breakdown section.
+    /// </summary>
+    /// <param name="CostToCompany">The payslip cost-to-company value.</param>
+    /// <param name="GrossPay">The payslip gross-pay value.</param>
+    /// <param name="NettPay">The payslip nett-pay value.</param>
+    /// <param name="CostToCompanyItems">The payslip cost-to-company line items.</param>
+    /// <param name="Earnings">The payslip earnings line items.</param>
+    /// <param name="Deductions">The payslip deduction line items.</param>
+    private sealed record BudgetSalaryBreakdown(
+        decimal CostToCompany,
+        decimal GrossPay,
+        decimal NettPay,
+        IReadOnlyList<BudgetSalaryLineItem> CostToCompanyItems,
+        IReadOnlyList<BudgetSalaryLineItem> Earnings,
+        IReadOnlyList<BudgetSalaryLineItem> Deductions);
+
+    /// <summary>
+    /// Represents a payslip line item rendered in the salary breakdown section.
+    /// </summary>
+    /// <param name="Name">The customer-facing line-item name.</param>
+    /// <param name="Amount">The payslip line-item amount.</param>
+    private sealed record BudgetSalaryLineItem(string Name, decimal Amount);
 
     private sealed record BudgetChartCategory(string Name, decimal Budget, decimal Actual);
 
