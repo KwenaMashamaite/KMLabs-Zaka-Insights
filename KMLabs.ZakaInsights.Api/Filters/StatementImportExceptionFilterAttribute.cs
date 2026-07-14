@@ -1,5 +1,5 @@
 using KMLabs.ZakaInsights.Api.Models;
-using KMLabs.ZakaInsights.StatementsImporter.Core.Exceptions;
+using KMLabs.ZakaInsights.DocumentsImporter.Statements.Core.Exceptions;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
 

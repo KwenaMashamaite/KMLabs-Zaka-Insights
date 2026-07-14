@@ -6,16 +6,16 @@ using KMLabs.ZakaInsights.Application.Security;
 using KMLabs.ZakaInsights.DTOs.Banking.Common;
 using KMLabs.ZakaInsights.DTOs.Banking.Capitec;
 using KMLabs.ZakaInsights.DTOs.Statements;
-using KMLabs.ZakaInsights.StatementsImporter.Banks.Capitec.Enums;
-using KMLabs.ZakaInsights.StatementsImporter.Core.Exceptions;
-using KMLabs.ZakaInsights.StatementsImporter.Core.Enums;
-using KMLabs.ZakaInsights.StatementsImporter.Interfaces;
+using KMLabs.ZakaInsights.DocumentsImporter.Statements.Banks.Capitec.Enums;
+using KMLabs.ZakaInsights.DocumentsImporter.Statements.Core.Exceptions;
+using KMLabs.ZakaInsights.DocumentsImporter.Statements.Core.Enums;
+using KMLabs.ZakaInsights.DocumentsImporter.Statements.Interfaces;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using CapitecClassificationEntity = KMLabs.ZakaInsights.DataAccess.Banks.Capitec.Entities.Classification;
 using CapitecCategoryOverrideRuleEntity = KMLabs.ZakaInsights.DataAccess.Banks.Capitec.Entities.TransactionCategoryOverrideRule;
 using CapitecTransactionEntity = KMLabs.ZakaInsights.DataAccess.Banks.Capitec.Entities.Transaction;
-using ImporterStatementImportOptions = KMLabs.ZakaInsights.StatementsImporter.Core.Models.StatementImportOptions;
+using ImporterStatementImportOptions = KMLabs.ZakaInsights.DocumentsImporter.Statements.Core.Models.StatementImportOptions;
 
 namespace KMLabs.ZakaInsights.Application.Services
 {

@@ -20,7 +20,7 @@ COPY ["KMLabs.ZakaInsights.Application/KMLabs.ZakaInsights.Application.csproj", 
 COPY ["KMLabs.ZakaInsights.DataAccess/KMLabs.ZakaInsights.DataAccess.csproj", "KMLabs.ZakaInsights.DataAccess/"]
 COPY ["KMLabs.ZakaInsights.Domain/KMLabs.ZakaInsights.Domain.csproj", "KMLabs.ZakaInsights.Domain/"]
 COPY ["KMLabs.ZakaInsights.DTOs/KMLabs.ZakaInsights.DTOs.csproj", "KMLabs.ZakaInsights.DTOs/"]
-COPY ["KMLabs.ZakaInsights.StatementsProcessor/KMLabs.ZakaInsights.StatementsImporter.csproj", "KMLabs.ZakaInsights.StatementsProcessor/"]
+COPY ["KMLabs.ZakaInsights.DocumentsImporter/KMLabs.ZakaInsights.DocumentsImporter.csproj", "KMLabs.ZakaInsights.DocumentsImporter/"]
 RUN dotnet restore "./KMLabs.ZakaInsights.Api/KMLabs.ZakaInsights.Api.csproj"
 COPY . .
 WORKDIR "/src/KMLabs.ZakaInsights.Api"

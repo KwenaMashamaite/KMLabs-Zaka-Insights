@@ -17,7 +17,7 @@ COPY ["KMLabs.Notifications/KMLabs.Notifications.csproj", "KMLabs.Notifications/
 COPY ["KMLabs.Queueing/KMLabs.Queueing.csproj", "KMLabs.Queueing/"]
 COPY ["KMLabs.ZakaInsights.Application/KMLabs.ZakaInsights.Application.csproj", "KMLabs.ZakaInsights.Application/"]
 COPY ["KMLabs.ZakaInsights.DataAccess/KMLabs.ZakaInsights.DataAccess.csproj", "KMLabs.ZakaInsights.DataAccess/"]
-COPY ["KMLabs.ZakaInsights.StatementsProcessor/KMLabs.ZakaInsights.StatementsImporter.csproj", "KMLabs.ZakaInsights.StatementsProcessor/"]
+COPY ["KMLabs.ZakaInsights.DocumentsImporter/KMLabs.ZakaInsights.DocumentsImporter.csproj", "KMLabs.ZakaInsights.DocumentsImporter/"]
 RUN dotnet restore "./KMLabs.ZakaInsights.Web/KMLabs.ZakaInsights.Web.csproj"
 COPY . .
 WORKDIR "/src/KMLabs.ZakaInsights.Web"

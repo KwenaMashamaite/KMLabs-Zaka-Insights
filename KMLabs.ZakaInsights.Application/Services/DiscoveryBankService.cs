@@ -9,10 +9,10 @@ using KMLabs.ZakaInsights.DTOs.Savings;
 using KMLabs.ZakaInsights.DTOs.Statements;
 using KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Context;
 using KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Enums;
-using KMLabs.ZakaInsights.StatementsImporter.Banks.Discovery.Enums;
-using KMLabs.ZakaInsights.StatementsImporter.Core.Exceptions;
-using KMLabs.ZakaInsights.StatementsImporter.Core.Enums;
-using KMLabs.ZakaInsights.StatementsImporter.Interfaces;
+using KMLabs.ZakaInsights.DocumentsImporter.Statements.Banks.Discovery.Enums;
+using KMLabs.ZakaInsights.DocumentsImporter.Statements.Core.Exceptions;
+using KMLabs.ZakaInsights.DocumentsImporter.Statements.Core.Enums;
+using KMLabs.ZakaInsights.DocumentsImporter.Statements.Interfaces;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using DiscoveryCreditCardStatement = KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Entities.DiscoveryCreditCardStatement;
@@ -20,7 +20,7 @@ using DiscoverySavingsAccountStatement = KMLabs.ZakaInsights.DataAccess.Banks.Di
 using DiscoveryCategoryOverrideRuleEntity = KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Entities.DiscoveryTransactionCategoryOverrideRule;
 using DiscoveryTransactionEntity = KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Entities.DiscoveryTransaction;
 using DiscoveryTransactionType = KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Entities.DiscoveryTransactionType;
-using ImporterStatementImportOptions = KMLabs.ZakaInsights.StatementsImporter.Core.Models.StatementImportOptions;
+using ImporterStatementImportOptions = KMLabs.ZakaInsights.DocumentsImporter.Statements.Core.Models.StatementImportOptions;
 
 namespace KMLabs.ZakaInsights.Application.Services
 {
