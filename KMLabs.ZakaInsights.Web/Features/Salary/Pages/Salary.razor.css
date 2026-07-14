@@ -4,7 +4,11 @@
 .salary-provider-filter { width: min(260px, 100%); }
 .salary-layout { display: grid; grid-template-columns: minmax(280px, 0.34fr) minmax(0, 1fr); align-items: stretch; gap: 22px; height: clamp(560px, calc(100vh - 300px), 780px); min-height: 560px; }
 .salary-list-panel { height: 100%; min-height: 0; grid-template-rows: auto auto minmax(0, 1fr); overflow: hidden; }
-.salary-list { min-height: 0; overflow-y: auto; scrollbar-gutter: stable; }
+.salary-list { height: 100%; min-height: 0; max-height: 100%; overflow-y: scroll; overscroll-behavior: contain; scrollbar-gutter: stable; scrollbar-color: rgba(255, 255, 255, .78) transparent; scrollbar-width: thin; }
+.salary-list::-webkit-scrollbar { width: 8px; }
+.salary-list::-webkit-scrollbar-track { border-radius: 999px; background: rgba(255, 255, 255, .08); }
+.salary-list::-webkit-scrollbar-thumb { min-height: 42px; border: 2px solid transparent; border-radius: 999px; background: rgba(255, 255, 255, .78); background-clip: padding-box; }
+.salary-list::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, .92); background-clip: padding-box; }
 .salary-list .budget-card-title { padding-right: 0; }
 .salary-detail-panel { display: flex; flex-direction: column; min-width: 0; overflow: hidden; border: 1px solid var(--app-border); border-radius: 12px; background: #303236; }
 .salary-detail-scroll { flex: 1; min-height: 0; overflow-y: auto; background: var(--app-surface); }

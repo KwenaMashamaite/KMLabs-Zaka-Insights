@@ -175,15 +175,32 @@ namespace KMLabs.ZakaInsights.Web.Features.Salary.Pages
 
         private static ApexCharts.ApexChartOptions<SalaryBreakdownItem> CreateSalaryCtcBreakdownPieOptions()
         {
-            var options = ZakaApexChartOptions.CurrencyPie<SalaryBreakdownItem>(useLegend: true);
+            var options = ZakaApexChartOptions.CurrencyPie<SalaryBreakdownItem>(useLegend: false);
             options.Tooltip!.Enabled = false;
-            options.DataLabels!.Enabled = true;
             options.DataLabels.Formatter = """
                 function(percentage) {
                     return Number(percentage || 0).toFixed(1) + '%';
                 }
                 """;
             options.PlotOptions!.Pie!.DataLabels!.MinAngleToShowLabel = 0;
+            options.Legend = new ApexCharts.Legend
+            {
+                Show = true,
+                Position = ApexCharts.LegendPosition.Right,
+                Formatter = """
+                    function(seriesName, options) {
+                        const amount = options.w.globals.series[options.seriesIndex];
+                        return seriesName + ' - R' + Number(amount).toLocaleString('en-ZA', {
+                            minimumFractionDigits: 2,
+                            maximumFractionDigits: 2
+                        });
+                    }
+                    """,
+                Labels = new ApexCharts.LegendLabels
+                {
+                    UseSeriesColors = false
+                }
+            };
             options.PlotOptions!.Pie!.Donut = new ApexCharts.PlotOptionsDonut
             {
                 Size = "65%",
