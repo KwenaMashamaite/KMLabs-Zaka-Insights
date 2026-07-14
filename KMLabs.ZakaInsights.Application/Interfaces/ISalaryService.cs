@@ -23,5 +23,15 @@ namespace KMLabs.ZakaInsights.Application.Interfaces
         /// <param name="ct">A token used to cancel the request.</param>
         /// <returns>The imported payslips.</returns>
         Task<IReadOnlyList<PaySlip>> GetPaySlipsAsync(string? search, CancellationToken ct = default);
+
+        /// <summary>
+        /// Gets an imported payslip for a specified salary month.
+        /// </summary>
+        /// <param name="salaryMonth">The salary month recorded on the payslip.</param>
+        /// <param name="ct">A token used to cancel the request.</param>
+        /// <returns>The matching payslip, or <see langword="null"/> when it has not been imported.</returns>
+        Task<PaySlip?> GetPaySlipAsync(
+            DateTime salaryMonth,
+            CancellationToken ct = default);
     }
 }

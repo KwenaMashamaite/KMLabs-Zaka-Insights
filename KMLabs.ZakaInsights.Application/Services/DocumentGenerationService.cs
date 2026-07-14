@@ -140,11 +140,7 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
                 GetId(item) == documentId &&
                 isEligible(item))
             ?? throw new KeyNotFoundException("The requested document was not found.");
-        var paySlipMonth = salary.Month.AddMonths(-1);
-        var paySlip = (await _salaryService.GetPaySlipsAsync(null, ct))
-            .FirstOrDefault(item =>
-                item.SalaryMonth.Year == paySlipMonth.Year &&
-                item.SalaryMonth.Month == paySlipMonth.Month);
+        var paySlip = await _salaryService.GetPaySlipAsync(salary.Month.AddMonths(-1), ct);
         var salaryBreakdown = paySlip == null ? null : BuildSalaryBreakdown(paySlip);
 
         var allBudgets = await _budgetService.GetBudgetsAsync(ct);

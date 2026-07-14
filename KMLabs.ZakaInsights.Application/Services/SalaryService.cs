@@ -79,5 +79,24 @@ namespace KMLabs.ZakaInsights.Application.Services
 
             return _mapper.Map<IReadOnlyList<PaySlip>>(paySlips);
         }
+
+        /// <inheritdoc />
+        public async Task<PaySlip?> GetPaySlipAsync(
+            DateTime salaryMonth,
+            CancellationToken ct = default)
+        {
+            var userId = _currentUserContext.UserId;
+            var paySlip = await _db.PaySlips
+                .AsNoTracking()
+                .Include(item => item.Items)
+                .Where(item => item.UserId == userId)
+                .Where(item =>
+                    item.SalaryMonth.Year == salaryMonth.Year &&
+                    item.SalaryMonth.Month == salaryMonth.Month)
+                .OrderByDescending(item => item.UploadedAtUtc)
+                .FirstOrDefaultAsync(ct);
+
+            return paySlip == null ? null : _mapper.Map<PaySlip>(paySlip);
+        }
     }
 }

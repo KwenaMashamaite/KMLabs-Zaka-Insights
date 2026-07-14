@@ -38,6 +38,7 @@ namespace KMLabs.ZakaInsights.Application.Services
         private readonly ICapitecBankService _capitecBankService;
         private readonly IDiscoveryBankService _discoveryBankService;
         private readonly ITransactionCategorizationService _transactionCategorizationService;
+        private readonly ISalaryService _salaryService;
         private readonly IUserSettingsService _userSettingsService;
         private readonly IBudgetPeriodNotificationService _budgetPeriodNotificationService;
         private readonly ICurrentUserContext _currentUser;
@@ -52,6 +53,7 @@ namespace KMLabs.ZakaInsights.Application.Services
         /// <param name="capitecBankService">The Capitec Bank service.</param>
         /// <param name="discoveryBankService">The Discovery Bank service.</param>
         /// <param name="transactionCategorizationService">The transaction categorization service.</param>
+        /// <param name="salaryService">The service that provides imported payslip information.</param>
         /// <param name="userSettingsService">The user settings service.</param>
         /// <param name="budgetPeriodNotificationService">The budget period notification service.</param>
         /// <param name="currentUser">The signed-in user context.</param>
@@ -63,6 +65,7 @@ namespace KMLabs.ZakaInsights.Application.Services
             ICapitecBankService capitecBankService,
             IDiscoveryBankService discoveryBankService,
             ITransactionCategorizationService transactionCategorizationService,
+            ISalaryService salaryService,
             IUserSettingsService userSettingsService,
             IBudgetPeriodNotificationService budgetPeriodNotificationService,
             ICurrentUserContext currentUser,
@@ -74,6 +77,7 @@ namespace KMLabs.ZakaInsights.Application.Services
             _capitecBankService = capitecBankService;
             _discoveryBankService = discoveryBankService;
             _transactionCategorizationService = transactionCategorizationService;
+            _salaryService = salaryService;
             _userSettingsService = userSettingsService;
             _budgetPeriodNotificationService = budgetPeriodNotificationService;
             _currentUser = currentUser;
@@ -117,6 +121,26 @@ namespace KMLabs.ZakaInsights.Application.Services
         }
 
         /// <inheritdoc />
+        public async Task<BudgetPeriodProposal> GetBudgetPeriodProposalAsync(
+            DateTime budgetMonth,
+            CancellationToken ct = default)
+        {
+            var normalizedBudgetMonth = AsUtcMonth(budgetMonth);
+            var requiredPaySlipMonth = normalizedBudgetMonth.AddMonths(-1);
+            var paySlip = await _salaryService.GetPaySlipAsync(requiredPaySlipMonth, ct);
+            if (paySlip == null)
+            {
+                throw new InvalidOperationException(
+                    $"No payslip was found for {requiredPaySlipMonth:MMMM yyyy}. " +
+                    $"Upload that payslip before creating the {normalizedBudgetMonth:MMMM yyyy} budget period.");
+            }
+
+            return new BudgetPeriodProposal(
+                normalizedBudgetMonth,
+                paySlip.NettPay);
+        }
+
+        /// <inheritdoc />
         public async Task<IReadOnlyList<BudgetSalary>> CreateSalaryAsync(
             CreateBudgetSalaryRequest request,
             CancellationToken ct = default)
@@ -126,6 +150,13 @@ namespace KMLabs.ZakaInsights.Application.Services
                 request.PayDay,
                 request.FromMonth,
                 request.ToMonth);
+            if (fromMonth != toMonth)
+            {
+                throw new InvalidOperationException(
+                    "Create one budget period at a time.");
+            }
+
+            await GetBudgetPeriodProposalAsync(fromMonth, ct);
             if (!request.Confirmed)
             {
                 throw new InvalidOperationException("Confirm the salary before saving it.");

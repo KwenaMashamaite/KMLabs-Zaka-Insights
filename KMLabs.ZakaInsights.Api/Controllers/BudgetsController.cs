@@ -58,6 +58,30 @@ namespace KMLabs.ZakaInsights.Api.Controllers
         }
 
         /// <summary>
+        /// Prepares the payslip-backed values for a new budget period.
+        /// </summary>
+        /// <param name="budgetMonth">The month represented by the budget period.</param>
+        /// <param name="ct">Stops the request when the client disconnects.</param>
+        /// <returns>The proposed budget-period values.</returns>
+        [HttpGet("periods/proposal")]
+        public async Task<IActionResult> GetBudgetPeriodProposal(
+            [FromQuery] DateTime budgetMonth,
+            CancellationToken ct)
+        {
+            try
+            {
+                var proposal = await _budgetService.GetBudgetPeriodProposalAsync(budgetMonth, ct);
+                return Ok(ApiResponse<BudgetPeriodProposal>.SuccessResponse(
+                    "Budget period proposal retrieved successfully.",
+                    proposal));
+            }
+            catch (InvalidOperationException ex)
+            {
+                return BadRequest(ApiResponse<object>.ErrorResponse(ex.Message));
+            }
+        }
+
+        /// <summary>
         /// Creates a salary allocation used to constrain budget planning.
         /// </summary>
         /// <param name="request">The salary details.</param>

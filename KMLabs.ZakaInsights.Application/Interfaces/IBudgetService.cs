@@ -22,6 +22,16 @@ namespace KMLabs.ZakaInsights.Application.Interfaces
         Task<IReadOnlyList<BudgetSalary>> GetSalariesAsync(CancellationToken ct = default);
 
         /// <summary>
+        /// Prepares the payslip-backed values for a new budget period.
+        /// </summary>
+        /// <param name="budgetMonth">The month represented by the budget period.</param>
+        /// <param name="ct">A token used to cancel the request.</param>
+        /// <returns>The proposed budget-period values.</returns>
+        Task<BudgetPeriodProposal> GetBudgetPeriodProposalAsync(
+            DateTime budgetMonth,
+            CancellationToken ct = default);
+
+        /// <summary>
         /// A salary allocation used to constrain budget planning.
         /// </summary>
         /// <param name="request">The salary details.</param>

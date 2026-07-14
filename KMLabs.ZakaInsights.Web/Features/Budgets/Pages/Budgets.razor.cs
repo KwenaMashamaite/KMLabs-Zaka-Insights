@@ -134,6 +134,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
         private bool isLoadingTransactions;
         private bool isSavingBudget;
         private bool isSavingSalary;
+        private bool isLoadingSalarySetup;
         private bool isDeletingBudget;
         private bool isBudgetDialogOpen;
         private bool isSalaryDialogOpen;
@@ -217,9 +218,9 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
             ? "Add salary coverage for the months you want to budget. ZakaInsights will use the salary that covers the active pay period."
             : $"{FormatDate(SelectedSalary.PeriodStartDate)} to {FormatDate(SelectedSalary.PeriodEndDate)}. Pay day: {SelectedSalary.PayDay}";
 
-        private string SalaryDialogTitle => editingSalaryId.HasValue ? "Edit salary" : "New salary";
+        private string SalaryDialogTitle => editingSalaryId.HasValue ? "Edit budget period" : "New budget period";
 
-        private string SalarySaveButtonText => editingSalaryId.HasValue ? "Update salary" : "Save salary";
+        private string SalarySaveButtonText => editingSalaryId.HasValue ? "Update budget period" : "Continue";
 
         private bool CanEditSelectedSalary => SelectedSalary is { IsCommitted: false };
 
@@ -702,22 +703,43 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
             isBudgetDialogOpen = true;
         }
 
-        private void OpenCreateSalaryDialog()
+        private async Task OpenCreateSalaryDialog()
         {
-            editingSalaryId = null;
-            salaryAmount = null;
-            salaryPayDay = SelectedSalary?.PayDay ?? DateTime.Today.Day;
-            salaryFromMonth = GetNextUncoveredSalaryMonth();
-            salaryToMonth = salaryFromMonth;
+            if (isLoadingSalarySetup)
+            {
+                return;
+            }
+
+            isLoadingSalarySetup = true;
             actionErrorMessage = null;
-            isSalaryDialogOpen = true;
+            try
+            {
+                var budgetMonth = GetNextUncoveredSalaryMonth();
+                var proposal = await ZakaInsightsClient.GetAsync<BudgetPeriodProposal>(
+                    $"api/budgets/periods/proposal?budgetMonth={budgetMonth:yyyy-MM-dd}");
+
+                editingSalaryId = null;
+                salaryAmount = proposal.SalaryIncome;
+                salaryPayDay = null;
+                salaryFromMonth = proposal.BudgetMonth;
+                salaryToMonth = proposal.BudgetMonth;
+                isSalaryDialogOpen = true;
+            }
+            catch (Exception ex)
+            {
+                actionErrorMessage = ex.Message;
+            }
+            finally
+            {
+                isLoadingSalarySetup = false;
+            }
         }
 
-        private void OpenSalaryDialog()
+        private async Task OpenSalaryDialog()
         {
             if (SelectedSalary == null || !CanEditSelectedSalary)
             {
-                OpenCreateSalaryDialog();
+                await OpenCreateSalaryDialog();
                 return;
             }
 

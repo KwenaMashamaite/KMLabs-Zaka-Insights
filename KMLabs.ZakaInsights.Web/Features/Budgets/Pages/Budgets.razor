@@ -37,12 +37,15 @@
                             Breakdown
                         </MudButton>
                     </MudButtonGroup>
-                    <MudButton Variant="Variant.Outlined"
-                               Color="Color.Primary"
-                               Size="Size.Medium"
-                               OnClick="OpenSalaryDialog">
-                        @(SelectedSalary == null || !CanEditSelectedSalary ? "Add salary" : "Edit salary")
-                    </MudButton>
+                    <BusyButton Variant="Variant.Outlined"
+                                Color="Color.Primary"
+                                Size="Size.Medium"
+                                Disabled="@isLoadingSalarySetup"
+                                IsBusy="@isLoadingSalarySetup"
+                                BusyText="Preparing..."
+                                OnClick="OpenSalaryDialog">
+                        @(SelectedSalary == null || !CanEditSelectedSalary ? "Add budget period" : "Edit budget period")
+                    </BusyButton>
                     @if (salaries.Count > 0)
                     {
                         <div class="budget-month-filter">
@@ -73,7 +76,7 @@
 
             <section class="budget-salary-strip">
                 <div class="budget-summary-pill salary-pill">
-                    <span>Salary</span>
+                    <span>Budget period</span>
                     <strong>@SalarySummaryTitle</strong>
                     @if (SelectedSalary != null)
                     {
@@ -1155,9 +1158,17 @@
                 </MudAlert>
             }
 
+            @if (!editingSalaryId.HasValue)
+            {
+                <div class="budget-current-salary">
+                    <span>Budget month</span>
+                    <strong>@FormatMonth(salaryFromMonth ?? DateTime.Today)</strong>
+                </div>
+            }
+
             <div class="budget-form-grid">
                 <MudNumericField T="decimal?"
-                                 Label="Monthly salary"
+                                 Label="Budget amount"
                                  Variant="Variant.Outlined"
                                  Margin="Margin.Dense"
                                  Min="0"
@@ -1169,20 +1180,23 @@
                                  Min="1"
                                  Max="31"
                                  @bind-Value="salaryPayDay" />
-                <MudDatePicker Label="From month"
-                               Variant="Variant.Outlined"
-                               Margin="Margin.Dense"
-                               Date="salaryFromMonth"
-                               DateChanged="value => salaryFromMonth = value" />
-                <MudDatePicker Label="Until month"
-                               Variant="Variant.Outlined"
-                               Margin="Margin.Dense"
-                               Date="salaryToMonth"
-                               DateChanged="value => salaryToMonth = value" />
+                @if (editingSalaryId.HasValue)
+                {
+                    <MudDatePicker Label="From month"
+                                   Variant="Variant.Outlined"
+                                   Margin="Margin.Dense"
+                                   Date="salaryFromMonth"
+                                   DateChanged="value => salaryFromMonth = value" />
+                    <MudDatePicker Label="Until month"
+                                   Variant="Variant.Outlined"
+                                   Margin="Margin.Dense"
+                                   Date="salaryToMonth"
+                                   DateChanged="value => salaryToMonth = value" />
+                }
             </div>
 
             <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true">
-                The monthly amount applies to each covered month. ZakaInsights creates each budget period when that period starts.
+                The default budget amount is your salary income. You can adjust it before continuing.
             </MudAlert>
 
             <div class="modal-actions">
@@ -1208,10 +1222,10 @@
         <MudPaper Class="savings-target-modal budget-dialog compact-budget-dialog" Elevation="0" @onclick:stopPropagation="true">
             <div class="modal-header">
                 <div>
-                    <span>Salary confirmation</span>
-                    <h3>Confirm salary</h3>
+                    <span>Budget period confirmation</span>
+                    <h3>Confirm budget period</h3>
                 </div>
-                <button type="button" @onclick="CloseSalaryConfirmation" aria-label="Close salary confirmation">
+                <button type="button" @onclick="CloseSalaryConfirmation" aria-label="Close budget period confirmation">
                     <MudIcon Icon="@Icons.Material.Rounded.Close" Size="Size.Small" />
                 </button>
             </div>
@@ -1224,13 +1238,13 @@
             }
 
             <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Dense="true">
-                Once saved, this salary is committed and cannot be changed. ZakaInsights will create each unallocated spend item when its budget period starts.
+                Once saved, this budget period is committed and cannot be changed. ZakaInsights will create its unallocated spend item when the period starts.
             </MudAlert>
 
             <div class="budget-current-salary">
-                <span>Salary coverage</span>
+                <span>@FormatMonth(salaryFromMonth ?? DateTime.Today) budget</span>
                 <strong>@FormatCurrency(salaryAmount ?? 0m)</strong>
-                <small>Paid on day @(salaryPayDay ?? 1) · @FormatMonth(salaryFromMonth ?? DateTime.Today) to @FormatMonth(salaryToMonth ?? DateTime.Today)</small>
+                <small>Pay day: @(salaryPayDay ?? 1)</small>
             </div>
 
             <div class="modal-actions">
