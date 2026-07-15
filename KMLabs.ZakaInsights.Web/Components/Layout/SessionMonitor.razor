@@ -1,0 +1,50 @@
+@namespace KMLabs.ZakaInsights.Web.Components.Layout
+
+<form id="session-signout-form" method="post" action="/auth/logout" hidden></form>
+
+@if (dialogReason != SessionDialogReason.None)
+{
+    <div class="session-timeout-backdrop" role="presentation">
+        <section id="session-timeout-dialog"
+                 class="session-timeout-dialog"
+                 role="alertdialog"
+                 aria-modal="true"
+                 aria-labelledby="session-timeout-title"
+                 aria-describedby="session-timeout-description"
+                 tabindex="-1"
+                 @onkeydown:stopPropagation="true">
+            <span class="session-timeout-kicker">Session</span>
+            <h2 id="session-timeout-title">@DialogTitle</h2>
+            <p id="session-timeout-description">@DialogDescription</p>
+
+            <div class="session-timeout-countdown" aria-live="assertive">
+                <strong>@CountdownLabel</strong>
+                <span>until sign out</span>
+            </div>
+
+            <div class="session-timeout-actions">
+                @if (dialogReason == SessionDialogReason.TokenExpiry)
+                {
+                    <button type="button" class="session-timeout-secondary" @onclick="CancelTokenWarning">
+                        Cancel
+                    </button>
+                    <form method="post" action="/auth/refresh">
+                        <input type="hidden" name="returnUrl" value="@ReturnUrl" />
+                        <button type="submit" class="session-timeout-primary">
+                            Continue
+                        </button>
+                    </form>
+                }
+                else
+                {
+                    <button type="submit" form="session-signout-form" class="session-timeout-secondary">
+                        Sign out
+                    </button>
+                    <button type="button" class="session-timeout-primary" @onclick="CancelInactivityWarning">
+                        Cancel
+                    </button>
+                }
+            </div>
+        </section>
+    </div>
+}

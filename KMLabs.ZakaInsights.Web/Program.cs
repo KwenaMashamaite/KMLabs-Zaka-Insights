@@ -24,7 +24,7 @@ builder.Services
     {
         options.LoginPath = "/login";
         options.AccessDeniedPath = "/unauthorized";
-        options.SlidingExpiration = true;
+        options.SlidingExpiration = false;
     });
 builder.Services.AddAuthorization();
 builder.Services.AddScoped<IStatementUploadService, StatementUploadService>();
@@ -33,6 +33,8 @@ builder.Services.AddScoped<IInsightsFilterState, InsightsFilterState>();
 builder.Services.AddScoped<IAccountsFilterState, AccountsFilterState>();
 builder.Services.AddScoped<ISessionExpiryHandler, SessionExpiryHandler>();
 builder.Services.AddScoped<IClientFeatureService, ClientFeatureService>();
+builder.Services.Configure<SessionMonitoringOptions>(
+    builder.Configuration.GetSection("SessionMonitoring"));
 
 void ConfigureApiClient(HttpClient client)
 {

@@ -24,6 +24,8 @@ namespace KMLabs.ZakaInsights.Web.Auth
             endpoints.MapPost("/auth/google/register", GoogleRegisterAsync).DisableAntiforgery();
             endpoints.MapPost("/auth/profile", UpdateProfileAsync).DisableAntiforgery().RequireAuthorization();
             endpoints.MapPost("/auth/logout", LogoutAsync).DisableAntiforgery().RequireAuthorization();
+            endpoints.MapPost("/auth/refresh", RefreshSessionAsync).DisableAntiforgery().RequireAuthorization();
+            endpoints.MapGet("/auth/session", (Delegate)GetSessionAsync).RequireAuthorization();
             endpoints.MapGet("/auth/session-expired", SessionExpiredAsync);
             endpoints.MapPost("/auth/account/delete", DeleteAccountAsync).DisableAntiforgery().RequireAuthorization();
 
@@ -296,7 +298,15 @@ namespace KMLabs.ZakaInsights.Web.Auth
                 return RedirectWithError("/profile", response.Message);
             }
 
-            await RefreshProfileClaimsAsync(httpContext, response.Data, token);
+            var authentication = await httpContext.AuthenticateAsync(
+                CookieAuthenticationDefaults.AuthenticationScheme);
+            var accessTokenExpiry = GetAccessTokenExpiry(httpContext.User) ??
+                authentication.Properties?.ExpiresUtc;
+            await RefreshProfileClaimsAsync(
+                httpContext,
+                response.Data,
+                token,
+                accessTokenExpiry?.UtcDateTime);
             return Results.Redirect("/profile?saved=true");
         }
 
@@ -316,6 +326,57 @@ namespace KMLabs.ZakaInsights.Web.Auth
 
             await httpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
             return Results.Redirect("/login");
+        }
+
+        private static async Task<IResult> RefreshSessionAsync(
+            string? returnUrl,
+            IHttpClientFactory httpClientFactory,
+            HttpContext httpContext,
+            CancellationToken ct)
+        {
+            var currentToken = httpContext.User.FindFirst("access_token")?.Value;
+            if (string.IsNullOrWhiteSpace(currentToken))
+            {
+                await httpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+                return Results.Redirect("/login?sessionExpired=true");
+            }
+
+            var client = httpClientFactory.CreateClient("ZakaInsightsApi");
+            using var request = new HttpRequestMessage(HttpMethod.Post, "api/auth/refresh");
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", currentToken);
+            using var response = await client.SendAsync(request, ct);
+            var refresh = await ReadEnvelopeAsync<AuthTokenResponse>(response, ct);
+
+            if (!response.IsSuccessStatusCode || !refresh.Success || refresh.Data == null)
+            {
+                await httpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+                return Results.Redirect("/login?sessionExpired=true");
+            }
+
+            await SignInAsync(httpContext, refresh.Data);
+            return Results.Redirect(SafeReturnUrl(returnUrl));
+        }
+
+        private static async Task<IResult> GetSessionAsync(HttpContext httpContext)
+        {
+            var expiresAt = GetAccessTokenExpiry(httpContext.User);
+            if (!expiresAt.HasValue)
+            {
+                var authentication = await httpContext.AuthenticateAsync(
+                    CookieAuthenticationDefaults.AuthenticationScheme);
+                expiresAt = authentication.Properties?.ExpiresUtc;
+            }
+
+            return Results.Ok(new { expiresAt });
+        }
+
+        private static DateTimeOffset? GetAccessTokenExpiry(ClaimsPrincipal principal)
+        {
+            return DateTimeOffset.TryParse(
+                principal.FindFirst("access_token_expires_at")?.Value,
+                out var claimExpiry)
+                ? claimExpiry
+                : null;
         }
 
         private static async Task<IResult> DeleteAccountAsync(
@@ -412,13 +473,17 @@ namespace KMLabs.ZakaInsights.Web.Auth
             string token,
             DateTime? expiresAt = null)
         {
+            var effectiveExpiry = expiresAt.HasValue
+                ? new DateTimeOffset(expiresAt.Value.ToUniversalTime())
+                : DateTimeOffset.UtcNow.AddHours(2);
             var claims = new List<Claim>
             {
                 new(ClaimTypes.NameIdentifier, profile.Id),
                 new(ClaimTypes.GivenName, profile.Name),
                 new(ClaimTypes.Surname, profile.Surname),
                 new(ClaimTypes.Email, profile.Email),
-                new("access_token", token)
+                new("access_token", token),
+                new("access_token_expires_at", effectiveExpiry.ToString("O"))
             };
 
             var identity = new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme);
@@ -426,7 +491,7 @@ namespace KMLabs.ZakaInsights.Web.Auth
             var properties = new AuthenticationProperties
             {
                 IsPersistent = true,
-                ExpiresUtc = expiresAt ?? DateTimeOffset.UtcNow.AddHours(2)
+                ExpiresUtc = effectiveExpiry
             };
 
             await httpContext.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, principal, properties);
@@ -535,7 +600,10 @@ namespace KMLabs.ZakaInsights.Web.Auth
 
         private static string SafeReturnUrl(string? returnUrl)
         {
-            return string.IsNullOrWhiteSpace(returnUrl) || !returnUrl.StartsWith("/", StringComparison.Ordinal)
+            return string.IsNullOrWhiteSpace(returnUrl) ||
+                !returnUrl.StartsWith("/", StringComparison.Ordinal) ||
+                returnUrl.StartsWith("//", StringComparison.Ordinal) ||
+                returnUrl.StartsWith("/\\", StringComparison.Ordinal)
                 ? "/insights"
                 : returnUrl;
         }

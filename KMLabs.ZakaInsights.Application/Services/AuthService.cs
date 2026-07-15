@@ -350,6 +350,31 @@ namespace KMLabs.ZakaInsights.Application.Services
         }
 
         /// <inheritdoc />
+        public async Task<AuthTokenResponse> RefreshAccessTokenAsync(
+            string accessToken,
+            CancellationToken ct = default)
+        {
+            if (string.IsNullOrWhiteSpace(accessToken))
+            {
+                throw new AuthUnauthorizedException("A signed-in user is required.");
+            }
+
+            var tokenHash = TokenHasher.Hash(accessToken);
+            var now = DateTime.UtcNow;
+            var storedToken = await _db.AccessTokens
+                .Include(item => item.User)
+                .FirstOrDefaultAsync(item =>
+                    item.TokenHash == tokenHash &&
+                    item.RevokedAt == null &&
+                    item.ExpiresAt > now,
+                    ct)
+                ?? throw new AuthUnauthorizedException("Your session has expired. Sign in again to continue.");
+
+            storedToken.RevokedAt = now;
+            return await CreateTokenResponseAsync(storedToken.User, ct);
+        }
+
+        /// <inheritdoc />
         public async Task DeleteAccountAsync(string userId, CancellationToken ct = default)
         {
             _ = await FindByIdAsync(userId, ct);

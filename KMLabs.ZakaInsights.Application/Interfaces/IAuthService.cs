@@ -105,6 +105,14 @@ namespace KMLabs.ZakaInsights.Application.Interfaces
         Task LogoutAsync(string accessToken, CancellationToken ct = default);
 
         /// <summary>
+        /// Replaces a valid access token with a new access token for the same account.
+        /// </summary>
+        /// <param name="accessToken">The active bearer token to replace.</param>
+        /// <param name="ct">A token used to cancel the request.</param>
+        /// <returns>The replacement access token and its expiry.</returns>
+        Task<AuthTokenResponse> RefreshAccessTokenAsync(string accessToken, CancellationToken ct = default);
+
+        /// <summary>
         /// Permanently deletes an account and all data owned by that account.
         /// </summary>
         /// <param name="userId">The signed-in account identifier.</param>

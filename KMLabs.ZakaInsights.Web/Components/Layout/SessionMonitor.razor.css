@@ -1,0 +1,98 @@
+.session-timeout-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 10000;
+    display: grid;
+    place-items: center;
+    padding: 24px;
+    background: rgba(0, 0, 0, 0.78);
+}
+
+.session-timeout-dialog {
+    width: min(460px, 100%);
+    display: grid;
+    gap: 14px;
+    padding: 26px;
+    border: 1px solid var(--app-border);
+    border-radius: 14px;
+    background: var(--app-surface);
+    color: var(--app-text);
+    box-shadow: 8px 8px 0 rgba(0, 0, 0, 0.72);
+    outline: none;
+}
+
+.session-timeout-kicker {
+    color: var(--app-muted);
+    font-size: 0.78rem;
+    font-weight: 900;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+}
+
+.session-timeout-dialog h2,
+.session-timeout-dialog p {
+    margin: 0;
+}
+
+.session-timeout-dialog h2 {
+    font-size: 1.35rem;
+}
+
+.session-timeout-dialog p {
+    color: var(--app-muted);
+    line-height: 1.5;
+}
+
+.session-timeout-countdown {
+    display: grid;
+    justify-items: center;
+    gap: 2px;
+    margin: 4px 0;
+    padding: 18px;
+    border: 1px solid var(--app-border);
+    border-radius: 12px;
+    background: var(--app-surface-soft);
+}
+
+.session-timeout-countdown strong {
+    font-size: 2rem;
+    font-variant-numeric: tabular-nums;
+}
+
+.session-timeout-countdown span {
+    color: var(--app-muted);
+    font-size: 0.78rem;
+    font-weight: 800;
+    text-transform: uppercase;
+}
+
+.session-timeout-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+}
+
+.session-timeout-actions form {
+    margin: 0;
+}
+
+.session-timeout-primary,
+.session-timeout-secondary {
+    min-height: 42px;
+    padding: 0 18px;
+    border: 1px solid var(--app-border);
+    border-radius: 9px;
+    font: inherit;
+    font-weight: 900;
+    cursor: pointer;
+}
+
+.session-timeout-primary {
+    background: var(--app-text);
+    color: var(--app-surface);
+}
+
+.session-timeout-secondary {
+    background: transparent;
+    color: var(--app-text);
+}

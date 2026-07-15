@@ -234,6 +234,21 @@ namespace KMLabs.ZakaInsights.Api.Controllers
         }
 
         /// <summary>
+        /// Replaces the current access token before it expires.
+        /// </summary>
+        /// <param name="ct">Stops the request when the client disconnects.</param>
+        /// <returns>The replacement access token.</returns>
+        [Authorize]
+        [HttpPost("refresh")]
+        public async Task<IActionResult> Refresh(CancellationToken ct)
+        {
+            var token = await _authService.RefreshAccessTokenAsync(GetBearerToken(), ct);
+            var result = ApiResponse<AuthTokenResponse>.SuccessResponse("Session refreshed successfully.", token);
+
+            return Ok(result);
+        }
+
+        /// <summary>
         /// Permanently deletes the signed-in user's account.
         /// </summary>
         /// <remarks>
