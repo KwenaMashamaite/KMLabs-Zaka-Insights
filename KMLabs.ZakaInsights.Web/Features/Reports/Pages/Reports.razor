@@ -74,22 +74,6 @@
             @if (selectedReportView == ReportView.Snapshot)
             {
                 <section class="report-snapshot">
-                    <div class="report-overview-row">
-                        <div class="report-position-summary">
-                            <span>Spending position</span>
-                            <strong class="@GetVarianceClass(TotalVariance)">@SpendingHeadline</strong>
-                            <p>@SpendingNarrative</p>
-                        </div>
-
-                        <div class="report-usage-summary">
-                            <span>Budget used</span>
-                            <strong>@FormatPercent(OverallUsagePercent)</strong>
-                            <div class="report-usage-track" aria-hidden="true">
-                                <b style="width: @GetUsageWidth(OverallUsagePercent)"></b>
-                            </div>
-                        </div>
-                    </div>
-
                     <div class="report-kpi-grid">
                         <div>
                             <span>Target</span>
@@ -104,8 +88,8 @@
                             <strong class="@GetVarianceClass(TotalVariance)">@FormatSignedCurrency(TotalVariance)</strong>
                         </div>
                         <div>
-                            <span>Budgets</span>
-                            <strong>@ReportRows.Count.ToString("N0")</strong>
+                            <span>Budget used</span>
+                            <strong>@FormatPercent(OverallUsagePercent)</strong>
                         </div>
                     </div>
 
@@ -118,8 +102,8 @@
                             <div class="reports-status-list">
                                 @foreach (var item in StatusSummaries)
                                 {
-                                    <div class="@GetStatusClass(item.Status)">
-                                        <strong>@item.Count.ToString("N0")</strong>
+                                    <div>
+                                        <strong class="report-status-value @GetStatusClass(item.Status)">@item.Count.ToString("N0")</strong>
                                         <div>
                                             <span>@item.Label</span>
                                             <small>@item.Detail</small>
@@ -198,42 +182,35 @@
                         <span>Budget details</span>
                         <strong>@OverspendingRows.Count over budget</strong>
                     </div>
-                    <div class="report-detail-list">
-                        @foreach (var row in ReportRows)
-                        {
-                            <article class="report-detail-row">
-                                <div class="report-detail-main">
-                                    <div>
-                                        <strong>@row.Name</strong>
-                                        <span>@row.Basis</span>
-                                    </div>
-                                    <span class="report-status-pill @GetStatusClass(row.Status)">@GetStatusLabel(row.Status)</span>
-                                </div>
-
-                                <div class="report-detail-metrics">
-                                    <div>
-                                        <span>Target</span>
-                                        <strong>@FormatCurrency(row.Target)</strong>
-                                    </div>
-                                    <div>
-                                        <span>Spent</span>
-                                        <strong>@FormatCurrency(row.Spent)</strong>
-                                    </div>
-                                    <div>
-                                        <span>Usage</span>
-                                        <strong>@FormatPercent(row.UsagePercent)</strong>
-                                    </div>
-                                    <div>
-                                        <span>Impact</span>
-                                        <strong class="@GetVarianceClass(row.Variance)">@FormatSignedCurrency(row.Variance)</strong>
-                                    </div>
-                                </div>
-
-                                <div class="report-row-usage-track" aria-hidden="true">
-                                    <b class="@GetStatusClass(row.Status)" style="width: @GetUsageWidth(row.UsagePercent)"></b>
-                                </div>
-                            </article>
-                        }
+                    <div class="budget-table report-detail-table">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Budget</th>
+                                    <th class="numeric-cell">Target</th>
+                                    <th class="numeric-cell">Spent</th>
+                                    <th class="numeric-cell">Usage</th>
+                                    <th class="numeric-cell">Impact</th>
+                                    <th>Status</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var row in ReportRows)
+                                {
+                                    <tr>
+                                        <td class="report-budget-cell">
+                                            <strong>@row.Name</strong>
+                                            <span>@row.Basis</span>
+                                        </td>
+                                        <td class="numeric-cell">@FormatCurrency(row.Target)</td>
+                                        <td class="numeric-cell">@FormatCurrency(row.Spent)</td>
+                                        <td class="numeric-cell">@FormatPercent(row.UsagePercent)</td>
+                                        <td class="numeric-cell @GetVarianceClass(row.Variance)">@FormatSignedCurrency(row.Variance)</td>
+                                        <td><span class="report-status-pill @GetStatusClass(row.Status)">@GetStatusLabel(row.Status)</span></td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
                     </div>
                 </section>
             }

@@ -77,49 +77,6 @@ namespace KMLabs.ZakaInsights.Web.Features.Reports.Pages
             ? TotalSpend > 0m ? 100m : 0m
             : TotalSpend / TotalTarget * 100m;
 
-        private BudgetSpendingReportRow? BiggestOverspend => OverspendingRows
-            .OrderByDescending(row => row.Variance)
-            .FirstOrDefault();
-
-        private BudgetSpendingReportRow? BiggestUnderspend => UnderspendingRows
-            .OrderBy(row => row.Variance)
-            .FirstOrDefault();
-
-        private string SpendingHeadline => TotalVariance switch
-        {
-            > 0m => $"Over budget by {FormatCurrency(TotalVariance)}",
-            < 0m => $"Under budget by {FormatCurrency(Math.Abs(TotalVariance))}",
-            _ => "Exactly on budget"
-        };
-
-        private string SpendingNarrative
-        {
-            get
-            {
-                if (ReportRows.Count == 0)
-                {
-                    return "No budget activity is available for this period yet.";
-                }
-
-                var parts = new List<string>
-                {
-                    $"{FormatCurrency(TotalSpend)} spent against {FormatCurrency(TotalTarget)} planned.",
-                    $"{OverspendingRows.Count} over, {DoingOkayRows.Count} on track, {UnderspendingRows.Count} under."
-                };
-
-                if (BiggestOverspend is not null)
-                {
-                    parts.Add($"Biggest pressure: {BiggestOverspend.Name} at {FormatCurrency(BiggestOverspend.Variance)} over.");
-                }
-                else if (BiggestUnderspend is not null)
-                {
-                    parts.Add($"Largest unused allocation: {BiggestUnderspend.Name} with {FormatCurrency(Math.Abs(BiggestUnderspend.Variance))} remaining.");
-                }
-
-                return string.Join(" ", parts);
-            }
-        }
-
         private string SelectedPeriodLabel => SelectedSalary == null
             ? "No budget period selected"
             : $"{FormatDate(SelectedSalary.PeriodStartDate)} - {FormatDate(SelectedSalary.PeriodEndDate)}";
@@ -292,12 +249,6 @@ namespace KMLabs.ZakaInsights.Web.Features.Reports.Pages
             return row.Status == BudgetSpendStatus.Overspending
                 ? Math.Max(row.Variance, 0m)
                 : Math.Abs(Math.Min(row.Variance, 0m));
-        }
-
-        private static string GetUsageWidth(decimal usagePercent)
-        {
-            var width = Math.Clamp(usagePercent, 0m, 140m);
-            return $"{width:0.##}%";
         }
 
         private static string? GetNullableSalaryKey(BudgetSalary? salary)
