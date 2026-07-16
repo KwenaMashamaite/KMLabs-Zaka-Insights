@@ -354,15 +354,15 @@ namespace KMLabs.ZakaInsights.Application.Services
             filter ??= new CapitecBankTransactionFilter();
 
             var query = BuildQuery(filter);
-            query = RemoveDuplicateTransactions(query);
-            query = ApplySort(query, filter.Sort ?? new CapitecBankTransactionSort());
-
             var transactions = await query
                 .Include(transaction => transaction.Statement)
                 .ThenInclude(statement => statement.Account)
                 .Include(transaction => transaction.Classification)
                 .ToListAsync(ct);
-            return transactions
+
+            return ApplySort(
+                    ApplyMonetaryFilters(RemoveDuplicateTransactions(transactions), filter),
+                    filter.Sort ?? new CapitecBankTransactionSort())
                 .Select(_mapper.Map<CapitecBankTransaction>)
                 .ToList();
         }
@@ -533,9 +533,13 @@ namespace KMLabs.ZakaInsights.Application.Services
 
             filter ??= new CapitecBankTransactionFilter();
 
-            var query = BuildQuery(filter);
-            query = RemoveDuplicateTransactions(query);
-            var summaryTransactions = await query
+            var transactions = await BuildQuery(filter)
+                .Include(transaction => transaction.Statement)
+                .ThenInclude(statement => statement.Account)
+                .Include(transaction => transaction.Classification)
+                .ToListAsync(ct);
+
+            var summaryTransactions = ApplyMonetaryFilters(RemoveDuplicateTransactions(transactions), filter)
                 .Select(transaction => new CapitecSummaryTransaction(
                     transaction.Statement.Account.AccountNumber,
                     transaction.Date,
@@ -544,7 +548,7 @@ namespace KMLabs.ZakaInsights.Application.Services
                     transaction.MoneyIn,
                     transaction.MoneyOut,
                     transaction.Fee))
-                .ToListAsync(ct);
+                .ToList();
 
             var matchedIndexes = CapitecInternalTransferMatcher.FindMatchedIndexes(
                 summaryTransactions
@@ -756,53 +760,13 @@ namespace KMLabs.ZakaInsights.Application.Services
                 query = query.Where(transaction => (transaction.CategoryOverride ?? transaction.Classification.Name) == classification);
             }
 
-            if (filter.MinimumMoneyIn.HasValue)
-            {
-                query = query.Where(transaction => transaction.MoneyIn >= filter.MinimumMoneyIn.Value);
-            }
-
-            if (filter.MaximumMoneyIn.HasValue)
-            {
-                query = query.Where(transaction => transaction.MoneyIn <= filter.MaximumMoneyIn.Value);
-            }
-
-            if (filter.MinimumMoneyOut.HasValue)
-            {
-                query = query.Where(transaction => -transaction.MoneyOut >= filter.MinimumMoneyOut.Value);
-            }
-
-            if (filter.MaximumMoneyOut.HasValue)
-            {
-                query = query.Where(transaction => -transaction.MoneyOut <= filter.MaximumMoneyOut.Value);
-            }
-
-            if (filter.MinimumFee.HasValue)
-            {
-                query = query.Where(transaction => -transaction.Fee >= filter.MinimumFee.Value);
-            }
-
-            if (filter.MaximumFee.HasValue)
-            {
-                query = query.Where(transaction => -transaction.Fee <= filter.MaximumFee.Value);
-            }
-
-            if (filter.MinimumBalance.HasValue)
-            {
-                query = query.Where(transaction => transaction.Balance >= filter.MinimumBalance.Value);
-            }
-
-            if (filter.MaximumBalance.HasValue)
-            {
-                query = query.Where(transaction => transaction.Balance <= filter.MaximumBalance.Value);
-            }
-
             return query;
         }
 
-        private static IQueryable<CapitecTransactionEntity> RemoveDuplicateTransactions(
-            IQueryable<CapitecTransactionEntity> query)
+        private static IEnumerable<CapitecTransactionEntity> RemoveDuplicateTransactions(
+            IEnumerable<CapitecTransactionEntity> transactions)
         {
-            var firstTransactionIds = query
+            return transactions
                 .GroupBy(transaction => new
                 {
                     transaction.Statement.AccountId,
@@ -814,13 +778,26 @@ namespace KMLabs.ZakaInsights.Application.Services
                     transaction.Fee,
                     transaction.Balance
                 })
-                .Select(group => group.Min(transaction => transaction.Id));
-
-            return query.Where(transaction => firstTransactionIds.Contains(transaction.Id));
+                .Select(group => group.OrderBy(transaction => transaction.Id).First());
         }
 
-        private static IOrderedQueryable<CapitecTransactionEntity> ApplySort(
-            IQueryable<CapitecTransactionEntity> query,
+        private static IEnumerable<CapitecTransactionEntity> ApplyMonetaryFilters(
+            IEnumerable<CapitecTransactionEntity> transactions,
+            CapitecBankTransactionFilter filter)
+        {
+            return transactions
+                .Where(transaction => !filter.MinimumMoneyIn.HasValue || transaction.MoneyIn >= filter.MinimumMoneyIn.Value)
+                .Where(transaction => !filter.MaximumMoneyIn.HasValue || transaction.MoneyIn <= filter.MaximumMoneyIn.Value)
+                .Where(transaction => !filter.MinimumMoneyOut.HasValue || -transaction.MoneyOut >= filter.MinimumMoneyOut.Value)
+                .Where(transaction => !filter.MaximumMoneyOut.HasValue || -transaction.MoneyOut <= filter.MaximumMoneyOut.Value)
+                .Where(transaction => !filter.MinimumFee.HasValue || -transaction.Fee >= filter.MinimumFee.Value)
+                .Where(transaction => !filter.MaximumFee.HasValue || -transaction.Fee <= filter.MaximumFee.Value)
+                .Where(transaction => !filter.MinimumBalance.HasValue || transaction.Balance >= filter.MinimumBalance.Value)
+                .Where(transaction => !filter.MaximumBalance.HasValue || transaction.Balance <= filter.MaximumBalance.Value);
+        }
+
+        private static IOrderedEnumerable<CapitecTransactionEntity> ApplySort(
+            IEnumerable<CapitecTransactionEntity> query,
             CapitecBankTransactionSort sort)
         {
             var ordered = sort.SortBy switch
@@ -837,10 +814,10 @@ namespace KMLabs.ZakaInsights.Application.Services
             return ordered.ThenBy(transaction => transaction.Id);
         }
 
-        private static IOrderedQueryable<CapitecTransactionEntity> Sort<TKey>(
-            IQueryable<CapitecTransactionEntity> query,
+        private static IOrderedEnumerable<CapitecTransactionEntity> Sort<TKey>(
+            IEnumerable<CapitecTransactionEntity> query,
             TransactionSortDirection direction,
-            System.Linq.Expressions.Expression<Func<CapitecTransactionEntity, TKey>> keySelector)
+            Func<CapitecTransactionEntity, TKey> keySelector)
         {
             return direction == TransactionSortDirection.Descending
                 ? query.OrderByDescending(keySelector)

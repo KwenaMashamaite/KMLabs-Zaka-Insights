@@ -1,3 +1,5 @@
+using KMLabs.ZakaInsights.DataAccess.Security;
+
 namespace KMLabs.ZakaInsights.DataAccess.Savings.Entities
 {
     public class SavingsAllocationCommit
@@ -11,8 +13,10 @@ namespace KMLabs.ZakaInsights.DataAccess.Savings.Entities
 
         public string AccountNumber { get; set; } = null!;
 
+        [Encrypted]
         public decimal Amount { get; set; }
 
+        [Encrypted]
         public decimal CommittedBalance { get; set; }
 
         public bool IsAutomatic { get; set; }

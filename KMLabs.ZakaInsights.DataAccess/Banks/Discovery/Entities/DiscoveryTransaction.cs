@@ -2,6 +2,8 @@
 
 namespace KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Entities
 {
+    using KMLabs.ZakaInsights.DataAccess.Security;
+
     public class DiscoveryTransaction
     {
         public int Id { get; set; }
@@ -25,6 +27,7 @@ namespace KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Entities
         public DiscoveryTransactionImportSource ImportSource { get; set; }
             = DiscoveryTransactionImportSource.statementFile;
 
+        [Encrypted]
         public decimal Amount { get; set; }
         public bool IsCredit { get; set; }
     }

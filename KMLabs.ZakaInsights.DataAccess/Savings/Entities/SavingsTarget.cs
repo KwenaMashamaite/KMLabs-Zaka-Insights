@@ -1,3 +1,5 @@
+using KMLabs.ZakaInsights.DataAccess.Security;
+
 namespace KMLabs.ZakaInsights.DataAccess.Savings.Entities
 {
     public class SavingsTarget
@@ -13,6 +15,7 @@ namespace KMLabs.ZakaInsights.DataAccess.Savings.Entities
 
         public string AccountNumber { get; set; } = null!;
 
+        [Encrypted]
         public decimal TargetAmount { get; set; }
 
         public DateTime TargetDate { get; set; }

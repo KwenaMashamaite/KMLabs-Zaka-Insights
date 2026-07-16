@@ -1,3 +1,5 @@
+using KMLabs.ZakaInsights.DataAccess.Security;
+
 namespace KMLabs.ZakaInsights.DataAccess.Savings.Entities
 {
     public class SavingsGoal
@@ -12,10 +14,13 @@ namespace KMLabs.ZakaInsights.DataAccess.Savings.Entities
 
         public string Status { get; set; } = null!;
 
+        [Encrypted]
         public decimal TargetAmount { get; set; }
 
+        [Encrypted]
         public decimal OpeningBalance { get; set; }
 
+        [Encrypted]
         public decimal? ClosingBalance { get; set; }
 
         public bool AutoCommitAllocations { get; set; }

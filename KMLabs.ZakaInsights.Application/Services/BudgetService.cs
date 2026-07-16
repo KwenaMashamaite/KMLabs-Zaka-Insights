@@ -1921,13 +1921,14 @@ namespace KMLabs.ZakaInsights.Application.Services
                 throw new InvalidOperationException("A component budget must stay within its parent budget period.");
             }
 
-            var siblingTotal = await _budgetsDb.BudgetComponents
+            var siblingAmounts = await _budgetsDb.BudgetComponents
                 .AsNoTracking()
                 .Where(component => component.ParentBudgetId == parent.Id)
                 .Where(component => !component.IsExcluded)
                 .Where(component => component.ChildBudgetId != budget.Id)
                 .Select(component => component.ChildBudget.Amount)
-                .SumAsync(ct);
+                .ToListAsync(ct);
+            var siblingTotal = siblingAmounts.Sum();
 
             if (siblingTotal + amount > parent.Amount)
             {
@@ -2410,7 +2411,7 @@ namespace KMLabs.ZakaInsights.Application.Services
             CancellationToken ct)
         {
             var month = AsUtcMonth(salaryMonth);
-            return await _budgetsDb.Budgets
+            var allocatedAmounts = await _budgetsDb.Budgets
                 .AsNoTracking()
                 .Where(budget => budget.UserId == _currentUser.UserId)
                 .Where(budget => budget.SalaryId == salaryId)
@@ -2418,7 +2419,10 @@ namespace KMLabs.ZakaInsights.Application.Services
                 .Where(budget => !budget.IsSystemGenerated)
                 .Where(budget => !budget.ParentComponents.Any())
                 .Where(budget => !excludeBudgetId.HasValue || budget.Id != excludeBudgetId.Value)
-                .SumAsync(budget => budget.Amount, ct);
+                .Select(budget => budget.Amount)
+                .ToListAsync(ct);
+
+            return allocatedAmounts.Sum();
         }
 
         private async Task<int> GetBudgetCountForSalaryMonthAsync(

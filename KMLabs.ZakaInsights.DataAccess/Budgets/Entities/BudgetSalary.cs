@@ -1,3 +1,5 @@
+using KMLabs.ZakaInsights.DataAccess.Security;
+
 namespace KMLabs.ZakaInsights.DataAccess.Budgets.Entities
 {
     public sealed class BudgetSalary
@@ -6,6 +8,7 @@ namespace KMLabs.ZakaInsights.DataAccess.Budgets.Entities
 
         public string UserId { get; set; } = string.Empty;
 
+        [Encrypted]
         public decimal Amount { get; set; }
 
         public int PayDay { get; set; }

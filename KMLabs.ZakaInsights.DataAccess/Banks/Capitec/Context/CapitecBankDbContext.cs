@@ -2,29 +2,56 @@
 using KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Context;
 using Microsoft.EntityFrameworkCore;
 
+/// <summary>
+/// Provides persistence for Capitec accounts, statements, transactions and statement summaries.
+/// </summary>
 public class CapitecBankDbContext : DbContext
 {
-    public CapitecBankDbContext(DbContextOptions<CapitecBankDbContext> options)
+    private readonly KMLabs.ZakaInsights.DataAccess.Interfaces.IDataEncryptor _dataEncryptor;
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="CapitecBankDbContext"/> class.
+    /// </summary>
+    /// <param name="options">The options used to configure the database context.</param>
+    /// <param name="dataEncryptor">The service that protects sensitive values stored by the context.</param>
+    public CapitecBankDbContext(
+        DbContextOptions<CapitecBankDbContext> options,
+        KMLabs.ZakaInsights.DataAccess.Interfaces.IDataEncryptor dataEncryptor)
         : base(options)
     {
+        _dataEncryptor = dataEncryptor;
     }
 
+    /// <summary>Gets the Capitec accounts.</summary>
     public DbSet<Account> Accounts => Set<Account>();
+    /// <summary>Gets the supported Capitec account types.</summary>
     public DbSet<AccountType> AccountTypes => Set<AccountType>();
+    /// <summary>Gets the imported Capitec statements.</summary>
     public DbSet<Statement> Statements => Set<Statement>();
+    /// <summary>Gets the imported Capitec transactions.</summary>
     public DbSet<Transaction> Transactions => Set<Transaction>();
+    /// <summary>Gets the transaction category override rules.</summary>
     public DbSet<TransactionCategoryOverrideRule> TransactionCategoryOverrideRules => Set<TransactionCategoryOverrideRule>();
+    /// <summary>Gets the transaction classifications.</summary>
     public DbSet<Classification> Classifications => Set<Classification>();
+    /// <summary>Gets the statement summary groups.</summary>
     public DbSet<SummaryGroup> SummaryGroups => Set<SummaryGroup>();
+    /// <summary>Gets the issued statement summaries.</summary>
     public DbSet<StatementIssuedSummary> StatementIssuedSummaries => Set<StatementIssuedSummary>();
+    /// <summary>Gets the issued statement summary items.</summary>
     public DbSet<StatementIssuedSummaryItem> StatementIssuedSummaryItems => Set<StatementIssuedSummaryItem>();
 
+    /// <inheritdoc />
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.HasDefaultSchema("capitec");
 
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(CapitecBankDbContext).Assembly,
                 t => t.Namespace != null && t.Namespace.Contains("Capitec"));
+
+        KMLabs.ZakaInsights.DataAccess.Security.EncryptedModelBuilderExtensions.ApplyDataEncryption(
+            modelBuilder,
+            _dataEncryptor);
 
         base.OnModelCreating(modelBuilder);
     }

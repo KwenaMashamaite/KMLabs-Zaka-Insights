@@ -45,6 +45,16 @@ public static class EncryptedModelBuilderExtensions
                         value => encryptor.Protect(value.ToString(CultureInfo.InvariantCulture), purpose)!,
                         value => decimal.Parse(encryptor.Unprotect(value, purpose)!, CultureInfo.InvariantCulture)));
                 }
+                else if (property.ClrType == typeof(decimal?))
+                {
+                    property.SetValueConverter(new ValueConverter<decimal?, string?>(
+                        value => value.HasValue
+                            ? encryptor.Protect(value.Value.ToString(CultureInfo.InvariantCulture), purpose)
+                            : null,
+                        value => value == null
+                            ? null
+                            : decimal.Parse(encryptor.Unprotect(value, purpose)!, CultureInfo.InvariantCulture)));
+                }
                 else
                 {
                     throw new InvalidOperationException(

@@ -1,3 +1,5 @@
+using KMLabs.ZakaInsights.DataAccess.Security;
+
 namespace KMLabs.ZakaInsights.DataAccess.Savings.Entities
 {
     public class SavingsAllocation
@@ -12,6 +14,7 @@ namespace KMLabs.ZakaInsights.DataAccess.Savings.Entities
 
         public string UserId { get; set; } = null!;
 
+        [Encrypted]
         public decimal Amount { get; set; }
 
         public DateTime CreatedAtUtc { get; set; }

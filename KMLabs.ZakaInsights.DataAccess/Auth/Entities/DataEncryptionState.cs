@@ -28,6 +28,11 @@ public sealed class DataEncryptionState
     public string ActiveKeyId { get; set; } = string.Empty;
 
     /// <summary>
+    /// Gets or sets the protected-column schema version completed by the most recent rewrite.
+    /// </summary>
+    public int SchemaVersion { get; set; }
+
+    /// <summary>
     /// Gets or sets the UTC time at which the most recent rewrite completed successfully.
     /// </summary>
     public DateTime AppliedAtUtc { get; set; }

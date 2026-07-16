@@ -1,3 +1,5 @@
+using KMLabs.ZakaInsights.DataAccess.Security;
+
 namespace KMLabs.ZakaInsights.DataAccess.Budgets.Entities
 {
     public sealed class Budget
@@ -10,6 +12,7 @@ namespace KMLabs.ZakaInsights.DataAccess.Budgets.Entities
 
         public string Icon { get; set; } = string.Empty;
 
+        [Encrypted]
         public decimal Amount { get; set; }
 
         public bool IsSystemGenerated { get; set; }

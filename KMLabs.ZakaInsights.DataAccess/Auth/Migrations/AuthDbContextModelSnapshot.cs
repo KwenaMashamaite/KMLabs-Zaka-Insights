@@ -152,6 +152,9 @@ namespace KMLabs.ZakaInsights.DataAccess.Auth.Migrations
                     b.Property<bool>("Enabled")
                         .HasColumnType("boolean");
 
+                    b.Property<int>("SchemaVersion")
+                        .HasColumnType("integer");
+
                     b.HasKey("Id");
 
                     b.ToTable("DataEncryptionState", "auth");

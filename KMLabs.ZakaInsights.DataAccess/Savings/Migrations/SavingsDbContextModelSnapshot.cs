@@ -31,9 +31,10 @@ namespace KMLabs.ZakaInsights.DataAccess.Savings.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
-                    b.Property<decimal>("Amount")
+                    b.Property<string>("Amount")
+                        .IsRequired()
                         .HasPrecision(18, 2)
-                        .HasColumnType("numeric(18,2)");
+                        .HasColumnType("text");
 
                     b.Property<int>("CommitId")
                         .HasColumnType("integer");
@@ -73,13 +74,15 @@ namespace KMLabs.ZakaInsights.DataAccess.Savings.Migrations
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)");
 
-                    b.Property<decimal>("Amount")
+                    b.Property<string>("Amount")
+                        .IsRequired()
                         .HasPrecision(18, 2)
-                        .HasColumnType("numeric(18,2)");
+                        .HasColumnType("text");
 
-                    b.Property<decimal>("CommittedBalance")
+                    b.Property<string>("CommittedBalance")
+                        .IsRequired()
                         .HasPrecision(18, 2)
-                        .HasColumnType("numeric(18,2)");
+                        .HasColumnType("text");
 
                     b.Property<DateTime>("CreatedAtUtc")
                         .HasColumnType("timestamp with time zone");
@@ -120,9 +123,9 @@ namespace KMLabs.ZakaInsights.DataAccess.Savings.Migrations
                     b.Property<bool>("AutoCommitAllocations")
                         .HasColumnType("boolean");
 
-                    b.Property<decimal?>("ClosingBalance")
+                    b.Property<string>("ClosingBalance")
                         .HasPrecision(18, 2)
-                        .HasColumnType("numeric(18,2)");
+                        .HasColumnType("text");
 
                     b.Property<DateTime?>("CompletedAtUtc")
                         .HasColumnType("timestamp with time zone");
@@ -135,18 +138,20 @@ namespace KMLabs.ZakaInsights.DataAccess.Savings.Migrations
                         .HasMaxLength(120)
                         .HasColumnType("character varying(120)");
 
-                    b.Property<decimal>("OpeningBalance")
+                    b.Property<string>("OpeningBalance")
+                        .IsRequired()
                         .HasPrecision(18, 2)
-                        .HasColumnType("numeric(18,2)");
+                        .HasColumnType("text");
 
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasMaxLength(32)
                         .HasColumnType("character varying(32)");
 
-                    b.Property<decimal>("TargetAmount")
+                    b.Property<string>("TargetAmount")
+                        .IsRequired()
                         .HasPrecision(18, 2)
-                        .HasColumnType("numeric(18,2)");
+                        .HasColumnType("text");
 
                     b.Property<DateTime>("TargetDate")
                         .HasColumnType("timestamp with time zone");
@@ -187,9 +192,10 @@ namespace KMLabs.ZakaInsights.DataAccess.Savings.Migrations
                         .HasMaxLength(120)
                         .HasColumnType("character varying(120)");
 
-                    b.Property<decimal>("TargetAmount")
+                    b.Property<string>("TargetAmount")
+                        .IsRequired()
                         .HasPrecision(18, 2)
-                        .HasColumnType("numeric(18,2)");
+                        .HasColumnType("text");
 
                     b.Property<DateTime>("TargetDate")
                         .HasColumnType("timestamp with time zone");

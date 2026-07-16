@@ -75,8 +75,9 @@ namespace KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Migrations
                     b.Property<int>("AccountId")
                         .HasColumnType("integer");
 
-                    b.Property<decimal>("ClosingBalance")
-                        .HasColumnType("numeric");
+                    b.Property<string>("ClosingBalance")
+                        .IsRequired()
+                        .HasColumnType("text");
 
                     b.Property<DateTime>("CreatedAtUtc")
                         .ValueGeneratedOnAdd()
@@ -87,8 +88,9 @@ namespace KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
-                    b.Property<decimal>("OpeningBalance")
-                        .HasColumnType("numeric");
+                    b.Property<string>("OpeningBalance")
+                        .IsRequired()
+                        .HasColumnType("text");
 
                     b.Property<DateTime>("PeriodFrom")
                         .HasColumnType("timestamp with time zone");
@@ -116,8 +118,9 @@ namespace KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
-                    b.Property<decimal>("Amount")
-                        .HasColumnType("numeric");
+                    b.Property<string>("Amount")
+                        .IsRequired()
+                        .HasColumnType("text");
 
                     b.Property<string>("CardNumberMasked")
                         .HasColumnType("text");
@@ -230,14 +233,17 @@ namespace KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Migrations
                 {
                     b.HasBaseType("KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Entities.DiscoveryStatementBase");
 
-                    b.Property<decimal>("CreditLimit")
-                        .HasColumnType("numeric");
+                    b.Property<string>("CreditLimit")
+                        .IsRequired()
+                        .HasColumnType("text");
 
-                    b.Property<decimal>("FullPaymentDue")
-                        .HasColumnType("numeric");
+                    b.Property<string>("FullPaymentDue")
+                        .IsRequired()
+                        .HasColumnType("text");
 
-                    b.Property<decimal>("MinimumAmountDue")
-                        .HasColumnType("numeric");
+                    b.Property<string>("MinimumAmountDue")
+                        .IsRequired()
+                        .HasColumnType("text");
 
                     b.Property<DateTime>("PaymentDate")
                         .HasColumnType("timestamp with time zone");

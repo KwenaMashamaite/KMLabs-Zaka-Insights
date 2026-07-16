@@ -126,13 +126,15 @@ namespace KMLabs.ZakaInsights.DataAccess.Banks.Capitec.Migrations
                     b.Property<int>("AccountId")
                         .HasColumnType("integer");
 
-                    b.Property<decimal>("AvailableBalance")
+                    b.Property<string>("AvailableBalance")
+                        .IsRequired()
                         .HasPrecision(18, 2)
-                        .HasColumnType("numeric(18,2)");
+                        .HasColumnType("text");
 
-                    b.Property<decimal>("ClosingBalance")
+                    b.Property<string>("ClosingBalance")
+                        .IsRequired()
                         .HasPrecision(18, 2)
-                        .HasColumnType("numeric(18,2)");
+                        .HasColumnType("text");
 
                     b.Property<DateTime>("CreatedAtUtc")
                         .ValueGeneratedOnAdd()
@@ -142,9 +144,10 @@ namespace KMLabs.ZakaInsights.DataAccess.Banks.Capitec.Migrations
                     b.Property<DateTime>("FromDate")
                         .HasColumnType("timestamp with time zone");
 
-                    b.Property<decimal>("OpeningBalance")
+                    b.Property<string>("OpeningBalance")
+                        .IsRequired()
                         .HasPrecision(18, 2)
-                        .HasColumnType("numeric(18,2)");
+                        .HasColumnType("text");
 
                     b.Property<DateTime>("PrintDate")
                         .HasColumnType("timestamp with time zone");
@@ -173,9 +176,10 @@ namespace KMLabs.ZakaInsights.DataAccess.Banks.Capitec.Migrations
                     b.Property<int>("SummaryGroupId")
                         .HasColumnType("integer");
 
-                    b.Property<decimal>("Total")
+                    b.Property<string>("Total")
+                        .IsRequired()
                         .HasPrecision(18, 2)
-                        .HasColumnType("numeric(18,2)");
+                        .HasColumnType("text");
 
                     b.HasKey("Id");
 
@@ -194,9 +198,10 @@ namespace KMLabs.ZakaInsights.DataAccess.Banks.Capitec.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
-                    b.Property<decimal>("Amount")
+                    b.Property<string>("Amount")
+                        .IsRequired()
                         .HasPrecision(18, 2)
-                        .HasColumnType("numeric(18,2)");
+                        .HasColumnType("text");
 
                     b.Property<int>("ClassificationId")
                         .HasColumnType("integer");
@@ -243,9 +248,10 @@ namespace KMLabs.ZakaInsights.DataAccess.Banks.Capitec.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
-                    b.Property<decimal>("Balance")
+                    b.Property<string>("Balance")
+                        .IsRequired()
                         .HasPrecision(18, 2)
-                        .HasColumnType("numeric(18,2)");
+                        .HasColumnType("text");
 
                     b.Property<string>("CategoryOverride")
                         .HasMaxLength(200)
@@ -266,17 +272,17 @@ namespace KMLabs.ZakaInsights.DataAccess.Banks.Capitec.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)");
 
-                    b.Property<decimal?>("Fee")
+                    b.Property<string>("Fee")
                         .HasPrecision(18, 2)
-                        .HasColumnType("numeric(18,2)");
+                        .HasColumnType("text");
 
-                    b.Property<decimal?>("MoneyIn")
+                    b.Property<string>("MoneyIn")
                         .HasPrecision(18, 2)
-                        .HasColumnType("numeric(18,2)");
+                        .HasColumnType("text");
 
-                    b.Property<decimal?>("MoneyOut")
+                    b.Property<string>("MoneyOut")
                         .HasPrecision(18, 2)
-                        .HasColumnType("numeric(18,2)");
+                        .HasColumnType("text");
 
                     b.Property<int>("StatementId")
                         .HasColumnType("integer");

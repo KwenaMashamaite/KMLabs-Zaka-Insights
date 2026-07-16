@@ -1,5 +1,7 @@
 ﻿namespace KMLabs.ZakaInsights.DataAccess.Banks.Capitec.Entities
 {
+    using KMLabs.ZakaInsights.DataAccess.Security;
+
     public class Statement
     {
         public int Id { get; set; }
@@ -12,8 +14,11 @@
         public DateTime PrintDate { get; set; }
         public DateTime CreatedAtUtc { get; set; }
 
+        [Encrypted]
         public decimal OpeningBalance { get; set; }
+        [Encrypted]
         public decimal ClosingBalance { get; set; }
+        [Encrypted]
         public decimal AvailableBalance { get; set; }
 
         public ICollection<Transaction> Transactions { get; set; } = new List<Transaction>();

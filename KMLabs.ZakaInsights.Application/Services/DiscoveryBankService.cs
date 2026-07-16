@@ -418,13 +418,14 @@ namespace KMLabs.ZakaInsights.Application.Services
             }
 
             var query = BuildQuery(filter);
-            query = ApplySort(query, filter.Sort ?? new DiscoveryBankTransactionSort());
-
             var transactions = await query
                 .Include(transaction => transaction.Statement)
                 .ThenInclude(statement => statement.Account)
                 .ToListAsync(ct);
-            return transactions
+
+            return ApplySort(
+                    ApplyMonetaryFilters(transactions, filter),
+                    filter.Sort ?? new DiscoveryBankTransactionSort())
                 .Select(_mapper.Map<DiscoveryBankTransaction>)
                 .ToList();
         }
@@ -602,7 +603,12 @@ namespace KMLabs.ZakaInsights.Application.Services
                 return Array.Empty<TransactionSummary>();
             }
 
-            var summaryTransactions = await BuildQuery(filter)
+            var transactions = await BuildQuery(filter)
+                .Include(transaction => transaction.Statement)
+                .ThenInclude(statement => statement.Account)
+                .ToListAsync(ct);
+
+            var summaryTransactions = ApplyMonetaryFilters(transactions, filter)
                 .Select(transaction => new DiscoverySummaryTransaction(
                     transaction.Statement.Account.AccountNumber,
                     transaction.Date,
@@ -611,7 +617,7 @@ namespace KMLabs.ZakaInsights.Application.Services
                     transaction.Amount,
                     transaction.IsCredit,
                     transaction.TypeOverride ?? transaction.Type))
-                .ToListAsync(ct);
+                .ToList();
 
             var matchedIndexes = DiscoveryInternalTransferMatcher.FindMatchedIndexes(
                 summaryTransactions
@@ -820,16 +826,6 @@ namespace KMLabs.ZakaInsights.Application.Services
                     (transaction.DetailsOverride ?? transaction.Details).ToLower().Contains(detailsSearch));
             }
 
-            if (filter.MinimumAmount.HasValue)
-            {
-                query = query.Where(transaction => transaction.Amount >= filter.MinimumAmount.Value);
-            }
-
-            if (filter.MaximumAmount.HasValue)
-            {
-                query = query.Where(transaction => transaction.Amount <= filter.MaximumAmount.Value);
-            }
-
             if (filter.IsCredit.HasValue)
             {
                 query = query.Where(transaction => transaction.IsCredit == filter.IsCredit.Value);
@@ -838,8 +834,17 @@ namespace KMLabs.ZakaInsights.Application.Services
             return query;
         }
 
-        private static IOrderedQueryable<DiscoveryTransactionEntity> ApplySort(
-            IQueryable<DiscoveryTransactionEntity> query,
+        private static IEnumerable<DiscoveryTransactionEntity> ApplyMonetaryFilters(
+            IEnumerable<DiscoveryTransactionEntity> transactions,
+            DiscoveryBankTransactionFilter filter)
+        {
+            return transactions
+                .Where(transaction => !filter.MinimumAmount.HasValue || transaction.Amount >= filter.MinimumAmount.Value)
+                .Where(transaction => !filter.MaximumAmount.HasValue || transaction.Amount <= filter.MaximumAmount.Value);
+        }
+
+        private static IOrderedEnumerable<DiscoveryTransactionEntity> ApplySort(
+            IEnumerable<DiscoveryTransactionEntity> query,
             DiscoveryBankTransactionSort sort)
         {
             var ordered = sort.SortBy switch
@@ -855,10 +860,10 @@ namespace KMLabs.ZakaInsights.Application.Services
             return ordered.ThenBy(transaction => transaction.Id);
         }
 
-        private static IOrderedQueryable<DiscoveryTransactionEntity> Sort<TKey>(
-            IQueryable<DiscoveryTransactionEntity> query,
+        private static IOrderedEnumerable<DiscoveryTransactionEntity> Sort<TKey>(
+            IEnumerable<DiscoveryTransactionEntity> query,
             TransactionSortDirection direction,
-            System.Linq.Expressions.Expression<Func<DiscoveryTransactionEntity, TKey>> keySelector)
+            Func<DiscoveryTransactionEntity, TKey> keySelector)
         {
             return direction == TransactionSortDirection.Descending
                 ? query.OrderByDescending(keySelector)

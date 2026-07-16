@@ -1,5 +1,7 @@
 ﻿namespace KMLabs.ZakaInsights.DataAccess.Banks.Capitec.Entities
 {
+    using KMLabs.ZakaInsights.DataAccess.Security;
+
     public class Transaction
     {
         public int Id { get; set; }
@@ -15,10 +17,14 @@
         public Classification Classification { get; set; } = null!;
         public string? CategoryOverride { get; set; }
 
+        [Encrypted]
         public decimal? MoneyIn { get; set; }
+        [Encrypted]
         public decimal? MoneyOut { get; set; }
+        [Encrypted]
         public decimal? Fee { get; set; }
 
+        [Encrypted]
         public decimal Balance { get; set; }
     }
 }
