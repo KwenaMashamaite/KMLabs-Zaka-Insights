@@ -33,5 +33,13 @@ namespace KMLabs.ZakaInsights.Application.Interfaces
         Task<PaySlip?> GetPaySlipAsync(
             DateTime salaryMonth,
             CancellationToken ct = default);
+
+        /// <summary>
+        /// Deletes an imported payslip for the current user.
+        /// </summary>
+        /// <param name="id">The payslip identifier.</param>
+        /// <param name="ct">A token used to cancel the request.</param>
+        /// <returns>A task that represents the asynchronous operation.</returns>
+        Task DeletePaySlipAsync(int id, CancellationToken ct = default);
     }
 }

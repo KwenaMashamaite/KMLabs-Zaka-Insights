@@ -23,8 +23,11 @@ namespace KMLabs.ZakaInsights.Web.Features.Salary.Pages
         private string selectedProvider = AllProviders;
         private string search = string.Empty;
         private string? statusMessage;
+        private string? actionErrorMessage;
         private Severity statusSeverity = Severity.Info;
         private bool isLoading = true;
+        private bool isDeleteDialogOpen;
+        private bool isDeleting;
         private SalaryLineItemView activeLineItemView = SalaryLineItemView.CostToCompany;
         private SalaryBreakdownBasis breakdownBasis = SalaryBreakdownBasis.Ctc;
 
@@ -126,6 +129,46 @@ namespace KMLabs.ZakaInsights.Web.Features.Salary.Pages
         private void SetBreakdownBasis(SalaryBreakdownBasis basis)
         {
             breakdownBasis = basis;
+        }
+
+        private void OpenDeleteDialog()
+        {
+            actionErrorMessage = null;
+            isDeleteDialogOpen = true;
+        }
+
+        private void CloseDeleteDialog()
+        {
+            isDeleteDialogOpen = false;
+            actionErrorMessage = null;
+        }
+
+        private async Task DeletePaySlipAsync()
+        {
+            if (SelectedPaySlip == null || isDeleting)
+            {
+                return;
+            }
+
+            var deletedPaySlipId = SelectedPaySlip.Id;
+            isDeleting = true;
+            actionErrorMessage = null;
+
+            try
+            {
+                await ZakaInsightsClient.DeleteAsync($"api/salary/payslips/{deletedPaySlipId}");
+                isDeleteDialogOpen = false;
+                SelectedPaySlip = null;
+                await LoadPaySlipsAsync();
+            }
+            catch (Exception ex)
+            {
+                actionErrorMessage = ex.Message;
+            }
+            finally
+            {
+                isDeleting = false;
+            }
         }
 
         private bool MatchesSearch(PaySlip paySlip)

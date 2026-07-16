@@ -79,5 +79,18 @@ namespace KMLabs.ZakaInsights.Api.Controllers
                 return BadRequest(ApiResponse<object>.ErrorResponse(ex.Message));
             }
         }
+
+        /// <summary>
+        /// Deletes an imported payslip for the current user.
+        /// </summary>
+        /// <param name="id">The payslip identifier.</param>
+        /// <param name="ct">A token used to cancel the request.</param>
+        /// <returns>A confirmation that the payslip was deleted.</returns>
+        [HttpDelete("payslips/{id:int}")]
+        public async Task<IActionResult> DeletePaySlip(int id, CancellationToken ct)
+        {
+            await _salaryService.DeletePaySlipAsync(id, ct);
+            return Ok(ApiResponse<object>.SuccessResponse("Payslip deleted successfully."));
+        }
     }
 }

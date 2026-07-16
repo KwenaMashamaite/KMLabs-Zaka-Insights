@@ -15,6 +15,7 @@
 .salary-detail-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 24px; padding: 16px 18px; border-bottom: 1px solid var(--app-border); background: var(--app-surface); }
 .salary-toolbar-summary { display: grid; gap: 3px; min-width: 0; }
 .salary-toolbar-summary span { color: var(--app-muted); font-size: .8rem; }
+.salary-detail-actions { display: flex; align-items: center; justify-content: flex-end; gap: 12px; flex: 0 0 auto; }
 .salary-detail-toolbar i { display: inline-flex; align-items: center; justify-content: center; padding: 5px 11px; color: var(--app-text); border: 1px solid var(--app-border); border-radius: 999px; font-style: normal; font-weight: 900; }
 .salary-placeholder { display: grid; place-content: center; justify-items: center; gap: 8px; height: 100%; color: var(--app-muted); text-align: center; }
 .salary-placeholder strong { color: var(--app-text); font-size: 1.05rem; }
@@ -25,4 +26,4 @@
 .salary-breakdown-filter-row { display: flex; justify-content: flex-end; }
 .salary-breakdown-basis-filter { width: 180px; }
 .salary-ctc-breakdown { min-height: 320px; border: 1px solid var(--app-border); border-radius: 12px; }
-@media (max-width: 900px) { .salary-heading { align-items: stretch; flex-direction: column; } .salary-provider-filter { width: 100%; } .salary-layout { grid-template-columns: 1fr; height: auto; } .salary-list-panel { height: 320px; min-height: 0; } .salary-detail-toolbar { align-items: flex-start; flex-direction: column; } .salary-total-strip { grid-template-columns: 1fr; } .salary-view-tabs { justify-content: flex-start; overflow-x: auto; } .salary-breakdown-basis-filter { width: 100%; } }
+@media (max-width: 900px) { .salary-heading { align-items: stretch; flex-direction: column; } .salary-provider-filter { width: 100%; } .salary-layout { grid-template-columns: 1fr; height: auto; } .salary-list-panel { height: 320px; min-height: 0; } .salary-detail-toolbar { align-items: flex-start; flex-direction: column; } .salary-detail-actions { justify-content: flex-start; flex-wrap: wrap; } .salary-total-strip { grid-template-columns: 1fr; } .salary-view-tabs { justify-content: flex-start; overflow-x: auto; } .salary-breakdown-basis-filter { width: 100%; } }

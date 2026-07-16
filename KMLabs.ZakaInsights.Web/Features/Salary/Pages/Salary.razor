@@ -91,7 +91,15 @@
                                     <strong>@SelectedPaySlip.SalaryMonth.ToString("MMMM yyyy")</strong>
                                     <span>Salary month</span>
                                 </div>
-                                <i>@SelectedPaySlip.Provider</i>
+                                <div class="salary-detail-actions">
+                                    <i>@SelectedPaySlip.Provider</i>
+                                    <MudButton Variant="Variant.Outlined"
+                                               Color="Color.Error"
+                                               StartIcon="@Icons.Material.Rounded.Delete"
+                                               OnClick="OpenDeleteDialog">
+                                        Delete
+                                    </MudButton>
+                                </div>
                             </div>
 
                             <div class="budget-stats salary-total-strip">
@@ -172,3 +180,37 @@
         }
     </MudPaper>
 </section>
+
+@if (isDeleteDialogOpen && SelectedPaySlip != null)
+{
+    <div class="savings-modal-backdrop" role="presentation">
+        <MudPaper Class="savings-target-modal account-delete-dialog" Elevation="0" @onclick:stopPropagation="true">
+            <div class="modal-header">
+                <div><span>Payslip</span><h3>Delete payslip?</h3></div>
+                <button type="button" @onclick="CloseDeleteDialog" aria-label="Close delete payslip dialog">
+                    <MudIcon Icon="@Icons.Material.Rounded.Close" Size="Size.Small" />
+                </button>
+            </div>
+            <div class="modal-scroll-body">
+                @if (!string.IsNullOrWhiteSpace(actionErrorMessage))
+                {
+                    <MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Dense="true">@actionErrorMessage</MudAlert>
+                }
+                <p class="account-delete-warning">
+                    <strong>@SelectedPaySlip.SalaryMonth.ToString("MMMM yyyy")</strong> from <strong>@SelectedPaySlip.Provider</strong> will be permanently deleted.
+                </p>
+            </div>
+            <div class="modal-actions">
+                <MudButton Variant="Variant.Outlined" Color="Color.Primary" OnClick="CloseDeleteDialog">Cancel</MudButton>
+                <BusyButton Variant="Variant.Filled"
+                            Color="Color.Error"
+                            Disabled="@isDeleting"
+                            IsBusy="@isDeleting"
+                            BusyText="Deleting..."
+                            OnClick="DeletePaySlipAsync">
+                    Delete payslip
+                </BusyButton>
+            </div>
+        </MudPaper>
+    </div>
+}

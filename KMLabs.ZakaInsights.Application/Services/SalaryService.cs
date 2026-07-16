@@ -98,5 +98,15 @@ namespace KMLabs.ZakaInsights.Application.Services
 
             return paySlip == null ? null : _mapper.Map<PaySlip>(paySlip);
         }
+
+        /// <inheritdoc />
+        public async Task DeletePaySlipAsync(int id, CancellationToken ct = default)
+        {
+            var userId = _currentUserContext.UserId;
+            await _db.PaySlips
+                .Where(paySlip => paySlip.Id == id)
+                .Where(paySlip => paySlip.UserId == userId)
+                .ExecuteDeleteAsync(ct);
+        }
     }
 }
