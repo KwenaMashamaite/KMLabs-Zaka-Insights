@@ -1,3 +1,5 @@
+using KMLabs.ZakaInsights.DataAccess.Security;
+
 namespace KMLabs.ZakaInsights.DataAccess.Salary.Entities
 {
     /// <summary>
@@ -28,21 +30,25 @@ namespace KMLabs.ZakaInsights.DataAccess.Salary.Entities
         /// <summary>
         /// Gets or sets the cost to company amount.
         /// </summary>
+        [Encrypted]
         public decimal CostToCompany { get; set; }
 
         /// <summary>
         /// Gets or sets the gross pay amount.
         /// </summary>
+        [Encrypted]
         public decimal GrossPay { get; set; }
 
         /// <summary>
         /// Gets or sets the total deductions amount.
         /// </summary>
+        [Encrypted]
         public decimal TotalDeductions { get; set; }
 
         /// <summary>
         /// Gets or sets the nett pay amount.
         /// </summary>
+        [Encrypted]
         public decimal NettPay { get; set; }
 
         /// <summary>

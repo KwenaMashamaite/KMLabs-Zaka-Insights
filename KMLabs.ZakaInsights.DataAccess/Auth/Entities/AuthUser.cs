@@ -1,13 +1,18 @@
+using KMLabs.ZakaInsights.DataAccess.Security;
+
 namespace KMLabs.ZakaInsights.DataAccess.Auth.Entities
 {
     public class AuthUser
     {
         public string Id { get; set; } = Guid.NewGuid().ToString("N");
 
+        [Encrypted]
         public string Name { get; set; } = string.Empty;
 
+        [Encrypted]
         public string Surname { get; set; } = string.Empty;
 
+        [Encrypted]
         public string Email { get; set; } = string.Empty;
 
         public string NormalizedEmail { get; set; } = string.Empty;

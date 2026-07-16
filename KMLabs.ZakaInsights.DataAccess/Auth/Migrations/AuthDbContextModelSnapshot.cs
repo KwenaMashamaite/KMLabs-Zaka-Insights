@@ -71,8 +71,7 @@ namespace KMLabs.ZakaInsights.DataAccess.Auth.Migrations
 
                     b.Property<string>("Email")
                         .IsRequired()
-                        .HasMaxLength(256)
-                        .HasColumnType("character varying(256)");
+                        .HasColumnType("text");
 
                     b.Property<DateTime?>("EmailVerificationCodeExpiresAt")
                         .HasColumnType("timestamp with time zone");
@@ -90,8 +89,7 @@ namespace KMLabs.ZakaInsights.DataAccess.Auth.Migrations
 
                     b.Property<string>("Name")
                         .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("character varying(100)");
+                        .HasColumnType("text");
 
                     b.Property<string>("NormalizedEmail")
                         .IsRequired()
@@ -122,8 +120,7 @@ namespace KMLabs.ZakaInsights.DataAccess.Auth.Migrations
 
                     b.Property<string>("Surname")
                         .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("character varying(100)");
+                        .HasColumnType("text");
 
                     b.Property<DateTime>("UpdatedAt")
                         .HasColumnType("timestamp with time zone");
@@ -137,6 +134,27 @@ namespace KMLabs.ZakaInsights.DataAccess.Auth.Migrations
                         .IsUnique();
 
                     b.ToTable("Users", "auth");
+                });
+
+            modelBuilder.Entity("KMLabs.ZakaInsights.DataAccess.Auth.Entities.DataEncryptionState", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("ActiveKeyId")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<DateTime>("AppliedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("Enabled")
+                        .HasColumnType("boolean");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("DataEncryptionState", "auth");
                 });
 
             modelBuilder.Entity("KMLabs.ZakaInsights.DataAccess.Auth.Entities.UserSettings", b =>

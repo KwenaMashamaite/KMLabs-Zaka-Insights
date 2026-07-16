@@ -6,6 +6,7 @@ using KMLabs.ZakaInsights.Application.Security;
 using KMLabs.ZakaInsights.DTOs.Auth;
 using KMLabs.ZakaInsights.DataAccess.Auth.Context;
 using KMLabs.ZakaInsights.DataAccess.Auth.Entities;
+using KMLabs.ZakaInsights.DataAccess.Interfaces;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -23,6 +24,8 @@ namespace KMLabs.ZakaInsights.Application.Services
         private readonly IGoogleTokenValidator _googleTokenValidator;
         private readonly AuthenticationOptions _authenticationOptions;
         private readonly ILogger<AuthService> _logger;
+        private readonly IDataEncryptor _dataEncryptor;
+        private const string EmailLookupPurpose = "KMLabs.ZakaInsights.DataAccess.Auth.Entities.AuthUser.NormalizedEmail";
 
         /// <summary>
         /// Creates a new authentication service.
@@ -35,6 +38,7 @@ namespace KMLabs.ZakaInsights.Application.Services
         /// <param name="googleTokenValidator">The Google identity token validator.</param>
         /// <param name="authenticationOptions">The authentication configuration.</param>
         /// <param name="logger">The logger used for authentication diagnostics.</param>
+        /// <param name="dataEncryptor">The service that protects sensitive database values and lookup keys.</param>
         public AuthService(
             AuthDbContext db,
             IDataDeletionService dataDeletionService,
@@ -43,7 +47,8 @@ namespace KMLabs.ZakaInsights.Application.Services
             IAuthNotificationService authNotificationService,
             IGoogleTokenValidator googleTokenValidator,
             IOptions<AuthenticationOptions> authenticationOptions,
-            ILogger<AuthService> logger)
+            ILogger<AuthService> logger,
+            IDataEncryptor dataEncryptor)
         {
             _db = db;
             _dataDeletionService = dataDeletionService;
@@ -53,13 +58,15 @@ namespace KMLabs.ZakaInsights.Application.Services
             _googleTokenValidator = googleTokenValidator;
             _authenticationOptions = authenticationOptions.Value;
             _logger = logger;
+            _dataEncryptor = dataEncryptor;
         }
 
         /// <inheritdoc />
         public async Task RegisterAsync(RegisterRequest request, CancellationToken ct = default)
         {
             var email = NormalizeEmail(request.Email);
-            var existing = await _db.Users.FirstOrDefaultAsync(user => user.NormalizedEmail == email, ct);
+            var emailCandidates = _dataEncryptor.CreateLookupCandidates(email, EmailLookupPurpose);
+            var existing = await _db.Users.FirstOrDefaultAsync(user => emailCandidates.Contains(user.NormalizedEmail), ct);
 
             if (existing != null)
             {
@@ -71,7 +78,7 @@ namespace KMLabs.ZakaInsights.Application.Services
                 Name = request.Name.Trim(),
                 Surname = request.Surname.Trim(),
                 Email = request.Email.Trim(),
-                NormalizedEmail = email,
+                NormalizedEmail = _dataEncryptor.CreateLookup(email, EmailLookupPurpose),
                 CreatedAt = DateTime.UtcNow,
                 UpdatedAt = DateTime.UtcNow
             };
@@ -140,8 +147,9 @@ namespace KMLabs.ZakaInsights.Application.Services
             }
 
             var email = NormalizeEmail(googleProfile.Email);
+            var emailCandidates = _dataEncryptor.CreateLookupCandidates(email, EmailLookupPurpose);
             var user = await _db.Users.FirstOrDefaultAsync(
-                item => item.NormalizedEmail == email && item.GoogleSubject == googleProfile.Subject,
+                item => emailCandidates.Contains(item.NormalizedEmail) && item.GoogleSubject == googleProfile.Subject,
                 ct);
 
             if (user == null)
@@ -172,7 +180,8 @@ namespace KMLabs.ZakaInsights.Application.Services
             }
 
             var email = NormalizeEmail(googleProfile.Email);
-            var existing = await _db.Users.FirstOrDefaultAsync(item => item.NormalizedEmail == email, ct);
+            var emailCandidates = _dataEncryptor.CreateLookupCandidates(email, EmailLookupPurpose);
+            var existing = await _db.Users.FirstOrDefaultAsync(item => emailCandidates.Contains(item.NormalizedEmail), ct);
             if (existing != null)
             {
                 throw new AuthConflictException("An account with this email already exists.");
@@ -183,7 +192,7 @@ namespace KMLabs.ZakaInsights.Application.Services
                 Name = googleProfile.GivenName,
                 Surname = googleProfile.FamilyName,
                 Email = googleProfile.Email,
-                NormalizedEmail = email,
+                NormalizedEmail = _dataEncryptor.CreateLookup(email, EmailLookupPurpose),
                 EmailVerified = true,
                 GoogleSubject = googleProfile.Subject,
                 CreatedAt = DateTime.UtcNow,
@@ -406,7 +415,15 @@ namespace KMLabs.ZakaInsights.Application.Services
 
         private async Task<AuthUser?> FindByEmailAsync(string email, CancellationToken ct)
         {
-            return await _db.Users.FirstOrDefaultAsync(user => user.NormalizedEmail == NormalizeEmail(email), ct);
+            var normalizedEmail = NormalizeEmail(email);
+            var candidates = _dataEncryptor.CreateLookupCandidates(normalizedEmail, EmailLookupPurpose);
+            var user = await _db.Users.FirstOrDefaultAsync(item => candidates.Contains(item.NormalizedEmail), ct);
+            if (user != null)
+            {
+                user.NormalizedEmail = _dataEncryptor.CreateLookup(normalizedEmail, EmailLookupPurpose);
+            }
+
+            return user;
         }
 
         private async Task<AuthUser?> FindByOtpChallengeAsync(string otpChallengeId, CancellationToken ct)

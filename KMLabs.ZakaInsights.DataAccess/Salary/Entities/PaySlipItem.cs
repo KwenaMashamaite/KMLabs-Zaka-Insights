@@ -1,4 +1,5 @@
 using KMLabs.ZakaInsights.DataAccess.Salary.Enums;
+using KMLabs.ZakaInsights.DataAccess.Security;
 
 namespace KMLabs.ZakaInsights.DataAccess.Salary.Entities
 {
@@ -35,16 +36,19 @@ namespace KMLabs.ZakaInsights.DataAccess.Salary.Entities
         /// <summary>
         /// Gets or sets the line item name.
         /// </summary>
+        [Encrypted]
         public string Name { get; set; } = string.Empty;
 
         /// <summary>
         /// Gets or sets the line item description.
         /// </summary>
+        [Encrypted]
         public string? Description { get; set; }
 
         /// <summary>
         /// Gets or sets the line item amount.
         /// </summary>
+        [Encrypted]
         public decimal Amount { get; set; }
     }
 }

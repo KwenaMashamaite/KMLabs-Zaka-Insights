@@ -31,14 +31,17 @@ namespace KMLabs.ZakaInsights.DataAccess.Salary.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
-                    b.Property<decimal>("CostToCompany")
-                        .HasColumnType("numeric");
+                    b.Property<string>("CostToCompany")
+                        .IsRequired()
+                        .HasColumnType("text");
 
-                    b.Property<decimal>("GrossPay")
-                        .HasColumnType("numeric");
+                    b.Property<string>("GrossPay")
+                        .IsRequired()
+                        .HasColumnType("text");
 
-                    b.Property<decimal>("NettPay")
-                        .HasColumnType("numeric");
+                    b.Property<string>("NettPay")
+                        .IsRequired()
+                        .HasColumnType("text");
 
                     b.Property<string>("Provider")
                         .IsRequired()
@@ -48,8 +51,9 @@ namespace KMLabs.ZakaInsights.DataAccess.Salary.Migrations
                     b.Property<DateTime>("SalaryMonth")
                         .HasColumnType("timestamp with time zone");
 
-                    b.Property<decimal>("TotalDeductions")
-                        .HasColumnType("numeric");
+                    b.Property<string>("TotalDeductions")
+                        .IsRequired()
+                        .HasColumnType("text");
 
                     b.Property<DateTime>("UploadedAtUtc")
                         .HasColumnType("timestamp with time zone");
@@ -75,17 +79,16 @@ namespace KMLabs.ZakaInsights.DataAccess.Salary.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
-                    b.Property<decimal>("Amount")
-                        .HasColumnType("numeric");
+                    b.Property<string>("Amount")
+                        .IsRequired()
+                        .HasColumnType("text");
 
                     b.Property<string>("Description")
-                        .HasMaxLength(500)
-                        .HasColumnType("character varying(500)");
+                        .HasColumnType("text");
 
                     b.Property<string>("Name")
                         .IsRequired()
-                        .HasMaxLength(200)
-                        .HasColumnType("character varying(200)");
+                        .HasColumnType("text");
 
                     b.Property<int>("PaySlipId")
                         .HasColumnType("integer");

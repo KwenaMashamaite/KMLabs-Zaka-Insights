@@ -4,6 +4,8 @@ using KMLabs.ZakaInsights.DataAccess.Budgets.Context;
 using KMLabs.ZakaInsights.DataAccess.Categorization.Context;
 using KMLabs.ZakaInsights.DataAccess.Salary.Context;
 using KMLabs.ZakaInsights.DataAccess.Savings.Context;
+using KMLabs.ZakaInsights.DataAccess.Interfaces;
+using KMLabs.ZakaInsights.DataAccess.Security;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -25,6 +27,20 @@ public static class ServiceCollectionExtensions
     {
         var connectionString = configuration.GetConnectionString("DefaultConnection")
             ?? throw new InvalidOperationException("Connection string 'DefaultConnection' not found.");
+
+        var encryptionSection = configuration.GetSection(DataEncryptionOptions.SectionName);
+        var encryptionOptions = new DataEncryptionOptions
+        {
+            Enabled = bool.TryParse(encryptionSection[nameof(DataEncryptionOptions.Enabled)], out var enabled) && enabled,
+            ActiveKeyId = encryptionSection[nameof(DataEncryptionOptions.ActiveKeyId)] ?? string.Empty,
+            Keys = encryptionSection.GetSection(nameof(DataEncryptionOptions.Keys))
+                .GetChildren()
+                .Where(child => child.Value is not null)
+                .ToDictionary(child => child.Key, child => child.Value!, StringComparer.Ordinal)
+        };
+        services.AddSingleton(encryptionOptions);
+        services.AddSingleton<IDataEncryptor, AesGcmDataEncryptor>();
+        services.AddScoped<IDataEncryptionMigrationService, DataEncryptionMigrationService>();
 
         // DbContexts
         services.AddDbContext<CapitecBankDbContext>(options =>
@@ -73,10 +89,13 @@ public static class ServiceCollectionExtensions
     }
 
     /// <summary>
-    /// Applies pending database migrations.
+    /// Applies pending database migrations and synchronizes existing protected values with the configured encryption state.
     /// </summary>
     /// <param name="services">The service provider.</param>
     /// <returns>A task that represents the asynchronous operation.</returns>
+    /// <remarks>
+    /// Encryption rewrites run only after every schema migration has completed successfully.
+    /// </remarks>
     public static async Task ApplyMigrationsAsync(this IServiceProvider services)
     {
         using var scope = services.CreateScope();
@@ -101,5 +120,8 @@ public static class ServiceCollectionExtensions
 
         var salaryDb = scope.ServiceProvider.GetRequiredService<SalaryDbContext>();
         await salaryDb.Database.MigrateAsync();
+
+        var encryptionMigration = scope.ServiceProvider.GetRequiredService<IDataEncryptionMigrationService>();
+        await encryptionMigration.ApplyAsync();
     }
 }
