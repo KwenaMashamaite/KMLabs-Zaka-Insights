@@ -104,17 +104,26 @@
                 <aside class="accounts-list-panel">
                     <div class="panel-subheading">
                         <span>Account list</span>
-                        <strong>@FilteredAccounts.Count total</strong>
+                        <strong>@VisibleAccounts.Count total</strong>
                     </div>
+
+                    <label class="list-search-box">
+                        <MudIcon Icon="@Icons.Material.Rounded.Search" Size="Size.Small" />
+                        <input type="search"
+                               placeholder="Search accounts"
+                               value="@accountListSearch"
+                               @oninput="OnAccountSearchChanged" />
+                    </label>
+
                     <div class="budget-list accounts-list">
-                        @if (FilteredAccounts.Count == 0)
+                        @if (VisibleAccounts.Count == 0)
                         {
                             <div class="budget-empty-state compact-empty-state">
                                 <strong>No accounts found</strong>
-                                <span>Adjust the selected filters.</span>
+                                <span>@(string.IsNullOrWhiteSpace(accountListSearch) ? "Adjust the selected filters." : "Try another search or adjust the selected filters.")</span>
                             </div>
                         }
-                        @foreach (var account in FilteredAccounts)
+                        @foreach (var account in VisibleAccounts)
                         {
                             <button type="button" class="account-list-item @(IsSelected(account) ? "selected" : null)"
                                     @onclick="() => SelectAccountAsync(account)">

@@ -31,6 +31,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Accounts.Pages
         private ZInAccountKind? accountTypeFilter;
         private string? selectedProvider;
         private string? selectedAccountNumber;
+        private string? accountListSearch;
         private string? accountName;
         private string? errorMessage;
         private string? actionErrorMessage;
@@ -60,6 +61,16 @@ namespace KMLabs.ZakaInsights.Web.Features.Accounts.Pages
             .ThenBy(account => account.Name)
             .ThenBy(account => account.AccountNumber)
             .ToList();
+
+        private IReadOnlyList<ZInAccount> VisibleAccounts => string.IsNullOrWhiteSpace(accountListSearch)
+            ? FilteredAccounts
+            : FilteredAccounts
+                .Where(account =>
+                    account.Name.Contains(accountListSearch, StringComparison.OrdinalIgnoreCase) ||
+                    account.AccountNumber.Contains(accountListSearch, StringComparison.OrdinalIgnoreCase) ||
+                    GetProviderName(account.Provider).Contains(accountListSearch, StringComparison.OrdinalIgnoreCase) ||
+                    GetAccountTypeLabel(account.Kind).Contains(accountListSearch, StringComparison.OrdinalIgnoreCase))
+                .ToList();
 
         private ZInAccount? SelectedAccount => accounts.FirstOrDefault(account =>
             string.Equals(account.Provider, selectedProvider, StringComparison.OrdinalIgnoreCase) &&
@@ -138,6 +149,12 @@ namespace KMLabs.ZakaInsights.Web.Features.Accounts.Pages
         {
             showFilters = !showFilters;
             CaptureFilterState();
+        }
+
+        private void OnAccountSearchChanged(ChangeEventArgs args)
+        {
+            accountListSearch = args.Value?.ToString();
+            EnsureFilteredSelection();
         }
 
         private void RestoreFilterState()
@@ -369,8 +386,8 @@ namespace KMLabs.ZakaInsights.Web.Features.Accounts.Pages
 
         private void EnsureFilteredSelection()
         {
-            if (SelectedAccount != null && FilteredAccounts.Any(IsSelected)) return;
-            var first = FilteredAccounts.FirstOrDefault();
+            if (SelectedAccount != null && VisibleAccounts.Any(IsSelected)) return;
+            var first = VisibleAccounts.FirstOrDefault();
             selectedProvider = first?.Provider;
             selectedAccountNumber = first?.AccountNumber;
         }
