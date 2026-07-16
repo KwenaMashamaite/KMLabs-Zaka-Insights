@@ -29,6 +29,12 @@ namespace KMLabs.ZakaInsights.Web.Features.Auth.Pages
         [SupplyParameterFromQuery(Name = "sessionExpired")]
         public bool SessionExpired { get; set; }
 
+        /// <summary>
+        /// Gets or sets whether the user was signed out after exceeding the inactivity limit.
+        /// </summary>
+        [SupplyParameterFromQuery(Name = "inactivityTimeout")]
+        public bool InactivityTimeout { get; set; }
+
         private string? GoogleClientId => Configuration["Authentication:Google:ClientId"];
 
         private string? googleErrorMessage;

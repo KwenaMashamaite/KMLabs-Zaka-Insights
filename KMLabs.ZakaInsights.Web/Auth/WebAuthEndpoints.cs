@@ -23,7 +23,7 @@ namespace KMLabs.ZakaInsights.Web.Auth
             endpoints.MapPost("/auth/google", GoogleLoginAsync).DisableAntiforgery();
             endpoints.MapPost("/auth/google/register", GoogleRegisterAsync).DisableAntiforgery();
             endpoints.MapPost("/auth/profile", UpdateProfileAsync).DisableAntiforgery().RequireAuthorization();
-            endpoints.MapPost("/auth/logout", LogoutAsync).DisableAntiforgery().RequireAuthorization();
+            endpoints.MapPost("/auth/logout", LogoutAsync).DisableAntiforgery();
             endpoints.MapPost("/auth/refresh", RefreshSessionAsync).DisableAntiforgery().RequireAuthorization();
             endpoints.MapGet("/auth/session", (Delegate)GetSessionAsync).RequireAuthorization();
             endpoints.MapGet("/auth/session-expired", SessionExpiredAsync);
@@ -34,10 +34,14 @@ namespace KMLabs.ZakaInsights.Web.Auth
 
         private static async Task<IResult> SessionExpiredAsync(
             string? returnUrl,
+            string? reason,
             HttpContext httpContext)
         {
             await httpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
-            var target = $"/login?sessionExpired=true&returnUrl={Uri.EscapeDataString(SafeReturnUrl(returnUrl))}";
+            var reasonQuery = string.Equals(reason, "inactivity", StringComparison.OrdinalIgnoreCase)
+                ? "inactivityTimeout=true"
+                : "sessionExpired=true";
+            var target = $"/login?{reasonQuery}&returnUrl={Uri.EscapeDataString(SafeReturnUrl(returnUrl))}";
             return Results.Redirect(target);
         }
 
@@ -311,6 +315,7 @@ namespace KMLabs.ZakaInsights.Web.Auth
         }
 
         private static async Task<IResult> LogoutAsync(
+            [FromQuery] string? reason,
             IHttpClientFactory httpClientFactory,
             HttpContext httpContext,
             CancellationToken ct)
@@ -325,7 +330,12 @@ namespace KMLabs.ZakaInsights.Web.Auth
             }
 
             await httpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
-            return Results.Redirect("/login");
+            return reason switch
+            {
+                "inactivity" => Results.Redirect("/login?inactivityTimeout=true"),
+                "token-expired" => Results.Redirect("/login?sessionExpired=true"),
+                _ => Results.Redirect("/login")
+            };
         }
 
         private static async Task<IResult> RefreshSessionAsync(
@@ -334,11 +344,15 @@ namespace KMLabs.ZakaInsights.Web.Auth
             HttpContext httpContext,
             CancellationToken ct)
         {
+            var expectsJson = httpContext.Request.Headers.Accept.ToString()
+                .Contains("application/json", StringComparison.OrdinalIgnoreCase);
             var currentToken = httpContext.User.FindFirst("access_token")?.Value;
             if (string.IsNullOrWhiteSpace(currentToken))
             {
                 await httpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
-                return Results.Redirect("/login?sessionExpired=true");
+                return expectsJson
+                    ? Results.Unauthorized()
+                    : Results.Redirect("/login?sessionExpired=true");
             }
 
             var client = httpClientFactory.CreateClient("ZakaInsightsApi");
@@ -349,12 +363,19 @@ namespace KMLabs.ZakaInsights.Web.Auth
 
             if (!response.IsSuccessStatusCode || !refresh.Success || refresh.Data == null)
             {
+                if (expectsJson)
+                {
+                    return Results.Unauthorized();
+                }
+
                 await httpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
                 return Results.Redirect("/login?sessionExpired=true");
             }
 
             await SignInAsync(httpContext, refresh.Data);
-            return Results.Redirect(SafeReturnUrl(returnUrl));
+            return expectsJson
+                ? Results.Ok(refresh.Data)
+                : Results.Redirect(SafeReturnUrl(returnUrl));
         }
 
         private static async Task<IResult> GetSessionAsync(HttpContext httpContext)

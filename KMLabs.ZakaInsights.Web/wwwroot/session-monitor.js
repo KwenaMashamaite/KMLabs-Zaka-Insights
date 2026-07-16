@@ -62,6 +62,23 @@
                 return null;
             }
         },
+        refreshSession: async function () {
+            try {
+                const response = await fetch("/auth/refresh", {
+                    method: "POST",
+                    credentials: "same-origin",
+                    headers: { "Accept": "application/json" }
+                });
+
+                if (!response.ok || response.redirected) {
+                    return null;
+                }
+
+                return await response.json();
+            } catch {
+                return null;
+            }
+        },
         activateDialog: function (dialogId) {
             activeDialog = document.getElementById(dialogId);
             if (!activeDialog) {

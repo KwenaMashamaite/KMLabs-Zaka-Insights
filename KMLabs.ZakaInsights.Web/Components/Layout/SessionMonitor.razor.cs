@@ -1,5 +1,9 @@
+using System.Security.Claims;
+using KMLabs.ZakaInsights.Web.Features.Auth.Models;
 using KMLabs.ZakaInsights.Web.Auth;
+using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.Extensions.Options;
 using Microsoft.JSInterop;
 
@@ -20,6 +24,9 @@ namespace KMLabs.ZakaInsights.Web.Components.Layout
         private NavigationManager Navigation { get; set; } = default!;
 
         [Inject]
+        private AuthenticationStateProvider AuthenticationStateProvider { get; set; } = default!;
+
+        [Inject]
         private IOptions<SessionMonitoringOptions> SessionOptions { get; set; } = default!;
 
         private readonly CancellationTokenSource monitorCancellation = new();
@@ -28,28 +35,24 @@ namespace KMLabs.ZakaInsights.Web.Components.Layout
         private DateTimeOffset? inactivitySignOutAt;
         private SessionDialogReason dialogReason;
         private int remainingSeconds;
-        private bool tokenWarningDismissed;
+        private bool isRefreshingSession;
+        private string? refreshErrorMessage;
         private bool isJavaScriptMonitorStarted;
         private int signingOut;
-
-        private string ReturnUrl
-        {
-            get
-            {
-                var relative = Navigation.ToBaseRelativePath(Navigation.Uri);
-                return string.IsNullOrWhiteSpace(relative) ? "/" : $"/{relative}";
-            }
-        }
 
         private string DialogTitle => dialogReason == SessionDialogReason.TokenExpiry
             ? "Your session is about to expire"
             : "Are you still there?";
 
         private string DialogDescription => dialogReason == SessionDialogReason.TokenExpiry
-            ? "Continue to refresh your access, or cancel and you will be signed out when the countdown reaches zero."
-            : "You have been inactive. Cancel to stay signed in and reset the inactivity timer.";
+            ? "Continue to refresh your access. You will be signed out when the countdown reaches zero."
+            : "You have been inactive. Stay signed in to reset the inactivity timer.";
 
         private string CountdownLabel => TimeSpan.FromSeconds(Math.Max(0, remainingSeconds)).ToString(@"mm\:ss");
+
+        private string SignOutAction => dialogReason == SessionDialogReason.Inactivity
+            ? "/auth/logout?reason=inactivity"
+            : "/auth/logout?reason=token-expired";
 
         protected override async Task OnAfterRenderAsync(bool firstRender)
         {
@@ -87,8 +90,7 @@ namespace KMLabs.ZakaInsights.Web.Components.Layout
                     }
 
                     var warningSeconds = Math.Max(1, SessionOptions.Value.TokenExpiryWarningSeconds);
-                    if (!tokenWarningDismissed &&
-                        tokenRemaining is { } tokenWindow &&
+                    if (tokenRemaining is { } tokenWindow &&
                         tokenWindow <= TimeSpan.FromSeconds(warningSeconds) &&
                         dialogReason != SessionDialogReason.TokenExpiry)
                     {
@@ -166,10 +168,62 @@ namespace KMLabs.ZakaInsights.Web.Components.Layout
             });
         }
 
-        private async Task CancelTokenWarning()
+        private async Task ContinueSessionAsync()
         {
-            tokenWarningDismissed = true;
-            await CloseDialogAsync();
+            if (isRefreshingSession)
+            {
+                return;
+            }
+
+            isRefreshingSession = true;
+            refreshErrorMessage = null;
+
+            try
+            {
+                var refresh = await JsRuntime.InvokeAsync<AuthTokenResponse?>(
+                    "zakaSessionMonitor.refreshSession");
+                if (refresh == null)
+                {
+                    refreshErrorMessage = "Your session could not be refreshed. Try again before the countdown ends.";
+                    return;
+                }
+
+                var refreshedExpiry = new DateTimeOffset(refresh.ExpiresAt.ToUniversalTime());
+                accessTokenExpiresAt = refreshedExpiry;
+                UpdateAuthenticationState(refresh, refreshedExpiry);
+                await JsRuntime.InvokeVoidAsync("zakaSessionMonitor.resetActivity");
+                await CloseDialogAsync();
+            }
+            catch (JSException)
+            {
+                refreshErrorMessage = "Your session could not be refreshed. Check your connection and try again.";
+            }
+            finally
+            {
+                isRefreshingSession = false;
+                await InvokeAsync(StateHasChanged);
+            }
+        }
+
+        private void UpdateAuthenticationState(AuthTokenResponse refresh, DateTimeOffset refreshedExpiry)
+        {
+            if (AuthenticationStateProvider is not IHostEnvironmentAuthenticationStateProvider hostProvider)
+            {
+                return;
+            }
+
+            var claims = new List<Claim>
+            {
+                new(ClaimTypes.NameIdentifier, refresh.Profile.Id),
+                new(ClaimTypes.GivenName, refresh.Profile.Name),
+                new(ClaimTypes.Surname, refresh.Profile.Surname),
+                new(ClaimTypes.Email, refresh.Profile.Email),
+                new("access_token", refresh.AccessToken),
+                new("access_token_expires_at", refreshedExpiry.ToString("O"))
+            };
+            var identity = new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme);
+            var principal = new ClaimsPrincipal(identity);
+            hostProvider.SetAuthenticationState(Task.FromResult(new AuthenticationState(principal)));
         }
 
         private async Task CancelInactivityWarning()
@@ -183,6 +237,7 @@ namespace KMLabs.ZakaInsights.Web.Components.Layout
         {
             dialogReason = SessionDialogReason.None;
             remainingSeconds = 0;
+            refreshErrorMessage = null;
             await JsRuntime.InvokeVoidAsync("zakaSessionMonitor.deactivateDialog");
             await InvokeAsync(StateHasChanged);
         }
@@ -200,7 +255,10 @@ namespace KMLabs.ZakaInsights.Web.Components.Layout
             }
             catch (JSDisconnectedException)
             {
-                Navigation.NavigateTo("/auth/session-expired", forceLoad: true);
+                var reason = dialogReason == SessionDialogReason.Inactivity
+                    ? "inactivity"
+                    : "token-expired";
+                Navigation.NavigateTo($"/auth/session-expired?reason={reason}", forceLoad: true);
             }
         }
 

@@ -1,6 +1,6 @@
 @namespace KMLabs.ZakaInsights.Web.Components.Layout
 
-<form id="session-signout-form" method="post" action="/auth/logout" hidden></form>
+<form id="session-signout-form" method="post" action="@SignOutAction" hidden></form>
 
 @if (dialogReason != SessionDialogReason.None)
 {
@@ -17,6 +17,11 @@
             <h2 id="session-timeout-title">@DialogTitle</h2>
             <p id="session-timeout-description">@DialogDescription</p>
 
+            @if (!string.IsNullOrWhiteSpace(refreshErrorMessage))
+            {
+                <p class="session-timeout-error" role="alert">@refreshErrorMessage</p>
+            }
+
             <div class="session-timeout-countdown" aria-live="assertive">
                 <strong>@CountdownLabel</strong>
                 <span>until sign out</span>
@@ -25,15 +30,12 @@
             <div class="session-timeout-actions">
                 @if (dialogReason == SessionDialogReason.TokenExpiry)
                 {
-                    <button type="button" class="session-timeout-secondary" @onclick="CancelTokenWarning">
-                        Cancel
+                    <button type="button"
+                            class="session-timeout-primary"
+                            disabled="@isRefreshingSession"
+                            @onclick="ContinueSessionAsync">
+                        @(isRefreshingSession ? "Refreshing..." : "Continue")
                     </button>
-                    <form method="post" action="/auth/refresh">
-                        <input type="hidden" name="returnUrl" value="@ReturnUrl" />
-                        <button type="submit" class="session-timeout-primary">
-                            Continue
-                        </button>
-                    </form>
                 }
                 else
                 {
@@ -41,7 +43,7 @@
                         Sign out
                     </button>
                     <button type="button" class="session-timeout-primary" @onclick="CancelInactivityWarning">
-                        Cancel
+                        Stay signed in
                     </button>
                 }
             </div>

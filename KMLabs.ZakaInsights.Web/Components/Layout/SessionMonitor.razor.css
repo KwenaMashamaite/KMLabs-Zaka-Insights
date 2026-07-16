@@ -43,6 +43,12 @@
     line-height: 1.5;
 }
 
+.session-timeout-dialog .session-timeout-error {
+    color: #d66a4f;
+    font-size: .86rem;
+    font-weight: 800;
+}
+
 .session-timeout-countdown {
     display: grid;
     justify-items: center;
@@ -95,4 +101,9 @@
 .session-timeout-secondary {
     background: transparent;
     color: var(--app-text);
+}
+
+.session-timeout-primary:disabled {
+    cursor: wait;
+    opacity: .65;
 }
