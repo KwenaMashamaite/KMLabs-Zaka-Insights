@@ -1,5 +1,71 @@
 # Repository Instructions
 
+## Database migrations
+
+These instructions apply whenever a change modifies an Entity Framework Core model, entity configuration or database schema.
+
+- Do not hand-write migration files. Generate migrations with `dotnet ef migrations add` so the migration and model snapshot are produced from the actual EF model.
+- Use the correct `DbContext`, project, startup project and output directory for the schema being changed.
+- Keep generated migrations focused on the requested model change. Do not combine unrelated schema changes in the same migration.
+- Build the solution after generating a migration and inspect the generated migration before finishing.
+
+### Migration commands
+
+Use this pattern:
+
+```powershell
+dotnet ef migrations add <MigrationName> --context <DbContextName> --project KMLabs.ZakaInsights.DataAccess --startup-project KMLabs.ZakaInsights.Api --output-dir <MigrationsOutputDirectory>
+```
+
+Capitec migrations:
+
+```powershell
+dotnet ef migrations add <MigrationName> --context CapitecBankDbContext --project KMLabs.ZakaInsights.DataAccess --startup-project KMLabs.ZakaInsights.Api --output-dir Banks/Capitec/Migrations
+```
+
+Auth migrations:
+
+```powershell
+dotnet ef migrations add <MigrationName> --context AuthDbContext --project KMLabs.ZakaInsights.DataAccess --startup-project KMLabs.ZakaInsights.Api --output-dir Auth/Migrations
+```
+
+## Code documentation
+
+These instructions apply to production code, package code, interfaces, controllers, services, records, options, scheduled jobs and public or reusable abstractions.
+
+### XML documentation
+
+- Document public interfaces, public classes, public records, public methods, public constructors, public properties and public enum members.
+- Document internal abstractions when they are part of the application's architecture, cross-layer contracts or package-facing implementation.
+- New documentation must follow the existing documentation style in the same project, namespace and file. Match the surrounding tone, level of detail, XML tag usage and phrasing patterns so documentation stays consistent.
+- Use professional XML documentation that explains purpose, inputs, outputs and important behavior. Do not restate the obvious.
+- Use `<inheritdoc />` for interface implementations and overrides when the interface or base member already contains the complete documentation.
+- Use `<summary>`, `<param>`, `<returns>`, `<remarks>` and `<exception>` where they add useful context.
+- Keep documentation customer-neutral and developer-facing. Do not include implementation notes from conversations, agent context, temporary decisions, personal reminders or explanation that was provided only to help the agent or user understand the task.
+- Do not document private methods by default. Add private comments only when the logic is genuinely non-obvious and the comment helps future maintenance.
+- Keep comments current with behavior. When changing behavior, update the related XML documentation in the same change.
+
+### Documentation quality
+
+- Describe what the code represents or guarantees, not how every line works.
+- Mention important side effects, persistence changes, scheduled behavior, security behavior and cancellation behavior where relevant.
+- Document validation rules and expected failure cases on service and controller methods when callers need to understand them.
+- Do not expose sensitive details, secrets, infrastructure-only paths, local machine paths or environment-specific values in documentation.
+- Avoid vague summaries such as “Handles the request” or “Gets the data.” Be specific enough that IntelliSense helps another developer use the API correctly.
+
+### Controllers and services
+
+- Controllers must document endpoint purpose, request parameters, cancellation tokens and returned response content.
+- Application services must document business operations, especially operations that mutate data, trigger notifications, schedule work or enforce financial rules.
+- Service interfaces should carry the primary contract documentation. Implementations should use `<inheritdoc />` unless they add behavior not present in the interface contract.
+- Notification, queueing and scheduling services must document delivery guarantees, retry or scheduling behavior and cancellation expectations.
+
+### Package documentation
+
+- Package projects must produce XML documentation files for NuGet IntelliSense.
+- Package README files should explain the package's purpose, setup and usage at the package level only. Keep repository logistics, local paths and one-off implementation context out of README files.
+- Public package APIs must be documented before packing or publishing a package.
+
 ## Frontend design and interaction
 
 These instructions apply to every frontend change in the application. ZakaInsights is a financial application, so the UI must feel structured, calm, trustworthy and efficient rather than decorative or marketing-led.
