@@ -80,12 +80,16 @@
     display: flex;
     align-items: center;
     justify-content: center;
+    justify-self: center;
+    width: max-content;
+    max-width: 100%;
     min-width: 0;
-    gap: clamp(16px, 2.25vw, 42px);
+    gap: clamp(16px, 1.4vw, 28px);
 }
 
 .top-tabs ::deep .mud-nav-link {
     position: relative;
+    flex: 0 0 auto;
     width: auto;
     min-width: 0;
     padding: 8px 2px 12px;
@@ -117,6 +121,89 @@
     height: 2px;
     background: #050505;
     transform: translateX(-50%);
+}
+
+.top-tabs-more {
+    position: relative;
+    flex: 0 0 auto;
+}
+
+.top-tabs-more-trigger {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    min-height: 41px;
+    padding: 8px 0 12px 2px;
+    color: var(--app-muted);
+    background: transparent;
+    border: 0;
+    cursor: pointer;
+    font: inherit;
+    font-weight: 760;
+}
+
+.top-tabs-more-trigger:hover,
+.top-tabs-more-trigger.active {
+    color: var(--app-text);
+}
+
+.top-tabs-more-trigger.active::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    bottom: 3px;
+    width: 34px;
+    height: 2px;
+    background: var(--app-text);
+    transform: translateX(-50%);
+}
+
+.top-tabs-more-trigger ::deep .mud-icon-root {
+    color: inherit;
+    font-size: 1.1rem;
+}
+
+.top-tabs-more-panel {
+    position: absolute;
+    top: calc(100% + 2px);
+    left: 50%;
+    right: auto;
+    z-index: 30;
+    width: 190px;
+    overflow: hidden;
+    padding: 6px;
+    background: var(--app-surface);
+    border: 2px solid var(--app-border);
+    border-radius: 10px;
+    box-shadow: 8px 8px 0 rgba(5, 5, 5, .2);
+    transform: translateX(-50%);
+}
+
+.top-tabs-more-link {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 42px;
+    padding: 0 12px;
+    color: var(--app-text);
+    border-radius: 6px;
+    font-size: .86rem;
+    font-weight: 800;
+    text-decoration: none;
+}
+
+.top-tabs-more-link:hover,
+.top-tabs-more-link.active {
+    background: var(--app-surface-soft);
+}
+
+.top-tabs-more-link.active {
+    box-shadow: inset 3px 0 0 var(--app-text);
+}
+
+.top-tabs-more-link ::deep .mud-icon-root {
+    color: inherit;
 }
 
 .header-account {
@@ -306,8 +393,18 @@
     .top-tabs {
         grid-column: 1 / -1;
         justify-content: flex-start;
+        justify-self: stretch;
+        width: 100%;
         gap: 28px;
         overflow-x: auto;
+    }
+
+    .top-tabs-more-panel {
+        position: fixed;
+        top: 148px;
+        left: auto;
+        right: 24px;
+        transform: none;
     }
 
     .header-account {

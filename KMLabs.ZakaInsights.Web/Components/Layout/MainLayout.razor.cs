@@ -20,6 +20,7 @@ namespace KMLabs.ZakaInsights.Web.Components.Layout
         private IThemePreferenceService ThemePreferenceService { get; set; } = default!;
 
         private bool isProfileMenuOpen;
+        private bool isMoreMenuOpen;
         private bool isDarkMode;
         private ErrorBoundary? errorBoundary;
 
@@ -78,6 +79,7 @@ namespace KMLabs.ZakaInsights.Web.Components.Layout
         private void OnLocationChanged(object? sender, LocationChangedEventArgs e)
         {
             isProfileMenuOpen = false;
+            isMoreMenuOpen = false;
             errorBoundary?.Recover();
             _ = InvokeAsync(async () =>
             {
@@ -91,17 +93,50 @@ namespace KMLabs.ZakaInsights.Web.Components.Layout
                 {
                     // Navigation cleanup should never take down the circuit.
                 }
+
+                StateHasChanged();
             });
         }
 
         private void ToggleProfileMenu()
         {
+            isMoreMenuOpen = false;
             isProfileMenuOpen = !isProfileMenuOpen;
         }
 
         private void CloseProfileMenu()
         {
             isProfileMenuOpen = false;
+        }
+
+        private void ToggleMoreMenu()
+        {
+            isProfileMenuOpen = false;
+            isMoreMenuOpen = !isMoreMenuOpen;
+        }
+
+        private void CloseMoreMenu()
+        {
+            isMoreMenuOpen = false;
+        }
+
+        private string GetMoreTriggerClass() =>
+            IsPathActive("/documents") || IsPathActive("/accounts") || IsPathActive("/uploads", true)
+                ? "top-tabs-more-trigger active"
+                : "top-tabs-more-trigger";
+
+        private string GetMoreLinkClass(string path, bool matchPrefix = false) =>
+            IsPathActive(path, matchPrefix) ? "top-tabs-more-link active" : "top-tabs-more-link";
+
+        private bool IsPathActive(string path, bool matchPrefix = false)
+        {
+            var currentPath = new Uri(Navigation.Uri).AbsolutePath.TrimEnd('/');
+            var targetPath = path.TrimEnd('/');
+
+            return matchPrefix
+                ? currentPath.Equals(targetPath, StringComparison.OrdinalIgnoreCase) ||
+                    currentPath.StartsWith($"{targetPath}/", StringComparison.OrdinalIgnoreCase)
+                : currentPath.Equals(targetPath, StringComparison.OrdinalIgnoreCase);
         }
 
         private void OnThemeChanged()

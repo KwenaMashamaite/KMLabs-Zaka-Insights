@@ -5,7 +5,7 @@
 <MudDialogProvider />
 <MudSnackbarProvider />
 
-<main class="app-stage">
+<main class="app-stage" @onclick="CloseMoreMenu">
     <MudPaper Class="app-window" Elevation="0">
         <header class="window-header">
             <a class="brand-lockup" href="/">
@@ -29,9 +29,34 @@
                         <MudNavLink Href="/salary" Match="NavLinkMatch.All">Salary</MudNavLink>
                         <MudNavLink Href="/savings" Match="NavLinkMatch.All">Savings</MudNavLink>
                         <MudNavLink Href="/reports" Match="NavLinkMatch.All">Reports</MudNavLink>
-                        <MudNavLink Href="/documents" Match="NavLinkMatch.All">Documents</MudNavLink>
-                        <MudNavLink Href="/accounts" Match="NavLinkMatch.All">Accounts</MudNavLink>
-                        <MudNavLink Href="/uploads" Match="NavLinkMatch.Prefix">Uploads</MudNavLink>
+                        <div class="top-tabs-more" @onclick:stopPropagation="true">
+                            <button type="button"
+                                    class="@GetMoreTriggerClass()"
+                                    aria-haspopup="menu"
+                                    aria-expanded="@isMoreMenuOpen"
+                                    @onclick="ToggleMoreMenu">
+                                More
+                                <MudIcon Icon="@Icons.Material.Rounded.ExpandMore" Size="Size.Small" />
+                            </button>
+
+                            @if (isMoreMenuOpen)
+                            {
+                                <div class="top-tabs-more-panel" role="menu">
+                                    <a href="/documents" class="@GetMoreLinkClass("/documents")" role="menuitem" @onclick="CloseMoreMenu">
+                                        <MudIcon Icon="@Icons.Material.Rounded.Description" Size="Size.Small" />
+                                        Documents
+                                    </a>
+                                    <a href="/accounts" class="@GetMoreLinkClass("/accounts")" role="menuitem" @onclick="CloseMoreMenu">
+                                        <MudIcon Icon="@Icons.Material.Rounded.AccountBalance" Size="Size.Small" />
+                                        Accounts
+                                    </a>
+                                    <a href="/uploads" class="@GetMoreLinkClass("/uploads", true)" role="menuitem" @onclick="CloseMoreMenu">
+                                        <MudIcon Icon="@Icons.Material.Rounded.UploadFile" Size="Size.Small" />
+                                        Uploads
+                                    </a>
+                                </div>
+                            }
+                        </div>
                     </nav>
                 </Authorized>
                 <NotAuthorized>
