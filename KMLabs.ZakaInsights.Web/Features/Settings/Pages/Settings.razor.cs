@@ -56,6 +56,33 @@ namespace KMLabs.ZakaInsights.Web.Features.Settings.Pages
         private TimeSpan? savedDeliveryTime;
         private BudgetDocumentDeliveryReportSelection savedDeliveryReportSelection =
             BudgetDocumentDeliveryReportSelection.Standard;
+        private SettingsSection activeSettingsSection = SettingsSection.Appearance;
+        private NotificationSettingsSection activeNotificationSection = NotificationSettingsSection.Reminders;
+
+        private enum SettingsSection
+        {
+            Appearance,
+            Notifications,
+            FinancialData,
+            DocumentSecurity
+        }
+
+        private enum NotificationSettingsSection
+        {
+            Reminders,
+            ReportDelivery
+        }
+
+        private void SelectSettingsSection(SettingsSection section) => activeSettingsSection = section;
+
+        private string GetSettingsNavigationClass(SettingsSection section) =>
+            activeSettingsSection == section ? "settings-navigation-item active" : "settings-navigation-item";
+
+        private void SelectNotificationSection(NotificationSettingsSection section) =>
+            activeNotificationSection = section;
+
+        private string GetNotificationNavigationClass(NotificationSettingsSection section) =>
+            activeNotificationSection == section ? "settings-subnavigation-item active" : "settings-subnavigation-item";
 
         private bool HasDeliveryScheduleChanges =>
             usesDefaultDeliverySchedule != savedUsesDefaultDeliverySchedule ||

@@ -7,253 +7,333 @@
 <section class="settings-page">
     <div class="settings-heading">
         <p class="section-kicker">Settings</p>
-        <h1>Workspace preferences.</h1>
     </div>
 
-    <MudPaper Class="settings-panel" Elevation="0">
-        <div class="settings-panel-header">
-            <div>
-                <h2>Appearance</h2>
-                <p>Choose how ZakaInsights looks on this device.</p>
-            </div>
-        </div>
+    @if (!string.IsNullOrWhiteSpace(errorMessage))
+    {
+        <MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Dense="true">@errorMessage</MudAlert>
+    }
 
-        @if (!string.IsNullOrWhiteSpace(errorMessage))
-        {
-            <MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Dense="true">@errorMessage</MudAlert>
-        }
+    <div class="settings-layout">
+        <nav class="settings-navigation" aria-label="Settings sections">
+            <button type="button"
+                    class="@GetSettingsNavigationClass(SettingsSection.Appearance)"
+                    aria-current="@(activeSettingsSection == SettingsSection.Appearance ? "page" : null)"
+                    @onclick="() => SelectSettingsSection(SettingsSection.Appearance)">
+                <MudIcon Icon="@Icons.Material.Filled.Palette" />
+                <span>
+                    <strong>Appearance</strong>
+                    <small>Theme preferences</small>
+                </span>
+            </button>
+            <button type="button"
+                    class="@GetSettingsNavigationClass(SettingsSection.Notifications)"
+                    aria-current="@(activeSettingsSection == SettingsSection.Notifications ? "page" : null)"
+                    @onclick="() => SelectSettingsSection(SettingsSection.Notifications)">
+                <MudIcon Icon="@Icons.Material.Filled.NotificationsActive" />
+                <span>
+                    <strong>Notifications</strong>
+                    <small>Reminders and report delivery</small>
+                </span>
+            </button>
+            <button type="button"
+                    class="@GetSettingsNavigationClass(SettingsSection.FinancialData)"
+                    aria-current="@(activeSettingsSection == SettingsSection.FinancialData ? "page" : null)"
+                    @onclick="() => SelectSettingsSection(SettingsSection.FinancialData)">
+                <MudIcon Icon="@Icons.Material.Filled.SwapHoriz" />
+                <span>
+                    <strong>Financial data</strong>
+                    <small>Transaction matching</small>
+                </span>
+            </button>
+            <button type="button"
+                    class="@GetSettingsNavigationClass(SettingsSection.DocumentSecurity)"
+                    aria-current="@(activeSettingsSection == SettingsSection.DocumentSecurity ? "page" : null)"
+                    @onclick="() => SelectSettingsSection(SettingsSection.DocumentSecurity)">
+                <MudIcon Icon="@Icons.Material.Filled.Lock" />
+                <span>
+                    <strong>Document security</strong>
+                    <small>PDF password protection</small>
+                </span>
+            </button>
+        </nav>
 
-        <div class="settings-row">
-            <div>
-                <strong>Dark mode</strong>
-                <span>Use a darker interface across the app.</span>
-            </div>
-            <MudSwitch T="bool"
-                       Value="isDarkMode"
-                       ValueChanged="SetDarkModeAsync"
-                       Color="Color.Primary" />
-        </div>
-    </MudPaper>
-
-    <MudPaper Class="settings-panel" Elevation="0">
-        <div class="settings-panel-header">
-            <div>
-                <h2>Payslip and budget reminders</h2>
-                <p>Remind me when the next budget period still needs my payslip or budget setup.</p>
-            </div>
-        </div>
-
-        @if (isLoadingReminderSettings)
-        {
-            <AppLoading Message="Loading reminder settings..." />
-        }
-        else
-        {
-            <div class="settings-row">
-                <div>
-                    <strong>Payslip upload reminders</strong>
-                    <span>Send reminders after a budget period closes when the next budget month has not been set up.</span>
-                </div>
-                <MudSwitch T="bool"
-                           Value="paySlipRemindersEnabled"
-                           ValueChanged="SetPaySlipRemindersEnabled"
-                           Color="Color.Primary" />
-            </div>
-
-            @if (paySlipRemindersEnabled)
+        <div class="settings-content">
+            @if (activeSettingsSection == SettingsSection.Appearance)
             {
-                <div class="delivery-schedule-editor reminder-schedule-editor">
-                    <MudSelect T="int?"
-                               Label="Date"
-                               Variant="Variant.Outlined"
-                               Value="reminderDayOfMonth"
-                               ValueChanged="SetReminderDayOfMonth">
-                        @foreach (var day in Enumerable.Range(1, 31))
+                <MudPaper Class="settings-panel" Elevation="0">
+                    <div class="settings-panel-header">
+                        <div>
+                            <h2>Appearance</h2>
+                            <p>Choose how ZakaInsights looks on this device.</p>
+                        </div>
+                    </div>
+
+                    <div class="settings-row">
+                        <div>
+                            <strong>Dark mode</strong>
+                            <span>Use a darker interface across the app.</span>
+                        </div>
+                        <MudSwitch T="bool"
+                                   Value="isDarkMode"
+                                   ValueChanged="SetDarkModeAsync"
+                                   Color="Color.Primary" />
+                    </div>
+                </MudPaper>
+            }
+            else if (activeSettingsSection == SettingsSection.Notifications)
+            {
+                <div class="grouped-settings-layout">
+                    <nav class="settings-subnavigation" aria-label="Notification settings">
+                        <button type="button"
+                                class="@GetNotificationNavigationClass(NotificationSettingsSection.Reminders)"
+                                aria-current="@(activeNotificationSection == NotificationSettingsSection.Reminders ? "page" : null)"
+                                @onclick="() => SelectNotificationSection(NotificationSettingsSection.Reminders)">
+                            <strong>Payslip reminders</strong>
+                        </button>
+                        <button type="button"
+                                class="@GetNotificationNavigationClass(NotificationSettingsSection.ReportDelivery)"
+                                aria-current="@(activeNotificationSection == NotificationSettingsSection.ReportDelivery ? "page" : null)"
+                                @onclick="() => SelectNotificationSection(NotificationSettingsSection.ReportDelivery)">
+                            <strong>Report delivery</strong>
+                        </button>
+                    </nav>
+
+                    <div class="grouped-settings-content">
+                    @if (activeNotificationSection == NotificationSettingsSection.Reminders)
+                    {
+                        <MudPaper Class="settings-panel" Elevation="0">
+                    <div class="settings-panel-header">
+                        <div>
+                            <h2>Payslip and budget reminders</h2>
+                            <p>Remind me when the next budget period still needs my payslip or budget setup.</p>
+                        </div>
+                    </div>
+
+                    @if (isLoadingReminderSettings)
+                    {
+                        <AppLoading Message="Loading reminder settings..." />
+                    }
+                    else
+                    {
+                        <div class="settings-row">
+                            <div>
+                                <strong>Payslip upload reminders</strong>
+                                <span>Send reminders after a budget period closes when the next budget month has not been set up.</span>
+                            </div>
+                            <MudSwitch T="bool"
+                                       Value="paySlipRemindersEnabled"
+                                       ValueChanged="SetPaySlipRemindersEnabled"
+                                       Color="Color.Primary" />
+                        </div>
+
+                        @if (paySlipRemindersEnabled)
                         {
-                            <MudSelectItem T="int?" Value="day">Day @day</MudSelectItem>
+                            <div class="delivery-schedule-editor reminder-schedule-editor">
+                                <MudSelect T="int?"
+                                           Label="Date"
+                                           Variant="Variant.Outlined"
+                                           Value="reminderDayOfMonth"
+                                           ValueChanged="SetReminderDayOfMonth">
+                                    @foreach (var day in Enumerable.Range(1, 31))
+                                    {
+                                        <MudSelectItem T="int?" Value="day">Day @day</MudSelectItem>
+                                    }
+                                </MudSelect>
+                                <MudTimePicker Label="Time"
+                                               Variant="Variant.Outlined"
+                                               Time="reminderTime"
+                                               TimeChanged="SetReminderTime" />
+                                <MudNumericField T="int?"
+                                                 Label="Repeat every"
+                                                 Variant="Variant.Outlined"
+                                                 Min="1"
+                                                 Value="reminderFrequencyDays"
+                                                 ValueChanged="SetReminderFrequencyDays"
+                                                 Adornment="Adornment.End"
+                                                 AdornmentText="days" />
+                                <MudNumericField T="int?"
+                                                 Label="Maximum reminders"
+                                                 Variant="Variant.Outlined"
+                                                 Min="1"
+                                                 Value="reminderMaxTimes"
+                                                 ValueChanged="SetReminderMaxTimes" />
+                                <p>Reminders are sent after the previous budget period closes and before the missing budget period closes. If a month has fewer days, the final day is used.</p>
+                            </div>
                         }
-                    </MudSelect>
-                    <MudTimePicker Label="Time"
-                                   Variant="Variant.Outlined"
-                                   Time="reminderTime"
-                                   TimeChanged="SetReminderTime" />
-                    <MudNumericField T="int?"
-                                     Label="Repeat every"
-                                     Variant="Variant.Outlined"
-                                     Min="1"
-                                     Value="reminderFrequencyDays"
-                                     ValueChanged="SetReminderFrequencyDays"
-                                     Adornment="Adornment.End"
-                                     AdornmentText="days" />
-                    <MudNumericField T="int?"
-                                     Label="Maximum reminders"
-                                     Variant="Variant.Outlined"
-                                     Min="1"
-                                     Value="reminderMaxTimes"
-                                     ValueChanged="SetReminderMaxTimes" />
-                    <p>Reminders are sent after the previous budget period closes and before the missing budget period closes. If a month has fewer days, the final day is used.</p>
-                </div>
-            }
 
-            <div class="delivery-schedule-actions">
-                <MudButton Variant="Variant.Filled"
-                           Color="Color.Primary"
-                           Disabled="@(isSavingReminderSettings || !HasReminderSettingsChanges)"
-                           OnClick="SaveReminderSettingsAsync">
-                    @(isSavingReminderSettings ? "Saving..." : "Save reminder settings")
-                </MudButton>
-                @if (!string.IsNullOrWhiteSpace(reminderSuccessMessage))
-                {
-                    <span>@reminderSuccessMessage</span>
-                }
-            </div>
-        }
-    </MudPaper>
+                        <div class="delivery-schedule-actions">
+                            <MudButton Variant="Variant.Filled"
+                                       Color="Color.Primary"
+                                       Disabled="@(isSavingReminderSettings || !HasReminderSettingsChanges)"
+                                       OnClick="SaveReminderSettingsAsync">
+                                @(isSavingReminderSettings ? "Saving..." : "Save reminder settings")
+                            </MudButton>
+                            @if (!string.IsNullOrWhiteSpace(reminderSuccessMessage))
+                            {
+                                <span>@reminderSuccessMessage</span>
+                            }
+                        </div>
+                    }
+                        </MudPaper>
+                    }
+                    else
+                    {
 
-    <MudPaper Class="settings-panel" Elevation="0">
-        <div class="settings-panel-header">
-            <div>
-                <h2>Budget report delivery</h2>
-                <p>Choose when your completed budget report is sent to your registered email address.</p>
-            </div>
-        </div>
+                        <MudPaper Class="settings-panel" Elevation="0">
+                            <div class="settings-panel-header">
+                        <div>
+                            <h2>Budget report delivery</h2>
+                            <p>Choose when your completed budget report is sent to your registered email address.</p>
+                        </div>
+                            </div>
 
-        @if (isLoadingDeliverySettings)
-        {
-            <AppLoading Message="Loading delivery settings..." />
-        }
-        else
-        {
-            <div class="settings-row">
-                <div>
-                    <strong>Use the default delivery schedule</strong>
-                    <span>Send reports on day @defaultDeliveryDay at @defaultDeliveryTime.ToString(@"hh\:mm") (@deliveryTimeZoneId).</span>
-                </div>
-                <MudSwitch T="bool"
-                           Value="usesDefaultDeliverySchedule"
-                           ValueChanged="SetUsesDefaultDeliverySchedule"
-                           Color="Color.Primary" />
-            </div>
+                    @if (isLoadingDeliverySettings)
+                    {
+                        <AppLoading Message="Loading delivery settings..." />
+                    }
+                    else
+                    {
+                        <div class="settings-row">
+                            <div>
+                                <strong>Use the default delivery schedule</strong>
+                                <span>Send reports on day @defaultDeliveryDay at @defaultDeliveryTime.ToString(@"hh\:mm") (@deliveryTimeZoneId).</span>
+                            </div>
+                            <MudSwitch T="bool"
+                                       Value="usesDefaultDeliverySchedule"
+                                       ValueChanged="SetUsesDefaultDeliverySchedule"
+                                       Color="Color.Primary" />
+                        </div>
 
-            <div class="delivery-report-selection">
-                <div>
-                    <strong>Report type</strong>
-                    <span>Choose which budget report is attached to the automated email.</span>
-                </div>
-                <MudSelect T="BudgetDocumentDeliveryReportSelection"
-                           Label="Document type"
-                           Variant="Variant.Outlined"
-                           Value="deliveryReportSelection"
-                           ValueChanged="SetDeliveryReportSelection">
-                    <MudSelectItem T="BudgetDocumentDeliveryReportSelection" Value="BudgetDocumentDeliveryReportSelection.Standard">Standard</MudSelectItem>
-                    <MudSelectItem T="BudgetDocumentDeliveryReportSelection"
-                                   Value="BudgetDocumentDeliveryReportSelection.Advanced"
-                                   Disabled="@(!isAdvancedReportsEnabled)">Advanced</MudSelectItem>
-                    <MudSelectItem T="BudgetDocumentDeliveryReportSelection"
-                                   Value="BudgetDocumentDeliveryReportSelection.Both"
-                                   Disabled="@(!isAdvancedReportsEnabled)">Standard and Advanced</MudSelectItem>
-                </MudSelect>
-                <p>@DeliveryReportDescription</p>
-                @if (!isAdvancedReportsEnabled)
-                {
-                    <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true">
-                        Advanced reports are not currently available. Existing Advanced delivery preferences will use the Standard report until the feature is enabled.
-                    </MudAlert>
-                }
-            </div>
+                        <div class="delivery-report-selection">
+                            <div>
+                                <strong>Report type</strong>
+                                <span>Choose which budget report is attached to the automated email.</span>
+                            </div>
+                            <MudSelect T="BudgetDocumentDeliveryReportSelection"
+                                       Label="Document type"
+                                       Variant="Variant.Outlined"
+                                       Value="deliveryReportSelection"
+                                       ValueChanged="SetDeliveryReportSelection">
+                                <MudSelectItem T="BudgetDocumentDeliveryReportSelection" Value="BudgetDocumentDeliveryReportSelection.Standard">Standard</MudSelectItem>
+                                <MudSelectItem T="BudgetDocumentDeliveryReportSelection"
+                                               Value="BudgetDocumentDeliveryReportSelection.Advanced"
+                                               Disabled="@(!isAdvancedReportsEnabled)">Advanced</MudSelectItem>
+                                <MudSelectItem T="BudgetDocumentDeliveryReportSelection"
+                                               Value="BudgetDocumentDeliveryReportSelection.Both"
+                                               Disabled="@(!isAdvancedReportsEnabled)">Standard and Advanced</MudSelectItem>
+                            </MudSelect>
+                            <p>@DeliveryReportDescription</p>
+                            @if (!isAdvancedReportsEnabled)
+                            {
+                                <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true">
+                                    Advanced reports are not currently available. Existing Advanced delivery preferences will use the Standard report until the feature is enabled.
+                                </MudAlert>
+                            }
+                        </div>
 
-            @if (!usesDefaultDeliverySchedule)
-            {
-                <div class="delivery-schedule-editor">
-                    <MudSelect T="int?"
-                               Label="Day of month"
-                               Variant="Variant.Outlined"
-                               Value="deliveryDayOfMonth"
-                               ValueChanged="SetDeliveryDayOfMonth">
-                        @foreach (var day in Enumerable.Range(1, 31))
+                        @if (!usesDefaultDeliverySchedule)
                         {
-                            <MudSelectItem T="int?" Value="day">Day @day</MudSelectItem>
+                            <div class="delivery-schedule-editor">
+                                <MudSelect T="int?"
+                                           Label="Day of month"
+                                           Variant="Variant.Outlined"
+                                           Value="deliveryDayOfMonth"
+                                           ValueChanged="SetDeliveryDayOfMonth">
+                                    @foreach (var day in Enumerable.Range(1, 31))
+                                    {
+                                        <MudSelectItem T="int?" Value="day">Day @day</MudSelectItem>
+                                    }
+                                </MudSelect>
+                                <MudTimePicker Label="Delivery time"
+                                               Variant="Variant.Outlined"
+                                               Time="deliveryTime"
+                                               TimeChanged="SetDeliveryTime" />
+                                <p>The selected date must fall after the budget period closes and before the next period closes. If a month has fewer days, delivery occurs on its final day.</p>
+                            </div>
                         }
-                    </MudSelect>
-                    <MudTimePicker Label="Delivery time"
-                                   Variant="Variant.Outlined"
-                                   Time="deliveryTime"
-                                   TimeChanged="SetDeliveryTime" />
-                    <p>The selected date must fall after the budget period closes and before the next period closes. If a month has fewer days, delivery occurs on its final day.</p>
+
+                        <div class="delivery-schedule-actions">
+                            <MudButton Variant="Variant.Filled"
+                                       Color="Color.Primary"
+                                       Disabled="@(isSavingDeliverySettings || !HasDeliveryScheduleChanges || HasUnavailableDeliveryReportSelection)"
+                                       OnClick="SaveDeliverySettingsAsync">
+                                @(isSavingDeliverySettings ? "Saving..." : "Save delivery schedule")
+                            </MudButton>
+                            @if (!string.IsNullOrWhiteSpace(deliverySuccessMessage))
+                            {
+                                <span>@deliverySuccessMessage</span>
+                            }
+                        </div>
+                        @if (!string.IsNullOrWhiteSpace(deliveryWarningMessage))
+                        {
+                            <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Dense="true">
+                                @deliveryWarningMessage
+                            </MudAlert>
+                        }
+                    }
+                        </MudPaper>
+                    }
+                    </div>
                 </div>
             }
-
-            <div class="delivery-schedule-actions">
-                <MudButton Variant="Variant.Filled"
-                           Color="Color.Primary"
-                           Disabled="@(isSavingDeliverySettings || !HasDeliveryScheduleChanges || HasUnavailableDeliveryReportSelection)"
-                           OnClick="SaveDeliverySettingsAsync">
-                    @(isSavingDeliverySettings ? "Saving..." : "Save delivery schedule")
-                </MudButton>
-                @if (!string.IsNullOrWhiteSpace(deliverySuccessMessage))
-                {
-                    <span>@deliverySuccessMessage</span>
-                }
-            </div>
-            @if (!string.IsNullOrWhiteSpace(deliveryWarningMessage))
+            else if (activeSettingsSection == SettingsSection.FinancialData)
             {
-                <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Dense="true">
-                    @deliveryWarningMessage
-                </MudAlert>
+                <MudPaper Class="settings-panel" Elevation="0">
+                    <div class="settings-panel-header">
+                        <div>
+                            <h2>Financial data</h2>
+                            <p>Control how transactions are interpreted across your accounts.</p>
+                        </div>
+                    </div>
+
+                    <div class="settings-row">
+                        <div>
+                            <strong>Inter-account transfer matching</strong>
+                            <span>Highlight matched transfers and exclude cancel-out pairs from Insights totals and unallocated budgets.</span>
+                        </div>
+                        <MudSwitch T="bool"
+                                   Value="internalTransferMatchingEnabled"
+                                   ValueChanged="SetInternalTransferMatchingAsync"
+                                   Disabled="isLoadingFinancialSettings"
+                                   Color="Color.Primary" />
+                    </div>
+
+                    <div class="settings-row">
+                        <div>
+                            <strong>Cross-bank transfer matching</strong>
+                            <span>Highlight matched transfers between your banks and exclude cancel-out pairs from Insights totals and unallocated budgets.</span>
+                        </div>
+                        <MudSwitch T="bool"
+                                   Value="crossBankTransferMatchingEnabled"
+                                   ValueChanged="SetCrossBankTransferMatchingAsync"
+                                   Disabled="isLoadingFinancialSettings"
+                                   Color="Color.Primary" />
+                    </div>
+                </MudPaper>
             }
-        }
-    </MudPaper>
-
-    <MudPaper Class="settings-panel" Elevation="0">
-        <div class="settings-panel-header">
-            <div>
-                <h2>Financial data</h2>
-                <p>Control how transactions are interpreted across your accounts.</p>
-            </div>
+            else
+            {
+                <MudPaper Class="settings-panel" Elevation="0">
+                    <div class="settings-panel-header">
+                        <div>
+                            <h2>Document security</h2>
+                            <p>Control the password used to open your budget documents.</p>
+                        </div>
+                    </div>
+                    <div class="settings-row">
+                        <div>
+                            <strong>Budget document password</strong>
+                            <span>@(isDocumentPasswordSet ? "Your budget PDFs are password protected." : "Set a password before viewing budget documents.")</span>
+                        </div>
+                        <MudButton Variant="Variant.Outlined" Color="Color.Primary" OnClick="OpenDocumentPasswordDialog">
+                            @(isDocumentPasswordSet ? "Reset password" : "Set password")
+                        </MudButton>
+                    </div>
+                </MudPaper>
+            }
         </div>
-
-        <div class="settings-row">
-            <div>
-                <strong>Inter-account transfer matching</strong>
-                <span>Highlight matched transfers and exclude cancel-out pairs from Insights totals and unallocated budgets.</span>
-            </div>
-            <MudSwitch T="bool"
-                       Value="internalTransferMatchingEnabled"
-                       ValueChanged="SetInternalTransferMatchingAsync"
-                       Disabled="isLoadingFinancialSettings"
-                       Color="Color.Primary" />
-        </div>
-
-        <div class="settings-row">
-            <div>
-                <strong>Cross-bank transfer matching</strong>
-                <span>Highlight matched transfers between your banks and exclude cancel-out pairs from Insights totals and unallocated budgets.</span>
-            </div>
-            <MudSwitch T="bool"
-                       Value="crossBankTransferMatchingEnabled"
-                       ValueChanged="SetCrossBankTransferMatchingAsync"
-                       Disabled="isLoadingFinancialSettings"
-                       Color="Color.Primary" />
-        </div>
-    </MudPaper>
-
-    <MudPaper Class="settings-panel" Elevation="0">
-        <div class="settings-panel-header">
-            <div>
-                <h2>Document security</h2>
-                <p>Control the password used to open your budget documents.</p>
-            </div>
-        </div>
-        <div class="settings-row">
-            <div>
-                <strong>Budget document password</strong>
-                <span>@(isDocumentPasswordSet ? "Your budget PDFs are password protected." : "Set a password before viewing budget documents.")</span>
-            </div>
-            <MudButton Variant="Variant.Outlined" Color="Color.Primary" OnClick="OpenDocumentPasswordDialog">
-                @(isDocumentPasswordSet ? "Reset password" : "Set password")
-            </MudButton>
-        </div>
-    </MudPaper>
+    </div>
 </section>
 
 @if (isDocumentPasswordDialogOpen)

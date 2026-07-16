@@ -1,3 +1,176 @@
+.settings-page {
+    width: 100%;
+    max-width: 1280px;
+}
+
+.settings-layout {
+    display: grid;
+    grid-template-columns: minmax(220px, 260px) minmax(0, 1fr);
+    align-items: stretch;
+    gap: 0;
+    overflow: hidden;
+    background: var(--app-surface);
+    border: 2px solid var(--app-border);
+    border-radius: 14px;
+    box-shadow: 10px 10px 0 #050505;
+}
+
+.settings-navigation {
+    display: grid;
+    align-content: start;
+    gap: 8px;
+    padding: 12px;
+    background: var(--app-surface-soft);
+    border-right: 1px solid var(--app-border);
+}
+
+.settings-navigation-item {
+    display: grid;
+    grid-template-columns: 36px minmax(0, 1fr);
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    min-height: 62px;
+    padding: 10px 12px;
+    color: var(--app-text);
+    text-align: left;
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: 9px;
+    cursor: pointer;
+    transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
+}
+
+.settings-navigation-item:hover {
+    background: var(--app-surface-soft);
+    border-color: var(--app-border);
+}
+
+.settings-navigation-item.active {
+    color: var(--app-surface);
+    background: var(--app-text);
+    border-color: var(--app-text);
+}
+
+.settings-navigation-item:focus-visible {
+    outline: 3px solid var(--mud-palette-primary, #6f5ef9);
+    outline-offset: 2px;
+}
+
+.settings-navigation-item ::deep .mud-icon-root {
+    justify-self: center;
+    font-size: 1.35rem;
+    color: currentColor !important;
+}
+
+.settings-navigation-item.active ::deep .mud-icon-root {
+    color: var(--app-surface) !important;
+}
+
+.settings-navigation-item span {
+    display: grid;
+    min-width: 0;
+    gap: 2px;
+}
+
+.settings-navigation-item strong,
+.settings-navigation-item small {
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.settings-navigation-item strong {
+    font-size: .9rem;
+    font-weight: 900;
+    white-space: nowrap;
+}
+
+.settings-navigation-item small {
+    color: var(--app-muted);
+    font-size: .72rem;
+    line-height: 1.25;
+    white-space: nowrap;
+}
+
+.settings-navigation-item.active small {
+    color: inherit;
+    opacity: .72;
+}
+
+.settings-content {
+    min-width: 0;
+    padding: 28px;
+    background: var(--app-surface);
+}
+
+.settings-content ::deep .settings-panel {
+    min-height: 260px;
+    padding: 0;
+    background: transparent !important;
+    border: 0 !important;
+    border-radius: 0;
+    box-shadow: none !important;
+}
+
+.settings-content ::deep .settings-panel + .settings-panel {
+    min-height: 0;
+    margin-top: 28px;
+    padding-top: 28px;
+    border-top: 1px solid var(--app-border) !important;
+}
+
+.grouped-settings-layout {
+    display: grid;
+    grid-template-columns: minmax(125px, 150px) minmax(0, 1fr);
+    min-height: 300px;
+}
+
+.settings-subnavigation {
+    display: grid;
+    align-content: start;
+    gap: 3px;
+    padding-right: 14px;
+    border-right: 1px solid var(--app-border);
+}
+
+.settings-subnavigation-item {
+    display: block;
+    width: 100%;
+    padding: 9px 10px;
+    color: var(--app-text);
+    text-align: left;
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: 5px;
+    cursor: pointer;
+}
+
+.settings-subnavigation-item:hover {
+    background: var(--app-surface-soft);
+}
+
+.settings-subnavigation-item.active {
+    color: var(--app-text);
+    background: var(--app-surface-soft);
+    border-color: transparent;
+    box-shadow: inset 3px 0 0 var(--app-text);
+}
+
+.settings-subnavigation-item:focus-visible {
+    outline: 3px solid var(--mud-palette-primary, #6f5ef9);
+    outline-offset: 2px;
+}
+
+.settings-subnavigation-item strong {
+    font-size: .76rem;
+    font-weight: 800;
+}
+
+.grouped-settings-content {
+    min-width: 0;
+    padding-left: 24px;
+}
+
 .delivery-schedule-editor {
     display: grid;
     grid-template-columns: minmax(180px, 240px) minmax(180px, 240px);
@@ -59,10 +232,77 @@
 }
 
 @media (max-width: 900px) {
+    .settings-layout {
+        grid-template-columns: 210px minmax(0, 1fr);
+    }
+
     .reminder-schedule-editor { grid-template-columns: repeat(2, minmax(150px, 1fr)); }
+
+    .grouped-settings-layout {
+        grid-template-columns: 125px minmax(0, 1fr);
+    }
+}
+
+@media (max-width: 760px) {
+    .settings-layout {
+        grid-template-columns: 1fr;
+    }
+
+    .settings-navigation {
+        display: flex;
+        gap: 6px;
+        overflow-x: auto;
+        padding: 8px;
+        border-right: 0;
+        border-bottom: 1px solid var(--app-border);
+        scrollbar-width: thin;
+    }
+
+    .settings-navigation-item {
+        flex: 0 0 auto;
+        grid-template-columns: 26px auto;
+        min-height: 48px;
+        width: auto;
+        padding: 8px 12px;
+    }
+
+    .settings-navigation-item small {
+        display: none;
+    }
+
+    .grouped-settings-layout {
+        grid-template-columns: 1fr;
+    }
+
+    .settings-subnavigation {
+        display: flex;
+        overflow-x: auto;
+        padding: 0 0 14px;
+        border-right: 0;
+        border-bottom: 1px solid var(--app-border);
+        scrollbar-width: thin;
+    }
+
+    .settings-subnavigation-item {
+        flex: 0 0 auto;
+        width: auto;
+        min-width: 120px;
+    }
+
+    .grouped-settings-content {
+        padding: 20px 0 0;
+    }
 }
 
 @media (max-width: 640px) {
     .delivery-schedule-editor { grid-template-columns: 1fr; }
     .delivery-report-selection { grid-template-columns: 1fr; }
+
+    .settings-content ::deep .settings-panel {
+        min-height: 220px;
+    }
+
+    .settings-content ::deep .settings-row {
+        align-items: flex-start;
+    }
 }
