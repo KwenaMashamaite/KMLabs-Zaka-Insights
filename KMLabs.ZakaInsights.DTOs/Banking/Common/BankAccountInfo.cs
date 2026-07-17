@@ -4,8 +4,6 @@ namespace KMLabs.ZakaInsights.DTOs.Banking.Common
         string AccountNumber,
         string AccountType,
         string Name,
-        bool IsSavingsAccount = false,
-        string? SavingsName = null,
         decimal? CurrentBalance = null,
         decimal? OpeningBalance = null,
         decimal? AvailableBalance = null,

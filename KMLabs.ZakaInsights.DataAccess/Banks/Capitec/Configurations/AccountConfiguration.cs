@@ -26,12 +26,6 @@ namespace KMLabs.ZakaInsights.DataAccess.Banks.Capitec.Configurations
                 .IsRequired()
                 .HasMaxLength(64);
 
-            builder.Property(x => x.IsSavingsAccount)
-                .IsRequired();
-
-            builder.Property(x => x.SavingsName)
-                .HasMaxLength(120);
-
             builder.Property(x => x.UtilizationTargetPercent)
                 .HasPrecision(5, 2);
 

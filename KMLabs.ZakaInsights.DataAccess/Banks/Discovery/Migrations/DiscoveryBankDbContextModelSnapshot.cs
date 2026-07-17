@@ -43,10 +43,6 @@ namespace KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Migrations
                         .HasMaxLength(120)
                         .HasColumnType("character varying(120)");
 
-                    b.Property<string>("SavingsName")
-                        .HasMaxLength(120)
-                        .HasColumnType("character varying(120)");
-
                     b.Property<string>("UserId")
                         .IsRequired()
                         .HasMaxLength(64)
