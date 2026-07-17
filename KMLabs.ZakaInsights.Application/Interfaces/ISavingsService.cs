@@ -15,6 +15,13 @@ namespace KMLabs.ZakaInsights.Application.Interfaces
         Task<IReadOnlyList<SavingsAccountInfo>> GetSavingsAccountsAsync(CancellationToken ct = default);
 
         /// <summary>
+        /// Gets imported money-in transactions for the user's savings accounts.
+        /// </summary>
+        /// <param name="ct">A token used to cancel the request.</param>
+        /// <returns>The user's recorded savings contributions.</returns>
+        Task<IReadOnlyList<SavingsContribution>> GetContributionsAsync(CancellationToken ct = default);
+
+        /// <summary>
         /// Gets savings goals created by the user.
         /// </summary>
         /// <param name="ct">A token used to cancel the request.</param>

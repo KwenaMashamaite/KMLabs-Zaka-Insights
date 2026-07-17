@@ -42,6 +42,22 @@ namespace KMLabs.ZakaInsights.Api.Controllers
         }
 
         /// <summary>
+        /// Gets contributions made to savings accounts.
+        /// </summary>
+        /// <param name="ct">Stops the request when the client disconnects.</param>
+        /// <returns>The user's imported savings contribution transactions.</returns>
+        [HttpGet("contributions")]
+        public async Task<IActionResult> GetContributions(CancellationToken ct)
+        {
+            var contributions = await _savingsService.GetContributionsAsync(ct);
+            var result = ApiResponse<IReadOnlyList<SavingsContribution>>.SuccessResponse(
+                "Savings contributions retrieved successfully.",
+                contributions);
+
+            return Ok(result);
+        }
+
+        /// <summary>
         /// Gets savings goals.
         /// </summary>
         /// <param name="ct">Stops the request when the client disconnects.</param>

@@ -4,6 +4,7 @@ using KMLabs.ZakaInsights.Application.Interfaces;
 using KMLabs.ZakaInsights.Application.Mapping;
 using KMLabs.ZakaInsights.Application.Security;
 using KMLabs.ZakaInsights.DataAccess.Savings.Context;
+using KMLabs.ZakaInsights.DTOs.Banking.Discovery;
 using KMLabs.ZakaInsights.DTOs.Savings;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -58,6 +59,35 @@ namespace KMLabs.ZakaInsights.Application.Services
 
             return discoveryAccounts
                 .OrderBy(account => account.DisplayName)
+                .ToList();
+        }
+
+        /// <inheritdoc />
+        public async Task<IReadOnlyList<SavingsContribution>> GetContributionsAsync(CancellationToken ct = default)
+        {
+            var savingsAccounts = await GetSavingsAccountLookupAsync(ct);
+            if (savingsAccounts.Count == 0)
+            {
+                return [];
+            }
+
+            var transactions = await _discoveryBankService.GetTransactionsAsync(
+                new DiscoveryBankTransactionFilter
+                {
+                    AccountType = "SavingsAccount",
+                    IsCredit = true
+                },
+                ct);
+
+            return transactions
+                .Where(transaction => savingsAccounts.ContainsKey(transaction.AccountNumber))
+                .OrderBy(transaction => transaction.Date)
+                .ThenBy(transaction => transaction.Id)
+                .Select(transaction => new SavingsContribution(
+                    transaction.AccountNumber,
+                    savingsAccounts[transaction.AccountNumber].DisplayName,
+                    transaction.Date,
+                    Math.Abs(transaction.Amount)))
                 .ToList();
         }
 

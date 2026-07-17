@@ -81,11 +81,11 @@
         }
 
         <MudPaper Class="insight-panel savings-workspace-panel" Elevation="0">
-            @if (isLoading)
+            @if (isLoading && activeView != SavingsView.Contributions)
             {
                 <AppLoading Message="Loading savings..." />
             }
-            else if (!string.IsNullOrWhiteSpace(errorMessage))
+            else if (!string.IsNullOrWhiteSpace(errorMessage) && activeView != SavingsView.Contributions)
             {
                 <MudAlert Severity="Severity.Error" Variant="Variant.Outlined">@errorMessage</MudAlert>
             }
@@ -114,6 +114,7 @@
                     <MudButtonGroup Color="Color.Primary" Variant="Variant.Outlined" Size="Size.Medium">
                         <MudButton Class="@GetViewButtonClass(SavingsView.Current)" OnClick="() => SetActiveView(SavingsView.Current)">Current savings</MudButton>
                         <MudButton Class="@GetViewButtonClass(SavingsView.Targets)" OnClick="() => SetActiveView(SavingsView.Targets)">Targets</MudButton>
+                        <MudButton Class="@GetViewButtonClass(SavingsView.Contributions)" OnClick="() => SetActiveView(SavingsView.Contributions)">Contributions</MudButton>
                     </MudButtonGroup>
                 </div>
             </div>
@@ -178,7 +179,7 @@
                     </div>
                 </div>
             }
-            else
+            else if (activeView == SavingsView.Targets)
             {
                 <div class="savings-targets-shell">
                     <aside class="savings-goals-rail">
@@ -348,6 +349,89 @@
                             </div>
                         }
                     </section>
+                </div>
+            }
+            else
+            {
+                <div class="savings-contributions-view">
+                    <div class="savings-panel savings-contributions-panel">
+                        <div class="savings-contributions-heading">
+                            <div class="panel-subheading">
+                                <span>Contribution history</span>
+                            </div>
+                            <div class="date-filter-group savings-contribution-filters @(IsContributionCustomDateRange ? "custom-date-filter-group" : string.Empty)">
+                                <MudSelect T="ContributionPeriod"
+                                           Label="Period"
+                                           Variant="Variant.Outlined"
+                                           Margin="Margin.Dense"
+                                           Value="contributionPeriod"
+                                           ValueChanged="OnContributionPeriodChanged"
+                                           ListClass="month-filter-list"
+                                           PopoverClass="month-filter-popover">
+                                    <MudSelectItem Value="ContributionPeriod.ThreeMonths">Last 3 months</MudSelectItem>
+                                    <MudSelectItem Value="ContributionPeriod.SixMonths">Last 6 months</MudSelectItem>
+                                    <MudSelectItem Value="ContributionPeriod.TwelveMonths">Last 12 months</MudSelectItem>
+                                    <MudSelectItem Value="ContributionPeriod.AllTime">All time</MudSelectItem>
+                                    <MudSelectItem Value="ContributionPeriod.Custom">Custom date</MudSelectItem>
+                                </MudSelect>
+                                @if (IsContributionCustomDateRange)
+                                {
+                                    <MudDatePicker Label="From"
+                                                   Variant="Variant.Outlined"
+                                                   Margin="Margin.Dense"
+                                                   Date="contributionFromDate"
+                                                   DateChanged="OnContributionFromDateChanged" />
+                                    <MudDatePicker Label="To"
+                                                   Variant="Variant.Outlined"
+                                                   Margin="Margin.Dense"
+                                                   Date="contributionToDate"
+                                                   DateChanged="OnContributionToDateChanged" />
+                                }
+                            </div>
+                        </div>
+
+                        <div class="overview-summary-strip savings-contribution-summary">
+                            <div class="overview-metric">
+                                <span>Total contributions</span>
+                                <strong>@FormatCurrency(TotalContributions)</strong>
+                                <small>@ContributionPeriodLabel</small>
+                            </div>
+                        </div>
+
+                        @if (isLoading)
+                        {
+                            <div class="savings-contributions-loading">
+                                <AppLoading Message="Loading contributions..." Compact="true" />
+                            </div>
+                        }
+                        else if (!string.IsNullOrWhiteSpace(errorMessage))
+                        {
+                            <MudAlert Severity="Severity.Error" Variant="Variant.Outlined">@errorMessage</MudAlert>
+                        }
+                        else if (SavingsContributionPoints.Count == 0)
+                        {
+                            <div class="savings-empty-panel savings-contributions-empty">
+                                <strong>No contributions in this period</strong>
+                                <span>Money added to the selected savings account will appear here.</span>
+                            </div>
+                        }
+                        else
+                        {
+                            <div class="apex-chart-panel savings-contributions-chart">
+                                <ApexCharts.ApexChart @key="GetContributionChartKey()"
+                                                     TItem="SavingsContributionPoint"
+                                                     Height="360"
+                                                     Options="savingsContributionChartOptions">
+                                    <ApexCharts.ApexPointSeries TItem="SavingsContributionPoint"
+                                                               Items="SavingsContributionPoints"
+                                                               Name="Contributions"
+                                                               SeriesType="ApexCharts.SeriesType.Bar"
+                                                               XValue="point => point.Period"
+                                                               YValue="point => point.Amount" />
+                                </ApexCharts.ApexChart>
+                            </div>
+                        }
+                    </div>
                 </div>
             }
             }
