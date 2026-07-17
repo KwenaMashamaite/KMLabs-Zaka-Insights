@@ -12,6 +12,7 @@ namespace KMLabs.ZakaInsights.DTOs.Salary
         decimal TotalDeductions,
         decimal NettPay,
         DateTime UploadedAtUtc,
+        int? DocumentId,
         IReadOnlyList<PaySlipItem> CostToCompanyItems,
         IReadOnlyList<PaySlipItem> Earnings,
         IReadOnlyList<PaySlipItem> Deductions);

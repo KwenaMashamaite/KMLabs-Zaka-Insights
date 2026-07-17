@@ -93,6 +93,21 @@
                                 </div>
                                 <div class="salary-detail-actions">
                                     <i>@SelectedPaySlip.Provider</i>
+                                    @if (SelectedPaySlip.DocumentId.HasValue)
+                                    {
+                                        <MudButton Variant="Variant.Outlined"
+                                                   Color="Color.Primary"
+                                                   StartIcon="@Icons.Material.Rounded.Visibility"
+                                                   OnClick="ViewPaySlipDocumentAsync">
+                                            View
+                                        </MudButton>
+                                        <MudButton Variant="Variant.Outlined"
+                                                   Color="Color.Primary"
+                                                   StartIcon="@Icons.Material.Rounded.Download"
+                                                   OnClick="DownloadPaySlipDocumentAsync">
+                                            Download
+                                        </MudButton>
+                                    }
                                     <MudButton Variant="Variant.Outlined"
                                                Color="Color.Error"
                                                StartIcon="@Icons.Material.Rounded.Delete"
@@ -180,6 +195,40 @@
         }
     </MudPaper>
 </section>
+
+@if (isPaySlipDocumentDialogOpen && SelectedPaySlip != null)
+{
+    <div class="savings-modal-backdrop" role="presentation">
+        <MudPaper Class="savings-target-modal document-preview-dialog" Elevation="0" @onclick:stopPropagation="true">
+            <div class="modal-header">
+                <div><span>Payslip</span><h3>@SelectedPaySlip.SalaryMonth.ToString("MMMM yyyy")</h3></div>
+                <button type="button" @onclick="ClosePaySlipDocumentDialogAsync" aria-label="Close payslip document dialog">
+                    <MudIcon Icon="@Icons.Material.Rounded.Close" Size="Size.Small" />
+                </button>
+            </div>
+            <div class="modal-scroll-body document-preview-body">
+                @if (!string.IsNullOrWhiteSpace(actionErrorMessage))
+                {
+                    <MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Dense="true">@actionErrorMessage</MudAlert>
+                }
+                @if (isLoadingPaySlipDocument)
+                {
+                    <AppLoading Message="Loading payslip..." Compact="true" />
+                }
+                <iframe id="payslip-document-viewer" class="source-document-frame" title="Payslip document"></iframe>
+            </div>
+            <div class="modal-actions">
+                <MudButton Variant="Variant.Outlined" Color="Color.Primary" OnClick="ClosePaySlipDocumentDialogAsync">Close</MudButton>
+                <MudButton Variant="Variant.Filled"
+                           Color="Color.Primary"
+                           StartIcon="@Icons.Material.Rounded.Download"
+                           OnClick="DownloadPaySlipDocumentAsync">
+                    Download
+                </MudButton>
+            </div>
+        </MudPaper>
+    </div>
+}
 
 @if (isDeleteDialogOpen && SelectedPaySlip != null)
 {

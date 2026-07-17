@@ -185,9 +185,11 @@ namespace KMLabs.ZakaInsights.Application.Services
                         .ToList(),
                     StatementHistory: account.Statements
                         .GroupBy(item => new DateTime(item.PeriodTo.Year, item.PeriodTo.Month, 1))
-                        .Select(group => new StatementHistoryItem(
-                            group.Key,
-                            group.Max(item => item.CreatedAtUtc)))
+                        .Select(group =>
+                        {
+                            var latest = group.OrderByDescending(item => item.CreatedAtUtc).ThenByDescending(item => item.Id).First();
+                            return new StatementHistoryItem(group.Key, latest.CreatedAtUtc, latest.DocumentId);
+                        })
                         .OrderByDescending(item => item.Month)
                         .ToList());
             }).ToList();

@@ -4,6 +4,7 @@ using MudBlazor;
 using KMLabs.ZakaInsights.DTOs.Salary;
 using KMLabs.ZakaInsights.Web.Clients;
 using KMLabs.ZakaInsights.Web.Shared.Charts;
+using Microsoft.JSInterop;
 
 namespace KMLabs.ZakaInsights.Web.Features.Salary.Pages
 {
@@ -11,12 +12,16 @@ namespace KMLabs.ZakaInsights.Web.Features.Salary.Pages
     {
         private const string AllProviders = "All";
         private const string SageProvider = "Sage";
+        private const string PaySlipViewerId = "payslip-document-viewer";
         private static readonly CultureInfo CurrencyCulture = CultureInfo.GetCultureInfo("en-ZA");
         private readonly ApexCharts.ApexChartOptions<SalaryBreakdownItem> salaryCtcBreakdownPieOptions =
             CreateSalaryCtcBreakdownPieOptions();
 
         [Inject]
         private IZakaInsightsClient ZakaInsightsClient { get; set; } = default!;
+
+        [Inject]
+        private IJSRuntime Js { get; set; } = default!;
 
         private IReadOnlyList<PaySlip> paySlips = [];
         private PaySlip? SelectedPaySlip { get; set; }
@@ -28,6 +33,8 @@ namespace KMLabs.ZakaInsights.Web.Features.Salary.Pages
         private bool isLoading = true;
         private bool isDeleteDialogOpen;
         private bool isDeleting;
+        private bool isPaySlipDocumentDialogOpen;
+        private bool isLoadingPaySlipDocument;
         private SalaryLineItemView activeLineItemView = SalaryLineItemView.CostToCompany;
         private SalaryBreakdownBasis breakdownBasis = SalaryBreakdownBasis.Ctc;
 
@@ -135,6 +142,64 @@ namespace KMLabs.ZakaInsights.Web.Features.Salary.Pages
         {
             actionErrorMessage = null;
             isDeleteDialogOpen = true;
+        }
+
+        private async Task ViewPaySlipDocumentAsync()
+        {
+            if (SelectedPaySlip?.DocumentId is not { } documentId)
+            {
+                return;
+            }
+
+            isPaySlipDocumentDialogOpen = true;
+            isLoadingPaySlipDocument = true;
+            actionErrorMessage = null;
+
+            try
+            {
+                var content = await ZakaInsightsClient.GetBytesAsync($"api/documents/stored/{documentId}");
+                await Js.InvokeVoidAsync("zakaDocuments.show", PaySlipViewerId, content, "application/pdf");
+            }
+            catch (Exception ex)
+            {
+                actionErrorMessage = ex.Message;
+            }
+            finally
+            {
+                isLoadingPaySlipDocument = false;
+            }
+        }
+
+        private async Task DownloadPaySlipDocumentAsync()
+        {
+            if (SelectedPaySlip?.DocumentId is not { } documentId)
+            {
+                return;
+            }
+
+            try
+            {
+                var content = await ZakaInsightsClient.GetBytesAsync($"api/documents/stored/{documentId}?download=true");
+                var fileName = $"Payslip_{SelectedPaySlip.SalaryMonth:MMMM_yyyy}.pdf";
+                await Js.InvokeVoidAsync("zakaDocuments.download", content, "application/pdf", fileName);
+            }
+            catch (Exception ex)
+            {
+                actionErrorMessage = ex.Message;
+            }
+        }
+
+        private async Task ClosePaySlipDocumentDialogAsync()
+        {
+            isPaySlipDocumentDialogOpen = false;
+            actionErrorMessage = null;
+            try
+            {
+                await Js.InvokeVoidAsync("zakaDocuments.release", PaySlipViewerId);
+            }
+            catch (JSDisconnectedException)
+            {
+            }
         }
 
         private void CloseDeleteDialog()

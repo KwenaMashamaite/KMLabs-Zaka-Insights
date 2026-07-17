@@ -15,14 +15,19 @@ namespace KMLabs.ZakaInsights.Api.Controllers
     public sealed class FinancialDataController : ControllerBase
     {
         private readonly IFinancialDataService _financialDataService;
+        private readonly IDocumentService _documentService;
 
         /// <summary>
         /// Creates a new financial data controller.
         /// </summary>
         /// <param name="financialDataService">The service that provides account and transaction data.</param>
-        public FinancialDataController(IFinancialDataService financialDataService)
+        /// <param name="documentService">The service that deletes retained documents.</param>
+        public FinancialDataController(
+            IFinancialDataService financialDataService,
+            IDocumentService documentService)
         {
             _financialDataService = financialDataService;
+            _documentService = documentService;
         }
 
         /// <summary>
@@ -91,7 +96,17 @@ namespace KMLabs.ZakaInsights.Api.Controllers
             string accountNumber,
             CancellationToken ct)
         {
+            var account = (await _financialDataService.GetAccountsAsync(provider, ct))
+                .FirstOrDefault(item => item.AccountNumber == accountNumber);
+            var documentIds = account?.StatementHistory
+                .Where(item => item.DocumentId.HasValue)
+                .Select(item => item.DocumentId!.Value)
+                .Distinct()
+                .ToList() ?? [];
+
             await _financialDataService.DeleteAccountAsync(provider, accountNumber, ct);
+            await _documentService.DeleteAsync(documentIds, ct);
+
             var result = ApiResponse<object>.SuccessResponse("Account deleted successfully.", new { });
             return Ok(result);
         }
@@ -119,7 +134,17 @@ namespace KMLabs.ZakaInsights.Api.Controllers
             }
 
             var statementMonth = new DateTime(year, month, 1);
+            var account = (await _financialDataService.GetAccountsAsync(provider, ct))
+                .FirstOrDefault(item => item.AccountNumber == accountNumber);
+            var documentIds = account?.StatementHistory
+                .Where(item => item.Month.Year == year && item.Month.Month == month && item.DocumentId.HasValue)
+                .Select(item => item.DocumentId!.Value)
+                .Distinct()
+                .ToList() ?? [];
+
             await _financialDataService.DeleteStatementAsync(provider, accountNumber, statementMonth, ct);
+            await _documentService.DeleteAsync(documentIds, ct);
+
             var result = ApiResponse<object>.SuccessResponse("Statement deleted successfully.", new { });
             return Ok(result);
         }

@@ -4,6 +4,7 @@ using KMLabs.ZakaInsights.Web.Clients;
 using KMLabs.ZakaInsights.Web.Features.Accounts.Services;
 using KMLabs.ZakaInsights.Web.Shared.Charts;
 using Microsoft.AspNetCore.Components;
+using Microsoft.JSInterop;
 using System.Globalization;
 
 namespace KMLabs.ZakaInsights.Web.Features.Accounts.Pages
@@ -17,6 +18,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Accounts.Pages
         }
 
         private const string AllFilterValue = "";
+        private const string StatementViewerId = "statement-document-viewer";
         [Inject]
         private IZakaInsightsClient ZakaInsightsClient { get; set; } = default!;
 
@@ -25,6 +27,9 @@ namespace KMLabs.ZakaInsights.Web.Features.Accounts.Pages
 
         [Inject]
         private NavigationManager NavigationManager { get; set; } = default!;
+
+        [Inject]
+        private IJSRuntime Js { get; set; } = default!;
 
         private IReadOnlyList<ZInAccount> accounts = [];
         private string providerFilter = AllFilterValue;
@@ -42,10 +47,13 @@ namespace KMLabs.ZakaInsights.Web.Features.Accounts.Pages
         private bool isDeleteStatementDialogOpen;
         private bool isDeleting;
         private bool isDeletingStatement;
+        private bool isStatementDocumentDialogOpen;
+        private bool isLoadingStatementDocument;
         private bool showFilters;
         private bool isLoadingUtilization;
         private string? utilizationErrorMessage;
         private DateTime? statementPendingDeletion;
+        private ZInStatementHistory? selectedStatementDocument;
         private ZInCreditUtilization? combinedCreditUtilization;
         private AccountsWorkspaceView workspaceView;
         private readonly ApexCharts.ApexChartOptions<ZInCreditUtilizationPoint> utilizationChartOptions =
@@ -202,6 +210,66 @@ namespace KMLabs.ZakaInsights.Web.Features.Accounts.Pages
             };
 
             NavigationManager.NavigateTo(NavigationManager.GetUriWithQueryParameters("/transactions", query));
+        }
+
+        private async Task ViewStatementDocumentAsync(ZInStatementHistory statement)
+        {
+            if (statement.DocumentId is not { } documentId)
+            {
+                return;
+            }
+
+            selectedStatementDocument = statement;
+            isStatementDocumentDialogOpen = true;
+            isLoadingStatementDocument = true;
+            actionErrorMessage = null;
+
+            try
+            {
+                var content = await ZakaInsightsClient.GetBytesAsync($"api/documents/stored/{documentId}");
+                await Js.InvokeVoidAsync("zakaDocuments.show", StatementViewerId, content, "application/pdf");
+            }
+            catch (Exception ex)
+            {
+                actionErrorMessage = ex.Message;
+            }
+            finally
+            {
+                isLoadingStatementDocument = false;
+            }
+        }
+
+        private async Task DownloadStatementDocumentAsync(ZInStatementHistory statement)
+        {
+            if (statement.DocumentId is not { } documentId)
+            {
+                return;
+            }
+
+            try
+            {
+                var content = await ZakaInsightsClient.GetBytesAsync($"api/documents/stored/{documentId}?download=true");
+                var fileName = $"Statement_{statement.Month:MMMM_yyyy}.pdf";
+                await Js.InvokeVoidAsync("zakaDocuments.download", content, "application/pdf", fileName);
+            }
+            catch (Exception ex)
+            {
+                actionErrorMessage = ex.Message;
+            }
+        }
+
+        private async Task CloseStatementDocumentDialogAsync()
+        {
+            isStatementDocumentDialogOpen = false;
+            selectedStatementDocument = null;
+            actionErrorMessage = null;
+            try
+            {
+                await Js.InvokeVoidAsync("zakaDocuments.release", StatementViewerId);
+            }
+            catch (JSDisconnectedException)
+            {
+            }
         }
 
         private async Task SetWorkspaceViewAsync(AccountsWorkspaceView view)

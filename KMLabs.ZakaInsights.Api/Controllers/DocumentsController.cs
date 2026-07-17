@@ -16,14 +16,19 @@ namespace KMLabs.ZakaInsights.Api.Controllers
     public sealed class DocumentsController : ControllerBase
     {
         private readonly IDocumentGenerationService _documentGenerationService;
+        private readonly IDocumentService _documentService;
 
         /// <summary>
         /// Creates a new documents controller.
         /// </summary>
         /// <param name="documentGenerationService">The service that provides generated documents.</param>
-        public DocumentsController(IDocumentGenerationService documentGenerationService)
+        /// <param name="documentService">The service that provides retained documents.</param>
+        public DocumentsController(
+            IDocumentGenerationService documentGenerationService,
+            IDocumentService documentService)
         {
             _documentGenerationService = documentGenerationService;
+            _documentService = documentService;
         }
 
         /// <summary>
@@ -60,6 +65,37 @@ namespace KMLabs.ZakaInsights.Api.Controllers
             try
             {
                 var document = await _documentGenerationService.GenerateAsync(id, reportType, ct);
+                var disposition = download ? "attachment" : "inline";
+                Response.Headers.ContentDisposition = $"{disposition}; filename=\"{document.FileName}\"";
+
+                return File(document.Content, document.ContentType);
+            }
+            catch (KeyNotFoundException)
+            {
+                return NotFound();
+            }
+            catch (InvalidOperationException ex)
+            {
+                return BadRequest(ApiResponse<object>.ErrorResponse(ex.Message));
+            }
+        }
+
+        /// <summary>
+        /// Gets a stored source document for viewing or download.
+        /// </summary>
+        /// <param name="documentId">The stored document identifier.</param>
+        /// <param name="download">Whether the browser should download the document.</param>
+        /// <param name="ct">Stops the request when the client disconnects.</param>
+        /// <returns>The stored document file.</returns>
+        [HttpGet("stored/{documentId:int}")]
+        public async Task<IActionResult> GetStored(
+            int documentId,
+            [FromQuery] bool download,
+            CancellationToken ct = default)
+        {
+            try
+            {
+                var document = await _documentService.GetAsync(documentId, ct);
                 var disposition = download ? "attachment" : "inline";
                 Response.Headers.ContentDisposition = $"{disposition}; filename=\"{document.FileName}\"";
 

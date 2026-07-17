@@ -13,6 +13,7 @@
 
         public DateTime StatementDate { get; set; }
         public DateTime CreatedAtUtc { get; set; }
+        public int? DocumentId { get; set; }
 
         public DateTime PeriodFrom { get; set; }
         public DateTime PeriodTo { get; set; }

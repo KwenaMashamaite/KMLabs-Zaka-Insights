@@ -134,6 +134,9 @@ namespace KMLabs.ZakaInsights.DataAccess.Banks.Capitec.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasDefaultValueSql("now()");
 
+                    b.Property<int?>("DocumentId")
+                        .HasColumnType("integer");
+
                     b.Property<DateTime>("FromDate")
                         .HasColumnType("timestamp with time zone");
 

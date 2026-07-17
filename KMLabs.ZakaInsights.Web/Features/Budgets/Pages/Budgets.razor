@@ -142,7 +142,7 @@
                     {
                         <div class="budget-empty-state">
                             <strong>No salary allocation yet</strong>
-                            <span>Add budgets or import transactions so ZakaInsights can show how this salary is being used.</span>
+                            <span>Add budget items or import transactions so ZakaInsights can show how this salary is being used.</span>
                         </div>
                     }
                     else if (budgetBreakdownChartView == BudgetBreakdownChartView.Pie)
@@ -208,39 +208,46 @@
             <div class="budgets-shell">
                 <aside class="budgets-list-panel">
                     <div class="panel-subheading">
-                        <span>Budget list</span>
+                        <span>Budget items</span>
                         <strong>@VisibleBudgets.Count total</strong>
                     </div>
 
                     <label class="list-search-box">
                         <MudIcon Icon="@Icons.Material.Rounded.Search" Size="Size.Small" />
                         <input type="search"
-                               placeholder="Search budgets"
+                               placeholder="Search budget items"
                                value="@budgetListSearch"
                                @oninput="OnBudgetListSearchChanged" />
                     </label>
 
-                    <MudButton Variant="Variant.Filled"
-                               Color="Color.Primary"
-                               Size="Size.Small"
-                               Class="savings-create-goal-button"
-                               Disabled="@(salaries.Count == 0)"
-                               OnClick="OpenCreateDialog">
-                        Add budget
-                    </MudButton>
+                    @if (IsSelectedBudgetFinalized)
+                    {
+                        <div class="budget-finalized-label" role="status">Budget finalized</div>
+                    }
+                    else
+                    {
+                        <MudButton Variant="Variant.Filled"
+                                   Color="Color.Primary"
+                                   Size="Size.Small"
+                                   Class="savings-create-goal-button"
+                                   Disabled="@(salaries.Count == 0)"
+                                   OnClick="OpenCreateDialog">
+                            Add budget item
+                        </MudButton>
+                    }
 
                     @if (VisibleBudgets.Count == 0)
                     {
                         <div class="budget-empty-state">
                             @if (Clean(budgetListSearch) == null)
                             {
-                                <strong>No budgets yet</strong>
-                                <span>No budgets exist for the selected salary month.</span>
+                                <strong>No budget items yet</strong>
+                                <span>No budget items exist for the selected salary month.</span>
                             }
                             else
                             {
-                                <strong>No budgets found</strong>
-                                <span>Try another budget name.</span>
+                                <strong>No budget items found</strong>
+                                <span>Try another budget item name.</span>
                             }
                         </div>
                     }
@@ -279,8 +286,8 @@
                     @if (SelectedBudget == null)
                     {
                         <div class="savings-empty-panel">
-                            <strong>Select a budget</strong>
-                            <span>Once salary is confirmed, ZakaInsights creates a protected unallocated spend item for transactions that do not belong to any budget.</span>
+                            <strong>Select a budget item</strong>
+                            <span>Once salary is confirmed, ZakaInsights creates a protected unallocated spend item for transactions that do not belong to any budget item.</span>
                         </div>
                     }
                     else
@@ -332,7 +339,7 @@
                         {
                             <div class="budget-stats">
                                 <div>
-                                    <span>Budget</span>
+                                    <span>Budget item</span>
                                     <strong>@(SelectedBudget.IsSystemGenerated ? "N/A" : FormatCurrency(SelectedBudget.Amount))</strong>
                                 </div>
                                 <div>
@@ -378,15 +385,15 @@
                                         <table class="insights-native-table">
                                             <thead>
                                                 <tr>
-                                                    <th>Parent budget</th>
-                                                    <th>Budget</th>
+                                                    <th>Parent budget item</th>
+                                                    <th>Budget item</th>
                                                     <th>Spent</th>
                                                     <th></th>
                                                 </tr>
                                             </thead>
                                             <tbody>
                                                 <tr>
-                                                    <td>@(SelectedBudget.ParentBudgetName ?? "Parent budget")</td>
+                                                    <td>@(SelectedBudget.ParentBudgetName ?? "Parent budget item")</td>
                                                     <td>@(SelectedBudget.ParentBudgetAmount.HasValue ? FormatCurrency(SelectedBudget.ParentBudgetAmount.Value) : "-")</td>
                                                     <td>@(SelectedBudget.ParentBudgetSpentAmount.HasValue ? FormatCurrency(SelectedBudget.ParentBudgetSpentAmount.Value) : "-")</td>
                                                     <td class="table-action-cell">
@@ -726,10 +733,10 @@
         <MudPaper Class="savings-target-modal budget-dialog" Elevation="0" @onclick:stopPropagation="true">
             <div class="modal-header">
                 <div>
-                    <span>Budget</span>
+                    <span>Budget item</span>
                     <h3>@BudgetDialogTitle</h3>
                 </div>
-                <button type="button" @onclick="CloseBudgetDialog" aria-label="Close budget dialog">
+                <button type="button" @onclick="CloseBudgetDialog" aria-label="Close budget item dialog">
                     <MudIcon Icon="@Icons.Material.Rounded.Close" Size="Size.Small" />
                 </button>
             </div>
@@ -754,7 +761,7 @@
             <div class="modal-scroll-body budget-dialog-body">
             <div class="budget-form-grid">
                 <MudTextField T="string"
-                              Label="Budget name"
+                              Label="Budget item name"
                               Variant="Variant.Outlined"
                               Margin="Margin.Dense"
                               @bind-Value="budgetName" />
@@ -850,8 +857,8 @@
                                ValueChanged="value => budgetIsRecurring = value"
                                Color="Color.Primary" />
                     <div>
-                        <strong>Recurring budget</strong>
-                        <span>Automatically add this budget to the next salary month.</span>
+                        <strong>Recurring budget item</strong>
+                        <span>Automatically add this budget item to the next salary month.</span>
                     </div>
                 </label>
             </div>
@@ -884,15 +891,15 @@
 
                 <div class="budget-component-picker">
                     <div class="panel-subheading">
-                        <span>Budgets</span>
+                        <span>Budget items</span>
                         <strong>@($"{componentBudgetIds.Count} included, {excludedComponentBudgetIds.Count} excluded")</strong>
                     </div>
 
                     @if (ComponentBudgetOptions.Count == 0)
                     {
                         <div class="budget-empty-state compact-empty-state">
-                            <strong>No budgets available</strong>
-                            <span>Create budgets in the same salary month before using them here.</span>
+                            <strong>No budget items available</strong>
+                            <span>Create budget items in the same salary month before using them here.</span>
                         </div>
                     }
                     else
@@ -925,7 +932,7 @@
                     @if (SelectedComponentBudgetTotal > ResolvedBudgetAmount)
                     {
                         <MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Dense="true">
-                            Selected budgets exceed the parent budget amount.
+                            Selected budget items exceed the parent budget item amount.
                         </MudAlert>
                     }
                 </div>
@@ -1132,10 +1139,10 @@
         <MudPaper Class="savings-target-modal compact-budget-dialog" Elevation="0" @onclick:stopPropagation="true">
             <div class="modal-header">
                 <div>
-                    <span>Budget</span>
-                    <h3>Remove budget</h3>
+                    <span>Budget item</span>
+                    <h3>Remove budget item</h3>
                 </div>
-                <button type="button" @onclick="CloseDeleteBudgetDialog" aria-label="Close remove budget dialog">
+                <button type="button" @onclick="CloseDeleteBudgetDialog" aria-label="Close remove budget item dialog">
                     <MudIcon Icon="@Icons.Material.Rounded.Close" Size="Size.Small" />
                 </button>
             </div>
@@ -1148,7 +1155,7 @@
             }
 
             <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Dense="true">
-                Remove @SelectedBudget.Name? This cannot be undone.
+                Remove the @SelectedBudget.Name budget item? This cannot be undone.
             </MudAlert>
 
             <div class="modal-actions">
@@ -1161,7 +1168,7 @@
                             IsBusy="@isDeletingBudget"
                             BusyText="Removing..."
                             OnClick="ConfirmDeleteSelectedBudget">
-                    Remove budget
+                    Remove budget item
                 </BusyButton>
             </div>
         </MudPaper>

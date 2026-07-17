@@ -1,0 +1,254 @@
+using System.Globalization;
+using System.Text;
+using KMLabs.ZakaInsights.Application.Interfaces;
+using KMLabs.ZakaInsights.Application.Models;
+using KMLabs.ZakaInsights.Application.Options;
+using KMLabs.ZakaInsights.Application.Security;
+using KMLabs.ZakaInsights.DataAccess.Documents.Context;
+using KMLabs.ZakaInsights.DataAccess.Documents.Entities;
+using KMLabs.ZakaInsights.DataAccess.Documents.Enums;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
+
+namespace KMLabs.ZakaInsights.Application.Services
+{
+    /// <inheritdoc />
+    public sealed class DocumentService : IDocumentService
+    {
+        private const string PdfContentType = "application/pdf";
+        private const string CsvContentType = "text/csv";
+
+        private readonly DocumentsDbContext _db;
+        private readonly ICurrentUserContext _currentUser;
+        private readonly DocumentStorageOptions _options;
+        private readonly ILogger<DocumentService> _logger;
+
+        /// <summary>
+        /// Initializes a new instance of the <see cref="DocumentService"/> class.
+        /// </summary>
+        /// <param name="db">The document metadata context.</param>
+        /// <param name="currentUser">The current user context.</param>
+        /// <param name="options">The document storage options.</param>
+        /// <param name="logger">The logger used for document diagnostics.</param>
+        public DocumentService(
+            DocumentsDbContext db,
+            ICurrentUserContext currentUser,
+            IOptions<DocumentStorageOptions> options,
+            ILogger<DocumentService> logger)
+        {
+            _db = db;
+            _currentUser = currentUser;
+            _options = options.Value;
+            _logger = logger;
+        }
+
+        /// <inheritdoc />
+        public async Task<int> SaveAsync(
+            Stream content,
+            string originalFileName,
+            string? contentType,
+            DocumentType documentType,
+            string documentFolder,
+            string provider,
+            DateTime documentMonth,
+            CancellationToken ct = default)
+        {
+            var normalizedMonth = NormalizeMonth(documentMonth);
+            var normalizedProvider = NormalizeProvider(provider);
+            var safeOriginalFileName = SanitizeFileName(originalFileName, documentType);
+            var rootPath = GetRootPath();
+            var monthName = normalizedMonth.ToString("MMMM", CultureInfo.InvariantCulture);
+            var targetFolder = Path.Combine(
+                rootPath,
+                SanitizePathSegment(documentFolder),
+                normalizedProvider,
+                normalizedMonth.Year.ToString(CultureInfo.InvariantCulture),
+                monthName);
+            Directory.CreateDirectory(targetFolder);
+
+            var storedFileName = GetAvailableFileName(targetFolder, safeOriginalFileName);
+            var fullPath = Path.Combine(targetFolder, storedFileName);
+
+            if (content.CanSeek)
+            {
+                content.Position = 0;
+            }
+
+            await using (var fileStream = new FileStream(fullPath, FileMode.CreateNew, FileAccess.Write, FileShare.None, 81920, useAsync: true))
+            {
+                await content.CopyToAsync(fileStream, ct);
+            }
+
+            var relativePath = Path.GetRelativePath(rootPath, fullPath).Replace(Path.DirectorySeparatorChar, '/');
+            var fileInfo = new FileInfo(fullPath);
+            var document = new Document
+            {
+                UserId = _currentUser.UserId,
+                DocumentType = documentType,
+                OriginalFileName = safeOriginalFileName,
+                StoredFileName = storedFileName,
+                ContentType = NormalizeContentType(contentType, safeOriginalFileName),
+                SizeBytes = fileInfo.Length,
+                RelativePath = relativePath,
+                CreatedAtUtc = DateTime.UtcNow
+            };
+
+            _db.Documents.Add(document);
+            await _db.SaveChangesAsync(ct);
+            _logger.LogInformation("Stored {DocumentType} document at {RelativePath}.", documentType, relativePath);
+
+            return document.Id;
+        }
+
+        /// <inheritdoc />
+        public async Task<DocumentDownload> GetAsync(int documentId, CancellationToken ct = default)
+        {
+            var document = await _db.Documents
+                .AsNoTracking()
+                .SingleOrDefaultAsync(item => item.Id == documentId && item.UserId == _currentUser.UserId, ct)
+                ?? throw new KeyNotFoundException("The selected document could not be found.");
+
+            var fullPath = GetStoredFilePath(document.RelativePath);
+            if (!File.Exists(fullPath))
+            {
+                throw new InvalidOperationException("The stored document file could not be found.");
+            }
+
+            var content = await File.ReadAllBytesAsync(fullPath, ct);
+            return new DocumentDownload(content, document.ContentType, document.StoredFileName);
+        }
+
+        /// <inheritdoc />
+        public async Task DeleteAsync(IReadOnlyCollection<int> documentIds, CancellationToken ct = default)
+        {
+            if (documentIds.Count == 0)
+            {
+                return;
+            }
+
+            var documents = await _db.Documents
+                .Where(item => item.UserId == _currentUser.UserId && documentIds.Contains(item.Id))
+                .ToListAsync(ct);
+
+            foreach (var document in documents)
+            {
+                var fullPath = GetStoredFilePath(document.RelativePath);
+                if (File.Exists(fullPath))
+                {
+                    File.Delete(fullPath);
+                }
+            }
+
+            _db.Documents.RemoveRange(documents);
+            await _db.SaveChangesAsync(ct);
+        }
+
+        private string GetRootPath()
+        {
+            if (string.IsNullOrWhiteSpace(_options.RootPath))
+            {
+                throw new InvalidOperationException("Document storage is not configured.");
+            }
+
+            return Path.GetFullPath(Path.IsPathRooted(_options.RootPath)
+                ? _options.RootPath
+                : Path.Combine(Directory.GetCurrentDirectory(), _options.RootPath));
+        }
+
+        private string GetStoredFilePath(string relativePath)
+        {
+            var rootPath = GetRootPath();
+            var fullPath = Path.GetFullPath(Path.Combine(rootPath, relativePath.Replace('/', Path.DirectorySeparatorChar)));
+            if (!fullPath.StartsWith(rootPath, StringComparison.OrdinalIgnoreCase))
+            {
+                throw new InvalidOperationException("The stored document path is invalid.");
+            }
+
+            return fullPath;
+        }
+
+        private static DateTime NormalizeMonth(DateTime value)
+        {
+            return new DateTime(value.Year, value.Month, 1, 0, 0, 0, DateTimeKind.Utc);
+        }
+
+        private static string NormalizeProvider(string provider)
+        {
+            var value = provider.Trim();
+            return value.ToLowerInvariant() switch
+            {
+                "capitec" or "capitecbank" or "capitec bank" => "CapitecBank",
+                "discovery" or "discoverybank" or "discovery bank" => "DiscoveryBank",
+                "sage" => "Sage",
+                _ => SanitizePathSegment(value)
+            };
+        }
+
+        private static string SanitizePathSegment(string value)
+        {
+            var builder = new StringBuilder(value.Length);
+            foreach (var character in value)
+            {
+                if (char.IsLetterOrDigit(character))
+                {
+                    builder.Append(character);
+                }
+            }
+
+            return builder.Length == 0 ? "Unknown" : builder.ToString();
+        }
+
+        private static string SanitizeFileName(string fileName, DocumentType documentType)
+        {
+            var value = Path.GetFileName(fileName);
+            if (string.IsNullOrWhiteSpace(value))
+            {
+                value = documentType switch
+                {
+                    DocumentType.PaySlip => "payslip.pdf",
+                    DocumentType.TransactionFile => "transactions.csv",
+                    _ => "statement.pdf"
+                };
+            }
+
+            foreach (var invalid in Path.GetInvalidFileNameChars())
+            {
+                value = value.Replace(invalid, '_');
+            }
+
+            return value;
+        }
+
+        private static string GetAvailableFileName(string folder, string fileName)
+        {
+            var baseName = Path.GetFileNameWithoutExtension(fileName);
+            var extension = Path.GetExtension(fileName);
+            var candidate = fileName;
+            var counter = 2;
+
+            while (File.Exists(Path.Combine(folder, candidate)))
+            {
+                candidate = $"{baseName}{counter}{extension}";
+                counter++;
+            }
+
+            return candidate;
+        }
+
+        private static string NormalizeContentType(string? contentType, string fileName)
+        {
+            if (!string.IsNullOrWhiteSpace(contentType))
+            {
+                return contentType;
+            }
+
+            return Path.GetExtension(fileName).ToLowerInvariant() switch
+            {
+                ".pdf" => PdfContentType,
+                ".csv" => CsvContentType,
+                _ => "application/octet-stream"
+            };
+        }
+    }
+}

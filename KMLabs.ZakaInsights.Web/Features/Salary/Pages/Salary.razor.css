@@ -26,4 +26,7 @@
 .salary-breakdown-filter-row { display: flex; justify-content: flex-end; }
 .salary-breakdown-basis-filter { width: 180px; }
 .salary-ctc-breakdown { min-height: 320px; border: 1px solid var(--app-border); border-radius: 12px; }
+.document-preview-dialog { width: min(980px, calc(100vw - 48px)); height: min(860px, calc(100vh - 64px)); display: grid; grid-template-rows: auto minmax(0, 1fr) auto; }
+.document-preview-body { min-height: 0; display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 12px; overflow: hidden; }
+.source-document-frame { width: 100%; height: 100%; min-height: 520px; border: 1px solid var(--app-border); border-radius: 8px; background: var(--app-surface-soft); }
 @media (max-width: 900px) { .salary-heading { align-items: stretch; flex-direction: column; } .salary-provider-filter { width: 100%; } .salary-layout { grid-template-columns: 1fr; height: auto; } .salary-list-panel { height: 320px; min-height: 0; } .salary-detail-toolbar { align-items: flex-start; flex-direction: column; } .salary-detail-actions { justify-content: flex-start; flex-wrap: wrap; } .salary-total-strip { grid-template-columns: 1fr; } .salary-view-tabs { justify-content: flex-start; overflow-x: auto; } .salary-breakdown-basis-filter { width: 100%; } }

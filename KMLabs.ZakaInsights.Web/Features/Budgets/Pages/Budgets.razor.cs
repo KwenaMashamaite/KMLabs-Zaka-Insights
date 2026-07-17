@@ -215,9 +215,9 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
             .Where(budget => !IsIncomeSystemBudget(budget))
             .Sum(budget => budget.SpentAmount);
 
-        private string BudgetDialogTitle => editingBudgetId.HasValue ? "Edit budget" : "New budget";
+        private string BudgetDialogTitle => editingBudgetId.HasValue ? "Edit budget item" : "New budget item";
 
-        private string BudgetSaveButtonText => editingBudgetId.HasValue ? "Update budget" : "Create budget";
+        private string BudgetSaveButtonText => editingBudgetId.HasValue ? "Update budget item" : "Create budget item";
 
         private string SalarySummaryTitle => SelectedSalary == null
             ? "No salary added"
@@ -232,6 +232,8 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
         private string SalarySaveButtonText => editingSalaryId.HasValue ? "Update budget period" : "Continue";
 
         private bool CanEditSelectedSalary => SelectedSalary is { IsCommitted: false };
+
+        private bool IsSelectedBudgetFinalized => SelectedSalary is { IsCommitted: true };
 
         private bool IsAddRuleDisabled =>
             ruleProviders.Count == 0 ||
@@ -318,13 +320,13 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
         private string BudgetDetailViewTitle => budgetDetailView switch
         {
             BudgetDetailView.DailySpend => "Daily spend",
-            BudgetDetailView.Breakdown => "Budget breakdown",
+            BudgetDetailView.Breakdown => "Budget item breakdown",
             _ => "Contributing transactions"
         };
 
         private string BudgetDetailContextLabel => SelectedBudget?.IsComponent == true
-            ? "Selected child budget"
-            : "Selected budget";
+            ? "Selected child budget item"
+            : "Selected budget item";
 
         private string BudgetDetailMetaLabel => SelectedBudget == null
             ? string.Empty
@@ -811,7 +813,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
 
             if (SelectedBudget.IsSystemGenerated)
             {
-                actionErrorMessage = "This budget is managed by ZakaInsights and cannot be changed.";
+                actionErrorMessage = "This budget item is managed by ZakaInsights and cannot be changed.";
                 return;
             }
 
@@ -1452,7 +1454,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
         {
             if (budget.IsSystemGenerated)
             {
-                return "System budget";
+                return "System budget item";
             }
 
             return GetBudgetParentLabel(budget);
@@ -1467,7 +1469,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
 
             if (budget.IsSystemGenerated)
             {
-                return "System budget";
+                return "System budget item";
             }
 
             var parts = new List<string>();
@@ -1511,18 +1513,18 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
         {
             if (budget.ParentBudgetId.HasValue)
             {
-                return "Parent budget";
+                return "Parent budget item";
             }
 
             var sourceCount = GetBudgetRuleSectionCount(budget);
             if (sourceCount > 1)
             {
-                return "Budget sources";
+                return "Budget item sources";
             }
 
             if (budget.Components.Count > 0)
             {
-                return "Budgets";
+                return "Budget items";
             }
 
             return budget.TransactionCategoryId.HasValue

@@ -1,0 +1,222 @@
+using KMLabs.ZakaInsights.Application.Interfaces;
+using KMLabs.ZakaInsights.Application.Security;
+using KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Context;
+using KMLabs.ZakaInsights.DataAccess.Documents.Enums;
+using KMLabs.ZakaInsights.DataAccess.Salary.Context;
+using Microsoft.EntityFrameworkCore;
+
+namespace KMLabs.ZakaInsights.Application.Services
+{
+    /// <inheritdoc />
+    public sealed class DocumentRetentionService : IDocumentRetentionService
+    {
+        private const string StatementsFolder = "Statements";
+        private const string TransactionsFolder = "Transactions";
+        private const string PaySlipsFolder = "PaySlips";
+
+        private readonly ICapitecBankService _capitecBankService;
+        private readonly IDiscoveryBankService _discoveryBankService;
+        private readonly ISalaryService _salaryService;
+        private readonly IDocumentService _documentService;
+        private readonly CapitecBankDbContext _capitecDb;
+        private readonly DiscoveryBankDbContext _discoveryDb;
+        private readonly SalaryDbContext _salaryDb;
+        private readonly ICurrentUserContext _currentUser;
+
+        /// <summary>
+        /// Initializes a new instance of the <see cref="DocumentRetentionService"/> class.
+        /// </summary>
+        /// <param name="capitecBankService">The existing Capitec import service.</param>
+        /// <param name="discoveryBankService">The existing Discovery import service.</param>
+        /// <param name="salaryService">The existing salary import service.</param>
+        /// <param name="documentService">The document storage service.</param>
+        /// <param name="capitecDb">The Capitec data context.</param>
+        /// <param name="discoveryDb">The Discovery data context.</param>
+        /// <param name="salaryDb">The salary data context.</param>
+        /// <param name="currentUser">The current user context.</param>
+        public DocumentRetentionService(
+            ICapitecBankService capitecBankService,
+            IDiscoveryBankService discoveryBankService,
+            ISalaryService salaryService,
+            IDocumentService documentService,
+            CapitecBankDbContext capitecDb,
+            DiscoveryBankDbContext discoveryDb,
+            SalaryDbContext salaryDb,
+            ICurrentUserContext currentUser)
+        {
+            _capitecBankService = capitecBankService;
+            _discoveryBankService = discoveryBankService;
+            _salaryService = salaryService;
+            _documentService = documentService;
+            _capitecDb = capitecDb;
+            _discoveryDb = discoveryDb;
+            _salaryDb = salaryDb;
+            _currentUser = currentUser;
+        }
+
+        /// <inheritdoc />
+        public async Task ImportCapitecStatementAsync(
+            Stream content,
+            string fileName,
+            string? contentType,
+            CancellationToken ct = default)
+        {
+            var existingStatementIds = await _capitecDb.Statements
+                .Where(statement => statement.Account.UserId == _currentUser.UserId)
+                .Select(statement => statement.Id)
+                .ToListAsync(ct);
+            await using var retainedContent = await CopyToMemoryStreamAsync(content, ct);
+
+            await _capitecBankService.ImportStatementAsync(retainedContent, ct);
+
+            var importedStatements = await _capitecDb.Statements
+                .Include(statement => statement.Account)
+                .Where(statement =>
+                    statement.Account.UserId == _currentUser.UserId &&
+                    !existingStatementIds.Contains(statement.Id))
+                .ToListAsync(ct);
+
+            foreach (var statement in importedStatements)
+            {
+                retainedContent.Position = 0;
+                statement.DocumentId = await _documentService.SaveAsync(
+                    retainedContent,
+                    fileName,
+                    contentType,
+                    DocumentType.Statement,
+                    StatementsFolder,
+                    "CapitecBank",
+                    statement.ToDate,
+                    ct);
+            }
+
+            await _capitecDb.SaveChangesAsync(ct);
+        }
+
+        /// <inheritdoc />
+        public async Task ImportDiscoveryStatementAsync(
+            Stream content,
+            string fileName,
+            string? contentType,
+            CancellationToken ct = default)
+        {
+            var existingStatementIds = await _discoveryDb.Statements
+                .Where(statement => statement.Account.UserId == _currentUser.UserId)
+                .Select(statement => statement.Id)
+                .ToListAsync(ct);
+            await using var retainedContent = await CopyToMemoryStreamAsync(content, ct);
+
+            await _discoveryBankService.ImportStatementAsync(retainedContent, ct);
+
+            var importedStatements = await _discoveryDb.Statements
+                .Include(statement => statement.Account)
+                .Where(statement =>
+                    statement.Account.UserId == _currentUser.UserId &&
+                    !existingStatementIds.Contains(statement.Id))
+                .ToListAsync(ct);
+
+            foreach (var statement in importedStatements)
+            {
+                retainedContent.Position = 0;
+                statement.DocumentId = await _documentService.SaveAsync(
+                    retainedContent,
+                    fileName,
+                    contentType,
+                    DocumentType.Statement,
+                    StatementsFolder,
+                    "DiscoveryBank",
+                    statement.PeriodTo,
+                    ct);
+            }
+
+            await _discoveryDb.SaveChangesAsync(ct);
+        }
+
+        /// <inheritdoc />
+        public async Task ImportDiscoveryTransactionsAsync(
+            Stream content,
+            string fileName,
+            string? contentType,
+            CancellationToken ct = default)
+        {
+            var existingTransactionIds = await _discoveryDb.Transactions
+                .Where(transaction => transaction.Statement.Account.UserId == _currentUser.UserId)
+                .Select(transaction => transaction.Id)
+                .ToListAsync(ct);
+            await using var retainedContent = await CopyToMemoryStreamAsync(content, ct);
+
+            await _discoveryBankService.ImportTransactionsCsvAsync(retainedContent, fileName, ct);
+
+            var importedMonths = await _discoveryDb.Transactions
+                .AsNoTracking()
+                .Where(transaction =>
+                    transaction.Statement.Account.UserId == _currentUser.UserId &&
+                    !existingTransactionIds.Contains(transaction.Id))
+                .Select(transaction => new
+                {
+                    transaction.Date.Year,
+                    transaction.Date.Month
+                })
+                .Distinct()
+                .ToListAsync(ct);
+
+            foreach (var month in importedMonths)
+            {
+                retainedContent.Position = 0;
+                await _documentService.SaveAsync(
+                    retainedContent,
+                    fileName,
+                    contentType,
+                    DocumentType.TransactionFile,
+                    TransactionsFolder,
+                    "DiscoveryBank",
+                    new DateTime(month.Year, month.Month, 1, 0, 0, 0, DateTimeKind.Utc),
+                    ct);
+            }
+        }
+
+        /// <inheritdoc />
+        public async Task ImportPaySlipAsync(
+            Stream content,
+            string provider,
+            string fileName,
+            string? contentType,
+            CancellationToken ct = default)
+        {
+            var importStartedAtUtc = DateTime.UtcNow.AddSeconds(-1);
+            await using var retainedContent = await CopyToMemoryStreamAsync(content, ct);
+
+            await _salaryService.ImportPaySlipAsync(retainedContent, provider, ct);
+
+            var importedPaySlips = await _salaryDb.PaySlips
+                .Where(paySlip =>
+                    paySlip.UserId == _currentUser.UserId &&
+                    paySlip.UploadedAtUtc >= importStartedAtUtc)
+                .ToListAsync(ct);
+
+            foreach (var paySlip in importedPaySlips)
+            {
+                retainedContent.Position = 0;
+                paySlip.DocumentId = await _documentService.SaveAsync(
+                    retainedContent,
+                    fileName,
+                    contentType,
+                    DocumentType.PaySlip,
+                    PaySlipsFolder,
+                    paySlip.Provider,
+                    paySlip.SalaryMonth,
+                    ct);
+            }
+
+            await _salaryDb.SaveChangesAsync(ct);
+        }
+
+        private static async Task<MemoryStream> CopyToMemoryStreamAsync(Stream content, CancellationToken ct)
+        {
+            var memory = new MemoryStream();
+            await content.CopyToAsync(memory, ct);
+            memory.Position = 0;
+            return memory;
+        }
+    }
+}

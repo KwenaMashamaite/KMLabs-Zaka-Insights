@@ -20,5 +20,6 @@ namespace KMLabs.ZakaInsights.DTOs.Banking.Common
 
     public sealed record StatementHistoryItem(
         DateTime Month,
-        DateTime UploadedAtUtc);
+        DateTime UploadedAtUtc,
+        int? DocumentId = null);
 }

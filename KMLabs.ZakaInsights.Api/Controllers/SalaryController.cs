@@ -17,18 +17,26 @@ namespace KMLabs.ZakaInsights.Api.Controllers
     public sealed class SalaryController : ControllerBase
     {
         private readonly ISalaryService _salaryService;
+        private readonly IDocumentRetentionService _documentRetentionService;
+        private readonly IDocumentService _documentService;
         private readonly ILogger<SalaryController> _logger;
 
         /// <summary>
         /// Initializes a new instance of the <see cref="SalaryController"/> class.
         /// </summary>
         /// <param name="salaryService">The salary service.</param>
+        /// <param name="documentRetentionService">The service that imports and retains source documents.</param>
+        /// <param name="documentService">The service that deletes retained documents.</param>
         /// <param name="logger">The logger.</param>
         public SalaryController(
             ISalaryService salaryService,
+            IDocumentRetentionService documentRetentionService,
+            IDocumentService documentService,
             ILogger<SalaryController> logger)
         {
             _salaryService = salaryService;
+            _documentRetentionService = documentRetentionService;
+            _documentService = documentService;
             _logger = logger;
         }
 
@@ -65,7 +73,7 @@ namespace KMLabs.ZakaInsights.Api.Controllers
             try
             {
                 using var stream = file.OpenReadStream();
-                await _salaryService.ImportPaySlipAsync(stream, provider, ct);
+                await _documentRetentionService.ImportPaySlipAsync(stream, provider, file.FileName, file.ContentType, ct);
 
                 _logger.LogInformation("Payslip import completed for provider {Provider}.", provider);
                 return Ok(ApiResponse<object>.SuccessResponse("Payslip imported successfully."));
@@ -89,7 +97,14 @@ namespace KMLabs.ZakaInsights.Api.Controllers
         [HttpDelete("payslips/{id:int}")]
         public async Task<IActionResult> DeletePaySlip(int id, CancellationToken ct)
         {
+            var paySlip = (await _salaryService.GetPaySlipsAsync(null, ct))
+                .FirstOrDefault(item => item.Id == id);
             await _salaryService.DeletePaySlipAsync(id, ct);
+            if (paySlip?.DocumentId is { } documentId)
+            {
+                await _documentService.DeleteAsync([documentId], ct);
+            }
+
             return Ok(ApiResponse<object>.SuccessResponse("Payslip deleted successfully."));
         }
     }

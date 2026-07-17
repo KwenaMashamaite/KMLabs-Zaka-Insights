@@ -13,6 +13,7 @@
         public DateTime ToDate { get; set; }
         public DateTime PrintDate { get; set; }
         public DateTime CreatedAtUtc { get; set; }
+        public int? DocumentId { get; set; }
 
         [Encrypted]
         public decimal OpeningBalance { get; set; }
