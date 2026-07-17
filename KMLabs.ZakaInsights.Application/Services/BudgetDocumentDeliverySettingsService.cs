@@ -137,7 +137,7 @@ namespace KMLabs.ZakaInsights.Application.Services
                 return false;
             }
 
-            var periods = (await _budgetService.GetSalariesAsync(ct))
+            var periods = (await _budgetService.GetBudgetsAsync(ct))
                 .OrderBy(item => item.PeriodEndDate)
                 .ToList();
             if (periods.Count < 2)
@@ -163,7 +163,7 @@ namespace KMLabs.ZakaInsights.Application.Services
 
         private async Task ValidateWindowAsync(int dayOfMonth, TimeOnly runAt, CancellationToken ct)
         {
-            var periods = (await _budgetService.GetSalariesAsync(ct))
+            var periods = (await _budgetService.GetBudgetsAsync(ct))
                 .OrderBy(item => item.PeriodEndDate)
                 .ToList();
             if (periods.Count < 2)

@@ -4424,6 +4424,23 @@ body.dark-mode .savings-contribution-summary .overview-metric small {
     margin-bottom: 0;
 }
 
+.budget-list-actions {
+    display: grid;
+    gap: 8px;
+}
+
+.budget-finalized-label {
+    min-height: 36px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid var(--app-border);
+    border-radius: 8px;
+    color: var(--app-muted);
+    font-weight: 700;
+    text-align: center;
+}
+
 .budget-list {
     min-height: 0;
     height: 100%;

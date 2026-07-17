@@ -39,6 +39,91 @@ namespace KMLabs.ZakaInsights.DataAccess.Budgets.Migrations
                     b.Property<DateTime>("CreatedAtUtc")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<DateTime?>("FinalizedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("FromMonth")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("IsCommitted")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("IsFinalized")
+                        .HasColumnType("boolean");
+
+                    b.Property<int>("PayDay")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("ToMonth")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId", "FromMonth", "ToMonth");
+
+                    b.ToTable("Budgets", "budgets");
+                });
+
+            modelBuilder.Entity("KMLabs.ZakaInsights.DataAccess.Budgets.Entities.BudgetComponent", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("ChildBudgetItemId")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("IsExcluded")
+                        .HasColumnType("boolean");
+
+                    b.Property<int>("ParentBudgetItemId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ChildBudgetItemId")
+                        .IsUnique()
+                        .HasFilter("\"IsExcluded\" = FALSE");
+
+                    b.HasIndex("ParentBudgetItemId");
+
+                    b.ToTable("BudgetComponents", "budgets");
+                });
+
+            modelBuilder.Entity("KMLabs.ZakaInsights.DataAccess.Budgets.Entities.BudgetItem", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Amount")
+                        .IsRequired()
+                        .HasPrecision(18, 2)
+                        .HasColumnType("text");
+
+                    b.Property<int?>("BudgetId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("BudgetMonth")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<DateTime?>("FromDate")
                         .HasColumnType("timestamp with time zone");
 
@@ -60,12 +145,6 @@ namespace KMLabs.ZakaInsights.DataAccess.Budgets.Migrations
                         .HasMaxLength(120)
                         .HasColumnType("character varying(120)");
 
-                    b.Property<int?>("SalaryId")
-                        .HasColumnType("integer");
-
-                    b.Property<DateTime?>("SalaryMonth")
-                        .HasColumnType("timestamp with time zone");
-
                     b.Property<DateTime?>("ToDate")
                         .HasColumnType("timestamp with time zone");
 
@@ -83,42 +162,9 @@ namespace KMLabs.ZakaInsights.DataAccess.Budgets.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("SalaryId");
+                    b.HasIndex("BudgetId");
 
-                    b.ToTable("Budgets", "budgets");
-                });
-
-            modelBuilder.Entity("KMLabs.ZakaInsights.DataAccess.Budgets.Entities.BudgetComponent", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("integer");
-
-                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
-
-                    b.Property<int>("ChildBudgetId")
-                        .HasColumnType("integer");
-
-                    b.Property<bool>("IsExcluded")
-                        .HasColumnType("boolean");
-
-                    b.Property<int>("ParentBudgetId")
-                        .HasColumnType("integer");
-
-                    b.Property<string>("UserId")
-                        .IsRequired()
-                        .HasMaxLength(128)
-                        .HasColumnType("character varying(128)");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("ChildBudgetId")
-                        .IsUnique()
-                        .HasFilter("\"IsExcluded\" = FALSE");
-
-                    b.HasIndex("ParentBudgetId");
-
-                    b.ToTable("BudgetComponents", "budgets");
+                    b.ToTable("BudgetItems", "budgets");
                 });
 
             modelBuilder.Entity("KMLabs.ZakaInsights.DataAccess.Budgets.Entities.BudgetRule", b =>
@@ -129,7 +175,7 @@ namespace KMLabs.ZakaInsights.DataAccess.Budgets.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
-                    b.Property<int>("BudgetId")
+                    b.Property<int>("BudgetItemId")
                         .HasColumnType("integer");
 
                     b.Property<string>("Category")
@@ -158,103 +204,63 @@ namespace KMLabs.ZakaInsights.DataAccess.Budgets.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("BudgetId");
+                    b.HasIndex("BudgetItemId");
 
                     b.ToTable("BudgetRules", "budgets");
                 });
 
-            modelBuilder.Entity("KMLabs.ZakaInsights.DataAccess.Budgets.Entities.BudgetSalary", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("integer");
-
-                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
-
-                    b.Property<string>("Amount")
-                        .IsRequired()
-                        .HasPrecision(18, 2)
-                        .HasColumnType("text");
-
-                    b.Property<DateTime>("CreatedAtUtc")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<DateTime>("FromMonth")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<bool>("IsCommitted")
-                        .HasColumnType("boolean");
-
-                    b.Property<int>("PayDay")
-                        .HasColumnType("integer");
-
-                    b.Property<DateTime>("ToMonth")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<string>("UserId")
-                        .IsRequired()
-                        .HasMaxLength(128)
-                        .HasColumnType("character varying(128)");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("UserId", "FromMonth", "ToMonth");
-
-                    b.ToTable("BudgetSalaries", "budgets");
-                });
-
-            modelBuilder.Entity("KMLabs.ZakaInsights.DataAccess.Budgets.Entities.Budget", b =>
-                {
-                    b.HasOne("KMLabs.ZakaInsights.DataAccess.Budgets.Entities.BudgetSalary", "Salary")
-                        .WithMany("Budgets")
-                        .HasForeignKey("SalaryId")
-                        .OnDelete(DeleteBehavior.Restrict);
-
-                    b.Navigation("Salary");
-                });
-
             modelBuilder.Entity("KMLabs.ZakaInsights.DataAccess.Budgets.Entities.BudgetComponent", b =>
                 {
-                    b.HasOne("KMLabs.ZakaInsights.DataAccess.Budgets.Entities.Budget", "ChildBudget")
+                    b.HasOne("KMLabs.ZakaInsights.DataAccess.Budgets.Entities.BudgetItem", "ChildBudgetItem")
                         .WithMany("ParentComponents")
-                        .HasForeignKey("ChildBudgetId")
+                        .HasForeignKey("ChildBudgetItemId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
-                    b.HasOne("KMLabs.ZakaInsights.DataAccess.Budgets.Entities.Budget", "ParentBudget")
+                    b.HasOne("KMLabs.ZakaInsights.DataAccess.Budgets.Entities.BudgetItem", "ParentBudgetItem")
                         .WithMany("Components")
-                        .HasForeignKey("ParentBudgetId")
+                        .HasForeignKey("ParentBudgetItemId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
-                    b.Navigation("ChildBudget");
+                    b.Navigation("ChildBudgetItem");
 
-                    b.Navigation("ParentBudget");
+                    b.Navigation("ParentBudgetItem");
                 });
 
-            modelBuilder.Entity("KMLabs.ZakaInsights.DataAccess.Budgets.Entities.BudgetRule", b =>
+            modelBuilder.Entity("KMLabs.ZakaInsights.DataAccess.Budgets.Entities.BudgetItem", b =>
                 {
                     b.HasOne("KMLabs.ZakaInsights.DataAccess.Budgets.Entities.Budget", "Budget")
-                        .WithMany("Rules")
+                        .WithMany("BudgetItems")
                         .HasForeignKey("BudgetId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.Navigation("Budget");
                 });
 
+            modelBuilder.Entity("KMLabs.ZakaInsights.DataAccess.Budgets.Entities.BudgetRule", b =>
+                {
+                    b.HasOne("KMLabs.ZakaInsights.DataAccess.Budgets.Entities.BudgetItem", "BudgetItem")
+                        .WithMany("Rules")
+                        .HasForeignKey("BudgetItemId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("BudgetItem");
+                });
+
             modelBuilder.Entity("KMLabs.ZakaInsights.DataAccess.Budgets.Entities.Budget", b =>
+                {
+                    b.Navigation("BudgetItems");
+                });
+
+            modelBuilder.Entity("KMLabs.ZakaInsights.DataAccess.Budgets.Entities.BudgetItem", b =>
                 {
                     b.Navigation("Components");
 
                     b.Navigation("ParentComponents");
 
                     b.Navigation("Rules");
-                });
-
-            modelBuilder.Entity("KMLabs.ZakaInsights.DataAccess.Budgets.Entities.BudgetSalary", b =>
-                {
-                    b.Navigation("Budgets");
                 });
 #pragma warning restore 612, 618
         }

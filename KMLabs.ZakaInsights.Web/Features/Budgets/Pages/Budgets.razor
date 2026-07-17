@@ -28,8 +28,8 @@
                 </div>
                 <div class="budget-heading-actions">
                     <MudButtonGroup Color="Color.Primary" Variant="Variant.Outlined" Size="Size.Medium">
-                        <MudButton Class="@GetBudgetWorkspaceButtonClass(BudgetWorkspaceView.Budgets)"
-                                   OnClick="() => SetBudgetWorkspaceView(BudgetWorkspaceView.Budgets)">
+                        <MudButton Class="@GetBudgetWorkspaceButtonClass(BudgetWorkspaceView.BudgetItems)"
+                                   OnClick="() => SetBudgetWorkspaceView(BudgetWorkspaceView.BudgetItems)">
                             Budgets
                         </MudButton>
                         <MudButton Class="@GetBudgetWorkspaceButtonClass(BudgetWorkspaceView.Breakdown)"
@@ -54,7 +54,7 @@
                                        Variant="Variant.Outlined"
                                        Margin="Margin.Dense"
                                        Value="selectedSalaryKey"
-                                       ValueChanged="OnSalaryMonthChanged">
+                                       ValueChanged="OnBudgetMonthChanged">
                                 @foreach (var salary in salaries)
                                 {
                                     <MudSelectItem T="string" Value="@GetSalaryKey(salary)">
@@ -226,14 +226,25 @@
                     }
                     else
                     {
-                        <MudButton Variant="Variant.Filled"
-                                   Color="Color.Primary"
-                                   Size="Size.Small"
-                                   Class="savings-create-goal-button"
-                                   Disabled="@(salaries.Count == 0)"
-                                   OnClick="OpenCreateDialog">
-                            Add budget item
-                        </MudButton>
+                        <div class="budget-list-actions">
+                            <MudButton Variant="Variant.Filled"
+                                       Color="Color.Primary"
+                                       Size="Size.Small"
+                                       Class="savings-create-goal-button"
+                                       Disabled="@(salaries.Count == 0)"
+                                       OnClick="OpenCreateDialog">
+                                Add budget item
+                            </MudButton>
+                            @if (CanFinalizeSelectedBudget)
+                            {
+                                <MudButton Variant="Variant.Outlined"
+                                           Color="Color.Primary"
+                                           Size="Size.Small"
+                                           OnClick="OpenFinalizeBudgetDialog">
+                                    Finalize budget
+                                </MudButton>
+                            }
+                        </div>
                     }
 
                     @if (VisibleBudgets.Count == 0)
@@ -303,20 +314,20 @@
                                     <small>@BudgetDetailMetaLabel</small>
                                 </div>
                             </div>
-                            @if (!SelectedBudget.IsSystemGenerated)
+                            @if (!SelectedBudget.IsSystemGenerated && !IsSelectedBudgetFinalized)
                             {
                                 <div class="budget-detail-actions">
                                     <MudButton Variant="Variant.Outlined"
                                                Color="Color.Primary"
                                                Size="Size.Small"
                                                OnClick="OpenEditDialog">
-                                        Edit
+                                        Edit budget item
                                     </MudButton>
                                     <MudButton Variant="Variant.Outlined"
                                                Color="Color.Error"
                                                Size="Size.Small"
                                                OnClick="OpenDeleteBudgetDialog">
-                                        Remove
+                                        Remove budget item
                                     </MudButton>
                                 </div>
                             }
@@ -379,7 +390,7 @@
                             </div>
                             @if (showBudgetRules)
                             {
-                                @if (SelectedBudget.ParentBudgetId.HasValue)
+                                @if (SelectedBudget.ParentBudgetItemId.HasValue)
                                 {
                                     <div class="budget-rules-table">
                                         <table class="insights-native-table">
@@ -393,9 +404,9 @@
                                             </thead>
                                             <tbody>
                                                 <tr>
-                                                    <td>@(SelectedBudget.ParentBudgetName ?? "Parent budget item")</td>
-                                                    <td>@(SelectedBudget.ParentBudgetAmount.HasValue ? FormatCurrency(SelectedBudget.ParentBudgetAmount.Value) : "-")</td>
-                                                    <td>@(SelectedBudget.ParentBudgetSpentAmount.HasValue ? FormatCurrency(SelectedBudget.ParentBudgetSpentAmount.Value) : "-")</td>
+                                                    <td>@(SelectedBudget.ParentBudgetItemName ?? "Parent budget item")</td>
+                                                    <td>@(SelectedBudget.ParentBudgetItemAmount.HasValue ? FormatCurrency(SelectedBudget.ParentBudgetItemAmount.Value) : "-")</td>
+                                                    <td>@(SelectedBudget.ParentBudgetItemSpentAmount.HasValue ? FormatCurrency(SelectedBudget.ParentBudgetItemSpentAmount.Value) : "-")</td>
                                                     <td class="table-action-cell">
                                                         <MudButton Variant="Variant.Outlined"
                                                                    Color="Color.Primary"
@@ -477,7 +488,7 @@
                                             <table class="insights-native-table">
                                                 <thead>
                                                     <tr>
-                                                        <th>Budget</th>
+                                                        <th>Budget item</th>
                                                         <th>Type</th>
                                                         <th>Slice</th>
                                                         <th>Spent</th>
@@ -498,7 +509,7 @@
                                                                 <MudButton Variant="Variant.Outlined"
                                                                            Color="Color.Primary"
                                                                            Size="Size.Small"
-                                                                           OnClick="() => SelectBudget(component.BudgetId)">
+                                                                           OnClick="() => SelectBudget(component.BudgetItemId)">
                                                                     View
                                                                 </MudButton>
                                                             </td>
@@ -892,7 +903,7 @@
                 <div class="budget-component-picker">
                     <div class="panel-subheading">
                         <span>Budget items</span>
-                        <strong>@($"{componentBudgetIds.Count} included, {excludedComponentBudgetIds.Count} excluded")</strong>
+                        <strong>@($"{componentBudgetIds.Count} included, {excludedComponentBudgetItemIds.Count} excluded")</strong>
                     </div>
 
                     @if (ComponentBudgetOptions.Count == 0)
@@ -919,7 +930,7 @@
                                             Include
                                         </button>
                                         <button type="button"
-                                                class="@(excludedComponentBudgetIds.Contains(budget.Id) ? "selected excluded" : string.Empty)"
+                                                class="@(excludedComponentBudgetItemIds.Contains(budget.Id) ? "selected excluded" : string.Empty)"
                                                 @onclick="() => ExcludeComponentBudget(budget.Id)">
                                             Exclude
                                         </button>
@@ -1133,6 +1144,54 @@
     </div>
 }
 
+@if (isFinalizeBudgetDialogOpen && SelectedSalary != null)
+{
+    <div class="savings-modal-backdrop" role="presentation">
+        <MudPaper Class="savings-target-modal compact-budget-dialog" Elevation="0" @onclick:stopPropagation="true">
+            <div class="modal-header">
+                <div>
+                    <span>Budget</span>
+                    <h3>Finalize budget</h3>
+                </div>
+                <button type="button"
+                        disabled="@isFinalizingBudget"
+                        @onclick="CloseFinalizeBudgetDialog"
+                        aria-label="Close finalize budget dialog">
+                    <MudIcon Icon="@Icons.Material.Rounded.Close" Size="Size.Small" />
+                </button>
+            </div>
+
+            @if (!string.IsNullOrWhiteSpace(actionErrorMessage))
+            {
+                <MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Dense="true">
+                    @actionErrorMessage
+                </MudAlert>
+            }
+
+            <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Dense="true">
+                Finalize the @FormatMonth(SelectedSalary.Month) budget? Once finalized, budget items cannot be added, changed, or removed.
+            </MudAlert>
+
+            <div class="modal-actions">
+                <MudButton Variant="Variant.Outlined"
+                           Color="Color.Primary"
+                           Disabled="@isFinalizingBudget"
+                           OnClick="CloseFinalizeBudgetDialog">
+                    Cancel
+                </MudButton>
+                <BusyButton Variant="Variant.Filled"
+                            Color="Color.Primary"
+                            Disabled="@isFinalizingBudget"
+                            IsBusy="@isFinalizingBudget"
+                            BusyText="Finalizing..."
+                            OnClick="ConfirmFinalizeBudget">
+                    Finalize budget
+                </BusyButton>
+            </div>
+        </MudPaper>
+    </div>
+}
+
 @if (isDeleteBudgetDialogOpen && SelectedBudget != null)
 {
     <div class="savings-modal-backdrop" role="presentation">
@@ -1196,7 +1255,7 @@
                 </MudAlert>
             }
 
-            @if (!editingSalaryId.HasValue)
+            @if (!editingBudgetPeriodId.HasValue)
             {
                 <div class="budget-current-salary">
                     <span>Budget month</span>
@@ -1218,7 +1277,7 @@
                                  Min="1"
                                  Max="31"
                                  @bind-Value="salaryPayDay" />
-                @if (editingSalaryId.HasValue)
+                @if (editingBudgetPeriodId.HasValue)
                 {
                     <MudDatePicker Label="From month"
                                    Variant="Variant.Outlined"

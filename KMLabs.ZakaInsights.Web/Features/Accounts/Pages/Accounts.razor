@@ -233,14 +233,7 @@
                                                                    Size="Size.Small"
                                                                    StartIcon="@Icons.Material.Rounded.Visibility"
                                                                    OnClick="() => ViewStatementDocumentAsync(statement)">
-                                                            View
-                                                        </MudButton>
-                                                        <MudButton Variant="Variant.Outlined"
-                                                                   Color="Color.Primary"
-                                                                   Size="Size.Small"
-                                                                   StartIcon="@Icons.Material.Rounded.Download"
-                                                                   OnClick="() => DownloadStatementDocumentAsync(statement)">
-                                                            Download
+                                                            View document
                                                         </MudButton>
                                                     }
                                                     <MudButton Variant="Variant.Outlined"
@@ -308,7 +301,10 @@
 @if (isStatementDocumentDialogOpen && selectedStatementDocument != null)
 {
     <div class="savings-modal-backdrop" role="presentation">
-        <MudPaper Class="savings-target-modal document-preview-dialog" Elevation="0" @onclick:stopPropagation="true">
+        <MudPaper Class="savings-target-modal document-preview-dialog"
+                  Style="width: min(1500px, calc(100vw - 96px)); max-width: min(1500px, calc(100vw - 96px));"
+                  Elevation="0"
+                  @onclick:stopPropagation="true">
             <div class="modal-header">
                 <div><span>Statement</span><h3>@selectedStatementDocument.Month.ToString("MMMM yyyy")</h3></div>
                 <button type="button" @onclick="CloseStatementDocumentDialogAsync" aria-label="Close statement document dialog">

@@ -4,13 +4,13 @@ namespace KMLabs.ZakaInsights.DataAccess.Budgets.Entities
     {
         public int Id { get; set; }
 
-        public int ParentBudgetId { get; set; }
+        public int ParentBudgetItemId { get; set; }
 
-        public Budget ParentBudget { get; set; } = null!;
+        public BudgetItem ParentBudgetItem { get; set; } = null!;
 
-        public int ChildBudgetId { get; set; }
+        public int ChildBudgetItemId { get; set; }
 
-        public Budget ChildBudget { get; set; } = null!;
+        public BudgetItem ChildBudgetItem { get; set; } = null!;
 
         public string UserId { get; set; } = string.Empty;
 

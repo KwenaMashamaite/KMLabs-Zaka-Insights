@@ -19,18 +19,18 @@ namespace KMLabs.ZakaInsights.DataAccess.Budgets.Configurations
             builder.Property(component => component.IsExcluded)
                 .IsRequired();
 
-            builder.HasIndex(component => component.ChildBudgetId)
+            builder.HasIndex(component => component.ChildBudgetItemId)
                 .IsUnique()
                 .HasFilter("\"IsExcluded\" = FALSE");
 
-            builder.HasOne(component => component.ParentBudget)
+            builder.HasOne(component => component.ParentBudgetItem)
                 .WithMany(budget => budget.Components)
-                .HasForeignKey(component => component.ParentBudgetId)
+                .HasForeignKey(component => component.ParentBudgetItemId)
                 .OnDelete(DeleteBehavior.Cascade);
 
-            builder.HasOne(component => component.ChildBudget)
+            builder.HasOne(component => component.ChildBudgetItem)
                 .WithMany(budget => budget.ParentComponents)
-                .HasForeignKey(component => component.ChildBudgetId)
+                .HasForeignKey(component => component.ChildBudgetItemId)
                 .OnDelete(DeleteBehavior.Restrict);
         }
     }

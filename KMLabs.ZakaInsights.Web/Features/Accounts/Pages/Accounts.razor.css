@@ -57,7 +57,7 @@
 .account-delete-dialog { width: min(520px, calc(100vw - 32px)); }
 .account-delete-warning { margin: 0; color: var(--app-muted); line-height: 1.6; }
 .account-delete-warning strong { color: var(--app-text); }
-.document-preview-dialog { width: min(980px, calc(100vw - 48px)); height: min(860px, calc(100vh - 64px)); display: grid; grid-template-rows: auto minmax(0, 1fr) auto; }
+.document-preview-dialog { width: min(1500px, calc(100vw - 96px)) !important; max-width: min(1500px, calc(100vw - 96px)) !important; height: min(860px, calc(100vh - 64px)); overflow: hidden; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; }
 .document-preview-body { min-height: 0; display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 12px; overflow: hidden; }
 .source-document-frame { width: 100%; height: 100%; min-height: 520px; border: 1px solid var(--app-border); border-radius: 8px; background: var(--app-surface-soft); }
 @media (max-width: 900px) { .accounts-layout { grid-template-columns: 1fr; height: auto; } .accounts-list-panel { height: 340px; } .account-detail-panel { min-height: 520px; } .account-detail-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .account-specific-details { grid-template-columns: repeat(3, minmax(0, 1fr)); } .account-facts-row { align-items: stretch; flex-direction: column; } }

@@ -1,9 +1,9 @@
 using AutoMapper;
 using KMLabs.ZakaInsights.DTOs.Budgets;
 using KMLabs.ZakaInsights.DTOs.Rules;
-using BudgetEntity = KMLabs.ZakaInsights.DataAccess.Budgets.Entities.Budget;
+using BudgetItemEntity = KMLabs.ZakaInsights.DataAccess.Budgets.Entities.BudgetItem;
 using BudgetRuleEntity = KMLabs.ZakaInsights.DataAccess.Budgets.Entities.BudgetRule;
-using BudgetSalaryEntity = KMLabs.ZakaInsights.DataAccess.Budgets.Entities.BudgetSalary;
+using BudgetEntity = KMLabs.ZakaInsights.DataAccess.Budgets.Entities.Budget;
 using EntityDescriptionMatchType = KMLabs.ZakaInsights.DataAccess.Rules.DescriptionMatchType;
 
 namespace KMLabs.ZakaInsights.Application.Mapping
@@ -15,52 +15,53 @@ namespace KMLabs.ZakaInsights.Application.Mapping
             CreateMap<BudgetRuleEntity, BudgetRule>()
                 .ForCtorParam(nameof(BudgetRule.DescriptionMatchType), options => options.MapFrom(source => ToContractMatchType(source.DescriptionMatchType)));
 
+            CreateMap<BudgetItemMappingSource, BudgetItem>()
+                .ForCtorParam(nameof(BudgetItem.Id), options => options.MapFrom(source => source.BudgetItem.Id))
+                .ForCtorParam(nameof(BudgetItem.Name), options => options.MapFrom(source => source.Name))
+                .ForCtorParam(nameof(BudgetItem.Icon), options => options.MapFrom(source => GetBudgetIcon(source.BudgetItem.Icon)))
+                .ForCtorParam(nameof(BudgetItem.Amount), options => options.MapFrom(source => source.BudgetAmount))
+                .ForCtorParam(nameof(BudgetItem.IsSystemGenerated), options => options.MapFrom(source => source.BudgetItem.IsSystemGenerated))
+                .ForCtorParam(nameof(BudgetItem.IsRecurring), options => options.MapFrom(source => source.BudgetItem.IsRecurring))
+                .ForCtorParam(nameof(BudgetItem.IsComponent), options => options.MapFrom(source => source.IsComponent))
+                .ForCtorParam(nameof(BudgetItem.ParentBudgetItemId), options => options.MapFrom(source => source.ParentBudgetItemId))
+                .ForCtorParam(nameof(BudgetItem.ParentBudgetItemName), options => options.MapFrom(source => source.ParentBudgetItemName))
+                .ForCtorParam(nameof(BudgetItem.ParentBudgetItemAmount), options => options.MapFrom(source => source.ParentBudgetItemAmount))
+                .ForCtorParam(nameof(BudgetItem.ParentBudgetItemSpentAmount), options => options.MapFrom(source => source.ParentBudgetItemSpentAmount))
+                .ForCtorParam(nameof(BudgetItem.BudgetId), options => options.MapFrom(source => source.BudgetItem.BudgetId))
+                .ForCtorParam(nameof(BudgetItem.BudgetMonth), options => options.MapFrom(source => source.BudgetItem.BudgetMonth))
+                .ForCtorParam(nameof(BudgetItem.BudgetAmount), options => options.MapFrom(source => source.BudgetItem.Budget == null ? null : (decimal?)source.BudgetItem.Budget.Amount))
+                .ForCtorParam(nameof(BudgetItem.BudgetAllocatedAmount), options => options.MapFrom(source => source.BudgetAllocatedAmount))
+                .ForCtorParam(nameof(BudgetItem.BudgetAvailableAmount), options => options.MapFrom(source => source.BudgetAvailableAmount))
+                .ForCtorParam(nameof(BudgetItem.FromDate), options => options.MapFrom(source => source.BudgetItem.FromDate))
+                .ForCtorParam(nameof(BudgetItem.ToDate), options => options.MapFrom(source => source.BudgetItem.ToDate))
+                .ForCtorParam(nameof(BudgetItem.SpentAmount), options => options.MapFrom(source => source.SpentAmount))
+                .ForCtorParam(nameof(BudgetItem.RemainingAmount), options => options.MapFrom(source => source.BudgetAmount - source.SpentAmount))
+                .ForCtorParam(nameof(BudgetItem.TransactionCount), options => options.MapFrom(source => source.TransactionCount))
+                .ForCtorParam(nameof(BudgetItem.CreatedAtUtc), options => options.MapFrom(source => source.BudgetItem.CreatedAtUtc))
+                .ForCtorParam(nameof(BudgetItem.TransactionCategoryId), options => options.MapFrom(source => source.BudgetItem.TransactionCategoryId))
+                .ForCtorParam(nameof(BudgetItem.TransactionCategoryName), options => options.MapFrom(source => source.BudgetItem.TransactionCategoryName))
+                .ForCtorParam(nameof(BudgetItem.Rules), options => options.MapFrom(source => source.Rules))
+                .ForCtorParam(nameof(BudgetItem.Components), options => options.MapFrom(source => source.Components));
+
             CreateMap<BudgetMappingSource, Budget>()
                 .ForCtorParam(nameof(Budget.Id), options => options.MapFrom(source => source.Budget.Id))
-                .ForCtorParam(nameof(Budget.Name), options => options.MapFrom(source => source.Name))
-                .ForCtorParam(nameof(Budget.Icon), options => options.MapFrom(source => GetBudgetIcon(source.Budget.Icon)))
-                .ForCtorParam(nameof(Budget.Amount), options => options.MapFrom(source => source.BudgetAmount))
-                .ForCtorParam(nameof(Budget.IsSystemGenerated), options => options.MapFrom(source => source.Budget.IsSystemGenerated))
-                .ForCtorParam(nameof(Budget.IsRecurring), options => options.MapFrom(source => source.Budget.IsRecurring))
-                .ForCtorParam(nameof(Budget.IsComponent), options => options.MapFrom(source => source.IsComponent))
-                .ForCtorParam(nameof(Budget.ParentBudgetId), options => options.MapFrom(source => source.ParentBudgetId))
-                .ForCtorParam(nameof(Budget.ParentBudgetName), options => options.MapFrom(source => source.ParentBudgetName))
-                .ForCtorParam(nameof(Budget.ParentBudgetAmount), options => options.MapFrom(source => source.ParentBudgetAmount))
-                .ForCtorParam(nameof(Budget.ParentBudgetSpentAmount), options => options.MapFrom(source => source.ParentBudgetSpentAmount))
-                .ForCtorParam(nameof(Budget.SalaryId), options => options.MapFrom(source => source.Budget.SalaryId))
-                .ForCtorParam(nameof(Budget.SalaryMonth), options => options.MapFrom(source => source.Budget.SalaryMonth))
-                .ForCtorParam(nameof(Budget.SalaryAmount), options => options.MapFrom(source => source.Budget.Salary == null ? null : (decimal?)source.Budget.Salary.Amount))
-                .ForCtorParam(nameof(Budget.SalaryAllocatedAmount), options => options.MapFrom(source => source.SalaryAllocatedAmount))
-                .ForCtorParam(nameof(Budget.SalaryAvailableAmount), options => options.MapFrom(source => source.SalaryAvailableAmount))
-                .ForCtorParam(nameof(Budget.FromDate), options => options.MapFrom(source => source.Budget.FromDate))
-                .ForCtorParam(nameof(Budget.ToDate), options => options.MapFrom(source => source.Budget.ToDate))
-                .ForCtorParam(nameof(Budget.SpentAmount), options => options.MapFrom(source => source.SpentAmount))
-                .ForCtorParam(nameof(Budget.RemainingAmount), options => options.MapFrom(source => source.BudgetAmount - source.SpentAmount))
-                .ForCtorParam(nameof(Budget.TransactionCount), options => options.MapFrom(source => source.TransactionCount))
-                .ForCtorParam(nameof(Budget.CreatedAtUtc), options => options.MapFrom(source => source.Budget.CreatedAtUtc))
-                .ForCtorParam(nameof(Budget.TransactionCategoryId), options => options.MapFrom(source => source.Budget.TransactionCategoryId))
-                .ForCtorParam(nameof(Budget.TransactionCategoryName), options => options.MapFrom(source => source.Budget.TransactionCategoryName))
-                .ForCtorParam(nameof(Budget.Rules), options => options.MapFrom(source => source.Rules))
-                .ForCtorParam(nameof(Budget.Components), options => options.MapFrom(source => source.Components));
-
-            CreateMap<BudgetSalaryMappingSource, BudgetSalary>()
-                .ForCtorParam(nameof(BudgetSalary.Id), options => options.MapFrom(source => source.Salary.Id))
-                .ForCtorParam(nameof(BudgetSalary.Amount), options => options.MapFrom(source => source.Salary.Amount))
-                .ForCtorParam(nameof(BudgetSalary.PayDay), options => options.MapFrom(source => source.Salary.PayDay))
-                .ForCtorParam(nameof(BudgetSalary.FromMonth), options => options.MapFrom(source => source.Salary.FromMonth))
-                .ForCtorParam(nameof(BudgetSalary.ToMonth), options => options.MapFrom(source => source.Salary.ToMonth))
-                .ForCtorParam(nameof(BudgetSalary.IsCommitted), options => options.MapFrom(source => source.Salary.IsCommitted))
-                .ForCtorParam(nameof(BudgetSalary.Month), options => options.MapFrom(source => source.Month))
-                .ForCtorParam(nameof(BudgetSalary.PeriodStartDate), options => options.MapFrom(source => source.PeriodStartDate))
-                .ForCtorParam(nameof(BudgetSalary.PeriodEndDate), options => options.MapFrom(source => source.PeriodEndDate))
-                .ForCtorParam(nameof(BudgetSalary.AllocatedAmount), options => options.MapFrom(source => source.AllocatedAmount))
-                .ForCtorParam(nameof(BudgetSalary.AvailableAmount), options => options.MapFrom(source => source.AvailableAmount))
-                .ForCtorParam(nameof(BudgetSalary.BudgetCount), options => options.MapFrom(source => source.BudgetCount));
+                .ForCtorParam(nameof(Budget.Amount), options => options.MapFrom(source => source.Budget.Amount))
+                .ForCtorParam(nameof(Budget.PayDay), options => options.MapFrom(source => source.Budget.PayDay))
+                .ForCtorParam(nameof(Budget.FromMonth), options => options.MapFrom(source => source.Budget.FromMonth))
+                .ForCtorParam(nameof(Budget.ToMonth), options => options.MapFrom(source => source.Budget.ToMonth))
+                .ForCtorParam(nameof(Budget.IsCommitted), options => options.MapFrom(source => source.Budget.IsCommitted))
+                .ForCtorParam(nameof(Budget.IsFinalized), options => options.MapFrom(source => source.Budget.IsFinalized))
+                .ForCtorParam(nameof(Budget.Month), options => options.MapFrom(source => source.Month))
+                .ForCtorParam(nameof(Budget.PeriodStartDate), options => options.MapFrom(source => source.PeriodStartDate))
+                .ForCtorParam(nameof(Budget.PeriodEndDate), options => options.MapFrom(source => source.PeriodEndDate))
+                .ForCtorParam(nameof(Budget.AllocatedAmount), options => options.MapFrom(source => source.AllocatedAmount))
+                .ForCtorParam(nameof(Budget.AvailableAmount), options => options.MapFrom(source => source.AvailableAmount))
+                .ForCtorParam(nameof(Budget.BudgetItemCount), options => options.MapFrom(source => source.BudgetItemCount));
 
             CreateMap<BudgetComponentMappingSource, BudgetComponent>()
-                .ForCtorParam(nameof(BudgetComponent.BudgetId), options => options.MapFrom(source => source.Budget.Id))
-                .ForCtorParam(nameof(BudgetComponent.Name), options => options.MapFrom(source => source.Budget.Name))
-                .ForCtorParam(nameof(BudgetComponent.Amount), options => options.MapFrom(source => source.Budget.Amount))
+                .ForCtorParam(nameof(BudgetComponent.BudgetItemId), options => options.MapFrom(source => source.BudgetItem.Id))
+                .ForCtorParam(nameof(BudgetComponent.Name), options => options.MapFrom(source => source.BudgetItem.Name))
+                .ForCtorParam(nameof(BudgetComponent.Amount), options => options.MapFrom(source => source.BudgetItem.Amount))
                 .ForCtorParam(nameof(BudgetComponent.SpentAmount), options => options.MapFrom(source => source.SpentAmount))
                 .ForCtorParam(nameof(BudgetComponent.TransactionCount), options => options.MapFrom(source => source.TransactionCount))
                 .ForCtorParam(nameof(BudgetComponent.IsExcluded), options => options.MapFrom(source => source.IsExcluded));
@@ -86,33 +87,33 @@ namespace KMLabs.ZakaInsights.Application.Mapping
         }
     }
 
-    internal sealed record BudgetMappingSource(
-        BudgetEntity Budget,
+    internal sealed record BudgetItemMappingSource(
+        BudgetItemEntity BudgetItem,
         string Name,
         decimal BudgetAmount,
         bool IsComponent,
-        int? ParentBudgetId,
-        string? ParentBudgetName,
-        decimal? ParentBudgetAmount,
-        decimal? ParentBudgetSpentAmount,
-        decimal? SalaryAllocatedAmount,
-        decimal? SalaryAvailableAmount,
+        int? ParentBudgetItemId,
+        string? ParentBudgetItemName,
+        decimal? ParentBudgetItemAmount,
+        decimal? ParentBudgetItemSpentAmount,
+        decimal? BudgetAllocatedAmount,
+        decimal? BudgetAvailableAmount,
         decimal SpentAmount,
         int TransactionCount,
         IReadOnlyList<BudgetRule> Rules,
         IReadOnlyList<BudgetComponent> Components);
 
-    internal sealed record BudgetSalaryMappingSource(
-        BudgetSalaryEntity Salary,
+    internal sealed record BudgetMappingSource(
+        BudgetEntity Budget,
         DateTime Month,
         DateTime PeriodStartDate,
         DateTime PeriodEndDate,
         decimal AllocatedAmount,
         decimal AvailableAmount,
-        int BudgetCount);
+        int BudgetItemCount);
 
     internal sealed record BudgetComponentMappingSource(
-        BudgetEntity Budget,
+        BudgetItemEntity BudgetItem,
         decimal SpentAmount,
         int TransactionCount,
         bool IsExcluded);

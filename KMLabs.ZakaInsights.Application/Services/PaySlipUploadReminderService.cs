@@ -103,7 +103,7 @@ namespace KMLabs.ZakaInsights.Application.Services
             }
 
             using var userScope = _userExecutionContext.BeginScope(user.Id);
-            var periods = (await _budgetService.GetSalariesAsync(ct))
+            var periods = (await _budgetService.GetBudgetsAsync(ct))
                 .OrderBy(period => period.PeriodEndDate)
                 .ToList();
             var localNow = TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, _defaults.TimeZone);

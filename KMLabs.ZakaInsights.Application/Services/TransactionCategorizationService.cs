@@ -324,7 +324,7 @@ namespace KMLabs.ZakaInsights.Application.Services
             await _categorizationDb.SaveChangesAsync(ct);
             await _serviceProvider
                 .GetRequiredService<IBudgetService>()
-                .EnsureCategoryBudgetsRemainValidAsync(category.Id, ct);
+                .EnsureCategoryBudgetItemsRemainValidAsync(category.Id, ct);
             await transaction.CommitAsync(ct);
 
             return await GetCategoryAsync(category.Id, ct);
