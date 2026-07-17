@@ -2245,15 +2245,15 @@ namespace KMLabs.ZakaInsights.Application.Services
             var sourcePeriod = GetBudgetPeriod(sourceMonth, budget.PayDay);
 
             var sourceBudgets = await _budgetsDb.BudgetItems
-                .Include(budget => budget.Rules)
-                .Include(budget => budget.Components)
+                .Include(budgetItem => budgetItem.Rules)
+                .Include(budgetItem => budgetItem.Components)
                 .AsSplitQuery()
-                .Where(budget => budget.UserId == budget.UserId &&
-                    budget.BudgetMonth == sourceMonth &&
-                    budget.IsRecurring &&
-                    !budget.IsSystemGenerated)
-                .OrderBy(budget => budget.ParentComponents.Count)
-                .ThenBy(budget => budget.Name)
+                .Where(budgetItem => budgetItem.UserId == budget.UserId &&
+                    budgetItem.BudgetMonth == sourceMonth &&
+                    budgetItem.IsRecurring &&
+                    !budgetItem.IsSystemGenerated)
+                .OrderBy(budgetItem => budgetItem.ParentComponents.Count)
+                .ThenBy(budgetItem => budgetItem.Name)
                 .ToListAsync(ct);
 
             if (sourceBudgets.Count == 0)
@@ -2262,15 +2262,15 @@ namespace KMLabs.ZakaInsights.Application.Services
             }
 
             var targetBudgets = await _budgetsDb.BudgetItems
-                .Include(budget => budget.Components)
-                .Where(budget => budget.UserId == budget.UserId &&
-                    budget.BudgetId == budget.Id &&
-                    budget.BudgetMonth == targetMonth &&
-                    !budget.IsSystemGenerated)
+                .Include(budgetItem => budgetItem.Components)
+                .Where(budgetItem => budgetItem.UserId == budget.UserId &&
+                    budgetItem.BudgetId == budget.Id &&
+                    budgetItem.BudgetMonth == targetMonth &&
+                    !budgetItem.IsSystemGenerated)
                 .ToListAsync(ct);
 
             var targetByName = targetBudgets
-                .GroupBy(budget => budget.Name, StringComparer.OrdinalIgnoreCase)
+                .GroupBy(budgetItem => budgetItem.Name, StringComparer.OrdinalIgnoreCase)
                 .ToDictionary(group => group.Key, group => group.First(), StringComparer.OrdinalIgnoreCase);
             var copiedBySourceId = new Dictionary<int, BudgetItemEntity>();
             var copiedBudgetCount = 0;
@@ -2472,13 +2472,13 @@ namespace KMLabs.ZakaInsights.Application.Services
             var month = AsUtcMonth(salaryMonth);
             var allocatedAmounts = await _budgetsDb.BudgetItems
                 .AsNoTracking()
-                .Where(budget => budget.UserId == _currentUser.UserId)
-                .Where(budget => budget.BudgetId == budgetId)
-                .Where(budget => budget.BudgetMonth == month)
-                .Where(budget => !budget.IsSystemGenerated)
-                .Where(budget => !budget.ParentComponents.Any())
-                .Where(budget => !excludeBudgetId.HasValue || budget.Id != excludeBudgetId.Value)
-                .Select(budget => budget.Amount)
+                .Where(budgetItem => budgetItem.UserId == _currentUser.UserId)
+                .Where(budgetItem => budgetItem.BudgetId == budgetId)
+                .Where(budgetItem => budgetItem.BudgetMonth == month)
+                .Where(budgetItem => !budgetItem.IsSystemGenerated)
+                .Where(budgetItem => !budgetItem.ParentComponents.Any())
+                .Where(budgetItem => !excludeBudgetId.HasValue || budgetItem.Id != excludeBudgetId.Value)
+                .Select(budgetItem => budgetItem.Amount)
                 .ToListAsync(ct);
 
             return allocatedAmounts.Sum();
@@ -2492,11 +2492,11 @@ namespace KMLabs.ZakaInsights.Application.Services
             var month = AsUtcMonth(salaryMonth);
             return await _budgetsDb.BudgetItems
                 .AsNoTracking()
-                .Where(budget => budget.UserId == _currentUser.UserId)
-                .Where(budget => budget.BudgetId == budgetId)
-                .Where(budget => budget.BudgetMonth == month)
-                .Where(budget => !budget.IsSystemGenerated)
-                .Where(budget => !budget.ParentComponents.Any())
+                .Where(budgetItem => budgetItem.UserId == _currentUser.UserId)
+                .Where(budgetItem => budgetItem.BudgetId == budgetId)
+                .Where(budgetItem => budgetItem.BudgetMonth == month)
+                .Where(budgetItem => !budgetItem.IsSystemGenerated)
+                .Where(budgetItem => !budgetItem.ParentComponents.Any())
                 .CountAsync(ct);
         }
 
