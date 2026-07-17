@@ -216,8 +216,8 @@
                         <MudIcon Icon="@Icons.Material.Rounded.Search" Size="Size.Small" />
                         <input type="search"
                                placeholder="Search budgets"
-                               @bind="budgetListSearch"
-                               @bind:event="oninput" />
+                               value="@budgetListSearch"
+                               @oninput="OnBudgetListSearchChanged" />
                     </label>
 
                     <MudButton Variant="Variant.Filled"

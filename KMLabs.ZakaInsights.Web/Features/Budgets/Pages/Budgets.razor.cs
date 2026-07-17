@@ -631,6 +631,19 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
             await LoadBudgetTransactionsAsync();
         }
 
+        private async Task OnBudgetListSearchChanged(ChangeEventArgs args)
+        {
+            budgetListSearch = args.Value?.ToString();
+            var previousBudgetId = selectedBudgetId;
+            EnsureSelectedBudgetBelongsToSelectedMonth();
+
+            if (previousBudgetId != selectedBudgetId)
+            {
+                actionErrorMessage = null;
+                await LoadBudgetTransactionsAsync();
+            }
+        }
+
         private void ViewCategory(int categoryId)
         {
             NavigationManager.NavigateTo($"/transactions?view=categories&categoryId={categoryId}");
