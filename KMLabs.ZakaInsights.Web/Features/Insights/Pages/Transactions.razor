@@ -646,8 +646,8 @@
                                     <MudIcon Icon="@Icons.Material.Rounded.Search" Size="Size.Small" />
                                     <input type="search"
                                            placeholder="Search categories"
-                                           @bind="categoryListSearch"
-                                           @bind:event="oninput" />
+                                           value="@categoryListSearch"
+                                           @oninput="OnCategoryListSearchChanged" />
                                 </label>
                                 <MudButton Variant="Variant.Filled"
                                            Color="Color.Primary"

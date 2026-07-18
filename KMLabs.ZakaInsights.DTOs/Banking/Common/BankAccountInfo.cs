@@ -4,8 +4,6 @@ namespace KMLabs.ZakaInsights.DTOs.Banking.Common
         string AccountNumber,
         string AccountType,
         string Name,
-        bool IsSavingsAccount = false,
-        string? SavingsName = null,
         decimal? CurrentBalance = null,
         decimal? OpeningBalance = null,
         decimal? AvailableBalance = null,
@@ -22,5 +20,6 @@ namespace KMLabs.ZakaInsights.DTOs.Banking.Common
 
     public sealed record StatementHistoryItem(
         DateTime Month,
-        DateTime UploadedAtUtc);
+        DateTime UploadedAtUtc,
+        int? DocumentId = null);
 }

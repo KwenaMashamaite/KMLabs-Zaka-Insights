@@ -4,6 +4,7 @@ using KMLabs.ZakaInsights.Application.Interfaces;
 using KMLabs.ZakaInsights.DTOs.Statements;
 using KMLabs.ZakaInsights.DTOs.Financial;
 using KMLabs.ZakaInsights.Domain.Providers;
+using KMLabs.ZakaInsights.DocumentsImporter.Statements.Core.Exceptions;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -18,19 +19,19 @@ namespace KMLabs.ZakaInsights.Api.Controllers
     [StatementImportExceptionFilter]
     public class DiscoveryBankController : ControllerBase
     {
-        private readonly IDiscoveryBankService _discoveryBankService;
+        private readonly IDocumentRetentionService _documentRetentionService;
         private readonly ILogger<DiscoveryBankController> _logger;
 
         /// <summary>
         /// Creates a new Discovery Bank controller.
         /// </summary>
-        /// <param name="discoveryBankService">The service that manages Discovery Bank imports.</param>
+        /// <param name="documentRetentionService">The service that imports and retains source documents.</param>
         /// <param name="logger">The logger used for import request diagnostics.</param>
         public DiscoveryBankController(
-            IDiscoveryBankService discoveryBankService,
+            IDocumentRetentionService documentRetentionService,
             ILogger<DiscoveryBankController> logger)
         {
-            _discoveryBankService = discoveryBankService;
+            _documentRetentionService = documentRetentionService;
             _logger = logger;
         }
 
@@ -38,7 +39,6 @@ namespace KMLabs.ZakaInsights.Api.Controllers
         /// Imports an official Discovery Bank PDF statement.
         /// </summary>
         /// <param name="file">The official Discovery Bank PDF statement to import.</param>
-        /// <param name="savingsName">The user's savings label for the imported savings account.</param>
         /// <param name="ct">A token used to cancel the import request.</param>
         /// <returns>A success response when the statement is accepted for import.</returns>
         [HttpPost("statements/import/pdf")]
@@ -46,14 +46,12 @@ namespace KMLabs.ZakaInsights.Api.Controllers
         [ValidateUploadedFile(".pdf")]
         public async Task<IActionResult> ImportStatementPdf(
             IFormFile file,
-            [FromForm] string? savingsName,
             CancellationToken ct)
         {
             _logger.LogInformation("Discovery statement import requested.");
 
             using var stream = file.OpenReadStream();
-            var options = BuildImportOptions(savingsName);
-            await _discoveryBankService.ImportStatementAsync(stream, options, ct);
+            await _documentRetentionService.ImportDiscoveryStatementAsync(stream, file.FileName, file.ContentType, ct);
 
             _logger.LogInformation("Discovery statement import completed.");
 
@@ -65,7 +63,6 @@ namespace KMLabs.ZakaInsights.Api.Controllers
         /// Imports official Discovery Bank PDF statements.
         /// </summary>
         /// <param name="files">The official Discovery Bank PDF statements to import.</param>
-        /// <param name="savingsName">The user's savings label for imported savings accounts.</param>
         /// <param name="ct">A token used to cancel the import request.</param>
         /// <returns>The import result for each submitted statement.</returns>
         [HttpPost("statements/import/pdf/bulk")]
@@ -73,17 +70,34 @@ namespace KMLabs.ZakaInsights.Api.Controllers
         [ValidateUploadedFile(".pdf", ParameterName = "files")]
         public async Task<IActionResult> ImportStatementPdfs(
             [FromForm] List<IFormFile> files,
-            [FromForm] string? savingsName,
             CancellationToken ct)
         {
             _logger.LogInformation("Bulk Discovery Bank statement import requested for {Count} files.", files.Count);
 
-            var options = BuildImportOptions(savingsName);
-            var importFiles = files
-                .Select(file => new StatementImportFile(file.FileName, file.OpenReadStream, options))
-                .ToList();
+            var fileResults = new List<StatementImportFileResult>();
+            foreach (var file in files)
+            {
+                try
+                {
+                    await using var stream = file.OpenReadStream();
+                    await _documentRetentionService.ImportDiscoveryStatementAsync(stream, file.FileName, file.ContentType, ct);
+                    fileResults.Add(new StatementImportFileResult(file.FileName, true, "Statement imported successfully."));
+                }
+                catch (StatementImportValidationException ex)
+                {
+                    fileResults.Add(new StatementImportFileResult(file.FileName, false, ex.Message));
+                }
+                catch (DuplicateStatementRangeException ex)
+                {
+                    fileResults.Add(new StatementImportFileResult(file.FileName, false, ex.Message));
+                }
+            }
 
-            var importResult = await _discoveryBankService.ImportStatementsAsync(importFiles, ct);
+            var importResult = new StatementImportBatchResult(
+                fileResults.Count,
+                fileResults.Count(result => result.Success),
+                fileResults.Count(result => !result.Success),
+                fileResults);
             var message = FormatBulkImportMessage(importResult);
             var result = importResult.ImportedCount > 0
                 ? ApiResponse<StatementImportBatchResult>.SuccessResponse(message, importResult)
@@ -111,7 +125,7 @@ namespace KMLabs.ZakaInsights.Api.Controllers
             _logger.LogInformation("Discovery transactions CSV import requested.");
 
             using var stream = file.OpenReadStream();
-            await _discoveryBankService.ImportTransactionsCsvAsync(stream, file.FileName, ct);
+            await _documentRetentionService.ImportDiscoveryTransactionsAsync(stream, file.FileName, file.ContentType, ct);
 
             _logger.LogInformation("Discovery transactions CSV import completed.");
 
@@ -138,11 +152,5 @@ namespace KMLabs.ZakaInsights.Api.Controllers
             return $"{result.ImportedCount} of {result.TotalCount} statements imported. {result.FailedCount} failed.";
         }
 
-        private static StatementImportOptions BuildImportOptions(string? savingsName)
-        {
-            return new StatementImportOptions(
-                false,
-                savingsName);
-        }
     }
 }

@@ -56,9 +56,6 @@ namespace KMLabs.ZakaInsights.DocumentsImporter.Statements.Banks.Discovery.Impor
                     AccountNumber = parsed.AccountNumber,
                     Name = CleanAccountName(parsed.Name, parsed.AccountNumber),
                     UserId = userId,
-                    SavingsName = accountType == DiscoveryAccountType.SavingsAccount
-                        ? CleanSavingsName(options?.SavingsName)
-                        : null,
                     AccountType = accountType
                 };
 
@@ -72,7 +69,6 @@ namespace KMLabs.ZakaInsights.DocumentsImporter.Statements.Banks.Discovery.Impor
                     account.Name = CleanAccountName(parsed.Name, parsed.AccountNumber);
                 }
                 account.AccountType = accountType;
-                ApplySavingsName(account, accountType, options?.SavingsName);
                 await _db.SaveChangesAsync(ct);
             }
 
@@ -381,25 +377,6 @@ namespace KMLabs.ZakaInsights.DocumentsImporter.Statements.Banks.Discovery.Impor
             return (
                 transactions.Min(x => AsUtcDate(x.Date)),
                 transactions.Max(x => AsUtcDate(x.Date)));
-        }
-
-        private static void ApplySavingsName(
-            DiscoveryAccount account,
-            DiscoveryAccountType accountType,
-            string? savingsName)
-        {
-            if (accountType != DiscoveryAccountType.SavingsAccount)
-            {
-                account.SavingsName = null;
-                return;
-            }
-
-            account.SavingsName = CleanSavingsName(savingsName);
-        }
-
-        private static string? CleanSavingsName(string? value)
-        {
-            return string.IsNullOrWhiteSpace(value) ? null : value.Trim();
         }
 
         private static string CleanAccountName(string? value, string fallback)

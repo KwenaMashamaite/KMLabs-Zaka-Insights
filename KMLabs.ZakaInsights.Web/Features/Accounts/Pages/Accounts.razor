@@ -104,17 +104,26 @@
                 <aside class="accounts-list-panel">
                     <div class="panel-subheading">
                         <span>Account list</span>
-                        <strong>@FilteredAccounts.Count total</strong>
+                        <strong>@VisibleAccounts.Count total</strong>
                     </div>
+
+                    <label class="list-search-box">
+                        <MudIcon Icon="@Icons.Material.Rounded.Search" Size="Size.Small" />
+                        <input type="search"
+                               placeholder="Search accounts"
+                               value="@accountListSearch"
+                               @oninput="OnAccountSearchChanged" />
+                    </label>
+
                     <div class="budget-list accounts-list">
-                        @if (FilteredAccounts.Count == 0)
+                        @if (VisibleAccounts.Count == 0)
                         {
                             <div class="budget-empty-state compact-empty-state">
                                 <strong>No accounts found</strong>
-                                <span>Adjust the selected filters.</span>
+                                <span>@(string.IsNullOrWhiteSpace(accountListSearch) ? "Adjust the selected filters." : "Try another search or adjust the selected filters.")</span>
                             </div>
                         }
-                        @foreach (var account in FilteredAccounts)
+                        @foreach (var account in VisibleAccounts)
                         {
                             <button type="button" class="account-list-item @(IsSelected(account) ? "selected" : null)"
                                     @onclick="() => SelectAccountAsync(account)">
@@ -217,6 +226,16 @@
                                                     <small>Uploaded @FormatUploadedAt(statement.UploadedAtUtc)</small>
                                                 </span>
                                                 <span class="statement-history-actions">
+                                                    @if (statement.DocumentId.HasValue)
+                                                    {
+                                                        <MudButton Variant="Variant.Outlined"
+                                                                   Color="Color.Primary"
+                                                                   Size="Size.Small"
+                                                                   StartIcon="@Icons.Material.Rounded.Visibility"
+                                                                   OnClick="() => ViewStatementDocumentAsync(statement)">
+                                                            View document
+                                                        </MudButton>
+                                                    }
                                                     <MudButton Variant="Variant.Outlined"
                                                                Color="Color.Primary"
                                                                Size="Size.Small"
@@ -274,6 +293,43 @@
                             OnClick="SaveAccountAsync">
                     Save account
                 </BusyButton>
+            </div>
+        </MudPaper>
+    </div>
+}
+
+@if (isStatementDocumentDialogOpen && selectedStatementDocument != null)
+{
+    <div class="savings-modal-backdrop" role="presentation">
+        <MudPaper Class="savings-target-modal document-preview-dialog"
+                  Style="width: min(1500px, calc(100vw - 96px)); max-width: min(1500px, calc(100vw - 96px));"
+                  Elevation="0"
+                  @onclick:stopPropagation="true">
+            <div class="modal-header">
+                <div><span>Statement</span><h3>@selectedStatementDocument.Month.ToString("MMMM yyyy")</h3></div>
+                <button type="button" @onclick="CloseStatementDocumentDialogAsync" aria-label="Close statement document dialog">
+                    <MudIcon Icon="@Icons.Material.Rounded.Close" Size="Size.Small" />
+                </button>
+            </div>
+            <div class="modal-scroll-body document-preview-body">
+                @if (!string.IsNullOrWhiteSpace(actionErrorMessage))
+                {
+                    <MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Dense="true">@actionErrorMessage</MudAlert>
+                }
+                @if (isLoadingStatementDocument)
+                {
+                    <AppLoading Message="Loading statement..." Compact="true" />
+                }
+                <iframe id="statement-document-viewer" class="source-document-frame" title="Statement document"></iframe>
+            </div>
+            <div class="modal-actions">
+                <MudButton Variant="Variant.Outlined" Color="Color.Primary" OnClick="CloseStatementDocumentDialogAsync">Close</MudButton>
+                <MudButton Variant="Variant.Filled"
+                           Color="Color.Primary"
+                           StartIcon="@Icons.Material.Rounded.Download"
+                           OnClick="() => DownloadStatementDocumentAsync(selectedStatementDocument)">
+                    Download
+                </MudButton>
             </div>
         </MudPaper>
     </div>

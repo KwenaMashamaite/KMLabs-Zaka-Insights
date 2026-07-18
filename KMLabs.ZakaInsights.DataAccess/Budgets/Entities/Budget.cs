@@ -8,37 +8,29 @@ namespace KMLabs.ZakaInsights.DataAccess.Budgets.Entities
 
         public string UserId { get; set; } = string.Empty;
 
-        public string Name { get; set; } = string.Empty;
-
-        public string Icon { get; set; } = string.Empty;
-
         [Encrypted]
         public decimal Amount { get; set; }
 
-        public bool IsSystemGenerated { get; set; }
+        public int PayDay { get; set; }
 
-        public bool IsRecurring { get; set; }
+        public DateTime FromMonth { get; set; }
 
-        public int? SalaryId { get; set; }
+        public DateTime ToMonth { get; set; }
 
-        public BudgetSalary? Salary { get; set; }
+        public bool IsCommitted { get; set; }
 
-        public DateTime? SalaryMonth { get; set; }
+        /// <summary>
+        /// Gets or sets whether the budget period has been finalized and made read-only.
+        /// </summary>
+        public bool IsFinalized { get; set; }
 
-        public DateTime? FromDate { get; set; }
-
-        public DateTime? ToDate { get; set; }
-
-        public int? TransactionCategoryId { get; set; }
-
-        public string? TransactionCategoryName { get; set; }
+        /// <summary>
+        /// Gets or sets when the budget period was finalized in UTC.
+        /// </summary>
+        public DateTime? FinalizedAtUtc { get; set; }
 
         public DateTime CreatedAtUtc { get; set; }
 
-        public ICollection<BudgetRule> Rules { get; set; } = new List<BudgetRule>();
-
-        public ICollection<BudgetComponent> Components { get; set; } = new List<BudgetComponent>();
-
-        public ICollection<BudgetComponent> ParentComponents { get; set; } = new List<BudgetComponent>();
+        public ICollection<BudgetItem> BudgetItems { get; set; } = new List<BudgetItem>();
     }
 }

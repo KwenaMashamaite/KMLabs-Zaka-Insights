@@ -31,6 +31,7 @@ namespace KMLabs.ZakaInsights.Application.Mapping
                 .ForCtorParam(nameof(PaySlip.TotalDeductions), options => options.MapFrom(source => source.TotalDeductions))
                 .ForCtorParam(nameof(PaySlip.NettPay), options => options.MapFrom(source => source.NettPay))
                 .ForCtorParam(nameof(PaySlip.UploadedAtUtc), options => options.MapFrom(source => source.UploadedAtUtc))
+                .ForCtorParam(nameof(PaySlip.DocumentId), options => options.MapFrom(source => source.DocumentId))
                 .ForCtorParam(nameof(PaySlip.CostToCompanyItems), options => options.MapFrom(source => GetItems(source, PaySlipItemType.CostToCompany)))
                 .ForCtorParam(nameof(PaySlip.Earnings), options => options.MapFrom(source => GetItems(source, PaySlipItemType.Earnings)))
                 .ForCtorParam(nameof(PaySlip.Deductions), options => options.MapFrom(source => GetItems(source, PaySlipItemType.Deductions)));

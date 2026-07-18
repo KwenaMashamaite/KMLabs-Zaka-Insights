@@ -35,6 +35,9 @@ namespace KMLabs.ZakaInsights.DataAccess.Salary.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<int?>("DocumentId")
+                        .HasColumnType("integer");
+
                     b.Property<string>("GrossPay")
                         .IsRequired()
                         .HasColumnType("text");

@@ -15,7 +15,6 @@ using Microsoft.Extensions.Logging;
 using CapitecClassificationEntity = KMLabs.ZakaInsights.DataAccess.Banks.Capitec.Entities.Classification;
 using CapitecCategoryOverrideRuleEntity = KMLabs.ZakaInsights.DataAccess.Banks.Capitec.Entities.TransactionCategoryOverrideRule;
 using CapitecTransactionEntity = KMLabs.ZakaInsights.DataAccess.Banks.Capitec.Entities.Transaction;
-using ImporterStatementImportOptions = KMLabs.ZakaInsights.DocumentsImporter.Statements.Core.Models.StatementImportOptions;
 
 namespace KMLabs.ZakaInsights.Application.Services
 {
@@ -53,7 +52,6 @@ namespace KMLabs.ZakaInsights.Application.Services
         /// <inheritdoc />
         public async Task ImportStatementAsync(
             Stream stream,
-            StatementImportOptions? options = null,
             CancellationToken ct = default)
         {
             _logger.LogDebug("Importing Capitec PDF statement.");
@@ -63,7 +61,7 @@ namespace KMLabs.ZakaInsights.Application.Services
                 CapitecStatementImportType.Pdf,
                 stream,
                 _currentUser.UserId,
-                ToImporterOptions(options),
+                options: null,
                 ct);
 
             await ApplyFutureTransactionCategoryOverridesAsync(ct);
@@ -83,7 +81,7 @@ namespace KMLabs.ZakaInsights.Application.Services
                 try
                 {
                     await using var stream = file.OpenReadStream();
-                    await ImportStatementAsync(stream, file.Options, ct);
+                    await ImportStatementAsync(stream, ct);
 
                     results.Add(new StatementImportFileResult(
                         file.FileName,
@@ -135,8 +133,6 @@ namespace KMLabs.ZakaInsights.Application.Services
                     account.AccountNumber,
                     account.AccountType.Name,
                     account.Name,
-                    account.IsSavingsAccount,
-                    account.SavingsName,
                     statement?.ClosingBalance,
                     statement?.OpeningBalance,
                     statement?.AvailableBalance,
@@ -152,9 +148,11 @@ namespace KMLabs.ZakaInsights.Application.Services
                         .ToList(),
                     StatementHistory: account.Statements
                         .GroupBy(item => new DateTime(item.ToDate.Year, item.ToDate.Month, 1))
-                        .Select(group => new StatementHistoryItem(
-                            group.Key,
-                            group.Max(item => item.CreatedAtUtc)))
+                        .Select(group =>
+                        {
+                            var latest = group.OrderByDescending(item => item.CreatedAtUtc).ThenByDescending(item => item.Id).First();
+                            return new StatementHistoryItem(group.Key, latest.CreatedAtUtc, latest.DocumentId);
+                        })
                         .OrderByDescending(item => item.Month)
                         .ToList());
             }).ToList();
@@ -181,9 +179,7 @@ namespace KMLabs.ZakaInsights.Application.Services
             return new BankAccountInfo(
                 account.AccountNumber,
                 account.AccountType.Name,
-                account.Name,
-                account.IsSavingsAccount,
-                account.SavingsName);
+                account.Name);
         }
 
         /// <inheritdoc />
@@ -1026,13 +1022,6 @@ namespace KMLabs.ZakaInsights.Application.Services
         private static DateTime AsUtcDate(DateTime value)
         {
             return DateTime.SpecifyKind(value.Date, DateTimeKind.Utc);
-        }
-
-        private static ImporterStatementImportOptions? ToImporterOptions(StatementImportOptions? options)
-        {
-            return options == null
-                ? null
-                : new ImporterStatementImportOptions(options.IsSavingsAccount, options.SavingsName);
         }
 
         private sealed record CapitecSummaryTransaction(

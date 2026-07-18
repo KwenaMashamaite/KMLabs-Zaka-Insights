@@ -1,16 +1,15 @@
 namespace KMLabs.ZakaInsights.DTOs.Budgets
 {
+    /// <summary>
+    /// Provides replacement values for an existing budget.
+    /// </summary>
+    /// <param name="Amount">The total amount available to the budget.</param>
+    /// <param name="PayDay">The day used to calculate the budget period.</param>
+    /// <param name="FromMonth">The first month covered by the budget.</param>
+    /// <param name="ToMonth">The last month covered by the budget.</param>
     public sealed record UpdateBudgetRequest(
-        string Name,
         decimal Amount,
-        int SalaryId,
-        DateTime SalaryMonth,
-        DateTime? FromDate,
-        DateTime? ToDate,
-        bool IsRecurring,
-        int? TransactionCategoryId,
-        IReadOnlyList<CreateBudgetRuleRequest> Rules,
-        IReadOnlyList<int> ComponentBudgetIds,
-        IReadOnlyList<int> ExcludedComponentBudgetIds,
-        string? Icon = null);
+        int PayDay,
+        DateTime FromMonth,
+        DateTime ToMonth);
 }

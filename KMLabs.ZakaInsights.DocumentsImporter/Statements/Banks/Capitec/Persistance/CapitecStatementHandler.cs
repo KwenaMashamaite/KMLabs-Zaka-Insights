@@ -46,8 +46,6 @@ namespace KMLabs.ZakaInsights.DocumentsImporter.Statements.Banks.Capitec.Persist
                     AccountNumber = data.AccountNumber,
                     Name = CleanAccountName(data.AccountName, data.AccountType),
                     UserId = userId,
-                    IsSavingsAccount = options?.IsSavingsAccount ?? false,
-                    SavingsName = CleanSavingsName(options?.SavingsName),
                     AccountTypeId = accountType.Id
                 };
 
@@ -60,7 +58,6 @@ namespace KMLabs.ZakaInsights.DocumentsImporter.Statements.Banks.Capitec.Persist
                 {
                     account.Name = CleanAccountName(data.AccountName, data.AccountType);
                 }
-                ApplySavingsOptions(account, options);
                 await _db.SaveChangesAsync(ct);
             }
 
@@ -189,22 +186,6 @@ namespace KMLabs.ZakaInsights.DocumentsImporter.Statements.Banks.Capitec.Persist
         private static string Normalize(string value)
         {
             return value.Trim().ToUpperInvariant();
-        }
-
-        private static void ApplySavingsOptions(Account account, StatementImportOptions? options)
-        {
-            if (options == null)
-            {
-                return;
-            }
-
-            account.IsSavingsAccount = options.IsSavingsAccount;
-            account.SavingsName = CleanSavingsName(options.SavingsName);
-        }
-
-        private static string? CleanSavingsName(string? value)
-        {
-            return string.IsNullOrWhiteSpace(value) ? null : value.Trim();
         }
 
         private static string CleanAccountName(string? value, string fallback)

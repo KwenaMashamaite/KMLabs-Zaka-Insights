@@ -220,9 +220,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Documents.Pages
                 {
                     UploadMode.Statements => await StatementUploadService.UploadAsync(
                         SelectedStatementProvider,
-                        selectedFiles,
-                        false,
-                        null),
+                        selectedFiles),
                     UploadMode.Transactions => await StatementUploadService.UploadTransactionsAsync(
                         SelectedTransactionProvider,
                         selectedFiles),

@@ -1,7 +1,7 @@
 namespace KMLabs.ZakaInsights.DTOs.Budgets
 {
     public sealed record BudgetComponent(
-        int BudgetId,
+        int BudgetItemId,
         string Name,
         decimal Amount,
         decimal SpentAmount,

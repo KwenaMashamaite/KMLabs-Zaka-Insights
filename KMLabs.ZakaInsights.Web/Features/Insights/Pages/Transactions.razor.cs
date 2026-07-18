@@ -335,9 +335,11 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
 
         private IReadOnlyList<CategoryTransactionGroup> CategoryTransactionGroups => BuildCategoryTransactionGroups();
 
-        private TransactionCategory? SelectedTransactionCategory =>
-            transactionCategories.FirstOrDefault(category => category.Id == selectedCategoryId) ??
-            VisibleTransactionCategories.FirstOrDefault();
+        private TransactionCategory? SelectedTransactionCategory => Clean(categoryListSearch) == null
+            ? transactionCategories.FirstOrDefault(category => category.Id == selectedCategoryId) ??
+                VisibleTransactionCategories.FirstOrDefault()
+            : VisibleTransactionCategories.FirstOrDefault(category => category.Id == selectedCategoryId) ??
+                VisibleTransactionCategories.FirstOrDefault();
 
         private IReadOnlyList<TransactionCategory> VisibleTransactionCategories =>
             transactionCategories
@@ -1598,6 +1600,27 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
             categoryNavigationBackIds = [];
             categoryNavigationForwardIds = [];
             await SelectTransactionCategoryCore(categoryId);
+        }
+
+        private async Task OnCategoryListSearchChanged(ChangeEventArgs args)
+        {
+            categoryListSearch = args.Value?.ToString();
+            var previousCategoryId = selectedCategoryId;
+            var visibleCategories = VisibleTransactionCategories;
+
+            if (!selectedCategoryId.HasValue ||
+                visibleCategories.All(category => category.Id != selectedCategoryId.Value))
+            {
+                selectedCategoryId = visibleCategories.FirstOrDefault()?.Id;
+                categoryNavigationBackIds = [];
+                categoryNavigationForwardIds = [];
+            }
+
+            if (previousCategoryId != selectedCategoryId)
+            {
+                categoryDetailView = CategoryDetailView.Transactions;
+                await LoadSelectedCategoryTransactionsAsync();
+            }
         }
 
         private async Task NavigateToTransactionCategory(int categoryId)

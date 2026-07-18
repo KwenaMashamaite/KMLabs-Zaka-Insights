@@ -2,8 +2,10 @@ using System.Transactions;
 using AutoMapper;
 using KMLabs.ZakaInsights.Application.Interfaces;
 using KMLabs.ZakaInsights.Application.Mapping;
+using KMLabs.ZakaInsights.Application.Providers;
 using KMLabs.ZakaInsights.Application.Security;
 using KMLabs.ZakaInsights.DataAccess.Savings.Context;
+using KMLabs.ZakaInsights.DTOs.Financial;
 using KMLabs.ZakaInsights.DTOs.Savings;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -15,14 +17,14 @@ using SavingsTargetEntity = KMLabs.ZakaInsights.DataAccess.Savings.Entities.Savi
 namespace KMLabs.ZakaInsights.Application.Services
 {
     /// <inheritdoc />
-    public sealed class SavingsService : ISavingsService
+    internal sealed class SavingsService : ISavingsService
     {
         private const string GoalMet = "Met";
         private const string GoalFailed = "Failed";
         private const string GoalInProgress = "In progress";
 
         private readonly SavingsDbContext _savingsDb;
-        private readonly IDiscoveryBankService _discoveryBankService;
+        private readonly IReadOnlyDictionary<string, IFinancialProviderAdapter> _providers;
         private readonly ICurrentUserContext _currentUser;
         private readonly ILogger<SavingsService> _logger;
         private readonly IMapper _mapper;
@@ -31,19 +33,21 @@ namespace KMLabs.ZakaInsights.Application.Services
         /// Creates a new savings service.
         /// </summary>
         /// <param name="savingsDb">The savings data context.</param>
-        /// <param name="discoveryBankService">The Discovery Bank service used to read savings accounts.</param>
+        /// <param name="providers">The registered financial provider adapters used to read savings accounts and contributions.</param>
         /// <param name="currentUser">The signed-in user context.</param>
         /// <param name="logger">The logger used for savings diagnostics.</param>
         /// <param name="mapper">The object mapper.</param>
         public SavingsService(
             SavingsDbContext savingsDb,
-            IDiscoveryBankService discoveryBankService,
+            IEnumerable<IFinancialProviderAdapter> providers,
             ICurrentUserContext currentUser,
             ILogger<SavingsService> logger,
             IMapper mapper)
         {
             _savingsDb = savingsDb;
-            _discoveryBankService = discoveryBankService;
+            _providers = providers.ToDictionary(
+                provider => provider.Provider.Key,
+                StringComparer.OrdinalIgnoreCase);
             _currentUser = currentUser;
             _logger = logger;
             _mapper = mapper;
@@ -54,10 +58,64 @@ namespace KMLabs.ZakaInsights.Application.Services
         {
             _logger.LogDebug("Getting savings accounts.");
 
-            var discoveryAccounts = await _discoveryBankService.GetSavingsAccountsAsync(ct);
+            var accounts = await GetSavingsAccountRecordsAsync(ct);
 
-            return discoveryAccounts
-                .OrderBy(account => account.DisplayName)
+            return accounts
+                .Select(account => new SavingsAccountInfo(
+                    _providers[account.Provider].Provider.DisplayName,
+                    account.AccountNumber,
+                    account.AccountType,
+                    account.Name,
+                    account.Name,
+                    account.CurrentBalance ?? 0m))
+                .OrderBy(account => account.Provider)
+                .ThenBy(account => account.DisplayName)
+                .ThenBy(account => account.AccountNumber)
+                .ToList();
+        }
+
+        /// <inheritdoc />
+        public async Task<IReadOnlyList<SavingsContribution>> GetContributionsAsync(CancellationToken ct = default)
+        {
+            var savingsAccounts = await GetSavingsAccountRecordsAsync(ct);
+            if (savingsAccounts.Count == 0)
+            {
+                return [];
+            }
+
+            var contributions = new List<SavingsContribution>();
+            foreach (var providerAccounts in savingsAccounts.GroupBy(account => account.Provider, StringComparer.OrdinalIgnoreCase))
+            {
+                if (!_providers.TryGetValue(providerAccounts.Key, out var provider))
+                {
+                    continue;
+                }
+
+                var accountLookup = providerAccounts.ToDictionary(
+                    account => account.AccountNumber,
+                    StringComparer.OrdinalIgnoreCase);
+                var result = await provider.QueryTransactionsAsync(
+                    new ZInTransactionFilter
+                    {
+                        AccountNumbers = accountLookup.Keys.ToList(),
+                        Flow = ZInTransactionFlow.MoneyIn
+                    },
+                    ct);
+
+                contributions.AddRange(result.Transactions
+                    .Where(transaction =>
+                        transaction.MoneyIn.HasValue &&
+                        accountLookup.ContainsKey(transaction.AccountNumber))
+                    .Select(transaction => new SavingsContribution(
+                        transaction.AccountNumber,
+                        accountLookup[transaction.AccountNumber].Name,
+                        transaction.Date,
+                        Math.Abs(transaction.MoneyIn!.Value))));
+            }
+
+            return contributions
+                .OrderBy(contribution => contribution.Date)
+                .ThenBy(contribution => contribution.AccountName)
                 .ToList();
         }
 
@@ -436,11 +494,27 @@ namespace KMLabs.ZakaInsights.Application.Services
 
         private async Task<IReadOnlyDictionary<string, SavingsAccountInfo>> GetSavingsAccountLookupAsync(CancellationToken ct)
         {
-            var accounts = await _discoveryBankService.GetSavingsAccountsAsync(ct);
+            var accounts = await GetSavingsAccountsAsync(ct);
 
             return accounts.ToDictionary(
                 account => account.AccountNumber,
                 StringComparer.OrdinalIgnoreCase);
+        }
+
+        private async Task<IReadOnlyList<ZInAccount>> GetSavingsAccountRecordsAsync(CancellationToken ct)
+        {
+            var accounts = new List<ZInAccount>();
+            foreach (var provider in _providers.Values)
+            {
+                accounts.AddRange(await provider.GetAccountsAsync(ct));
+            }
+
+            return accounts
+                .Where(account => account.Kind == ZInAccountKind.Savings)
+                .OrderBy(account => account.Provider)
+                .ThenBy(account => account.Name)
+                .ThenBy(account => account.AccountNumber)
+                .ToList();
         }
 
         private static string ValidateAccountNumber(

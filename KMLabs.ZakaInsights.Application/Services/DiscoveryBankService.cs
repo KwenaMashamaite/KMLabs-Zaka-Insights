@@ -58,7 +58,6 @@ namespace KMLabs.ZakaInsights.Application.Services
         /// <inheritdoc />
         public async Task ImportStatementAsync(
             Stream stream,
-            StatementImportOptions? options = null,
             CancellationToken ct = default)
         {
             _logger.LogDebug("Importing Discovery PDF statement.");
@@ -68,7 +67,7 @@ namespace KMLabs.ZakaInsights.Application.Services
                 DiscoveryStatementImportType.Pdf,
                 stream,
                 _currentUser.UserId,
-                ToImporterOptions(options),
+                options: null,
                 ct);
 
             await ApplyFutureTransactionCategoryOverridesAsync(ct);
@@ -87,7 +86,7 @@ namespace KMLabs.ZakaInsights.Application.Services
                 DiscoveryStatementImportType.Csv,
                 stream,
                 _currentUser.UserId,
-                new ImporterStatementImportOptions(false, null, fileName),
+                new ImporterStatementImportOptions(fileName),
                 ct);
 
             await ApplyFutureTransactionCategoryOverridesAsync(ct);
@@ -107,7 +106,7 @@ namespace KMLabs.ZakaInsights.Application.Services
                 try
                 {
                     await using var stream = file.OpenReadStream();
-                    await ImportStatementAsync(stream, file.Options, ct);
+                    await ImportStatementAsync(stream, ct);
 
                     results.Add(new StatementImportFileResult(
                         file.FileName,
@@ -168,8 +167,6 @@ namespace KMLabs.ZakaInsights.Application.Services
                     account.AccountNumber,
                     account.AccountType.ToString(),
                     account.Name,
-                    account.AccountType == DiscoveryAccountType.SavingsAccount,
-                    account.SavingsName,
                     statement?.ClosingBalance,
                     statement?.OpeningBalance,
                     null,
@@ -188,9 +185,11 @@ namespace KMLabs.ZakaInsights.Application.Services
                         .ToList(),
                     StatementHistory: account.Statements
                         .GroupBy(item => new DateTime(item.PeriodTo.Year, item.PeriodTo.Month, 1))
-                        .Select(group => new StatementHistoryItem(
-                            group.Key,
-                            group.Max(item => item.CreatedAtUtc)))
+                        .Select(group =>
+                        {
+                            var latest = group.OrderByDescending(item => item.CreatedAtUtc).ThenByDescending(item => item.Id).First();
+                            return new StatementHistoryItem(group.Key, latest.CreatedAtUtc, latest.DocumentId);
+                        })
                         .OrderByDescending(item => item.Month)
                         .ToList());
             }).ToList();
@@ -216,9 +215,7 @@ namespace KMLabs.ZakaInsights.Application.Services
             return new BankAccountInfo(
                 account.AccountNumber,
                 account.AccountType.ToString(),
-                account.Name,
-                account.AccountType == DiscoveryAccountType.SavingsAccount,
-                account.SavingsName);
+                account.Name);
         }
 
         /// <inheritdoc />
@@ -392,7 +389,7 @@ namespace KMLabs.ZakaInsights.Application.Services
                     account.AccountNumber,
                     account.AccountType.ToString(),
                     account.Name,
-                    account.SavingsName ?? account.Name,
+                    account.Name,
                     account.Statements
                         .OrderByDescending(statement => statement.PeriodTo)
                         .ThenByDescending(statement => statement.Id)
@@ -1046,13 +1043,6 @@ namespace KMLabs.ZakaInsights.Application.Services
                 .Replace("_", string.Empty);
 
             return Enum.TryParse(normalized, ignoreCase: true, out parsedAccountType);
-        }
-
-        private static ImporterStatementImportOptions? ToImporterOptions(StatementImportOptions? options)
-        {
-            return options == null
-                ? null
-                : new ImporterStatementImportOptions(false, options.SavingsName);
         }
 
         private sealed record DiscoverySummaryTransaction(

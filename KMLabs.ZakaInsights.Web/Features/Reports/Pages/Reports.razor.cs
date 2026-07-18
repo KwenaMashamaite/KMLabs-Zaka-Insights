@@ -14,20 +14,20 @@ namespace KMLabs.ZakaInsights.Web.Features.Reports.Pages
         [Inject]
         private IZakaInsightsClient ZakaInsightsClient { get; set; } = default!;
 
-        private IReadOnlyList<Budget> budgets = [];
-        private IReadOnlyList<BudgetSalary> salaries = [];
+        private IReadOnlyList<BudgetItem> budgets = [];
+        private IReadOnlyList<Budget> salaries = [];
         private string? selectedSalaryKey;
         private ReportView selectedReportView = ReportView.Snapshot;
         private BudgetHealthView selectedHealthView = BudgetHealthView.Overspending;
         private bool isLoading;
         private string? errorMessage;
 
-        private BudgetSalary? SelectedSalary => salaries.FirstOrDefault(salary => GetSalaryKey(salary) == selectedSalaryKey);
+        private Budget? SelectedSalary => salaries.FirstOrDefault(salary => GetSalaryKey(salary) == selectedSalaryKey);
 
-        private IReadOnlyList<Budget> PeriodBudgets => SelectedSalary == null
+        private IReadOnlyList<BudgetItem> PeriodBudgets => SelectedSalary == null
             ? []
             : budgets
-                .Where(budget => budget.SalaryId == SelectedSalary.Id && budget.SalaryMonth == SelectedSalary.Month)
+                .Where(budget => budget.BudgetId == SelectedSalary.Id && budget.BudgetMonth == SelectedSalary.Month)
                 .Where(budget => !budget.IsComponent)
                 .OrderBy(budget => budget.IsSystemGenerated)
                 .ThenBy(budget => budget.Name)
@@ -122,8 +122,8 @@ namespace KMLabs.ZakaInsights.Web.Features.Reports.Pages
 
             try
             {
-                salaries = await ZakaInsightsClient.GetAsync<IReadOnlyList<BudgetSalary>>("api/budgets/salaries");
-                budgets = await ZakaInsightsClient.GetAsync<IReadOnlyList<Budget>>("api/budgets");
+                salaries = await ZakaInsightsClient.GetAsync<IReadOnlyList<Budget>>("api/budgets");
+                budgets = await ZakaInsightsClient.GetAsync<IReadOnlyList<BudgetItem>>("api/budgets/items");
                 selectedSalaryKey = GetNullableSalaryKey(GetDefaultSalary());
             }
             catch (Exception ex)
@@ -144,7 +144,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Reports.Pages
             return Task.CompletedTask;
         }
 
-        private BudgetSalary? GetDefaultSalary()
+        private Budget? GetDefaultSalary()
         {
             var today = DateTime.Today;
             return salaries.FirstOrDefault(salary =>
@@ -153,7 +153,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Reports.Pages
                 salaries.FirstOrDefault();
         }
 
-        private static BudgetSpendingReportRow ToReportRow(Budget budget)
+        private static BudgetSpendingReportRow ToReportRow(BudgetItem budget)
         {
             var target = budget.Amount;
             var spent = budget.SpentAmount;
@@ -251,12 +251,12 @@ namespace KMLabs.ZakaInsights.Web.Features.Reports.Pages
                 : Math.Abs(Math.Min(row.Variance, 0m));
         }
 
-        private static string? GetNullableSalaryKey(BudgetSalary? salary)
+        private static string? GetNullableSalaryKey(Budget? salary)
         {
             return salary == null ? null : GetSalaryKey(salary.Id, salary.Month);
         }
 
-        private static string GetSalaryKey(BudgetSalary salary)
+        private static string GetSalaryKey(Budget salary)
         {
             return GetSalaryKey(salary.Id, salary.Month);
         }
@@ -266,7 +266,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Reports.Pages
             return $"{salaryId}:{month.Year:D4}-{month.Month:D2}";
         }
 
-        private static string FormatSalaryPeriod(BudgetSalary salary)
+        private static string FormatSalaryPeriod(Budget salary)
         {
             return $"{salary.Month:MMMM yyyy} ({FormatDate(salary.PeriodStartDate)} - {FormatDate(salary.PeriodEndDate)})";
         }

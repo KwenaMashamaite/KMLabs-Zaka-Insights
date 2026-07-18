@@ -133,7 +133,7 @@ namespace KMLabs.ZakaInsights.Application.Services
                     }
 
                     var localNow = TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, _deliveryDefaults.TimeZone);
-                    var periods = await _budgetService.GetSalariesAsync(ct);
+                    var periods = await _budgetService.GetBudgetsAsync(ct);
                     var nextPeriodEnd = periods
                         .Where(period => period.PeriodEndDate > documentInfo.PeriodEnd)
                         .OrderBy(period => period.PeriodEndDate)

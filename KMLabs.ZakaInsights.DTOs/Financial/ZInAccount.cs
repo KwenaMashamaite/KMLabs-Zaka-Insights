@@ -6,8 +6,6 @@ namespace KMLabs.ZakaInsights.DTOs.Financial
         string AccountType,
         ZInAccountKind Kind,
         string Name,
-        bool IsSavingsAccount,
-        string? SavingsName,
         decimal? CurrentBalance,
         decimal? OpeningBalance,
         decimal? AvailableBalance,

@@ -9,10 +9,6 @@
 
         public string UserId { get; set; } = null!;
 
-        public bool IsSavingsAccount { get; set; }
-
-        public string? SavingsName { get; set; }
-
         public decimal? UtilizationTargetPercent { get; set; }
 
         public int AccountTypeId { get; set; }

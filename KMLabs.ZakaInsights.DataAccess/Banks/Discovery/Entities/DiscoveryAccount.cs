@@ -12,8 +12,6 @@ namespace KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Entities
 
         public string UserId { get; set; } = null!;
 
-        public string? SavingsName { get; set; }
-
         public decimal? UtilizationTargetPercent { get; set; }
 
         public DiscoveryAccountType AccountType { get; set; }

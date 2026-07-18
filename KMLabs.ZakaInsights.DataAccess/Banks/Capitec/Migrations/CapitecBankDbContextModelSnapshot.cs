@@ -38,15 +38,8 @@ namespace KMLabs.ZakaInsights.DataAccess.Banks.Capitec.Migrations
                     b.Property<int>("AccountTypeId")
                         .HasColumnType("integer");
 
-                    b.Property<bool>("IsSavingsAccount")
-                        .HasColumnType("boolean");
-
                     b.Property<string>("Name")
                         .IsRequired()
-                        .HasMaxLength(120)
-                        .HasColumnType("character varying(120)");
-
-                    b.Property<string>("SavingsName")
                         .HasMaxLength(120)
                         .HasColumnType("character varying(120)");
 
@@ -140,6 +133,9 @@ namespace KMLabs.ZakaInsights.DataAccess.Banks.Capitec.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("timestamp with time zone")
                         .HasDefaultValueSql("now()");
+
+                    b.Property<int?>("DocumentId")
+                        .HasColumnType("integer");
 
                     b.Property<DateTime>("FromDate")
                         .HasColumnType("timestamp with time zone");

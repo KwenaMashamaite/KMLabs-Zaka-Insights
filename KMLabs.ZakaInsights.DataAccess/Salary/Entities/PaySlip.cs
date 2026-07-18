@@ -57,6 +57,11 @@ namespace KMLabs.ZakaInsights.DataAccess.Salary.Entities
         public DateTime UploadedAtUtc { get; set; }
 
         /// <summary>
+        /// Gets or sets the stored document identifier, when the source document is retained.
+        /// </summary>
+        public int? DocumentId { get; set; }
+
+        /// <summary>
         /// Gets or sets the payslip line items.
         /// </summary>
         public ICollection<PaySlipItem> Items { get; set; } = new List<PaySlipItem>();

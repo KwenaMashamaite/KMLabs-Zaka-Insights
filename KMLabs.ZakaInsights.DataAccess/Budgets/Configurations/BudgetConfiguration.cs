@@ -16,37 +16,24 @@ namespace KMLabs.ZakaInsights.DataAccess.Budgets.Configurations
                 .IsRequired()
                 .HasMaxLength(128);
 
-            builder.Property(budget => budget.Name)
-                .IsRequired()
-                .HasMaxLength(120);
-
-            builder.Property(budget => budget.Icon)
-                .IsRequired()
-                .HasMaxLength(40);
-
             builder.Property(budget => budget.Amount)
                 .HasPrecision(18, 2);
 
-            builder.Property(budget => budget.IsSystemGenerated)
+            builder.Property(budget => budget.PayDay)
                 .IsRequired();
 
-            builder.Property(budget => budget.IsRecurring)
-                .HasDefaultValue(false);
+            builder.Property(budget => budget.IsCommitted)
+                .IsRequired();
 
-            builder.Property(budget => budget.SalaryMonth);
+            builder.Property(budget => budget.IsFinalized)
+                .IsRequired();
 
-            builder.Property(budget => budget.TransactionCategoryName)
-                .HasMaxLength(120);
-
-            builder.HasOne(budget => budget.Salary)
-                .WithMany(salary => salary.Budgets)
-                .HasForeignKey(budget => budget.SalaryId)
-                .OnDelete(DeleteBehavior.Restrict);
-
-            builder.HasMany(budget => budget.Rules)
-                .WithOne(rule => rule.Budget)
-                .HasForeignKey(rule => rule.BudgetId)
-                .OnDelete(DeleteBehavior.Cascade);
+            builder.HasIndex(budget => new
+            {
+                budget.UserId,
+                budget.FromMonth,
+                budget.ToMonth
+            });
         }
     }
 }

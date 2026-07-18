@@ -4,7 +4,7 @@ using Microsoft.EntityFrameworkCore;
 namespace KMLabs.ZakaInsights.DataAccess.Budgets.Context
 {
     /// <summary>
-    /// Provides persistence for budgets, salary allocations, components and rules.
+    /// Provides persistence for budgets, budget items, components and rules.
     /// </summary>
     public sealed class BudgetsDbContext : DbContext
     {
@@ -23,11 +23,11 @@ namespace KMLabs.ZakaInsights.DataAccess.Budgets.Context
             _dataEncryptor = dataEncryptor;
         }
 
+        /// <summary>Gets the budget items.</summary>
+        public DbSet<BudgetItem> BudgetItems => Set<BudgetItem>();
+
         /// <summary>Gets the budgets.</summary>
         public DbSet<Budget> Budgets => Set<Budget>();
-
-        /// <summary>Gets the salary amounts allocated to budgets.</summary>
-        public DbSet<BudgetSalary> BudgetSalaries => Set<BudgetSalary>();
 
         /// <summary>Gets the budget rules.</summary>
         public DbSet<BudgetRule> BudgetRules => Set<BudgetRule>();

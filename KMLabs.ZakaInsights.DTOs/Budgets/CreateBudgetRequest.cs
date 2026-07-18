@@ -1,16 +1,17 @@
 namespace KMLabs.ZakaInsights.DTOs.Budgets
 {
+    /// <summary>
+    /// Provides the values required to create a budget for a financial period.
+    /// </summary>
+    /// <param name="Amount">The total amount available to the budget.</param>
+    /// <param name="PayDay">The day used to calculate the budget period.</param>
+    /// <param name="FromMonth">The first month covered by the budget.</param>
+    /// <param name="ToMonth">The last month covered by the budget.</param>
+    /// <param name="Confirmed">Whether the user confirmed the proposed budget.</param>
     public sealed record CreateBudgetRequest(
-        string Name,
         decimal Amount,
-        int SalaryId,
-        DateTime SalaryMonth,
-        DateTime? FromDate,
-        DateTime? ToDate,
-        bool IsRecurring,
-        int? TransactionCategoryId,
-        IReadOnlyList<CreateBudgetRuleRequest> Rules,
-        IReadOnlyList<int> ComponentBudgetIds,
-        IReadOnlyList<int> ExcludedComponentBudgetIds,
-        string? Icon = null);
+        int PayDay,
+        DateTime FromMonth,
+        DateTime ToMonth,
+        bool Confirmed);
 }

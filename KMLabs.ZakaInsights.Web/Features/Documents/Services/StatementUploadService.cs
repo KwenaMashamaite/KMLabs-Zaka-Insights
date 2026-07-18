@@ -55,8 +55,6 @@ namespace KMLabs.ZakaInsights.Web.Features.Documents.Services
         public async Task<StatementUploadResult> UploadAsync(
             StatementProviderOption provider,
             IReadOnlyCollection<IBrowserFile> files,
-            bool isSavingsAccount,
-            string? savingsName,
             CancellationToken ct = default)
         {
             var results = new List<StatementUploadFileResult>();
@@ -65,7 +63,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Documents.Services
             {
                 try
                 {
-                    var result = await UploadFileAsync(provider, file, isSavingsAccount, savingsName, ct);
+                    var result = await UploadFileAsync(provider, file, ct);
                     results.Add(new StatementUploadFileResult(file.Name, result.Success, result.Message));
                 }
                 catch (Exception ex)
@@ -138,16 +136,12 @@ namespace KMLabs.ZakaInsights.Web.Features.Documents.Services
         private async Task<StatementUploadResult> UploadFileAsync(
             StatementProviderOption provider,
             IBrowserFile file,
-            bool isSavingsAccount,
-            string? savingsName,
             CancellationToken ct)
         {
             using var content = new MultipartFormDataContent();
             await using var stream = file.OpenReadStream(long.MaxValue, ct);
             using var fileContent = new StreamContent(stream);
 
-            content.Add(new StringContent(isSavingsAccount.ToString()), "isSavingsAccount");
-            content.Add(new StringContent(isSavingsAccount ? savingsName?.Trim() ?? string.Empty : string.Empty), "savingsName");
             content.Add(fileContent, "file", file.Name);
 
             using var response = await _zakaInsightsClient.PostMultipartAsync(provider.SingleFileEndpoint, content, ct);

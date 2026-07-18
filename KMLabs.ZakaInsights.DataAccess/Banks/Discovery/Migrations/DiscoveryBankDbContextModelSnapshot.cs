@@ -43,10 +43,6 @@ namespace KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Migrations
                         .HasMaxLength(120)
                         .HasColumnType("character varying(120)");
 
-                    b.Property<string>("SavingsName")
-                        .HasMaxLength(120)
-                        .HasColumnType("character varying(120)");
-
                     b.Property<string>("UserId")
                         .IsRequired()
                         .HasMaxLength(64)
@@ -83,6 +79,9 @@ namespace KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("timestamp with time zone")
                         .HasDefaultValueSql("now()");
+
+                    b.Property<int?>("DocumentId")
+                        .HasColumnType("integer");
 
                     b.Property<string>("Name")
                         .IsRequired()

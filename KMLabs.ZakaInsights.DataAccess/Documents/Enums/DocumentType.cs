@@ -1,0 +1,23 @@
+namespace KMLabs.ZakaInsights.DataAccess.Documents.Enums
+{
+    /// <summary>
+    /// Identifies the kind of document stored by the application.
+    /// </summary>
+    public enum DocumentType
+    {
+        /// <summary>
+        /// A bank statement document.
+        /// </summary>
+        Statement = 1,
+
+        /// <summary>
+        /// A transaction import document.
+        /// </summary>
+        TransactionFile = 2,
+
+        /// <summary>
+        /// A payslip document.
+        /// </summary>
+        PaySlip = 3
+    }
+}

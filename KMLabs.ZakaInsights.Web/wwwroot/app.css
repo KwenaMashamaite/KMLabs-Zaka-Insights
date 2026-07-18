@@ -2833,6 +2833,76 @@ body.dark-mode .apexcharts-menu-item:hover {
     width: min(360px, 100%);
 }
 
+.savings-contributions-view {
+    min-width: 0;
+}
+
+.savings-contributions-panel {
+    min-height: 470px;
+}
+
+.savings-contributions-heading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 18px;
+}
+
+.savings-contribution-filters {
+    width: min(220px, 100%);
+}
+
+.savings-contribution-filters.custom-date-filter-group {
+    width: min(720px, 100%);
+}
+
+.savings-contribution-summary {
+    grid-template-columns: minmax(220px, 340px);
+    margin-top: 16px;
+}
+
+.savings-contribution-summary .overview-metric small {
+    color: #757575;
+    font-size: 0.76rem;
+    font-weight: 760;
+}
+
+body.dark-mode .savings-contribution-summary .overview-metric small {
+    color: #bdbdbd;
+}
+
+.savings-contributions-chart {
+    min-width: 0;
+    margin-top: 16px;
+}
+
+.savings-contributions-loading {
+    min-height: 360px;
+    display: grid;
+    place-items: center;
+}
+
+.savings-contributions-empty {
+    min-height: 330px;
+}
+
+@media (max-width: 640px) {
+    .savings-contributions-heading {
+        align-items: stretch;
+        flex-direction: column;
+    }
+
+    .savings-contribution-filters,
+    .savings-contribution-filters.custom-date-filter-group {
+        width: 100%;
+    }
+
+    .savings-contribution-summary {
+        grid-template-columns: 1fr;
+    }
+}
+
 .savings-overview-grid,
 .savings-target-grid {
     display: grid;
@@ -4352,6 +4422,23 @@ body.dark-mode .apexcharts-menu-item:hover {
 
 .budgets-list-panel .savings-create-goal-button {
     margin-bottom: 0;
+}
+
+.budget-list-actions {
+    display: grid;
+    gap: 8px;
+}
+
+.budget-finalized-label {
+    min-height: 36px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid var(--app-border);
+    border-radius: 8px;
+    color: var(--app-muted);
+    font-weight: 700;
+    text-align: center;
 }
 
 .budget-list {

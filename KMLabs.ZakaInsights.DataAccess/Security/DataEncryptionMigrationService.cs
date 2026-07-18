@@ -103,8 +103,8 @@ public sealed class DataEncryptionMigrationService : IDataEncryptionMigrationSer
         await RewriteAsync(_discoveryDb, _discoveryDb.Statements, cancellationToken);
         await RewriteAsync(_discoveryDb, _discoveryDb.Transactions, cancellationToken);
 
+        await RewriteAsync(_budgetsDb, _budgetsDb.BudgetItems, cancellationToken);
         await RewriteAsync(_budgetsDb, _budgetsDb.Budgets, cancellationToken);
-        await RewriteAsync(_budgetsDb, _budgetsDb.BudgetSalaries, cancellationToken);
 
         await RewriteAsync(_savingsDb, _savingsDb.Goals, cancellationToken);
         await RewriteAsync(_savingsDb, _savingsDb.Targets, cancellationToken);

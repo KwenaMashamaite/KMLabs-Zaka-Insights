@@ -19,8 +19,12 @@ namespace KMLabs.ZakaInsights.Web.Features.Savings.Pages
         private const string AllAccountsValue = "";
 
         private readonly ApexCharts.ApexChartOptions<SavingsAllocationPoint> savingsAllocationChartOptions = ZakaApexChartOptions.Currency<SavingsAllocationPoint>();
+        private readonly ApexCharts.ApexChartOptions<SavingsContributionPoint> savingsContributionChartOptions = CreateSavingsContributionChartOptions();
 
         private SavingsView activeView = SavingsView.Current;
+        private ContributionPeriod contributionPeriod = ContributionPeriod.SixMonths;
+        private DateTime? contributionFromDate = new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1).AddMonths(-5);
+        private DateTime? contributionToDate = DateTime.Today;
         private string selectedAccountNumber = AllAccountsValue;
         private string? goalName;
         private decimal? goalTargetAmount;
@@ -50,6 +54,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Savings.Pages
         private IReadOnlyList<SavingsAccountInfo> savingsAccounts = [];
         private IReadOnlyList<SavingsGoal> savingsGoals = [];
         private IReadOnlyList<SavingsTarget> savingsTargets = [];
+        private IReadOnlyList<SavingsContribution> savingsContributions = [];
 
         private bool IsAnyDialogOpen =>
             isTargetDialogOpen ||
@@ -66,6 +71,42 @@ namespace KMLabs.ZakaInsights.Web.Features.Savings.Pages
         private IReadOnlyList<SavingsAllocationPoint> SavingsAllocationPoints => VisibleSavingsAccounts
             .Select(account => new SavingsAllocationPoint(account.DisplayName, account.CurrentBalance))
             .ToList();
+
+        private IReadOnlyList<SavingsContribution> VisibleSavingsContributions => savingsContributions
+            .Where(contribution =>
+                string.IsNullOrWhiteSpace(selectedAccountNumber) ||
+                string.Equals(contribution.AccountNumber, selectedAccountNumber, StringComparison.OrdinalIgnoreCase))
+            .ToList();
+
+        private IReadOnlyList<SavingsContributionPoint> SavingsContributionPoints => BuildContributionPoints();
+
+        private decimal TotalContributions => isLoading
+            ? 0m
+            : VisibleContributionsInPeriod.Sum(contribution => contribution.Amount);
+
+        private bool IsContributionCustomDateRange => contributionPeriod == ContributionPeriod.Custom;
+
+        private string ContributionPeriodLabel => contributionPeriod switch
+        {
+            ContributionPeriod.ThreeMonths => "Last 3 months",
+            ContributionPeriod.SixMonths => "Last 6 months",
+            ContributionPeriod.TwelveMonths => "Last 12 months",
+            ContributionPeriod.AllTime => "All time",
+            _ => BuildContributionCustomDateLabel()
+        };
+
+        private IReadOnlyList<SavingsContribution> VisibleContributionsInPeriod
+        {
+            get
+            {
+                var fromDate = GetContributionPeriodStart();
+                var toDate = GetContributionPeriodEnd();
+                return VisibleSavingsContributions
+                    .Where(contribution => !fromDate.HasValue || contribution.Date.Date >= fromDate.Value.Date)
+                    .Where(contribution => !toDate.HasValue || contribution.Date.Date <= toDate.Value.Date)
+                    .ToList();
+            }
+        }
 
         private SavingsGoal? ActiveGoal => string.IsNullOrWhiteSpace(selectedAccountNumber)
             ? null
@@ -135,6 +176,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Savings.Pages
         private string ActiveViewTitle => activeView switch
         {
             SavingsView.Targets => "Savings targets",
+            SavingsView.Contributions => "Savings contributions",
             _ => "Current savings"
         };
 
@@ -209,6 +251,32 @@ namespace KMLabs.ZakaInsights.Web.Features.Savings.Pages
         {
             activeView = view;
             EnsureAccountSelectedForTargets();
+        }
+
+        private Task OnContributionPeriodChanged(ContributionPeriod value)
+        {
+            contributionPeriod = value;
+            if (value == ContributionPeriod.Custom)
+            {
+                contributionFromDate ??= new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1).AddMonths(-5);
+                contributionToDate ??= DateTime.Today;
+            }
+
+            return Task.CompletedTask;
+        }
+
+        private Task OnContributionFromDateChanged(DateTime? value)
+        {
+            contributionFromDate = value;
+            contributionPeriod = ContributionPeriod.Custom;
+            return Task.CompletedTask;
+        }
+
+        private Task OnContributionToDateChanged(DateTime? value)
+        {
+            contributionToDate = value;
+            contributionPeriod = ContributionPeriod.Custom;
+            return Task.CompletedTask;
         }
 
         private Task OnSelectedAccountChanged(string value)
@@ -537,6 +605,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Savings.Pages
             {
                 savingsAccounts = await ZakaInsightsClient.GetAsync<IReadOnlyList<SavingsAccountInfo>>("api/savings/accounts");
                 savingsGoals = await ZakaInsightsClient.GetAsync<IReadOnlyList<SavingsGoal>>("api/savings/goals");
+                savingsContributions = await ZakaInsightsClient.GetAsync<IReadOnlyList<SavingsContribution>>("api/savings/contributions");
                 savingsTargets = savingsGoals.SelectMany(goal => goal.Targets).ToList();
                 SyncSelectedAccounts();
                 EnsureAccountSelectedForTargets();
@@ -547,6 +616,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Savings.Pages
                 savingsAccounts = [];
                 savingsGoals = [];
                 savingsTargets = [];
+                savingsContributions = [];
                 errorMessage = ex.Message;
             }
             finally
@@ -694,9 +764,98 @@ namespace KMLabs.ZakaInsights.Web.Features.Savings.Pages
             return value < 0m ? $"(R{amount})" : $"R{amount}";
         }
 
+        private static ApexCharts.ApexChartOptions<SavingsContributionPoint> CreateSavingsContributionChartOptions()
+        {
+            var options = ZakaApexChartOptions.Currency<SavingsContributionPoint>();
+            options.Xaxis = new ApexCharts.XAxis
+            {
+                Title = new ApexCharts.AxisTitle
+                {
+                    Text = "Contribution period"
+                }
+            };
+            options.Yaxis =
+            [
+                new ApexCharts.YAxis
+                {
+                    Title = new ApexCharts.AxisTitle
+                    {
+                        Text = "Contribution amount (R)"
+                    }
+                }
+            ];
+
+            return options;
+        }
+
         private static string FormatDate(DateTime value)
         {
             return value == default ? "-" : value.ToString("dd MMM yyyy", CultureInfo.InvariantCulture);
+        }
+
+        private IReadOnlyList<SavingsContributionPoint> BuildContributionPoints()
+        {
+            var contributions = VisibleContributionsInPeriod;
+            if (contributions.Count == 0)
+            {
+                return [];
+            }
+
+            var firstMonth = GetContributionPeriodStart() is { } periodStart
+                ? new DateTime(periodStart.Year, periodStart.Month, 1)
+                : new DateTime(contributions.Min(contribution => contribution.Date).Year, contributions.Min(contribution => contribution.Date).Month, 1);
+            var periodEnd = GetContributionPeriodEnd() ?? DateTime.Today;
+            var lastMonth = new DateTime(periodEnd.Year, periodEnd.Month, 1);
+            var totals = contributions
+                .GroupBy(contribution => new DateTime(contribution.Date.Year, contribution.Date.Month, 1))
+                .ToDictionary(group => group.Key, group => group.Sum(contribution => contribution.Amount));
+            var points = new List<SavingsContributionPoint>();
+
+            for (var month = firstMonth; month <= lastMonth; month = month.AddMonths(1))
+            {
+                points.Add(new SavingsContributionPoint(
+                    month.ToString("MMM yyyy", CultureInfo.InvariantCulture),
+                    totals.GetValueOrDefault(month)));
+            }
+
+            return points;
+        }
+
+        private DateTime? GetContributionPeriodStart()
+        {
+            var currentMonth = new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1);
+            return contributionPeriod switch
+            {
+                ContributionPeriod.ThreeMonths => currentMonth.AddMonths(-2),
+                ContributionPeriod.SixMonths => currentMonth.AddMonths(-5),
+                ContributionPeriod.TwelveMonths => currentMonth.AddMonths(-11),
+                ContributionPeriod.Custom => contributionFromDate?.Date,
+                _ => null
+            };
+        }
+
+        private DateTime? GetContributionPeriodEnd()
+        {
+            return contributionPeriod == ContributionPeriod.Custom
+                ? contributionToDate?.Date
+                : DateTime.Today;
+        }
+
+        private string BuildContributionCustomDateLabel()
+        {
+            return (contributionFromDate, contributionToDate) switch
+            {
+                ({ } from, { } to) when from.Date == to.Date => FormatDate(from),
+                ({ } from, { } to) => $"{FormatDate(from)} to {FormatDate(to)}",
+                ({ } from, null) => $"From {FormatDate(from)}",
+                (null, { } to) => $"Until {FormatDate(to)}",
+                _ => "Custom date"
+            };
+        }
+
+        private string GetContributionChartKey()
+        {
+            return $"{selectedAccountNumber}:{contributionPeriod}";
         }
 
         private static string FormatGoalTimeline(SavingsGoal goal)
@@ -709,11 +868,23 @@ namespace KMLabs.ZakaInsights.Web.Features.Savings.Pages
         private enum SavingsView
         {
             Current,
-            Targets
+            Targets,
+            Contributions
+        }
+
+        private enum ContributionPeriod
+        {
+            ThreeMonths,
+            SixMonths,
+            TwelveMonths,
+            AllTime,
+            Custom
         }
 
         private sealed record SavingsMetric(string Label, string Value);
 
         private sealed record SavingsAllocationPoint(string Name, decimal Amount);
+
+        private sealed record SavingsContributionPoint(string Period, decimal Amount);
     }
 }

@@ -19,14 +19,30 @@ namespace KMLabs.ZakaInsights.Api.Controllers
         /// <summary>
         /// Creates a new budgets controller.
         /// </summary>
-        /// <param name="budgetService">The service that manages budgets and salary allocations.</param>
+        /// <param name="budgetService">The service that manages budgets and their items.</param>
         public BudgetsController(IBudgetService budgetService)
         {
             _budgetService = budgetService;
         }
 
         /// <summary>
-        /// Gets budget plans with spend progress.
+        /// Gets budget items with spend progress.
+        /// </summary>
+        /// <param name="ct">Stops the request when the client disconnects.</param>
+        /// <returns>The user's budget items.</returns>
+        [HttpGet("items")]
+        public async Task<IActionResult> GetBudgetItems(CancellationToken ct)
+        {
+            var budgetItems = await _budgetService.GetBudgetItemsAsync(ct);
+            var result = ApiResponse<IReadOnlyList<BudgetItem>>.SuccessResponse(
+                "Budget items retrieved successfully.",
+                budgetItems);
+
+            return Ok(result);
+        }
+
+        /// <summary>
+        /// Gets budgets available for planning.
         /// </summary>
         /// <param name="ct">Stops the request when the client disconnects.</param>
         /// <returns>The user's budgets.</returns>
@@ -42,28 +58,12 @@ namespace KMLabs.ZakaInsights.Api.Controllers
         }
 
         /// <summary>
-        /// Gets salary allocations available for budget planning.
-        /// </summary>
-        /// <param name="ct">Stops the request when the client disconnects.</param>
-        /// <returns>The user's salary allocations.</returns>
-        [HttpGet("salaries")]
-        public async Task<IActionResult> GetSalaries(CancellationToken ct)
-        {
-            var salaries = await _budgetService.GetSalariesAsync(ct);
-            var result = ApiResponse<IReadOnlyList<BudgetSalary>>.SuccessResponse(
-                "Budget salaries retrieved successfully.",
-                salaries);
-
-            return Ok(result);
-        }
-
-        /// <summary>
         /// Prepares the payslip-backed values for a new budget period.
         /// </summary>
         /// <param name="budgetMonth">The month represented by the budget period.</param>
         /// <param name="ct">Stops the request when the client disconnects.</param>
         /// <returns>The proposed budget-period values.</returns>
-        [HttpGet("periods/proposal")]
+        [HttpGet("proposal")]
         public async Task<IActionResult> GetBudgetPeriodProposal(
             [FromQuery] DateTime budgetMonth,
             CancellationToken ct)
@@ -72,7 +72,7 @@ namespace KMLabs.ZakaInsights.Api.Controllers
             {
                 var proposal = await _budgetService.GetBudgetPeriodProposalAsync(budgetMonth, ct);
                 return Ok(ApiResponse<BudgetPeriodProposal>.SuccessResponse(
-                    "Budget period proposal retrieved successfully.",
+                    "Budget proposal retrieved successfully.",
                     proposal));
             }
             catch (InvalidOperationException ex)
@@ -82,22 +82,22 @@ namespace KMLabs.ZakaInsights.Api.Controllers
         }
 
         /// <summary>
-        /// Creates a salary allocation used to constrain budget planning.
+        /// Creates a budget for the requested period.
         /// </summary>
-        /// <param name="request">The salary details.</param>
+        /// <param name="request">The budget details.</param>
         /// <param name="ct">Stops the request when the client disconnects.</param>
-        /// <returns>The created salary allocations.</returns>
-        [HttpPost("salaries")]
-        public async Task<IActionResult> CreateSalary(
-            [FromBody] CreateBudgetSalaryRequest request,
+        /// <returns>The created budgets.</returns>
+        [HttpPost]
+        public async Task<IActionResult> CreateBudget(
+            [FromBody] CreateBudgetRequest request,
             CancellationToken ct)
         {
             try
             {
-                var salaries = await _budgetService.CreateSalaryAsync(request, ct);
-                var result = ApiResponse<IReadOnlyList<BudgetSalary>>.SuccessResponse(
-                    "Budget salary created successfully.",
-                    salaries);
+                var budgets = await _budgetService.CreateBudgetAsync(request, ct);
+                var result = ApiResponse<IReadOnlyList<Budget>>.SuccessResponse(
+                    "Budget created successfully.",
+                    budgets);
 
                 return Ok(result);
             }
@@ -109,24 +109,24 @@ namespace KMLabs.ZakaInsights.Api.Controllers
         }
 
         /// <summary>
-        /// Updates a salary allocation used for budget planning.
+        /// Updates a budget.
         /// </summary>
-        /// <param name="id">The salary allocation identifier.</param>
-        /// <param name="request">The salary details.</param>
+        /// <param name="id">The budget identifier.</param>
+        /// <param name="request">The budget details.</param>
         /// <param name="ct">Stops the request when the client disconnects.</param>
-        /// <returns>The revised salary allocations.</returns>
-        [HttpPut("salaries/{id:int}")]
-        public async Task<IActionResult> UpdateSalary(
+        /// <returns>The revised budgets.</returns>
+        [HttpPut("{id:int}")]
+        public async Task<IActionResult> UpdateBudget(
             int id,
-            [FromBody] UpdateBudgetSalaryRequest request,
+            [FromBody] UpdateBudgetRequest request,
             CancellationToken ct)
         {
             try
             {
-                var salaries = await _budgetService.UpdateSalaryAsync(id, request, ct);
-                var result = ApiResponse<IReadOnlyList<BudgetSalary>>.SuccessResponse(
-                    "Budget salary updated successfully.",
-                    salaries);
+                var budgets = await _budgetService.UpdateBudgetAsync(id, request, ct);
+                var result = ApiResponse<IReadOnlyList<Budget>>.SuccessResponse(
+                    "Budget updated successfully.",
+                    budgets);
 
                 return Ok(result);
             }
@@ -134,6 +134,28 @@ namespace KMLabs.ZakaInsights.Api.Controllers
             {
                 var result = ApiResponse<object>.ErrorResponse(ex.Message);
                 return BadRequest(result);
+            }
+        }
+
+        /// <summary>
+        /// Finalizes a closed budget period and makes its budget items read-only.
+        /// </summary>
+        /// <param name="id">The budget identifier.</param>
+        /// <param name="ct">Stops the request when the client disconnects.</param>
+        /// <returns>The finalized budget period.</returns>
+        [HttpPost("{id:int}/finalize")]
+        public async Task<IActionResult> FinalizeBudget(int id, CancellationToken ct)
+        {
+            try
+            {
+                var budget = await _budgetService.FinalizeBudgetAsync(id, ct);
+                return Ok(ApiResponse<Budget>.SuccessResponse(
+                    "Budget finalized successfully.",
+                    budget));
+            }
+            catch (InvalidOperationException ex)
+            {
+                return BadRequest(ApiResponse<object>.ErrorResponse(ex.Message));
             }
         }
 
@@ -148,25 +170,25 @@ namespace KMLabs.ZakaInsights.Api.Controllers
         {
             var options = await _budgetService.GetRuleOptionsAsync(ct);
             var result = ApiResponse<IReadOnlyList<BudgetRuleOptions>>.SuccessResponse(
-                "Budget rule options retrieved successfully.",
+                "Budget item rule options retrieved successfully.",
                 options);
 
             return Ok(result);
         }
 
         /// <summary>
-        /// Creates a budget plan defined by spend-matching rules.
+        /// Creates a budget item defined by spend-matching rules.
         /// </summary>
         /// <param name="request">The budget details.</param>
         /// <param name="ct">Stops the request when the client disconnects.</param>
-        /// <returns>The budget with its calculated spend progress.</returns>
-        [HttpPost]
-        public async Task<IActionResult> CreateBudget([FromBody] CreateBudgetRequest request, CancellationToken ct)
+        /// <returns>The budget item with its calculated spend progress.</returns>
+        [HttpPost("items")]
+        public async Task<IActionResult> CreateBudgetItem([FromBody] CreateBudgetItemRequest request, CancellationToken ct)
         {
             try
             {
-                var budget = await _budgetService.CreateBudgetAsync(request, ct);
-                var result = ApiResponse<Budget>.SuccessResponse("Budget created successfully.", budget);
+                var budgetItem = await _budgetService.CreateBudgetItemAsync(request, ct);
+                var result = ApiResponse<BudgetItem>.SuccessResponse("Budget item created successfully.", budgetItem);
 
                 return Ok(result);
             }
@@ -178,22 +200,22 @@ namespace KMLabs.ZakaInsights.Api.Controllers
         }
 
         /// <summary>
-        /// Updates a budget plan and its spend-matching rules.
+        /// Updates a budget item and its spend-matching rules.
         /// </summary>
-        /// <param name="id">The budget identifier.</param>
+        /// <param name="id">The budget item identifier.</param>
         /// <param name="request">The budget details.</param>
         /// <param name="ct">Stops the request when the client disconnects.</param>
-        /// <returns>The budget with its calculated spend progress.</returns>
-        [HttpPut("{id:int}")]
-        public async Task<IActionResult> UpdateBudget(
+        /// <returns>The budget item with its calculated spend progress.</returns>
+        [HttpPut("items/{id:int}")]
+        public async Task<IActionResult> UpdateBudgetItem(
             int id,
-            [FromBody] UpdateBudgetRequest request,
+            [FromBody] UpdateBudgetItemRequest request,
             CancellationToken ct)
         {
             try
             {
-                var budget = await _budgetService.UpdateBudgetAsync(id, request, ct);
-                var result = ApiResponse<Budget>.SuccessResponse("Budget updated successfully.", budget);
+                var budgetItem = await _budgetService.UpdateBudgetItemAsync(id, request, ct);
+                var result = ApiResponse<BudgetItem>.SuccessResponse("Budget item updated successfully.", budgetItem);
 
                 return Ok(result);
             }
@@ -205,18 +227,18 @@ namespace KMLabs.ZakaInsights.Api.Controllers
         }
 
         /// <summary>
-        /// Deletes a budget plan.
+        /// Deletes a budget item.
         /// </summary>
-        /// <param name="id">The budget identifier.</param>
+        /// <param name="id">The budget item identifier.</param>
         /// <param name="ct">Stops the request when the client disconnects.</param>
         /// <returns>A success response.</returns>
-        [HttpDelete("{id:int}")]
-        public async Task<IActionResult> DeleteBudget(int id, CancellationToken ct)
+        [HttpDelete("items/{id:int}")]
+        public async Task<IActionResult> DeleteBudgetItem(int id, CancellationToken ct)
         {
             try
             {
-                await _budgetService.DeleteBudgetAsync(id, ct);
-                var result = ApiResponse<object>.SuccessResponse("Budget deleted successfully.");
+                await _budgetService.DeleteBudgetItemAsync(id, ct);
+                var result = ApiResponse<object>.SuccessResponse("Budget item deleted successfully.");
 
                 return Ok(result);
             }
@@ -228,19 +250,19 @@ namespace KMLabs.ZakaInsights.Api.Controllers
         }
 
         /// <summary>
-        /// Gets transactions that contribute to a budget's spend progress.
+        /// Gets transactions that contribute to a budget item's spend progress.
         /// </summary>
-        /// <param name="id">The budget identifier.</param>
+        /// <param name="id">The budget item identifier.</param>
         /// <param name="ct">Stops the request when the client disconnects.</param>
-        /// <returns>The transactions matched by the budget rules.</returns>
-        [HttpGet("{id:int}/transactions")]
-        public async Task<IActionResult> GetBudgetTransactions(int id, CancellationToken ct)
+        /// <returns>The transactions matched by the budget item rules.</returns>
+        [HttpGet("items/{id:int}/transactions")]
+        public async Task<IActionResult> GetBudgetItemTransactions(int id, CancellationToken ct)
         {
             try
             {
-                var transactions = await _budgetService.GetBudgetTransactionsAsync(id, ct);
+                var transactions = await _budgetService.GetBudgetItemTransactionsAsync(id, ct);
                 var result = ApiResponse<IReadOnlyList<BudgetTransaction>>.SuccessResponse(
-                    "Budget transactions retrieved successfully.",
+                    "Budget item transactions retrieved successfully.",
                     transactions);
 
                 return Ok(result);

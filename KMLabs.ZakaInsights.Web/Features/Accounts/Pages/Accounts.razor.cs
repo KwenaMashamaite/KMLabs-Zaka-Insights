@@ -4,6 +4,7 @@ using KMLabs.ZakaInsights.Web.Clients;
 using KMLabs.ZakaInsights.Web.Features.Accounts.Services;
 using KMLabs.ZakaInsights.Web.Shared.Charts;
 using Microsoft.AspNetCore.Components;
+using Microsoft.JSInterop;
 using System.Globalization;
 
 namespace KMLabs.ZakaInsights.Web.Features.Accounts.Pages
@@ -17,6 +18,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Accounts.Pages
         }
 
         private const string AllFilterValue = "";
+        private const string StatementViewerId = "statement-document-viewer";
         [Inject]
         private IZakaInsightsClient ZakaInsightsClient { get; set; } = default!;
 
@@ -26,11 +28,15 @@ namespace KMLabs.ZakaInsights.Web.Features.Accounts.Pages
         [Inject]
         private NavigationManager NavigationManager { get; set; } = default!;
 
+        [Inject]
+        private IJSRuntime Js { get; set; } = default!;
+
         private IReadOnlyList<ZInAccount> accounts = [];
         private string providerFilter = AllFilterValue;
         private ZInAccountKind? accountTypeFilter;
         private string? selectedProvider;
         private string? selectedAccountNumber;
+        private string? accountListSearch;
         private string? accountName;
         private string? errorMessage;
         private string? actionErrorMessage;
@@ -41,10 +47,13 @@ namespace KMLabs.ZakaInsights.Web.Features.Accounts.Pages
         private bool isDeleteStatementDialogOpen;
         private bool isDeleting;
         private bool isDeletingStatement;
+        private bool isStatementDocumentDialogOpen;
+        private bool isLoadingStatementDocument;
         private bool showFilters;
         private bool isLoadingUtilization;
         private string? utilizationErrorMessage;
         private DateTime? statementPendingDeletion;
+        private ZInStatementHistory? selectedStatementDocument;
         private ZInCreditUtilization? combinedCreditUtilization;
         private AccountsWorkspaceView workspaceView;
         private readonly ApexCharts.ApexChartOptions<ZInCreditUtilizationPoint> utilizationChartOptions =
@@ -60,6 +69,16 @@ namespace KMLabs.ZakaInsights.Web.Features.Accounts.Pages
             .ThenBy(account => account.Name)
             .ThenBy(account => account.AccountNumber)
             .ToList();
+
+        private IReadOnlyList<ZInAccount> VisibleAccounts => string.IsNullOrWhiteSpace(accountListSearch)
+            ? FilteredAccounts
+            : FilteredAccounts
+                .Where(account =>
+                    account.Name.Contains(accountListSearch, StringComparison.OrdinalIgnoreCase) ||
+                    account.AccountNumber.Contains(accountListSearch, StringComparison.OrdinalIgnoreCase) ||
+                    GetProviderName(account.Provider).Contains(accountListSearch, StringComparison.OrdinalIgnoreCase) ||
+                    GetAccountTypeLabel(account.Kind).Contains(accountListSearch, StringComparison.OrdinalIgnoreCase))
+                .ToList();
 
         private ZInAccount? SelectedAccount => accounts.FirstOrDefault(account =>
             string.Equals(account.Provider, selectedProvider, StringComparison.OrdinalIgnoreCase) &&
@@ -140,6 +159,12 @@ namespace KMLabs.ZakaInsights.Web.Features.Accounts.Pages
             CaptureFilterState();
         }
 
+        private void OnAccountSearchChanged(ChangeEventArgs args)
+        {
+            accountListSearch = args.Value?.ToString();
+            EnsureFilteredSelection();
+        }
+
         private void RestoreFilterState()
         {
             var snapshot = FilterState.Snapshot;
@@ -185,6 +210,66 @@ namespace KMLabs.ZakaInsights.Web.Features.Accounts.Pages
             };
 
             NavigationManager.NavigateTo(NavigationManager.GetUriWithQueryParameters("/transactions", query));
+        }
+
+        private async Task ViewStatementDocumentAsync(ZInStatementHistory statement)
+        {
+            if (statement.DocumentId is not { } documentId)
+            {
+                return;
+            }
+
+            selectedStatementDocument = statement;
+            isStatementDocumentDialogOpen = true;
+            isLoadingStatementDocument = true;
+            actionErrorMessage = null;
+
+            try
+            {
+                var content = await ZakaInsightsClient.GetBytesAsync($"api/documents/stored/{documentId}");
+                await Js.InvokeVoidAsync("zakaDocuments.show", StatementViewerId, content, "application/pdf");
+            }
+            catch (Exception ex)
+            {
+                actionErrorMessage = ex.Message;
+            }
+            finally
+            {
+                isLoadingStatementDocument = false;
+            }
+        }
+
+        private async Task DownloadStatementDocumentAsync(ZInStatementHistory statement)
+        {
+            if (statement.DocumentId is not { } documentId)
+            {
+                return;
+            }
+
+            try
+            {
+                var content = await ZakaInsightsClient.GetBytesAsync($"api/documents/stored/{documentId}?download=true");
+                var fileName = $"Statement_{statement.Month:MMMM_yyyy}.pdf";
+                await Js.InvokeVoidAsync("zakaDocuments.download", content, "application/pdf", fileName);
+            }
+            catch (Exception ex)
+            {
+                actionErrorMessage = ex.Message;
+            }
+        }
+
+        private async Task CloseStatementDocumentDialogAsync()
+        {
+            isStatementDocumentDialogOpen = false;
+            selectedStatementDocument = null;
+            actionErrorMessage = null;
+            try
+            {
+                await Js.InvokeVoidAsync("zakaDocuments.release", StatementViewerId);
+            }
+            catch (JSDisconnectedException)
+            {
+            }
         }
 
         private async Task SetWorkspaceViewAsync(AccountsWorkspaceView view)
@@ -369,8 +454,8 @@ namespace KMLabs.ZakaInsights.Web.Features.Accounts.Pages
 
         private void EnsureFilteredSelection()
         {
-            if (SelectedAccount != null && FilteredAccounts.Any(IsSelected)) return;
-            var first = FilteredAccounts.FirstOrDefault();
+            if (SelectedAccount != null && VisibleAccounts.Any(IsSelected)) return;
+            var first = VisibleAccounts.FirstOrDefault();
             selectedProvider = first?.Provider;
             selectedAccountNumber = first?.AccountNumber;
         }

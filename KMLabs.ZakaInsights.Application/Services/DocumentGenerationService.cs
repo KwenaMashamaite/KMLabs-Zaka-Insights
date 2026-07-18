@@ -71,9 +71,9 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
     public async Task<IReadOnlyList<GeneratedDocumentInfo>> GetAvailableDocumentsAsync(CancellationToken ct = default)
     {
         var currentMonth = new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1);
-        var salaries = await _budgetService.GetSalariesAsync(ct);
+        var budgets = await _budgetService.GetBudgetsAsync(ct);
 
-        return salaries
+        return budgets
             .Where(item => item.Month.Date < currentMonth)
             .OrderByDescending(item => item.Month)
             .Select(ToInfo)
@@ -84,9 +84,9 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
     public async Task<IReadOnlyList<GeneratedDocumentInfo>> GetDeliverableDocumentsAsync(
         CancellationToken ct = default)
     {
-        var salaries = await _budgetService.GetSalariesAsync(ct);
+        var budgets = await _budgetService.GetBudgetsAsync(ct);
 
-        return salaries
+        return budgets
             .Where(item => item.PeriodEndDate.Date < DateTime.Today)
             .OrderByDescending(item => item.PeriodEndDate)
             .Select(ToInfo)
@@ -102,7 +102,7 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
         var currentMonth = new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1);
         return await GenerateAsync(
             documentId,
-            salary => salary.Month.Date < currentMonth,
+            budget => budget.Month.Date < currentMonth,
             reportType,
             ct);
     }
@@ -115,14 +115,14 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
     {
         return GenerateAsync(
             documentId,
-            salary => salary.PeriodEndDate.Date < DateTime.Today,
+            budget => budget.PeriodEndDate.Date < DateTime.Today,
             reportType,
             ct);
     }
 
     private async Task<GeneratedDocument> GenerateAsync(
         string documentId,
-        Func<BudgetSalary, bool> isEligible,
+        Func<Budget, bool> isEligible,
         BudgetReportType reportType,
         CancellationToken ct)
     {
@@ -135,89 +135,89 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
         var password = await _userSettingsService.GetDocumentPasswordAsync(ct)
             ?? throw new InvalidOperationException(
                 "Set a document password in Settings before viewing documents.");
-        var salaries = await _budgetService.GetSalariesAsync(ct);
-        var salary = salaries.FirstOrDefault(item =>
+        var budgets = await _budgetService.GetBudgetsAsync(ct);
+        var selectedBudget = budgets.FirstOrDefault(item =>
                 GetId(item) == documentId &&
                 isEligible(item))
             ?? throw new KeyNotFoundException("The requested document was not found.");
-        var paySlip = await _salaryService.GetPaySlipAsync(salary.Month.AddMonths(-1), ct);
+        var paySlip = await _salaryService.GetPaySlipAsync(selectedBudget.Month.AddMonths(-1), ct);
         var salaryBreakdown = paySlip == null ? null : BuildSalaryBreakdown(paySlip);
 
-        var allBudgets = await _budgetService.GetBudgetsAsync(ct);
-        var periodBudgets = allBudgets
-            .Where(item => item.SalaryId == salary.Id && item.SalaryMonth == salary.Month && !item.IsComponent)
+        var allBudgetItems = await _budgetService.GetBudgetItemsAsync(ct);
+        var periodBudgetItems = allBudgetItems
+            .Where(item => item.BudgetId == selectedBudget.Id && item.BudgetMonth == selectedBudget.Month && !item.IsComponent)
             .ToList();
-        var incomeBudget = periodBudgets.FirstOrDefault(IsIncomeSystemBudget);
-        var incomeSources = incomeBudget == null
+        var incomeBudgetItem = periodBudgetItems.FirstOrDefault(IsIncomeSystemBudget);
+        var incomeSources = incomeBudgetItem == null
             ? Array.Empty<BudgetIncomeSource>()
-            : BuildIncomeSources(await _budgetService.GetBudgetTransactionsAsync(incomeBudget.Id, ct));
-        var budgets = periodBudgets
+            : BuildIncomeSources(await _budgetService.GetBudgetItemTransactionsAsync(incomeBudgetItem.Id, ct));
+        var budgetItems = periodBudgetItems
             .Where(item => !IsIncomeSystemBudget(item))
             .OrderByDescending(item => item.Amount)
             .ToList();
 
-        var categories = new List<BudgetReportCategory>(budgets.Count);
+        var categories = new List<BudgetReportCategory>(budgetItems.Count);
 
-        foreach (var budget in budgets)
+        foreach (var budgetItem in budgetItems)
         {
             ct.ThrowIfCancellationRequested();
 
-            var transactions = await _budgetService.GetBudgetTransactionsAsync(budget.Id, ct);
+            var transactions = await _budgetService.GetBudgetItemTransactionsAsync(budgetItem.Id, ct);
             var expenses = transactions
                 .Where(item => !item.IsMoneyIn)
                 .OrderBy(item => item.Date)
                 .ToList();
 
-            categories.Add(new BudgetReportCategory(budget, expenses));
+            categories.Add(new BudgetReportCategory(budgetItem, expenses));
         }
 
-        var previousPeriod = await BuildPreviousPeriodAsync(salary, salaries, allBudgets, ct);
-        var report = new BudgetReportData(salary, categories, incomeSources, salaryBreakdown, previousPeriod);
+        var previousPeriod = await BuildPreviousPeriodAsync(selectedBudget, budgets, allBudgetItems, ct);
+        var report = new BudgetReportData(selectedBudget, categories, incomeSources, salaryBreakdown, previousPeriod);
         BudgetAnalysisInsight? analysis = null;
         if (reportType == BudgetReportType.Advanced)
             analysis = await _budgetAnalysisAgent.AnalyzeAsync(report.ToAnalysisInput(), ct);
-        var info = ToInfo(salary);
+        var info = ToInfo(selectedBudget);
 
         ct.ThrowIfCancellationRequested();
         var unprotectedContent = Document.Create(container => Compose(container, report, reportType, analysis, ct)).GeneratePdf();
         ct.ThrowIfCancellationRequested();
         var content = ProtectDocument(unprotectedContent, password, ct);
 
-        var fileName = $"ZakaInsights_Budget_Insight_{reportType}_{salary.Month:MMMM_yyyy}.pdf";
+        var fileName = $"ZakaInsights_Budget_Insight_{reportType}_{selectedBudget.Month:MMMM_yyyy}.pdf";
         return new GeneratedDocument(fileName, ContentType, content);
     }
 
     private async Task<BudgetPreviousPeriod?> BuildPreviousPeriodAsync(
-        BudgetSalary salary,
-        IReadOnlyList<BudgetSalary> salaries,
-        IReadOnlyList<Budget> allBudgets,
+        Budget currentBudget,
+        IReadOnlyList<Budget> budgets,
+        IReadOnlyList<BudgetItem> allBudgets,
         CancellationToken ct)
     {
-        var previousSalary = salaries
-            .Where(item => item.PeriodEndDate < salary.PeriodStartDate)
+        var previousBudget = budgets
+            .Where(item => item.PeriodEndDate < currentBudget.PeriodStartDate)
             .OrderByDescending(item => item.PeriodEndDate)
             .FirstOrDefault();
-        if (previousSalary == null)
+        if (previousBudget == null)
             return null;
 
         var previousBudgets = allBudgets
-            .Where(item => item.SalaryId == previousSalary.Id &&
-                item.SalaryMonth == previousSalary.Month &&
+            .Where(item => item.BudgetId == previousBudget.Id &&
+                item.BudgetMonth == previousBudget.Month &&
                 !item.IsComponent &&
                 !IsIncomeSystemBudget(item))
             .ToList();
         var totalSpend = 0m;
-        foreach (var budget in previousBudgets)
+        foreach (var budgetItem in previousBudgets)
         {
             ct.ThrowIfCancellationRequested();
-            totalSpend += (await _budgetService.GetBudgetTransactionsAsync(budget.Id, ct))
+            totalSpend += (await _budgetService.GetBudgetItemTransactionsAsync(budgetItem.Id, ct))
                 .Where(item => !item.IsMoneyIn)
                 .Sum(item => item.Amount);
         }
 
         var totalBudget = previousBudgets.Sum(item => item.Amount);
         return new BudgetPreviousPeriod(
-            previousSalary.Month,
+            previousBudget.Month,
             totalBudget,
             totalSpend,
             totalSpend - totalBudget);
@@ -244,7 +244,7 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
             .ToList();
     }
 
-    private static bool IsIncomeSystemBudget(Budget budget) =>
+    private static bool IsIncomeSystemBudget(BudgetItem budget) =>
         budget.IsSystemGenerated &&
         string.Equals(budget.Name, IncomeSystemBudgetName, StringComparison.OrdinalIgnoreCase);
 
@@ -573,7 +573,7 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
                 SectionHeading(
                     column,
                     "Daily spending",
-                    $"Daily spending across the full budget period: {report.Salary.PeriodStartDate:dd MMMM yyyy} - {report.Salary.PeriodEndDate:dd MMMM yyyy}.");
+                            $"Daily spending across the full budget period: {report.Budget.PeriodStartDate:dd MMMM yyyy} - {report.Budget.PeriodEndDate:dd MMMM yyyy}.");
 
                 column.Item()
                     .AspectRatio(700f / 340f)
@@ -741,8 +741,8 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
             row.RelativeItem(2).Column(left =>
             {
                 left.Item().Text("BUDGET INSIGHT REPORT").FontSize(9).FontColor(Colors.White);
-                left.Item().PaddingTop(8).Text(report.Salary.Month.ToString("MMMM yyyy")).FontSize(20).Bold().FontColor(Colors.White);
-                left.Item().PaddingTop(18).Text($"Budget period: {report.Salary.PeriodStartDate:dd MMMM yyyy} - {report.Salary.PeriodEndDate:dd MMMM yyyy}").FontSize(8).FontColor(Colors.White);
+                left.Item().PaddingTop(8).Text(report.Budget.Month.ToString("MMMM yyyy")).FontSize(20).Bold().FontColor(Colors.White);
+                left.Item().PaddingTop(18).Text($"Budget period: {report.Budget.PeriodStartDate:dd MMMM yyyy} - {report.Budget.PeriodEndDate:dd MMMM yyyy}").FontSize(8).FontColor(Colors.White);
             });
             row.RelativeItem()
                 .BorderLeft(.5f)
@@ -808,7 +808,7 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
                 DataCell(table.Cell(), Money(report.PreviousPeriod.TotalSpend), "#FFFFFF");
                 DataCell(table.Cell(), VarianceLabel(report.PreviousPeriod.Variance), "#FFFFFF");
             }
-            DataCell(table.Cell(), report.Salary.Month.ToString("MMMM yyyy"), PurpleLight);
+            DataCell(table.Cell(), report.Budget.Month.ToString("MMMM yyyy"), PurpleLight);
             DataCell(table.Cell(), Money(report.TotalBudget), PurpleLight);
             DataCell(table.Cell(), Money(report.TotalSpend), PurpleLight);
             DataCell(table.Cell(), VarianceLabel(report.Variance), PurpleLight);
@@ -818,8 +818,8 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
     private static string BuildPeriodComparisonChart(BudgetReportData report)
     {
         var values = report.PreviousPeriod == null
-            ? new[] { (report.Salary.Month.ToString("MMM yyyy"), report.TotalBudget, report.TotalSpend) }
-            : new[] { (report.PreviousPeriod.Month.ToString("MMM yyyy"), report.PreviousPeriod.TotalBudget, report.PreviousPeriod.TotalSpend), (report.Salary.Month.ToString("MMM yyyy"), report.TotalBudget, report.TotalSpend) };
+            ? new[] { (report.Budget.Month.ToString("MMM yyyy"), report.TotalBudget, report.TotalSpend) }
+            : new[] { (report.PreviousPeriod.Month.ToString("MMM yyyy"), report.PreviousPeriod.TotalBudget, report.PreviousPeriod.TotalSpend), (report.Budget.Month.ToString("MMM yyyy"), report.TotalBudget, report.TotalSpend) };
         var max = NiceAxisMaximum(values.SelectMany(item => new[] { item.Item2, item.Item3 }).Max(), 5);
         var svg = SvgStart(700, 310);
 
@@ -901,7 +901,7 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
             column.Item().PaddingTop(8).Row(row =>
             {
                 row.RelativeItem()
-                    .Text($"Budget Insight Report - {report.Salary.Month:MMMM yyyy}")
+                    .Text($"Budget Insight Report - {report.Budget.Month:MMMM yyyy}")
                     .FontSize(7)
                     .FontColor(Colors.Grey.Darken1);
 
@@ -1632,38 +1632,38 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
     private static string PercentOfIncome(decimal value, decimal income) =>
         $"{Percent(value, income)} of income";
 
-    private static string GetId(BudgetSalary salary) =>
-        $"budget-{salary.Id}-{salary.Month:yyyy-MM}";
+    private static string GetId(Budget budget) =>
+        $"budget-{budget.Id}-{budget.Month:yyyy-MM}";
 
-    private static GeneratedDocumentInfo ToInfo(BudgetSalary salary) =>
+    private static GeneratedDocumentInfo ToInfo(Budget budget) =>
         new(
-            GetId(salary),
-            $"Budget | {salary.Month:MMMM yyyy}",
-            $"{salary.PeriodStartDate:dd MMM yyyy} - {salary.PeriodEndDate:dd MMM yyyy}",
-            $"ZakaInsights_Budget_Report_{salary.Month:MMMM_yyyy}.pdf",
+            GetId(budget),
+            $"Budget | {budget.Month:MMMM yyyy}",
+            $"{budget.PeriodStartDate:dd MMM yyyy} - {budget.PeriodEndDate:dd MMM yyyy}",
+            $"ZakaInsights_Budget_Report_{budget.Month:MMMM_yyyy}.pdf",
             ContentType,
-            salary.PeriodStartDate,
-            salary.PeriodEndDate);
+            budget.PeriodStartDate,
+            budget.PeriodEndDate);
 
     private sealed class BudgetReportData
     {
         public BudgetReportData(
-            BudgetSalary salary,
+            Budget budget,
             IReadOnlyList<BudgetReportCategory> categories,
             IReadOnlyList<BudgetIncomeSource> incomeSources,
             BudgetSalaryBreakdown? salaryBreakdown,
             BudgetPreviousPeriod? previousPeriod)
         {
-            Salary = salary;
+            Budget = budget;
             Categories = categories;
             IncomeSources = incomeSources;
             SalaryBreakdown = salaryBreakdown;
             PreviousPeriod = previousPeriod;
-            DailySpend = BuildDailySpend(salary, categories);
+            DailySpend = BuildDailySpend(budget, categories);
             DailySpendRows = DailySpend.Where(item => item.Amount != 0m).ToList();
         }
 
-        public BudgetSalary Salary { get; }
+        public Budget Budget { get; }
         public IReadOnlyList<BudgetReportCategory> Categories { get; }
         public IReadOnlyList<DailySpend> DailySpend { get; }
         public IReadOnlyList<DailySpend> DailySpendRows { get; }
@@ -1790,7 +1790,7 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
                     OverspendMovement(Variance, PreviousPeriod.Variance));
 
             return new BudgetAnalysisInput(
-                $"{Salary.PeriodStartDate:dd MMMM yyyy} - {Salary.PeriodEndDate:dd MMMM yyyy}",
+                $"{Budget.PeriodStartDate:dd MMMM yyyy} - {Budget.PeriodEndDate:dd MMMM yyyy}",
                 Money(Income),
                 Money(TotalBudget),
                 Money(TotalSpend),
@@ -1849,8 +1849,8 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
         private IReadOnlyList<BudgetAnalysisPeriodSegment> BuildPeriodSegments(
             IReadOnlyList<BudgetTransaction> transactions)
         {
-            var start = Salary.PeriodStartDate.Date;
-            var end = Salary.PeriodEndDate.Date;
+            var start = Budget.PeriodStartDate.Date;
+            var end = Budget.PeriodEndDate.Date;
             var firstEnd = start.AddDays(6) < end ? start.AddDays(6) : end;
             var lastStart = end.AddDays(-6) > firstEnd ? end.AddDays(-6) : firstEnd.AddDays(1);
 
@@ -1896,7 +1896,7 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
         }
 
         private static IReadOnlyList<DailySpend> BuildDailySpend(
-            BudgetSalary salary,
+            Budget budget,
             IReadOnlyList<BudgetReportCategory> categories)
         {
             var totals = categories
@@ -1904,8 +1904,8 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
                 .GroupBy(item => item.Date.Date)
                 .ToDictionary(group => group.Key, group => group.Sum(item => item.Amount));
 
-            var start = salary.PeriodStartDate.Date;
-            var end = salary.PeriodEndDate.Date;
+            var start = budget.PeriodStartDate.Date;
+            var end = budget.PeriodEndDate.Date;
 
             if (end < start)
                 (start, end) = (end, start);
@@ -1948,16 +1948,16 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
 
     private sealed class BudgetReportCategory
     {
-        public BudgetReportCategory(Budget budget, IReadOnlyList<BudgetTransaction> transactions)
+        public BudgetReportCategory(BudgetItem budget, IReadOnlyList<BudgetTransaction> transactions)
         {
-            Budget = budget;
+            BudgetItem = budget;
             Transactions = transactions;
         }
 
-        public Budget Budget { get; }
+        public BudgetItem BudgetItem { get; }
         public IReadOnlyList<BudgetTransaction> Transactions { get; }
-        public string Name => Budget.Name;
-        public decimal BudgetAmount => Budget.Amount;
+        public string Name => BudgetItem.Name;
+        public decimal BudgetAmount => BudgetItem.Amount;
         public decimal Actual => Transactions.Sum(item => item.Amount);
         public decimal Variance => Actual - BudgetAmount;
         public decimal Usage => BudgetAmount <= 0m ? Actual > 0m ? 100m : 0m : Actual / BudgetAmount * 100m;

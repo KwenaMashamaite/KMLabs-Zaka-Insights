@@ -19,8 +19,6 @@ namespace KMLabs.ZakaInsights.Application.Mapping
                 .ForCtorParam(nameof(ZInAccount.AccountType), options => options.MapFrom(source => source.Account.AccountType))
                 .ForCtorParam(nameof(ZInAccount.Kind), options => options.MapFrom(source => GetAccountKind(source.Account)))
                 .ForCtorParam(nameof(ZInAccount.Name), options => options.MapFrom(source => source.Account.Name))
-                .ForCtorParam(nameof(ZInAccount.IsSavingsAccount), options => options.MapFrom(source => source.Account.IsSavingsAccount))
-                .ForCtorParam(nameof(ZInAccount.SavingsName), options => options.MapFrom(source => source.Account.SavingsName))
                 .ForCtorParam(nameof(ZInAccount.CurrentBalance), options => options.MapFrom(source => source.Account.CurrentBalance))
                 .ForCtorParam(nameof(ZInAccount.OpeningBalance), options => options.MapFrom(source => source.Account.OpeningBalance))
                 .ForCtorParam(nameof(ZInAccount.AvailableBalance), options => options.MapFrom(source => source.Account.AvailableBalance))
@@ -93,7 +91,7 @@ namespace KMLabs.ZakaInsights.Application.Mapping
 
         private static ZInAccountKind GetAccountKind(KMLabs.ZakaInsights.DTOs.Banking.Common.BankAccountInfo account)
         {
-            if (account.IsSavingsAccount || account.AccountType.Contains("saving", StringComparison.OrdinalIgnoreCase))
+            if (account.AccountType.Contains("saving", StringComparison.OrdinalIgnoreCase))
                 return ZInAccountKind.Savings;
 
             return account.AccountType.Contains("credit", StringComparison.OrdinalIgnoreCase)

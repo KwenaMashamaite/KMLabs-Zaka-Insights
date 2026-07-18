@@ -33,6 +33,9 @@ namespace KMLabs.ZakaInsights.Application.Extensions
             services.Configure<GoogleAuthenticationOptions>(
                 configuration.GetSection(GoogleAuthenticationOptions.SectionName));
 
+            services.Configure<DocumentStorageOptions>(
+                configuration.GetSection(DocumentStorageOptions.SectionName));
+
             services.AddNotifications(configuration);
 
             // Application services
@@ -44,6 +47,8 @@ namespace KMLabs.ZakaInsights.Application.Extensions
             services.AddScoped<ICapitecBankService, CapitecBankService>();
             services.AddScoped<ISavingsService, SavingsService>();
             services.AddScoped<ISalaryService, SalaryService>();
+            services.AddScoped<IDocumentService, DocumentService>();
+            services.AddScoped<IDocumentRetentionService, DocumentRetentionService>();
             services.AddScoped<IBudgetService, BudgetService>();
             services.AddScoped<IDocumentGenerationService, DocumentGenerationService>();
             services.AddScoped<IBudgetDocumentDeliveryService, BudgetDocumentDeliveryService>();
