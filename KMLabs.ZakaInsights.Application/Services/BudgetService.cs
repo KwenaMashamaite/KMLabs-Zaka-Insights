@@ -41,6 +41,7 @@ namespace KMLabs.ZakaInsights.Application.Services
         private readonly ISalaryService _salaryService;
         private readonly IUserSettingsService _userSettingsService;
         private readonly IBudgetPeriodNotificationService _budgetPeriodNotificationService;
+        private readonly IBudgetFinalizationWorkQueue _budgetFinalizationWorkQueue;
         private readonly ICurrentUserContext _currentUser;
         private readonly ILogger<BudgetService> _logger;
         private readonly IMapper _mapper;
@@ -56,6 +57,7 @@ namespace KMLabs.ZakaInsights.Application.Services
         /// <param name="salaryService">The service that provides imported payslip information.</param>
         /// <param name="userSettingsService">The user settings service.</param>
         /// <param name="budgetPeriodNotificationService">The budget period notification service.</param>
+        /// <param name="budgetFinalizationWorkQueue">The queue used for post-finalization document and email work.</param>
         /// <param name="currentUser">The signed-in user context.</param>
         /// <param name="logger">The logger used for budget diagnostics.</param>
         /// <param name="mapper">The object mapper.</param>
@@ -68,6 +70,7 @@ namespace KMLabs.ZakaInsights.Application.Services
             ISalaryService salaryService,
             IUserSettingsService userSettingsService,
             IBudgetPeriodNotificationService budgetPeriodNotificationService,
+            IBudgetFinalizationWorkQueue budgetFinalizationWorkQueue,
             ICurrentUserContext currentUser,
             ILogger<BudgetService> logger,
             IMapper mapper)
@@ -80,6 +83,7 @@ namespace KMLabs.ZakaInsights.Application.Services
             _salaryService = salaryService;
             _userSettingsService = userSettingsService;
             _budgetPeriodNotificationService = budgetPeriodNotificationService;
+            _budgetFinalizationWorkQueue = budgetFinalizationWorkQueue;
             _currentUser = currentUser;
             _logger = logger;
             _mapper = mapper;
@@ -261,6 +265,10 @@ namespace KMLabs.ZakaInsights.Application.Services
             budget.IsFinalized = true;
             budget.FinalizedAtUtc = DateTime.UtcNow;
             await _budgetsDb.SaveChangesAsync(ct);
+
+            _budgetFinalizationWorkQueue.Enqueue(new BudgetFinalizationWorkItem(
+                budget.UserId,
+                budget.Id));
 
             return (await MapBudgetsAsync([budget], ct)).Single();
         }

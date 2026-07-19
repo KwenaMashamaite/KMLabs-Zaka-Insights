@@ -49,11 +49,12 @@ namespace KMLabs.ZakaInsights.Application.Interfaces
         Task<IReadOnlyList<Budget>> UpdateBudgetAsync(int id, UpdateBudgetRequest request, CancellationToken ct = default);
 
         /// <summary>
-        /// Finalizes a closed budget period and makes all of its budget items read-only.
+        /// Finalizes a closed budget period, makes its budget items read-only, and queues document generation and
+        /// email delivery without waiting for that background work to complete.
         /// </summary>
         /// <param name="id">The budget identifier.</param>
         /// <param name="ct">A token used to cancel the request.</param>
-        /// <returns>The finalized budget period.</returns>
+        /// <returns>The finalized budget period after the finalized state has been persisted.</returns>
         Task<Budget> FinalizeBudgetAsync(int id, CancellationToken ct = default);
 
         /// <summary>

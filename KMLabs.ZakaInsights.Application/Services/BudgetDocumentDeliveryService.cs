@@ -100,6 +100,42 @@ namespace KMLabs.ZakaInsights.Application.Services
         }
 
         /// <inheritdoc />
+        public async Task DeliverFinalizedAsync(int budgetId, CancellationToken ct = default)
+        {
+            var user = await _authDb.Users
+                .AsNoTracking()
+                .FirstOrDefaultAsync(item => item.Id == _currentUserContext.UserId, ct)
+                ?? throw new InvalidOperationException("The registered user account was not found.");
+            var budget = (await _budgetService.GetBudgetsAsync(ct))
+                .SingleOrDefault(item => item.Id == budgetId && item.IsFinalized)
+                ?? throw new KeyNotFoundException("The finalized budget was not found.");
+
+            var reportTypes = await _featureAvailability.IsEnabledAsync(
+                FeatureNames.AdvancedBudgetReports,
+                ct)
+                ? GetReportTypes(BudgetDocumentDeliveryReportSelection.Both)
+                : GetReportTypes(BudgetDocumentDeliveryReportSelection.Standard);
+            var documents = new List<GeneratedDocument>(reportTypes.Count);
+            foreach (var reportType in reportTypes)
+            {
+                ct.ThrowIfCancellationRequested();
+                documents.Add(await _documentGenerationService.GenerateFinalizedAsync(
+                    budget.Id,
+                    reportType,
+                    ct));
+            }
+
+            await SendAsync(
+                user.Email,
+                user.Name,
+                budget.PeriodStartDate,
+                budget.PeriodEndDate,
+                reportTypes,
+                documents,
+                ct);
+        }
+
+        /// <inheritdoc />
         public async Task<int> DeliverLatestClosedPeriodsAsync(CancellationToken ct = default)
         {
             var users = await _authDb.Users
@@ -207,19 +243,38 @@ namespace KMLabs.ZakaInsights.Application.Services
                     : await _documentGenerationService.GenerateAsync(documentInfo.Id, reportType, ct));
             }
 
+            await SendAsync(
+                email,
+                name,
+                documentInfo.PeriodStart,
+                documentInfo.PeriodEnd,
+                reportTypes,
+                documents,
+                ct);
+        }
+
+        private async Task SendAsync(
+            string email,
+            string name,
+            DateTime periodStart,
+            DateTime periodEnd,
+            IReadOnlyCollection<BudgetReportType> reportTypes,
+            IReadOnlyCollection<GeneratedDocument> documents,
+            CancellationToken ct)
+        {
             var reportSelection = ToReportSelection(reportTypes);
             var body = await _razorComponentRenderer.RenderAsync<BudgetDocumentReady>(
                 new Dictionary<string, object?>
                 {
                     [nameof(BudgetDocumentReady.Name)] = name,
-                    [nameof(BudgetDocumentReady.PeriodStart)] = documentInfo.PeriodStart,
-                    [nameof(BudgetDocumentReady.PeriodEnd)] = documentInfo.PeriodEnd,
+                    [nameof(BudgetDocumentReady.PeriodStart)] = periodStart,
+                    [nameof(BudgetDocumentReady.PeriodEnd)] = periodEnd,
                     [nameof(BudgetDocumentReady.ReportSelection)] = reportSelection
                 });
             await _emailSender.SendAsync(
                 email,
                 name,
-                $"Your budget insights for {documentInfo.PeriodEnd:MMMM yyyy}",
+                $"Your budget insights for {periodEnd:MMMM yyyy}",
                 body,
                 documents,
                 ct);

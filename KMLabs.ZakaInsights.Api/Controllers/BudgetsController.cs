@@ -138,11 +138,11 @@ namespace KMLabs.ZakaInsights.Api.Controllers
         }
 
         /// <summary>
-        /// Finalizes a closed budget period and makes its budget items read-only.
+        /// Finalizes a closed budget period, makes its budget items read-only, and queues its documents and emails.
         /// </summary>
         /// <param name="id">The budget identifier.</param>
         /// <param name="ct">Stops the request when the client disconnects.</param>
-        /// <returns>The finalized budget period.</returns>
+        /// <returns>The finalized budget period after its background document work has been queued.</returns>
         [HttpPost("{id:int}/finalize")]
         public async Task<IActionResult> FinalizeBudget(int id, CancellationToken ct)
         {

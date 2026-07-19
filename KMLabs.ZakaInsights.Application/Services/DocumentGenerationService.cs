@@ -107,8 +107,7 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
     {
         var currentMonth = new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1);
         return await GenerateAsync(
-            documentId,
-            budget => budget.Month.Date < currentMonth,
+            budget => GetId(budget) == documentId && budget.Month.Date < currentMonth,
             reportType,
             ct);
     }
@@ -120,15 +119,25 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
         CancellationToken ct = default)
     {
         return GenerateAsync(
-            documentId,
-            budget => budget.PeriodEndDate.Date < DateTime.Today,
+            budget => GetId(budget) == documentId && budget.PeriodEndDate.Date < DateTime.Today,
+            reportType,
+            ct);
+    }
+
+    /// <inheritdoc />
+    public Task<GeneratedDocument> GenerateFinalizedAsync(
+        int budgetId,
+        BudgetReportType reportType = BudgetReportType.Standard,
+        CancellationToken ct = default)
+    {
+        return GenerateAsync(
+            budget => budget.Id == budgetId && budget.IsFinalized,
             reportType,
             ct);
     }
 
     private async Task<GeneratedDocument> GenerateAsync(
-        string documentId,
-        Func<Budget, bool> isEligible,
+        Func<Budget, bool> selectBudget,
         BudgetReportType reportType,
         CancellationToken ct)
     {
@@ -144,9 +153,7 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
                 "Set a document password in Settings before viewing documents.");
         }
         var budgets = await _budgetService.GetBudgetsAsync(ct);
-        var selectedBudget = budgets.FirstOrDefault(item =>
-                GetId(item) == documentId &&
-                isEligible(item))
+        var selectedBudget = budgets.FirstOrDefault(selectBudget)
             ?? throw new KeyNotFoundException("The requested document was not found.");
         var storageKey = GetStorageKey(selectedBudget, reportType);
         if (selectedBudget.IsFinalized)

@@ -22,5 +22,12 @@ namespace KMLabs.ZakaInsights.Application.Interfaces
             string documentId,
             KMLabs.ZakaInsights.DTOs.Settings.BudgetDocumentDeliveryReportSelection reportSelection,
             CancellationToken ct = default);
+
+        /// <summary>
+        /// Generates, persists and emails every available report variant for a finalized budget.
+        /// </summary>
+        /// <param name="budgetId">The finalized budget identifier.</param>
+        /// <param name="ct">A token used to cancel the operation.</param>
+        Task DeliverFinalizedAsync(int budgetId, CancellationToken ct = default);
     }
 }
