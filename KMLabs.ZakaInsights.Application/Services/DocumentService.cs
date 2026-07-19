@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using KMLabs.ZakaInsights.Application.Interfaces;
+using KMLabs.ZakaInsights.Application.Exceptions;
 using KMLabs.ZakaInsights.Application.Models;
 using KMLabs.ZakaInsights.Application.Options;
 using KMLabs.ZakaInsights.Application.Security;
@@ -21,6 +22,9 @@ namespace KMLabs.ZakaInsights.Application.Services
 
         private readonly DocumentsDbContext _db;
         private readonly ICurrentUserContext _currentUser;
+        private readonly IUserSettingsService _userSettingsService;
+        private readonly IStoredDocumentProtector _protector;
+        private readonly IStoredDocumentPasswordProtector _passwordProtector;
         private readonly DocumentStorageOptions _options;
         private readonly ILogger<DocumentService> _logger;
 
@@ -29,16 +33,25 @@ namespace KMLabs.ZakaInsights.Application.Services
         /// </summary>
         /// <param name="db">The document metadata context.</param>
         /// <param name="currentUser">The current user context.</param>
+        /// <param name="userSettingsService">The service that provides the customer's document password.</param>
+        /// <param name="protector">The service that protects retained document content.</param>
+        /// <param name="passwordProtector">The service that protects per-document password metadata.</param>
         /// <param name="options">The document storage options.</param>
         /// <param name="logger">The logger used for document diagnostics.</param>
         public DocumentService(
             DocumentsDbContext db,
             ICurrentUserContext currentUser,
+            IUserSettingsService userSettingsService,
+            IStoredDocumentProtector protector,
+            IStoredDocumentPasswordProtector passwordProtector,
             IOptions<DocumentStorageOptions> options,
             ILogger<DocumentService> logger)
         {
             _db = db;
             _currentUser = currentUser;
+            _userSettingsService = userSettingsService;
+            _protector = protector;
+            _passwordProtector = passwordProtector;
             _options = options.Value;
             _logger = logger;
         }
@@ -54,9 +67,12 @@ namespace KMLabs.ZakaInsights.Application.Services
             DateTime documentMonth,
             CancellationToken ct = default)
         {
+            var password = await _userSettingsService.GetDocumentPasswordAsync(ct)
+                ?? throw new DocumentPasswordRequiredException();
             var normalizedMonth = NormalizeMonth(documentMonth);
             var normalizedProvider = NormalizeProvider(provider);
             var safeOriginalFileName = SanitizeFileName(originalFileName, documentType);
+            var normalizedContentType = NormalizeContentType(contentType, safeOriginalFileName);
             var rootPath = GetRootPath();
             var monthName = normalizedMonth.ToString("MMMM", CultureInfo.InvariantCulture);
             var targetFolder = Path.Combine(
@@ -75,9 +91,17 @@ namespace KMLabs.ZakaInsights.Application.Services
                 content.Position = 0;
             }
 
+            await using var unprotectedContent = new MemoryStream();
+            await content.CopyToAsync(unprotectedContent, ct);
+            var protectedContent = _protector.Protect(
+                unprotectedContent.ToArray(),
+                normalizedContentType,
+                password,
+                ct);
+
             await using (var fileStream = new FileStream(fullPath, FileMode.CreateNew, FileAccess.Write, FileShare.None, 81920, useAsync: true))
             {
-                await content.CopyToAsync(fileStream, ct);
+                await fileStream.WriteAsync(protectedContent, ct);
             }
 
             var relativePath = Path.GetRelativePath(rootPath, fullPath).Replace(Path.DirectorySeparatorChar, '/');
@@ -88,9 +112,10 @@ namespace KMLabs.ZakaInsights.Application.Services
                 DocumentType = documentType,
                 OriginalFileName = safeOriginalFileName,
                 StoredFileName = storedFileName,
-                ContentType = NormalizeContentType(contentType, safeOriginalFileName),
+                ContentType = normalizedContentType,
                 SizeBytes = fileInfo.Length,
                 RelativePath = relativePath,
+                ProtectedPassword = _passwordProtector.Protect(password),
                 CreatedAtUtc = DateTime.UtcNow
             };
 
@@ -115,7 +140,17 @@ namespace KMLabs.ZakaInsights.Application.Services
                 throw new InvalidOperationException("The stored document file could not be found.");
             }
 
-            var content = await File.ReadAllBytesAsync(fullPath, ct);
+            var password = document.ProtectedPassword == null
+                ? await _userSettingsService.GetDocumentPasswordAsync(ct)
+                    ?? throw new InvalidOperationException(
+                        "Set a document password before opening stored documents.")
+                : _passwordProtector.Unprotect(document.ProtectedPassword);
+            var storedContent = await File.ReadAllBytesAsync(fullPath, ct);
+            var content = _protector.PrepareForDownload(
+                storedContent,
+                document.ContentType,
+                password,
+                ct);
             return new DocumentDownload(content, document.ContentType, document.StoredFileName);
         }
 
@@ -238,17 +273,20 @@ namespace KMLabs.ZakaInsights.Application.Services
 
         private static string NormalizeContentType(string? contentType, string fileName)
         {
-            if (!string.IsNullOrWhiteSpace(contentType))
-            {
-                return contentType;
-            }
-
-            return Path.GetExtension(fileName).ToLowerInvariant() switch
+            var extensionContentType = Path.GetExtension(fileName).ToLowerInvariant() switch
             {
                 ".pdf" => PdfContentType,
                 ".csv" => CsvContentType,
-                _ => "application/octet-stream"
+                _ => null
             };
+            if (extensionContentType != null)
+            {
+                return extensionContentType;
+            }
+
+            return string.IsNullOrWhiteSpace(contentType)
+                ? "application/octet-stream"
+                : contentType;
         }
     }
 }

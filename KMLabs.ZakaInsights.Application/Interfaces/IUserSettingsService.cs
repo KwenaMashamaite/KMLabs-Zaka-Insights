@@ -44,7 +44,7 @@ namespace KMLabs.ZakaInsights.Application.Interfaces
         Task<DocumentPasswordStatus> GetDocumentPasswordStatusAsync(CancellationToken ct = default);
 
         /// <summary>
-        /// Saves a new document password for the signed-in user.
+        /// Saves a new document password for the signed-in user and reprotects retained uploads.
         /// </summary>
         Task<DocumentPasswordStatus> UpdateDocumentPasswordAsync(
             UpdateDocumentPasswordRequest request,

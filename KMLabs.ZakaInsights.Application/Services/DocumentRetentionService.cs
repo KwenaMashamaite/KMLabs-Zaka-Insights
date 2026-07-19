@@ -1,4 +1,5 @@
 using KMLabs.ZakaInsights.Application.Interfaces;
+using KMLabs.ZakaInsights.Application.Exceptions;
 using KMLabs.ZakaInsights.Application.Security;
 using KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Context;
 using KMLabs.ZakaInsights.DataAccess.Documents.Enums;
@@ -18,6 +19,7 @@ namespace KMLabs.ZakaInsights.Application.Services
         private readonly IDiscoveryBankService _discoveryBankService;
         private readonly ISalaryService _salaryService;
         private readonly IDocumentService _documentService;
+        private readonly IUserSettingsService _userSettingsService;
         private readonly CapitecBankDbContext _capitecDb;
         private readonly DiscoveryBankDbContext _discoveryDb;
         private readonly SalaryDbContext _salaryDb;
@@ -30,6 +32,7 @@ namespace KMLabs.ZakaInsights.Application.Services
         /// <param name="discoveryBankService">The existing Discovery import service.</param>
         /// <param name="salaryService">The existing salary import service.</param>
         /// <param name="documentService">The document storage service.</param>
+        /// <param name="userSettingsService">The service that verifies document protection is configured.</param>
         /// <param name="capitecDb">The Capitec data context.</param>
         /// <param name="discoveryDb">The Discovery data context.</param>
         /// <param name="salaryDb">The salary data context.</param>
@@ -39,6 +42,7 @@ namespace KMLabs.ZakaInsights.Application.Services
             IDiscoveryBankService discoveryBankService,
             ISalaryService salaryService,
             IDocumentService documentService,
+            IUserSettingsService userSettingsService,
             CapitecBankDbContext capitecDb,
             DiscoveryBankDbContext discoveryDb,
             SalaryDbContext salaryDb,
@@ -48,6 +52,7 @@ namespace KMLabs.ZakaInsights.Application.Services
             _discoveryBankService = discoveryBankService;
             _salaryService = salaryService;
             _documentService = documentService;
+            _userSettingsService = userSettingsService;
             _capitecDb = capitecDb;
             _discoveryDb = discoveryDb;
             _salaryDb = salaryDb;
@@ -61,6 +66,7 @@ namespace KMLabs.ZakaInsights.Application.Services
             string? contentType,
             CancellationToken ct = default)
         {
+            await EnsureDocumentPasswordIsSetAsync(ct);
             var existingStatementIds = await _capitecDb.Statements
                 .Where(statement => statement.Account.UserId == _currentUser.UserId)
                 .Select(statement => statement.Id)
@@ -100,6 +106,7 @@ namespace KMLabs.ZakaInsights.Application.Services
             string? contentType,
             CancellationToken ct = default)
         {
+            await EnsureDocumentPasswordIsSetAsync(ct);
             var existingStatementIds = await _discoveryDb.Statements
                 .Where(statement => statement.Account.UserId == _currentUser.UserId)
                 .Select(statement => statement.Id)
@@ -139,6 +146,7 @@ namespace KMLabs.ZakaInsights.Application.Services
             string? contentType,
             CancellationToken ct = default)
         {
+            await EnsureDocumentPasswordIsSetAsync(ct);
             var existingTransactionIds = await _discoveryDb.Transactions
                 .Where(transaction => transaction.Statement.Account.UserId == _currentUser.UserId)
                 .Select(transaction => transaction.Id)
@@ -183,6 +191,7 @@ namespace KMLabs.ZakaInsights.Application.Services
             string? contentType,
             CancellationToken ct = default)
         {
+            await EnsureDocumentPasswordIsSetAsync(ct);
             var importStartedAtUtc = DateTime.UtcNow.AddSeconds(-1);
             await using var retainedContent = await CopyToMemoryStreamAsync(content, ct);
 
@@ -217,6 +226,15 @@ namespace KMLabs.ZakaInsights.Application.Services
             await content.CopyToAsync(memory, ct);
             memory.Position = 0;
             return memory;
+        }
+
+        private async Task EnsureDocumentPasswordIsSetAsync(CancellationToken ct)
+        {
+            var status = await _userSettingsService.GetDocumentPasswordStatusAsync(ct);
+            if (!status.IsSet)
+            {
+                throw new DocumentPasswordRequiredException();
+            }
         }
     }
 }

@@ -47,6 +47,10 @@ namespace KMLabs.ZakaInsights.DataAccess.Documents.Migrations
                         .HasMaxLength(255)
                         .HasColumnType("character varying(255)");
 
+                    b.Property<string>("ProtectedPassword")
+                        .HasMaxLength(2048)
+                        .HasColumnType("character varying(2048)");
+
                     b.Property<string>("RelativePath")
                         .IsRequired()
                         .HasMaxLength(1024)

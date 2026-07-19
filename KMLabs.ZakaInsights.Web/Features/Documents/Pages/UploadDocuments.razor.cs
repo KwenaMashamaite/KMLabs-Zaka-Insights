@@ -4,7 +4,9 @@ using MudBlazor;
 using KMLabs.ZakaInsights.Web.Features.Documents.Models;
 using KMLabs.ZakaInsights.Web.Features.Documents.Services;
 using KMLabs.ZakaInsights.DTOs.Financial;
+using KMLabs.ZakaInsights.DTOs.Settings;
 using KMLabs.ZakaInsights.Domain.Providers;
+using KMLabs.ZakaInsights.Web.Clients;
 
 namespace KMLabs.ZakaInsights.Web.Features.Documents.Pages
 {
@@ -12,6 +14,9 @@ namespace KMLabs.ZakaInsights.Web.Features.Documents.Pages
     {
         [Inject]
         private IStatementUploadService StatementUploadService { get; set; } = default!;
+
+        [Inject]
+        private IZakaInsightsClient ZakaInsightsClient { get; set; } = default!;
 
         private IReadOnlyList<IBrowserFile> selectedFiles = [];
         private string selectedStatementProviderId = FinancialProviders.CapitecKey;
@@ -21,6 +26,8 @@ namespace KMLabs.ZakaInsights.Web.Features.Documents.Pages
         private Severity statusSeverity = Severity.Info;
         private IReadOnlyList<StatementUploadFileResult> fileResults = [];
         private bool isUploading;
+        private bool isLoadingPasswordStatus = true;
+        private bool isPasswordRequired;
         private bool isClearingPicker;
         private UploadMode activeUploadMode = UploadMode.Statements;
         private MudFileUpload<IReadOnlyList<IBrowserFile>>? uploadControl;
@@ -112,7 +119,35 @@ namespace KMLabs.ZakaInsights.Web.Features.Documents.Pages
                 ? "Uploading transactions..."
                 : "Uploading payslips...";
 
-        private bool IsUploadDisabled => isUploading || selectedFiles.Count == 0;
+        private bool IsUploadDisabled =>
+            isUploading ||
+            isLoadingPasswordStatus ||
+            isPasswordRequired ||
+            selectedFiles.Count == 0;
+
+        /// <inheritdoc />
+        protected override async Task OnInitializedAsync()
+        {
+            try
+            {
+                var status = await ZakaInsightsClient.GetAsync<DocumentPasswordStatus>(
+                    "api/settings/document-password");
+                isPasswordRequired = !status.IsSet;
+            }
+            catch (Exception ex)
+            {
+                ShowStatus(ex.Message, Severity.Error);
+            }
+            finally
+            {
+                isLoadingPasswordStatus = false;
+            }
+        }
+
+        private void OnPasswordSet()
+        {
+            isPasswordRequired = false;
+        }
 
         private async Task SetUploadModeAsync(UploadMode mode)
         {
@@ -204,6 +239,12 @@ namespace KMLabs.ZakaInsights.Web.Features.Documents.Pages
 
         private async Task UploadAsync()
         {
+            if (isPasswordRequired)
+            {
+                ShowStatus("Set a document password before uploading documents.", Severity.Error);
+                return;
+            }
+
             if (selectedFiles.Count == 0)
             {
                 ShowStatus("Choose at least one document before uploading.", Severity.Error);

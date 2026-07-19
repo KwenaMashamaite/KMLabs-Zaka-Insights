@@ -318,13 +318,13 @@
                     <div class="settings-panel-header">
                         <div>
                             <h2>Document security</h2>
-                            <p>Control the password used to open your budget documents.</p>
+                            <p>Control the password used to protect generated documents and uploaded files.</p>
                         </div>
                     </div>
                     <div class="settings-row">
                         <div>
-                            <strong>Budget document password</strong>
-                            <span>@(isDocumentPasswordSet ? "Your budget PDFs are password protected." : "Set a password before viewing budget documents.")</span>
+                            <strong>Document password</strong>
+                            <span>@(isDocumentPasswordSet ? "Your generated documents and uploaded files are protected." : "Set a password before viewing or uploading documents.")</span>
                         </div>
                         <MudButton Variant="Variant.Outlined" Color="Color.Primary" OnClick="OpenDocumentPasswordDialog">
                             @(isDocumentPasswordSet ? "Reset password" : "Set password")

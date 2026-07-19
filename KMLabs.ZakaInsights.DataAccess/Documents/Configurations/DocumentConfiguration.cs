@@ -36,6 +36,9 @@ namespace KMLabs.ZakaInsights.DataAccess.Documents.Configurations
                 .HasMaxLength(1024)
                 .IsRequired();
 
+            builder.Property(document => document.ProtectedPassword)
+                .HasMaxLength(2048);
+
             builder.HasIndex(document => new
             {
                 document.UserId,

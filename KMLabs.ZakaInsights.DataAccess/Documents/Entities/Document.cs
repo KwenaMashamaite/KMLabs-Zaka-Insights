@@ -48,6 +48,11 @@ namespace KMLabs.ZakaInsights.DataAccess.Documents.Entities
         public string RelativePath { get; set; } = string.Empty;
 
         /// <summary>
+        /// Gets or sets the protected value of the password that secures this retained document.
+        /// </summary>
+        public string? ProtectedPassword { get; set; }
+
+        /// <summary>
         /// Gets or sets the date and time the document metadata was created.
         /// </summary>
         public DateTime CreatedAtUtc { get; set; }

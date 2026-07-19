@@ -1,7 +1,7 @@
 namespace KMLabs.ZakaInsights.Application.Interfaces
 {
     /// <summary>
-    /// Retains source documents after their existing import workflow completes successfully.
+    /// Imports and retains password-protected source documents after verifying that protection is configured.
     /// </summary>
     public interface IDocumentRetentionService
     {

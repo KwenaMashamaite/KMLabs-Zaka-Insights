@@ -9,7 +9,7 @@ namespace KMLabs.ZakaInsights.Application.Interfaces
     public interface IDocumentService
     {
         /// <summary>
-        /// Saves a document for the current user.
+        /// Saves a document for the current user and protects it with the configured document password.
         /// </summary>
         /// <param name="content">The document content.</param>
         /// <param name="originalFileName">The original file name.</param>
@@ -31,7 +31,7 @@ namespace KMLabs.ZakaInsights.Application.Interfaces
             CancellationToken ct = default);
 
         /// <summary>
-        /// Gets a document owned by the current user.
+        /// Gets a protected document owned by the current user and prepares it for delivery.
         /// </summary>
         /// <param name="documentId">The document identifier.</param>
         /// <param name="ct">A token used to cancel the request.</param>

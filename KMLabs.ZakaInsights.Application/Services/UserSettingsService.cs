@@ -18,6 +18,7 @@ namespace KMLabs.ZakaInsights.Application.Services
         private readonly IDataProtector _documentPasswordProtector;
         private readonly IVerificationCodeService _verificationCodeService;
         private readonly IAuthNotificationService _authNotificationService;
+        private readonly IStoredDocumentPasswordRotationService _documentPasswordRotationService;
         private readonly AuthenticationOptions _authenticationOptions;
 
         /// <summary>
@@ -25,12 +26,18 @@ namespace KMLabs.ZakaInsights.Application.Services
         /// </summary>
         /// <param name="authDb">The authentication data context that stores user settings.</param>
         /// <param name="currentUser">The signed-in user context.</param>
+        /// <param name="dataProtectionProvider">The provider used to protect the recoverable document password.</param>
+        /// <param name="verificationCodeService">The service that validates document-password reset codes.</param>
+        /// <param name="authNotificationService">The service that sends document-password reset codes.</param>
+        /// <param name="documentPasswordRotationService">The service that reprotects retained uploads after a password change.</param>
+        /// <param name="authenticationOptions">The authentication and reset-code settings.</param>
         public UserSettingsService(
             AuthDbContext authDb,
             ICurrentUserContext currentUser,
             IDataProtectionProvider dataProtectionProvider,
             IVerificationCodeService verificationCodeService,
             IAuthNotificationService authNotificationService,
+            IStoredDocumentPasswordRotationService documentPasswordRotationService,
             IOptions<AuthenticationOptions> authenticationOptions)
         {
             _authDb = authDb;
@@ -39,6 +46,7 @@ namespace KMLabs.ZakaInsights.Application.Services
                 "KMLabs.ZakaInsights.DocumentPassword.v1");
             _verificationCodeService = verificationCodeService;
             _authNotificationService = authNotificationService;
+            _documentPasswordRotationService = documentPasswordRotationService;
             _authenticationOptions = authenticationOptions.Value;
         }
 
@@ -127,12 +135,15 @@ namespace KMLabs.ZakaInsights.Application.Services
                 _authDb.UserSettings.Add(entity);
             }
 
+            string? currentDocumentPassword = null;
             if (entity.ProtectedDocumentPassword != null)
             {
+                currentDocumentPassword = _documentPasswordProtector.Unprotect(
+                    entity.ProtectedDocumentPassword);
                 var currentValue = request.CurrentPasswordOrOtp?.Trim();
                 var currentPasswordMatches = !string.IsNullOrEmpty(currentValue) &&
                     string.Equals(
-                        _documentPasswordProtector.Unprotect(entity.ProtectedDocumentPassword),
+                        currentDocumentPassword,
                         currentValue,
                         StringComparison.Ordinal);
                 var otpMatches = !string.IsNullOrEmpty(currentValue) &&
@@ -144,11 +155,33 @@ namespace KMLabs.ZakaInsights.Application.Services
                     throw new InvalidOperationException("The current document password or one-time code is incorrect.");
             }
 
+            var previousProtectedPassword = entity.ProtectedDocumentPassword;
+            var previousResetCodeHash = entity.DocumentPasswordResetCodeHash;
+            var previousResetCodeExpiresAt = entity.DocumentPasswordResetCodeExpiresAt;
+            var previousUpdatedAt = entity.UpdatedAt;
             entity.ProtectedDocumentPassword = _documentPasswordProtector.Protect(request.Password);
             entity.DocumentPasswordResetCodeHash = null;
             entity.DocumentPasswordResetCodeExpiresAt = null;
             entity.UpdatedAt = DateTime.UtcNow;
             await _authDb.SaveChangesAsync(ct);
+
+            try
+            {
+                await _documentPasswordRotationService.RotateAsync(
+                    currentDocumentPassword,
+                    request.Password,
+                    currentDocumentPassword == null || request.ReprotectExistingDocuments,
+                    ct);
+            }
+            catch
+            {
+                entity.ProtectedDocumentPassword = previousProtectedPassword;
+                entity.DocumentPasswordResetCodeHash = previousResetCodeHash;
+                entity.DocumentPasswordResetCodeExpiresAt = previousResetCodeExpiresAt;
+                entity.UpdatedAt = previousUpdatedAt;
+                await _authDb.SaveChangesAsync(CancellationToken.None);
+                throw;
+            }
 
             return new DocumentPasswordStatus(true);
         }
