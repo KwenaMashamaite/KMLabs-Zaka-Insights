@@ -59,6 +59,10 @@ namespace KMLabs.ZakaInsights.DataAccess.Documents.Migrations
                     b.Property<long>("SizeBytes")
                         .HasColumnType("bigint");
 
+                    b.Property<string>("StorageKey")
+                        .HasMaxLength(512)
+                        .HasColumnType("character varying(512)");
+
                     b.Property<string>("StoredFileName")
                         .IsRequired()
                         .HasMaxLength(255)
@@ -70,6 +74,9 @@ namespace KMLabs.ZakaInsights.DataAccess.Documents.Migrations
                         .HasColumnType("character varying(450)");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("UserId", "StorageKey")
+                        .IsUnique();
 
                     b.HasIndex("UserId", "DocumentType", "CreatedAtUtc");
 

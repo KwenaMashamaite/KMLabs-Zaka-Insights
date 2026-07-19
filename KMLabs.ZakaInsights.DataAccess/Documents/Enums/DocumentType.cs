@@ -18,6 +18,11 @@ namespace KMLabs.ZakaInsights.DataAccess.Documents.Enums
         /// <summary>
         /// A payslip document.
         /// </summary>
-        PaySlip = 3
+        PaySlip = 3,
+
+        /// <summary>
+        /// A generated report for a finalized budget period.
+        /// </summary>
+        BudgetDocument = 4
     }
 }

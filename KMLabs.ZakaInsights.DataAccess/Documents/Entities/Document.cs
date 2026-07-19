@@ -48,6 +48,11 @@ namespace KMLabs.ZakaInsights.DataAccess.Documents.Entities
         public string RelativePath { get; set; } = string.Empty;
 
         /// <summary>
+        /// Gets or sets the stable application key used to locate a generated document.
+        /// </summary>
+        public string? StorageKey { get; set; }
+
+        /// <summary>
         /// Gets or sets the protected value of the password that secures this retained document.
         /// </summary>
         public string? ProtectedPassword { get; set; }

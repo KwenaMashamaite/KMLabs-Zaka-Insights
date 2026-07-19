@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Globalization;
 using System.Text;
 using KMLabs.ZakaInsights.Application.Interfaces;
@@ -19,6 +20,7 @@ namespace KMLabs.ZakaInsights.Application.Services
     {
         private const string PdfContentType = "application/pdf";
         private const string CsvContentType = "text/csv";
+        private static readonly ConcurrentDictionary<string, SemaphoreSlim> GeneratedDocumentLocks = new();
 
         private readonly DocumentsDbContext _db;
         private readonly ICurrentUserContext _currentUser;
@@ -57,7 +59,7 @@ namespace KMLabs.ZakaInsights.Application.Services
         }
 
         /// <inheritdoc />
-        public async Task<int> SaveAsync(
+        public Task<int> SaveAsync(
             Stream content,
             string originalFileName,
             string? contentType,
@@ -65,7 +67,107 @@ namespace KMLabs.ZakaInsights.Application.Services
             string documentFolder,
             string provider,
             DateTime documentMonth,
+            CancellationToken ct = default) =>
+            SaveCoreAsync(
+                content,
+                originalFileName,
+                contentType,
+                documentType,
+                documentFolder,
+                provider,
+                documentMonth,
+                null,
+                ct);
+
+        /// <inheritdoc />
+        public async Task<int> SaveGeneratedAsync(
+            Stream content,
+            string originalFileName,
+            string? contentType,
+            DocumentType documentType,
+            string documentFolder,
+            string provider,
+            DateTime documentMonth,
+            string storageKey,
             CancellationToken ct = default)
+        {
+            if (string.IsNullOrWhiteSpace(storageKey))
+                throw new ArgumentException("A generated document storage key is required.", nameof(storageKey));
+
+            var lockKey = $"{_currentUser.UserId}:{storageKey}";
+            var generationLock = GeneratedDocumentLocks.GetOrAdd(
+                lockKey,
+                static _ => new SemaphoreSlim(1, 1));
+            await generationLock.WaitAsync(ct);
+
+            try
+            {
+                var existingId = await _db.Documents
+                    .AsNoTracking()
+                    .Where(document =>
+                        document.UserId == _currentUser.UserId &&
+                        document.StorageKey == storageKey)
+                    .Select(document => (int?)document.Id)
+                    .SingleOrDefaultAsync(ct);
+                if (existingId.HasValue)
+                    return existingId.Value;
+
+                return await SaveCoreAsync(
+                    content,
+                    originalFileName,
+                    contentType,
+                    documentType,
+                    documentFolder,
+                    provider,
+                    documentMonth,
+                    storageKey,
+                    ct);
+            }
+            finally
+            {
+                generationLock.Release();
+            }
+        }
+
+        /// <inheritdoc />
+        public async Task<DocumentDownload> ProtectGeneratedAsync(
+            Stream content,
+            string fileName,
+            string? contentType,
+            CancellationToken ct = default)
+        {
+            var password = await _userSettingsService.GetDocumentPasswordAsync(ct)
+                ?? throw new DocumentPasswordRequiredException();
+            var safeFileName = SanitizeFileName(fileName, DocumentType.BudgetDocument);
+            var normalizedContentType = NormalizeContentType(contentType, safeFileName);
+
+            if (content.CanSeek)
+                content.Position = 0;
+
+            await using var unprotectedContent = new MemoryStream();
+            await content.CopyToAsync(unprotectedContent, ct);
+            var protectedContent = _protector.Protect(
+                unprotectedContent.ToArray(),
+                normalizedContentType,
+                password,
+                ct);
+
+            return new DocumentDownload(
+                protectedContent,
+                normalizedContentType,
+                safeFileName);
+        }
+
+        private async Task<int> SaveCoreAsync(
+            Stream content,
+            string originalFileName,
+            string? contentType,
+            DocumentType documentType,
+            string documentFolder,
+            string provider,
+            DateTime documentMonth,
+            string? storageKey,
+            CancellationToken ct)
         {
             var password = await _userSettingsService.GetDocumentPasswordAsync(ct)
                 ?? throw new DocumentPasswordRequiredException();
@@ -115,6 +217,7 @@ namespace KMLabs.ZakaInsights.Application.Services
                 ContentType = normalizedContentType,
                 SizeBytes = fileInfo.Length,
                 RelativePath = relativePath,
+                StorageKey = storageKey,
                 ProtectedPassword = _passwordProtector.Protect(password),
                 CreatedAtUtc = DateTime.UtcNow
             };
@@ -134,6 +237,41 @@ namespace KMLabs.ZakaInsights.Application.Services
                 .SingleOrDefaultAsync(item => item.Id == documentId && item.UserId == _currentUser.UserId, ct)
                 ?? throw new KeyNotFoundException("The selected document could not be found.");
 
+            return await PrepareDownloadAsync(document, ct);
+        }
+
+        /// <inheritdoc />
+        public async Task<DocumentDownload?> GetByStorageKeyAsync(
+            string storageKey,
+            CancellationToken ct = default)
+        {
+            var document = await _db.Documents
+                .SingleOrDefaultAsync(
+                    item => item.UserId == _currentUser.UserId &&
+                        item.StorageKey == storageKey,
+                    ct);
+
+            if (document == null)
+                return null;
+
+            var fullPath = GetStoredFilePath(document.RelativePath);
+            if (!File.Exists(fullPath) && document.DocumentType == DocumentType.BudgetDocument)
+            {
+                _db.Documents.Remove(document);
+                await _db.SaveChangesAsync(ct);
+                _logger.LogWarning(
+                    "Removed stale metadata for missing generated budget document {DocumentId}.",
+                    document.Id);
+                return null;
+            }
+
+            return await PrepareDownloadAsync(document, ct);
+        }
+
+        private async Task<DocumentDownload> PrepareDownloadAsync(
+            Document document,
+            CancellationToken ct)
+        {
             var fullPath = GetStoredFilePath(document.RelativePath);
             if (!File.Exists(fullPath))
             {

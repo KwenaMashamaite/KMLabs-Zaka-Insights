@@ -6,6 +6,7 @@ using KMLabs.ZakaInsights.DTOs.Budgets;
 using KMLabs.ZakaInsights.DTOs.Documents;
 using KMLabs.ZakaInsights.DTOs.Features;
 using KMLabs.ZakaInsights.DTOs.Salary;
+using KMLabs.ZakaInsights.DataAccess.Documents.Enums;
 using QuestPDF.Fluent;
 using QuestPDF.Helpers;
 using QuestPDF.Infrastructure;
@@ -37,6 +38,7 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
     private readonly IBudgetService _budgetService;
     private readonly ISalaryService _salaryService;
     private readonly IUserSettingsService _userSettingsService;
+    private readonly IDocumentService _documentService;
     private readonly IBudgetAnalysisAgent _budgetAnalysisAgent;
     private readonly IFeatureAvailabilityService _featureAvailability;
 
@@ -51,18 +53,21 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
     /// <param name="budgetService">The service that provides budget and salary information.</param>
     /// <param name="salaryService">The service that provides imported payslip information.</param>
     /// <param name="userSettingsService">The service that provides document protection settings.</param>
+    /// <param name="documentService">The service that persists and retrieves finalized budget documents.</param>
     /// <param name="budgetAnalysisAgent">The focused agent that produces Advanced report narratives.</param>
     /// <param name="featureAvailability">The service that controls optional report capabilities.</param>
     public DocumentGenerationService(
         IBudgetService budgetService,
         ISalaryService salaryService,
         IUserSettingsService userSettingsService,
+        IDocumentService documentService,
         IBudgetAnalysisAgent budgetAnalysisAgent,
         IFeatureAvailabilityService featureAvailability)
     {
         _budgetService = budgetService;
         _salaryService = salaryService;
         _userSettingsService = userSettingsService;
+        _documentService = documentService;
         _budgetAnalysisAgent = budgetAnalysisAgent;
         _featureAvailability = featureAvailability;
     }
@@ -132,14 +137,29 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
             throw new InvalidOperationException("Advanced budget reports are not currently available.");
         }
 
-        var password = await _userSettingsService.GetDocumentPasswordAsync(ct)
-            ?? throw new InvalidOperationException(
+        if (await _userSettingsService.GetDocumentPasswordAsync(ct) == null)
+        {
+            throw new InvalidOperationException(
                 "Set a document password in Settings before viewing documents.");
+        }
         var budgets = await _budgetService.GetBudgetsAsync(ct);
         var selectedBudget = budgets.FirstOrDefault(item =>
                 GetId(item) == documentId &&
                 isEligible(item))
             ?? throw new KeyNotFoundException("The requested document was not found.");
+        var storageKey = GetStorageKey(selectedBudget, reportType);
+        if (selectedBudget.IsFinalized)
+        {
+            var storedDocument = await _documentService.GetByStorageKeyAsync(storageKey, ct);
+            if (storedDocument != null)
+            {
+                return new GeneratedDocument(
+                    storedDocument.FileName,
+                    storedDocument.ContentType,
+                    storedDocument.Content);
+            }
+        }
+
         var paySlip = await _salaryService.GetPaySlipAsync(selectedBudget.Month.AddMonths(-1), ct);
         var salaryBreakdown = paySlip == null ? null : BuildSalaryBreakdown(paySlip);
 
@@ -176,15 +196,40 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
         BudgetAnalysisInsight? analysis = null;
         if (reportType == BudgetReportType.Advanced)
             analysis = await _budgetAnalysisAgent.AnalyzeAsync(report.ToAnalysisInput(), ct);
-        var info = ToInfo(selectedBudget);
-
         ct.ThrowIfCancellationRequested();
         var unprotectedContent = Document.Create(container => Compose(container, report, reportType, analysis, ct)).GeneratePdf();
         ct.ThrowIfCancellationRequested();
-        var content = ProtectDocument(unprotectedContent, password, ct);
 
         var fileName = $"ZakaInsights_Budget_Insight_{reportType}_{selectedBudget.Month:MMMM_yyyy}.pdf";
-        return new GeneratedDocument(fileName, ContentType, content);
+        await using var contentStream = new MemoryStream(unprotectedContent, writable: false);
+        if (!selectedBudget.IsFinalized)
+        {
+            var protectedDocument = await _documentService.ProtectGeneratedAsync(
+                contentStream,
+                fileName,
+                ContentType,
+                ct);
+            return new GeneratedDocument(
+                protectedDocument.FileName,
+                protectedDocument.ContentType,
+                protectedDocument.Content);
+        }
+
+        var storedDocumentId = await _documentService.SaveGeneratedAsync(
+            contentStream,
+            fileName,
+            ContentType,
+            DocumentType.BudgetDocument,
+            "BudgetDocuments",
+            reportType.ToString(),
+            selectedBudget.Month,
+            storageKey,
+            ct);
+        var savedDocument = await _documentService.GetAsync(storedDocumentId, ct);
+        return new GeneratedDocument(
+            savedDocument.FileName,
+            savedDocument.ContentType,
+            savedDocument.Content);
     }
 
     private async Task<BudgetPreviousPeriod?> BuildPreviousPeriodAsync(
@@ -261,45 +306,6 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
         new(
             string.IsNullOrWhiteSpace(item.Description) ? item.Name : item.Description.Trim(),
             item.Amount);
-
-    private static byte[] ProtectDocument(
-        byte[] content,
-        string password,
-        CancellationToken ct)
-    {
-        var inputPath = Path.Combine(Path.GetTempPath(), $"zaka-{Guid.NewGuid():N}.pdf");
-        var outputPath = Path.Combine(Path.GetTempPath(), $"zaka-{Guid.NewGuid():N}.pdf");
-
-        try
-        {
-            File.WriteAllBytes(inputPath, content);
-            ct.ThrowIfCancellationRequested();
-            QuestPDF.Fluent.DocumentOperation
-                .LoadFile(inputPath)
-                .Encrypt(new QuestPDF.Fluent.DocumentOperation.Encryption256Bit
-                {
-                    UserPassword = password,
-                    OwnerPassword = Convert.ToHexString(Guid.NewGuid().ToByteArray()),
-                    AllowPrinting = true,
-                    AllowContentExtraction = false,
-                    AllowAnnotation = false,
-                    AllowAssembly = false,
-                    AllowFillingForms = false,
-                    EncryptMetadata = true
-                })
-                .Save(outputPath);
-            ct.ThrowIfCancellationRequested();
-
-            return File.ReadAllBytes(outputPath);
-        }
-        finally
-        {
-            if (File.Exists(inputPath))
-                File.Delete(inputPath);
-            if (File.Exists(outputPath))
-                File.Delete(outputPath);
-        }
-    }
 
     private static void Compose(
         IDocumentContainer document,
@@ -1637,6 +1643,9 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
 
     private static string GetId(Budget budget) =>
         $"budget-{budget.Id}-{budget.Month:yyyy-MM}";
+
+    private static string GetStorageKey(Budget budget, BudgetReportType reportType) =>
+        $"budget-document:{budget.Id}:{budget.Month:yyyy-MM}:{reportType}";
 
     private static GeneratedDocumentInfo ToInfo(Budget budget) =>
         new(

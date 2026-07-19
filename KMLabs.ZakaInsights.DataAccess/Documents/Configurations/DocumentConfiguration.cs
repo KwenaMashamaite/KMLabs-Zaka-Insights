@@ -36,6 +36,9 @@ namespace KMLabs.ZakaInsights.DataAccess.Documents.Configurations
                 .HasMaxLength(1024)
                 .IsRequired();
 
+            builder.Property(document => document.StorageKey)
+                .HasMaxLength(512);
+
             builder.Property(document => document.ProtectedPassword)
                 .HasMaxLength(2048);
 
@@ -45,6 +48,13 @@ namespace KMLabs.ZakaInsights.DataAccess.Documents.Configurations
                 document.DocumentType,
                 document.CreatedAtUtc
             });
+
+            builder.HasIndex(document => new
+                {
+                    document.UserId,
+                    document.StorageKey
+                })
+                .IsUnique();
         }
     }
 }

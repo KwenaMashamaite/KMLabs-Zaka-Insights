@@ -16,11 +16,14 @@ public interface IDocumentGenerationService
     Task<IReadOnlyList<GeneratedDocumentInfo>> GetAvailableDocumentsAsync(CancellationToken ct = default);
 
     /// <summary>
-    /// Generates a document for the signed-in user.
+    /// Gets a budget document for the signed-in user.
     /// </summary>
     /// <param name="documentId">The identifier of the document to generate.</param>
     /// <param name="ct">A token used to cancel the request.</param>
-    /// <returns>The generated document content and file metadata.</returns>
+    /// <returns>
+    /// The stored or newly generated document content and file metadata. Finalized-budget documents are persisted;
+    /// other eligible documents are generated for immediate delivery only.
+    /// </returns>
     Task<GeneratedDocument> GenerateAsync(
         string documentId,
         BudgetReportType reportType = BudgetReportType.Standard,
@@ -32,7 +35,7 @@ public interface IDocumentGenerationService
     Task<IReadOnlyList<GeneratedDocumentInfo>> GetDeliverableDocumentsAsync(CancellationToken ct = default);
 
     /// <summary>
-    /// Generates a closed-period document for automated delivery.
+    /// Gets a closed-period document for automated delivery, persisting it only when its budget is finalized.
     /// </summary>
     Task<GeneratedDocument> GenerateDeliverableAsync(
         string documentId,
