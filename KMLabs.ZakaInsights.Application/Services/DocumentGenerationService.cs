@@ -19,6 +19,7 @@ namespace KMLabs.ZakaInsights.Application.Services;
 public sealed class DocumentGenerationService : IDocumentGenerationService
 {
     private const string ContentType = "application/pdf";
+    private const string BudgetsFolder = "Budgets";
     private const string IncomeSystemBudgetName = "Income";
     private const string Purple = "#5034BE";
     private const string PurpleAccent = "#6D47FF";
@@ -220,7 +221,7 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
             fileName,
             ContentType,
             DocumentType.BudgetDocument,
-            "BudgetDocuments",
+            BudgetsFolder,
             reportType.ToString(),
             selectedBudget.Month,
             storageKey,

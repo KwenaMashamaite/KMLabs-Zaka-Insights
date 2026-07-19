@@ -192,31 +192,27 @@ namespace KMLabs.ZakaInsights.Application.Services
             CancellationToken ct = default)
         {
             await EnsureDocumentPasswordIsSetAsync(ct);
-            var importStartedAtUtc = DateTime.UtcNow.AddSeconds(-1);
             await using var retainedContent = await CopyToMemoryStreamAsync(content, ct);
 
-            await _salaryService.ImportPaySlipAsync(retainedContent, provider, ct);
+            var importedPaySlipId = await _salaryService.ImportPaySlipAsync(retainedContent, provider, ct);
 
-            var importedPaySlips = await _salaryDb.PaySlips
-                .Where(paySlip =>
-                    paySlip.UserId == _currentUser.UserId &&
-                    paySlip.UploadedAtUtc >= importStartedAtUtc)
-                .ToListAsync(ct);
-
-            foreach (var paySlip in importedPaySlips)
-            {
-                retainedContent.Position = 0;
-                paySlip.DocumentId = await _documentService.SaveAsync(
-                    retainedContent,
-                    fileName,
-                    contentType,
-                    DocumentType.PaySlip,
-                    PaySlipsFolder,
-                    paySlip.Provider,
-                    paySlip.SalaryMonth,
+            var importedPaySlip = await _salaryDb.PaySlips
+                .SingleAsync(
+                    paySlip =>
+                        paySlip.Id == importedPaySlipId &&
+                        paySlip.UserId == _currentUser.UserId,
                     ct);
-            }
 
+            retainedContent.Position = 0;
+            importedPaySlip.DocumentId = await _documentService.SaveAsync(
+                retainedContent,
+                fileName,
+                contentType,
+                DocumentType.PaySlip,
+                PaySlipsFolder,
+                importedPaySlip.Provider,
+                importedPaySlip.SalaryMonth,
+                ct);
             await _salaryDb.SaveChangesAsync(ct);
         }
 

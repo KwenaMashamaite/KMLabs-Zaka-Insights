@@ -37,7 +37,7 @@ namespace KMLabs.ZakaInsights.Application.Services
         }
 
         /// <inheritdoc />
-        public async Task ImportPaySlipAsync(
+        public async Task<int> ImportPaySlipAsync(
             Stream stream,
             string provider,
             CancellationToken ct = default)
@@ -47,7 +47,7 @@ namespace KMLabs.ZakaInsights.Application.Services
                 throw new InvalidOperationException("Payslip provider is not supported.");
             }
 
-            await _paySlipImportService.ImportAsync(
+            return await _paySlipImportService.ImportAsync(
                 parsedProvider,
                 stream,
                 _currentUserContext.UserId,

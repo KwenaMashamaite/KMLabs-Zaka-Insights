@@ -13,8 +13,8 @@ namespace KMLabs.ZakaInsights.Application.Interfaces
         /// <param name="stream">The payslip document content.</param>
         /// <param name="provider">The payslip provider.</param>
         /// <param name="ct">A token used to cancel the import.</param>
-        /// <returns>A task that represents the asynchronous operation.</returns>
-        Task ImportPaySlipAsync(Stream stream, string provider, CancellationToken ct = default);
+        /// <returns>The identifier of the imported or replaced payslip.</returns>
+        Task<int> ImportPaySlipAsync(Stream stream, string provider, CancellationToken ct = default);
 
         /// <summary>
         /// Gets the imported payslips for the current user.
