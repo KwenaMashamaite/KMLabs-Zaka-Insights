@@ -514,6 +514,7 @@
                                             {
                                                 <th class="numeric-cell">Balance</th>
                                             }
+                                            <th class="transaction-actions-cell" aria-label="Actions"></th>
                                         </tr>
                                     </thead>
                                 </table>
@@ -563,27 +564,6 @@
                                                                     Override
                                                                 </span>
                                                             }
-                                                            <div class="transaction-description-actions">
-                                                                <button type="button"
-                                                                        aria-label="@(transaction.ParentTransactionId.HasValue || transaction.IsSplitParent ? "Manage transaction split" : "Split transaction")"
-                                                                        @onclick="() => BeginTransactionSplitEdit(transaction)">
-                                                                    <MudIcon Icon="@Icons.Material.Rounded.CallSplit" Size="Size.Small" />
-                                                                </button>
-                                                                <button type="button"
-                                                                        aria-label="Edit transaction description"
-                                                                        @onclick="() => BeginTransactionDescriptionEdit(transaction)">
-                                                                    <MudIcon Icon="@Icons.Material.Rounded.Edit" Size="Size.Small" />
-                                                                </button>
-                                                                @if (transaction.HasDescriptionOverride)
-                                                                {
-                                                                    <button type="button"
-                                                                            aria-label="Revert transaction description"
-                                                                            disabled="@isSavingTransactionDescription"
-                                                                            @onclick="() => BeginTransactionDescriptionRevert(transaction)">
-                                                                        <MudIcon Icon="@Icons.Material.Rounded.Restore" Size="Size.Small" />
-                                                                    </button>
-                                                                }
-                                                            </div>
                                                         </div>
                                                     </td>
                                                     <td class="transaction-category-cell">
@@ -596,22 +576,6 @@
                                                                     Override
                                                                 </span>
                                                             }
-                                                            <div class="transaction-description-actions">
-                                                                <button type="button"
-                                                                        aria-label="Edit transaction category"
-                                                                        @onclick="() => BeginTransactionCategoryEdit(transaction)">
-                                                                    <MudIcon Icon="@Icons.Material.Rounded.Edit" Size="Size.Small" />
-                                                                </button>
-                                                                @if (transaction.HasCategoryOverride)
-                                                                {
-                                                                    <button type="button"
-                                                                            aria-label="Revert transaction category"
-                                                                            disabled="@isSavingTransactionCategory"
-                                                                            @onclick="() => BeginTransactionCategoryRevert(transaction)">
-                                                                        <MudIcon Icon="@Icons.Material.Rounded.Restore" Size="Size.Small" />
-                                                                    </button>
-                                                                }
-                                                            </div>
                                                         </div>
                                                     </td>
                                                     <td class="numeric-cell">@FormatOptionalCurrency(transaction.MoneyIn)</td>
@@ -621,6 +585,47 @@
                                                     {
                                                         <td class="numeric-cell">@FormatOptionalCurrency(transaction.Balance)</td>
                                                     }
+                                                    <td class="transaction-actions-cell">
+                                                        <div class="transaction-row-actions">
+                                                            <MudMenu Icon="@Icons.Material.Rounded.MoreVert"
+                                                                     AriaLabel="Transaction actions"
+                                                                     Size="Size.Small"
+                                                                     Dense="true"
+                                                                     AnchorOrigin="Origin.BottomRight"
+                                                                     TransformOrigin="Origin.TopRight"
+                                                                     PopoverClass="transaction-actions-popover"
+                                                                     ListClass="transaction-actions-list">
+                                                                <MudMenuItem Icon="@Icons.Material.Rounded.CallSplit"
+                                                                             OnClick="() => BeginTransactionSplitEdit(transaction)">
+                                                                    @(transaction.ParentTransactionId.HasValue || transaction.IsSplitParent ? "Manage split" : "Split transaction")
+                                                                </MudMenuItem>
+                                                                <MudMenuItem Icon="@Icons.Material.Rounded.Edit"
+                                                                             OnClick="() => BeginTransactionDescriptionEdit(transaction)">
+                                                                    Edit description
+                                                                </MudMenuItem>
+                                                                @if (transaction.HasDescriptionOverride)
+                                                                {
+                                                                    <MudMenuItem Icon="@Icons.Material.Rounded.Restore"
+                                                                                 Disabled="@isSavingTransactionDescription"
+                                                                                 OnClick="() => BeginTransactionDescriptionRevert(transaction)">
+                                                                        Revert description
+                                                                    </MudMenuItem>
+                                                                }
+                                                                <MudMenuItem Icon="@Icons.Material.Rounded.Edit"
+                                                                             OnClick="() => BeginTransactionCategoryEdit(transaction)">
+                                                                    Edit category
+                                                                </MudMenuItem>
+                                                                @if (transaction.HasCategoryOverride)
+                                                                {
+                                                                    <MudMenuItem Icon="@Icons.Material.Rounded.Restore"
+                                                                                 Disabled="@isSavingTransactionCategory"
+                                                                                 OnClick="() => BeginTransactionCategoryRevert(transaction)">
+                                                                        Revert category
+                                                                    </MudMenuItem>
+                                                                }
+                                                            </MudMenu>
+                                                        </div>
+                                                    </td>
                                                 </tr>
                                             }
                                         }
@@ -643,6 +648,7 @@
                                             {
                                                 <td class="numeric-cell"><strong>@FormatOptionalCurrency(TransactionBalanceTotal)</strong></td>
                                             }
+                                            <td class="transaction-actions-cell"></td>
                                         </tr>
                                     </tfoot>
                                 </table>
@@ -1043,6 +1049,7 @@
                                                                 <th class="numeric-cell">In</th>
                                                                 <th class="numeric-cell">Out</th>
                                                                 <th class="numeric-cell">Fees</th>
+                                                                <th class="transaction-actions-cell" aria-label="Actions"></th>
                                                             </tr>
                                                         </thead>
                                                     </table>
@@ -1070,22 +1077,6 @@
                                                                                     Override
                                                                                 </span>
                                                                             }
-                                                                            <div class="transaction-description-actions">
-                                                                                <button type="button"
-                                                                                        aria-label="Edit transaction description"
-                                                                                        @onclick="() => BeginTransactionDescriptionEdit(transaction)">
-                                                                                    <MudIcon Icon="@Icons.Material.Rounded.Edit" Size="Size.Small" />
-                                                                                </button>
-                                                                                @if (transaction.HasDescriptionOverride)
-                                                                                {
-                                                                                    <button type="button"
-                                                                                            aria-label="Revert transaction description"
-                                                                                            disabled="@isSavingTransactionDescription"
-                                                                                            @onclick="() => BeginTransactionDescriptionRevert(transaction)">
-                                                                                        <MudIcon Icon="@Icons.Material.Rounded.Restore" Size="Size.Small" />
-                                                                                    </button>
-                                                                                }
-                                                                            </div>
                                                                         </div>
                                                                     </td>
                                                                     <td class="transaction-category-cell">
@@ -1098,27 +1089,52 @@
                                                                                     Override
                                                                                 </span>
                                                                             }
-                                                                            <div class="transaction-description-actions">
-                                                                                <button type="button"
-                                                                                        aria-label="Edit transaction category"
-                                                                                        @onclick="() => BeginTransactionCategoryEdit(transaction)">
-                                                                                    <MudIcon Icon="@Icons.Material.Rounded.Edit" Size="Size.Small" />
-                                                                                </button>
-                                                                                @if (transaction.HasCategoryOverride)
-                                                                                {
-                                                                                    <button type="button"
-                                                                                            aria-label="Revert transaction category"
-                                                                                            disabled="@isSavingTransactionCategory"
-                                                                                            @onclick="() => BeginTransactionCategoryRevert(transaction)">
-                                                                                        <MudIcon Icon="@Icons.Material.Rounded.Restore" Size="Size.Small" />
-                                                                                    </button>
-                                                                                }
-                                                                            </div>
                                                                         </div>
                                                                     </td>
                                                                     <td class="numeric-cell">@FormatOptionalCurrency(transaction.MoneyIn)</td>
                                                                     <td class="numeric-cell">@FormatOptionalCurrency(transaction.MoneyOut)</td>
                                                                     <td class="numeric-cell">@FormatOptionalCurrency(transaction.Fee)</td>
+                                                                    <td class="transaction-actions-cell">
+                                                                        <div class="transaction-row-actions">
+                                                                            <MudMenu Icon="@Icons.Material.Rounded.MoreVert"
+                                                                                     AriaLabel="Transaction actions"
+                                                                                     Size="Size.Small"
+                                                                                     Dense="true"
+                                                                                     AnchorOrigin="Origin.BottomRight"
+                                                                                     TransformOrigin="Origin.TopRight"
+                                                                                     PopoverClass="transaction-actions-popover"
+                                                                                     ListClass="transaction-actions-list">
+                                                                                <MudMenuItem Icon="@Icons.Material.Rounded.CallSplit"
+                                                                                             OnClick="() => BeginTransactionSplitEdit(transaction)">
+                                                                                    @(transaction.ParentTransactionId.HasValue || transaction.IsSplitParent ? "Manage split" : "Split transaction")
+                                                                                </MudMenuItem>
+                                                                                <MudMenuItem Icon="@Icons.Material.Rounded.Edit"
+                                                                                             OnClick="() => BeginTransactionDescriptionEdit(transaction)">
+                                                                                    Edit description
+                                                                                </MudMenuItem>
+                                                                                @if (transaction.HasDescriptionOverride)
+                                                                                {
+                                                                                    <MudMenuItem Icon="@Icons.Material.Rounded.Restore"
+                                                                                                 Disabled="@isSavingTransactionDescription"
+                                                                                                 OnClick="() => BeginTransactionDescriptionRevert(transaction)">
+                                                                                        Revert description
+                                                                                    </MudMenuItem>
+                                                                                }
+                                                                                <MudMenuItem Icon="@Icons.Material.Rounded.Edit"
+                                                                                             OnClick="() => BeginTransactionCategoryEdit(transaction)">
+                                                                                    Edit category
+                                                                                </MudMenuItem>
+                                                                                @if (transaction.HasCategoryOverride)
+                                                                                {
+                                                                                    <MudMenuItem Icon="@Icons.Material.Rounded.Restore"
+                                                                                                 Disabled="@isSavingTransactionCategory"
+                                                                                                 OnClick="() => BeginTransactionCategoryRevert(transaction)">
+                                                                                        Revert category
+                                                                                    </MudMenuItem>
+                                                                                }
+                                                                            </MudMenu>
+                                                                        </div>
+                                                                    </td>
                                                                 </tr>
                                                             }
                                                         </tbody>
@@ -1136,6 +1152,7 @@
                                                                 <td class="numeric-cell"><strong>@FormatCurrency(SelectedCategoryTransactionGroup.MoneyInTotal)</strong></td>
                                                                 <td class="numeric-cell"><strong>@FormatCurrency(SelectedCategoryTransactionGroup.MoneyOutTotal)</strong></td>
                                                                 <td class="numeric-cell"><strong>@FormatCurrency(SelectedCategoryTransactionGroup.FeeTotal)</strong></td>
+                                                                <td class="transaction-actions-cell"></td>
                                                             </tr>
                                                         </tfoot>
                                                     </table>

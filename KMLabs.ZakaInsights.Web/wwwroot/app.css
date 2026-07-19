@@ -2219,6 +2219,54 @@ body.dark-mode .apexcharts-menu-item:hover {
     opacity: 0.55;
 }
 
+.transaction-actions-cell {
+    position: relative;
+    padding-right: 8px !important;
+    padding-left: 4px !important;
+    text-align: right;
+    overflow: visible;
+}
+
+.transaction-row-actions {
+    display: flex;
+    justify-content: flex-end;
+    opacity: 0;
+    transition: opacity 120ms ease;
+}
+
+.insights-native-table tbody tr:hover .transaction-row-actions,
+.insights-native-table tbody tr:focus-within .transaction-row-actions,
+.category-transactions-table tbody tr:hover .transaction-row-actions,
+.category-transactions-table tbody tr:focus-within .transaction-row-actions {
+    opacity: 1;
+}
+
+.transaction-row-actions .mud-icon-button {
+    width: 32px;
+    height: 32px;
+    padding: 4px;
+    border: 1px solid #d0d0d0;
+    border-radius: 8px;
+    background: #ffffff;
+    color: #111111;
+}
+
+.transaction-actions-list {
+    min-width: 190px;
+    padding: 6px;
+}
+
+.transaction-actions-list .mud-list-item {
+    min-height: 38px;
+    border-radius: 7px;
+}
+
+@media (hover: none) {
+    .transaction-row-actions {
+        opacity: 1;
+    }
+}
+
 .transaction-split-modal {
     display: flex;
     flex-direction: column;
@@ -7331,6 +7379,12 @@ html.dark-mode body.dark-mode .transaction-description-override {
 html.dark-mode body.dark-mode .transaction-description-actions button,
 html.dark-mode body.dark-mode .transaction-description-edit button,
 html.dark-mode body.dark-mode .transaction-category-edit button {
+    border-color: #3a3a3a;
+    background: #181818;
+    color: #f5f5f5;
+}
+
+html.dark-mode body.dark-mode .transaction-row-actions .mud-icon-button {
     border-color: #3a3a3a;
     background: #181818;
     color: #f5f5f5;

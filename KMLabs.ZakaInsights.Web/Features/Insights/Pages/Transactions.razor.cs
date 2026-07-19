@@ -237,7 +237,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
 
         private bool ShowBalanceColumn => selectedAccountKeys.Count == 1;
 
-        private int TransactionColumnCount => (IsMultipleProvidersSelected ? 8 : 7) + (ShowBalanceColumn ? 1 : 0);
+        private int TransactionColumnCount => (IsMultipleProvidersSelected ? 9 : 8) + (ShowBalanceColumn ? 1 : 0);
 
         private TransactionSummary? SelectedSummary =>
             summaries.FirstOrDefault(summary => summary.Name == selectedSummaryName) ?? summaries.FirstOrDefault();
@@ -574,11 +574,11 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
                 ? "10%"
                 : ShowBalanceColumn ? "13%" : "14%");
             AddColumn(builder, sequence++, IsMultipleProvidersSelected
-                ? ShowBalanceColumn ? "30%" : "33%"
-                : ShowBalanceColumn ? "31%" : "34%");
+                ? ShowBalanceColumn ? "28%" : "31%"
+                : ShowBalanceColumn ? "29%" : "32%");
             AddColumn(builder, sequence++, IsMultipleProvidersSelected
-                ? ShowBalanceColumn ? "17%" : "19%"
-                : ShowBalanceColumn ? "16%" : "20%");
+                ? ShowBalanceColumn ? "15%" : "17%"
+                : ShowBalanceColumn ? "14%" : "18%");
             AddColumn(builder, sequence++, "8%");
             AddColumn(builder, sequence++, IsMultipleProvidersSelected
                 ? "8%"
@@ -589,19 +589,22 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
 
             if (ShowBalanceColumn)
             {
-                AddColumn(builder, sequence, IsMultipleProvidersSelected ? "7%" : "10%");
+                AddColumn(builder, sequence++, IsMultipleProvidersSelected ? "7%" : "10%");
             }
+
+            AddColumn(builder, sequence, "4%");
         };
 
         private RenderFragment CategoryTransactionColumnGroup => builder =>
         {
             AddColumn(builder, 0, "12%");
             AddColumn(builder, 1, "11%");
-            AddColumn(builder, 2, "30%");
-            AddColumn(builder, 3, "17%");
+            AddColumn(builder, 2, "28%");
+            AddColumn(builder, 3, "15%");
             AddColumn(builder, 4, "10%");
             AddColumn(builder, 5, "11%");
             AddColumn(builder, 6, "9%");
+            AddColumn(builder, 7, "4%");
         };
 
         private static readonly IReadOnlyList<SortOption> TransactionSortOptions =
