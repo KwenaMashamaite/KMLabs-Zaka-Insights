@@ -10,6 +10,12 @@ namespace KMLabs.ZakaInsights.Application.Providers
         private static readonly Regex DiscoveryDebitOrderPattern = new(
             @"^\s*discbank\s+(?<reference>\d[\d\s-]*)\s*$",
             RegexOptions.Compiled | RegexOptions.CultureInvariant | RegexOptions.IgnoreCase);
+        private static readonly Regex InterestCashbackAdjustmentPattern = new(
+            @"^\s*(?<rate>\d+(?:\.\d+)?)%\s*$",
+            RegexOptions.Compiled | RegexOptions.CultureInvariant | RegexOptions.IgnoreCase);
+        private static readonly Regex InterestCashbackRewardPattern = new(
+            @"^\s*(?<rate>\d+(?:\.\d+)?)%\s+dynamic\s+interest\s+cashback\s+adjustment\s+at\s*$",
+            RegexOptions.Compiled | RegexOptions.CultureInvariant | RegexOptions.IgnoreCase);
 
         public static IReadOnlySet<int> FindMatchedIndexes(
             IReadOnlyList<DiscoveryInternalTransferCandidate> transactions)
@@ -77,6 +83,31 @@ namespace KMLabs.ZakaInsights.Application.Providers
                 usedDebitOrderIncomingIndexes.Add(match.Index);
             }
 
+            var interestAdjustmentIncoming = parsed
+                .Where(transfer => transfer.IsMoneyIn && transfer.Kind == TransferKind.InterestCashbackAdjustment)
+                .ToList();
+            var usedInterestAdjustmentIncomingIndexes = new HashSet<int>();
+
+            foreach (var outgoing in parsed.Where(transfer =>
+                         !transfer.IsMoneyIn && transfer.Kind == TransferKind.InterestCashbackAdjustment))
+            {
+                var match = interestAdjustmentIncoming.FirstOrDefault(candidate =>
+                    !usedInterestAdjustmentIncomingIndexes.Contains(candidate.Index) &&
+                    candidate.Date.Date == outgoing.Date.Date &&
+                    candidate.Amount == outgoing.Amount &&
+                    string.Equals(candidate.AccountNumber, outgoing.AccountNumber, StringComparison.OrdinalIgnoreCase) &&
+                    string.Equals(candidate.ReferencedAccountSuffix, outgoing.ReferencedAccountSuffix, StringComparison.OrdinalIgnoreCase));
+
+                if (match == null)
+                {
+                    continue;
+                }
+
+                matchedIndexes.Add(outgoing.Index);
+                matchedIndexes.Add(match.Index);
+                usedInterestAdjustmentIncomingIndexes.Add(match.Index);
+            }
+
             return matchedIndexes;
         }
 
@@ -112,7 +143,9 @@ namespace KMLabs.ZakaInsights.Application.Providers
 
         private static ParsedTransfer? Parse(DiscoveryInternalTransferCandidate transaction)
         {
-            return ParseAccountTransfer(transaction) ?? ParseDebitOrder(transaction);
+            return ParseAccountTransfer(transaction) ??
+                ParseDebitOrder(transaction) ??
+                ParseInterestCashbackAdjustment(transaction);
         }
 
         private static ParsedTransfer? ParseAccountTransfer(DiscoveryInternalTransferCandidate transaction)
@@ -144,6 +177,39 @@ namespace KMLabs.ZakaInsights.Application.Providers
                     : TransferDirection.To);
         }
 
+        private static ParsedTransfer? ParseInterestCashbackAdjustment(DiscoveryInternalTransferCandidate transaction)
+        {
+            if (!IsInterestCashbackCategory(transaction.Category))
+            {
+                return null;
+            }
+
+            var descriptionMatch = transaction.IsMoneyIn
+                ? InterestCashbackAdjustmentPattern.Match(transaction.Description)
+                : InterestCashbackRewardPattern.Match(transaction.Description);
+            if (!descriptionMatch.Success)
+            {
+                return null;
+            }
+
+            var accountSuffix = LastFourDigits(transaction.AccountNumber);
+            if (accountSuffix == null)
+            {
+                return null;
+            }
+
+            return new ParsedTransfer(
+                transaction.Index,
+                transaction.AccountNumber,
+                accountSuffix,
+                descriptionMatch.Groups["rate"].Value,
+                transaction.Date,
+                Math.Abs(transaction.Amount),
+                transaction.IsMoneyIn,
+                TransferKind.InterestCashbackAdjustment,
+                transaction.IsMoneyIn ? TransferDirection.From : TransferDirection.To);
+        }
+
         private static bool DebitOrderReferencesMatch(ParsedTransfer outgoing, ParsedTransfer incoming)
         {
             if (outgoing.ReferencedAccountSuffix == null && incoming.ReferencedAccountSuffix == null)
@@ -171,6 +237,12 @@ namespace KMLabs.ZakaInsights.Application.Providers
             return LastFourDigits(accountReference);
         }
 
+        private static bool IsInterestCashbackCategory(string category)
+        {
+            return string.Equals(category, "Adjustment", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(category, "Reward", StringComparison.OrdinalIgnoreCase);
+        }
+
         private enum TransferDirection
         {
             To,
@@ -180,7 +252,8 @@ namespace KMLabs.ZakaInsights.Application.Providers
         private enum TransferKind
         {
             AccountTransfer,
-            DebitOrder
+            DebitOrder,
+            InterestCashbackAdjustment
         }
 
         private sealed record ParsedTransfer(
