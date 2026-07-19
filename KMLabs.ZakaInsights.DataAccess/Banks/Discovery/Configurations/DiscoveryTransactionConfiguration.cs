@@ -9,7 +9,9 @@ namespace KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Configurations
     {
         public void Configure(EntityTypeBuilder<DiscoveryTransaction> builder)
         {
-            builder.ToTable("Transactions");
+            builder.ToTable("Transactions", table => table.HasCheckConstraint(
+                "CK_Transactions_ParentTransactionId_NotSelf",
+                "\"ParentTransactionId\" IS NULL OR \"ParentTransactionId\" <> \"Id\""));
 
             builder.HasKey(x => x.Id);
 
@@ -26,6 +28,13 @@ namespace KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Configurations
                 .HasConversion<string>()
                 .HasMaxLength(32)
                 .HasDefaultValue(DiscoveryTransactionImportSource.statementFile);
+
+            builder.HasIndex(x => x.ParentTransactionId);
+
+            builder.HasOne(x => x.ParentTransaction)
+                .WithMany(x => x.SplitTransactions)
+                .HasForeignKey(x => x.ParentTransactionId)
+                .OnDelete(DeleteBehavior.Cascade);
 
             builder.HasOne(x => x.TransactionType)
                    .WithMany(t => t.Transactions)

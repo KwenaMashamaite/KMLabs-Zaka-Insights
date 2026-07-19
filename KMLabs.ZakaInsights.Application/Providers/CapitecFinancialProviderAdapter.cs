@@ -66,6 +66,7 @@ namespace KMLabs.ZakaInsights.Application.Providers
         {
             var providerFilter = new CapitecBankTransactionFilter
             {
+                IncludeSplitParents = true,
                 AccountType = NormalizeAccountType(filter.AccountType),
                 AccountNumbers = filter.AccountNumbers,
                 FromDate = filter.FromDate,
@@ -105,6 +106,26 @@ namespace KMLabs.ZakaInsights.Application.Providers
                 filter,
                 internalTransferMatchingEnabled ? MatchInternalTransfers : null);
         }
+
+        public async Task<IReadOnlyList<ZInTransaction>> SaveTransactionSplitAsync(
+            int transactionId,
+            SaveZInTransactionSplitRequest request,
+            CancellationToken ct)
+        {
+            var children = await _bankService.SaveTransactionSplitAsync(transactionId, request.Children, ct);
+            return _mapper.Map<IReadOnlyList<ZInTransaction>>(children);
+        }
+
+        public async Task<ZInTransaction> UpdateSplitTransactionAsync(
+            int transactionId,
+            UpdateZInSplitTransactionRequest request,
+            CancellationToken ct) =>
+            _mapper.Map<ZInTransaction>(await _bankService.UpdateSplitTransactionAsync(transactionId, request, ct));
+
+        public async Task<ZInTransaction> RevertTransactionSplitAsync(
+            int transactionId,
+            CancellationToken ct) =>
+            _mapper.Map<ZInTransaction>(await _bankService.RevertTransactionSplitAsync(transactionId, ct));
 
         public async Task<ZInTransaction> UpdateTransactionDescriptionOverrideAsync(
             int transactionId,

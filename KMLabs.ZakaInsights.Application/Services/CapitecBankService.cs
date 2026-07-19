@@ -5,6 +5,7 @@ using KMLabs.ZakaInsights.Application.Providers;
 using KMLabs.ZakaInsights.Application.Security;
 using KMLabs.ZakaInsights.DTOs.Banking.Common;
 using KMLabs.ZakaInsights.DTOs.Banking.Capitec;
+using KMLabs.ZakaInsights.DTOs.Financial;
 using KMLabs.ZakaInsights.DTOs.Statements;
 using KMLabs.ZakaInsights.DocumentsImporter.Statements.Banks.Capitec.Enums;
 using KMLabs.ZakaInsights.DocumentsImporter.Statements.Core.Exceptions;
@@ -313,6 +314,7 @@ namespace KMLabs.ZakaInsights.Application.Services
             };
             points.AddRange(account.Statements
                 .SelectMany(item => item.Transactions)
+                .Where(item => !item.ParentTransactionId.HasValue)
                 .Where(item => item.Date.Date >= monthStart && item.Date.Date <= DateTime.Today)
                 .GroupBy(item => item.Date.Date)
                 .OrderBy(group => group.Key)
@@ -354,6 +356,7 @@ namespace KMLabs.ZakaInsights.Application.Services
                 .Include(transaction => transaction.Statement)
                 .ThenInclude(statement => statement.Account)
                 .Include(transaction => transaction.Classification)
+                .Include(transaction => transaction.SplitTransactions)
                 .ToListAsync(ct);
 
             return ApplySort(
@@ -361,6 +364,144 @@ namespace KMLabs.ZakaInsights.Application.Services
                     filter.Sort ?? new CapitecBankTransactionSort())
                 .Select(_mapper.Map<CapitecBankTransaction>)
                 .ToList();
+        }
+
+        /// <inheritdoc />
+        public async Task<IReadOnlyList<CapitecBankTransaction>> SaveTransactionSplitAsync(
+            int transactionId,
+            IReadOnlyList<SaveZInTransactionSplitChildRequest> children,
+            CancellationToken ct = default)
+        {
+            var parent = await _db.Transactions
+                .Include(transaction => transaction.Statement)
+                    .ThenInclude(statement => statement.Account)
+                .Include(transaction => transaction.Classification)
+                .Include(transaction => transaction.SplitTransactions)
+                .SingleOrDefaultAsync(transaction =>
+                    transaction.Id == transactionId &&
+                    transaction.Statement.Account.UserId == _currentUser.UserId, ct)
+                ?? throw new InvalidOperationException("The selected transaction could not be found.");
+
+            TransactionSplitValidator.EnsureCanSplit(parent.ParentTransactionId);
+
+            var parentAmount = Math.Abs(parent.MoneyIn ?? parent.MoneyOut ?? parent.Fee ?? 0m);
+            var validatedChildren = TransactionSplitValidator.Validate(parentAmount, children);
+            var categories = await ResolveSplitCategoriesAsync(validatedChildren, ct);
+
+            if (parent.SplitTransactions.Count > 0)
+                _db.Transactions.RemoveRange(parent.SplitTransactions);
+
+            var hasTransactionAmount = parent.MoneyIn.HasValue || parent.MoneyOut.HasValue;
+            var created = validatedChildren.Select((child, index) =>
+            {
+                var directedAmount = TransactionSplitValidator.PreserveCapitecDirection(
+                    parent.MoneyIn,
+                    parent.MoneyOut,
+                    child.Amount);
+                return new CapitecTransactionEntity
+                {
+                    StatementId = parent.StatementId,
+                    ParentTransactionId = parent.Id,
+                    Date = parent.Date,
+                    Description = child.Description,
+                    ClassificationId = categories[child.Category].Id,
+                    MoneyIn = directedAmount.MoneyIn,
+                    MoneyOut = directedAmount.MoneyOut,
+                    Fee = hasTransactionAmount && index == 0 ? parent.Fee : null,
+                    Balance = parent.Balance
+                };
+            }).ToList();
+
+            _db.Transactions.AddRange(created);
+            await _db.SaveChangesAsync(ct);
+
+            foreach (var child in created)
+            {
+                child.Statement = parent.Statement;
+                child.Classification = categories[validatedChildren[created.IndexOf(child)].Category];
+            }
+
+            return created.Select(_mapper.Map<CapitecBankTransaction>).ToList();
+        }
+
+        /// <inheritdoc />
+        public async Task<CapitecBankTransaction> UpdateSplitTransactionAsync(
+            int transactionId,
+            UpdateZInSplitTransactionRequest request,
+            CancellationToken ct = default)
+        {
+            ArgumentNullException.ThrowIfNull(request);
+            var child = await _db.Transactions
+                .Include(transaction => transaction.Statement)
+                    .ThenInclude(statement => statement.Account)
+                .Include(transaction => transaction.Classification)
+                .Include(transaction => transaction.ParentTransaction!)
+                    .ThenInclude(parent => parent.SplitTransactions)
+                        .ThenInclude(splitTransaction => splitTransaction.Classification)
+                .SingleOrDefaultAsync(transaction =>
+                    transaction.Id == transactionId &&
+                    transaction.Statement.Account.UserId == _currentUser.UserId, ct)
+                ?? throw new InvalidOperationException("The selected transaction could not be found.");
+
+            if (child.ParentTransaction == null)
+                throw new InvalidOperationException("Only a split child transaction can be edited with this operation.");
+
+            var validated = TransactionSplitValidator.Validate(
+                Math.Abs(child.ParentTransaction.MoneyIn ?? child.ParentTransaction.MoneyOut ?? child.ParentTransaction.Fee ?? 0m),
+                child.ParentTransaction.SplitTransactions
+                    .OrderBy(transaction => transaction.Id)
+                    .Select(transaction => transaction.Id == child.Id
+                        ? new SaveZInTransactionSplitChildRequest(request.Description, request.Amount, request.Category)
+                        : new SaveZInTransactionSplitChildRequest(
+                            transaction.DescriptionOverride ?? transaction.Description,
+                            Math.Abs(transaction.MoneyIn ?? transaction.MoneyOut ?? 0m),
+                            transaction.CategoryOverride ?? transaction.Classification.Name))
+                    .ToList());
+            var updatedValues = validated[child.ParentTransaction.SplitTransactions
+                .OrderBy(transaction => transaction.Id)
+                .Select(transaction => transaction.Id)
+                .ToList()
+                .IndexOf(child.Id)];
+            var categories = await ResolveSplitCategoriesAsync([updatedValues], ct);
+
+            child.Description = updatedValues.Description;
+            child.DescriptionOverride = null;
+            child.ClassificationId = categories[updatedValues.Category].Id;
+            child.Classification = categories[updatedValues.Category];
+            child.CategoryOverride = null;
+            if (child.MoneyIn.HasValue)
+                child.MoneyIn = updatedValues.Amount;
+            else
+                child.MoneyOut = -updatedValues.Amount;
+
+            await _db.SaveChangesAsync(ct);
+            return _mapper.Map<CapitecBankTransaction>(child);
+        }
+
+        /// <inheritdoc />
+        public async Task<CapitecBankTransaction> RevertTransactionSplitAsync(
+            int transactionId,
+            CancellationToken ct = default)
+        {
+            var parent = await _db.Transactions
+                .Include(transaction => transaction.Statement)
+                    .ThenInclude(statement => statement.Account)
+                .Include(transaction => transaction.Classification)
+                .Include(transaction => transaction.SplitTransactions)
+                .SingleOrDefaultAsync(transaction =>
+                    transaction.Id == transactionId &&
+                    transaction.Statement.Account.UserId == _currentUser.UserId, ct)
+                ?? throw new InvalidOperationException("The selected transaction could not be found.");
+
+            if (parent.ParentTransactionId.HasValue)
+                throw new InvalidOperationException("Select the imported parent transaction to revert its split.");
+            if (parent.SplitTransactions.Count < 2)
+                throw new InvalidOperationException("The selected transaction is not split.");
+
+            _db.Transactions.RemoveRange(parent.SplitTransactions);
+            parent.SplitTransactions.Clear();
+            await _db.SaveChangesAsync(ct);
+            return _mapper.Map<CapitecBankTransaction>(parent);
         }
 
         /// <inheritdoc />
@@ -709,6 +850,9 @@ namespace KMLabs.ZakaInsights.Application.Services
                 .AsNoTracking()
                 .Where(transaction => transaction.Statement.Account.UserId == userId);
 
+            if (!filter.IncludeSplitParents)
+                query = query.Where(transaction => !transaction.SplitTransactions.Any());
+
             var accountType = Clean(filter.AccountType);
             if (accountType != null)
             {
@@ -773,6 +917,7 @@ namespace KMLabs.ZakaInsights.Application.Services
                     transaction.MoneyOut,
                     transaction.Fee,
                     transaction.Balance
+                    , SplitChildId = transaction.ParentTransactionId.HasValue ? transaction.Id : 0
                 })
                 .Select(group => group.OrderBy(transaction => transaction.Id).First());
         }
@@ -890,6 +1035,27 @@ namespace KMLabs.ZakaInsights.Application.Services
                     transaction.Id == transactionId &&
                     transaction.Statement.Account.UserId == _currentUser.UserId, ct)
                 ?? throw new InvalidOperationException("The selected transaction could not be found.");
+        }
+
+        private async Task<IReadOnlyDictionary<string, CapitecClassificationEntity>> ResolveSplitCategoriesAsync(
+            IReadOnlyList<ValidatedTransactionSplitChild> children,
+            CancellationToken ct)
+        {
+            var names = children.Select(child => child.Category).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+            var categories = await _db.Classifications
+                .Where(classification =>
+                    names.Contains(classification.Name) &&
+                    (classification.UserId == _currentUser.UserId ||
+                     classification.Transactions.Any(transaction => transaction.Statement.Account.UserId == _currentUser.UserId)))
+                .ToListAsync(ct);
+
+            var result = categories
+                .GroupBy(category => category.Name, StringComparer.OrdinalIgnoreCase)
+                .ToDictionary(group => group.Key, group => group.First(), StringComparer.OrdinalIgnoreCase);
+            if (result.Count != names.Count)
+                throw new InvalidOperationException("Choose a valid Capitec transaction category for every split child.");
+
+            return result;
         }
 
         private async Task UpdateMatchingTransactionCategoryOverridesAsync(

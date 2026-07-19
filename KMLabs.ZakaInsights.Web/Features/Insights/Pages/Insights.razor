@@ -588,8 +588,8 @@
                                                         else
                                                         {
                                                             <div class="transaction-description-display">
-                                                                <span>@transaction.Description</span>
-                                                                @if (transaction.HasDescriptionOverride)
+                                                            <span>@transaction.Description</span>
+                                                            @if (transaction.HasDescriptionOverride)
                                                                 {
                                                                     <span class="transaction-description-override"
                                                                           title="@($"Original: {transaction.OriginalDescription}")">

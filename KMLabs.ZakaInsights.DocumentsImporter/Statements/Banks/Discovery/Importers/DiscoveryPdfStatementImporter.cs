@@ -353,7 +353,8 @@ namespace KMLabs.ZakaInsights.DocumentsImporter.Statements.Banks.Discovery.Impor
         {
             return _db.Statements
                 .Where(x => x.AccountId == accountId)
-                .SelectMany(x => x.Transactions);
+                .SelectMany(x => x.Transactions)
+                .Where(x => !x.ParentTransactionId.HasValue);
         }
 
         private static DiscoveryTransactionImportKey CreateTransactionKey(PdfTransaction transaction)

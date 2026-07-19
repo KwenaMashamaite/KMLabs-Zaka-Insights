@@ -44,6 +44,7 @@ namespace KMLabs.ZakaInsights.Application.Mapping
                 .ForCtorParam(nameof(ZInTransaction.CategoryOverride), options => options.MapFrom(source => source.ClassificationOverride))
                 .ForCtorParam(nameof(ZInTransaction.MoneyOut), options => options.MapFrom(source => Absolute(source.MoneyOut)))
                 .ForCtorParam(nameof(ZInTransaction.Fee), options => options.MapFrom(source => Absolute(source.Fee)))
+                .ForCtorParam(nameof(ZInTransaction.Balance), options => options.MapFrom(source => source.ParentTransactionId.HasValue ? (decimal?)null : source.Balance))
                 .ForCtorParam(nameof(ZInTransaction.CardReference), options => options.MapFrom(_ => (string?)null))
                 .ForCtorParam(nameof(ZInTransaction.ImportSource), options => options.MapFrom(_ => (string?)null));
 
@@ -68,7 +69,8 @@ namespace KMLabs.ZakaInsights.Application.Mapping
                 .ForCtorParam(nameof(CapitecBankTransaction.DescriptionOverride), options => options.MapFrom(source => source.DescriptionOverride))
                 .ForCtorParam(nameof(CapitecBankTransaction.Classification), options => options.MapFrom(source => source.CategoryOverride ?? source.Classification.Name))
                 .ForCtorParam(nameof(CapitecBankTransaction.OriginalClassification), options => options.MapFrom(source => source.Classification.Name))
-                .ForCtorParam(nameof(CapitecBankTransaction.ClassificationOverride), options => options.MapFrom(source => source.CategoryOverride));
+                .ForCtorParam(nameof(CapitecBankTransaction.ClassificationOverride), options => options.MapFrom(source => source.CategoryOverride))
+                .ForMember(nameof(CapitecBankTransaction.IsSplitParent), options => options.MapFrom(source => source.SplitTransactions.Count != 0));
 
             CreateMap<DiscoveryTransactionEntity, DiscoveryBankTransaction>()
                 .ForCtorParam(nameof(DiscoveryBankTransaction.AccountNumber), options => options.MapFrom(source => source.Statement.Account.AccountNumber))
@@ -78,7 +80,8 @@ namespace KMLabs.ZakaInsights.Application.Mapping
                 .ForCtorParam(nameof(DiscoveryBankTransaction.Details), options => options.MapFrom(source => source.DetailsOverride ?? source.Details))
                 .ForCtorParam(nameof(DiscoveryBankTransaction.OriginalDetails), options => options.MapFrom(source => source.Details))
                 .ForCtorParam(nameof(DiscoveryBankTransaction.DetailsOverride), options => options.MapFrom(source => source.DetailsOverride))
-                .ForCtorParam(nameof(DiscoveryBankTransaction.ImportSource), options => options.MapFrom(source => source.ImportSource.ToString()));
+                .ForCtorParam(nameof(DiscoveryBankTransaction.ImportSource), options => options.MapFrom(source => source.ImportSource.ToString()))
+                .ForMember(nameof(DiscoveryBankTransaction.IsSplitParent), options => options.MapFrom(source => source.SplitTransactions.Count != 0));
 
             CreateMap<BankCreditUtilizationInfo, ZInCreditUtilization>()
                 .ConvertUsing(MapCreditUtilization);

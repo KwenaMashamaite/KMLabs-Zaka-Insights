@@ -13,5 +13,12 @@ namespace KMLabs.ZakaInsights.DTOs.Banking.Discovery
         string? DetailsOverride,
         string ImportSource,
         decimal Amount,
-        bool IsCredit);
+        bool IsCredit)
+    {
+        /// <summary>Gets the authoritative imported transaction identifier for a split child.</summary>
+        public int? ParentTransactionId { get; init; }
+
+        /// <summary>Gets a value indicating whether this imported transaction has split children.</summary>
+        public bool IsSplitParent { get; init; }
+    }
 }

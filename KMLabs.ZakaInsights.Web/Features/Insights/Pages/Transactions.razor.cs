@@ -189,7 +189,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
         private IReadOnlyList<InsightTransactionRow> transactions = Array.Empty<InsightTransactionRow>();
 
         private IEnumerable<InsightTransactionRow> AggregateTransactions =>
-            transactions.Where(transaction => !transaction.IsMatchedInternalTransfer);
+            transactions.Where(transaction => transaction.IsReportable && !transaction.IsMatchedInternalTransfer);
         private IReadOnlyList<InsightTransactionRow> selectedCategoryTransactions = Array.Empty<InsightTransactionRow>();
         private InsightTransactionRow? editingDescriptionTransaction;
         private string editingDescriptionValue = string.Empty;
@@ -197,6 +197,10 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
         private InsightTransactionRow? revertingDescriptionTransaction;
         private bool applyDescriptionRevertToMatchingTransactions;
         private bool isSavingTransactionDescription;
+        private InsightTransactionRow? splittingTransaction;
+        private List<TransactionSplitChildEditor> splitChildren = [];
+        private bool isSavingTransactionSplit;
+        private string? transactionSplitErrorMessage;
         private string? editingTransactionCategoryKey;
         private InsightTransactionRow? editingTransactionCategoryTransaction;
         private string editingTransactionCategoryValue = string.Empty;
@@ -888,6 +892,39 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
 
         private IEnumerable<InsightTransactionRow> SortTransactionRows(IEnumerable<InsightTransactionRow> rows)
         {
+            var materializedRows = rows.ToList();
+            var rootTransactions = materializedRows
+                .Where(row => !row.ParentTransactionId.HasValue)
+                .ToList();
+            var childrenByParent = materializedRows
+                .Where(row => row.ParentTransactionId.HasValue)
+                .GroupBy(row => $"{row.ProviderKey}:{row.ParentTransactionId!.Value}", StringComparer.OrdinalIgnoreCase)
+                .ToDictionary(
+                    group => group.Key,
+                    group => group.OrderBy(row => row.Id).ToList(),
+                    StringComparer.OrdinalIgnoreCase);
+
+            var orderedRoots = SortRootTransactionRows(rootTransactions);
+            var orderedRows = new List<InsightTransactionRow>(materializedRows.Count);
+            foreach (var root in orderedRoots)
+            {
+                orderedRows.Add(root);
+                if (childrenByParent.Remove($"{root.ProviderKey}:{root.Id}", out var children))
+                {
+                    orderedRows.AddRange(children);
+                }
+            }
+
+            orderedRows.AddRange(childrenByParent.Values
+                .SelectMany(children => children)
+                .OrderBy(row => row.Date)
+                .ThenBy(row => row.Id));
+            return orderedRows;
+        }
+
+        private IEnumerable<InsightTransactionRow> SortRootTransactionRows(
+            IEnumerable<InsightTransactionRow> rows)
+        {
             return ParseFinancialSort() switch
             {
                 ZInTransactionSortBy.Description => SortDirection(rows, row => row.Description)
@@ -918,6 +955,9 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
             categoryRuleOptions
                 .Where(option => string.Equals(GetProviderKey(option.Provider), transaction.ProviderKey, StringComparison.OrdinalIgnoreCase))
                 .SelectMany(option => option.TransactionTypes)
+                .Where(value =>
+                    !string.IsNullOrWhiteSpace(value) &&
+                    !string.Equals(value, "No category", StringComparison.OrdinalIgnoreCase))
                 .Distinct(StringComparer.OrdinalIgnoreCase)
                 .OrderBy(value => value)
                 .ToList();
@@ -925,12 +965,56 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
         private IReadOnlyList<string> GetFilteredTransactionProviderCategoryOptions(InsightTransactionRow transaction) =>
             FilterOptions(GetTransactionProviderCategoryOptions(transaction), transactionCategorySearch).ToList();
 
+        private IReadOnlyList<string> GetFilteredTransactionSplitCategoryOptions(
+            TransactionSplitChildEditor child) =>
+            splittingTransaction == null
+                ? []
+                : FilterOptions(
+                    GetTransactionProviderCategoryOptions(splittingTransaction),
+                    child.CategorySearch).ToList();
+
+        private string GetTransactionRowClass(InsightTransactionRow transaction)
+        {
+            var classes = new List<string>();
+            if (transaction.IsSplitParent)
+                classes.Add("split-parent-transaction");
+            else if (transaction.ParentTransactionId.HasValue)
+            {
+                classes.Add("split-child-transaction");
+                if (!transactions.Any(candidate =>
+                        candidate.ParentTransactionId == transaction.ParentTransactionId &&
+                        string.Equals(candidate.ProviderKey, transaction.ProviderKey, StringComparison.OrdinalIgnoreCase) &&
+                        candidate.Id > transaction.Id))
+                {
+                    classes.Add("split-last-child-transaction");
+                }
+            }
+
+            if (transaction.IsMatchedInternalTransfer)
+            {
+                classes.Add(transaction.IsMatchedCrossBankTransfer
+                    ? "matched-cross-bank-transfer"
+                    : "matched-internal-transfer");
+            }
+
+            return string.Join(' ', classes);
+        }
+
+        private static string GetTransactionDescriptionCellClass(InsightTransactionRow transaction)
+        {
+            var splitClass = transaction.IsSplitParent
+                ? "split-parent-transaction-description"
+                : transaction.ParentTransactionId.HasValue
+                    ? "split-child-transaction-description"
+                    : string.Empty;
+
+            return $"transaction-description-cell {splitClass}".TrimEnd();
+        }
+
         private static string? GetTransferMatchRowClass(InsightTransactionRow transaction)
         {
             if (!transaction.IsMatchedInternalTransfer)
-            {
                 return null;
-            }
 
             return transaction.IsMatchedCrossBankTransfer
                 ? "matched-cross-bank-transfer"
@@ -939,6 +1023,12 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
 
         private static string? GetTransferMatchTitle(InsightTransactionRow transaction)
         {
+            if (transaction.IsSplitParent)
+                return "Original bank transaction; its split children are used in calculations.";
+
+            if (transaction.ParentTransactionId.HasValue)
+                return "Split child transaction used in calculations.";
+
             if (!transaction.IsMatchedInternalTransfer)
             {
                 return null;
@@ -956,6 +1046,199 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
             applyDescriptionOverrideToMatchingTransactions = false;
             errorMessage = null;
         }
+
+        private void BeginTransactionSplitEdit(InsightTransactionRow transaction)
+        {
+            var parent = transaction.ParentTransactionId.HasValue
+                ? transactions.FirstOrDefault(item =>
+                    item.Id == transaction.ParentTransactionId.Value &&
+                    string.Equals(item.ProviderKey, transaction.ProviderKey, StringComparison.OrdinalIgnoreCase))
+                : transaction;
+            if (parent == null || parent.ParentTransactionId.HasValue)
+            {
+                errorMessage = "The imported parent transaction could not be found in the current view.";
+                return;
+            }
+
+            splittingTransaction = parent;
+            transactionSplitErrorMessage = null;
+            splitChildren = transactions
+                .Where(item => item.ParentTransactionId == parent.Id &&
+                    string.Equals(item.ProviderKey, parent.ProviderKey, StringComparison.OrdinalIgnoreCase))
+                .OrderBy(item => item.Id)
+                .Select(item => new TransactionSplitChildEditor(item.Description, GetTransactionAmount(item), item.Category))
+                .ToList();
+
+            if (splitChildren.Count == 0)
+            {
+                var amount = GetTransactionAmount(parent);
+                if (amount < 0.02m)
+                {
+                    splittingTransaction = null;
+                    errorMessage = "This transaction is too small to split into two positive amounts.";
+                    return;
+                }
+
+                var firstAmount = decimal.Round(amount / 2m, 2, MidpointRounding.ToZero);
+                splitChildren =
+                [
+                    new TransactionSplitChildEditor(parent.Description, firstAmount, parent.Category),
+                    new TransactionSplitChildEditor(parent.Description, amount - firstAmount, parent.Category)
+                ];
+            }
+        }
+
+        private void CloseTransactionSplitDialog()
+        {
+            if (isSavingTransactionSplit)
+                return;
+
+            splittingTransaction = null;
+            splitChildren = [];
+            transactionSplitErrorMessage = null;
+        }
+
+        private void AddTransactionSplitChild()
+        {
+            if (splittingTransaction == null)
+                return;
+
+            splitChildren.Add(new TransactionSplitChildEditor(
+                splittingTransaction.Description,
+                0m,
+                splittingTransaction.Category));
+        }
+
+        private void RemoveTransactionSplitChild(int index)
+        {
+            if (index >= 0 && index < splitChildren.Count && splitChildren.Count > 2)
+                splitChildren.RemoveAt(index);
+        }
+
+        private void OnTransactionSplitChildAmountChanged(int index, decimal? amount)
+        {
+            if (splittingTransaction == null || index < 0 || index >= splitChildren.Count)
+                return;
+
+            splitChildren[index].Amount = amount;
+            if (!amount.HasValue)
+                return;
+
+            var parentAmount = GetTransactionAmount(splittingTransaction);
+            var maximumChildAmount = parentAmount - 0.01m;
+            var enteredAmount = decimal.Round(amount.Value, 2);
+            splitChildren[index].Amount = enteredAmount;
+
+            if (splitChildren.Count == 2 && enteredAmount >= 0.01m && enteredAmount <= maximumChildAmount)
+            {
+                var otherIndex = index == 0 ? 1 : 0;
+                splitChildren[otherIndex].Amount = parentAmount - enteredAmount;
+            }
+        }
+
+        private void ToggleTransactionSplitCategoryDropdown(int index)
+        {
+            if (index < 0 || index >= splitChildren.Count)
+                return;
+
+            var shouldOpen = !splitChildren[index].IsCategoryDropdownOpen;
+            foreach (var child in splitChildren)
+            {
+                child.IsCategoryDropdownOpen = false;
+                child.CategorySearch = null;
+            }
+
+            splitChildren[index].IsCategoryDropdownOpen = shouldOpen;
+        }
+
+        private void SelectTransactionSplitCategory(int index, string category)
+        {
+            if (index < 0 || index >= splitChildren.Count)
+                return;
+
+            splitChildren[index].Category = category;
+            splitChildren[index].CategorySearch = null;
+            splitChildren[index].IsCategoryDropdownOpen = false;
+        }
+
+        private async Task SaveTransactionSplitAsync()
+        {
+            if (splittingTransaction == null || isSavingTransactionSplit)
+                return;
+
+            var parentAmount = GetTransactionAmount(splittingTransaction);
+            if (splitChildren.Count < 2)
+            {
+                transactionSplitErrorMessage = "Add at least two child transactions.";
+                return;
+            }
+
+            if (splitChildren.Any(child => Clean(child.Description) == null || Clean(child.Category) == null || child.Amount is null or <= 0m))
+            {
+                transactionSplitErrorMessage = "Each child needs a description, category and positive amount.";
+                return;
+            }
+
+            if (splitChildren.Sum(child => child.Amount ?? 0m) != parentAmount)
+            {
+                transactionSplitErrorMessage = $"Child amounts must total {FormatCurrency(parentAmount)} exactly.";
+                return;
+            }
+
+            isSavingTransactionSplit = true;
+            transactionSplitErrorMessage = null;
+            try
+            {
+                await ZakaInsightsClient.PutAsync<SaveZInTransactionSplitRequest, IReadOnlyList<ZInTransaction>>(
+                    $"api/financial-data/providers/{Uri.EscapeDataString(splittingTransaction.ProviderKey)}/transactions/{splittingTransaction.Id}/split",
+                    new SaveZInTransactionSplitRequest(splitChildren
+                        .Select(child => new SaveZInTransactionSplitChildRequest(
+                            child.Description.Trim(),
+                            child.Amount!.Value,
+                            child.Category.Trim()))
+                        .ToList()));
+
+                splittingTransaction = null;
+                splitChildren = [];
+                await RefreshTransactionViewsAfterTransactionChangeAsync();
+            }
+            catch (Exception ex)
+            {
+                transactionSplitErrorMessage = ex.Message;
+            }
+            finally
+            {
+                isSavingTransactionSplit = false;
+            }
+        }
+
+        private async Task RevertTransactionSplitAsync()
+        {
+            if (splittingTransaction == null || !splittingTransaction.IsSplitParent || isSavingTransactionSplit)
+                return;
+
+            isSavingTransactionSplit = true;
+            transactionSplitErrorMessage = null;
+            try
+            {
+                await ZakaInsightsClient.DeleteAsync(
+                    $"api/financial-data/providers/{Uri.EscapeDataString(splittingTransaction.ProviderKey)}/transactions/{splittingTransaction.Id}/split");
+                splittingTransaction = null;
+                splitChildren = [];
+                await RefreshTransactionViewsAfterTransactionChangeAsync();
+            }
+            catch (Exception ex)
+            {
+                transactionSplitErrorMessage = ex.Message;
+            }
+            finally
+            {
+                isSavingTransactionSplit = false;
+            }
+        }
+
+        private static decimal GetTransactionAmount(InsightTransactionRow transaction) =>
+            Math.Abs(transaction.MoneyIn ?? transaction.MoneyOut ?? transaction.Fee ?? 0m);
 
         private void BeginTransactionDescriptionRevert(InsightTransactionRow transaction)
         {
@@ -2678,9 +2961,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
 
         private IReadOnlyList<MonthlyMetricPoint> BuildMonthlyMetricPoints()
         {
-            var metricTransactions = selectedGraphType == InsightGraphType.TransactionVolume
-                ? transactions
-                : AggregateTransactions;
+            var metricTransactions = AggregateTransactions;
             var monthlyValues = metricTransactions
                 .GroupBy(transaction => new DateTime(transaction.Date.Year, transaction.Date.Month, 1))
                 .ToDictionary(
@@ -3078,7 +3359,9 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
                 transaction.Fee,
                 transaction.Balance,
                 transaction.IsMatchedInternalTransfer,
-                isMatchedCrossBankTransfer);
+                isMatchedCrossBankTransfer,
+                transaction.ParentTransactionId,
+                transaction.IsSplitParent);
         }
 
         private static bool IsCrossBankTransferRow(string providerKey, ZInTransaction transaction)
@@ -3234,11 +3517,35 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
             decimal? Fee,
             decimal? Balance,
             bool IsMatchedInternalTransfer,
-            bool IsMatchedCrossBankTransfer)
+            bool IsMatchedCrossBankTransfer,
+            int? ParentTransactionId,
+            bool IsSplitParent)
         {
             public bool HasDescriptionOverride => !string.IsNullOrWhiteSpace(DescriptionOverride);
 
             public bool HasCategoryOverride => !string.IsNullOrWhiteSpace(CategoryOverride);
+
+            public bool IsReportable => !IsSplitParent;
+        }
+
+        private sealed class TransactionSplitChildEditor
+        {
+            public TransactionSplitChildEditor(string description, decimal amount, string category)
+            {
+                Description = description;
+                Amount = amount;
+                Category = category;
+            }
+
+            public string Description { get; set; }
+
+            public decimal? Amount { get; set; }
+
+            public string Category { get; set; }
+
+            public string? CategorySearch { get; set; }
+
+            public bool IsCategoryDropdownOpen { get; set; }
         }
     }
 }

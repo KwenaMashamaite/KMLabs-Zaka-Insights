@@ -192,6 +192,35 @@ namespace KMLabs.ZakaInsights.Application.Services
         }
 
         /// <inheritdoc />
+        public Task<IReadOnlyList<ZInTransaction>> SaveTransactionSplitAsync(
+            string provider,
+            int transactionId,
+            SaveZInTransactionSplitRequest request,
+            CancellationToken ct = default)
+        {
+            ArgumentNullException.ThrowIfNull(request);
+            return GetProvider(provider).SaveTransactionSplitAsync(transactionId, request, ct);
+        }
+
+        /// <inheritdoc />
+        public Task<ZInTransaction> UpdateSplitTransactionAsync(
+            string provider,
+            int transactionId,
+            UpdateZInSplitTransactionRequest request,
+            CancellationToken ct = default)
+        {
+            ArgumentNullException.ThrowIfNull(request);
+            return GetProvider(provider).UpdateSplitTransactionAsync(transactionId, request, ct);
+        }
+
+        /// <inheritdoc />
+        public Task<ZInTransaction> RevertTransactionSplitAsync(
+            string provider,
+            int transactionId,
+            CancellationToken ct = default) =>
+            GetProvider(provider).RevertTransactionSplitAsync(transactionId, ct);
+
+        /// <inheritdoc />
         public Task<ZInTransaction> UpdateTransactionDescriptionOverrideAsync(
             string provider,
             int transactionId,

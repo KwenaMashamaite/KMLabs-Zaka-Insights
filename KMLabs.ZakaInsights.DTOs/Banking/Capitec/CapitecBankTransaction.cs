@@ -13,5 +13,12 @@ namespace KMLabs.ZakaInsights.DTOs.Banking.Capitec
         decimal? MoneyIn,
         decimal? MoneyOut,
         decimal? Fee,
-        decimal Balance);
+        decimal Balance)
+    {
+        /// <summary>Gets the authoritative imported transaction identifier for a split child.</summary>
+        public int? ParentTransactionId { get; init; }
+
+        /// <summary>Gets a value indicating whether this imported transaction has split children.</summary>
+        public bool IsSplitParent { get; init; }
+    }
 }

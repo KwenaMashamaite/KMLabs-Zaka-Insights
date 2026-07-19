@@ -21,12 +21,17 @@ namespace KMLabs.ZakaInsights.Application.Providers
 
             if (internalTransferMatcher != null)
             {
-                var matchedIndexes = internalTransferMatcher(filtered);
-                for (var index = 0; index < filtered.Count; index++)
+                var reportableTransactions = filtered
+                    .Select((transaction, index) => new { transaction, index })
+                    .Where(item => item.transaction.IsReportable)
+                    .ToList();
+                var matchedIndexes = internalTransferMatcher(reportableTransactions.Select(item => item.transaction).ToList());
+                foreach (var matchedIndex in matchedIndexes)
                 {
-                    if (matchedIndexes.Contains(index))
+                    if (matchedIndex >= 0 && matchedIndex < reportableTransactions.Count)
                     {
-                        filtered[index] = filtered[index] with
+                        var filteredIndex = reportableTransactions[matchedIndex].index;
+                        filtered[filteredIndex] = filtered[filteredIndex] with
                         {
                             IsMatchedInternalTransfer = true
                         };
@@ -35,7 +40,7 @@ namespace KMLabs.ZakaInsights.Application.Providers
             }
 
             var aggregateTransactions = filtered
-                .Where(transaction => !transaction.IsMatchedInternalTransfer)
+                .Where(transaction => transaction.IsReportable && !transaction.IsMatchedInternalTransfer)
                 .ToList();
 
             return new ZInTransactionQueryResult(filtered, BuildSummaries(aggregateTransactions));

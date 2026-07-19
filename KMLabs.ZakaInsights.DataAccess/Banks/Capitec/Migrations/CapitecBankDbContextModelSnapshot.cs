@@ -280,6 +280,9 @@ namespace KMLabs.ZakaInsights.DataAccess.Banks.Capitec.Migrations
                         .HasPrecision(18, 2)
                         .HasColumnType("text");
 
+                    b.Property<int?>("ParentTransactionId")
+                        .HasColumnType("integer");
+
                     b.Property<int>("StatementId")
                         .HasColumnType("integer");
 
@@ -287,9 +290,14 @@ namespace KMLabs.ZakaInsights.DataAccess.Banks.Capitec.Migrations
 
                     b.HasIndex("ClassificationId");
 
+                    b.HasIndex("ParentTransactionId");
+
                     b.HasIndex("StatementId");
 
-                    b.ToTable("Transactions", "capitec");
+                    b.ToTable("Transactions", "capitec", t =>
+                        {
+                            t.HasCheckConstraint("CK_Transactions_ParentTransactionId_NotSelf", "\"ParentTransactionId\" IS NULL OR \"ParentTransactionId\" <> \"Id\"");
+                        });
                 });
 
             modelBuilder.Entity("KMLabs.ZakaInsights.DataAccess.Banks.Capitec.Entities.TransactionCategoryOverrideRule", b =>
@@ -398,6 +406,11 @@ namespace KMLabs.ZakaInsights.DataAccess.Banks.Capitec.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
+                    b.HasOne("KMLabs.ZakaInsights.DataAccess.Banks.Capitec.Entities.Transaction", "ParentTransaction")
+                        .WithMany("SplitTransactions")
+                        .HasForeignKey("ParentTransactionId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
                     b.HasOne("KMLabs.ZakaInsights.DataAccess.Banks.Capitec.Entities.Statement", "Statement")
                         .WithMany("Transactions")
                         .HasForeignKey("StatementId")
@@ -405,6 +418,8 @@ namespace KMLabs.ZakaInsights.DataAccess.Banks.Capitec.Migrations
                         .IsRequired();
 
                     b.Navigation("Classification");
+
+                    b.Navigation("ParentTransaction");
 
                     b.Navigation("Statement");
                 });
@@ -441,6 +456,11 @@ namespace KMLabs.ZakaInsights.DataAccess.Banks.Capitec.Migrations
             modelBuilder.Entity("KMLabs.ZakaInsights.DataAccess.Banks.Capitec.Entities.SummaryGroup", b =>
                 {
                     b.Navigation("Summaries");
+                });
+
+            modelBuilder.Entity("KMLabs.ZakaInsights.DataAccess.Banks.Capitec.Entities.Transaction", b =>
+                {
+                    b.Navigation("SplitTransactions");
                 });
 #pragma warning restore 612, 618
         }

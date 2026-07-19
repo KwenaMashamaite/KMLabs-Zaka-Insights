@@ -535,15 +535,25 @@
                                         {
                                             @foreach (var transaction in transactions)
                                             {
-                                                <tr class="@GetTransferMatchRowClass(transaction)"
+                                                <tr class="@GetTransactionRowClass(transaction)"
                                                     title="@GetTransferMatchTitle(transaction)">
-                                                    <td>@transaction.Date.ToString("dd MMM yyyy")</td>
+                                                    <td>
+                                                        @if (!transaction.ParentTransactionId.HasValue)
+                                                        {
+                                                            @transaction.Date.ToString("dd MMM yyyy")
+                                                        }
+                                                    </td>
                                                     @if (IsMultipleProvidersSelected)
                                                     {
-                                                        <td>@transaction.Provider</td>
+                                                        <td>@(transaction.ParentTransactionId.HasValue ? string.Empty : transaction.Provider)</td>
                                                     }
-                                                    <td>@transaction.AccountNumber</td>
-                                                    <td class="transaction-description-cell">
+                                                    <td>
+                                                        @if (!transaction.ParentTransactionId.HasValue)
+                                                        {
+                                                            @transaction.AccountNumber
+                                                        }
+                                                    </td>
+                                                    <td class="@GetTransactionDescriptionCellClass(transaction)">
                                                         <div class="transaction-description-display">
                                                             <span>@transaction.Description</span>
                                                             @if (transaction.HasDescriptionOverride)
@@ -554,6 +564,11 @@
                                                                 </span>
                                                             }
                                                             <div class="transaction-description-actions">
+                                                                <button type="button"
+                                                                        aria-label="@(transaction.ParentTransactionId.HasValue || transaction.IsSplitParent ? "Manage transaction split" : "Split transaction")"
+                                                                        @onclick="() => BeginTransactionSplitEdit(transaction)">
+                                                                    <MudIcon Icon="@Icons.Material.Rounded.CallSplit" Size="Size.Small" />
+                                                                </button>
                                                                 <button type="button"
                                                                         aria-label="Edit transaction description"
                                                                         @onclick="() => BeginTransactionDescriptionEdit(transaction)">
@@ -1219,6 +1234,187 @@
                     <MudButton Variant="Variant.Filled" Color="Color.Error" OnClick="ConfirmDeleteCategoryAsync">
                         Remove category
                     </MudButton>
+                </div>
+            </div>
+        </div>
+    }
+
+    @if (splittingTransaction != null)
+    {
+        var parent = splittingTransaction;
+        var parentAmount = GetTransactionAmount(parent);
+        var childTotal = splitChildren.Sum(child => child.Amount ?? 0m);
+        <div class="savings-modal-backdrop">
+            <div class="savings-target-modal transaction-split-modal" @onclick:stopPropagation>
+                <div class="transaction-split-header">
+                    <div class="modal-header">
+                        <div>
+                            <h3>@(parent.IsSplitParent ? "Manage transaction split" : "Split transaction")</h3>
+                            <span>@parent.Provider · @parent.Date.ToString("dd MMM yyyy")</span>
+                        </div>
+                        <button type="button" @onclick="CloseTransactionSplitDialog" aria-label="Close transaction split dialog">
+                            <MudIcon Icon="@Icons.Material.Rounded.Close" Size="Size.Small" />
+                        </button>
+                    </div>
+
+                    <div class="transaction-split-parent-summary">
+                        <div class="transaction-split-parent-description">
+                            <span>Parent description</span>
+                            <strong title="@parent.OriginalDescription">@parent.OriginalDescription</strong>
+                        </div>
+                        <div>
+                            <span>Parent category</span>
+                            <strong title="@parent.Category">@parent.Category</strong>
+                        </div>
+                        <div>
+                            <span>Parent amount</span>
+                            <strong>@FormatCurrency(parentAmount)</strong>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="transaction-split-body">
+                    <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true">
+                        The original bank record stays visible. Budgets, reports and insights use the children while this split is active.
+                    </MudAlert>
+
+                    @if (!string.IsNullOrWhiteSpace(transactionSplitErrorMessage))
+                    {
+                        <MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Dense="true">
+                            @transactionSplitErrorMessage
+                        </MudAlert>
+                    }
+
+                    <div class="transaction-split-list">
+                        @for (var index = 0; index < splitChildren.Count; index++)
+                        {
+                            var childIndex = index;
+                            var child = splitChildren[childIndex];
+                            var splitCategoryOptions = GetFilteredTransactionSplitCategoryOptions(child);
+                            <div class="transaction-split-child" @key="child">
+                                <div class="transaction-split-child-heading">
+                                    <strong>Child @(childIndex + 1)</strong>
+                                    <button type="button"
+                                            disabled="@(splitChildren.Count <= 2 || isSavingTransactionSplit)"
+                                            @onclick="() => RemoveTransactionSplitChild(childIndex)"
+                                            aria-label="Remove split child @(childIndex + 1)">
+                                        <MudIcon Icon="@Icons.Material.Rounded.DeleteOutline" Size="Size.Small" />
+                                    </button>
+                                </div>
+                                <MudTextField T="string"
+                                              Label="Description"
+                                              Variant="Variant.Outlined"
+                                              Margin="Margin.Dense"
+                                              MaxLength="500"
+                                              @bind-Value="child.Description" />
+                                <div class="transaction-split-child-fields">
+                                    <MudNumericField T="decimal?"
+                                                     Label="Amount"
+                                                     Value="@child.Amount"
+                                                     ValueChanged="@(amount => OnTransactionSplitChildAmountChanged(childIndex, amount))"
+                                                     Min="0.01m"
+                                                     Step="0.01m"
+                                                     Variant="Variant.Outlined"
+                                                     Margin="Margin.Dense"
+                                                     Immediate="true"
+                                                     HideSpinButtons="true" />
+                                    <div class="transaction-category-select transaction-split-category-select">
+                                        <button type="button"
+                                                class="transaction-category-trigger"
+                                                aria-label="Category"
+                                                aria-expanded="@child.IsCategoryDropdownOpen"
+                                                @onclick="() => ToggleTransactionSplitCategoryDropdown(childIndex)">
+                                            <span>@child.Category</span>
+                                            <MudIcon Icon="@Icons.Material.Rounded.KeyboardArrowDown" Size="Size.Small" />
+                                        </button>
+                                        <span class="transaction-split-category-label">Category</span>
+                                        @if (child.IsCategoryDropdownOpen)
+                                        {
+                                            <div class="transaction-category-panel">
+                                                <MudTextField T="string"
+                                                              @bind-Value="child.CategorySearch"
+                                                              Placeholder="Search categories"
+                                                              Variant="Variant.Outlined"
+                                                              Margin="Margin.Dense"
+                                                              Immediate="true" />
+                                                <div class="transaction-category-options">
+                                                    @foreach (var categoryOption in splitCategoryOptions)
+                                                    {
+                                                        <button type="button"
+                                                                class="transaction-category-option"
+                                                                @onclick="() => SelectTransactionSplitCategory(childIndex, categoryOption)">
+                                                            @categoryOption
+                                                        </button>
+                                                    }
+                                                    @if (splitCategoryOptions.Count == 0)
+                                                    {
+                                                        <p class="transaction-category-empty">No categories found.</p>
+                                                    }
+                                                </div>
+                                            </div>
+                                        }
+                                    </div>
+                                </div>
+                            </div>
+                        }
+                    </div>
+
+                </div>
+
+                <div class="transaction-split-add-row">
+                    <button type="button"
+                            class="transaction-split-add"
+                            disabled="@isSavingTransactionSplit"
+                            @onclick="AddTransactionSplitChild">
+                        <MudIcon Icon="@Icons.Material.Rounded.Add" Size="Size.Small" />
+                        Add child
+                    </button>
+                </div>
+
+                <div class="transaction-split-footer">
+                    <div class="transaction-split-total @(childTotal == parentAmount ? "balanced" : "unbalanced")">
+                        <span>Children total</span>
+                        <strong>@FormatCurrency(childTotal) / @FormatCurrency(parentAmount)</strong>
+                        @if (childTotal < parentAmount)
+                        {
+                            <small>@FormatCurrency(parentAmount - childTotal) remaining</small>
+                        }
+                        else if (childTotal > parentAmount)
+                        {
+                            <small>@FormatCurrency(childTotal - parentAmount) over</small>
+                        }
+                        else
+                        {
+                            <small>Balanced</small>
+                        }
+                    </div>
+                    <div class="modal-actions">
+                        @if (parent.IsSplitParent)
+                        {
+                            <BusyButton Variant="Variant.Outlined"
+                                        Color="Color.Error"
+                                        Disabled="@isSavingTransactionSplit"
+                                        IsBusy="@isSavingTransactionSplit"
+                                        BusyText="Reverting..."
+                                        OnClick="RevertTransactionSplitAsync">
+                                Revert split
+                            </BusyButton>
+                        }
+                        <MudButton Variant="Variant.Outlined"
+                                   Color="Color.Primary"
+                                   Disabled="@isSavingTransactionSplit"
+                                   OnClick="CloseTransactionSplitDialog">
+                            Cancel
+                        </MudButton>
+                        <BusyButton Variant="Variant.Filled"
+                                    Color="Color.Primary"
+                                    Disabled="@(isSavingTransactionSplit || childTotal != parentAmount)"
+                                    IsBusy="@isSavingTransactionSplit"
+                                    BusyText="Saving..."
+                                    OnClick="SaveTransactionSplitAsync">
+                            Save split
+                        </BusyButton>
+                    </div>
                 </div>
             </div>
         </div>

@@ -24,4 +24,8 @@
     <PackageReference Include="QuestPDF" Version="2026.7.1" />
   </ItemGroup>
 
+  <ItemGroup>
+    <InternalsVisibleTo Include="KMLabs.ZakaInsights.Application.Tests" />
+  </ItemGroup>
+
 </Project>

@@ -138,6 +138,7 @@ namespace KMLabs.ZakaInsights.DocumentsImporter.Statements.Banks.Capitec.Persist
         {
             var existing = await _db.Transactions
                 .Where(x =>
+                    !x.ParentTransactionId.HasValue &&
                     x.Statement.AccountId == accountId &&
                     x.Date >= fromDate &&
                     x.Date <= toDate)

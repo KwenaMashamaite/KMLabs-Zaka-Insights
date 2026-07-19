@@ -4,6 +4,9 @@ namespace KMLabs.ZakaInsights.DTOs.Banking.Discovery
 {
     public sealed record DiscoveryBankTransactionFilter
     {
+        /// <summary>Gets whether split parents should remain in the returned traceability list.</summary>
+        public bool IncludeSplitParents { get; init; }
+
         [Description("Filter by account type (e.g. 'Cheque', 'Savings', 'CreditCard').")]
         public string? AccountType { get; init; }
 

@@ -8,7 +8,9 @@ namespace KMLabs.ZakaInsights.DataAccess.Banks.Capitec.Configurations
     {
         public void Configure(EntityTypeBuilder<Transaction> builder)
         {
-            builder.ToTable("Transactions");
+            builder.ToTable("Transactions", table => table.HasCheckConstraint(
+                "CK_Transactions_ParentTransactionId_NotSelf",
+                "\"ParentTransactionId\" IS NULL OR \"ParentTransactionId\" <> \"Id\""));
 
             builder.HasKey(x => x.Id);
 
@@ -28,6 +30,13 @@ namespace KMLabs.ZakaInsights.DataAccess.Banks.Capitec.Configurations
             builder.Property(x => x.MoneyOut).HasPrecision(18, 2);
             builder.Property(x => x.Fee).HasPrecision(18, 2);
             builder.Property(x => x.Balance).HasPrecision(18, 2);
+
+            builder.HasIndex(x => x.ParentTransactionId);
+
+            builder.HasOne(x => x.ParentTransaction)
+                .WithMany(x => x.SplitTransactions)
+                .HasForeignKey(x => x.ParentTransactionId)
+                .OnDelete(DeleteBehavior.Cascade);
 
             builder.HasOne(x => x.Classification)
                 .WithMany(x => x.Transactions)

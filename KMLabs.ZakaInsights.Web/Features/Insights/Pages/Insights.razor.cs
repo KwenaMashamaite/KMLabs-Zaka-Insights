@@ -109,7 +109,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
         private IReadOnlyList<InsightTransactionRow> transactions = Array.Empty<InsightTransactionRow>();
 
         private IEnumerable<InsightTransactionRow> AggregateTransactions =>
-            transactions.Where(transaction => !transaction.IsMatchedInternalTransfer);
+            transactions.Where(transaction => transaction.IsReportable && !transaction.IsMatchedInternalTransfer);
         private IReadOnlyList<InsightTransactionRow> selectedCategoryTransactions = Array.Empty<InsightTransactionRow>();
         private string? editingDescriptionKey;
         private string editingDescriptionValue = string.Empty;
@@ -2148,9 +2148,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
 
         private IReadOnlyList<MonthlyMetricPoint> BuildMonthlyMetricPoints()
         {
-            var metricTransactions = selectedGraphType == InsightGraphType.TransactionVolume
-                ? transactions
-                : AggregateTransactions;
+            var metricTransactions = AggregateTransactions;
             var monthlyValues = metricTransactions
                 .GroupBy(transaction => new DateTime(transaction.Date.Year, transaction.Date.Month, 1))
                 .ToDictionary(
@@ -2539,7 +2537,8 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
                 transaction.Fee,
                 transaction.Balance,
                 transaction.IsMatchedInternalTransfer,
-                isMatchedCrossBankTransfer);
+                isMatchedCrossBankTransfer,
+                transaction.IsSplitParent);
         }
 
         private static bool IsCrossBankTransferRow(string providerKey, ZInTransaction transaction)
@@ -2693,9 +2692,12 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
             decimal? Fee,
             decimal? Balance,
             bool IsMatchedInternalTransfer,
-            bool IsMatchedCrossBankTransfer)
+            bool IsMatchedCrossBankTransfer,
+            bool IsSplitParent)
         {
             public bool HasDescriptionOverride => !string.IsNullOrWhiteSpace(DescriptionOverride);
+
+            public bool IsReportable => !IsSplitParent;
         }
     }
 }

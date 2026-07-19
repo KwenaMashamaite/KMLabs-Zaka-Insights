@@ -5,6 +5,7 @@ using KMLabs.ZakaInsights.Application.Providers;
 using KMLabs.ZakaInsights.Application.Security;
 using KMLabs.ZakaInsights.DTOs.Banking.Common;
 using KMLabs.ZakaInsights.DTOs.Banking.Discovery;
+using KMLabs.ZakaInsights.DTOs.Financial;
 using KMLabs.ZakaInsights.DTOs.Savings;
 using KMLabs.ZakaInsights.DTOs.Statements;
 using KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Context;
@@ -337,6 +338,7 @@ namespace KMLabs.ZakaInsights.Application.Services
 
             foreach (var day in account.Statements
                 .SelectMany(item => item.Transactions)
+                .Where(item => !item.ParentTransactionId.HasValue)
                 .Where(item => item.Date.Date >= monthStart && item.Date.Date <= DateTime.Today)
                 .OrderBy(item => item.Date)
                 .GroupBy(item => item.Date.Date))
@@ -418,6 +420,7 @@ namespace KMLabs.ZakaInsights.Application.Services
             var transactions = await query
                 .Include(transaction => transaction.Statement)
                 .ThenInclude(statement => statement.Account)
+                .Include(transaction => transaction.SplitTransactions)
                 .ToListAsync(ct);
 
             return ApplySort(
@@ -425,6 +428,125 @@ namespace KMLabs.ZakaInsights.Application.Services
                     filter.Sort ?? new DiscoveryBankTransactionSort())
                 .Select(_mapper.Map<DiscoveryBankTransaction>)
                 .ToList();
+        }
+
+        /// <inheritdoc />
+        public async Task<IReadOnlyList<DiscoveryBankTransaction>> SaveTransactionSplitAsync(
+            int transactionId,
+            IReadOnlyList<SaveZInTransactionSplitChildRequest> children,
+            CancellationToken ct = default)
+        {
+            var parent = await _db.Transactions
+                .Include(transaction => transaction.Statement)
+                    .ThenInclude(statement => statement.Account)
+                .Include(transaction => transaction.SplitTransactions)
+                .SingleOrDefaultAsync(transaction =>
+                    transaction.Id == transactionId &&
+                    transaction.Statement.Account.UserId == _currentUser.UserId, ct)
+                ?? throw new InvalidOperationException("The selected transaction could not be found.");
+
+            TransactionSplitValidator.EnsureCanSplit(parent.ParentTransactionId);
+
+            var validatedChildren = TransactionSplitValidator.Validate(Math.Abs(parent.Amount), children);
+            var categories = await ResolveSplitCategoriesAsync(validatedChildren, ct);
+
+            if (parent.SplitTransactions.Count > 0)
+                _db.Transactions.RemoveRange(parent.SplitTransactions);
+
+            var created = validatedChildren.Select(child => new DiscoveryTransactionEntity
+            {
+                StatementId = parent.StatementId,
+                ParentTransactionId = parent.Id,
+                Date = parent.Date,
+                CardNumberMasked = parent.CardNumberMasked,
+                TransactionTypeId = categories[child.Category].Id,
+                TransactionType = categories[child.Category],
+                Type = categories[child.Category].Name,
+                Details = child.Description,
+                ImportSource = parent.ImportSource,
+                Amount = child.Amount,
+                IsCredit = parent.IsCredit
+            }).ToList();
+
+            _db.Transactions.AddRange(created);
+            await _db.SaveChangesAsync(ct);
+
+            foreach (var child in created)
+                child.Statement = parent.Statement;
+
+            return created.Select(_mapper.Map<DiscoveryBankTransaction>).ToList();
+        }
+
+        /// <inheritdoc />
+        public async Task<DiscoveryBankTransaction> UpdateSplitTransactionAsync(
+            int transactionId,
+            UpdateZInSplitTransactionRequest request,
+            CancellationToken ct = default)
+        {
+            ArgumentNullException.ThrowIfNull(request);
+            var child = await _db.Transactions
+                .Include(transaction => transaction.Statement)
+                    .ThenInclude(statement => statement.Account)
+                .Include(transaction => transaction.ParentTransaction!)
+                    .ThenInclude(parent => parent.SplitTransactions)
+                        .ThenInclude(splitTransaction => splitTransaction.TransactionType)
+                .SingleOrDefaultAsync(transaction =>
+                    transaction.Id == transactionId &&
+                    transaction.Statement.Account.UserId == _currentUser.UserId, ct)
+                ?? throw new InvalidOperationException("The selected transaction could not be found.");
+
+            if (child.ParentTransaction == null)
+                throw new InvalidOperationException("Only a split child transaction can be edited with this operation.");
+
+            var orderedChildren = child.ParentTransaction.SplitTransactions.OrderBy(transaction => transaction.Id).ToList();
+            var validated = TransactionSplitValidator.Validate(
+                Math.Abs(child.ParentTransaction.Amount),
+                orderedChildren.Select(transaction => transaction.Id == child.Id
+                    ? new SaveZInTransactionSplitChildRequest(request.Description, request.Amount, request.Category)
+                    : new SaveZInTransactionSplitChildRequest(
+                        transaction.DetailsOverride ?? transaction.Details,
+                        Math.Abs(transaction.Amount),
+                        transaction.TypeOverride ?? transaction.Type))
+                    .ToList());
+            var updatedValues = validated[orderedChildren.FindIndex(transaction => transaction.Id == child.Id)];
+            var categories = await ResolveSplitCategoriesAsync([updatedValues], ct);
+            var category = categories[updatedValues.Category];
+
+            child.Details = updatedValues.Description;
+            child.DetailsOverride = null;
+            child.TransactionTypeId = category.Id;
+            child.TransactionType = category;
+            child.Type = category.Name;
+            child.TypeOverride = null;
+            child.Amount = updatedValues.Amount;
+
+            await _db.SaveChangesAsync(ct);
+            return _mapper.Map<DiscoveryBankTransaction>(child);
+        }
+
+        /// <inheritdoc />
+        public async Task<DiscoveryBankTransaction> RevertTransactionSplitAsync(
+            int transactionId,
+            CancellationToken ct = default)
+        {
+            var parent = await _db.Transactions
+                .Include(transaction => transaction.Statement)
+                    .ThenInclude(statement => statement.Account)
+                .Include(transaction => transaction.SplitTransactions)
+                .SingleOrDefaultAsync(transaction =>
+                    transaction.Id == transactionId &&
+                    transaction.Statement.Account.UserId == _currentUser.UserId, ct)
+                ?? throw new InvalidOperationException("The selected transaction could not be found.");
+
+            if (parent.ParentTransactionId.HasValue)
+                throw new InvalidOperationException("Select the imported parent transaction to revert its split.");
+            if (parent.SplitTransactions.Count < 2)
+                throw new InvalidOperationException("The selected transaction is not split.");
+
+            _db.Transactions.RemoveRange(parent.SplitTransactions);
+            parent.SplitTransactions.Clear();
+            await _db.SaveChangesAsync(ct);
+            return _mapper.Map<DiscoveryBankTransaction>(parent);
         }
 
         /// <inheritdoc />
@@ -773,6 +895,9 @@ namespace KMLabs.ZakaInsights.Application.Services
                 .AsNoTracking()
                 .Where(transaction => transaction.Statement.Account.UserId == userId);
 
+            if (!filter.IncludeSplitParents)
+                query = query.Where(transaction => !transaction.SplitTransactions.Any());
+
             var accountType = Clean(filter.AccountType);
             if (accountType != null &&
                 TryParseAccountType(accountType, out var parsedAccountType))
@@ -878,6 +1003,27 @@ namespace KMLabs.ZakaInsights.Application.Services
                     transaction.Id == transactionId &&
                     transaction.Statement.Account.UserId == _currentUser.UserId, ct)
                 ?? throw new InvalidOperationException("The selected transaction could not be found.");
+        }
+
+        private async Task<IReadOnlyDictionary<string, DiscoveryTransactionType>> ResolveSplitCategoriesAsync(
+            IReadOnlyList<ValidatedTransactionSplitChild> children,
+            CancellationToken ct)
+        {
+            var names = children.Select(child => child.Category).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+            var categories = await _db.TransactionTypes
+                .Where(type =>
+                    names.Contains(type.Name) &&
+                    (type.UserId == _currentUser.UserId ||
+                     type.Transactions.Any(transaction => transaction.Statement.Account.UserId == _currentUser.UserId)))
+                .ToListAsync(ct);
+
+            var result = categories
+                .GroupBy(category => category.Name, StringComparer.OrdinalIgnoreCase)
+                .ToDictionary(group => group.Key, group => group.First(), StringComparer.OrdinalIgnoreCase);
+            if (result.Count != names.Count)
+                throw new InvalidOperationException("Choose a valid Discovery transaction category for every split child.");
+
+            return result;
         }
 
         private async Task UpdateMatchingTransactionCategoryOverridesAsync(

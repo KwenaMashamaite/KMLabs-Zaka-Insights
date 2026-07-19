@@ -2219,6 +2219,253 @@ body.dark-mode .apexcharts-menu-item:hover {
     opacity: 0.55;
 }
 
+.transaction-split-modal {
+    display: flex;
+    flex-direction: column;
+    width: min(760px, calc(100vw - 32px));
+    max-height: min(820px, calc(100vh - 48px));
+    overflow: hidden;
+}
+
+.transaction-split-header,
+.transaction-split-add-row,
+.transaction-split-footer {
+    flex: 0 0 auto;
+}
+
+.transaction-split-header {
+    display: grid;
+    gap: 14px;
+    padding-bottom: 14px;
+    border-bottom: 1px solid #dddddd;
+}
+
+.transaction-split-header .modal-header {
+    position: relative;
+    margin: 0;
+    padding-right: 44px;
+}
+
+.transaction-split-header .modal-header > button {
+    position: absolute;
+    top: 0;
+    right: 0;
+}
+
+.transaction-split-parent-summary {
+    display: grid;
+    grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr) auto;
+    gap: 10px;
+}
+
+.transaction-split-parent-summary > div {
+    display: grid;
+    align-content: center;
+    gap: 4px;
+    min-width: 0;
+    min-height: 70px;
+    padding: 11px 13px;
+    border: 1px solid #d8d8d8;
+    border-radius: 9px;
+    background: #fafafa;
+}
+
+.transaction-split-parent-summary span {
+    color: #5f5f5f;
+    font-size: 0.7rem;
+    font-weight: 850;
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+}
+
+.transaction-split-parent-summary strong {
+    min-width: 0;
+    overflow: hidden;
+    color: #111111;
+    font-size: 0.9rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.transaction-split-parent-description strong {
+    overflow: visible;
+    text-overflow: clip;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+.transaction-split-parent-summary > div:last-child strong {
+    white-space: nowrap;
+}
+
+.transaction-split-body {
+    display: grid;
+    gap: 14px;
+    min-height: 0;
+    padding: 14px 2px 16px;
+    overflow-y: auto;
+    overflow-x: hidden;
+}
+
+.transaction-split-list {
+    display: grid;
+    gap: 10px;
+}
+
+.transaction-split-child {
+    display: grid;
+    gap: 10px;
+    padding: 14px;
+    border: 1px solid #d8d8d8;
+    border-radius: 10px;
+    background: #fafafa;
+}
+
+.transaction-split-child-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.transaction-split-child-heading button,
+.transaction-split-add {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    min-height: 34px;
+    padding: 0 10px;
+    border: 1px solid #bdbdbd;
+    border-radius: 8px;
+    background: #ffffff;
+    color: #111111;
+    font: inherit;
+    font-weight: 800;
+    cursor: pointer;
+}
+
+.transaction-split-child-heading button:disabled,
+.transaction-split-add:disabled {
+    cursor: default;
+    opacity: 0.5;
+}
+
+.transaction-split-child-fields {
+    display: grid;
+    grid-template-columns: minmax(160px, 0.7fr) minmax(220px, 1.3fr);
+    align-items: start;
+    gap: 12px;
+}
+
+.transaction-split-category-select {
+    margin-top: 8px;
+}
+
+.transaction-split-category-select .transaction-category-trigger {
+    height: 40px;
+    padding-right: 12px;
+}
+
+.transaction-split-category-select .transaction-category-panel {
+    position: static;
+    width: 100%;
+    max-width: 100%;
+    max-height: 168px;
+    margin-top: 6px;
+    box-sizing: border-box;
+    overflow: hidden;
+}
+
+.transaction-split-category-select .transaction-category-options {
+    max-height: 96px;
+}
+
+.transaction-split-category-label {
+    position: absolute;
+    top: -7px;
+    left: 10px;
+    z-index: 1;
+    padding: 0 5px;
+    background: #fafafa;
+    color: #5f5f5f;
+    font-size: 0.75rem;
+    line-height: 1;
+    pointer-events: none;
+}
+
+.transaction-split-add {
+    flex: 0 0 auto;
+}
+
+.transaction-split-add-row {
+    padding: 14px 2px;
+    border-top: 1px solid #dddddd;
+}
+
+.transaction-split-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding-top: 14px;
+    border-top: 1px solid #dddddd;
+}
+
+.transaction-split-footer .modal-actions {
+    margin-top: 0;
+}
+
+.transaction-split-total {
+    display: grid;
+    gap: 2px;
+    color: #7b1e1e;
+}
+
+.transaction-split-total.balanced {
+    color: #1f6338;
+}
+
+.transaction-split-total span {
+    font-size: 0.72rem;
+    font-weight: 800;
+    text-transform: uppercase;
+}
+
+.transaction-split-total small {
+    font-size: 0.76rem;
+    font-weight: 750;
+}
+
+@media (max-width: 720px) {
+    .transaction-split-parent-summary {
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    }
+
+    .transaction-split-parent-description {
+        grid-column: 1 / -1;
+    }
+
+    .transaction-split-child-fields {
+        grid-template-columns: 1fr;
+    }
+
+    .transaction-split-footer {
+        display: grid;
+        grid-template-columns: 1fr auto;
+    }
+
+    .transaction-split-footer .transaction-split-total {
+        justify-self: start;
+        text-align: left;
+    }
+
+    .transaction-split-footer .modal-actions {
+        grid-column: 1 / -1;
+        justify-content: flex-end;
+    }
+}
+
 .transaction-description-edit {
     display: grid;
     grid-template-columns: minmax(180px, 1fr) auto auto;
@@ -6984,6 +7231,56 @@ html.dark-mode body.dark-mode .app-error-panel p:not(.section-kicker) {
     box-shadow: inset 3px 0 0 #8a7ca8;
 }
 
+.transactions-table-shell .insights-native-table tbody tr.split-parent-transaction td {
+    background: #fff4df !important;
+    border-bottom-color: #dfc99f;
+}
+
+.transactions-table-shell .insights-native-table tbody tr.split-parent-transaction td:first-child {
+    box-shadow: inset 3px 0 0 #b7791f;
+}
+
+.transactions-table-shell .insights-native-table tbody tr.split-child-transaction td {
+    background: #fffdfa !important;
+}
+
+.split-parent-transaction-description,
+.split-child-transaction-description {
+    position: relative;
+}
+
+.split-child-transaction-description .transaction-description-display {
+    padding-left: 34px;
+}
+
+.split-child-transaction-description::before,
+.split-child-transaction-description::after {
+    content: "";
+    position: absolute;
+    left: 18px;
+    pointer-events: none;
+}
+
+.split-child-transaction-description::before {
+    top: 0;
+    bottom: 0;
+    width: 1.5px;
+    background: #b7791f;
+}
+
+.split-last-child-transaction .split-child-transaction-description::before {
+    bottom: 50%;
+}
+
+.split-child-transaction-description::after {
+    top: calc(50% - 8px);
+    width: 18px;
+    height: 8px;
+    border-bottom: 1.5px solid #b7791f;
+    border-left: 1.5px solid #b7791f;
+    border-bottom-left-radius: 7px;
+}
+
 html.dark-mode body.dark-mode .insights-native-table tbody tr.matched-internal-transfer td,
 html.dark-mode body.dark-mode .category-transactions-table tbody tr.matched-internal-transfer td {
     background: #1d2722 !important;
@@ -7004,6 +7301,27 @@ html.dark-mode body.dark-mode .category-transactions-table tbody tr.matched-cros
     box-shadow: inset 3px 0 0 #8f7fb6;
 }
 
+html.dark-mode body.dark-mode .transactions-table-shell .insights-native-table tbody tr.split-parent-transaction td {
+    background: #2b2418 !important;
+    border-bottom-color: #59482d;
+}
+
+html.dark-mode body.dark-mode .transactions-table-shell .insights-native-table tbody tr.split-parent-transaction td:first-child {
+    box-shadow: inset 3px 0 0 #d5a24b;
+}
+
+html.dark-mode body.dark-mode .transactions-table-shell .insights-native-table tbody tr.split-child-transaction td {
+    background: #1c1a17 !important;
+}
+
+html.dark-mode body.dark-mode .split-child-transaction-description::before {
+    background: #d5a24b;
+}
+
+html.dark-mode body.dark-mode .split-child-transaction-description::after {
+    border-color: #d5a24b;
+}
+
 html.dark-mode body.dark-mode .transaction-description-override {
     border-color: #696969;
     color: #f0f0f0;
@@ -7016,6 +7334,50 @@ html.dark-mode body.dark-mode .transaction-category-edit button {
     border-color: #3a3a3a;
     background: #181818;
     color: #f5f5f5;
+}
+
+html.dark-mode body.dark-mode .transaction-split-child {
+    border-color: #343434;
+    background: #181818;
+}
+
+html.dark-mode body.dark-mode .transaction-split-category-label {
+    background: #181818;
+    color: #b8b8b8;
+}
+
+html.dark-mode body.dark-mode .transaction-split-header,
+html.dark-mode body.dark-mode .transaction-split-add-row,
+html.dark-mode body.dark-mode .transaction-split-footer {
+    border-color: #343434;
+}
+
+html.dark-mode body.dark-mode .transaction-split-parent-summary > div {
+    border-color: #343434;
+    background: #181818;
+}
+
+html.dark-mode body.dark-mode .transaction-split-parent-summary span {
+    color: #a9a9a9;
+}
+
+html.dark-mode body.dark-mode .transaction-split-parent-summary strong {
+    color: #f5f5f5;
+}
+
+html.dark-mode body.dark-mode .transaction-split-child-heading button,
+html.dark-mode body.dark-mode .transaction-split-add {
+    border-color: #555555;
+    background: #151515;
+    color: #f5f5f5;
+}
+
+html.dark-mode body.dark-mode .transaction-split-total {
+    color: #ef9a9a;
+}
+
+html.dark-mode body.dark-mode .transaction-split-total.balanced {
+    color: #8fd3a8;
 }
 
 html.dark-mode body.dark-mode .transaction-description-edit input,

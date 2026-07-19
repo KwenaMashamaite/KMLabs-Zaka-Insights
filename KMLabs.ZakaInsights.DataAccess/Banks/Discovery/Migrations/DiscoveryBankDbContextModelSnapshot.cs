@@ -144,6 +144,9 @@ namespace KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Migrations
                     b.Property<bool>("IsCredit")
                         .HasColumnType("boolean");
 
+                    b.Property<int?>("ParentTransactionId")
+                        .HasColumnType("integer");
+
                     b.Property<int>("StatementId")
                         .HasColumnType("integer");
 
@@ -160,11 +163,16 @@ namespace KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("ParentTransactionId");
+
                     b.HasIndex("StatementId");
 
                     b.HasIndex("TransactionTypeId");
 
-                    b.ToTable("Transactions", "discovery");
+                    b.ToTable("Transactions", "discovery", t =>
+                        {
+                            t.HasCheckConstraint("CK_Transactions_ParentTransactionId_NotSelf", "\"ParentTransactionId\" IS NULL OR \"ParentTransactionId\" <> \"Id\"");
+                        });
                 });
 
             modelBuilder.Entity("KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Entities.DiscoveryTransactionCategoryOverrideRule", b =>
@@ -283,6 +291,11 @@ namespace KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Migrations
 
             modelBuilder.Entity("KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Entities.DiscoveryTransaction", b =>
                 {
+                    b.HasOne("KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Entities.DiscoveryTransaction", "ParentTransaction")
+                        .WithMany("SplitTransactions")
+                        .HasForeignKey("ParentTransactionId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
                     b.HasOne("KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Entities.DiscoveryStatementBase", "Statement")
                         .WithMany("Transactions")
                         .HasForeignKey("StatementId")
@@ -293,6 +306,8 @@ namespace KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Migrations
                         .WithMany("Transactions")
                         .HasForeignKey("TransactionTypeId")
                         .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("ParentTransaction");
 
                     b.Navigation("Statement");
 
@@ -334,6 +349,11 @@ namespace KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Migrations
             modelBuilder.Entity("KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Entities.DiscoveryStatementBase", b =>
                 {
                     b.Navigation("Transactions");
+                });
+
+            modelBuilder.Entity("KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Entities.DiscoveryTransaction", b =>
+                {
+                    b.Navigation("SplitTransactions");
                 });
 
             modelBuilder.Entity("KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Entities.DiscoveryTransactionType", b =>

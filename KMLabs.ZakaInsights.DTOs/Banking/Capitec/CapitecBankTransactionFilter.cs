@@ -4,6 +4,9 @@ namespace KMLabs.ZakaInsights.DTOs.Banking.Capitec
 {
     public sealed record CapitecBankTransactionFilter
     {
+        /// <summary>Gets whether split parents should remain in the returned traceability list.</summary>
+        public bool IncludeSplitParents { get; init; }
+
         [Description("Filter by account type name (e.g. 'Transaction', 'Savings').")]
         public string? AccountType { get; init; }
 

@@ -1,5 +1,6 @@
 using KMLabs.ZakaInsights.DTOs.Banking.Common;
 using KMLabs.ZakaInsights.DTOs.Banking.Capitec;
+using KMLabs.ZakaInsights.DTOs.Financial;
 using KMLabs.ZakaInsights.DTOs.Statements;
 
 namespace KMLabs.ZakaInsights.Application.Interfaces
@@ -90,6 +91,34 @@ namespace KMLabs.ZakaInsights.Application.Interfaces
         /// <returns>The matching imported transactions.</returns>
         Task<IReadOnlyList<CapitecBankTransaction>> GetTransactionsAsync(
             CapitecBankTransactionFilter filter,
+            CancellationToken ct = default);
+
+        /// <summary>Splits an authoritative imported transaction into independently managed children.</summary>
+        /// <param name="transactionId">The imported parent transaction identifier.</param>
+        /// <param name="children">The child descriptions, amounts and categories.</param>
+        /// <param name="ct">A token used to cancel the request.</param>
+        /// <returns>The created child transactions.</returns>
+        Task<IReadOnlyList<CapitecBankTransaction>> SaveTransactionSplitAsync(
+            int transactionId,
+            IReadOnlyList<SaveZInTransactionSplitChildRequest> children,
+            CancellationToken ct = default);
+
+        /// <summary>Updates one child transaction while preserving its parent's split total and direction.</summary>
+        /// <param name="transactionId">The split child transaction identifier.</param>
+        /// <param name="request">The new child values.</param>
+        /// <param name="ct">A token used to cancel the request.</param>
+        /// <returns>The updated child transaction.</returns>
+        Task<CapitecBankTransaction> UpdateSplitTransactionAsync(
+            int transactionId,
+            UpdateZInSplitTransactionRequest request,
+            CancellationToken ct = default);
+
+        /// <summary>Removes every child transaction and makes the imported parent reportable again.</summary>
+        /// <param name="transactionId">The imported parent transaction identifier.</param>
+        /// <param name="ct">A token used to cancel the request.</param>
+        /// <returns>The restored parent transaction.</returns>
+        Task<CapitecBankTransaction> RevertTransactionSplitAsync(
+            int transactionId,
             CancellationToken ct = default);
 
         /// <summary>

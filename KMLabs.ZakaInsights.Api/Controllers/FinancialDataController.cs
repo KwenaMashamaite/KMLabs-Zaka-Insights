@@ -246,6 +246,78 @@ namespace KMLabs.ZakaInsights.Api.Controllers
         }
 
         /// <summary>
+        /// Creates or replaces the child transactions for an imported parent transaction.
+        /// </summary>
+        /// <param name="provider">The provider key.</param>
+        /// <param name="transactionId">The authoritative imported parent transaction identifier.</param>
+        /// <param name="request">The complete set of child transactions whose amounts must equal the parent amount.</param>
+        /// <param name="ct">Stops the request when the client disconnects.</param>
+        /// <returns>The saved child transactions.</returns>
+        [HttpPut("providers/{provider}/transactions/{transactionId:int}/split")]
+        public async Task<IActionResult> SaveTransactionSplit(
+            string provider,
+            int transactionId,
+            [FromBody] SaveZInTransactionSplitRequest request,
+            CancellationToken ct)
+        {
+            var children = await _financialDataService.SaveTransactionSplitAsync(
+                provider,
+                transactionId,
+                request,
+                ct);
+            var result = ApiResponse<IReadOnlyList<ZInTransaction>>.SuccessResponse(
+                "Transaction split saved successfully.",
+                children);
+            return Ok(result);
+        }
+
+        /// <summary>
+        /// Updates one split child without changing the parent's reconciled total.
+        /// </summary>
+        /// <param name="provider">The provider key.</param>
+        /// <param name="transactionId">The split child transaction identifier.</param>
+        /// <param name="request">The child values to save.</param>
+        /// <param name="ct">Stops the request when the client disconnects.</param>
+        /// <returns>The updated split child.</returns>
+        [HttpPut("providers/{provider}/transactions/{transactionId:int}/split-child")]
+        public async Task<IActionResult> UpdateSplitTransaction(
+            string provider,
+            int transactionId,
+            [FromBody] UpdateZInSplitTransactionRequest request,
+            CancellationToken ct)
+        {
+            var transaction = await _financialDataService.UpdateSplitTransactionAsync(
+                provider,
+                transactionId,
+                request,
+                ct);
+            var result = ApiResponse<ZInTransaction>.SuccessResponse(
+                "Split transaction updated successfully.",
+                transaction);
+            return Ok(result);
+        }
+
+        /// <summary>
+        /// Removes split children and restores the imported parent to reporting and calculations.
+        /// </summary>
+        /// <param name="provider">The provider key.</param>
+        /// <param name="transactionId">The authoritative imported parent transaction identifier.</param>
+        /// <param name="ct">Stops the request when the client disconnects.</param>
+        /// <returns>The restored imported transaction.</returns>
+        [HttpDelete("providers/{provider}/transactions/{transactionId:int}/split")]
+        public async Task<IActionResult> RevertTransactionSplit(
+            string provider,
+            int transactionId,
+            CancellationToken ct)
+        {
+            var transaction = await _financialDataService.RevertTransactionSplitAsync(provider, transactionId, ct);
+            var result = ApiResponse<ZInTransaction>.SuccessResponse(
+                "Transaction split reverted successfully.",
+                transaction);
+            return Ok(result);
+        }
+
+        /// <summary>
         /// Sets a user-defined transaction description override.
         /// </summary>
         /// <param name="provider">The provider key.</param>

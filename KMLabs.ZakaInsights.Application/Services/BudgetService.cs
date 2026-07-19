@@ -981,7 +981,14 @@ namespace KMLabs.ZakaInsights.Application.Services
                 },
                 ct);
 
-            return result.Transactions
+            return BuildReportableCategoryBudgetTransactions(result.Transactions);
+        }
+
+        private static IReadOnlyList<BudgetTransaction> BuildReportableCategoryBudgetTransactions(
+            IEnumerable<ZInTransaction> transactions)
+        {
+            return transactions
+                .Where(transaction => transaction.IsReportable)
                 .Select(transaction => new BudgetTransaction(
                     transaction.Provider,
                     transaction.Date,

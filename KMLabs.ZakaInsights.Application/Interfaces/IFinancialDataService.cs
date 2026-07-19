@@ -115,6 +115,26 @@ namespace KMLabs.ZakaInsights.Application.Interfaces
             ZInMultiProviderTransactionQueryRequest request,
             CancellationToken ct = default);
 
+        /// <summary>Splits an imported transaction into two or more reportable child transactions.</summary>
+        Task<IReadOnlyList<ZInTransaction>> SaveTransactionSplitAsync(
+            string provider,
+            int transactionId,
+            SaveZInTransactionSplitRequest request,
+            CancellationToken ct = default);
+
+        /// <summary>Updates an existing split child while preserving the parent's amount.</summary>
+        Task<ZInTransaction> UpdateSplitTransactionAsync(
+            string provider,
+            int transactionId,
+            UpdateZInSplitTransactionRequest request,
+            CancellationToken ct = default);
+
+        /// <summary>Removes split children and restores the imported transaction to reporting.</summary>
+        Task<ZInTransaction> RevertTransactionSplitAsync(
+            string provider,
+            int transactionId,
+            CancellationToken ct = default);
+
         /// <summary>
         /// Sets a user-defined description override for a transaction.
         /// </summary>

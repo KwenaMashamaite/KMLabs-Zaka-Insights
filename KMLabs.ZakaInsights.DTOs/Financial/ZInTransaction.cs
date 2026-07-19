@@ -18,6 +18,15 @@ namespace KMLabs.ZakaInsights.DTOs.Financial
         string? CardReference,
         string? ImportSource)
     {
+        /// <summary>Gets the identifier of the authoritative imported transaction when this row is a split child.</summary>
+        public int? ParentTransactionId { get; init; }
+
+        /// <summary>Gets a value indicating whether this imported transaction currently has split children.</summary>
+        public bool IsSplitParent { get; init; }
+
+        /// <summary>Gets a value indicating whether this transaction participates in reporting and financial calculations.</summary>
+        public bool IsReportable => !IsSplitParent;
+
         public bool IsMatchedInternalTransfer { get; init; }
     }
 }
