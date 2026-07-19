@@ -1,5 +1,54 @@
 # Repository Instructions
 
+## Naming and project structure
+
+These instructions describe the conventions already used in the ZakaInsights codebase. Follow the existing pattern in the area being changed before introducing a new name, suffix, prefix or folder.
+
+### Projects and namespaces
+
+- Keep namespaces aligned with the project and folder path, for example `KMLabs.ZakaInsights.Application.Services`, `KMLabs.ZakaInsights.DataAccess.Budgets.Entities` and `KMLabs.ZakaInsights.DTOs.Financial`.
+- Keep feature code grouped by business area. Existing areas include `Auth`, `Budgets`, `Categorization`, `Documents`, `Financial`, `Salary`, `Savings`, `Settings`, provider banking areas and statement importer areas.
+- Do not create generic dumping folders for new code. Place new classes under the matching feature folder and architectural role, such as `Services`, `Interfaces`, `Options`, `Jobs`, `Models`, `Entities`, `Configurations`, `Context`, `Migrations`, `Mapping` or `Controllers`.
+
+### DTOs and request models
+
+- DTOs live in `KMLabs.ZakaInsights.DTOs` and are grouped by feature folder.
+- Do not add a `Dto` suffix unless the surrounding feature already uses it. Existing DTOs are named for the thing they represent, such as `Budget`, `BudgetItem`, `TransactionCategory`, `PaySlip`, `FinancialSettings` and `GeneratedDocumentInfo`.
+- Preserve established feature prefixes. Financial DTOs use the `ZIn` prefix, such as `ZInTransaction`, `ZInAccount`, `ZInStatementHistory`, `ZInTransactionFilter` and `ZInTransactionQueryResult`.
+- Provider-specific banking DTOs include the provider name, such as `CapitecBankTransaction`, `CapitecBankTransactionFilter`, `DiscoveryBankTransaction` and `DiscoveryBankTransactionSort`.
+- Command-style DTOs use `Create...Request`, `Update...Request`, `Save...Request`, `Verify...Request`, `Reset...Request` or `...Response` according to the existing action and feature.
+- Options/result-style DTOs use names such as `...Options`, `...Result`, `...Info`, `...State`, `...Filter`, `...Sort` and `...SortBy` when that is the established shape in the feature.
+
+### Application services
+
+- Service contracts live in `KMLabs.ZakaInsights.Application.Interfaces` and are named with an `I` prefix, such as `IBudgetService`, `IDocumentService`, `ISalaryService` and `ITransactionCategorizationService`.
+- Service implementations live in `KMLabs.ZakaInsights.Application.Services` and use the same name without the `I` prefix, such as `BudgetService`, `DocumentService`, `SalaryService` and `TransactionCategorizationService`.
+- Notification-specific application services use explicit names such as `AuthNotificationService`, `BudgetPeriodNotificationService` and `BudgetDocumentEmailSender`. Keep notification orchestration behind a dedicated service instead of mixing email composition directly into unrelated business services.
+- Scheduled work lives under `KMLabs.ZakaInsights.Application.Jobs` and uses the `...Job` suffix, such as `BudgetCreationJob`, `BudgetDocumentDeliveryJob` and `PaySlipUploadReminderJob`.
+- Application options use the `...Options` suffix and live in the appropriate `Options` folder. Default value helper models use `...Defaults` only where that pattern already exists.
+
+### Data access
+
+- Data access is grouped by bounded area under `KMLabs.ZakaInsights.DataAccess`, such as `Auth`, `Budgets`, `Categorization`, `Documents`, `Salary`, `Savings` and provider-specific folders under `Banks`.
+- Entity classes live in `Entities`, EF configurations live in `Configurations`, DbContexts live in `Context`, migrations live in `Migrations` and enums live in `Enums`.
+- EF configuration classes use the entity name plus `Configuration`, for example `BudgetConfiguration`, `PaySlipConfiguration` and `DiscoveryTransactionConfiguration`.
+- DbContext classes use the area or provider name plus `DbContext`, for example `BudgetsDbContext`, `CategorizationDbContext`, `CapitecBankDbContext` and `DiscoveryBankDbContext`.
+- Provider-specific banking data models stay inside their provider folder. Do not move Capitec-specific or Discovery-specific entity names into shared folders unless the concept is genuinely provider-neutral.
+
+### API and web code
+
+- API controllers live in `KMLabs.ZakaInsights.Api.Controllers` and use the `Controller` suffix, such as `BudgetsController`, `DocumentsController`, `FinancialDataController`, `SalaryController` and `TransactionCategoriesController`.
+- Controller names should match the resource or business capability being managed, not an implementation detail.
+- API registration helpers live under `Extensions`. Extension classes follow the target type naming pattern already used in the repo, such as `ServiceCollectionExtensions` and `...ServiceCollectionExtensions`.
+- Blazor feature pages live under `KMLabs.ZakaInsights.Web.Features.<Feature>\Pages` with matching `.razor`, `.razor.cs` and `.razor.css` files where code-behind or scoped styling is needed.
+- Shared UI components belong under `KMLabs.ZakaInsights.Web.Shared` or the relevant feature `Components` folder when they are feature-specific.
+
+### Mapping
+
+- Mapping code lives under `KMLabs.ZakaInsights.Application.Mapping`.
+- AutoMapper profiles use the feature name plus `MappingProfile`, such as `BudgetMappingProfile`, `CategorizationMappingProfile`, `FinancialMappingProfile`, `SalaryMappingProfile` and `SavingsMappingProfile`.
+- Use mapping profiles for entity-to-DTO projection and conversion. Do not reintroduce ad hoc `ToDto` or `ToDTO` methods.
+
 ## Database migrations
 
 These instructions apply whenever a change modifies an Entity Framework Core model, entity configuration or database schema.
@@ -75,6 +124,9 @@ These instructions apply to every frontend change in the application. ZakaInsigh
 - Preserve the existing dark, high-contrast application aesthetic. Use the established colours, borders, typography, spacing, shadows and button styles already present in the app.
 - Keep layouts clean and information-dense, but never cramped. Important content must have enough breathing room, predictable alignment and clear hierarchy.
 - Do not introduce one-off palettes, decorative gradients, oversized marketing sections, visual gimmicks or unrelated styling systems.
+- Always reuse existing control styles and interaction patterns for buttons, inputs, selects, toggles, tabs, pills, badges, tables, cards, dialogs, search boxes, icon pickers and list items.
+- Introduce a new control style only when the application does not already have an equivalent control pattern. When a new style is needed, make it consistent with nearby controls and keep it reusable.
+- Before styling a control, check the matching feature page, shared components and global styles for an existing class or pattern that already solves the same interaction.
 - Use existing icon patterns and the configured icon library. Prefer icons for compact actions, category and budget markers, and familiar controls.
 - Icons must support the content without taking centre stage. They should be visible, consistently sized and aligned, especially in list cards.
 - Keep labels, badges and pills small when they are metadata. Recurring, system budget, override and similar markers must not dominate the row.
