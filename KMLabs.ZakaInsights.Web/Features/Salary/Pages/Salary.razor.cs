@@ -16,6 +16,8 @@ namespace KMLabs.ZakaInsights.Web.Features.Salary.Pages
         private static readonly CultureInfo CurrencyCulture = CultureInfo.GetCultureInfo("en-ZA");
         private readonly ApexCharts.ApexChartOptions<SalaryBreakdownItem> salaryCtcBreakdownPieOptions =
             CreateSalaryCtcBreakdownPieOptions();
+        private readonly ApexCharts.ApexChartOptions<SalaryHistoryPoint> salaryHistoryChartOptions =
+            CreateSalaryHistoryChartOptions();
 
         [Inject]
         private IZakaInsightsClient ZakaInsightsClient { get; set; } = default!;
@@ -35,17 +37,30 @@ namespace KMLabs.ZakaInsights.Web.Features.Salary.Pages
         private bool isDeleting;
         private bool isPaySlipDocumentDialogOpen;
         private bool isLoadingPaySlipDocument;
+        private SalaryView activeView = SalaryView.PaySlips;
         private SalaryLineItemView activeLineItemView = SalaryLineItemView.CostToCompany;
         private SalaryBreakdownBasis breakdownBasis = SalaryBreakdownBasis.Ctc;
+        private SalaryHistoryMetric salaryHistoryMetric = SalaryHistoryMetric.All;
+        private SalaryHistoryPeriod salaryHistoryPeriod = SalaryHistoryPeriod.SixMonths;
+        private DateTime? salaryHistoryFromDate = new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1).AddMonths(-5);
+        private DateTime? salaryHistoryToDate = DateTime.Today;
 
         private IReadOnlyList<PaySlip> FilteredPaySlips => paySlips
             .Where(MatchesSearch)
             .Where(MatchesProvider)
             .ToList();
 
-        private string PaySlipCountLabel => paySlips.Count == 1
-            ? "1 payslip imported"
-            : $"{paySlips.Count:N0} payslips imported";
+        private IReadOnlyList<PaySlip> ProviderPaySlips => paySlips
+            .Where(MatchesProvider)
+            .ToList();
+
+        private IReadOnlyList<SalaryHistoryPoint> SalaryHistoryPoints => BuildSalaryHistoryPoints();
+
+        private bool IsSalaryHistoryCustomDateRange => salaryHistoryPeriod == SalaryHistoryPeriod.Custom;
+
+        private string ActiveViewTitle => activeView == SalaryView.History
+            ? "Salary history"
+            : "Salary";
 
         private IReadOnlyList<PaySlipItem> ActiveLineItems => (SelectedPaySlip, activeLineItemView) switch
         {
@@ -121,6 +136,42 @@ namespace KMLabs.ZakaInsights.Web.Features.Salary.Pages
             selectedProvider = value;
             SelectedPaySlip = FilteredPaySlips.FirstOrDefault(item => item.Id == SelectedPaySlip?.Id) ??
                 FilteredPaySlips.FirstOrDefault();
+        }
+
+        private void SetActiveView(SalaryView view)
+        {
+            activeView = view;
+        }
+
+        private Task OnSalaryHistoryPeriodChanged(SalaryHistoryPeriod value)
+        {
+            salaryHistoryPeriod = value;
+            if (value == SalaryHistoryPeriod.Custom)
+            {
+                salaryHistoryFromDate ??= new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1).AddMonths(-5);
+                salaryHistoryToDate ??= DateTime.Today;
+            }
+
+            return Task.CompletedTask;
+        }
+
+        private Task OnSalaryHistoryFromDateChanged(DateTime? value)
+        {
+            salaryHistoryFromDate = value;
+            salaryHistoryPeriod = SalaryHistoryPeriod.Custom;
+            return Task.CompletedTask;
+        }
+
+        private Task OnSalaryHistoryToDateChanged(DateTime? value)
+        {
+            salaryHistoryToDate = value;
+            salaryHistoryPeriod = SalaryHistoryPeriod.Custom;
+            return Task.CompletedTask;
+        }
+
+        private void SetSalaryHistoryMetric(SalaryHistoryMetric metric)
+        {
+            salaryHistoryMetric = metric;
         }
 
         private void SelectPaySlip(PaySlip paySlip)
@@ -337,9 +388,155 @@ namespace KMLabs.ZakaInsights.Web.Features.Salary.Pages
             return options;
         }
 
+        private static ApexCharts.ApexChartOptions<SalaryHistoryPoint> CreateSalaryHistoryChartOptions()
+        {
+            var options = ZakaApexChartOptions.Currency<SalaryHistoryPoint>();
+            options.Chart = new ApexCharts.Chart
+            {
+                Toolbar = new ApexCharts.Toolbar
+                {
+                    Show = false
+                }
+            };
+            options.Stroke = new ApexCharts.Stroke
+            {
+                Curve = ApexCharts.Curve.Smooth,
+                Width = 3
+            };
+            options.Markers = new ApexCharts.Markers
+            {
+                Size = 4
+            };
+            options.Xaxis = new ApexCharts.XAxis
+            {
+                Title = new ApexCharts.AxisTitle
+                {
+                    Text = "Salary month"
+                }
+            };
+            options.Yaxis =
+            [
+                new ApexCharts.YAxis
+                {
+                    Title = new ApexCharts.AxisTitle
+                    {
+                        Text = "Amount (R)"
+                    }
+                }
+            ];
+
+            return options;
+        }
+
+        private IReadOnlyList<SalaryHistoryPoint> BuildSalaryHistoryPoints()
+        {
+            var periodStart = GetSalaryHistoryPeriodStart();
+            var periodEnd = GetSalaryHistoryPeriodEnd();
+            var visiblePaySlips = ProviderPaySlips
+                .Where(paySlip => !periodStart.HasValue || paySlip.SalaryMonth.Date >= periodStart.Value)
+                .Where(paySlip => !periodEnd.HasValue || paySlip.SalaryMonth.Date <= periodEnd.Value)
+                .ToList();
+
+            if (visiblePaySlips.Count == 0)
+            {
+                return [];
+            }
+
+            var firstMonth = periodStart is { } start
+                ? new DateTime(start.Year, start.Month, 1)
+                : new DateTime(
+                    visiblePaySlips.Min(paySlip => paySlip.SalaryMonth).Year,
+                    visiblePaySlips.Min(paySlip => paySlip.SalaryMonth).Month,
+                    1);
+            var lastDate = periodEnd ?? visiblePaySlips.Max(paySlip => paySlip.SalaryMonth);
+            var lastMonth = new DateTime(lastDate.Year, lastDate.Month, 1);
+            var monthlyTotals = visiblePaySlips
+                .GroupBy(paySlip => new DateTime(paySlip.SalaryMonth.Year, paySlip.SalaryMonth.Month, 1))
+                .ToDictionary(
+                    group => group.Key,
+                    group => new SalaryHistoryTotals(
+                        group.Sum(paySlip => paySlip.CostToCompany),
+                        group.Sum(paySlip => paySlip.GrossPay),
+                        group.Sum(paySlip => paySlip.NettPay),
+                        group.Sum(paySlip => paySlip.TotalDeductions)));
+            var points = new List<SalaryHistoryPoint>();
+
+            for (var month = firstMonth; month <= lastMonth; month = month.AddMonths(1))
+            {
+                var totals = monthlyTotals.GetValueOrDefault(month) ?? new SalaryHistoryTotals(0m, 0m, 0m, 0m);
+                points.Add(new SalaryHistoryPoint(
+                    month.ToString("MMM yyyy", CultureInfo.InvariantCulture),
+                    totals.Ctc,
+                    totals.Gross,
+                    totals.Nett,
+                    totals.Deductions));
+            }
+
+            return points;
+        }
+
+        private DateTime? GetSalaryHistoryPeriodStart()
+        {
+            var currentMonth = new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1);
+            return salaryHistoryPeriod switch
+            {
+                SalaryHistoryPeriod.ThreeMonths => currentMonth.AddMonths(-2),
+                SalaryHistoryPeriod.SixMonths => currentMonth.AddMonths(-5),
+                SalaryHistoryPeriod.TwelveMonths => currentMonth.AddMonths(-11),
+                SalaryHistoryPeriod.Custom => salaryHistoryFromDate?.Date,
+                _ => null
+            };
+        }
+
+        private DateTime? GetSalaryHistoryPeriodEnd()
+        {
+            return salaryHistoryPeriod == SalaryHistoryPeriod.Custom
+                ? salaryHistoryToDate?.Date
+                : DateTime.Today;
+        }
+
+        private string GetSalaryHistoryChartKey()
+        {
+            return $"{selectedProvider}:{salaryHistoryPeriod}:{salaryHistoryMetric}:{salaryHistoryFromDate:O}:{salaryHistoryToDate:O}";
+        }
+
+        private string GetViewButtonClass(SalaryView view)
+        {
+            return activeView == view ? "active-view-button" : string.Empty;
+        }
+
+        private string GetSalaryHistoryMetricButtonClass(SalaryHistoryMetric metric)
+        {
+            return salaryHistoryMetric == metric ? "active-view-button" : string.Empty;
+        }
+
         private string GetLineItemViewButtonClass(SalaryLineItemView view)
         {
             return activeLineItemView == view ? "active-view-button" : string.Empty;
+        }
+
+        private enum SalaryView
+        {
+            PaySlips,
+            History
+        }
+
+        private enum SalaryHistoryMetric
+        {
+            All,
+            Ctc,
+            Gross,
+            Nett,
+            Deductions
+        }
+
+        private enum SalaryHistoryPeriod
+        {
+            ThreeMonths,
+            SixMonths,
+            TwelveMonths,
+            AllTime,
+            Custom
         }
 
         private enum SalaryLineItemView
@@ -357,5 +554,18 @@ namespace KMLabs.ZakaInsights.Web.Features.Salary.Pages
         }
 
         private sealed record SalaryBreakdownItem(string Name, decimal Amount);
+
+        private sealed record SalaryHistoryPoint(
+            string Period,
+            decimal Ctc,
+            decimal Gross,
+            decimal Nett,
+            decimal Deductions);
+
+        private sealed record SalaryHistoryTotals(
+            decimal Ctc,
+            decimal Gross,
+            decimal Nett,
+            decimal Deductions);
     }
 }

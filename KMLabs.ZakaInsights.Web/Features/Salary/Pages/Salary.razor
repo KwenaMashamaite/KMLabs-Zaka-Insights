@@ -11,17 +11,29 @@
 
     <MudPaper Class="insight-panel salary-workspace" Elevation="0">
         <div class="panel-heading salary-heading">
-            <div><h2>Salary</h2></div>
-            <div class="salary-provider-filter">
-                <MudSelect T="string"
-                           Label="Provider"
-                           Variant="Variant.Outlined"
-                           Margin="Margin.Dense"
-                           Value="selectedProvider"
-                           ValueChanged="OnProviderChanged">
-                    <MudSelectItem T="string" Value="@AllProviders">All providers</MudSelectItem>
-                    <MudSelectItem T="string" Value="@SageProvider">Sage</MudSelectItem>
-                </MudSelect>
+            <div><h2>@ActiveViewTitle</h2></div>
+            <div class="salary-heading-actions">
+                <div class="salary-provider-filter">
+                    <MudSelect T="string"
+                               Label="Provider"
+                               Variant="Variant.Outlined"
+                               Margin="Margin.Dense"
+                               Value="selectedProvider"
+                               ValueChanged="OnProviderChanged">
+                        <MudSelectItem T="string" Value="@AllProviders">All providers</MudSelectItem>
+                        <MudSelectItem T="string" Value="@SageProvider">Sage</MudSelectItem>
+                    </MudSelect>
+                </div>
+                <MudButtonGroup Color="Color.Primary" Variant="Variant.Outlined" Size="Size.Medium">
+                    <MudButton Class="@GetViewButtonClass(SalaryView.PaySlips)"
+                               OnClick="() => SetActiveView(SalaryView.PaySlips)">
+                        Payslips
+                    </MudButton>
+                    <MudButton Class="@GetViewButtonClass(SalaryView.History)"
+                               OnClick="() => SetActiveView(SalaryView.History)">
+                        Salary history
+                    </MudButton>
+                </MudButtonGroup>
             </div>
         </div>
 
@@ -36,6 +48,8 @@
         }
         else
         {
+            @if (activeView == SalaryView.PaySlips)
+            {
             <div class="salary-layout">
                 <aside class="budgets-list-panel salary-list-panel" aria-label="Available payslips">
                     <div class="panel-subheading">
@@ -186,6 +200,117 @@
                     }
                 </section>
             </div>
+            }
+            else
+            {
+                <div class="salary-history-view">
+                    <div class="salary-history-heading">
+                        <div class="panel-subheading">
+                            <span>Salary over time</span>
+                        </div>
+                        <div class="date-filter-group salary-history-period-filter @(IsSalaryHistoryCustomDateRange ? "custom-date-filter-group" : string.Empty)">
+                            <MudSelect T="SalaryHistoryPeriod"
+                                       Label="Period"
+                                       Variant="Variant.Outlined"
+                                       Margin="Margin.Dense"
+                                       Value="salaryHistoryPeriod"
+                                       ValueChanged="OnSalaryHistoryPeriodChanged"
+                                       ListClass="month-filter-list"
+                                       PopoverClass="month-filter-popover">
+                                <MudSelectItem Value="SalaryHistoryPeriod.ThreeMonths">Last 3 months</MudSelectItem>
+                                <MudSelectItem Value="SalaryHistoryPeriod.SixMonths">Last 6 months</MudSelectItem>
+                                <MudSelectItem Value="SalaryHistoryPeriod.TwelveMonths">Last 12 months</MudSelectItem>
+                                <MudSelectItem Value="SalaryHistoryPeriod.AllTime">All time</MudSelectItem>
+                                <MudSelectItem Value="SalaryHistoryPeriod.Custom">Custom date</MudSelectItem>
+                            </MudSelect>
+                            @if (IsSalaryHistoryCustomDateRange)
+                            {
+                                <MudDatePicker Label="From"
+                                               Variant="Variant.Outlined"
+                                               Margin="Margin.Dense"
+                                               Date="salaryHistoryFromDate"
+                                               DateChanged="OnSalaryHistoryFromDateChanged" />
+                                <MudDatePicker Label="To"
+                                               Variant="Variant.Outlined"
+                                               Margin="Margin.Dense"
+                                               Date="salaryHistoryToDate"
+                                               DateChanged="OnSalaryHistoryToDateChanged" />
+                            }
+                        </div>
+                    </div>
+
+                    <div class="salary-history-metric-tabs" aria-label="Salary history metric">
+                        <MudButtonGroup Color="Color.Primary"
+                                        Variant="Variant.Outlined"
+                                        Size="Size.Small">
+                            <MudButton Class="@GetSalaryHistoryMetricButtonClass(SalaryHistoryMetric.All)"
+                                       OnClick="() => SetSalaryHistoryMetric(SalaryHistoryMetric.All)">All</MudButton>
+                            <MudButton Class="@GetSalaryHistoryMetricButtonClass(SalaryHistoryMetric.Ctc)"
+                                       OnClick="() => SetSalaryHistoryMetric(SalaryHistoryMetric.Ctc)">CTC</MudButton>
+                            <MudButton Class="@GetSalaryHistoryMetricButtonClass(SalaryHistoryMetric.Gross)"
+                                       OnClick="() => SetSalaryHistoryMetric(SalaryHistoryMetric.Gross)">Gross</MudButton>
+                            <MudButton Class="@GetSalaryHistoryMetricButtonClass(SalaryHistoryMetric.Nett)"
+                                       OnClick="() => SetSalaryHistoryMetric(SalaryHistoryMetric.Nett)">Nett</MudButton>
+                            <MudButton Class="@GetSalaryHistoryMetricButtonClass(SalaryHistoryMetric.Deductions)"
+                                       OnClick="() => SetSalaryHistoryMetric(SalaryHistoryMetric.Deductions)">Deductions</MudButton>
+                        </MudButtonGroup>
+                    </div>
+
+                    @if (SalaryHistoryPoints.Count == 0)
+                    {
+                        <div class="budget-empty-state salary-history-empty">
+                            <strong>No salary history in this period</strong>
+                            <span>Imported payslips for the selected provider and period will appear here.</span>
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="apex-chart-panel salary-history-chart">
+                            <ApexCharts.ApexChart @key="GetSalaryHistoryChartKey()"
+                                                 TItem="SalaryHistoryPoint"
+                                                 Height="420"
+                                                 Options="salaryHistoryChartOptions">
+                                @if (salaryHistoryMetric is SalaryHistoryMetric.All or SalaryHistoryMetric.Ctc)
+                                {
+                                    <ApexCharts.ApexPointSeries TItem="SalaryHistoryPoint"
+                                                               Items="SalaryHistoryPoints"
+                                                               Name="CTC"
+                                                               SeriesType="ApexCharts.SeriesType.Line"
+                                                               XValue="point => point.Period"
+                                                               YValue="point => point.Ctc" />
+                                }
+                                @if (salaryHistoryMetric is SalaryHistoryMetric.All or SalaryHistoryMetric.Gross)
+                                {
+                                    <ApexCharts.ApexPointSeries TItem="SalaryHistoryPoint"
+                                                               Items="SalaryHistoryPoints"
+                                                               Name="Gross"
+                                                               SeriesType="ApexCharts.SeriesType.Line"
+                                                               XValue="point => point.Period"
+                                                               YValue="point => point.Gross" />
+                                }
+                                @if (salaryHistoryMetric is SalaryHistoryMetric.All or SalaryHistoryMetric.Nett)
+                                {
+                                    <ApexCharts.ApexPointSeries TItem="SalaryHistoryPoint"
+                                                               Items="SalaryHistoryPoints"
+                                                               Name="Nett"
+                                                               SeriesType="ApexCharts.SeriesType.Line"
+                                                               XValue="point => point.Period"
+                                                               YValue="point => point.Nett" />
+                                }
+                                @if (salaryHistoryMetric is SalaryHistoryMetric.All or SalaryHistoryMetric.Deductions)
+                                {
+                                    <ApexCharts.ApexPointSeries TItem="SalaryHistoryPoint"
+                                                               Items="SalaryHistoryPoints"
+                                                               Name="Deductions"
+                                                               SeriesType="ApexCharts.SeriesType.Line"
+                                                               XValue="point => point.Period"
+                                                               YValue="point => point.Deductions" />
+                                }
+                            </ApexCharts.ApexChart>
+                        </div>
+                    }
+                </div>
+            }
         }
     </MudPaper>
 </section>
