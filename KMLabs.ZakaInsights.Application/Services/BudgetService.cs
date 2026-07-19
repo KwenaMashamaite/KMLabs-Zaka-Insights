@@ -1,9 +1,11 @@
 using System.Text.RegularExpressions;
 using System.Transactions;
 using AutoMapper;
+using KMLabs.Queueing.Interfaces;
 using KMLabs.ZakaInsights.Application.Interfaces;
 using KMLabs.ZakaInsights.Application.Mapping;
 using KMLabs.ZakaInsights.Application.Models.Budgets;
+using KMLabs.ZakaInsights.Application.Options;
 using KMLabs.ZakaInsights.Application.Providers;
 using KMLabs.ZakaInsights.Application.Security;
 using KMLabs.ZakaInsights.DataAccess.Budgets.Context;
@@ -17,6 +19,7 @@ using KMLabs.ZakaInsights.Domain.Providers;
 using KMLabs.ZakaInsights.DTOs.Rules;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using BudgetComponentEntity = KMLabs.ZakaInsights.DataAccess.Budgets.Entities.BudgetComponent;
 using BudgetItemEntity = KMLabs.ZakaInsights.DataAccess.Budgets.Entities.BudgetItem;
 using BudgetRuleEntity = KMLabs.ZakaInsights.DataAccess.Budgets.Entities.BudgetRule;
@@ -41,7 +44,8 @@ namespace KMLabs.ZakaInsights.Application.Services
         private readonly ISalaryService _salaryService;
         private readonly IUserSettingsService _userSettingsService;
         private readonly IBudgetPeriodNotificationService _budgetPeriodNotificationService;
-        private readonly IBudgetFinalizationWorkQueue _budgetFinalizationWorkQueue;
+        private readonly IMessageQueuePublisher _messageQueuePublisher;
+        private readonly BudgetFinalizationQueueOptions _budgetFinalizationQueueOptions;
         private readonly ICurrentUserContext _currentUser;
         private readonly ILogger<BudgetService> _logger;
         private readonly IMapper _mapper;
@@ -57,7 +61,8 @@ namespace KMLabs.ZakaInsights.Application.Services
         /// <param name="salaryService">The service that provides imported payslip information.</param>
         /// <param name="userSettingsService">The user settings service.</param>
         /// <param name="budgetPeriodNotificationService">The budget period notification service.</param>
-        /// <param name="budgetFinalizationWorkQueue">The queue used for post-finalization document and email work.</param>
+        /// <param name="messageQueuePublisher">The publisher used for post-finalization document and email work.</param>
+        /// <param name="budgetFinalizationQueueOptions">The finalized-budget queue configuration.</param>
         /// <param name="currentUser">The signed-in user context.</param>
         /// <param name="logger">The logger used for budget diagnostics.</param>
         /// <param name="mapper">The object mapper.</param>
@@ -70,7 +75,8 @@ namespace KMLabs.ZakaInsights.Application.Services
             ISalaryService salaryService,
             IUserSettingsService userSettingsService,
             IBudgetPeriodNotificationService budgetPeriodNotificationService,
-            IBudgetFinalizationWorkQueue budgetFinalizationWorkQueue,
+            IMessageQueuePublisher messageQueuePublisher,
+            IOptions<BudgetFinalizationQueueOptions> budgetFinalizationQueueOptions,
             ICurrentUserContext currentUser,
             ILogger<BudgetService> logger,
             IMapper mapper)
@@ -83,7 +89,8 @@ namespace KMLabs.ZakaInsights.Application.Services
             _salaryService = salaryService;
             _userSettingsService = userSettingsService;
             _budgetPeriodNotificationService = budgetPeriodNotificationService;
-            _budgetFinalizationWorkQueue = budgetFinalizationWorkQueue;
+            _messageQueuePublisher = messageQueuePublisher;
+            _budgetFinalizationQueueOptions = budgetFinalizationQueueOptions.Value;
             _currentUser = currentUser;
             _logger = logger;
             _mapper = mapper;
@@ -266,9 +273,20 @@ namespace KMLabs.ZakaInsights.Application.Services
             budget.FinalizedAtUtc = DateTime.UtcNow;
             await _budgetsDb.SaveChangesAsync(ct);
 
-            _budgetFinalizationWorkQueue.Enqueue(new BudgetFinalizationWorkItem(
-                budget.UserId,
-                budget.Id));
+            await _messageQueuePublisher.PublishAsync(
+                _budgetFinalizationQueueOptions.QueueName,
+                new BudgetFinalizationWorkItem(
+                    budget.UserId,
+                    budget.Id,
+                    BudgetFinalizationWorkType.DocumentDelivery),
+                CancellationToken.None);
+            await _messageQueuePublisher.PublishAsync(
+                _budgetFinalizationQueueOptions.QueueName,
+                new BudgetFinalizationWorkItem(
+                    budget.UserId,
+                    budget.Id,
+                    BudgetFinalizationWorkType.Notification),
+                CancellationToken.None);
 
             return (await MapBudgetsAsync([budget], ct)).Single();
         }

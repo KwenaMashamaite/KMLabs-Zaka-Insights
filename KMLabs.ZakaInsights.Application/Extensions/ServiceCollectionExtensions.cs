@@ -36,6 +36,17 @@ namespace KMLabs.ZakaInsights.Application.Extensions
             services.Configure<DocumentStorageOptions>(
                 configuration.GetSection(DocumentStorageOptions.SectionName));
 
+            services
+                .AddOptions<BudgetFinalizationQueueOptions>()
+                .Bind(configuration.GetSection(BudgetFinalizationQueueOptions.SectionName))
+                .Validate(options => !string.IsNullOrWhiteSpace(options.QueueName),
+                    "BudgetFinalizationQueue:QueueName is required.")
+                .Validate(options => options.MaxRetries >= 0,
+                    "BudgetFinalizationQueue:MaxRetries must be zero or greater.")
+                .Validate(options => options.RetryDelaySeconds > 0,
+                    "BudgetFinalizationQueue:RetryDelaySeconds must be greater than zero.")
+                .ValidateOnStart();
+
             services.AddNotifications(configuration);
 
             // Application services
@@ -58,7 +69,6 @@ namespace KMLabs.ZakaInsights.Application.Extensions
             services.AddScoped<IBudgetDocumentDeliverySettingsService, BudgetDocumentDeliverySettingsService>();
             services.AddScoped<IBudgetDocumentEmailSender, BudgetDocumentEmailSender>();
             services.AddScoped<IBudgetFinalizationNotificationService, BudgetFinalizationNotificationService>();
-            services.AddSingleton<IBudgetFinalizationWorkQueue, BudgetFinalizationWorkQueue>();
             services.AddHostedService<BudgetFinalizationWorker>();
             services.AddScoped<IPaySlipUploadReminderSettingsService, PaySlipUploadReminderSettingsService>();
             services.AddScoped<IPaySlipUploadReminderService, PaySlipUploadReminderService>();
