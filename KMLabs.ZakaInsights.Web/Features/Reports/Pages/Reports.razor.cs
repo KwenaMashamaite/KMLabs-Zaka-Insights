@@ -52,6 +52,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Reports.Pages
         [
             new("Overspending", OverspendingRows.Count, $"{FormatCurrency(OverspendingRows.Sum(row => Math.Max(row.Variance, 0m)))} over target", BudgetSpendStatus.Overspending),
             new("Going well", DoingOkayRows.Count, $"{FormatCurrency(DoingOkayRows.Sum(row => Math.Abs(Math.Min(row.Variance, 0m))))} healthy remaining", BudgetSpendStatus.DoingOkay),
+            new("Targets not met", TargetNotMetRows.Count, $"{FormatCurrency(TargetNotMetRows.Sum(row => Math.Abs(Math.Min(row.Variance, 0m))))} short", BudgetSpendStatus.TargetNotMet),
             new("Underspending", UnderspendingRows.Count, $"{FormatCurrency(UnderspendingRows.Sum(row => Math.Abs(Math.Min(row.Variance, 0m))))} underused", BudgetSpendStatus.Underspending)
         ];
 
@@ -65,6 +66,10 @@ namespace KMLabs.ZakaInsights.Web.Features.Reports.Pages
 
         private IReadOnlyList<BudgetSpendingReportRow> UnderspendingRows => ReportRows
             .Where(row => row.Status == BudgetSpendStatus.Underspending)
+            .ToList();
+
+        private IReadOnlyList<BudgetSpendingReportRow> TargetNotMetRows => ReportRows
+            .Where(row => row.Status == BudgetSpendStatus.TargetNotMet)
             .ToList();
 
         private decimal TotalTarget => ReportRows.Sum(row => row.Target);
@@ -81,11 +86,15 @@ namespace KMLabs.ZakaInsights.Web.Features.Reports.Pages
             ? "No budget period selected"
             : $"{FormatDate(SelectedSalary.PeriodStartDate)} - {FormatDate(SelectedSalary.PeriodEndDate)}";
 
-        private IReadOnlyList<BudgetSpendingReportRow> PriorityRows => OverspendingRows.Count > 0
+        private IReadOnlyList<BudgetSpendingReportRow> PriorityRows => TargetNotMetRows.Count > 0
+            ? TargetNotMetRows.Take(5).ToList()
+            : OverspendingRows.Count > 0
             ? OverspendingRows.Take(5).ToList()
             : UnderspendingRows.Take(5).ToList();
 
-        private string PriorityHeading => OverspendingRows.Count > 0
+        private string PriorityHeading => TargetNotMetRows.Count > 0
+            ? "Targets not met"
+            : OverspendingRows.Count > 0
             ? "Needs attention"
             : "Largest remaining allocation";
 
@@ -93,6 +102,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Reports.Pages
         {
             BudgetHealthView.Overspending => "Where you are overspending",
             BudgetHealthView.GoingWell => "Where things are going well",
+            BudgetHealthView.TargetsNotMet => "Where minimum targets were missed",
             _ => "Where you are underspending"
         };
 
@@ -100,6 +110,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Reports.Pages
         {
             BudgetHealthView.Overspending => "Budgets consuming more than their allocation",
             BudgetHealthView.GoingWell => "Budgets close to plan without crossing the target",
+            BudgetHealthView.TargetsNotMet => "Minimum budget items that have not reached their target",
             _ => "Budgets with large unused allocations"
         };
 
@@ -107,6 +118,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Reports.Pages
         {
             BudgetHealthView.Overspending => "Overspend",
             BudgetHealthView.GoingWell => "Healthy remaining",
+            BudgetHealthView.TargetsNotMet => "Target shortfall",
             _ => "Underused"
         };
 
@@ -161,7 +173,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Reports.Pages
             var usagePercent = target <= 0m
                 ? spent > 0m ? 100m : 0m
                 : spent / target * 100m;
-            var status = GetBudgetSpendStatus(target, spent, usagePercent);
+            var status = GetBudgetSpendStatus(target, spent, usagePercent, budget.IsMinimumAmount);
 
             return new BudgetSpendingReportRow(
                 budget.Name,
@@ -170,15 +182,28 @@ namespace KMLabs.ZakaInsights.Web.Features.Reports.Pages
                 variance,
                 usagePercent,
                 status,
+                budget.IsMinimumAmount,
                 budget.IsSystemGenerated
-                    ? "Unallocated spend"
-                    : string.IsNullOrWhiteSpace(budget.TransactionCategoryName)
-                        ? "Custom rules"
-                        : $"Category: {budget.TransactionCategoryName}");
+                    ? "Unallocated spend · Maximum target"
+                    : $"{(budget.IsMinimumAmount ? "Minimum" : "Maximum")} target · " +
+                      (string.IsNullOrWhiteSpace(budget.TransactionCategoryName)
+                          ? "Custom rules"
+                          : $"Category: {budget.TransactionCategoryName}"));
         }
 
-        private static BudgetSpendStatus GetBudgetSpendStatus(decimal target, decimal spent, decimal usagePercent)
+        private static BudgetSpendStatus GetBudgetSpendStatus(
+            decimal target,
+            decimal spent,
+            decimal usagePercent,
+            bool isMinimumAmount)
         {
+            if (isMinimumAmount)
+            {
+                return spent < target
+                    ? BudgetSpendStatus.TargetNotMet
+                    : BudgetSpendStatus.DoingOkay;
+            }
+
             if (spent > target)
             {
                 return BudgetSpendStatus.Overspending;
@@ -207,6 +232,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Reports.Pages
             return status switch
             {
                 BudgetSpendStatus.Overspending => "report-status-over",
+                BudgetSpendStatus.TargetNotMet => "report-status-over",
                 BudgetSpendStatus.DoingOkay => "report-status-ok",
                 _ => "report-status-under"
             };
@@ -218,6 +244,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Reports.Pages
             {
                 BudgetSpendStatus.Overspending => "Overspending",
                 BudgetSpendStatus.DoingOkay => "Going well",
+                BudgetSpendStatus.TargetNotMet => "Target not met",
                 _ => "Underspending"
             };
         }
@@ -227,9 +254,12 @@ namespace KMLabs.ZakaInsights.Web.Features.Reports.Pages
             return row.Status switch
             {
                 BudgetSpendStatus.Overspending => $"{FormatCurrency(row.Variance)} above target",
+                BudgetSpendStatus.TargetNotMet => $"{FormatCurrency(Math.Abs(row.Variance))} short of target",
                 BudgetSpendStatus.DoingOkay => row.Variance == 0m
                     ? "Exactly on target"
-                    : $"{FormatCurrency(Math.Abs(row.Variance))} still available",
+                    : row.IsMinimumAmount
+                        ? $"{FormatCurrency(row.Variance)} above minimum"
+                        : $"{FormatCurrency(Math.Abs(row.Variance))} still available",
                 _ => $"{FormatCurrency(Math.Abs(row.Variance))} below target"
             };
         }
@@ -240,15 +270,31 @@ namespace KMLabs.ZakaInsights.Web.Features.Reports.Pages
             {
                 BudgetHealthView.Overspending => BudgetSpendStatus.Overspending,
                 BudgetHealthView.GoingWell => BudgetSpendStatus.DoingOkay,
+                BudgetHealthView.TargetsNotMet => BudgetSpendStatus.TargetNotMet,
                 _ => BudgetSpendStatus.Underspending
             };
         }
 
         private static decimal GetHealthChartAmount(BudgetSpendingReportRow row)
         {
-            return row.Status == BudgetSpendStatus.Overspending
-                ? Math.Max(row.Variance, 0m)
-                : Math.Abs(Math.Min(row.Variance, 0m));
+            return row.Status switch
+            {
+                BudgetSpendStatus.Overspending => Math.Max(row.Variance, 0m),
+                BudgetSpendStatus.TargetNotMet => Math.Abs(Math.Min(row.Variance, 0m)),
+                BudgetSpendStatus.DoingOkay when row.IsMinimumAmount => Math.Max(row.Variance, 0m),
+                _ => Math.Abs(Math.Min(row.Variance, 0m))
+            };
+        }
+
+        private static string GetVarianceClass(BudgetSpendingReportRow row)
+        {
+            return row.Status switch
+            {
+                BudgetSpendStatus.Overspending => "report-variance-over",
+                BudgetSpendStatus.TargetNotMet => "report-variance-over",
+                BudgetSpendStatus.DoingOkay when row.IsMinimumAmount && row.Variance > 0m => "report-variance-under",
+                _ => GetVarianceClass(row.Variance)
+            };
         }
 
         private static string? GetNullableSalaryKey(Budget? salary)
@@ -301,6 +347,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Reports.Pages
         {
             Overspending,
             DoingOkay,
+            TargetNotMet,
             Underspending
         }
 
@@ -315,6 +362,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Reports.Pages
         {
             Overspending,
             GoingWell,
+            TargetsNotMet,
             Underspending
         }
 
@@ -331,13 +379,15 @@ namespace KMLabs.ZakaInsights.Web.Features.Reports.Pages
             decimal Variance,
             decimal UsagePercent,
             BudgetSpendStatus Status,
+            bool IsMinimumAmount,
             string Basis)
         {
             public int StatusOrder => Status switch
             {
-                BudgetSpendStatus.Overspending => 0,
-                BudgetSpendStatus.DoingOkay => 1,
-                _ => 2
+                BudgetSpendStatus.TargetNotMet => 0,
+                BudgetSpendStatus.Overspending => 1,
+                BudgetSpendStatus.DoingOkay => 2,
+                _ => 3
             };
         }
     }

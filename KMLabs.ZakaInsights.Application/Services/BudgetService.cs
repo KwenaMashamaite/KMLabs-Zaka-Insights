@@ -372,6 +372,7 @@ namespace KMLabs.ZakaInsights.Application.Services
                 Icon = NormalizeBudgetIcon(request.Icon),
                 Amount = request.Amount,
                 IsRecurring = request.IsRecurring,
+                IsMinimumAmount = request.IsMinimumAmount,
                 BudgetId = selectedBudget.Id,
                 Budget = selectedBudget,
                 BudgetMonth = AsUtcMonth(request.BudgetMonth),
@@ -488,6 +489,7 @@ namespace KMLabs.ZakaInsights.Application.Services
             budget.Icon = NormalizeBudgetIcon(request.Icon);
             budget.Amount = request.Amount;
             budget.IsRecurring = request.IsRecurring;
+            budget.IsMinimumAmount = request.IsMinimumAmount;
             budget.BudgetId = selectedBudget.Id;
             budget.Budget = selectedBudget;
             budget.BudgetMonth = AsUtcMonth(request.BudgetMonth);
@@ -708,9 +710,7 @@ namespace KMLabs.ZakaInsights.Application.Services
                         budget.Id,
                         ct)
                     : 0m;
-                var budgetAmount = budget.IsSystemGenerated && budget.Budget != null && !IsIncomeSystemBudget(budget)
-                    ? Math.Max(0m, budget.Budget.Amount - allocatedAmount)
-                    : budget.Amount;
+                var budgetAmount = budget.Amount;
                 var parentComponent = budget.ParentComponents.FirstOrDefault(component => !component.IsExcluded);
                 var parentBudget = parentComponent?.ParentBudgetItem;
                 var parentSpent = parentBudget == null
@@ -2294,6 +2294,7 @@ namespace KMLabs.ZakaInsights.Application.Services
                     Icon = NormalizeBudgetIcon(sourceBudget.Icon),
                     Amount = sourceBudget.Amount,
                     IsRecurring = sourceBudget.IsRecurring,
+                    IsMinimumAmount = sourceBudget.IsMinimumAmount,
                     BudgetId = budget.Id,
                     Budget = budget,
                     BudgetMonth = targetMonth,

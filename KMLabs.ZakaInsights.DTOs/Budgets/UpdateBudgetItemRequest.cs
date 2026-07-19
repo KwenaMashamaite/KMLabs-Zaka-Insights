@@ -10,6 +10,7 @@ namespace KMLabs.ZakaInsights.DTOs.Budgets
     /// <param name="FromDate">The optional first date matched by the item.</param>
     /// <param name="ToDate">The optional last date matched by the item.</param>
     /// <param name="IsRecurring">Whether the item should recur in future budgets.</param>
+    /// <param name="IsMinimumAmount">Whether the amount is a minimum target instead of a maximum limit.</param>
     /// <param name="TransactionCategoryId">The optional category matched by the item.</param>
     /// <param name="Rules">The transaction matching rules.</param>
     /// <param name="ComponentBudgetItemIds">The included child budget item identifiers.</param>
@@ -23,6 +24,7 @@ namespace KMLabs.ZakaInsights.DTOs.Budgets
         DateTime? FromDate,
         DateTime? ToDate,
         bool IsRecurring,
+        bool IsMinimumAmount,
         int? TransactionCategoryId,
         IReadOnlyList<CreateBudgetRuleRequest> Rules,
         IReadOnlyList<int> ComponentBudgetItemIds,

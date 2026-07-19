@@ -515,7 +515,7 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
                     {
                         DarkHeader(header.Cell(), "Category");
                         DarkHeader(header.Cell(), "Allocation");
-                        DarkHeader(header.Cell(), "Budget");
+                        DarkHeader(header.Cell(), "Target");
                         DarkHeader(header.Cell(), "Actual");
                         DarkHeader(header.Cell(), "Variance");
                         DarkHeader(header.Cell(), "Usage");
@@ -986,7 +986,10 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
             {
                 row.RelativeItem(1.6f).Text(category.Name).FontSize(10.5f).Bold();
                 row.RelativeItem().Text(category.StatusLabel).SemiBold().FontColor(category.StatusColor);
-                row.RelativeItem().Text($"Budget: {Money(category.BudgetAmount)}").FontSize(8).FontColor(Colors.Grey.Darken1);
+                row.RelativeItem().Text(
+                    $"{(category.BudgetItem.IsMinimumAmount ? "Minimum" : "Maximum")}: {Money(category.BudgetAmount)}")
+                    .FontSize(8)
+                    .FontColor(Colors.Grey.Darken1);
                 row.RelativeItem().Text($"Actual: {Money(category.Actual)}").FontSize(8).FontColor(Colors.Grey.Darken1);
             });
     }
@@ -1689,13 +1692,20 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
             .OrderByDescending(item => Math.Abs(item.Variance))
             .ToList();
 
+        public IReadOnlyList<BudgetReportCategory> TargetsNotMet => Categories
+            .Where(item => item.Status == BudgetStatus.TargetNotMet)
+            .OrderByDescending(item => Math.Abs(item.Variance))
+            .ToList();
+
         public IReadOnlyList<BudgetReportCategory> OnBudget => Categories
-            .Where(item => item.Status == BudgetStatus.OnBudget)
+            .Where(item => item.Status is BudgetStatus.OnBudget or BudgetStatus.TargetMet)
             .ToList();
 
         public IReadOnlyList<BudgetReportCategory> TransactionCategories => Categories
             .Where(item => item.Status == BudgetStatus.Overspent && item.Transactions.Count > 0)
             .Concat(Categories.Where(item => item.Status == BudgetStatus.OnBudget && item.Transactions.Count > 0))
+            .Concat(Categories.Where(item => item.Status == BudgetStatus.TargetMet && item.Transactions.Count > 0))
+            .Concat(Categories.Where(item => item.Status == BudgetStatus.TargetNotMet && item.Transactions.Count > 0))
             .Concat(Categories.Where(item => item.Status == BudgetStatus.Underspent && item.Transactions.Count > 0))
             .ToList();
 
@@ -1748,6 +1758,11 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
                     findings.Add("No category exceeded its budget.");
                 }
 
+                if (TargetsNotMet.Count > 0)
+                {
+                    findings.Add($"{TargetsNotMet[0].Name} had the largest minimum-target shortfall at {Money(Math.Abs(TargetsNotMet[0].Variance))}.");
+                }
+
                 if (Categories.Count > 0)
                 {
                     var largest = Categories.MaxBy(item => item.Actual)!;
@@ -1758,8 +1773,8 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
                     findings.Add("No category spending was recorded.");
                 }
 
-                findings.Add($"{Categories.Count(item => item.Usage >= 110m)} categories used at least 110% of their budgets.");
-                findings.Add($"{Categories.Count(item => item.Usage <= 80m)} categories used 80% or less of their budgets.");
+                findings.Add($"{Categories.Count(item => !item.BudgetItem.IsMinimumAmount && item.Usage >= 110m)} maximum budget items used at least 110% of their limits.");
+                findings.Add($"{TargetsNotMet.Count} minimum budget items did not meet their targets.");
 
                 return findings;
             }
@@ -1768,10 +1783,11 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
         public IReadOnlyList<(string Title, string Result)> CalculatedFindings =>
         [
             ("Largest overspend", Overspent.Count == 0 ? "None" : $"{Overspent[0].Name}: {Money(Overspent[0].Variance)}"),
+            ("Largest target shortfall", TargetsNotMet.Count == 0 ? "None" : $"{TargetsNotMet[0].Name}: {Money(Math.Abs(TargetsNotMet[0].Variance))}"),
             ("Top three overspends", $"{Percent(Overspent.Take(3).Sum(item => item.Variance), TotalOverspend)} of all overspending"),
             ("Largest spending category", Categories.Count == 0 ? "None" : $"{Categories.MaxBy(item => item.Actual)!.Name}: {Percent(Categories.Max(item => item.Actual), TotalSpend)} of total spend"),
-            ("Categories using at least 110%", Categories.Count(item => item.Usage >= 110m).ToString()),
-            ("Categories using 80% or less", Categories.Count(item => item.Usage <= 80m).ToString())
+            ("Maximum items using at least 110%", Categories.Count(item => !item.BudgetItem.IsMinimumAmount && item.Usage >= 110m).ToString()),
+            ("Minimum targets not met", TargetsNotMet.Count.ToString())
         ];
 
         public BudgetAnalysisInput ToAnalysisInput()
@@ -1801,6 +1817,8 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
                 Categories.Select(category => new BudgetAnalysisCategory(
                     category.Name,
                     Money(category.BudgetAmount),
+                    category.BudgetItem.IsMinimumAmount ? "Minimum" : "Maximum",
+                    category.StatusLabel,
                     Money(category.Actual),
                     VarianceLabel(category.Variance),
                     $"{category.Usage:0.0}%",
@@ -1961,17 +1979,23 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
         public decimal Actual => Transactions.Sum(item => item.Amount);
         public decimal Variance => Actual - BudgetAmount;
         public decimal Usage => BudgetAmount <= 0m ? Actual > 0m ? 100m : 0m : Actual / BudgetAmount * 100m;
-        public BudgetStatus Status => Actual > BudgetAmount ? BudgetStatus.Overspent : Actual == BudgetAmount ? BudgetStatus.OnBudget : BudgetStatus.Underspent;
+        public BudgetStatus Status => BudgetItem.IsMinimumAmount
+            ? Actual >= BudgetAmount ? BudgetStatus.TargetMet : BudgetStatus.TargetNotMet
+            : Actual > BudgetAmount ? BudgetStatus.Overspent : Actual == BudgetAmount ? BudgetStatus.OnBudget : BudgetStatus.Underspent;
         public string StatusLabel => Status switch
         {
             BudgetStatus.Overspent => "Overspent",
             BudgetStatus.OnBudget => "On budget",
+            BudgetStatus.TargetMet => "Target met",
+            BudgetStatus.TargetNotMet => "Target not met",
             _ => "Underspent"
         };
 
         public string StatusColor => Status switch
         {
             BudgetStatus.Overspent => Red,
+            BudgetStatus.TargetNotMet => Red,
+            BudgetStatus.TargetMet => Green,
             BudgetStatus.OnBudget => Muted,
             _ => Green
         };
@@ -1979,6 +2003,8 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
         public string StatusBackground => Status switch
         {
             BudgetStatus.Overspent => RedLight,
+            BudgetStatus.TargetNotMet => RedLight,
+            BudgetStatus.TargetMet => GreenLight,
             BudgetStatus.OnBudget => "#F3F3F6",
             _ => GreenLight
         };
@@ -1991,6 +2017,8 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
     {
         Overspent,
         OnBudget,
+        TargetMet,
+        TargetNotMet,
         Underspent
     }
 }

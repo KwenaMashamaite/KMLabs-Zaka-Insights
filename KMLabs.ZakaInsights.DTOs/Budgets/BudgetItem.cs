@@ -9,6 +9,7 @@ namespace KMLabs.ZakaInsights.DTOs.Budgets
     /// <param name="Amount">The amount allocated to the item.</param>
     /// <param name="IsSystemGenerated">Whether the item is managed by the application.</param>
     /// <param name="IsRecurring">Whether the item recurs in future budgets.</param>
+    /// <param name="IsMinimumAmount">Whether the amount is a minimum target instead of a maximum limit.</param>
     /// <param name="IsComponent">Whether the item contributes to a parent item.</param>
     /// <param name="ParentBudgetItemId">The optional parent item identifier.</param>
     /// <param name="ParentBudgetItemName">The optional parent item name.</param>
@@ -36,6 +37,7 @@ namespace KMLabs.ZakaInsights.DTOs.Budgets
         decimal Amount,
         bool IsSystemGenerated,
         bool IsRecurring,
+        bool IsMinimumAmount,
         bool IsComponent,
         int? ParentBudgetItemId,
         string? ParentBudgetItemName,

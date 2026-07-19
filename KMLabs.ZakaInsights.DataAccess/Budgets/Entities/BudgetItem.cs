@@ -19,6 +19,11 @@ namespace KMLabs.ZakaInsights.DataAccess.Budgets.Entities
 
         public bool IsRecurring { get; set; }
 
+        /// <summary>
+        /// Gets or sets whether the configured amount is a minimum target instead of a maximum limit.
+        /// </summary>
+        public bool IsMinimumAmount { get; set; }
+
         public int? BudgetId { get; set; }
 
         public Budget? Budget { get; set; }

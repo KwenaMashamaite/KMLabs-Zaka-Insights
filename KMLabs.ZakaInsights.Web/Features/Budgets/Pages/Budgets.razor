@@ -350,15 +350,31 @@
                         {
                             <div class="budget-stats">
                                 <div>
-                                    <span>Budget item</span>
-                                    <strong>@(SelectedBudget.IsSystemGenerated ? "N/A" : FormatCurrency(SelectedBudget.Amount))</strong>
+                                    <span>@GetBudgetAmountTargetLabel(SelectedBudget)</span>
+                                    <strong>@FormatCurrency(SelectedBudget.Amount)</strong>
                                 </div>
                                 <div>
                                     <span>Spent</span>
                                     <strong>@FormatCurrency(SelectedBudget.SpentAmount)</strong>
                                     <small>@GetBudgetUsage(SelectedBudget).ToString("0.#")%</small>
                                 </div>
-                                @if (IsOverBudget(SelectedBudget))
+                                @if (SelectedBudget.IsMinimumAmount)
+                                {
+                                    <div>
+                                        <span>Target status</span>
+                                        @if (GetBudgetTargetShortfallAmount(SelectedBudget) > 0m)
+                                        {
+                                            <strong>Not met</strong>
+                                            <small>@FormatCurrency(GetBudgetTargetShortfallAmount(SelectedBudget)) short</small>
+                                        }
+                                        else
+                                        {
+                                            <strong>Met</strong>
+                                            <small>@FormatCurrency(GetBudgetAmountAboveTarget(SelectedBudget)) above target</small>
+                                        }
+                                    </div>
+                                }
+                                else if (IsOverBudget(SelectedBudget))
                                 {
                                     <div>
                                         <span>Over budget</span>
@@ -366,11 +382,14 @@
                                         <small>@GetBudgetOverspendUsage(SelectedBudget).ToString("0.#")%</small>
                                     </div>
                                 }
-                                <div>
-                                    <span>Remaining</span>
-                                    <strong>@(SelectedBudget.IsSystemGenerated ? "N/A" : FormatCurrency(GetBudgetRemainingAmount(SelectedBudget)))</strong>
-                                    <small>@(SelectedBudget.IsSystemGenerated ? "N/A" : $"{GetBudgetRemainingUsage(SelectedBudget):0.#}%")</small>
-                                </div>
+                                @if (!SelectedBudget.IsMinimumAmount)
+                                {
+                                    <div>
+                                        <span>Remaining</span>
+                                        <strong>@(SelectedBudget.IsSystemGenerated ? "N/A" : FormatCurrency(GetBudgetRemainingAmount(SelectedBudget)))</strong>
+                                        <small>@(SelectedBudget.IsSystemGenerated ? "N/A" : $"{GetBudgetRemainingUsage(SelectedBudget):0.#}%")</small>
+                                    </div>
+                                }
                                 <div>
                                     <span>Transactions</span>
                                     <strong>@SelectedBudget.TransactionCount.ToString("N0")</strong>
@@ -862,6 +881,16 @@
                         </div>
                     </div>
                 </div>
+                <label class="budget-recurring-row">
+                    <MudSwitch T="bool"
+                               Value="budgetIsMinimumAmount"
+                               ValueChanged="value => budgetIsMinimumAmount = value"
+                               Color="Color.Primary" />
+                    <div>
+                        <strong>Minimum amount target</strong>
+                        <span>Require at least this amount. When off, the amount is a maximum limit.</span>
+                    </div>
+                </label>
                 <label class="budget-recurring-row">
                     <MudSwitch T="bool"
                                Value="budgetIsRecurring"

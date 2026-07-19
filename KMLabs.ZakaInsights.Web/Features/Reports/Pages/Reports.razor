@@ -123,7 +123,7 @@
                                 {
                                     <div>
                                         <span>@row.Name</span>
-                                        <strong class="@GetVarianceClass(row.Variance)">@GetRowInsight(row)</strong>
+                                        <strong class="@GetVarianceClass(row)">@GetRowInsight(row)</strong>
                                     </div>
                                 }
                             </div>
@@ -147,6 +147,7 @@
                                    @bind-Value="selectedHealthView">
                             <MudSelectItem T="BudgetHealthView" Value="BudgetHealthView.Overspending">Overspending</MudSelectItem>
                             <MudSelectItem T="BudgetHealthView" Value="BudgetHealthView.GoingWell">Going well</MudSelectItem>
+                            <MudSelectItem T="BudgetHealthView" Value="BudgetHealthView.TargetsNotMet">Targets not met</MudSelectItem>
                             <MudSelectItem T="BudgetHealthView" Value="BudgetHealthView.Underspending">Underspending</MudSelectItem>
                         </MudSelect>
                     </div>
@@ -180,7 +181,7 @@
                 <section class="report-card">
                     <div class="report-section-heading">
                         <span>Budget details</span>
-                        <strong>@OverspendingRows.Count over budget</strong>
+                        <strong>@OverspendingRows.Count over budget, @TargetNotMetRows.Count targets not met</strong>
                     </div>
                     <div class="budget-table report-detail-table">
                         <table>
@@ -205,7 +206,7 @@
                                         <td class="numeric-cell">@FormatCurrency(row.Target)</td>
                                         <td class="numeric-cell">@FormatCurrency(row.Spent)</td>
                                         <td class="numeric-cell">@FormatPercent(row.UsagePercent)</td>
-                                        <td class="numeric-cell @GetVarianceClass(row.Variance)">@FormatSignedCurrency(row.Variance)</td>
+                                        <td class="numeric-cell @GetVarianceClass(row)">@FormatSignedCurrency(row.Variance)</td>
                                         <td><span class="report-status-pill @GetStatusClass(row.Status)">@GetStatusLabel(row.Status)</span></td>
                                     </tr>
                                 }

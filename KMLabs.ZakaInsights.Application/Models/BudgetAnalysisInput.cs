@@ -29,6 +29,8 @@ namespace KMLabs.ZakaInsights.Application.Models
     public sealed record BudgetAnalysisCategory(
         string Name,
         string Budget,
+        string TargetType,
+        string Status,
         string Actual,
         string Variance,
         string UsagePercentage,

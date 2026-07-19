@@ -32,6 +32,7 @@ namespace KMLabs.ZakaInsights.Agents.Services
                 "- dailyPatternInterpretation: help the customer understand the shape of spending across the period.\n" +
                 "- recommendations: provide evidence-based actions relevant to this specific period.\n" +
                 "- nextPeriodFocus: identify the most valuable focus for the next budget period.\n" +
+                "Respect each category's targetType and status. Spending above a Minimum target is positive and must not be described as overspending; spending below it means the target was not met.\n" +
                 "Return only one JSON object with this exact shape. Every array item must be an object with title, content and tone string properties. Tone must be Positive, Warning, Focus or Neutral.\n" +
                 "{\"executiveSummary\":[{\"title\":\"\",\"content\":\"\",\"tone\":\"Neutral\"}],\"keyInsights\":[{\"title\":\"\",\"content\":\"\",\"tone\":\"Neutral\"}],\"spendingHighlights\":[{\"title\":\"\",\"content\":\"\",\"tone\":\"Neutral\"}],\"performanceInterpretation\":\"\",\"comparisonSummary\":\"\",\"dailyPatternInterpretation\":\"\",\"recommendations\":[{\"title\":\"\",\"content\":\"\",\"tone\":\"Neutral\"}],\"nextPeriodFocus\":\"\"}\n" +
                 "Use no more than 5 executiveSummary items, 6 keyInsights, 5 spendingHighlights and 4 recommendations so the content fits the report. " +

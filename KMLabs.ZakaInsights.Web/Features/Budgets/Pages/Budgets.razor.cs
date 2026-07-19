@@ -118,6 +118,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
         private DateTime? budgetFromDate = DateTime.Today.AddDays(1 - DateTime.Today.Day);
         private DateTime? budgetToDate = DateTime.Today.AddDays(1 - DateTime.Today.Day).AddMonths(1).AddDays(-1);
         private bool budgetIsRecurring;
+        private bool budgetIsMinimumAmount;
         private decimal? salaryAmount;
         private int? salaryPayDay = DateTime.Today.Day;
         private DateTime? salaryFromMonth = DateTime.Today.AddDays(1 - DateTime.Today.Day);
@@ -736,6 +737,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
             budgetPercentage = null;
             budgetAmountEntryMode = BudgetAmountEntryMode.Amount;
             budgetIsRecurring = false;
+            budgetIsMinimumAmount = false;
             selectedSalaryKey ??= GetInitialSalaryKey();
             ApplySelectedBudgetMonthToBudgetDates();
             selectedTransactionCategoryId = null;
@@ -847,6 +849,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
             budgetPercentage = null;
             budgetAmountEntryMode = BudgetAmountEntryMode.Amount;
             budgetIsRecurring = SelectedBudget.IsRecurring;
+            budgetIsMinimumAmount = SelectedBudget.IsMinimumAmount;
             selectedSalaryKey = SelectedBudget.BudgetId.HasValue && SelectedBudget.BudgetMonth.HasValue
                 ? GetSalaryKey(SelectedBudget.BudgetId.Value, SelectedBudget.BudgetMonth.Value)
                 : GetActiveSalaryKey();
@@ -883,6 +886,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
             budgetIcon = DefaultBudgetIconKey;
             budgetIconSearch = null;
             budgetIsRecurring = false;
+            budgetIsMinimumAmount = false;
             componentBudgetIds = [];
             excludedComponentBudgetItemIds = [];
             actionErrorMessage = null;
@@ -1066,6 +1070,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
                             budgetFromDate,
                             budgetToDate,
                             budgetIsRecurring,
+                            budgetIsMinimumAmount,
                             transactionCategoryId,
                             rules,
                             componentIds,
@@ -1087,6 +1092,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
                             budgetFromDate,
                             budgetToDate,
                             budgetIsRecurring,
+                            budgetIsMinimumAmount,
                             transactionCategoryId,
                             rules,
                             componentIds,
@@ -1430,7 +1436,9 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
 
         private static decimal GetBudgetOverspendAmount(BudgetItem budget)
         {
-            return budget.IsSystemGenerated ? 0m : Math.Max(0m, budget.SpentAmount - budget.Amount);
+            return budget.IsSystemGenerated || budget.IsMinimumAmount
+                ? 0m
+                : Math.Max(0m, budget.SpentAmount - budget.Amount);
         }
 
         private static bool IsOverBudget(BudgetItem budget)
@@ -1458,6 +1466,25 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
             }
 
             return GetBudgetOverspendAmount(budget) / budget.Amount * 100m;
+        }
+
+        private static decimal GetBudgetTargetShortfallAmount(BudgetItem budget)
+        {
+            return budget.IsMinimumAmount
+                ? Math.Max(0m, budget.Amount - budget.SpentAmount)
+                : 0m;
+        }
+
+        private static decimal GetBudgetAmountAboveTarget(BudgetItem budget)
+        {
+            return budget.IsMinimumAmount
+                ? Math.Max(0m, budget.SpentAmount - budget.Amount)
+                : 0m;
+        }
+
+        private static string GetBudgetAmountTargetLabel(BudgetItem budget)
+        {
+            return budget.IsMinimumAmount ? "Minimum target" : "Maximum target";
         }
 
         private decimal GetSalaryUsage(Budget salary)
