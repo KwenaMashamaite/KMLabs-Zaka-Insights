@@ -158,6 +158,35 @@ namespace KMLabs.ZakaInsights.Application.Interfaces
             CancellationToken ct = default);
 
         /// <summary>
+        /// Gets the Capitec transaction categories created by the current user.
+        /// </summary>
+        /// <param name="ct">A token used to cancel the request.</param>
+        /// <returns>The user-created provider categories.</returns>
+        Task<IReadOnlyList<ZInProviderCategory>> GetCustomTransactionCategoriesAsync(
+            CancellationToken ct = default);
+
+        /// <summary>
+        /// Renames a Capitec transaction category created by the current user.
+        /// </summary>
+        /// <param name="categoryId">The provider category identifier.</param>
+        /// <param name="category">The revised category name.</param>
+        /// <param name="ct">A token used to cancel the request.</param>
+        /// <returns>The updated provider category.</returns>
+        Task<ZInProviderCategory> UpdateCustomTransactionCategoryAsync(
+            int categoryId,
+            string category,
+            CancellationToken ct = default);
+
+        /// <summary>
+        /// Deletes a Capitec transaction category created by the current user.
+        /// </summary>
+        /// <param name="categoryId">The provider category identifier.</param>
+        /// <param name="ct">A token used to cancel the request.</param>
+        Task DeleteCustomTransactionCategoryAsync(
+            int categoryId,
+            CancellationToken ct = default);
+
+        /// <summary>
         /// Sets a user-defined category override for an imported transaction.
         /// </summary>
         /// <param name="transactionId">The transaction identifier.</param>

@@ -588,6 +588,109 @@ namespace KMLabs.ZakaInsights.Application.Services
         }
 
         /// <inheritdoc />
+        public async Task<IReadOnlyList<ZInProviderCategory>> GetCustomTransactionCategoriesAsync(
+            CancellationToken ct = default)
+        {
+            return await _db.Classifications
+                .AsNoTracking()
+                .Where(classification =>
+                    classification.UserId == _currentUser.UserId &&
+                    !classification.Transactions.Any(transaction => transaction.ParentTransactionId == null))
+                .OrderBy(classification => classification.Name)
+                .Select(classification => new ZInProviderCategory(classification.Id, classification.Name))
+                .ToListAsync(ct);
+        }
+
+        /// <inheritdoc />
+        public async Task<ZInProviderCategory> UpdateCustomTransactionCategoryAsync(
+            int categoryId,
+            string category,
+            CancellationToken ct = default)
+        {
+            var cleanCategory = Clean(category)
+                ?? throw new InvalidOperationException("Category is required.");
+            var classification = await GetCustomTransactionCategoryAsync(categoryId, ct);
+            var originalName = classification.Name;
+
+            var duplicateExists = await _db.Classifications
+                .AnyAsync(item =>
+                    item.Id != categoryId &&
+                    item.UserId == _currentUser.UserId &&
+                    item.Name == cleanCategory,
+                    ct);
+            if (duplicateExists)
+            {
+                throw new InvalidOperationException("A category with this name already exists.");
+            }
+
+            if (!string.Equals(originalName, cleanCategory, StringComparison.Ordinal))
+            {
+                var transactions = await _db.Transactions
+                    .Where(transaction =>
+                        transaction.Statement.Account.UserId == _currentUser.UserId &&
+                        transaction.CategoryOverride == originalName)
+                    .ToListAsync(ct);
+                foreach (var transaction in transactions)
+                {
+                    transaction.CategoryOverride = cleanCategory;
+                }
+
+                var rules = await _db.TransactionCategoryOverrideRules
+                    .Where(rule =>
+                        rule.UserId == _currentUser.UserId &&
+                        rule.OverrideCategory == originalName)
+                    .ToListAsync(ct);
+                foreach (var rule in rules)
+                {
+                    rule.OverrideCategory = cleanCategory;
+                }
+
+                classification.Name = cleanCategory;
+                await _db.SaveChangesAsync(ct);
+            }
+
+            return new ZInProviderCategory(classification.Id, classification.Name);
+        }
+
+        /// <inheritdoc />
+        public async Task DeleteCustomTransactionCategoryAsync(
+            int categoryId,
+            CancellationToken ct = default)
+        {
+            var classification = await GetCustomTransactionCategoryAsync(categoryId, ct);
+            var isUsedBySplit = await _db.Transactions.AnyAsync(
+                transaction =>
+                    transaction.ClassificationId == categoryId &&
+                    transaction.ParentTransactionId != null &&
+                    transaction.Statement.Account.UserId == _currentUser.UserId,
+                ct);
+            if (isUsedBySplit)
+            {
+                throw new InvalidOperationException(
+                    "This category is used by a split transaction. Change those split items before deleting it.");
+            }
+
+            var transactions = await _db.Transactions
+                .Where(transaction =>
+                    transaction.Statement.Account.UserId == _currentUser.UserId &&
+                    transaction.CategoryOverride == classification.Name)
+                .ToListAsync(ct);
+            foreach (var transaction in transactions)
+            {
+                transaction.CategoryOverride = null;
+            }
+
+            var rules = await _db.TransactionCategoryOverrideRules
+                .Where(rule =>
+                    rule.UserId == _currentUser.UserId &&
+                    rule.OverrideCategory == classification.Name)
+                .ToListAsync(ct);
+            _db.TransactionCategoryOverrideRules.RemoveRange(rules);
+            _db.Classifications.Remove(classification);
+            await _db.SaveChangesAsync(ct);
+        }
+
+        /// <inheritdoc />
         public async Task<CapitecBankTransaction> UpdateTransactionCategoryOverrideAsync(
             int transactionId,
             string categoryOverride,
@@ -1021,6 +1124,19 @@ namespace KMLabs.ZakaInsights.Application.Services
         private static string? Clean(string? value)
         {
             return string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+        }
+
+        private async Task<CapitecClassificationEntity> GetCustomTransactionCategoryAsync(
+            int categoryId,
+            CancellationToken ct)
+        {
+            return await _db.Classifications
+                .Where(classification =>
+                    classification.Id == categoryId &&
+                    classification.UserId == _currentUser.UserId &&
+                    !classification.Transactions.Any(transaction => transaction.ParentTransactionId == null))
+                .FirstOrDefaultAsync(ct)
+                ?? throw new InvalidOperationException("Custom Capitec category not found.");
         }
 
         private async Task<CapitecTransactionEntity> GetEditableTransactionAsync(

@@ -399,6 +399,70 @@ namespace KMLabs.ZakaInsights.Api.Controllers
         }
 
         /// <summary>
+        /// Gets the transaction categories created by the current user for a financial provider.
+        /// </summary>
+        /// <param name="provider">The provider key.</param>
+        /// <param name="ct">Stops the request when the client disconnects.</param>
+        /// <returns>The user-created provider categories.</returns>
+        [HttpGet("providers/{provider}/transaction-categories/custom")]
+        public async Task<IActionResult> GetCustomProviderCategories(
+            string provider,
+            CancellationToken ct)
+        {
+            var categories = await _financialDataService.GetCustomProviderCategoriesAsync(provider, ct);
+            var result = ApiResponse<IReadOnlyList<ZInProviderCategory>>.SuccessResponse(
+                "Custom provider categories retrieved successfully.",
+                categories);
+
+            return Ok(result);
+        }
+
+        /// <summary>
+        /// Renames a transaction category created by the current user.
+        /// </summary>
+        /// <param name="provider">The provider key.</param>
+        /// <param name="categoryId">The provider category identifier.</param>
+        /// <param name="request">The revised provider category.</param>
+        /// <param name="ct">Stops the request when the client disconnects.</param>
+        /// <returns>The updated provider category.</returns>
+        [HttpPut("providers/{provider}/transaction-categories/custom/{categoryId:int}")]
+        public async Task<IActionResult> UpdateCustomProviderCategory(
+            string provider,
+            int categoryId,
+            [FromBody] UpdateZInProviderCategoryRequest request,
+            CancellationToken ct)
+        {
+            var category = await _financialDataService.UpdateCustomProviderCategoryAsync(
+                provider,
+                categoryId,
+                request,
+                ct);
+            var result = ApiResponse<ZInProviderCategory>.SuccessResponse(
+                "Custom provider category updated successfully.",
+                category);
+
+            return Ok(result);
+        }
+
+        /// <summary>
+        /// Deletes a transaction category created by the current user.
+        /// </summary>
+        /// <param name="provider">The provider key.</param>
+        /// <param name="categoryId">The provider category identifier.</param>
+        /// <param name="ct">Stops the request when the client disconnects.</param>
+        /// <returns>A success response when the category is deleted.</returns>
+        [HttpDelete("providers/{provider}/transaction-categories/custom/{categoryId:int}")]
+        public async Task<IActionResult> DeleteCustomProviderCategory(
+            string provider,
+            int categoryId,
+            CancellationToken ct)
+        {
+            await _financialDataService.DeleteCustomProviderCategoryAsync(provider, categoryId, ct);
+            return Ok(ApiResponse<object>.SuccessResponse(
+                "Custom provider category deleted successfully."));
+        }
+
+        /// <summary>
         /// Sets a user-defined transaction category override.
         /// </summary>
         /// <param name="provider">The provider key.</param>

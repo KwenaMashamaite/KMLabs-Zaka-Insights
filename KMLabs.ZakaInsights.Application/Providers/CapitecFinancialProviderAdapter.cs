@@ -160,6 +160,30 @@ namespace KMLabs.ZakaInsights.Application.Providers
             return _bankService.CreateTransactionCategoryAsync(request.Category, ct);
         }
 
+        public Task<IReadOnlyList<ZInProviderCategory>> GetCustomProviderCategoriesAsync(
+            CancellationToken ct)
+        {
+            return _bankService.GetCustomTransactionCategoriesAsync(ct);
+        }
+
+        public Task<ZInProviderCategory> UpdateCustomProviderCategoryAsync(
+            int categoryId,
+            UpdateZInProviderCategoryRequest request,
+            CancellationToken ct)
+        {
+            return _bankService.UpdateCustomTransactionCategoryAsync(
+                categoryId,
+                request.Category,
+                ct);
+        }
+
+        public Task DeleteCustomProviderCategoryAsync(
+            int categoryId,
+            CancellationToken ct)
+        {
+            return _bankService.DeleteCustomTransactionCategoryAsync(categoryId, ct);
+        }
+
         public async Task<ZInTransaction> UpdateTransactionCategoryOverrideAsync(
             int transactionId,
             UpdateZInTransactionCategoryOverrideRequest request,

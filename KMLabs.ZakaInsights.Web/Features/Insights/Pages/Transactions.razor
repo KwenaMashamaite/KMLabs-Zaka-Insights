@@ -1506,7 +1506,7 @@
                                    Color="Color.Primary"
                                    Disabled="@isSavingTransactionCategory"
                                    OnClick="() => OpenProviderCategoryDialog(transaction)">
-                            Add new
+                            Custom categories
                         </MudButton>
                     </div>
                 </div>
@@ -1746,7 +1746,7 @@
                 <div class="modal-header">
                     <div>
                         <span>@providerCategoryDialogTransaction.Provider</span>
-                        <h3>Add provider category</h3>
+                        <h3>Manage custom categories</h3>
                     </div>
                     <button type="button" @onclick="CloseProviderCategoryDialog" aria-label="Close provider category dialog">
                         <MudIcon Icon="@Icons.Material.Rounded.Close" Size="Size.Small" />
@@ -1761,11 +1761,83 @@
                 }
 
                 <MudTextField T="string"
-                              Label="Category name"
+                              Label="@(editingProviderCategory == null ? "New category name" : "Category name")"
                               Variant="Variant.Outlined"
                               Margin="Margin.Dense"
                               Immediate="true"
                               @bind-Value="providerCategoryDialogName" />
+
+                @if (editingProviderCategory != null)
+                {
+                    <MudButton Variant="Variant.Text"
+                               Color="Color.Primary"
+                               Disabled="@isSavingProviderCategory"
+                               OnClick="CancelProviderCategoryEdit">
+                        Cancel editing
+                    </MudButton>
+                }
+
+                <div class="provider-category-list" aria-label="Custom categories">
+                    @if (isLoadingProviderCategories)
+                    {
+                        <div class="provider-category-loading">
+                            <MudProgressCircular Indeterminate="true" Size="Size.Small" />
+                            <span>Loading custom categories...</span>
+                        </div>
+                    }
+                    else if (customProviderCategories.Count == 0)
+                    {
+                        <p class="provider-category-empty">No custom categories yet.</p>
+                    }
+                    else
+                    {
+                        @foreach (var category in customProviderCategories)
+                        {
+                            <div class="provider-category-item">
+                                <span>@category.Name</span>
+                                @if (deletingProviderCategory?.Id == category.Id)
+                                {
+                                    <div class="provider-category-delete-confirmation">
+                                        <small>Delete?</small>
+                                        <MudButton Variant="Variant.Text"
+                                                   Color="Color.Primary"
+                                                   Size="Size.Small"
+                                                   Disabled="@isDeletingProviderCategory"
+                                                   OnClick="() => deletingProviderCategory = null">
+                                            Keep
+                                        </MudButton>
+                                        <BusyButton Variant="Variant.Text"
+                                                    Color="Color.Error"
+                                                    Size="Size.Small"
+                                                    Disabled="@isDeletingProviderCategory"
+                                                    IsBusy="@isDeletingProviderCategory"
+                                                    BusyText="Deleting..."
+                                                    OnClick="() => DeleteProviderCategoryAsync(category)">
+                                            Delete
+                                        </BusyButton>
+                                    </div>
+                                }
+                                else
+                                {
+                                    <div class="provider-category-item-actions">
+                                        <MudIconButton Icon="@Icons.Material.Rounded.Edit"
+                                                       Size="Size.Small"
+                                                       Color="Color.Primary"
+                                                       Disabled="@(isSavingProviderCategory || isDeletingProviderCategory)"
+                                                       OnClick="() => EditProviderCategory(category)"
+                                                       aria-label="@($"Edit {category.Name}")" />
+                                        <MudIconButton Icon="@Icons.Material.Rounded.DeleteOutline"
+                                                       Size="Size.Small"
+                                                       Color="Color.Error"
+                                                       Disabled="@(isSavingProviderCategory || isDeletingProviderCategory)"
+                                                       OnClick="() => deletingProviderCategory = category"
+                                                       aria-label="@($"Delete {category.Name}")" />
+                                    </div>
+                                }
+                            </div>
+                        }
+                    }
+                </div>
 
                 <div class="modal-actions">
                     <MudButton Variant="Variant.Outlined"
@@ -1776,11 +1848,11 @@
                     </MudButton>
                     <BusyButton Variant="Variant.Filled"
                                 Color="Color.Primary"
-                                Disabled="@isSavingProviderCategory"
-                                IsBusy="@isSavingProviderCategory"
-                                BusyText="Adding..."
-                                OnClick="SaveProviderCategoryAsync">
-                        Add category
+                                 Disabled="@isSavingProviderCategory"
+                                 IsBusy="@isSavingProviderCategory"
+                                 BusyText="Saving..."
+                                 OnClick="SaveProviderCategoryAsync">
+                        @(editingProviderCategory == null ? "Add category" : "Save changes")
                     </BusyButton>
                 </div>
             </div>

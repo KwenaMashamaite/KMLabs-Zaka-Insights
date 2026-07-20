@@ -176,6 +176,41 @@ namespace KMLabs.ZakaInsights.Application.Interfaces
             CancellationToken ct = default);
 
         /// <summary>
+        /// Gets the transaction categories created by the current user for a financial provider.
+        /// </summary>
+        /// <param name="provider">The financial provider name.</param>
+        /// <param name="ct">A token used to cancel the request.</param>
+        /// <returns>The user-created provider categories.</returns>
+        Task<IReadOnlyList<ZInProviderCategory>> GetCustomProviderCategoriesAsync(
+            string provider,
+            CancellationToken ct = default);
+
+        /// <summary>
+        /// Renames a user-created transaction category for a financial provider.
+        /// </summary>
+        /// <param name="provider">The financial provider name.</param>
+        /// <param name="categoryId">The provider category identifier.</param>
+        /// <param name="request">The revised provider category.</param>
+        /// <param name="ct">A token used to cancel the request.</param>
+        /// <returns>The updated provider category.</returns>
+        Task<ZInProviderCategory> UpdateCustomProviderCategoryAsync(
+            string provider,
+            int categoryId,
+            UpdateZInProviderCategoryRequest request,
+            CancellationToken ct = default);
+
+        /// <summary>
+        /// Deletes a user-created transaction category for a financial provider.
+        /// </summary>
+        /// <param name="provider">The financial provider name.</param>
+        /// <param name="categoryId">The provider category identifier.</param>
+        /// <param name="ct">A token used to cancel the request.</param>
+        Task DeleteCustomProviderCategoryAsync(
+            string provider,
+            int categoryId,
+            CancellationToken ct = default);
+
+        /// <summary>
         /// Sets a user-defined category override for a transaction.
         /// </summary>
         /// <param name="provider">The financial provider name.</param>

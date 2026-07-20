@@ -253,6 +253,34 @@ namespace KMLabs.ZakaInsights.Application.Services
         }
 
         /// <inheritdoc />
+        public Task<IReadOnlyList<ZInProviderCategory>> GetCustomProviderCategoriesAsync(
+            string provider,
+            CancellationToken ct = default)
+        {
+            return GetProvider(provider).GetCustomProviderCategoriesAsync(ct);
+        }
+
+        /// <inheritdoc />
+        public Task<ZInProviderCategory> UpdateCustomProviderCategoryAsync(
+            string provider,
+            int categoryId,
+            UpdateZInProviderCategoryRequest request,
+            CancellationToken ct = default)
+        {
+            ArgumentNullException.ThrowIfNull(request);
+            return GetProvider(provider).UpdateCustomProviderCategoryAsync(categoryId, request, ct);
+        }
+
+        /// <inheritdoc />
+        public Task DeleteCustomProviderCategoryAsync(
+            string provider,
+            int categoryId,
+            CancellationToken ct = default)
+        {
+            return GetProvider(provider).DeleteCustomProviderCategoryAsync(categoryId, ct);
+        }
+
+        /// <inheritdoc />
         public Task<ZInTransaction> UpdateTransactionCategoryOverrideAsync(
             string provider,
             int transactionId,

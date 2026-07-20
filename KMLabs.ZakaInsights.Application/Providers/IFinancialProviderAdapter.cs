@@ -57,6 +57,18 @@ namespace KMLabs.ZakaInsights.Application.Providers
             CreateZInProviderCategoryRequest request,
             CancellationToken ct);
 
+        Task<IReadOnlyList<ZInProviderCategory>> GetCustomProviderCategoriesAsync(
+            CancellationToken ct);
+
+        Task<ZInProviderCategory> UpdateCustomProviderCategoryAsync(
+            int categoryId,
+            UpdateZInProviderCategoryRequest request,
+            CancellationToken ct);
+
+        Task DeleteCustomProviderCategoryAsync(
+            int categoryId,
+            CancellationToken ct);
+
         Task<ZInTransaction> UpdateTransactionCategoryOverrideAsync(
             int transactionId,
             UpdateZInTransactionCategoryOverrideRequest request,
