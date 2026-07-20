@@ -12,6 +12,8 @@ namespace KMLabs.ZakaInsights.DataAccess.Categorization.Context
 
         public DbSet<TransactionCategory> TransactionCategories => Set<TransactionCategory>();
 
+        public DbSet<CustomTransactionCategory> CustomTransactionCategories => Set<CustomTransactionCategory>();
+
         public DbSet<TransactionCategoryRule> TransactionCategoryRules => Set<TransactionCategoryRule>();
 
         public DbSet<TransactionCategoryComponent> TransactionCategoryComponents => Set<TransactionCategoryComponent>();

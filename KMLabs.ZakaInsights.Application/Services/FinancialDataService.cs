@@ -2,6 +2,7 @@ using System.Transactions;
 using KMLabs.ZakaInsights.Application.Interfaces;
 using KMLabs.ZakaInsights.Application.Providers;
 using KMLabs.ZakaInsights.DTOs.Financial;
+using KMLabs.ZakaInsights.DTOs.Categorization;
 
 namespace KMLabs.ZakaInsights.Application.Services
 {
@@ -11,6 +12,7 @@ namespace KMLabs.ZakaInsights.Application.Services
         private readonly IReadOnlyDictionary<string, IFinancialProviderAdapter> _providers;
         private readonly ISavingsService _savingsService;
         private readonly IUserSettingsService _userSettingsService;
+        private readonly ICustomTransactionCategoryService _customTransactionCategoryService;
 
         /// <summary>
         /// Creates a new financial data service.
@@ -18,16 +20,19 @@ namespace KMLabs.ZakaInsights.Application.Services
         /// <param name="providers">The registered financial provider adapters.</param>
         /// <param name="savingsService">The savings data service.</param>
         /// <param name="userSettingsService">The user settings service.</param>
+        /// <param name="customTransactionCategoryService">The shared custom transaction category service.</param>
         public FinancialDataService(
             IEnumerable<IFinancialProviderAdapter> providers,
             ISavingsService savingsService,
-            IUserSettingsService userSettingsService)
+            IUserSettingsService userSettingsService,
+            ICustomTransactionCategoryService customTransactionCategoryService)
         {
             _providers = providers.ToDictionary(
                 provider => provider.Provider.Key,
                 StringComparer.OrdinalIgnoreCase);
             _savingsService = savingsService;
             _userSettingsService = userSettingsService;
+            _customTransactionCategoryService = customTransactionCategoryService;
         }
 
         /// <inheritdoc />
@@ -192,25 +197,32 @@ namespace KMLabs.ZakaInsights.Application.Services
         }
 
         /// <inheritdoc />
-        public Task<IReadOnlyList<ZInTransaction>> SaveTransactionSplitAsync(
+        public async Task<IReadOnlyList<ZInTransaction>> SaveTransactionSplitAsync(
             string provider,
             int transactionId,
             SaveZInTransactionSplitRequest request,
             CancellationToken ct = default)
         {
             ArgumentNullException.ThrowIfNull(request);
-            return GetProvider(provider).SaveTransactionSplitAsync(transactionId, request, ct);
+            var adapter = GetProvider(provider);
+            await EnsureCustomProviderCategoriesExistAsync(
+                adapter,
+                request.Children.Select(child => child.Category),
+                ct);
+            return await adapter.SaveTransactionSplitAsync(transactionId, request, ct);
         }
 
         /// <inheritdoc />
-        public Task<ZInTransaction> UpdateSplitTransactionAsync(
+        public async Task<ZInTransaction> UpdateSplitTransactionAsync(
             string provider,
             int transactionId,
             UpdateZInSplitTransactionRequest request,
             CancellationToken ct = default)
         {
             ArgumentNullException.ThrowIfNull(request);
-            return GetProvider(provider).UpdateSplitTransactionAsync(transactionId, request, ct);
+            var adapter = GetProvider(provider);
+            await EnsureCustomProviderCategoriesExistAsync(adapter, [request.Category], ct);
+            return await adapter.UpdateSplitTransactionAsync(transactionId, request, ct);
         }
 
         /// <inheritdoc />
@@ -243,52 +255,96 @@ namespace KMLabs.ZakaInsights.Application.Services
                 ct);
 
         /// <inheritdoc />
-        public Task<string> CreateProviderCategoryAsync(
-            string provider,
-            CreateZInProviderCategoryRequest request,
+        public Task<IReadOnlyList<CustomTransactionCategory>> GetCustomTransactionCategoriesAsync(
+            CancellationToken ct = default)
+        {
+            return _customTransactionCategoryService.GetCategoriesAsync(ct);
+        }
+
+        /// <inheritdoc />
+        public Task<CustomTransactionCategory> CreateCustomTransactionCategoryAsync(
+            SaveCustomTransactionCategoryRequest request,
+            CancellationToken ct = default)
+        {
+            return _customTransactionCategoryService.CreateCategoryAsync(request, ct);
+        }
+
+        /// <inheritdoc />
+        public async Task<CustomTransactionCategory> UpdateCustomTransactionCategoryAsync(
+            int categoryId,
+            SaveCustomTransactionCategoryRequest request,
             CancellationToken ct = default)
         {
             ArgumentNullException.ThrowIfNull(request);
-            return GetProvider(provider).CreateProviderCategoryAsync(request, ct);
+            var existingCategory = await _customTransactionCategoryService.GetCategoryAsync(categoryId, ct);
+
+            using var scope = new TransactionScope(
+                TransactionScopeOption.Required,
+                new TransactionOptions { IsolationLevel = IsolationLevel.ReadCommitted },
+                TransactionScopeAsyncFlowOption.Enabled);
+            foreach (var adapter in _providers.Values)
+            {
+                var providerCategory = (await adapter.GetCustomProviderCategoriesAsync(ct))
+                    .FirstOrDefault(category => string.Equals(
+                        category.Name,
+                        existingCategory.Name,
+                        StringComparison.Ordinal));
+                if (providerCategory != null)
+                {
+                    await adapter.UpdateCustomProviderCategoryAsync(
+                        providerCategory.Id,
+                        new UpdateZInProviderCategoryRequest(request.Name),
+                        ct);
+                }
+            }
+
+            var category = await _customTransactionCategoryService.UpdateCategoryAsync(
+                categoryId,
+                request,
+                ct);
+            scope.Complete();
+            return category;
         }
 
         /// <inheritdoc />
-        public Task<IReadOnlyList<ZInProviderCategory>> GetCustomProviderCategoriesAsync(
-            string provider,
-            CancellationToken ct = default)
-        {
-            return GetProvider(provider).GetCustomProviderCategoriesAsync(ct);
-        }
-
-        /// <inheritdoc />
-        public Task<ZInProviderCategory> UpdateCustomProviderCategoryAsync(
-            string provider,
+        public async Task DeleteCustomTransactionCategoryAsync(
             int categoryId,
-            UpdateZInProviderCategoryRequest request,
             CancellationToken ct = default)
         {
-            ArgumentNullException.ThrowIfNull(request);
-            return GetProvider(provider).UpdateCustomProviderCategoryAsync(categoryId, request, ct);
+            var existingCategory = await _customTransactionCategoryService.GetCategoryAsync(categoryId, ct);
+
+            using var scope = new TransactionScope(
+                TransactionScopeOption.Required,
+                new TransactionOptions { IsolationLevel = IsolationLevel.ReadCommitted },
+                TransactionScopeAsyncFlowOption.Enabled);
+            foreach (var adapter in _providers.Values)
+            {
+                var providerCategory = (await adapter.GetCustomProviderCategoriesAsync(ct))
+                    .FirstOrDefault(category => string.Equals(
+                        category.Name,
+                        existingCategory.Name,
+                        StringComparison.Ordinal));
+                if (providerCategory != null)
+                {
+                    await adapter.DeleteCustomProviderCategoryAsync(providerCategory.Id, ct);
+                }
+            }
+
+            await _customTransactionCategoryService.DeleteCategoryAsync(categoryId, ct);
+            scope.Complete();
         }
 
         /// <inheritdoc />
-        public Task DeleteCustomProviderCategoryAsync(
-            string provider,
-            int categoryId,
-            CancellationToken ct = default)
-        {
-            return GetProvider(provider).DeleteCustomProviderCategoryAsync(categoryId, ct);
-        }
-
-        /// <inheritdoc />
-        public Task<ZInTransaction> UpdateTransactionCategoryOverrideAsync(
+        public async Task<ZInTransaction> UpdateTransactionCategoryOverrideAsync(
             string provider,
             int transactionId,
             UpdateZInTransactionCategoryOverrideRequest request,
             CancellationToken ct = default)
         {
             ArgumentNullException.ThrowIfNull(request);
-            return GetProvider(provider).UpdateTransactionCategoryOverrideAsync(transactionId, request, ct);
+            var adapter = GetProvider(provider);
+            await EnsureCustomProviderCategoriesExistAsync(adapter, [request.Category], ct);
+            return await adapter.UpdateTransactionCategoryOverrideAsync(transactionId, request, ct);
         }
 
         /// <inheritdoc />
@@ -310,6 +366,25 @@ namespace KMLabs.ZakaInsights.Application.Services
             }
 
             return adapter;
+        }
+
+        private async Task EnsureCustomProviderCategoriesExistAsync(
+            IFinancialProviderAdapter adapter,
+            IEnumerable<string> categoryNames,
+            CancellationToken ct)
+        {
+            foreach (var categoryName in categoryNames
+                .Where(name => !string.IsNullOrWhiteSpace(name))
+                .Select(name => name.Trim())
+                .Distinct(StringComparer.OrdinalIgnoreCase))
+            {
+                if (await _customTransactionCategoryService.FindCategoryAsync(categoryName, ct) != null)
+                {
+                    await adapter.CreateProviderCategoryAsync(
+                        new CreateZInProviderCategoryRequest(categoryName),
+                        ct);
+                }
+            }
         }
     }
 }

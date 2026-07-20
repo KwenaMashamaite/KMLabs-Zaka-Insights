@@ -26,6 +26,7 @@ namespace KMLabs.ZakaInsights.Application.Services
         private readonly ICapitecBankService _capitecBankService;
         private readonly IDiscoveryBankService _discoveryBankService;
         private readonly IFinancialDataService _financialDataService;
+        private readonly ICustomTransactionCategoryService _customTransactionCategoryService;
         private readonly ICurrentUserContext _currentUser;
         private readonly IServiceProvider _serviceProvider;
         private readonly ILogger<TransactionCategorizationService> _logger;
@@ -38,6 +39,7 @@ namespace KMLabs.ZakaInsights.Application.Services
         /// <param name="capitecBankService">The Capitec Bank service.</param>
         /// <param name="discoveryBankService">The Discovery Bank service.</param>
         /// <param name="financialDataService">The unified financial data service.</param>
+        /// <param name="customTransactionCategoryService">The shared custom transaction category service.</param>
         /// <param name="currentUser">The signed-in user context.</param>
         /// <param name="serviceProvider">The scoped service provider.</param>
         /// <param name="logger">The logger used for categorization diagnostics.</param>
@@ -47,6 +49,7 @@ namespace KMLabs.ZakaInsights.Application.Services
             ICapitecBankService capitecBankService,
             IDiscoveryBankService discoveryBankService,
             IFinancialDataService financialDataService,
+            ICustomTransactionCategoryService customTransactionCategoryService,
             ICurrentUserContext currentUser,
             IServiceProvider serviceProvider,
             ILogger<TransactionCategorizationService> logger,
@@ -56,6 +59,7 @@ namespace KMLabs.ZakaInsights.Application.Services
             _capitecBankService = capitecBankService;
             _discoveryBankService = discoveryBankService;
             _financialDataService = financialDataService;
+            _customTransactionCategoryService = customTransactionCategoryService;
             _currentUser = currentUser;
             _serviceProvider = serviceProvider;
             _logger = logger;
@@ -187,12 +191,16 @@ namespace KMLabs.ZakaInsights.Application.Services
             var discoveryTransactions = await _discoveryBankService.GetTransactionsAsync(new KMLabs.ZakaInsights.DTOs.Banking.Discovery.DiscoveryBankTransactionFilter(), ct);
             var capitecCategories = await _capitecBankService.GetTransactionCategoriesAsync(ct);
             var discoveryCategories = await _discoveryBankService.GetTransactionCategoriesAsync(ct);
+            var customCategories = (await _customTransactionCategoryService.GetCategoriesAsync(ct))
+                .Select(category => category.Name)
+                .ToList();
 
             return
             [
                 new TransactionCategoryRuleOptions(
                     FinancialProviders.CapitecName,
                     capitecCategories
+                        .Concat(customCategories)
                         .Concat(capitecTransactions.Select(transaction => transaction.Classification))
                         .Distinct(StringComparer.OrdinalIgnoreCase)
                         .OrderBy(type => type)
@@ -209,6 +217,7 @@ namespace KMLabs.ZakaInsights.Application.Services
                 new TransactionCategoryRuleOptions(
                     FinancialProviders.DiscoveryName,
                     discoveryCategories
+                        .Concat(customCategories)
                         .Concat(discoveryTransactions.Select(transaction => transaction.Type))
                         .Distinct(StringComparer.OrdinalIgnoreCase)
                         .OrderBy(type => type)
@@ -425,6 +434,10 @@ namespace KMLabs.ZakaInsights.Application.Services
                 .ExecuteDeleteAsync(ct);
 
             await _categorizationDb.TransactionCategories
+                .Where(category => category.UserId == userId)
+                .ExecuteDeleteAsync(ct);
+
+            await _categorizationDb.CustomTransactionCategories
                 .Where(category => category.UserId == userId)
                 .ExecuteDeleteAsync(ct);
         }

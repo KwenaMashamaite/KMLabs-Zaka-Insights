@@ -2156,19 +2156,19 @@ body.dark-mode .apexcharts-menu-item:hover {
 }
 
 .transaction-description-display {
-    display: flex;
-    align-items: flex-start;
-    gap: 8px;
+    display: block;
     min-width: 0;
 }
 
-.transaction-description-display > span:first-child {
+.transaction-display-value {
     min-width: 0;
     overflow-wrap: anywhere;
 }
 
 .transaction-description-override {
-    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    margin-left: 6px;
     padding: 2px 7px;
     border: 1px solid #767676;
     border-radius: 999px;
@@ -2225,6 +2225,82 @@ body.dark-mode .apexcharts-menu-item:hover {
     padding-left: 4px !important;
     text-align: right;
     overflow: visible;
+}
+
+.category-workspace-tabs {
+    display: flex;
+    justify-content: flex-start;
+    margin-bottom: 16px;
+}
+
+.custom-transaction-category-view {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    min-height: 420px;
+    border: 1px solid #d7d7d7;
+    border-radius: 12px;
+    overflow: hidden;
+}
+
+.custom-transaction-category-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 18px;
+    padding: 16px 18px;
+    border-bottom: 1px solid #d7d7d7;
+}
+
+.custom-transaction-category-toolbar > div {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+}
+
+.custom-transaction-category-toolbar span {
+    font-weight: 800;
+}
+
+.custom-transaction-category-toolbar .custom-transaction-category-toolbar-actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 10px;
+}
+
+.custom-transaction-category-search {
+    width: min(320px, 32vw);
+}
+
+.custom-transaction-category-table {
+    min-height: 0;
+    max-height: clamp(360px, calc(100vh - 390px), 650px);
+    overflow-y: auto;
+}
+
+.custom-transaction-category-table thead {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: #ffffff;
+}
+
+.custom-transaction-category-table th,
+.custom-transaction-category-table td {
+    padding: 14px 16px;
+}
+
+.custom-transaction-category-actions {
+    display: inline-flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+    white-space: nowrap;
+}
+
+.custom-transaction-category-delete-message {
+    margin: 2px 0 8px;
+    line-height: 1.5;
 }
 
 .transaction-row-actions {
@@ -2538,26 +2614,14 @@ body.dark-mode .apexcharts-menu-item:hover {
 }
 
 .transaction-category-display {
-    position: relative;
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 6px;
+    display: block;
     min-width: 0;
-    padding-right: 72px;
 }
 
-.transaction-category-display > span:first-child {
+.transaction-category-display .transaction-display-value {
     min-width: 0;
     overflow-wrap: normal;
     word-break: normal;
-}
-
-.transaction-category-display .transaction-description-actions {
-    position: absolute;
-    top: -4px;
-    right: 0;
-    margin-left: 0;
 }
 
 .transaction-category-edit {
@@ -7333,6 +7397,10 @@ html.dark-mode body.dark-mode .app-error-panel p:not(.section-kicker) {
     box-shadow: inset 3px 0 0 #8a7ca8;
 }
 
+.transaction-category-modal-picker-full {
+    grid-template-columns: minmax(0, 1fr);
+}
+
 .transactions-table-shell .insights-native-table tbody tr.split-parent-transaction td {
     background: #fff4df !important;
     border-bottom-color: #dfc99f;
@@ -7505,10 +7573,19 @@ html.dark-mode body.dark-mode .transaction-category-panel {
 html.dark-mode body.dark-mode .transaction-category-option,
 html.dark-mode body.dark-mode .transaction-category-override-summary > div,
 html.dark-mode body.dark-mode .transaction-category-scope-options label,
-html.dark-mode body.dark-mode .provider-category-item {
+html.dark-mode body.dark-mode .provider-category-item,
+html.dark-mode body.dark-mode .custom-transaction-category-view {
     border-color: #343434;
     background: #181818;
     color: #f5f5f5;
+}
+
+html.dark-mode body.dark-mode .custom-transaction-category-toolbar {
+    border-color: #343434;
+}
+
+html.dark-mode body.dark-mode .custom-transaction-category-table thead {
+    background: #181818;
 }
 
 html.dark-mode body.dark-mode .transaction-category-override-summary strong,

@@ -5,6 +5,7 @@ using CategoryEntity = KMLabs.ZakaInsights.DataAccess.Categorization.Entities.Tr
 using ComponentEntity = KMLabs.ZakaInsights.DataAccess.Categorization.Entities.TransactionCategoryComponent;
 using EntityDescriptionMatchType = KMLabs.ZakaInsights.DataAccess.Rules.DescriptionMatchType;
 using RuleEntity = KMLabs.ZakaInsights.DataAccess.Categorization.Entities.TransactionCategoryRule;
+using CustomCategoryEntity = KMLabs.ZakaInsights.DataAccess.Categorization.Entities.CustomTransactionCategory;
 
 namespace KMLabs.ZakaInsights.Application.Mapping
 {
@@ -12,6 +13,8 @@ namespace KMLabs.ZakaInsights.Application.Mapping
     {
         public CategorizationMappingProfile()
         {
+            CreateMap<CustomCategoryEntity, CustomTransactionCategory>();
+
             CreateMap<CategoryEntity, TransactionCategory>()
                 .ConvertUsing(MapCategory);
 

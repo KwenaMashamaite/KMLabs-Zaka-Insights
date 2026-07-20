@@ -16,14 +16,104 @@ namespace KMLabs.ZakaInsights.Api.Controllers
     public sealed class TransactionCategoriesController : ControllerBase
     {
         private readonly ITransactionCategorizationService _categorizationService;
+        private readonly IFinancialDataService _financialDataService;
 
         /// <summary>
         /// Creates a new transaction categories controller.
         /// </summary>
         /// <param name="categorizationService">The service that manages transaction categories and matching rules.</param>
-        public TransactionCategoriesController(ITransactionCategorizationService categorizationService)
+        /// <param name="financialDataService">The service that manages shared provider transaction categories.</param>
+        public TransactionCategoriesController(
+            ITransactionCategorizationService categorizationService,
+            IFinancialDataService financialDataService)
         {
             _categorizationService = categorizationService;
+            _financialDataService = financialDataService;
+        }
+
+        /// <summary>
+        /// Gets custom transaction categories shared across financial providers.
+        /// </summary>
+        /// <param name="ct">Stops the request when the client disconnects.</param>
+        /// <returns>The user's custom transaction categories.</returns>
+        [HttpGet("custom")]
+        public async Task<IActionResult> GetCustomCategories(CancellationToken ct)
+        {
+            var categories = await _financialDataService.GetCustomTransactionCategoriesAsync(ct);
+            return Ok(ApiResponse<IReadOnlyList<CustomTransactionCategory>>.SuccessResponse(
+                "Custom transaction categories retrieved successfully.",
+                categories));
+        }
+
+        /// <summary>
+        /// Creates a custom transaction category shared across financial providers.
+        /// </summary>
+        /// <param name="request">The category details.</param>
+        /// <param name="ct">Stops the request when the client disconnects.</param>
+        /// <returns>The created custom transaction category.</returns>
+        [HttpPost("custom")]
+        public async Task<IActionResult> CreateCustomCategory(
+            [FromBody] SaveCustomTransactionCategoryRequest request,
+            CancellationToken ct)
+        {
+            try
+            {
+                var category = await _financialDataService.CreateCustomTransactionCategoryAsync(request, ct);
+                return Ok(ApiResponse<CustomTransactionCategory>.SuccessResponse(
+                    "Custom transaction category created successfully.",
+                    category));
+            }
+            catch (InvalidOperationException ex)
+            {
+                return BadRequest(ApiResponse<object>.ErrorResponse(ex.Message));
+            }
+        }
+
+        /// <summary>
+        /// Renames a custom transaction category across financial providers.
+        /// </summary>
+        /// <param name="id">The custom category identifier.</param>
+        /// <param name="request">The revised category details.</param>
+        /// <param name="ct">Stops the request when the client disconnects.</param>
+        /// <returns>The updated custom transaction category.</returns>
+        [HttpPut("custom/{id:int}")]
+        public async Task<IActionResult> UpdateCustomCategory(
+            int id,
+            [FromBody] SaveCustomTransactionCategoryRequest request,
+            CancellationToken ct)
+        {
+            try
+            {
+                var category = await _financialDataService.UpdateCustomTransactionCategoryAsync(id, request, ct);
+                return Ok(ApiResponse<CustomTransactionCategory>.SuccessResponse(
+                    "Custom transaction category updated successfully.",
+                    category));
+            }
+            catch (InvalidOperationException ex)
+            {
+                return BadRequest(ApiResponse<object>.ErrorResponse(ex.Message));
+            }
+        }
+
+        /// <summary>
+        /// Deletes a custom transaction category across financial providers.
+        /// </summary>
+        /// <param name="id">The custom category identifier.</param>
+        /// <param name="ct">Stops the request when the client disconnects.</param>
+        /// <returns>A success response when the category is deleted.</returns>
+        [HttpDelete("custom/{id:int}")]
+        public async Task<IActionResult> DeleteCustomCategory(int id, CancellationToken ct)
+        {
+            try
+            {
+                await _financialDataService.DeleteCustomTransactionCategoryAsync(id, ct);
+                return Ok(ApiResponse<object>.SuccessResponse(
+                    "Custom transaction category deleted successfully."));
+            }
+            catch (InvalidOperationException ex)
+            {
+                return BadRequest(ApiResponse<object>.ErrorResponse(ex.Message));
+            }
         }
 
         /// <summary>

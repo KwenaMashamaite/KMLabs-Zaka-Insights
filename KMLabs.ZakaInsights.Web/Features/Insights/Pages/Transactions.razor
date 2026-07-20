@@ -34,7 +34,10 @@
                 <div class="panel-heading transactions-heading">
                     <div>
                         <h2>@ActiveViewTitle</h2>
-                        <span class="insights-date-range">@DateRangeLabel</span>
+                        @if (!string.IsNullOrWhiteSpace(DateRangeLabel))
+                        {
+                            <span class="insights-date-range">@DateRangeLabel</span>
+                        }
                     </div>
                     <div class="insights-actions">
                         @if (insightMode == InsightMode.BuiltIn)
@@ -44,7 +47,9 @@
                                     <MudButton Class="@GetViewButtonClass(InsightView.Categories)" OnClick="() => SetActiveView(InsightView.Categories)">Categories</MudButton>
                                 </MudButtonGroup>
                         }
-                        @if (insightMode == InsightMode.BuiltIn)
+                        @if (insightMode == InsightMode.BuiltIn &&
+                             (activeView != InsightView.Categories ||
+                              categoryWorkspaceView == CategoryWorkspaceView.DerivedCategories))
                         {
                             <MudButton Variant="Variant.Outlined"
                                        Color="Color.Primary"
@@ -556,26 +561,30 @@
                                                     </td>
                                                     <td class="@GetTransactionDescriptionCellClass(transaction)">
                                                         <div class="transaction-description-display">
-                                                            <span>@transaction.Description</span>
-                                                            @if (transaction.HasDescriptionOverride)
-                                                            {
-                                                                <span class="transaction-description-override"
-                                                                      title="@($"Original: {transaction.OriginalDescription}")">
-                                                                    Override
-                                                                </span>
-                                                            }
+                                                            <span class="transaction-display-value">
+                                                                @transaction.Description
+                                                                @if (transaction.HasDescriptionOverride)
+                                                                {
+                                                                    <span class="transaction-description-override"
+                                                                          title="@($"Original: {transaction.OriginalDescription}")">
+                                                                        Override
+                                                                    </span>
+                                                                }
+                                                            </span>
                                                         </div>
                                                     </td>
                                                     <td class="transaction-category-cell">
                                                         <div class="transaction-category-display">
-                                                            <span>@transaction.Category</span>
-                                                            @if (transaction.HasCategoryOverride)
-                                                            {
-                                                                <span class="transaction-description-override"
-                                                                      title="@($"Original: {transaction.OriginalCategory}")">
-                                                                    Override
-                                                                </span>
-                                                            }
+                                                            <span class="transaction-display-value">
+                                                                @transaction.Category
+                                                                @if (transaction.HasCategoryOverride)
+                                                                {
+                                                                    <span class="transaction-description-override"
+                                                                          title="@($"Original: {transaction.OriginalCategory}")">
+                                                                        Override
+                                                                    </span>
+                                                                }
+                                                            </span>
                                                         </div>
                                                     </td>
                                                     <td class="numeric-cell">@FormatOptionalCurrency(transaction.MoneyIn)</td>
@@ -657,7 +666,22 @@
                     }
                     else
                     {
-                        <div class="transaction-category-layout savings-targets-shell">
+                        <div class="category-workspace-tabs">
+                            <MudButtonGroup Color="Color.Primary" Variant="Variant.Outlined" Size="Size.Medium">
+                                <MudButton Class="@GetCategoryWorkspaceButtonClass(CategoryWorkspaceView.DerivedCategories)"
+                                           OnClick="() => SetCategoryWorkspaceView(CategoryWorkspaceView.DerivedCategories)">
+                                    Derived categories
+                                </MudButton>
+                                <MudButton Class="@GetCategoryWorkspaceButtonClass(CategoryWorkspaceView.TransactionCategories)"
+                                           OnClick="() => SetCategoryWorkspaceView(CategoryWorkspaceView.TransactionCategories)">
+                                    Transaction categories
+                                </MudButton>
+                            </MudButtonGroup>
+                        </div>
+
+                        @if (categoryWorkspaceView == CategoryWorkspaceView.DerivedCategories)
+                        {
+                            <div class="transaction-category-layout savings-targets-shell">
                             <aside class="transaction-category-list savings-goals-rail">
                                 <div class="panel-subheading">
                                     <span>Categories</span>
@@ -1069,26 +1093,30 @@
                                                                     <td>@transaction.Date.ToString("dd MMM yyyy")</td>
                                                                     <td class="transaction-description-cell">
                                                                         <div class="transaction-description-display">
-                                                                            <span>@transaction.Description</span>
-                                                                            @if (transaction.HasDescriptionOverride)
-                                                                            {
-                                                                                <span class="transaction-description-override"
-                                                                                      title="@($"Original: {transaction.OriginalDescription}")">
-                                                                                    Override
-                                                                                </span>
-                                                                            }
+                                                                            <span class="transaction-display-value">
+                                                                                @transaction.Description
+                                                                                @if (transaction.HasDescriptionOverride)
+                                                                                {
+                                                                                    <span class="transaction-description-override"
+                                                                                          title="@($"Original: {transaction.OriginalDescription}")">
+                                                                                        Override
+                                                                                    </span>
+                                                                                }
+                                                                            </span>
                                                                         </div>
                                                                     </td>
                                                                     <td class="transaction-category-cell">
                                                                         <div class="transaction-category-display">
-                                                                            <span>@transaction.Category</span>
-                                                                            @if (transaction.HasCategoryOverride)
-                                                                            {
-                                                                                <span class="transaction-description-override"
-                                                                                      title="@($"Original: {transaction.OriginalCategory}")">
-                                                                                    Override
-                                                                                </span>
-                                                                            }
+                                                                            <span class="transaction-display-value">
+                                                                                @transaction.Category
+                                                                                @if (transaction.HasCategoryOverride)
+                                                                                {
+                                                                                    <span class="transaction-description-override"
+                                                                                          title="@($"Original: {transaction.OriginalCategory}")">
+                                                                                        Override
+                                                                                    </span>
+                                                                                }
+                                                                            </span>
                                                                         </div>
                                                                     </td>
                                                                     <td class="numeric-cell">@FormatOptionalCurrency(transaction.MoneyIn)</td>
@@ -1165,6 +1193,96 @@
                             </section>
                         </div>
                     }
+                    else
+                    {
+                        <section class="custom-transaction-category-view">
+                            <div class="custom-transaction-category-toolbar">
+                                <div>
+                                    <span>Transaction categories</span>
+                                    <strong>@customTransactionCategories.Count.ToString("N0")</strong>
+                                </div>
+                                <div class="custom-transaction-category-toolbar-actions">
+                                    <MudTextField T="string"
+                                                  @bind-Value="customTransactionCategorySearch"
+                                                  Placeholder="Search transaction categories"
+                                                  Variant="Variant.Outlined"
+                                                  Margin="Margin.Dense"
+                                                  Immediate="true"
+                                                  Clearable="true"
+                                                  Adornment="Adornment.Start"
+                                                  AdornmentIcon="@Icons.Material.Rounded.Search"
+                                                  Class="custom-transaction-category-search" />
+                                    <MudButton Variant="Variant.Filled"
+                                               Color="Color.Primary"
+                                               StartIcon="@Icons.Material.Rounded.Add"
+                                               OnClick="OpenCustomTransactionCategoryDialog">
+                                        Add transaction category
+                                    </MudButton>
+                                </div>
+                            </div>
+
+                            <div class="custom-transaction-category-table">
+                                <table class="insights-native-table">
+                                    <thead>
+                                        <tr>
+                                            <th>Name</th>
+                                            <th>Created</th>
+                                            <th>Last modified</th>
+                                            <th class="transaction-actions-cell" aria-label="Actions"></th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        @if (customTransactionCategories.Count == 0)
+                                        {
+                                            <tr>
+                                                <td colspan="4" class="table-empty-cell">
+                                                    No transaction categories yet. Add one to use it across all banks.
+                                                </td>
+                                            </tr>
+                                        }
+                                        else if (FilteredCustomTransactionCategories.Count == 0)
+                                        {
+                                            <tr>
+                                                <td colspan="4" class="table-empty-cell">
+                                                    No transaction categories match your search.
+                                                </td>
+                                            </tr>
+                                        }
+                                        else
+                                        {
+                                            @foreach (var category in FilteredCustomTransactionCategories)
+                                            {
+                                                <tr>
+                                                    <td><strong>@category.Name</strong></td>
+                                                    <td>@category.CreatedAtUtc.ToLocalTime().ToString("dd MMM yyyy, HH:mm")</td>
+                                                    <td>@category.UpdatedAtUtc.ToLocalTime().ToString("dd MMM yyyy, HH:mm")</td>
+                                                    <td class="transaction-actions-cell">
+                                                        <div class="custom-transaction-category-actions">
+                                                            <MudButton Variant="Variant.Outlined"
+                                                                       Color="Color.Primary"
+                                                                       Size="Size.Small"
+                                                                       OnClick="() => OpenEditCustomTransactionCategoryDialog(category)"
+                                                                       aria-label="@($"Edit {category.Name}")">
+                                                                Edit
+                                                            </MudButton>
+                                                            <MudButton Variant="Variant.Outlined"
+                                                                       Color="Color.Error"
+                                                                       Size="Size.Small"
+                                                                       OnClick="() => OpenDeleteCustomTransactionCategoryDialog(category)"
+                                                                       aria-label="@($"Delete {category.Name}")">
+                                                                Delete
+                                                            </MudButton>
+                                                        </div>
+                                                    </td>
+                                                </tr>
+                                            }
+                                        }
+                                    </tbody>
+                                </table>
+                            </div>
+                        </section>
+                    }
+                }
                 }
                 else
                 {
@@ -1466,7 +1584,7 @@
 
                 <div class="transaction-category-modal-field">
                     <label>New category</label>
-                    <div class="transaction-category-modal-picker">
+                    <div class="transaction-category-modal-picker transaction-category-modal-picker-full">
                         <div class="transaction-category-select">
                             <button type="button"
                                     class="transaction-category-trigger"
@@ -1502,12 +1620,6 @@
                                 </div>
                             }
                         </div>
-                        <MudButton Variant="Variant.Outlined"
-                                   Color="Color.Primary"
-                                   Disabled="@isSavingTransactionCategory"
-                                   OnClick="() => OpenProviderCategoryDialog(transaction)">
-                            Custom categories
-                        </MudButton>
                     </div>
                 </div>
 
@@ -1739,14 +1851,14 @@
         </div>
     }
 
-    @if (isProviderCategoryDialogOpen && providerCategoryDialogTransaction != null)
+    @if (isProviderCategoryDialogOpen)
     {
         <div class="savings-modal-backdrop">
             <div class="savings-target-modal compact-budget-dialog" @onclick:stopPropagation>
                 <div class="modal-header">
                     <div>
-                        <span>@providerCategoryDialogTransaction.Provider</span>
-                        <h3>Manage custom categories</h3>
+                        <span>Shared across all banks</span>
+                        <h3>@(deletingProviderCategory != null ? "Delete transaction category" : editingProviderCategory == null ? "Add transaction category" : "Edit transaction category")</h3>
                     </div>
                     <button type="button" @onclick="CloseProviderCategoryDialog" aria-label="Close provider category dialog">
                         <MudIcon Icon="@Icons.Material.Rounded.Close" Size="Size.Small" />
@@ -1760,100 +1872,51 @@
                     </MudAlert>
                 }
 
-                <MudTextField T="string"
-                              Label="@(editingProviderCategory == null ? "New category name" : "Category name")"
-                              Variant="Variant.Outlined"
-                              Margin="Margin.Dense"
-                              Immediate="true"
-                              @bind-Value="providerCategoryDialogName" />
-
-                @if (editingProviderCategory != null)
+                @if (deletingProviderCategory != null)
                 {
-                    <MudButton Variant="Variant.Text"
-                               Color="Color.Primary"
-                               Disabled="@isSavingProviderCategory"
-                               OnClick="CancelProviderCategoryEdit">
-                        Cancel editing
-                    </MudButton>
+                    <p class="custom-transaction-category-delete-message">
+                        Delete <strong>@deletingProviderCategory.Name</strong>? Transactions using this category will return to their original category where possible.
+                    </p>
                 }
-
-                <div class="provider-category-list" aria-label="Custom categories">
-                    @if (isLoadingProviderCategories)
-                    {
-                        <div class="provider-category-loading">
-                            <MudProgressCircular Indeterminate="true" Size="Size.Small" />
-                            <span>Loading custom categories...</span>
-                        </div>
-                    }
-                    else if (customProviderCategories.Count == 0)
-                    {
-                        <p class="provider-category-empty">No custom categories yet.</p>
-                    }
-                    else
-                    {
-                        @foreach (var category in customProviderCategories)
-                        {
-                            <div class="provider-category-item">
-                                <span>@category.Name</span>
-                                @if (deletingProviderCategory?.Id == category.Id)
-                                {
-                                    <div class="provider-category-delete-confirmation">
-                                        <small>Delete?</small>
-                                        <MudButton Variant="Variant.Text"
-                                                   Color="Color.Primary"
-                                                   Size="Size.Small"
-                                                   Disabled="@isDeletingProviderCategory"
-                                                   OnClick="() => deletingProviderCategory = null">
-                                            Keep
-                                        </MudButton>
-                                        <BusyButton Variant="Variant.Text"
-                                                    Color="Color.Error"
-                                                    Size="Size.Small"
-                                                    Disabled="@isDeletingProviderCategory"
-                                                    IsBusy="@isDeletingProviderCategory"
-                                                    BusyText="Deleting..."
-                                                    OnClick="() => DeleteProviderCategoryAsync(category)">
-                                            Delete
-                                        </BusyButton>
-                                    </div>
-                                }
-                                else
-                                {
-                                    <div class="provider-category-item-actions">
-                                        <MudIconButton Icon="@Icons.Material.Rounded.Edit"
-                                                       Size="Size.Small"
-                                                       Color="Color.Primary"
-                                                       Disabled="@(isSavingProviderCategory || isDeletingProviderCategory)"
-                                                       OnClick="() => EditProviderCategory(category)"
-                                                       aria-label="@($"Edit {category.Name}")" />
-                                        <MudIconButton Icon="@Icons.Material.Rounded.DeleteOutline"
-                                                       Size="Size.Small"
-                                                       Color="Color.Error"
-                                                       Disabled="@(isSavingProviderCategory || isDeletingProviderCategory)"
-                                                       OnClick="() => deletingProviderCategory = category"
-                                                       aria-label="@($"Delete {category.Name}")" />
-                                    </div>
-                                }
-                            </div>
-                        }
-                    }
-                </div>
+                else
+                {
+                    <MudTextField T="string"
+                                  Label="@(editingProviderCategory == null ? "New category name" : "Category name")"
+                                  Variant="Variant.Outlined"
+                                  Margin="Margin.Dense"
+                                  Immediate="true"
+                                  @bind-Value="providerCategoryDialogName" />
+                }
 
                 <div class="modal-actions">
                     <MudButton Variant="Variant.Outlined"
                                Color="Color.Primary"
-                               Disabled="@isSavingProviderCategory"
+                               Disabled="@(isSavingProviderCategory || isDeletingProviderCategory)"
                                OnClick="CloseProviderCategoryDialog">
                         Cancel
                     </MudButton>
-                    <BusyButton Variant="Variant.Filled"
-                                Color="Color.Primary"
-                                 Disabled="@isSavingProviderCategory"
-                                 IsBusy="@isSavingProviderCategory"
-                                 BusyText="Saving..."
-                                 OnClick="SaveProviderCategoryAsync">
-                        @(editingProviderCategory == null ? "Add category" : "Save changes")
-                    </BusyButton>
+                    @if (deletingProviderCategory != null)
+                    {
+                        <BusyButton Variant="Variant.Filled"
+                                    Color="Color.Error"
+                                    Disabled="@isDeletingProviderCategory"
+                                    IsBusy="@isDeletingProviderCategory"
+                                    BusyText="Deleting..."
+                                    OnClick="() => DeleteProviderCategoryAsync(deletingProviderCategory)">
+                            Delete category
+                        </BusyButton>
+                    }
+                    else
+                    {
+                        <BusyButton Variant="Variant.Filled"
+                                    Color="Color.Primary"
+                                    Disabled="@isSavingProviderCategory"
+                                    IsBusy="@isSavingProviderCategory"
+                                    BusyText="Saving..."
+                                    OnClick="SaveProviderCategoryAsync">
+                            @(editingProviderCategory == null ? "Add category" : "Save changes")
+                        </BusyButton>
+                    }
                 </div>
             </div>
         </div>

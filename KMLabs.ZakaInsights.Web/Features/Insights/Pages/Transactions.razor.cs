@@ -214,18 +214,25 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
         private string providerCategoryDialogName = string.Empty;
         private string? providerCategoryDialogErrorMessage;
         private bool isSavingProviderCategory;
-        private bool isLoadingProviderCategories;
         private bool isDeletingProviderCategory;
-        private InsightTransactionRow? providerCategoryDialogTransaction;
-        private IReadOnlyList<ZInProviderCategory> customProviderCategories = Array.Empty<ZInProviderCategory>();
-        private ZInProviderCategory? editingProviderCategory;
-        private ZInProviderCategory? deletingProviderCategory;
+        private string? customTransactionCategorySearch;
+        private IReadOnlyList<CustomTransactionCategory> customTransactionCategories = Array.Empty<CustomTransactionCategory>();
+        private CustomTransactionCategory? editingProviderCategory;
+        private CustomTransactionCategory? deletingProviderCategory;
         private bool isSavingTransactionCategory;
         private IReadOnlyList<TransactionCategory> transactionCategories = Array.Empty<TransactionCategory>();
         private IReadOnlyList<TransactionCategoryRuleOptions> categoryRuleOptions = Array.Empty<TransactionCategoryRuleOptions>();
         private List<SaveTransactionCategoryRuleRequest> categoryRules = [];
         private CategoryDetailView categoryDetailView = CategoryDetailView.Transactions;
         private CategoryBreakdownChartView categoryBreakdownChartView = CategoryBreakdownChartView.Pie;
+        private CategoryWorkspaceView categoryWorkspaceView = CategoryWorkspaceView.DerivedCategories;
+
+        private IReadOnlyList<CustomTransactionCategory> FilteredCustomTransactionCategories =>
+            customTransactionCategories
+                .Where(category =>
+                    string.IsNullOrWhiteSpace(customTransactionCategorySearch) ||
+                    category.Name.Contains(customTransactionCategorySearch.Trim(), StringComparison.OrdinalIgnoreCase))
+                .ToList();
 
         private IReadOnlyList<InsightMetric> Metrics =>
             new[]
@@ -267,9 +274,13 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
             _ => $"{transactions.Count:N0} transactions"
         };
 
-        private string DateRangeLabel => BuildDateRangeLabel(
-            activeView == InsightView.Categories ? categoryFromDate : fromDate,
-            activeView == InsightView.Categories ? categoryToDate : toDate);
+        private string DateRangeLabel =>
+            activeView == InsightView.Categories &&
+            categoryWorkspaceView == CategoryWorkspaceView.TransactionCategories
+                ? string.Empty
+                : BuildDateRangeLabel(
+                    activeView == InsightView.Categories ? categoryFromDate : fromDate,
+                    activeView == InsightView.Categories ? categoryToDate : toDate);
 
         private bool IsTransactionCustomDateRange => transactionDateRangeKey == CustomDateRangeKey;
 
@@ -1317,31 +1328,45 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
             transactionCategorySearch = null;
         }
 
-        private async Task OpenProviderCategoryDialog(InsightTransactionRow transaction)
+        private void OpenCustomTransactionCategoryDialog()
         {
-            providerCategoryDialogTransaction = transaction;
             providerCategoryDialogName = string.Empty;
             providerCategoryDialogErrorMessage = null;
             editingProviderCategory = null;
             deletingProviderCategory = null;
             isProviderCategoryDialogOpen = true;
-            await LoadCustomProviderCategoriesAsync();
+        }
+
+        private void OpenEditCustomTransactionCategoryDialog(CustomTransactionCategory category)
+        {
+            editingProviderCategory = category;
+            deletingProviderCategory = null;
+            providerCategoryDialogName = category.Name;
+            providerCategoryDialogErrorMessage = null;
+            isProviderCategoryDialogOpen = true;
+        }
+
+        private void OpenDeleteCustomTransactionCategoryDialog(CustomTransactionCategory category)
+        {
+            editingProviderCategory = null;
+            deletingProviderCategory = category;
+            providerCategoryDialogName = string.Empty;
+            providerCategoryDialogErrorMessage = null;
+            isProviderCategoryDialogOpen = true;
         }
 
         private void CloseProviderCategoryDialog()
         {
             isProviderCategoryDialogOpen = false;
-            providerCategoryDialogTransaction = null;
             providerCategoryDialogName = string.Empty;
             providerCategoryDialogErrorMessage = null;
-            customProviderCategories = Array.Empty<ZInProviderCategory>();
             editingProviderCategory = null;
             deletingProviderCategory = null;
         }
 
         private async Task SaveProviderCategoryAsync()
         {
-            if (isSavingProviderCategory || providerCategoryDialogTransaction == null)
+            if (isSavingProviderCategory)
             {
                 return;
             }
@@ -1359,32 +1384,21 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
 
             try
             {
-                string category;
                 if (editingProviderCategory == null)
                 {
-                    category = await ZakaInsightsClient.PostAsync<CreateZInProviderCategoryRequest, string>(
-                        $"api/financial-data/providers/{Uri.EscapeDataString(providerCategoryDialogTransaction.ProviderKey)}/transaction-categories",
-                        new CreateZInProviderCategoryRequest(cleanCategory));
+                    _ = await ZakaInsightsClient.PostAsync<SaveCustomTransactionCategoryRequest, CustomTransactionCategory>(
+                        "api/transaction-categories/custom",
+                        new SaveCustomTransactionCategoryRequest(cleanCategory));
                 }
                 else
                 {
-                    var updatedCategory = await ZakaInsightsClient.PutAsync<UpdateZInProviderCategoryRequest, ZInProviderCategory>(
-                        $"api/financial-data/providers/{Uri.EscapeDataString(providerCategoryDialogTransaction.ProviderKey)}/transaction-categories/custom/{editingProviderCategory.Id}",
-                        new UpdateZInProviderCategoryRequest(cleanCategory));
-                    category = updatedCategory.Name;
-                    ReplaceTransactionProviderCategoryOption(
-                        providerCategoryDialogTransaction.ProviderKey,
-                        editingProviderCategory.Name,
-                        updatedCategory.Name);
+                    _ = await ZakaInsightsClient.PutAsync<SaveCustomTransactionCategoryRequest, CustomTransactionCategory>(
+                        $"api/transaction-categories/custom/{editingProviderCategory.Id}",
+                        new SaveCustomTransactionCategoryRequest(cleanCategory));
                 }
 
-                AddTransactionProviderCategoryOption(providerCategoryDialogTransaction.ProviderKey, category);
-                editingTransactionCategoryValue = category;
-                isTransactionCategoryDropdownOpen = false;
-                transactionCategorySearch = null;
-                providerCategoryDialogName = string.Empty;
-                editingProviderCategory = null;
-                await LoadCustomProviderCategoriesAsync();
+                CloseProviderCategoryDialog();
+                await LoadCategorizationAsync();
                 if (wasEditing)
                 {
                     await RefreshTransactionViewsAfterTransactionChangeAsync();
@@ -1400,48 +1414,9 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
             }
         }
 
-        private async Task LoadCustomProviderCategoriesAsync()
+        private async Task DeleteProviderCategoryAsync(CustomTransactionCategory category)
         {
-            if (providerCategoryDialogTransaction == null)
-            {
-                return;
-            }
-
-            isLoadingProviderCategories = true;
-            providerCategoryDialogErrorMessage = null;
-            try
-            {
-                customProviderCategories = await ZakaInsightsClient.GetAsync<IReadOnlyList<ZInProviderCategory>>(
-                    $"api/financial-data/providers/{Uri.EscapeDataString(providerCategoryDialogTransaction.ProviderKey)}/transaction-categories/custom");
-            }
-            catch (Exception ex)
-            {
-                providerCategoryDialogErrorMessage = ex.Message;
-            }
-            finally
-            {
-                isLoadingProviderCategories = false;
-            }
-        }
-
-        private void EditProviderCategory(ZInProviderCategory category)
-        {
-            editingProviderCategory = category;
-            deletingProviderCategory = null;
-            providerCategoryDialogName = category.Name;
-            providerCategoryDialogErrorMessage = null;
-        }
-
-        private void CancelProviderCategoryEdit()
-        {
-            editingProviderCategory = null;
-            providerCategoryDialogName = string.Empty;
-            providerCategoryDialogErrorMessage = null;
-        }
-
-        private async Task DeleteProviderCategoryAsync(ZInProviderCategory category)
-        {
-            if (isDeletingProviderCategory || providerCategoryDialogTransaction == null)
+            if (isDeletingProviderCategory)
             {
                 return;
             }
@@ -1451,20 +1426,9 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
             try
             {
                 await ZakaInsightsClient.DeleteAsync(
-                    $"api/financial-data/providers/{Uri.EscapeDataString(providerCategoryDialogTransaction.ProviderKey)}/transaction-categories/custom/{category.Id}");
-                RemoveTransactionProviderCategoryOption(
-                    providerCategoryDialogTransaction.ProviderKey,
-                    category.Name);
-                if (string.Equals(
-                    editingTransactionCategoryValue,
-                    category.Name,
-                    StringComparison.OrdinalIgnoreCase))
-                {
-                    editingTransactionCategoryValue = providerCategoryDialogTransaction.OriginalCategory;
-                }
-
-                deletingProviderCategory = null;
-                await LoadCustomProviderCategoriesAsync();
+                    $"api/transaction-categories/custom/{category.Id}");
+                CloseProviderCategoryDialog();
+                await LoadCategorizationAsync();
                 await RefreshTransactionViewsAfterTransactionChangeAsync();
             }
             catch (Exception ex)
@@ -1578,41 +1542,6 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
                             .Concat([category])
                             .Distinct(StringComparer.OrdinalIgnoreCase)
                             .OrderBy(value => value)
-                            .ToList()
-                    })
-                .ToList();
-        }
-
-        private void ReplaceTransactionProviderCategoryOption(
-            string providerKey,
-            string originalCategory,
-            string updatedCategory)
-        {
-            categoryRuleOptions = categoryRuleOptions
-                .Select(item => !string.Equals(GetProviderKey(item.Provider), providerKey, StringComparison.OrdinalIgnoreCase)
-                    ? item
-                    : item with
-                    {
-                        TransactionTypes = item.TransactionTypes
-                            .Select(value => string.Equals(value, originalCategory, StringComparison.OrdinalIgnoreCase)
-                                ? updatedCategory
-                                : value)
-                            .Distinct(StringComparer.OrdinalIgnoreCase)
-                            .OrderBy(value => value)
-                            .ToList()
-                    })
-                .ToList();
-        }
-
-        private void RemoveTransactionProviderCategoryOption(string providerKey, string category)
-        {
-            categoryRuleOptions = categoryRuleOptions
-                .Select(item => !string.Equals(GetProviderKey(item.Provider), providerKey, StringComparison.OrdinalIgnoreCase)
-                    ? item
-                    : item with
-                    {
-                        TransactionTypes = item.TransactionTypes
-                            .Where(value => !string.Equals(value, category, StringComparison.OrdinalIgnoreCase))
                             .ToList()
                     })
                 .ToList();
@@ -1743,6 +1672,8 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
                     .GetAsync<IReadOnlyList<TransactionCategory>>("api/transaction-categories");
                 categoryRuleOptions = await ZakaInsightsClient
                     .GetAsync<IReadOnlyList<TransactionCategoryRuleOptions>>("api/transaction-categories/rule-options");
+                customTransactionCategories = await ZakaInsightsClient
+                    .GetAsync<IReadOnlyList<CustomTransactionCategory>>("api/transaction-categories/custom");
 
                 if (selectedCategoryId.HasValue &&
                     transactionCategories.All(category => category.Id != selectedCategoryId.Value))
@@ -1965,6 +1896,18 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
         private string GetViewButtonClass(InsightView view)
         {
             return activeView == view ? "active-view-button" : string.Empty;
+        }
+
+        private void SetCategoryWorkspaceView(CategoryWorkspaceView view)
+        {
+            categoryWorkspaceView = view;
+            filtersExpanded = false;
+            sortExpanded = false;
+        }
+
+        private string GetCategoryWorkspaceButtonClass(CategoryWorkspaceView view)
+        {
+            return categoryWorkspaceView == view ? "active-view-button" : string.Empty;
         }
 
         private string WorkspacePanelClass =>
@@ -3674,6 +3617,12 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
             public bool HasCategoryOverride => !string.IsNullOrWhiteSpace(CategoryOverride);
 
             public bool IsReportable => !IsSplitParent;
+        }
+
+        private enum CategoryWorkspaceView
+        {
+            DerivedCategories,
+            TransactionCategories
         }
 
         private sealed class TransactionSplitChildEditor

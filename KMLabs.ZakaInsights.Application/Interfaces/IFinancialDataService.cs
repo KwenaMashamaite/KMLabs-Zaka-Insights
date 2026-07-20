@@ -1,4 +1,5 @@
 using KMLabs.ZakaInsights.DTOs.Financial;
+using KMLabs.ZakaInsights.DTOs.Categorization;
 
 namespace KMLabs.ZakaInsights.Application.Interfaces
 {
@@ -163,50 +164,23 @@ namespace KMLabs.ZakaInsights.Application.Interfaces
             bool applyToMatchingTransactions = false,
             CancellationToken ct = default);
 
-        /// <summary>
-        /// Creates a transaction category for the selected financial provider.
-        /// </summary>
-        /// <param name="provider">The financial provider name.</param>
-        /// <param name="request">The provider category to create.</param>
-        /// <param name="ct">A token used to cancel the request.</param>
-        /// <returns>The provider category name.</returns>
-        Task<string> CreateProviderCategoryAsync(
-            string provider,
-            CreateZInProviderCategoryRequest request,
+        /// <summary>Gets custom transaction categories shared across all financial providers.</summary>
+        Task<IReadOnlyList<CustomTransactionCategory>> GetCustomTransactionCategoriesAsync(
             CancellationToken ct = default);
 
-        /// <summary>
-        /// Gets the transaction categories created by the current user for a financial provider.
-        /// </summary>
-        /// <param name="provider">The financial provider name.</param>
-        /// <param name="ct">A token used to cancel the request.</param>
-        /// <returns>The user-created provider categories.</returns>
-        Task<IReadOnlyList<ZInProviderCategory>> GetCustomProviderCategoriesAsync(
-            string provider,
+        /// <summary>Creates a custom transaction category shared across all financial providers.</summary>
+        Task<CustomTransactionCategory> CreateCustomTransactionCategoryAsync(
+            SaveCustomTransactionCategoryRequest request,
             CancellationToken ct = default);
 
-        /// <summary>
-        /// Renames a user-created transaction category for a financial provider.
-        /// </summary>
-        /// <param name="provider">The financial provider name.</param>
-        /// <param name="categoryId">The provider category identifier.</param>
-        /// <param name="request">The revised provider category.</param>
-        /// <param name="ct">A token used to cancel the request.</param>
-        /// <returns>The updated provider category.</returns>
-        Task<ZInProviderCategory> UpdateCustomProviderCategoryAsync(
-            string provider,
+        /// <summary>Renames a shared custom transaction category and its provider assignments.</summary>
+        Task<CustomTransactionCategory> UpdateCustomTransactionCategoryAsync(
             int categoryId,
-            UpdateZInProviderCategoryRequest request,
+            SaveCustomTransactionCategoryRequest request,
             CancellationToken ct = default);
 
-        /// <summary>
-        /// Deletes a user-created transaction category for a financial provider.
-        /// </summary>
-        /// <param name="provider">The financial provider name.</param>
-        /// <param name="categoryId">The provider category identifier.</param>
-        /// <param name="ct">A token used to cancel the request.</param>
-        Task DeleteCustomProviderCategoryAsync(
-            string provider,
+        /// <summary>Deletes a shared custom transaction category and clears its provider assignments.</summary>
+        Task DeleteCustomTransactionCategoryAsync(
             int categoryId,
             CancellationToken ct = default);
 
