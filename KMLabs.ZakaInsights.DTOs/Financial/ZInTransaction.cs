@@ -28,5 +28,11 @@ namespace KMLabs.ZakaInsights.DTOs.Financial
         public bool IsReportable => !IsSplitParent;
 
         public bool IsMatchedInternalTransfer { get; init; }
+
+        /// <summary>Gets when the current description override was applied.</summary>
+        public DateTime? DescriptionOverrideChangedAtUtc { get; init; }
+
+        /// <summary>Gets when the current category override was applied.</summary>
+        public DateTime? CategoryOverrideChangedAtUtc { get; init; }
     }
 }

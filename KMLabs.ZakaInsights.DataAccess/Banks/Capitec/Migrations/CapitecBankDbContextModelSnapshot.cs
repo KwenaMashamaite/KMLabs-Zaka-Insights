@@ -253,6 +253,9 @@ namespace KMLabs.ZakaInsights.DataAccess.Banks.Capitec.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
 
+                    b.Property<DateTime?>("CategoryOverrideChangedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<int>("ClassificationId")
                         .HasColumnType("integer");
 
@@ -267,6 +270,9 @@ namespace KMLabs.ZakaInsights.DataAccess.Banks.Capitec.Migrations
                     b.Property<string>("DescriptionOverride")
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)");
+
+                    b.Property<DateTime?>("DescriptionOverrideChangedAtUtc")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("Fee")
                         .HasPrecision(18, 2)
@@ -336,6 +342,43 @@ namespace KMLabs.ZakaInsights.DataAccess.Banks.Capitec.Migrations
                         .IsUnique();
 
                     b.ToTable("TransactionCategoryOverrideRules", "capitec");
+                });
+
+            modelBuilder.Entity("KMLabs.ZakaInsights.DataAccess.Banks.Capitec.Entities.TransactionOverrideHistory", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTime>("ChangedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Field")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<string>("NewValue")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<string>("PreviousValue")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<int>("TransactionId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TransactionId", "ChangedAtUtc");
+
+                    b.ToTable("TransactionOverrideHistory", "capitec", t =>
+                        {
+                            t.HasCheckConstraint("CK_TransactionOverrideHistory_Field", "\"Field\" IN ('Description', 'Category')");
+                        });
                 });
 
             modelBuilder.Entity("KMLabs.ZakaInsights.DataAccess.Banks.Capitec.Entities.Account", b =>
@@ -424,6 +467,17 @@ namespace KMLabs.ZakaInsights.DataAccess.Banks.Capitec.Migrations
                     b.Navigation("Statement");
                 });
 
+            modelBuilder.Entity("KMLabs.ZakaInsights.DataAccess.Banks.Capitec.Entities.TransactionOverrideHistory", b =>
+                {
+                    b.HasOne("KMLabs.ZakaInsights.DataAccess.Banks.Capitec.Entities.Transaction", "Transaction")
+                        .WithMany("OverrideHistory")
+                        .HasForeignKey("TransactionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Transaction");
+                });
+
             modelBuilder.Entity("KMLabs.ZakaInsights.DataAccess.Banks.Capitec.Entities.Account", b =>
                 {
                     b.Navigation("Statements");
@@ -460,6 +514,8 @@ namespace KMLabs.ZakaInsights.DataAccess.Banks.Capitec.Migrations
 
             modelBuilder.Entity("KMLabs.ZakaInsights.DataAccess.Banks.Capitec.Entities.Transaction", b =>
                 {
+                    b.Navigation("OverrideHistory");
+
                     b.Navigation("SplitTransactions");
                 });
 #pragma warning restore 612, 618

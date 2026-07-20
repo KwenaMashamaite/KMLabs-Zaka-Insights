@@ -318,6 +318,23 @@ namespace KMLabs.ZakaInsights.Api.Controllers
             return Ok(result);
         }
 
+        /// <summary>Gets the immutable description and category override history for a transaction.</summary>
+        /// <param name="provider">The provider key.</param>
+        /// <param name="transactionId">The transaction identifier.</param>
+        /// <param name="ct">Stops the request when the client disconnects.</param>
+        /// <returns>The override changes in reverse chronological order.</returns>
+        [HttpGet("providers/{provider}/transactions/{transactionId:int}/override-history")]
+        public async Task<IActionResult> GetTransactionOverrideHistory(
+            string provider,
+            int transactionId,
+            CancellationToken ct)
+        {
+            var history = await _financialDataService.GetTransactionOverrideHistoryAsync(provider, transactionId, ct);
+            return Ok(ApiResponse<IReadOnlyList<ZInTransactionOverrideHistoryEntry>>.SuccessResponse(
+                "Transaction override history retrieved successfully.",
+                history));
+        }
+
         /// <summary>
         /// Sets a user-defined transaction description override.
         /// </summary>

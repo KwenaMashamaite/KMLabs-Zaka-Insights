@@ -20,5 +20,11 @@ namespace KMLabs.ZakaInsights.DTOs.Banking.Discovery
 
         /// <summary>Gets a value indicating whether this imported transaction has split children.</summary>
         public bool IsSplitParent { get; init; }
+
+        /// <summary>Gets when the current description override was applied.</summary>
+        public DateTime? DescriptionOverrideChangedAtUtc { get; init; }
+
+        /// <summary>Gets when the current category override was applied.</summary>
+        public DateTime? CategoryOverrideChangedAtUtc { get; init; }
     }
 }

@@ -565,10 +565,12 @@
                                                                 @transaction.Description
                                                                 @if (transaction.HasDescriptionOverride)
                                                                 {
-                                                                    <span class="transaction-description-override"
-                                                                          title="@($"Original: {transaction.OriginalDescription}")">
+                                                                    <button type="button"
+                                                                            class="transaction-description-override"
+                                                                            title="@FormatOverrideTooltip("Description", transaction.DescriptionOverrideChangedAtUtc)"
+                                                                            @onclick="() => OpenOverrideHistoryDialogAsync(transaction)">
                                                                         Override
-                                                                    </span>
+                                                                    </button>
                                                                 }
                                                             </span>
                                                         </div>
@@ -579,10 +581,12 @@
                                                                 @transaction.Category
                                                                 @if (transaction.HasCategoryOverride)
                                                                 {
-                                                                    <span class="transaction-description-override"
-                                                                          title="@($"Original: {transaction.OriginalCategory}")">
+                                                                    <button type="button"
+                                                                            class="transaction-description-override"
+                                                                            title="@FormatOverrideTooltip("Category", transaction.CategoryOverrideChangedAtUtc)"
+                                                                            @onclick="() => OpenOverrideHistoryDialogAsync(transaction)">
                                                                         Override
-                                                                    </span>
+                                                                    </button>
                                                                 }
                                                             </span>
                                                         </div>
@@ -1097,10 +1101,12 @@
                                                                                 @transaction.Description
                                                                                 @if (transaction.HasDescriptionOverride)
                                                                                 {
-                                                                                    <span class="transaction-description-override"
-                                                                                          title="@($"Original: {transaction.OriginalDescription}")">
+                                                                                    <button type="button"
+                                                                                            class="transaction-description-override"
+                                                                                            title="@FormatOverrideTooltip("Description", transaction.DescriptionOverrideChangedAtUtc)"
+                                                                                            @onclick="() => OpenOverrideHistoryDialogAsync(transaction)">
                                                                                         Override
-                                                                                    </span>
+                                                                                    </button>
                                                                                 }
                                                                             </span>
                                                                         </div>
@@ -1111,10 +1117,12 @@
                                                                                 @transaction.Category
                                                                                 @if (transaction.HasCategoryOverride)
                                                                                 {
-                                                                                    <span class="transaction-description-override"
-                                                                                          title="@($"Original: {transaction.OriginalCategory}")">
+                                                                                    <button type="button"
+                                                                                            class="transaction-description-override"
+                                                                                            title="@FormatOverrideTooltip("Category", transaction.CategoryOverrideChangedAtUtc)"
+                                                                                            @onclick="() => OpenOverrideHistoryDialogAsync(transaction)">
                                                                                         Override
-                                                                                    </span>
+                                                                                    </button>
                                                                                 }
                                                                             </span>
                                                                         </div>
@@ -1846,6 +1854,78 @@
                                 OnClick="() => RevertTransactionDescriptionAsync(transaction)">
                         Revert description
                     </BusyButton>
+                </div>
+            </div>
+        </div>
+    }
+
+    @if (overrideHistoryTransaction is { } historyTransaction)
+    {
+        <div class="savings-modal-backdrop">
+            <div class="savings-target-modal compact-budget-dialog transaction-override-history-dialog" @onclick:stopPropagation>
+                <div class="modal-header">
+                    <div>
+                        <span>@historyTransaction.Provider · @historyTransaction.Date.ToString("dd MMM yyyy")</span>
+                        <h3>Override history</h3>
+                    </div>
+                    <button type="button" @onclick="CloseOverrideHistoryDialog" aria-label="Close override history">
+                        <MudIcon Icon="@Icons.Material.Rounded.Close" Size="Size.Small" />
+                    </button>
+                </div>
+
+                <div class="transaction-override-history-summary">
+                    <span>Transaction</span>
+                    <strong>@historyTransaction.Description</strong>
+                </div>
+
+                <div class="transaction-override-history-body">
+                    @if (isLoadingOverrideHistory)
+                    {
+                        <div class="transaction-override-history-state">
+                            <MudProgressCircular Indeterminate="true" Size="Size.Small" />
+                            <span>Loading override history...</span>
+                        </div>
+                    }
+                    else if (!string.IsNullOrWhiteSpace(overrideHistoryErrorMessage))
+                    {
+                        <MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Dense="true">
+                            @overrideHistoryErrorMessage
+                        </MudAlert>
+                    }
+                    else if (overrideHistory.Count == 0)
+                    {
+                        <div class="transaction-override-history-state">
+                            <strong>No recorded history</strong>
+                            <span>This override was created before history tracking was introduced.</span>
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="transaction-override-history-list">
+                            @foreach (var entry in overrideHistory)
+                            {
+                                <article class="transaction-override-history-item">
+                                    <div class="transaction-override-history-heading">
+                                        <strong>@entry.Field</strong>
+                                        <time datetime="@entry.ChangedAtUtc.ToString("O")">
+                                            @entry.ChangedAtUtc.ToLocalTime().ToString("dd MMM yyyy, HH:mm")
+                                        </time>
+                                    </div>
+                                    <div class="transaction-override-history-change">
+                                        <span>@FormatOverrideHistoryValue(historyTransaction, entry, entry.PreviousValue)</span>
+                                        <MudIcon Icon="@Icons.Material.Rounded.ArrowForward" Size="Size.Small" />
+                                        <strong>@FormatOverrideHistoryValue(historyTransaction, entry, entry.NewValue)</strong>
+                                    </div>
+                                </article>
+                            }
+                        </div>
+                    }
+                </div>
+
+                <div class="modal-actions">
+                    <MudButton Variant="Variant.Outlined" Color="Color.Primary" OnClick="CloseOverrideHistoryDialog">
+                        Close
+                    </MudButton>
                 </div>
             </div>
         </div>

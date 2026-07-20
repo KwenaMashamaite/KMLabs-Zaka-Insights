@@ -198,6 +198,11 @@ namespace KMLabs.ZakaInsights.Application.Providers
             return _mapper.Map<ZInTransaction>(transaction);
         }
 
+        public Task<IReadOnlyList<ZInTransactionOverrideHistoryEntry>> GetTransactionOverrideHistoryAsync(
+            int transactionId,
+            CancellationToken ct) =>
+            _bankService.GetTransactionOverrideHistoryAsync(transactionId, ct);
+
         private static DiscoveryBankTransactionSortBy MapSort(ZInTransactionSortBy sortBy)
         {
             return sortBy switch

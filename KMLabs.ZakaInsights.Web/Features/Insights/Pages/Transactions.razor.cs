@@ -220,6 +220,10 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
         private CustomTransactionCategory? editingProviderCategory;
         private CustomTransactionCategory? deletingProviderCategory;
         private bool isSavingTransactionCategory;
+        private InsightTransactionRow? overrideHistoryTransaction;
+        private IReadOnlyList<ZInTransactionOverrideHistoryEntry> overrideHistory = Array.Empty<ZInTransactionOverrideHistoryEntry>();
+        private bool isLoadingOverrideHistory;
+        private string? overrideHistoryErrorMessage;
         private IReadOnlyList<TransactionCategory> transactionCategories = Array.Empty<TransactionCategory>();
         private IReadOnlyList<TransactionCategoryRuleOptions> categoryRuleOptions = Array.Empty<TransactionCategoryRuleOptions>();
         private List<SaveTransactionCategoryRuleRequest> categoryRules = [];
@@ -1336,6 +1340,47 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
             deletingProviderCategory = null;
             isProviderCategoryDialogOpen = true;
         }
+
+        private async Task OpenOverrideHistoryDialogAsync(InsightTransactionRow transaction)
+        {
+            overrideHistoryTransaction = transaction;
+            overrideHistory = Array.Empty<ZInTransactionOverrideHistoryEntry>();
+            overrideHistoryErrorMessage = null;
+            isLoadingOverrideHistory = true;
+            try
+            {
+                overrideHistory = await ZakaInsightsClient.GetAsync<IReadOnlyList<ZInTransactionOverrideHistoryEntry>>(
+                    $"api/financial-data/providers/{transaction.ProviderKey}/transactions/{transaction.Id}/override-history");
+            }
+            catch (Exception ex)
+            {
+                overrideHistoryErrorMessage = ex.Message;
+            }
+            finally
+            {
+                isLoadingOverrideHistory = false;
+            }
+        }
+
+        private void CloseOverrideHistoryDialog()
+        {
+            overrideHistoryTransaction = null;
+            overrideHistory = Array.Empty<ZInTransactionOverrideHistoryEntry>();
+            overrideHistoryErrorMessage = null;
+        }
+
+        private static string FormatOverrideTooltip(string field, DateTime? changedAtUtc) =>
+            changedAtUtc.HasValue
+                ? $"{field} overridden on {changedAtUtc.Value.ToLocalTime():dd MMM yyyy, HH:mm}. Click to view history."
+                : $"{field} override predates history tracking. Click to view available history.";
+
+        private static string FormatOverrideHistoryValue(
+            InsightTransactionRow transaction,
+            ZInTransactionOverrideHistoryEntry entry,
+            string? value) =>
+            value ?? (string.Equals(entry.Field, "Description", StringComparison.OrdinalIgnoreCase)
+                ? transaction.OriginalDescription
+                : transaction.OriginalCategory);
 
         private void OpenEditCustomTransactionCategoryDialog(CustomTransactionCategory category)
         {
@@ -3441,9 +3486,11 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
                 transaction.Description,
                 transaction.OriginalDescription,
                 transaction.DescriptionOverride,
+                transaction.DescriptionOverrideChangedAtUtc,
                 transaction.Category,
                 transaction.OriginalCategory,
                 transaction.CategoryOverride,
+                transaction.CategoryOverrideChangedAtUtc,
                 transaction.ImportSource ?? string.Empty,
                 transaction.MoneyIn,
                 transaction.MoneyOut,
@@ -3599,9 +3646,11 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
             string Description,
             string OriginalDescription,
             string? DescriptionOverride,
+            DateTime? DescriptionOverrideChangedAtUtc,
             string Category,
             string OriginalCategory,
             string? CategoryOverride,
+            DateTime? CategoryOverrideChangedAtUtc,
             string ImportSource,
             decimal? MoneyIn,
             decimal? MoneyOut,

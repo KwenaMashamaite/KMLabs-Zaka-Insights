@@ -30,8 +30,17 @@ namespace KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Entities
         public string Type { get; set; } = string.Empty;
         public string? TypeOverride { get; set; }
 
+        /// <summary>Gets or sets when the current category override was applied.</summary>
+        public DateTime? CategoryOverrideChangedAtUtc { get; set; }
+
         public string Details { get; set; } = string.Empty;
         public string? DetailsOverride { get; set; }
+
+        /// <summary>Gets or sets when the current description override was applied.</summary>
+        public DateTime? DescriptionOverrideChangedAtUtc { get; set; }
+
+        /// <summary>Gets the immutable override changes recorded for this transaction.</summary>
+        public ICollection<DiscoveryTransactionOverrideHistory> OverrideHistory { get; set; } = [];
 
         public DiscoveryTransactionImportSource ImportSource { get; set; }
             = DiscoveryTransactionImportSource.statementFile;

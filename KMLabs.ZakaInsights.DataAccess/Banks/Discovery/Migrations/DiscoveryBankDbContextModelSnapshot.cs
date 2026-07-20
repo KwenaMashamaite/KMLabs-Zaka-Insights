@@ -124,7 +124,13 @@ namespace KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Migrations
                     b.Property<string>("CardNumberMasked")
                         .HasColumnType("text");
 
+                    b.Property<DateTime?>("CategoryOverrideChangedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<DateTime>("Date")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("DescriptionOverrideChangedAtUtc")
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("Details")
@@ -210,6 +216,43 @@ namespace KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Migrations
                         .IsUnique();
 
                     b.ToTable("TransactionCategoryOverrideRules", "discovery");
+                });
+
+            modelBuilder.Entity("KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Entities.DiscoveryTransactionOverrideHistory", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTime>("ChangedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Field")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<string>("NewValue")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<string>("PreviousValue")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<int>("TransactionId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TransactionId", "ChangedAtUtc");
+
+                    b.ToTable("TransactionOverrideHistory", "discovery", t =>
+                        {
+                            t.HasCheckConstraint("CK_TransactionOverrideHistory_Field", "\"Field\" IN ('Description', 'Category')");
+                        });
                 });
 
             modelBuilder.Entity("KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Entities.DiscoveryTransactionType", b =>
@@ -314,6 +357,17 @@ namespace KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Migrations
                     b.Navigation("TransactionType");
                 });
 
+            modelBuilder.Entity("KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Entities.DiscoveryTransactionOverrideHistory", b =>
+                {
+                    b.HasOne("KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Entities.DiscoveryTransaction", "Transaction")
+                        .WithMany("OverrideHistory")
+                        .HasForeignKey("TransactionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Transaction");
+                });
+
             modelBuilder.Entity("KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Entities.DiscoveryCreditCardStatement", b =>
                 {
                     b.HasOne("KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Entities.DiscoveryStatementBase", null)
@@ -353,6 +407,8 @@ namespace KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Migrations
 
             modelBuilder.Entity("KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Entities.DiscoveryTransaction", b =>
                 {
+                    b.Navigation("OverrideHistory");
+
                     b.Navigation("SplitTransactions");
                 });
 

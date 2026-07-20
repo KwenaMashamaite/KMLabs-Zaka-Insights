@@ -211,5 +211,15 @@ namespace KMLabs.ZakaInsights.Application.Interfaces
             int transactionId,
             bool applyToMatchingTransactions = false,
             CancellationToken ct = default);
+
+        /// <summary>Gets the recorded override history for a transaction.</summary>
+        /// <param name="provider">The financial provider name.</param>
+        /// <param name="transactionId">The transaction identifier.</param>
+        /// <param name="ct">A token used to cancel the request.</param>
+        /// <returns>The override changes in reverse chronological order.</returns>
+        Task<IReadOnlyList<ZInTransactionOverrideHistoryEntry>> GetTransactionOverrideHistoryAsync(
+            string provider,
+            int transactionId,
+            CancellationToken ct = default);
     }
 }

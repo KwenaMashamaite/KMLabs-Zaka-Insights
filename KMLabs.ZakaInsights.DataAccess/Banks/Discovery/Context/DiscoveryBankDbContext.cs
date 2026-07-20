@@ -37,6 +37,8 @@ namespace KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Context
 
         /// <summary>Gets the imported Discovery transactions.</summary>
         public DbSet<DiscoveryTransaction> Transactions => Set<DiscoveryTransaction>();
+        /// <summary>Gets the immutable transaction override history.</summary>
+        public DbSet<DiscoveryTransactionOverrideHistory> TransactionOverrideHistory => Set<DiscoveryTransactionOverrideHistory>();
         /// <summary>Gets the supported Discovery transaction types.</summary>
         public DbSet<DiscoveryTransactionType> TransactionTypes => Set<DiscoveryTransactionType>();
         /// <summary>Gets the transaction category override rules.</summary>
@@ -55,6 +57,52 @@ namespace KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Context
                 _dataEncryptor);
 
             base.OnModelCreating(modelBuilder);
+        }
+
+        /// <inheritdoc />
+        public override Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
+        {
+            RecordOverrideHistory();
+            return base.SaveChangesAsync(cancellationToken);
+        }
+
+        private void RecordOverrideHistory()
+        {
+            var changedAtUtc = DateTime.UtcNow;
+            foreach (var entry in ChangeTracker.Entries<DiscoveryTransaction>()
+                         .Where(entry => entry.State is EntityState.Added or EntityState.Modified)
+                         .ToList())
+            {
+                RecordChange(entry, nameof(DiscoveryTransaction.DetailsOverride), "Description",
+                    nameof(DiscoveryTransaction.DescriptionOverrideChangedAtUtc), changedAtUtc);
+                RecordChange(entry, nameof(DiscoveryTransaction.TypeOverride), "Category",
+                    nameof(DiscoveryTransaction.CategoryOverrideChangedAtUtc), changedAtUtc);
+            }
+        }
+
+        private void RecordChange(
+            Microsoft.EntityFrameworkCore.ChangeTracking.EntityEntry<DiscoveryTransaction> entry,
+            string valuePropertyName,
+            string field,
+            string changedAtPropertyName,
+            DateTime changedAtUtc)
+        {
+            var valueProperty = entry.Property<string?>(valuePropertyName);
+            var changed = entry.State == EntityState.Added
+                ? valueProperty.CurrentValue != null
+                : valueProperty.IsModified && !string.Equals(valueProperty.OriginalValue, valueProperty.CurrentValue, StringComparison.Ordinal);
+            if (!changed)
+                return;
+
+            entry.Property<DateTime?>(changedAtPropertyName).CurrentValue = valueProperty.CurrentValue == null ? null : changedAtUtc;
+            TransactionOverrideHistory.Add(new DiscoveryTransactionOverrideHistory
+            {
+                Transaction = entry.Entity,
+                Field = field,
+                PreviousValue = entry.State == EntityState.Added ? null : valueProperty.OriginalValue,
+                NewValue = valueProperty.CurrentValue,
+                ChangedAtUtc = changedAtUtc
+            });
         }
     }
 }

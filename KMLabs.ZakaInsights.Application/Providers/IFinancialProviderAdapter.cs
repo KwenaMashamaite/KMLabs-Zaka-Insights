@@ -78,5 +78,9 @@ namespace KMLabs.ZakaInsights.Application.Providers
             int transactionId,
             bool applyToMatchingTransactions,
             CancellationToken ct);
+
+        Task<IReadOnlyList<ZInTransactionOverrideHistoryEntry>> GetTransactionOverrideHistoryAsync(
+            int transactionId,
+            CancellationToken ct);
     }
 }

@@ -358,6 +358,13 @@ namespace KMLabs.ZakaInsights.Application.Services
                 applyToMatchingTransactions,
                 ct);
 
+        /// <inheritdoc />
+        public Task<IReadOnlyList<ZInTransactionOverrideHistoryEntry>> GetTransactionOverrideHistoryAsync(
+            string provider,
+            int transactionId,
+            CancellationToken ct = default) =>
+            GetProvider(provider).GetTransactionOverrideHistoryAsync(transactionId, ct);
+
         private IFinancialProviderAdapter GetProvider(string provider)
         {
             if (string.IsNullOrWhiteSpace(provider) || !_providers.TryGetValue(provider, out var adapter))

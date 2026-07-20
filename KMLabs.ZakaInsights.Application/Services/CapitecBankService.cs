@@ -765,6 +765,23 @@ namespace KMLabs.ZakaInsights.Application.Services
         }
 
         /// <inheritdoc />
+        public async Task<IReadOnlyList<ZInTransactionOverrideHistoryEntry>> GetTransactionOverrideHistoryAsync(
+            int transactionId,
+            CancellationToken ct = default)
+        {
+            var history = await _db.TransactionOverrideHistory
+                .AsNoTracking()
+                .Where(entry =>
+                    entry.TransactionId == transactionId &&
+                    entry.Transaction.Statement.Account.UserId == _currentUser.UserId)
+                .OrderByDescending(entry => entry.ChangedAtUtc)
+                .ThenByDescending(entry => entry.Id)
+                .ToListAsync(ct);
+
+            return _mapper.Map<IReadOnlyList<ZInTransactionOverrideHistoryEntry>>(history);
+        }
+
+        /// <inheritdoc />
         public async Task<IReadOnlyList<TransactionSummary>> GetTransactionSummariesAsync(
             CapitecBankTransactionFilter filter,
             CancellationToken ct = default)

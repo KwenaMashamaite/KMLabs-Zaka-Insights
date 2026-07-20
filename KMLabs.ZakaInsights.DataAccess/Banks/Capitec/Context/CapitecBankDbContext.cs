@@ -30,6 +30,8 @@ public class CapitecBankDbContext : DbContext
     public DbSet<Statement> Statements => Set<Statement>();
     /// <summary>Gets the imported Capitec transactions.</summary>
     public DbSet<Transaction> Transactions => Set<Transaction>();
+    /// <summary>Gets the immutable transaction override history.</summary>
+    public DbSet<TransactionOverrideHistory> TransactionOverrideHistory => Set<TransactionOverrideHistory>();
     /// <summary>Gets the transaction category override rules.</summary>
     public DbSet<TransactionCategoryOverrideRule> TransactionCategoryOverrideRules => Set<TransactionCategoryOverrideRule>();
     /// <summary>Gets the transaction classifications.</summary>
@@ -54,5 +56,51 @@ public class CapitecBankDbContext : DbContext
             _dataEncryptor);
 
         base.OnModelCreating(modelBuilder);
+    }
+
+    /// <inheritdoc />
+    public override Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
+    {
+        RecordOverrideHistory();
+        return base.SaveChangesAsync(cancellationToken);
+    }
+
+    private void RecordOverrideHistory()
+    {
+        var changedAtUtc = DateTime.UtcNow;
+        foreach (var entry in ChangeTracker.Entries<Transaction>()
+                     .Where(entry => entry.State is EntityState.Added or EntityState.Modified)
+                     .ToList())
+        {
+            RecordChange(entry, nameof(Transaction.DescriptionOverride), "Description",
+                nameof(Transaction.DescriptionOverrideChangedAtUtc), changedAtUtc);
+            RecordChange(entry, nameof(Transaction.CategoryOverride), "Category",
+                nameof(Transaction.CategoryOverrideChangedAtUtc), changedAtUtc);
+        }
+    }
+
+    private void RecordChange(
+        Microsoft.EntityFrameworkCore.ChangeTracking.EntityEntry<Transaction> entry,
+        string valuePropertyName,
+        string field,
+        string changedAtPropertyName,
+        DateTime changedAtUtc)
+    {
+        var valueProperty = entry.Property<string?>(valuePropertyName);
+        var changed = entry.State == EntityState.Added
+            ? valueProperty.CurrentValue != null
+            : valueProperty.IsModified && !string.Equals(valueProperty.OriginalValue, valueProperty.CurrentValue, StringComparison.Ordinal);
+        if (!changed)
+            return;
+
+        entry.Property<DateTime?>(changedAtPropertyName).CurrentValue = valueProperty.CurrentValue == null ? null : changedAtUtc;
+        TransactionOverrideHistory.Add(new TransactionOverrideHistory
+        {
+            Transaction = entry.Entity,
+            Field = field,
+            PreviousValue = entry.State == EntityState.Added ? null : valueProperty.OriginalValue,
+            NewValue = valueProperty.CurrentValue,
+            ChangedAtUtc = changedAtUtc
+        });
     }
 }

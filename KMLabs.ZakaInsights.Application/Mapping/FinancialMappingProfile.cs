@@ -6,6 +6,8 @@ using KMLabs.ZakaInsights.DTOs.Financial;
 using KMLabs.ZakaInsights.Domain.Providers;
 using CapitecTransactionEntity = KMLabs.ZakaInsights.DataAccess.Banks.Capitec.Entities.Transaction;
 using DiscoveryTransactionEntity = KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Entities.DiscoveryTransaction;
+using CapitecOverrideHistoryEntity = KMLabs.ZakaInsights.DataAccess.Banks.Capitec.Entities.TransactionOverrideHistory;
+using DiscoveryOverrideHistoryEntity = KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Entities.DiscoveryTransactionOverrideHistory;
 
 namespace KMLabs.ZakaInsights.Application.Mapping
 {
@@ -82,6 +84,9 @@ namespace KMLabs.ZakaInsights.Application.Mapping
                 .ForCtorParam(nameof(DiscoveryBankTransaction.DetailsOverride), options => options.MapFrom(source => source.DetailsOverride))
                 .ForCtorParam(nameof(DiscoveryBankTransaction.ImportSource), options => options.MapFrom(source => source.ImportSource.ToString()))
                 .ForMember(nameof(DiscoveryBankTransaction.IsSplitParent), options => options.MapFrom(source => source.SplitTransactions.Count != 0));
+
+            CreateMap<CapitecOverrideHistoryEntity, ZInTransactionOverrideHistoryEntry>();
+            CreateMap<DiscoveryOverrideHistoryEntity, ZInTransactionOverrideHistoryEntry>();
 
             CreateMap<BankCreditUtilizationInfo, ZInCreditUtilization>()
                 .ConvertUsing(MapCreditUtilization);
