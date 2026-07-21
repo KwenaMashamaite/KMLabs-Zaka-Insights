@@ -2359,6 +2359,18 @@ body.dark-mode .apexcharts-menu-item:hover {
     width: min(320px, 32vw);
 }
 
+.override-rules-toolbar {
+    display: flex;
+    justify-content: flex-end;
+    margin-bottom: 12px;
+}
+
+.override-rules-search {
+    flex: 0 1 360px;
+    width: 360px;
+    max-width: 100%;
+}
+
 .custom-transaction-category-table {
     min-height: 0;
     max-height: clamp(360px, calc(100vh - 390px), 650px);
@@ -5614,18 +5626,84 @@ body.dark-mode .savings-contribution-summary .overview-metric small {
 
 .budget-breakdown-toolbar {
     display: flex;
-    align-items: center;
+    align-items: flex-start;
     justify-content: space-between;
     gap: 16px;
 }
 
-.budget-breakdown-toolbar > div {
+.budget-breakdown-heading {
     display: grid;
     gap: 3px;
+    min-width: 170px;
 }
 
-.budget-breakdown-toolbar > .mud-input-control {
-    width: min(220px, 100%);
+.budget-breakdown-controls {
+    display: grid;
+    justify-items: end;
+    align-content: start;
+    justify-content: flex-end;
+    gap: 10px;
+    flex: 0 1 360px;
+    min-width: 260px;
+    margin-left: auto;
+}
+
+.budget-breakdown-toolbar > .mud-input-control,
+.budget-breakdown-controls > .mud-input-control {
+    width: min(340px, 100%);
+    min-width: 260px;
+}
+
+.budget-breakdown-controls .budget-view-tabs {
+    display: inline-flex;
+    width: auto;
+    gap: 8px;
+    white-space: nowrap;
+}
+
+.budget-breakdown-controls .salary-breakdown-chart-switch {
+    display: inline-flex;
+    justify-self: end;
+    gap: 0;
+    border: 1px solid #3a3a3a;
+    border-radius: 8px;
+    overflow: hidden;
+    background: #171717;
+}
+
+.salary-breakdown-chart-switch .plain-panel-action {
+    min-width: 74px;
+    border: 0;
+    border-radius: 0;
+    padding: 10px 18px;
+    background: transparent;
+    color: #f4f4f4;
+    text-align: center;
+}
+
+.salary-breakdown-chart-switch .plain-panel-action + .plain-panel-action {
+    border-left: 1px solid #3a3a3a;
+}
+
+.salary-breakdown-chart-switch .plain-panel-action.active-view-button {
+    background: #f4f4f4;
+    color: #050505;
+}
+
+@media (max-width: 760px) {
+    .budget-breakdown-toolbar {
+        flex-direction: column;
+    }
+
+    .budget-breakdown-controls {
+        width: 100%;
+        min-width: 0;
+    }
+
+    .budget-breakdown-controls > .mud-input-control {
+        width: 100%;
+        min-width: 0;
+    }
 }
 
 .budget-breakdown-toolbar span,
@@ -7379,6 +7457,33 @@ html.dark-mode body.dark-mode .budget-view-tabs button:not(.active-view-button):
 html.dark-mode body.dark-mode .budget-basis-switch button:not(.active-view-button):hover {
     background: #242424 !important;
     color: #ffffff !important;
+}
+
+html.dark-mode body.dark-mode .budget-breakdown-controls .salary-breakdown-chart-switch {
+    display: inline-flex;
+    width: auto;
+    gap: 0;
+    border: 1px solid #3a3a3a;
+    border-radius: 8px;
+    overflow: hidden;
+    background: #171717;
+}
+
+html.dark-mode body.dark-mode .budget-breakdown-controls .salary-breakdown-chart-switch .plain-panel-action {
+    min-width: 74px;
+    border: 0 !important;
+    border-radius: 0 !important;
+    background: transparent !important;
+    color: #f4f4f4 !important;
+}
+
+html.dark-mode body.dark-mode .budget-breakdown-controls .salary-breakdown-chart-switch .plain-panel-action + .plain-panel-action {
+    border-left: 1px solid #3a3a3a !important;
+}
+
+html.dark-mode body.dark-mode .budget-breakdown-controls .salary-breakdown-chart-switch .plain-panel-action.active-view-button {
+    background: #f4f4f4 !important;
+    color: #050505 !important;
 }
 
 html.dark-mode body.dark-mode .mud-switch-span,

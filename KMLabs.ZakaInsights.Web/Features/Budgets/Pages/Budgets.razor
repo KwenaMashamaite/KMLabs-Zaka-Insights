@@ -115,20 +115,37 @@
             {
                 <section class="budget-breakdown-view salary-breakdown-view">
                     <div class="budget-breakdown-toolbar">
-                        <div>
+                        <div class="budget-breakdown-heading">
                             <span>Salary breakdown</span>
                             <strong>@(SelectedSalary == null ? "No salary selected" : FormatCurrency(BudgetBreakdownTotal))</strong>
                         </div>
-                        <MudSelect T="BudgetBreakdownChartView"
-                                   Label="Graph"
-                                   Variant="Variant.Outlined"
-                                   Margin="Margin.Dense"
-                                   Value="budgetBreakdownChartView"
-                                   ValueChanged="SetBudgetBreakdownChartView">
-                            <MudSelectItem T="BudgetBreakdownChartView" Value="BudgetBreakdownChartView.Pie">Pie chart</MudSelectItem>
-                            <MudSelectItem T="BudgetBreakdownChartView" Value="BudgetBreakdownChartView.Bar">Bar graph</MudSelectItem>
-                            <MudSelectItem T="BudgetBreakdownChartView" Value="BudgetBreakdownChartView.Expectations">Budget expectations</MudSelectItem>
-                        </MudSelect>
+                        <div class="budget-breakdown-controls">
+                            <MudSelect T="BudgetBreakdownChartView"
+                                       Label="Spend"
+                                       Variant="Variant.Outlined"
+                                       Margin="Margin.Dense"
+                                       Value="budgetBreakdownChartView"
+                                       ValueChanged="SetBudgetBreakdownChartView">
+                                <MudSelectItem T="BudgetBreakdownChartView" Value="BudgetBreakdownChartView.BudgetedSpend">Budgeted spend</MudSelectItem>
+                                <MudSelectItem T="BudgetBreakdownChartView" Value="BudgetBreakdownChartView.ActualSpend">Actual spend</MudSelectItem>
+                                <MudSelectItem T="BudgetBreakdownChartView" Value="BudgetBreakdownChartView.Expectations">Budget expectations</MudSelectItem>
+                            </MudSelect>
+                            @if (IsSpendBreakdownSelected)
+                            {
+                                <div class="budget-view-tabs salary-breakdown-chart-switch" role="group" aria-label="Salary breakdown graph type">
+                                    <button type="button"
+                                            class="@GetSalaryBreakdownChartTypeButtonClass(SalaryBreakdownChartType.Pie)"
+                                            @onclick="() => SetSalaryBreakdownChartType(SalaryBreakdownChartType.Pie)">
+                                        Pie
+                                    </button>
+                                    <button type="button"
+                                            class="@GetSalaryBreakdownChartTypeButtonClass(SalaryBreakdownChartType.Bar)"
+                                            @onclick="() => SetSalaryBreakdownChartType(SalaryBreakdownChartType.Bar)">
+                                        Bar
+                                    </button>
+                                </div>
+                            }
+                        </div>
                     </div>
 
                     @if (SelectedSalary == null)
@@ -138,46 +155,53 @@
                             <span>The salary breakdown is available once a salary month exists.</span>
                         </div>
                     }
-                    else if (BudgetBreakdownItems.Count == 0)
+                    else if (IsSpendBreakdownSelected && SalaryBreakdownItems.Count == 0)
                     {
                         <div class="budget-empty-state">
                             <strong>No salary allocation yet</strong>
                             <span>Add budget items or import transactions so ZakaInsights can show how this salary is being used.</span>
                         </div>
                     }
-                    else if (budgetBreakdownChartView == BudgetBreakdownChartView.Pie)
+                    else if (!IsSpendBreakdownSelected && BudgetBreakdownItems.Count == 0)
+                    {
+                        <div class="budget-empty-state">
+                            <strong>No salary allocation yet</strong>
+                            <span>Add budget items or import transactions so ZakaInsights can show how this salary is being used.</span>
+                        </div>
+                    }
+                    else if (IsSpendBreakdownSelected && salaryBreakdownChartType == SalaryBreakdownChartType.Pie)
                     {
                         <div class="budget-breakdown-pie-layout">
                             <div class="apex-chart-panel">
-                                <ApexCharts.ApexChart TItem="BudgetBreakdownItem" Height="320" Options="@GetSalaryBreakdownPieOptions()">
+                                <ApexCharts.ApexChart @key="SalaryPieChartKey" TItem="BudgetBreakdownItem" Height="320" Options="@GetSalaryBreakdownPieOptions()">
                                     <ApexCharts.ApexPointSeries TItem="BudgetBreakdownItem"
-                                                     Items="BudgetBreakdownItems"
-                                                     Name="Salary breakdown"
+                                                     Items="SalaryPieBreakdownItems"
+                                                     Name="@(budgetBreakdownChartView == BudgetBreakdownChartView.ActualSpend ? "Actual spend" : "Budgeted spend")"
                                                      SeriesType="ApexCharts.SeriesType.Pie"
                                                      XValue="item => item.Name"
                                                      YValue="item => item.Amount" />
                                 </ApexCharts.ApexChart>
                             </div>
                             <div class="budget-breakdown-list">
-                                @foreach (var item in BudgetBreakdownItems)
+                                @foreach (var item in SalaryPieBreakdownItems)
                                 {
                                     <div>
                                         <span>@item.Name</span>
                                         <strong>@FormatCurrency(item.Amount)</strong>
-                                        <small>@GetBudgetBreakdownPercent(item.Amount).ToString("0.#")% of salary@(item.TransactionCount > 0 ? $" - {item.TransactionCount:N0} transactions" : string.Empty)</small>
+                                        <small>@GetBudgetBreakdownPercent(item.Amount).ToString("0.#")% @(budgetBreakdownChartView == BudgetBreakdownChartView.ActualSpend ? "of actual spend" : "of salary")@(item.TransactionCount > 0 ? $" - {item.TransactionCount:N0} transactions" : string.Empty)</small>
                                     </div>
                                 }
                             </div>
                         </div>
                     }
-                    else if (budgetBreakdownChartView == BudgetBreakdownChartView.Bar)
+                    else if (IsSpendBreakdownSelected && salaryBreakdownChartType == SalaryBreakdownChartType.Bar)
                     {
-                        <div class="apex-chart-scroll" style="--apex-min-width: @GetBudgetBreakdownChartMinWidth(BudgetBreakdownItems)">
+                        <div class="apex-chart-scroll" style="--apex-min-width: @GetBudgetBreakdownChartMinWidth(SalaryBreakdownItems)">
                             <div class="apex-chart-panel">
-                                <ApexCharts.ApexChart TItem="BudgetBreakdownItem" Height="320" Options="salaryBreakdownChartOptions">
+                                <ApexCharts.ApexChart @key="SalaryBarChartKey" TItem="BudgetBreakdownItem" Height="320" Options="salaryBreakdownChartOptions">
                                     <ApexCharts.ApexPointSeries TItem="BudgetBreakdownItem"
-                                                     Items="BudgetBreakdownItems"
-                                                     Name="Amount"
+                                                     Items="SalaryBreakdownItems"
+                                                     Name="@(budgetBreakdownChartView == BudgetBreakdownChartView.ActualSpend ? "Actual spend" : "Budgeted spend")"
                                                      SeriesType="ApexCharts.SeriesType.Bar"
                                                      XValue="item => item.Name"
                                                      YValue="item => item.Amount" />
@@ -189,7 +213,7 @@
                     {
                         <div class="apex-chart-scroll" style="--apex-min-width: @GetBudgetBreakdownChartMinWidth(BudgetBreakdownItems)">
                             <div class="apex-chart-panel">
-                                <ApexCharts.ApexChart TItem="BudgetBreakdownItem" Height="320" Options="salaryBreakdownChartOptions">
+                                <ApexCharts.ApexChart @key="SalaryExpectationChartKey" TItem="BudgetBreakdownItem" Height="320" Options="salaryBreakdownChartOptions">
                                     <ApexCharts.ApexPointSeries TItem="BudgetBreakdownItem"
                                                      Items="BudgetBreakdownItems"
                                                      Name="Actual spend"
@@ -653,18 +677,18 @@
                                 {
                                     <div class="budget-breakdown-view">
                                         <div class="budget-breakdown-toolbar">
-                                            <div>
+                                            <div class="budget-breakdown-heading">
                                                 <span>Total spend</span>
                                                 <strong>@FormatCurrency(SelectedBudgetBreakdownTotal)</strong>
                                             </div>
-                                            <MudSelect T="BudgetBreakdownChartView"
+                                            <MudSelect T="BudgetItemBreakdownChartView"
                                                        Label="Graph"
                                                        Variant="Variant.Outlined"
                                                        Margin="Margin.Dense"
-                                                       Value="budgetBreakdownChartView"
-                                                       ValueChanged="SetBudgetBreakdownChartView">
-                                                <MudSelectItem T="BudgetBreakdownChartView" Value="BudgetBreakdownChartView.Pie">Pie chart</MudSelectItem>
-                                                <MudSelectItem T="BudgetBreakdownChartView" Value="BudgetBreakdownChartView.Bar">Bar graph</MudSelectItem>
+                                                       Value="selectedBudgetBreakdownChartView"
+                                                       ValueChanged="SetSelectedBudgetBreakdownChartView">
+                                                <MudSelectItem T="BudgetItemBreakdownChartView" Value="BudgetItemBreakdownChartView.Pie">Pie chart</MudSelectItem>
+                                                <MudSelectItem T="BudgetItemBreakdownChartView" Value="BudgetItemBreakdownChartView.Bar">Bar graph</MudSelectItem>
                                             </MudSelect>
                                         </div>
 
@@ -675,11 +699,11 @@
                                                 <span>Matching transactions need categories before a breakdown can be shown.</span>
                                             </div>
                                         }
-                                        else if (budgetBreakdownChartView == BudgetBreakdownChartView.Pie)
+                                        else if (selectedBudgetBreakdownChartView == BudgetItemBreakdownChartView.Pie)
                                         {
                                             <div class="budget-breakdown-pie-layout">
                                                 <div class="apex-chart-panel">
-                                                    <ApexCharts.ApexChart TItem="BudgetBreakdownItem" Height="300" Options="@GetSelectedBudgetBreakdownPieOptions()">
+                                                    <ApexCharts.ApexChart @key="SelectedBudgetPieChartKey" TItem="BudgetBreakdownItem" Height="300" Options="@GetSelectedBudgetBreakdownPieOptions()">
                                                         <ApexCharts.ApexPointSeries TItem="BudgetBreakdownItem"
                                                                          Items="SelectedBudgetBreakdownItems"
                                                                          Name="Budget breakdown"
@@ -700,11 +724,11 @@
                                                 </div>
                                             </div>
                                         }
-                                        else if (budgetBreakdownChartView == BudgetBreakdownChartView.Bar)
+                                        else if (selectedBudgetBreakdownChartView == BudgetItemBreakdownChartView.Bar)
                                         {
                                             <div class="apex-chart-scroll" style="--apex-min-width: @GetBudgetBreakdownChartMinWidth(SelectedBudgetBreakdownItems)">
                                                 <div class="apex-chart-panel">
-                                                    <ApexCharts.ApexChart TItem="BudgetBreakdownItem" Height="300" Options="budgetBreakdownChartOptions">
+                                                    <ApexCharts.ApexChart @key="SelectedBudgetBarChartKey" TItem="BudgetBreakdownItem" Height="300" Options="budgetBreakdownChartOptions">
                                                         <ApexCharts.ApexPointSeries TItem="BudgetBreakdownItem"
                                                                          Items="SelectedBudgetBreakdownItems"
                                                                          Name="Amount"
@@ -719,7 +743,7 @@
                                         {
                                             <div class="apex-chart-scroll" style="--apex-min-width: @GetBudgetBreakdownChartMinWidth(SelectedBudgetBreakdownItems)">
                                                 <div class="apex-chart-panel">
-                                                    <ApexCharts.ApexChart TItem="BudgetBreakdownItem" Height="300" Options="budgetBreakdownChartOptions">
+                                                    <ApexCharts.ApexChart @key="SelectedBudgetBarChartKey" TItem="BudgetBreakdownItem" Height="300" Options="budgetBreakdownChartOptions">
                                                         <ApexCharts.ApexPointSeries TItem="BudgetBreakdownItem"
                                                                          Items="SelectedBudgetBreakdownItems"
                                                                          Name="Amount"
@@ -736,7 +760,7 @@
                                 {
                                     <div class="apex-chart-scroll" style="--apex-min-width: @GetDailySpendChartMinWidth()">
                                         <div class="apex-chart-panel">
-                                            <ApexCharts.ApexChart TItem="DailySpendPoint" Height="300" Options="dailySpendChartOptions">
+                                            <ApexCharts.ApexChart @key="DailySpendChartKey" TItem="DailySpendPoint" Height="300" Options="dailySpendChartOptions">
                                                 <ApexCharts.ApexPointSeries TItem="DailySpendPoint"
                                                                  Items="DailySpendPoints"
                                                                  Name="@(dailySpendChartView == DailySpendChartView.Bar ? "Daily spend" : "Daily spend movement")"

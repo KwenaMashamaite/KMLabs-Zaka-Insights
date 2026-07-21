@@ -17,7 +17,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
         private const string DiscoveryProvider = "Discovery";
         private const string DefaultBudgetIconKey = "budget";
         private const string UnallocatedSystemBudgetName = "Unallocated spend";
-        private const string IncomeSystemBudgetName = "Income";
+        private const string IncomeSystemBudgetName = "Other Income";
         private static readonly CultureInfo CurrencyCulture = CultureInfo.GetCultureInfo("en-ZA");
         private static readonly IReadOnlyList<BudgetIconOption> BudgetIconOptions =
         [
@@ -154,7 +154,9 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
         private string? actionErrorMessage;
         private BudgetWorkspaceView budgetWorkspaceView = BudgetWorkspaceView.BudgetItems;
         private BudgetDetailView budgetDetailView = BudgetDetailView.Transactions;
-        private BudgetBreakdownChartView budgetBreakdownChartView = BudgetBreakdownChartView.Pie;
+        private SalaryBreakdownChartType salaryBreakdownChartType = SalaryBreakdownChartType.Bar;
+        private BudgetBreakdownChartView budgetBreakdownChartView = BudgetBreakdownChartView.BudgetedSpend;
+        private BudgetItemBreakdownChartView selectedBudgetBreakdownChartView = BudgetItemBreakdownChartView.Pie;
         private DailySpendChartView dailySpendChartView = DailySpendChartView.Bar;
 
         private bool IsAnyDialogOpen =>
@@ -478,7 +480,45 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
             }
         }
 
+        private IReadOnlyList<BudgetBreakdownItem> ActualBudgetBreakdownItems
+        {
+            get
+            {
+                if (SelectedSalary == null)
+                {
+                    return [];
+                }
+
+                return FilteredBudgets
+                    .Where(budget => !IsIncomeSystemBudget(budget))
+                    .Select(budget => new BudgetBreakdownItem(
+                        budget.Name,
+                        budget.SpentAmount,
+                        budget.SpentAmount,
+                        budget.TransactionCount,
+                        budget.IsSystemGenerated))
+                    .Where(item => item.Amount > 0m)
+                    .OrderByDescending(item => item.Amount)
+                    .ThenBy(item => item.Name)
+                    .ToList();
+            }
+        }
+
+        private IReadOnlyList<BudgetBreakdownItem> SalaryPieBreakdownItems =>
+            budgetBreakdownChartView == BudgetBreakdownChartView.ActualSpend
+                ? ActualBudgetBreakdownItems
+                : BudgetBreakdownItems;
+
+        private IReadOnlyList<BudgetBreakdownItem> SalaryBreakdownItems => SalaryPieBreakdownItems;
+
+        private bool IsSpendBreakdownSelected =>
+            budgetBreakdownChartView is BudgetBreakdownChartView.BudgetedSpend or BudgetBreakdownChartView.ActualSpend;
+
         private decimal BudgetBreakdownTotal => SelectedSalary?.Amount ?? BudgetBreakdownItems.Sum(item => item.Amount);
+
+        private decimal SalaryPieBreakdownTotal => budgetBreakdownChartView == BudgetBreakdownChartView.ActualSpend
+            ? ActualBudgetBreakdownItems.Sum(item => item.Amount)
+            : BudgetBreakdownTotal;
 
         private decimal MaxBudgetBreakdownAmount => BudgetBreakdownItems.Count == 0
             ? 0m
@@ -486,7 +526,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
 
         private ApexCharts.ApexChartOptions<BudgetBreakdownItem> GetSalaryBreakdownPieOptions()
         {
-            return BudgetBreakdownItems.Count > 6
+            return SalaryPieBreakdownItems.Count > 6
                 ? salaryBreakdownPieLegendOptions
                 : salaryBreakdownPieOptions;
         }
@@ -695,6 +735,35 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
         {
             budgetBreakdownChartView = view;
         }
+
+        private void SetSelectedBudgetBreakdownChartView(BudgetItemBreakdownChartView view)
+        {
+            selectedBudgetBreakdownChartView = view;
+        }
+
+        private void SetSalaryBreakdownChartType(SalaryBreakdownChartType value)
+        {
+            salaryBreakdownChartType = value;
+        }
+
+        private string GetSalaryBreakdownChartTypeButtonClass(SalaryBreakdownChartType value)
+        {
+            return salaryBreakdownChartType == value
+                ? "plain-panel-action active-view-button"
+                : "plain-panel-action";
+        }
+
+        private string SalaryPieChartKey => $"{selectedSalaryKey}:salary-pie:{budgetBreakdownChartView}:{salaryBreakdownChartType}";
+
+        private string SalaryBarChartKey => $"{selectedSalaryKey}:salary-bar:{budgetBreakdownChartView}:{salaryBreakdownChartType}";
+
+        private string SalaryExpectationChartKey => $"{selectedSalaryKey}:salary-expectations:{budgetBreakdownChartView}";
+
+        private string SelectedBudgetPieChartKey => $"{selectedSalaryKey}:{selectedBudgetItemId}:budget-pie:{selectedBudgetBreakdownChartView}";
+
+        private string SelectedBudgetBarChartKey => $"{selectedSalaryKey}:{selectedBudgetItemId}:budget-bar:{selectedBudgetBreakdownChartView}";
+
+        private string DailySpendChartKey => $"{selectedSalaryKey}:{selectedBudgetItemId}:daily:{dailySpendChartView}";
 
         private static void ApplyBudgetExpectationMarker(ApexCharts.DataPoint<BudgetBreakdownItem> point)
         {
@@ -1841,12 +1910,12 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
 
         private decimal GetBudgetBreakdownPercent(decimal amount)
         {
-            if (BudgetBreakdownTotal <= 0m)
+            if (SalaryPieBreakdownTotal <= 0m)
             {
                 return 0m;
             }
 
-            return Math.Max(0m, amount / BudgetBreakdownTotal * 100m);
+            return Math.Max(0m, amount / SalaryPieBreakdownTotal * 100m);
         }
 
         private decimal GetSelectedBudgetBreakdownPercent(decimal amount)
@@ -2098,11 +2167,23 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
             Breakdown
         }
 
-        private enum BudgetBreakdownChartView
+        private enum SalaryBreakdownChartType
         {
             Pie,
-            Bar,
+            Bar
+        }
+
+        private enum BudgetBreakdownChartView
+        {
+            BudgetedSpend,
+            ActualSpend,
             Expectations
+        }
+
+        private enum BudgetItemBreakdownChartView
+        {
+            Pie,
+            Bar
         }
 
         private enum DailySpendChartView
