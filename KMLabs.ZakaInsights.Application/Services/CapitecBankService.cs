@@ -304,21 +304,10 @@ namespace KMLabs.ZakaInsights.Application.Services
             if (!account.AccountType.Name.Contains("credit", StringComparison.OrdinalIgnoreCase))
                 throw new InvalidOperationException("Credit utilization is only available for credit accounts.");
 
-            var statement = account.Statements.OrderByDescending(item => item.ToDate).ThenByDescending(item => item.Id).FirstOrDefault()
+            var latestStatement = account.Statements.OrderByDescending(item => item.ToDate).ThenByDescending(item => item.Id).FirstOrDefault()
                 ?? throw new InvalidOperationException("A credit statement is required to calculate utilization.");
-            var creditLimit = Math.Max(statement.AvailableBalance + Math.Abs(statement.ClosingBalance), 0m);
-            var monthStart = new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1);
-            var points = new List<BankCreditUtilizationPoint>
-            {
-                new(monthStart, Math.Abs(statement.OpeningBalance))
-            };
-            points.AddRange(account.Statements
-                .SelectMany(item => item.Transactions)
-                .Where(item => !item.ParentTransactionId.HasValue)
-                .Where(item => item.Date.Date >= monthStart && item.Date.Date <= DateTime.Today)
-                .GroupBy(item => item.Date.Date)
-                .OrderBy(group => group.Key)
-                .Select(group => new BankCreditUtilizationPoint(group.Key, Math.Abs(group.OrderBy(item => item.Id).Last().Balance))));
+            var creditLimit = GetCapitecCreditLimit(latestStatement);
+            var points = BuildCapitecTransactionLedgerUtilizationPoints(account.Statements);
 
             return new BankCreditUtilizationInfo(creditLimit, account.UtilizationTargetPercent, points);
         }
@@ -1352,6 +1341,57 @@ namespace KMLabs.ZakaInsights.Application.Services
         private static DateTime AsUtcDate(DateTime value)
         {
             return DateTime.SpecifyKind(value.Date, DateTimeKind.Utc);
+        }
+
+        private static decimal GetCapitecCreditLimit(DataAccess.Banks.Capitec.Entities.Statement statement)
+        {
+            return Math.Max(statement.AvailableBalance + Math.Abs(statement.ClosingBalance), 0m);
+        }
+
+        private static IReadOnlyList<BankCreditUtilizationPoint> BuildCapitecTransactionLedgerUtilizationPoints(
+            IEnumerable<DataAccess.Banks.Capitec.Entities.Statement> statements)
+        {
+            var orderedStatements = statements
+                .OrderBy(statement => statement.ToDate)
+                .ThenBy(statement => statement.Id)
+                .ToList();
+            var latestStatementByMonth = orderedStatements
+                .GroupBy(statement => new DateTime(statement.ToDate.Year, statement.ToDate.Month, 1))
+                .ToDictionary(
+                    group => group.Key,
+                    group => group.OrderByDescending(statement => statement.ToDate).ThenByDescending(statement => statement.Id).First());
+            var statementMonths = latestStatementByMonth.Keys.OrderBy(month => month).ToList();
+            var transactions = orderedStatements
+                .SelectMany(statement => statement.Transactions)
+                .Where(transaction => !transaction.ParentTransactionId.HasValue)
+                .OrderBy(transaction => transaction.Date)
+                .ThenBy(transaction => transaction.Id)
+                .ToList();
+            var points = new List<BankCreditUtilizationPoint>();
+            var utilized = 0m;
+            var transactionIndex = 0;
+
+            foreach (var month in statementMonths)
+            {
+                var monthEndExclusive = month.AddMonths(1);
+                while (transactionIndex < transactions.Count &&
+                    transactions[transactionIndex].Date.Date < monthEndExclusive)
+                {
+                    var transaction = transactions[transactionIndex];
+                    utilized += Math.Abs(transaction.MoneyOut ?? 0m);
+                    utilized += Math.Abs(transaction.Fee ?? 0m);
+                    utilized -= Math.Abs(transaction.MoneyIn ?? 0m);
+                    utilized = Math.Max(utilized, 0m);
+                    transactionIndex++;
+                }
+
+                points.Add(new BankCreditUtilizationPoint(
+                    month,
+                    utilized,
+                    GetCapitecCreditLimit(latestStatementByMonth[month])));
+            }
+
+            return points;
         }
 
         private sealed record CapitecSummaryTransaction(

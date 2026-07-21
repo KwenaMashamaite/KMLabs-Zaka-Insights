@@ -2,7 +2,6 @@ using KMLabs.ZakaInsights.Domain.Providers;
 using KMLabs.ZakaInsights.DTOs.Financial;
 using KMLabs.ZakaInsights.Web.Clients;
 using KMLabs.ZakaInsights.Web.Features.Accounts.Services;
-using KMLabs.ZakaInsights.Web.Shared.Charts;
 using Microsoft.AspNetCore.Components;
 using Microsoft.JSInterop;
 using System.Globalization;
@@ -15,6 +14,14 @@ namespace KMLabs.ZakaInsights.Web.Features.Accounts.Pages
         {
             Accounts,
             Utilization
+        }
+
+        private enum CreditUtilizationPeriod
+        {
+            ThreeMonths,
+            SixMonths,
+            TwelveMonths,
+            Custom
         }
 
         private const string AllFilterValue = "";
@@ -56,7 +63,10 @@ namespace KMLabs.ZakaInsights.Web.Features.Accounts.Pages
         private ZInStatementHistory? selectedStatementDocument;
         private ZInCreditUtilization? combinedCreditUtilization;
         private AccountsWorkspaceView workspaceView;
-        private readonly ApexCharts.ApexChartOptions<ZInCreditUtilizationPoint> utilizationChartOptions =
+        private CreditUtilizationPeriod utilizationPeriod = CreditUtilizationPeriod.SixMonths;
+        private DateTime? utilizationFromDate = new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1).AddMonths(-5);
+        private DateTime? utilizationToDate = DateTime.Today;
+        private readonly ApexCharts.ApexChartOptions<MonthlyCreditUtilizationPoint> utilizationChartOptions =
             CreateUtilizationChartOptions();
 
         private static IReadOnlyList<FinancialProvider> ProviderOptions => FinancialProviders.All;
@@ -97,7 +107,34 @@ namespace KMLabs.ZakaInsights.Web.Features.Accounts.Pages
 
         private string CombinedCreditSelectionKey => string.Join(
             "|",
-            FilteredCreditAccounts.Select(account => $"{account.Provider}:{account.AccountNumber}"));
+            FilteredCreditAccounts.Select(account => $"{account.Provider}:{account.AccountNumber}")) +
+            $":{utilizationPeriod}:{utilizationFromDate:O}:{utilizationToDate:O}";
+
+        private IReadOnlyList<ZInCreditUtilizationPoint> VisibleUtilizationPoints => combinedCreditUtilization?.Points
+            .Where(point => !GetUtilizationPeriodStart().HasValue || point.Date.Date >= GetUtilizationPeriodStart()!.Value)
+            .Where(point => !GetUtilizationPeriodEnd().HasValue || point.Date.Date <= GetUtilizationPeriodEnd()!.Value)
+            .OrderBy(point => point.Date)
+            .ToList() ?? [];
+
+        private IReadOnlyList<MonthlyCreditUtilizationPoint> MonthlyUtilizationPoints => VisibleUtilizationPoints
+            .GroupBy(point => new DateTime(point.Date.Year, point.Date.Month, 1))
+            .OrderBy(group => group.Key)
+            .Select(group =>
+            {
+                var latestPoint = group.OrderBy(point => point.Date).Last();
+                var utilizationPercent = latestPoint.CreditLimit > 0m
+                    ? latestPoint.UtilizedAmount / latestPoint.CreditLimit * 100m
+                    : 0m;
+
+                return new MonthlyCreditUtilizationPoint(
+                    group.Key,
+                    utilizationPercent,
+                    latestPoint.UtilizedAmount,
+                    latestPoint.CreditLimit);
+            })
+            .ToList();
+
+        private bool IsUtilizationCustomDateRange => utilizationPeriod == CreditUtilizationPeriod.Custom;
 
         private bool IsSaveDisabled => isSaving || string.IsNullOrWhiteSpace(accountName);
 
@@ -310,14 +347,60 @@ namespace KMLabs.ZakaInsights.Web.Features.Accounts.Pages
             }
         }
 
-        private decimal CombinedUtilizedAmount => combinedCreditUtilization?.Points.LastOrDefault()?.UtilizedAmount ?? 0m;
+        private MonthlyCreditUtilizationPoint? LatestMonthlyUtilizationPoint => MonthlyUtilizationPoints.LastOrDefault();
 
-        private string FormatCombinedUtilizationPercent()
+        private decimal LatestVisibleUtilizationPercent => LatestMonthlyUtilizationPoint?.UtilizationPercent ?? 0m;
+
+        private decimal LatestVisibleUtilizedAmount => LatestMonthlyUtilizationPoint?.UtilizedAmount ?? 0m;
+
+        private decimal PeakVisibleUtilizationPercent => MonthlyUtilizationPoints.Count == 0
+            ? 0m
+            : MonthlyUtilizationPoints.Max(point => point.UtilizationPercent);
+
+        private Task OnUtilizationPeriodChanged(CreditUtilizationPeriod value)
         {
-            var creditLimit = combinedCreditUtilization?.CreditLimit ?? 0m;
-            return creditLimit > 0m
-                ? $"{CombinedUtilizedAmount / creditLimit * 100m:N1}%"
-                : "Not available";
+            utilizationPeriod = value;
+            if (value == CreditUtilizationPeriod.Custom)
+            {
+                utilizationFromDate ??= new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1).AddMonths(-5);
+                utilizationToDate ??= DateTime.Today;
+            }
+
+            return Task.CompletedTask;
+        }
+
+        private Task OnUtilizationFromDateChanged(DateTime? value)
+        {
+            utilizationFromDate = value;
+            utilizationPeriod = CreditUtilizationPeriod.Custom;
+            return Task.CompletedTask;
+        }
+
+        private Task OnUtilizationToDateChanged(DateTime? value)
+        {
+            utilizationToDate = value;
+            utilizationPeriod = CreditUtilizationPeriod.Custom;
+            return Task.CompletedTask;
+        }
+
+        private DateTime? GetUtilizationPeriodStart()
+        {
+            var currentMonth = new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1);
+            return utilizationPeriod switch
+            {
+                CreditUtilizationPeriod.ThreeMonths => currentMonth.AddMonths(-2),
+                CreditUtilizationPeriod.SixMonths => currentMonth.AddMonths(-5),
+                CreditUtilizationPeriod.TwelveMonths => currentMonth.AddMonths(-11),
+                CreditUtilizationPeriod.Custom => utilizationFromDate?.Date,
+                _ => null
+            };
+        }
+
+        private DateTime? GetUtilizationPeriodEnd()
+        {
+            return utilizationPeriod == CreditUtilizationPeriod.Custom
+                ? utilizationToDate?.Date
+                : DateTime.Today;
         }
 
         private bool IsSelected(ZInAccount account) =>
@@ -492,24 +575,134 @@ namespace KMLabs.ZakaInsights.Web.Features.Accounts.Pages
             return displayValue.ToString("dd MMM yyyy HH:mm", CultureInfo.InvariantCulture);
         }
 
-        private static ApexCharts.ApexChartOptions<ZInCreditUtilizationPoint> CreateUtilizationChartOptions()
+        private static ApexCharts.ApexChartOptions<MonthlyCreditUtilizationPoint> CreateUtilizationChartOptions()
         {
-            var options = ZakaApexChartOptions.Currency<ZInCreditUtilizationPoint>();
+            var options = new ApexCharts.ApexChartOptions<MonthlyCreditUtilizationPoint>
+            {
+                Chart = new ApexCharts.Chart
+                {
+                    Toolbar = new ApexCharts.Toolbar
+                    {
+                        Show = false
+                    }
+                },
+                Tooltip = new ApexCharts.Tooltip
+                {
+                    Y = new ApexCharts.TooltipY
+                    {
+                        Formatter = """
+                            function(value, options) {
+                                if (value === null || value === undefined || isNaN(value)) {
+                                    return value;
+                                }
+
+                                if (options && options.seriesIndex === 1) {
+                                    return 'R' + Number(value).toLocaleString('en-ZA', {
+                                        minimumFractionDigits: 2,
+                                        maximumFractionDigits: 2
+                                    });
+                                }
+
+                                const point = options.w.config.series[0].data[options.dataPointIndex];
+                                const amount = point && point.itemsData && point.itemsData.UtilizedAmount !== undefined
+                                    ? Number(point.itemsData.UtilizedAmount)
+                                    : null;
+                                const amountText = amount === null
+                                    ? ''
+                                    : ' / R' + amount.toLocaleString('en-ZA', {
+                                        minimumFractionDigits: 2,
+                                        maximumFractionDigits: 2
+                                    });
+
+                                return Number(value).toFixed(1) + '%' + amountText;
+                            }
+                            """
+                    }
+                },
+                DataLabels = new ApexCharts.DataLabels
+                {
+                    Enabled = true,
+                    Formatter = """
+                        function(value, options) {
+                            if (options && options.seriesIndex === 1) {
+                                return 'R' + Number(value || 0).toLocaleString('en-ZA', {
+                                    maximumFractionDigits: 0
+                                });
+                            }
+
+                            return Number(value || 0).toFixed(1) + '%';
+                        }
+                        """
+                },
+                PlotOptions = new ApexCharts.PlotOptions
+                {
+                    Bar = new ApexCharts.PlotOptionsBar
+                    {
+                        BorderRadius = 4,
+                        ColumnWidth = "46%"
+                    }
+                },
+                Yaxis =
+                [
+                    new ApexCharts.YAxis
+                    {
+                        Min = 0,
+                        Max = 100,
+                        Title = new ApexCharts.AxisTitle
+                        {
+                            Text = "Utilization"
+                        },
+                        Labels = new ApexCharts.YAxisLabels
+                        {
+                            Formatter = """
+                                function(value) {
+                                    return Number(value || 0).toFixed(0) + '%';
+                                }
+                                """
+                        }
+                    },
+                    new ApexCharts.YAxis
+                    {
+                        Opposite = true,
+                        Title = new ApexCharts.AxisTitle
+                        {
+                            Text = "Balance used"
+                        },
+                        Labels = new ApexCharts.YAxisLabels
+                        {
+                            Formatter = """
+                                function(value) {
+                                    return 'R' + Number(value || 0).toLocaleString('en-ZA', {
+                                        maximumFractionDigits: 0
+                                    });
+                                }
+                                """
+                        }
+                    }
+                ]
+            };
             options.Xaxis = new ApexCharts.XAxis
             {
-                Type = ApexCharts.XAxisType.Datetime,
+                Title = new ApexCharts.AxisTitle
+                {
+                    Text = "Statement month"
+                },
                 Labels = new ApexCharts.XAxisLabels
                 {
-                    Format = "dd MMM",
-                    DatetimeUTC = false
+                    Rotate = -45
                 }
-            };
-            options.Tooltip!.X = new ApexCharts.TooltipX
-            {
-                Format = "dd MMM yyyy"
             };
 
             return options;
+        }
+
+        private sealed record MonthlyCreditUtilizationPoint(
+            DateTime Month,
+            decimal UtilizationPercent,
+            decimal UtilizedAmount,
+            decimal CreditLimit)
+        {
+            public string MonthLabel => Month.ToString("MMM yyyy", CultureInfo.InvariantCulture);
         }
     }
 }

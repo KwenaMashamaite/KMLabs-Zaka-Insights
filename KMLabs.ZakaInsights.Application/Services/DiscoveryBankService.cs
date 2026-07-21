@@ -326,29 +326,23 @@ namespace KMLabs.ZakaInsights.Application.Services
             if (account.AccountType != DiscoveryAccountType.CreditCard)
                 throw new InvalidOperationException("Credit utilization is only available for credit accounts.");
 
-            var statement = account.Statements
-                .OfType<DiscoveryCreditCardStatement>()
+            var statements = await _db.CreditCardStatements
+                .AsNoTracking()
+                .Include(statement => statement.Transactions)
+                .Where(statement => statement.AccountId == account.Id)
+                .OrderBy(statement => statement.PeriodTo)
+                .ThenBy(statement => statement.Id)
+                .ToListAsync(ct);
+
+            var latestStatement = statements
                 .OrderByDescending(item => item.PeriodTo)
                 .ThenByDescending(item => item.Id)
                 .FirstOrDefault()
                 ?? throw new InvalidOperationException("A credit statement is required to calculate utilization.");
-            var monthStart = new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1);
-            var utilized = Math.Max(statement.OpeningBalance, 0m);
-            var points = new List<BankCreditUtilizationPoint> { new(monthStart, utilized) };
 
-            foreach (var day in account.Statements
-                .SelectMany(item => item.Transactions)
-                .Where(item => !item.ParentTransactionId.HasValue)
-                .Where(item => item.Date.Date >= monthStart && item.Date.Date <= DateTime.Today)
-                .OrderBy(item => item.Date)
-                .GroupBy(item => item.Date.Date))
-            {
-                utilized += day.Sum(item => item.IsCredit ? -item.Amount : item.Amount);
-                utilized = Math.Max(utilized, 0m);
-                points.Add(new BankCreditUtilizationPoint(day.Key, utilized));
-            }
+            var points = BuildDiscoveryTransactionLedgerUtilizationPoints(statements);
 
-            return new BankCreditUtilizationInfo(statement.CreditLimit, account.UtilizationTargetPercent, points);
+            return new BankCreditUtilizationInfo(latestStatement.CreditLimit, account.UtilizationTargetPercent, points);
         }
 
         /// <inheritdoc />
@@ -1342,6 +1336,50 @@ namespace KMLabs.ZakaInsights.Application.Services
         private static DateTime AsUtcDate(DateTime value)
         {
             return DateTime.SpecifyKind(value.Date, DateTimeKind.Utc);
+        }
+
+        private static IReadOnlyList<BankCreditUtilizationPoint> BuildDiscoveryTransactionLedgerUtilizationPoints(
+            IEnumerable<DiscoveryCreditCardStatement> statements)
+        {
+            var orderedStatements = statements
+                .OrderBy(statement => statement.PeriodTo)
+                .ThenBy(statement => statement.Id)
+                .ToList();
+            var latestStatementByMonth = orderedStatements
+                .GroupBy(statement => new DateTime(statement.PeriodTo.Year, statement.PeriodTo.Month, 1))
+                .ToDictionary(
+                    group => group.Key,
+                    group => group.OrderByDescending(statement => statement.PeriodTo).ThenByDescending(statement => statement.Id).First());
+            var statementMonths = latestStatementByMonth.Keys.OrderBy(month => month).ToList();
+            var transactions = orderedStatements
+                .SelectMany(statement => statement.Transactions)
+                .Where(transaction => !transaction.ParentTransactionId.HasValue)
+                .OrderBy(transaction => transaction.Date)
+                .ThenBy(transaction => transaction.Id)
+                .ToList();
+            var points = new List<BankCreditUtilizationPoint>();
+            var utilized = 0m;
+            var transactionIndex = 0;
+
+            foreach (var month in statementMonths)
+            {
+                var monthEndExclusive = month.AddMonths(1);
+                while (transactionIndex < transactions.Count &&
+                    transactions[transactionIndex].Date.Date < monthEndExclusive)
+                {
+                    var transaction = transactions[transactionIndex];
+                    utilized += transaction.IsCredit ? -transaction.Amount : transaction.Amount;
+                    utilized = Math.Max(utilized, 0m);
+                    transactionIndex++;
+                }
+
+                points.Add(new BankCreditUtilizationPoint(
+                    month,
+                    utilized,
+                    latestStatementByMonth[month].CreditLimit));
+            }
+
+            return points;
         }
 
         private static bool TryParseAccountType(string accountType, out DiscoveryAccountType parsedAccountType)

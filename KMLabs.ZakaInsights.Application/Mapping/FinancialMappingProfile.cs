@@ -126,11 +126,19 @@ namespace KMLabs.ZakaInsights.Application.Mapping
             return new ZInCreditUtilization(
                 source.CreditLimit,
                 source.TargetPercent,
-                source.Points.Select(point => new ZInCreditUtilizationPoint(
-                    point.Date,
-                    point.UtilizedAmount,
-                    source.CreditLimit,
-                    targetAmount)).ToList());
+                source.Points.Select(point =>
+                {
+                    var creditLimit = point.CreditLimit ?? source.CreditLimit;
+                    var pointTargetAmount = source.TargetPercent.HasValue
+                        ? creditLimit * source.TargetPercent.Value / 100m
+                        : targetAmount;
+
+                    return new ZInCreditUtilizationPoint(
+                        point.Date,
+                        point.UtilizedAmount,
+                        creditLimit,
+                        pointTargetAmount);
+                }).ToList());
         }
     }
 }

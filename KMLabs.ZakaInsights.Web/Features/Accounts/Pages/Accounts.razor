@@ -78,23 +78,70 @@
                     }
                     else if (combinedCreditUtilization != null)
                     {
-                        <div class="budget-stats utilization-stats combined-utilization-stats">
-                            <div><span>Combined credit limit</span><strong>@FormatMoney(combinedCreditUtilization.CreditLimit)</strong></div>
-                            <div>
-                                <span>Current utilization</span>
-                                <strong>@FormatMoney(CombinedUtilizedAmount)</strong>
-                                <small>@FormatCombinedUtilizationPercent()</small>
+                        <div class="combined-utilization-heading">
+                            <div class="panel-subheading">
+                                <span>Credit utilization over time</span>
                             </div>
-                            <div><span>Accounts</span><strong>@FilteredCreditAccounts.Count</strong></div>
+                            <div class="date-filter-group utilization-period-filter @(IsUtilizationCustomDateRange ? "custom-date-filter-group" : string.Empty)">
+                                <MudSelect T="CreditUtilizationPeriod"
+                                           Label="Period"
+                                           Variant="Variant.Outlined"
+                                           Margin="Margin.Dense"
+                                           Value="utilizationPeriod"
+                                           ValueChanged="OnUtilizationPeriodChanged"
+                                           ListClass="month-filter-list"
+                                           PopoverClass="month-filter-popover">
+                                    <MudSelectItem Value="CreditUtilizationPeriod.ThreeMonths">Last 3 months</MudSelectItem>
+                                    <MudSelectItem Value="CreditUtilizationPeriod.SixMonths">Last 6 months</MudSelectItem>
+                                    <MudSelectItem Value="CreditUtilizationPeriod.TwelveMonths">Last 12 months</MudSelectItem>
+                                    <MudSelectItem Value="CreditUtilizationPeriod.Custom">Custom date</MudSelectItem>
+                                </MudSelect>
+                                @if (IsUtilizationCustomDateRange)
+                                {
+                                    <MudDatePicker Label="From"
+                                                   Variant="Variant.Outlined"
+                                                   Margin="Margin.Dense"
+                                                   Date="utilizationFromDate"
+                                                   DateChanged="OnUtilizationFromDateChanged" />
+                                    <MudDatePicker Label="To"
+                                                   Variant="Variant.Outlined"
+                                                   Margin="Margin.Dense"
+                                                   Date="utilizationToDate"
+                                                   DateChanged="OnUtilizationToDateChanged" />
+                                }
+                            </div>
                         </div>
-                        <div class="apex-chart-panel utilization-chart combined-utilization-chart">
-                            <ApexCharts.ApexChart @key="CombinedCreditSelectionKey" TItem="ZInCreditUtilizationPoint" Height="360" Options="utilizationChartOptions">
-                                <ApexCharts.ApexPointSeries TItem="ZInCreditUtilizationPoint" Items="combinedCreditUtilization.Points" Name="Utilized"
-                                                               SeriesType="ApexCharts.SeriesType.Line" XValue="point => point.Date" YValue="point => point.UtilizedAmount" />
-                                <ApexCharts.ApexPointSeries TItem="ZInCreditUtilizationPoint" Items="combinedCreditUtilization.Points" Name="Combined credit limit"
-                                                               SeriesType="ApexCharts.SeriesType.Line" XValue="point => point.Date" YValue="point => point.CreditLimit" />
-                            </ApexCharts.ApexChart>
-                        </div>
+                        @if (MonthlyUtilizationPoints.Count == 0)
+                        {
+                            <div class="budget-empty-state utilization-empty-state">
+                                <strong>No utilization history in this period</strong>
+                                <span>Monthly credit utilization from imported statements will appear here.</span>
+                            </div>
+                        }
+                        else
+                        {
+                            <div class="budget-stats utilization-stats combined-utilization-stats">
+                                <div><span>Combined credit limit</span><strong>@FormatMoney(combinedCreditUtilization.CreditLimit)</strong></div>
+                                <div>
+                                    <span>Latest utilization</span>
+                                    <strong>@LatestVisibleUtilizationPercent.ToString("N1")%</strong>
+                                    <small>of @FormatMoney(LatestMonthlyUtilizationPoint?.CreditLimit)</small>
+                                </div>
+                                <div>
+                                    <span>Latest balance used</span>
+                                    <strong>@FormatMoney(LatestVisibleUtilizedAmount)</strong>
+                                    <small>Peak @PeakVisibleUtilizationPercent.ToString("N1")%</small>
+                                </div>
+                            </div>
+                            <div class="apex-chart-panel utilization-chart combined-utilization-chart">
+                                <ApexCharts.ApexChart @key="CombinedCreditSelectionKey" TItem="MonthlyCreditUtilizationPoint" Height="360" Options="utilizationChartOptions">
+                                    <ApexCharts.ApexPointSeries TItem="MonthlyCreditUtilizationPoint" Items="MonthlyUtilizationPoints" Name="Credit utilization"
+                                                               SeriesType="ApexCharts.SeriesType.Bar" XValue="point => point.MonthLabel" YValue="point => point.UtilizationPercent" />
+                                    <ApexCharts.ApexPointSeries TItem="MonthlyCreditUtilizationPoint" Items="MonthlyUtilizationPoints" Name="Balance used"
+                                                               SeriesType="ApexCharts.SeriesType.Line" XValue="point => point.MonthLabel" YValue="point => point.UtilizedAmount" />
+                                </ApexCharts.ApexChart>
+                            </div>
+                        }
                     }
                 </section>
             }
