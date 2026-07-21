@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.RegularExpressions;
 using System.Transactions;
 using AutoMapper;
@@ -34,7 +35,9 @@ namespace KMLabs.ZakaInsights.Application.Services
     public sealed class BudgetService : IBudgetService, IBudgetPeriodAutomationService
     {
         private const string SystemBudgetName = "Unallocated spend";
-        private const string IncomeSystemBudgetName = "Income";
+        private const string IncomeSystemBudgetName = "Other Income";
+        private const string SalaryCategoryName = "Salary";
+        private static readonly CultureInfo CurrencyCulture = CultureInfo.GetCultureInfo("en-ZA");
 
         private readonly BudgetsDbContext _budgetsDb;
         private readonly CategorizationDbContext _categorizationDb;
@@ -1125,11 +1128,18 @@ namespace KMLabs.ZakaInsights.Application.Services
             BudgetItemEntity budget,
             CancellationToken ct)
         {
-            return await GetUnallocatedCandidateTransactionsAsync(
+            var transactions = await GetUnallocatedCandidateTransactionsAsync(
                 budget.FromDate,
                 budget.ToDate,
                 includeMoneyIn: true,
                 ct);
+
+            return transactions
+                .Where(transaction => !string.Equals(
+                    transaction.Category?.Trim(),
+                    SalaryCategoryName,
+                    StringComparison.OrdinalIgnoreCase))
+                .ToList();
         }
 
         private async Task<IReadOnlyList<BudgetTransaction>> GetUnallocatedCandidateTransactionsAsync(
@@ -2216,17 +2226,18 @@ namespace KMLabs.ZakaInsights.Application.Services
             var period = GetBudgetPeriod(normalizedMonth, budget.PayDay);
             var budgetId = budget.Id;
             var userId = budget.UserId;
-            var exists = await _budgetsDb.BudgetItems
+            var query = _budgetsDb.BudgetItems
                 .AsNoTracking()
-                .AnyAsync(
-                    item => item.UserId == userId &&
-                        item.BudgetId == budgetId &&
-                        item.BudgetMonth == normalizedMonth &&
-                        item.IsSystemGenerated &&
-                        (name == IncomeSystemBudgetName
-                            ? item.Name == IncomeSystemBudgetName
-                            : item.Name != IncomeSystemBudgetName),
-                    ct);
+                .Where(item => item.UserId == userId &&
+                    item.BudgetId == budgetId &&
+                    item.BudgetMonth == normalizedMonth &&
+                    item.IsSystemGenerated);
+
+            query = IsIncomeSystemBudgetName(name)
+                ? query.Where(item => item.Name == IncomeSystemBudgetName)
+                : query.Where(item => item.Name != IncomeSystemBudgetName);
+
+            var exists = await query.AnyAsync(ct);
 
             if (exists)
             {
@@ -2254,7 +2265,12 @@ namespace KMLabs.ZakaInsights.Application.Services
         private static bool IsIncomeSystemBudget(BudgetItemEntity budget)
         {
             return budget.IsSystemGenerated &&
-                string.Equals(budget.Name, IncomeSystemBudgetName, StringComparison.OrdinalIgnoreCase);
+                IsIncomeSystemBudgetName(budget.Name);
+        }
+
+        private static bool IsIncomeSystemBudgetName(string? name)
+        {
+            return string.Equals(name, IncomeSystemBudgetName, StringComparison.OrdinalIgnoreCase);
         }
 
         private static string GetSystemBudgetName(BudgetItemEntity budget)
@@ -2482,7 +2498,7 @@ namespace KMLabs.ZakaInsights.Application.Services
             if (amount > available)
             {
                 throw new InvalidOperationException(
-                    $"Only {available:C} is available from the selected budget month.");
+                    $"Only {available.ToString("C", CurrencyCulture)} is available from the selected budget month.");
             }
 
             return budget;
