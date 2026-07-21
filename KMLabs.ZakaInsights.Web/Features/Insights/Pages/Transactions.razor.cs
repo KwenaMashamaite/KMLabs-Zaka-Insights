@@ -1350,7 +1350,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
             try
             {
                 overrideHistory = await ZakaInsightsClient.GetAsync<IReadOnlyList<ZInTransactionOverrideHistoryEntry>>(
-                    $"api/financial-data/providers/{transaction.ProviderKey}/transactions/{transaction.Id}/override-history");
+                    $"api/financial-data/providers/{Uri.EscapeDataString(transaction.ProviderKey)}/transactions/{transaction.Id}/override-history");
             }
             catch (Exception ex)
             {
