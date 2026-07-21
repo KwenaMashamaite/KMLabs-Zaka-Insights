@@ -203,6 +203,13 @@ namespace KMLabs.ZakaInsights.Application.Providers
             CancellationToken ct) =>
             _bankService.GetTransactionOverrideHistoryAsync(transactionId, ct);
 
+        public Task<IReadOnlyList<ZInTransactionOverrideRule>> GetTransactionOverrideRulesAsync(
+            CancellationToken ct) =>
+            _bankService.GetTransactionOverrideRulesAsync(ct);
+
+        public Task DeleteTransactionOverrideRuleAsync(int ruleId, CancellationToken ct) =>
+            _bankService.DeleteTransactionOverrideRuleAsync(ruleId, ct);
+
         private static DiscoveryBankTransactionSortBy MapSort(ZInTransactionSortBy sortBy)
         {
             return sortBy switch

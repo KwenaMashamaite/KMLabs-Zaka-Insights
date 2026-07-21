@@ -20,7 +20,8 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
 {
     private const string ContentType = "application/pdf";
     private const string BudgetsFolder = "Budgets";
-    private const string IncomeSystemBudgetName = "Income";
+    private const string IncomeSystemBudgetName = "Other Income";
+    private const string UnallocatedSystemBudgetName = "Unallocated spend";
     private const string Purple = "#5034BE";
     private const string PurpleAccent = "#6D47FF";
     private const string PurpleLight = "#EEE9FF";
@@ -543,11 +544,11 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
 
                         var parentBackground = parentRowIndex++ % 2 == 0 ? Soft : "#E8E8ED";
                         ParentCategoryDataCell(table.Cell(), category.Name, parentBackground);
-                        ParentCategoryDataCell(table.Cell(), Percent(category.BudgetAmount, report.Income), parentBackground, true);
-                        ParentCategoryDataCell(table.Cell(), Money(category.BudgetAmount), parentBackground, true);
+                        ParentCategoryDataCell(table.Cell(), category.AllocationLabel(report.Income), parentBackground, true);
+                        ParentCategoryDataCell(table.Cell(), category.BudgetLabel, parentBackground, true);
                         ParentCategoryDataCell(table.Cell(), Money(category.Actual), parentBackground, true);
-                        ParentCategoryDataCell(table.Cell(), Money(category.Variance), parentBackground, true);
-                        ParentCategoryDataCell(table.Cell(), $"{category.Usage:0.0}%", parentBackground, true);
+                        ParentCategoryDataCell(table.Cell(), category.VarianceLabel, parentBackground, true);
+                        ParentCategoryDataCell(table.Cell(), category.UsageLabel, parentBackground, true);
                         ParentCategoryDataCell(table.Cell(), category.StatusLabel, parentBackground, false, category.StatusColor);
 
                         foreach (var subcategory in category.Transactions
@@ -1724,6 +1725,7 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
             .Concat(Categories.Where(item => item.Status == BudgetStatus.TargetMet && item.Transactions.Count > 0))
             .Concat(Categories.Where(item => item.Status == BudgetStatus.TargetNotMet && item.Transactions.Count > 0))
             .Concat(Categories.Where(item => item.Status == BudgetStatus.Underspent && item.Transactions.Count > 0))
+            .Concat(Categories.Where(item => item.Status == BudgetStatus.NotBudgeted && item.Transactions.Count > 0))
             .ToList();
 
         public decimal TotalOverspend => Overspent.Sum(item => item.Variance);
@@ -1834,11 +1836,11 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
                 Categories.Select(category => new BudgetAnalysisCategory(
                     category.Name,
                     Money(category.BudgetAmount),
-                    category.BudgetItem.IsMinimumAmount ? "Minimum" : "Maximum",
+                    category.IsUnallocatedSpend ? "Not budgeted" : category.BudgetItem.IsMinimumAmount ? "Minimum" : "Maximum",
                     category.StatusLabel,
                     Money(category.Actual),
-                    VarianceLabel(category.Variance),
-                    $"{category.Usage:0.0}%",
+                    category.IsUnallocatedSpend ? "Not budgeted" : VarianceLabel(category.Variance),
+                    category.UsageLabel,
                     Percent(category.Actual, TotalSpend),
                     category.Transactions.Count,
                     category.Transactions.OrderByDescending(item => item.Amount).Take(3)
@@ -1992,19 +1994,27 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
         public BudgetItem BudgetItem { get; }
         public IReadOnlyList<BudgetTransaction> Transactions { get; }
         public string Name => BudgetItem.Name;
-        public decimal BudgetAmount => BudgetItem.Amount;
+        public bool IsUnallocatedSpend => BudgetItem.IsSystemGenerated &&
+            string.Equals(BudgetItem.Name, UnallocatedSystemBudgetName, StringComparison.OrdinalIgnoreCase);
+        public decimal BudgetAmount => IsUnallocatedSpend ? 0m : BudgetItem.Amount;
         public decimal Actual => Transactions.Sum(item => item.Amount);
         public decimal Variance => Actual - BudgetAmount;
         public decimal Usage => BudgetAmount <= 0m ? Actual > 0m ? 100m : 0m : Actual / BudgetAmount * 100m;
-        public BudgetStatus Status => BudgetItem.IsMinimumAmount
+        public BudgetStatus Status => IsUnallocatedSpend
+            ? BudgetStatus.NotBudgeted
+            : BudgetItem.IsMinimumAmount
             ? Actual >= BudgetAmount ? BudgetStatus.TargetMet : BudgetStatus.TargetNotMet
             : Actual > BudgetAmount ? BudgetStatus.Overspent : Actual == BudgetAmount ? BudgetStatus.OnBudget : BudgetStatus.Underspent;
+        public string BudgetLabel => IsUnallocatedSpend ? "-" : Money(BudgetAmount);
+        public string VarianceLabel => IsUnallocatedSpend ? "-" : Money(Variance);
+        public string UsageLabel => IsUnallocatedSpend ? "-" : $"{Usage:0.0}%";
         public string StatusLabel => Status switch
         {
             BudgetStatus.Overspent => "Overspent",
             BudgetStatus.OnBudget => "On budget",
             BudgetStatus.TargetMet => "Target met",
             BudgetStatus.TargetNotMet => "Target not met",
+            BudgetStatus.NotBudgeted => "Not budgeted",
             _ => "Underspent"
         };
 
@@ -2014,6 +2024,7 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
             BudgetStatus.TargetNotMet => Red,
             BudgetStatus.TargetMet => Green,
             BudgetStatus.OnBudget => Muted,
+            BudgetStatus.NotBudgeted => Muted,
             _ => Green
         };
 
@@ -2023,8 +2034,11 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
             BudgetStatus.TargetNotMet => RedLight,
             BudgetStatus.TargetMet => GreenLight,
             BudgetStatus.OnBudget => "#F3F3F6",
+            BudgetStatus.NotBudgeted => "#F3F3F6",
             _ => GreenLight
         };
+
+        public string AllocationLabel(decimal income) => IsUnallocatedSpend ? "-" : Percent(BudgetAmount, income);
     }
 
     private sealed record DailySpend(DateTime Date, decimal Amount);
@@ -2036,6 +2050,7 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
         OnBudget,
         TargetMet,
         TargetNotMet,
-        Underspent
+        Underspent,
+        NotBudgeted
     }
 }

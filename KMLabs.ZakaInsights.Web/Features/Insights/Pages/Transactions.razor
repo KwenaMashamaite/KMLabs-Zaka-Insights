@@ -45,11 +45,13 @@
                                 <MudButtonGroup Color="Color.Primary" Variant="Variant.Outlined" Size="Size.Medium">
                                     <MudButton Class="@GetViewButtonClass(InsightView.Transactions)" OnClick="() => SetActiveView(InsightView.Transactions)">Transactions</MudButton>
                                     <MudButton Class="@GetViewButtonClass(InsightView.Categories)" OnClick="() => SetActiveView(InsightView.Categories)">Categories</MudButton>
+                                    <MudButton Class="@GetViewButtonClass(InsightView.Overrides)" OnClick="() => SetActiveView(InsightView.Overrides)">Overrides</MudButton>
                                 </MudButtonGroup>
                         }
                         @if (insightMode == InsightMode.BuiltIn &&
-                             (activeView != InsightView.Categories ||
-                              categoryWorkspaceView == CategoryWorkspaceView.DerivedCategories))
+                             (activeView == InsightView.Transactions ||
+                              (activeView == InsightView.Categories &&
+                               categoryWorkspaceView == CategoryWorkspaceView.DerivedCategories)))
                         {
                             <MudButton Variant="Variant.Outlined"
                                        Color="Color.Primary"
@@ -69,7 +71,7 @@
                     </div>
                 </div>
 
-                @if (sortExpanded && insightMode == InsightMode.BuiltIn)
+                @if (sortExpanded && insightMode == InsightMode.BuiltIn && activeView != InsightView.Overrides)
                 {
                     <div class="insights-sort-panel">
                         <MudSelect T="string"
@@ -97,7 +99,7 @@
                     </div>
                 }
 
-                @if (filtersExpanded && insightMode == InsightMode.BuiltIn)
+                @if (filtersExpanded && insightMode == InsightMode.BuiltIn && activeView != InsightView.Overrides)
                 {
                     <div class="insights-filter-panel inline-filters">
                         @if (activeView == InsightView.Categories)
@@ -475,7 +477,7 @@
                         </div>
                     </div>
                 }
-                else if (activeView is InsightView.Transactions or InsightView.Categories)
+                else if (activeView is InsightView.Transactions or InsightView.Categories or InsightView.Overrides)
                 {
                     @if (activeView == InsightView.Categories &&
                          !isCategoryDialogOpen &&
@@ -668,6 +670,146 @@
                                             <td class="transaction-actions-cell"></td>
                                         </tr>
                                     </tfoot>
+                                </table>
+                            </div>
+                        </div>
+                    }
+                    else if (activeView == InsightView.Overrides)
+                    {
+                        @if (!string.IsNullOrWhiteSpace(overrideRulesErrorMessage))
+                        {
+                            <MudAlert Severity="Severity.Error" Variant="Variant.Outlined">
+                                @overrideRulesErrorMessage
+                            </MudAlert>
+                        }
+
+                        <div class="override-rules-toolbar">
+                            <div class="override-rules-search">
+                                <MudTextField T="string"
+                                              @bind-Value="overrideRuleSearch"
+                                              Placeholder="Search future overrides"
+                                              Variant="Variant.Outlined"
+                                              Margin="Margin.Dense"
+                                              Immediate="true"
+                                              Clearable="true"
+                                              Adornment="Adornment.Start"
+                                              AdornmentIcon="@Icons.Material.Rounded.Search" />
+                            </div>
+                        </div>
+
+                        <div class="transactions-table-shell override-rules-table-shell">
+                            <div class="transactions-table-header">
+                                <table class="insights-native-table override-rules-table">
+                                    <colgroup>
+                                        <col style="width: 11%;" />
+                                        <col style="width: 31%;" />
+                                        <col style="width: 17%;" />
+                                        <col style="width: 17%;" />
+                                        <col style="width: 16%;" />
+                                        <col style="width: 8%;" />
+                                    </colgroup>
+                                    <thead>
+                                        <tr>
+                                            <th>
+                                                <button type="button" class="table-sort-header" @onclick="() => ToggleOverrideRuleSort(OverrideRuleSortColumn.Provider)">
+                                                    <span>Bank</span>
+                                                    @if (overrideRuleSortColumn == OverrideRuleSortColumn.Provider)
+                                                    {
+                                                        <MudIcon Icon="@OverrideRuleSortIcon" Size="Size.Small" />
+                                                    }
+                                                </button>
+                                            </th>
+                                            <th>
+                                                <button type="button" class="table-sort-header" @onclick="() => ToggleOverrideRuleSort(OverrideRuleSortColumn.Description)">
+                                                    <span>Description match</span>
+                                                    @if (overrideRuleSortColumn == OverrideRuleSortColumn.Description)
+                                                    {
+                                                        <MudIcon Icon="@OverrideRuleSortIcon" Size="Size.Small" />
+                                                    }
+                                                </button>
+                                            </th>
+                                            <th>
+                                                <button type="button" class="table-sort-header" @onclick="() => ToggleOverrideRuleSort(OverrideRuleSortColumn.Category)">
+                                                    <span>Original category</span>
+                                                    @if (overrideRuleSortColumn == OverrideRuleSortColumn.Category)
+                                                    {
+                                                        <MudIcon Icon="@OverrideRuleSortIcon" Size="Size.Small" />
+                                                    }
+                                                </button>
+                                            </th>
+                                            <th>
+                                                <button type="button" class="table-sort-header" @onclick="() => ToggleOverrideRuleSort(OverrideRuleSortColumn.OverrideCategory)">
+                                                    <span>Future category</span>
+                                                    @if (overrideRuleSortColumn == OverrideRuleSortColumn.OverrideCategory)
+                                                    {
+                                                        <MudIcon Icon="@OverrideRuleSortIcon" Size="Size.Small" />
+                                                    }
+                                                </button>
+                                            </th>
+                                            <th>
+                                                <button type="button" class="table-sort-header" @onclick="() => ToggleOverrideRuleSort(OverrideRuleSortColumn.Created)">
+                                                    <span>Created</span>
+                                                    @if (overrideRuleSortColumn == OverrideRuleSortColumn.Created)
+                                                    {
+                                                        <MudIcon Icon="@OverrideRuleSortIcon" Size="Size.Small" />
+                                                    }
+                                                </button>
+                                            </th>
+                                            <th class="transaction-actions-cell" aria-label="Actions"></th>
+                                        </tr>
+                                    </thead>
+                                </table>
+                            </div>
+                            <div class="transactions-table-body">
+                                <table class="insights-native-table override-rules-table">
+                                    <colgroup>
+                                        <col style="width: 11%;" />
+                                        <col style="width: 31%;" />
+                                        <col style="width: 17%;" />
+                                        <col style="width: 17%;" />
+                                        <col style="width: 16%;" />
+                                        <col style="width: 8%;" />
+                                    </colgroup>
+                                    <tbody>
+                                        @if (isLoadingOverrideRules)
+                                        {
+                                            <tr>
+                                                <td colspan="6" class="table-empty-cell">Loading future override rules...</td>
+                                            </tr>
+                                        }
+                                        else if (FilteredTransactionOverrideRules.Count == 0)
+                                        {
+                                            <tr>
+                                                <td colspan="6" class="table-empty-cell">
+                                                    @(string.IsNullOrWhiteSpace(overrideRuleSearch)
+                                                        ? "No future override rules are active."
+                                                        : "No future override rules match your search.")
+                                                </td>
+                                            </tr>
+                                        }
+                                        else
+                                        {
+                                            @foreach (var rule in FilteredTransactionOverrideRules)
+                                            {
+                                                <tr>
+                                                    <td>@FormatProviderName(rule.Provider)</td>
+                                                    <td>@rule.Description</td>
+                                                    <td>@rule.Category</td>
+                                                    <td>@rule.OverrideCategory</td>
+                                                    <td>@rule.CreatedAtUtc.ToLocalTime().ToString("dd MMM yyyy, HH:mm")</td>
+                                                    <td class="transaction-actions-cell">
+                                                        <MudButton Variant="Variant.Outlined"
+                                                                   Color="Color.Primary"
+                                                                   Size="Size.Small"
+                                                                   StartIcon="@Icons.Material.Rounded.Cancel"
+                                                                   OnClick="() => OpenCancelOverrideRuleDialog(rule)">
+                                                            Cancel
+                                                        </MudButton>
+                                                    </td>
+                                                </tr>
+                                            }
+                                        }
+                                    </tbody>
                                 </table>
                             </div>
                         </div>
@@ -1351,6 +1493,50 @@
                 }
             </MudPaper>
         </section>
+    }
+
+    @if (isCancelOverrideRuleDialogOpen && overrideRulePendingCancellation != null)
+    {
+        <div class="savings-modal-backdrop">
+            <div class="savings-target-modal compact-budget-dialog" @onclick:stopPropagation>
+                <div class="modal-header">
+                    <div>
+                        <span>Future override</span>
+                        <h3>Cancel override rule</h3>
+                    </div>
+                    <button type="button" @onclick="CloseCancelOverrideRuleDialog" aria-label="Close cancel override rule dialog">
+                        <MudIcon Icon="@Icons.Material.Rounded.Close" Size="Size.Small" />
+                    </button>
+                </div>
+
+                @if (!string.IsNullOrWhiteSpace(overrideRulesErrorMessage))
+                {
+                    <MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Dense="true">
+                        @overrideRulesErrorMessage
+                    </MudAlert>
+                }
+
+                <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Dense="true">
+                    Stop assigning <strong>@overrideRulePendingCancellation.OverrideCategory</strong> to future transactions matching
+                    <strong>@overrideRulePendingCancellation.Description</strong>? Existing transactions will not be changed.
+                </MudAlert>
+
+                <div class="modal-actions">
+                    <MudButton Variant="Variant.Outlined"
+                               Color="Color.Primary"
+                               Disabled="isCancellingOverrideRule"
+                               OnClick="CloseCancelOverrideRuleDialog">
+                        Keep rule
+                    </MudButton>
+                    <MudButton Variant="Variant.Filled"
+                               Color="Color.Error"
+                               Disabled="isCancellingOverrideRule"
+                               OnClick="ConfirmCancelOverrideRuleAsync">
+                        @(isCancellingOverrideRule ? "Cancelling..." : "Cancel rule")
+                    </MudButton>
+                </div>
+            </div>
+        </div>
     }
 
     @if (isDeleteCategoryDialogOpen && categoryPendingDeletion != null)

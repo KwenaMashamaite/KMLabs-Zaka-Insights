@@ -827,6 +827,37 @@ namespace KMLabs.ZakaInsights.Application.Services
         }
 
         /// <inheritdoc />
+        public async Task<IReadOnlyList<ZInTransactionOverrideRule>> GetTransactionOverrideRulesAsync(
+            CancellationToken ct = default)
+        {
+            var rules = await _db.TransactionCategoryOverrideRules
+                .AsNoTracking()
+                .Where(rule => rule.UserId == _currentUser.UserId)
+                .OrderByDescending(rule => rule.CreatedAtUtc)
+                .ThenBy(rule => rule.Description)
+                .ToListAsync(ct);
+
+            return _mapper.Map<IReadOnlyList<ZInTransactionOverrideRule>>(rules);
+        }
+
+        /// <inheritdoc />
+        public async Task DeleteTransactionOverrideRuleAsync(int ruleId, CancellationToken ct = default)
+        {
+            var rule = await _db.TransactionCategoryOverrideRules
+                .SingleOrDefaultAsync(
+                    item => item.Id == ruleId && item.UserId == _currentUser.UserId,
+                    ct);
+
+            if (rule == null)
+            {
+                return;
+            }
+
+            _db.TransactionCategoryOverrideRules.Remove(rule);
+            await _db.SaveChangesAsync(ct);
+        }
+
+        /// <inheritdoc />
         public async Task<IReadOnlyList<TransactionSummary>> GetTransactionSummariesAsync(
             DiscoveryBankTransactionFilter filter,
             CancellationToken ct = default)

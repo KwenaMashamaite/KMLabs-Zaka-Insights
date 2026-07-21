@@ -335,6 +335,35 @@ namespace KMLabs.ZakaInsights.Api.Controllers
                 history));
         }
 
+        /// <summary>Gets active category override rules that apply to future imported transactions.</summary>
+        /// <param name="ct">Stops the request when the client disconnects.</param>
+        /// <returns>The current user's active future override rules across all providers.</returns>
+        [HttpGet("transaction-override-rules")]
+        public async Task<IActionResult> GetTransactionOverrideRules(CancellationToken ct)
+        {
+            var rules = await _financialDataService.GetTransactionOverrideRulesAsync(ct);
+            return Ok(ApiResponse<IReadOnlyList<ZInTransactionOverrideRule>>.SuccessResponse(
+                "Future transaction override rules retrieved successfully.",
+                rules));
+        }
+
+        /// <summary>Stops a category override rule from applying to future imported transactions.</summary>
+        /// <param name="provider">The provider key that owns the rule.</param>
+        /// <param name="ruleId">The provider rule identifier.</param>
+        /// <param name="ct">Stops the request when the client disconnects.</param>
+        /// <returns>A success response after the rule is removed.</returns>
+        [HttpDelete("providers/{provider}/transaction-override-rules/{ruleId:int}")]
+        public async Task<IActionResult> DeleteTransactionOverrideRule(
+            string provider,
+            int ruleId,
+            CancellationToken ct)
+        {
+            await _financialDataService.DeleteTransactionOverrideRuleAsync(provider, ruleId, ct);
+            return Ok(ApiResponse<object>.SuccessResponse(
+                "Future transaction override rule cancelled successfully.",
+                new { }));
+        }
+
         /// <summary>
         /// Sets a user-defined transaction description override.
         /// </summary>

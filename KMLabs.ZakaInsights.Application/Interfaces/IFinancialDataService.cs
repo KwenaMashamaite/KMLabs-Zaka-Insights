@@ -221,5 +221,20 @@ namespace KMLabs.ZakaInsights.Application.Interfaces
             string provider,
             int transactionId,
             CancellationToken ct = default);
+
+        /// <summary>Gets all active category override rules that apply to future imported transactions.</summary>
+        /// <param name="ct">A token used to cancel the request.</param>
+        /// <returns>The current user's rules across all financial providers.</returns>
+        Task<IReadOnlyList<ZInTransactionOverrideRule>> GetTransactionOverrideRulesAsync(
+            CancellationToken ct = default);
+
+        /// <summary>Removes a future category override rule without changing existing transactions.</summary>
+        /// <param name="provider">The provider key that owns the rule.</param>
+        /// <param name="ruleId">The provider rule identifier.</param>
+        /// <param name="ct">A token used to cancel the request.</param>
+        Task DeleteTransactionOverrideRuleAsync(
+            string provider,
+            int ruleId,
+            CancellationToken ct = default);
     }
 }

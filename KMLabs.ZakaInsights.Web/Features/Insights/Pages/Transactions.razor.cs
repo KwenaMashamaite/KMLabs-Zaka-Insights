@@ -224,6 +224,15 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
         private IReadOnlyList<ZInTransactionOverrideHistoryEntry> overrideHistory = Array.Empty<ZInTransactionOverrideHistoryEntry>();
         private bool isLoadingOverrideHistory;
         private string? overrideHistoryErrorMessage;
+        private IReadOnlyList<ZInTransactionOverrideRule> transactionOverrideRules = Array.Empty<ZInTransactionOverrideRule>();
+        private ZInTransactionOverrideRule? overrideRulePendingCancellation;
+        private bool isLoadingOverrideRules;
+        private bool isCancelOverrideRuleDialogOpen;
+        private bool isCancellingOverrideRule;
+        private string? overrideRulesErrorMessage;
+        private string? overrideRuleSearch;
+        private OverrideRuleSortColumn? overrideRuleSortColumn;
+        private TransactionSortDirection overrideRuleSortDirection = TransactionSortDirection.Ascending;
         private IReadOnlyList<TransactionCategory> transactionCategories = Array.Empty<TransactionCategory>();
         private IReadOnlyList<TransactionCategoryRuleOptions> categoryRuleOptions = Array.Empty<TransactionCategoryRuleOptions>();
         private List<SaveTransactionCategoryRuleRequest> categoryRules = [];
@@ -237,6 +246,60 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
                     string.IsNullOrWhiteSpace(customTransactionCategorySearch) ||
                     category.Name.Contains(customTransactionCategorySearch.Trim(), StringComparison.OrdinalIgnoreCase))
                 .ToList();
+
+        private IReadOnlyList<ZInTransactionOverrideRule> FilteredTransactionOverrideRules
+        {
+            get
+            {
+                IEnumerable<ZInTransactionOverrideRule> rules = transactionOverrideRules;
+                var search = Clean(overrideRuleSearch);
+                if (search != null)
+                {
+                    rules = rules.Where(rule =>
+                        FormatProviderName(rule.Provider).Contains(search, StringComparison.OrdinalIgnoreCase) ||
+                        rule.Description.Contains(search, StringComparison.OrdinalIgnoreCase) ||
+                        rule.Category.Contains(search, StringComparison.OrdinalIgnoreCase) ||
+                        rule.OverrideCategory.Contains(search, StringComparison.OrdinalIgnoreCase));
+                }
+
+                if (!overrideRuleSortColumn.HasValue)
+                {
+                    return rules.ToList();
+                }
+
+                rules = (overrideRuleSortColumn.Value, overrideRuleSortDirection) switch
+                {
+                    (OverrideRuleSortColumn.Provider, TransactionSortDirection.Ascending) =>
+                        rules.OrderBy(rule => FormatProviderName(rule.Provider), StringComparer.OrdinalIgnoreCase),
+                    (OverrideRuleSortColumn.Provider, TransactionSortDirection.Descending) =>
+                        rules.OrderByDescending(rule => FormatProviderName(rule.Provider), StringComparer.OrdinalIgnoreCase),
+                    (OverrideRuleSortColumn.Description, TransactionSortDirection.Ascending) =>
+                        rules.OrderBy(rule => rule.Description, StringComparer.OrdinalIgnoreCase),
+                    (OverrideRuleSortColumn.Description, TransactionSortDirection.Descending) =>
+                        rules.OrderByDescending(rule => rule.Description, StringComparer.OrdinalIgnoreCase),
+                    (OverrideRuleSortColumn.Category, TransactionSortDirection.Ascending) =>
+                        rules.OrderBy(rule => rule.Category, StringComparer.OrdinalIgnoreCase),
+                    (OverrideRuleSortColumn.Category, TransactionSortDirection.Descending) =>
+                        rules.OrderByDescending(rule => rule.Category, StringComparer.OrdinalIgnoreCase),
+                    (OverrideRuleSortColumn.OverrideCategory, TransactionSortDirection.Ascending) =>
+                        rules.OrderBy(rule => rule.OverrideCategory, StringComparer.OrdinalIgnoreCase),
+                    (OverrideRuleSortColumn.OverrideCategory, TransactionSortDirection.Descending) =>
+                        rules.OrderByDescending(rule => rule.OverrideCategory, StringComparer.OrdinalIgnoreCase),
+                    (OverrideRuleSortColumn.Created, TransactionSortDirection.Ascending) =>
+                        rules.OrderBy(rule => rule.CreatedAtUtc),
+                    (OverrideRuleSortColumn.Created, TransactionSortDirection.Descending) =>
+                        rules.OrderByDescending(rule => rule.CreatedAtUtc),
+                    _ => rules
+                };
+
+                return rules.ToList();
+            }
+        }
+
+        private string OverrideRuleSortIcon =>
+            overrideRuleSortDirection == TransactionSortDirection.Ascending
+                ? Icons.Material.Rounded.ArrowUpward
+                : Icons.Material.Rounded.ArrowDownward;
 
         private IReadOnlyList<InsightMetric> Metrics =>
             new[]
@@ -275,12 +338,14 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
         {
             InsightView.Transactions => $"{transactions.Count:N0} transactions",
             InsightView.Categories => "Categories",
+            InsightView.Overrides => $"{transactionOverrideRules.Count:N0} future overrides",
             _ => $"{transactions.Count:N0} transactions"
         };
 
         private string DateRangeLabel =>
-            activeView == InsightView.Categories &&
-            categoryWorkspaceView == CategoryWorkspaceView.TransactionCategories
+            activeView == InsightView.Overrides ||
+            (activeView == InsightView.Categories &&
+             categoryWorkspaceView == CategoryWorkspaceView.TransactionCategories)
                 ? string.Empty
                 : BuildDateRangeLabel(
                     activeView == InsightView.Categories ? categoryFromDate : fromDate,
@@ -641,6 +706,10 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
             {
                 activeView = InsightView.Categories;
             }
+            else if (string.Equals(InitialView, "overrides", StringComparison.OrdinalIgnoreCase))
+            {
+                activeView = InsightView.Overrides;
+            }
             else
             {
                 activeView = InsightView.Transactions;
@@ -783,6 +852,29 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
             {
                 await LoadSelectedCategoryTransactionsAsync();
             }
+            else if (activeView == InsightView.Overrides)
+            {
+                await LoadTransactionOverrideRulesAsync();
+            }
+        }
+
+        private void ToggleOverrideRuleSort(OverrideRuleSortColumn column)
+        {
+            if (overrideRuleSortColumn != column)
+            {
+                overrideRuleSortColumn = column;
+                overrideRuleSortDirection = TransactionSortDirection.Ascending;
+                return;
+            }
+
+            if (overrideRuleSortDirection == TransactionSortDirection.Ascending)
+            {
+                overrideRuleSortDirection = TransactionSortDirection.Descending;
+                return;
+            }
+
+            overrideRuleSortColumn = null;
+            overrideRuleSortDirection = TransactionSortDirection.Ascending;
         }
 
         private Task OnInsightModeChanged(InsightMode mode)
@@ -2039,6 +2131,75 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
             {
                 categoryDetailView = CategoryDetailView.Transactions;
                 await LoadSelectedCategoryTransactionsAsync();
+            }
+        }
+
+        private async Task LoadTransactionOverrideRulesAsync()
+        {
+            isLoadingOverrideRules = true;
+            overrideRulesErrorMessage = null;
+
+            try
+            {
+                transactionOverrideRules = await ZakaInsightsClient
+                    .GetAsync<IReadOnlyList<ZInTransactionOverrideRule>>(
+                        "api/financial-data/transaction-override-rules");
+            }
+            catch (Exception ex)
+            {
+                transactionOverrideRules = [];
+                overrideRulesErrorMessage = ex.Message;
+            }
+            finally
+            {
+                isLoadingOverrideRules = false;
+            }
+        }
+
+        private void OpenCancelOverrideRuleDialog(ZInTransactionOverrideRule rule)
+        {
+            overrideRulePendingCancellation = rule;
+            overrideRulesErrorMessage = null;
+            isCancelOverrideRuleDialogOpen = true;
+        }
+
+        private void CloseCancelOverrideRuleDialog()
+        {
+            if (isCancellingOverrideRule)
+            {
+                return;
+            }
+
+            overrideRulePendingCancellation = null;
+            overrideRulesErrorMessage = null;
+            isCancelOverrideRuleDialogOpen = false;
+        }
+
+        private async Task ConfirmCancelOverrideRuleAsync()
+        {
+            if (overrideRulePendingCancellation == null || isCancellingOverrideRule)
+            {
+                return;
+            }
+
+            isCancellingOverrideRule = true;
+            overrideRulesErrorMessage = null;
+
+            try
+            {
+                await ZakaInsightsClient.DeleteAsync(
+                    $"api/financial-data/providers/{Uri.EscapeDataString(overrideRulePendingCancellation.Provider)}/transaction-override-rules/{overrideRulePendingCancellation.Id}");
+                overrideRulePendingCancellation = null;
+                isCancelOverrideRuleDialogOpen = false;
+                await LoadTransactionOverrideRulesAsync();
+            }
+            catch (Exception ex)
+            {
+                overrideRulesErrorMessage = ex.Message;
+            }
+            finally
+            {
+                isCancellingOverrideRule = false;
             }
         }
 
@@ -3470,6 +3631,11 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
             return FinancialProviders.Resolve(provider)?.Key ?? provider.Trim().ToLowerInvariant();
         }
 
+        private static string FormatProviderName(string provider)
+        {
+            return FinancialProviders.Resolve(provider)?.Name ?? provider;
+        }
+
         private static InsightTransactionRow ToInsightTransactionRow(ZInTransaction transaction)
         {
             var provider = FinancialProviders.Resolve(transaction.Provider)?.Name ?? transaction.Provider;
@@ -3528,7 +3694,17 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
             Overview,
             Transactions,
             Categories,
+            Overrides,
             Breakdown
+        }
+
+        private enum OverrideRuleSortColumn
+        {
+            Provider,
+            Description,
+            Category,
+            OverrideCategory,
+            Created
         }
 
         private enum InsightMode

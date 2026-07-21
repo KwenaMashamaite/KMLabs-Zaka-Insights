@@ -365,6 +365,30 @@ namespace KMLabs.ZakaInsights.Application.Services
             CancellationToken ct = default) =>
             GetProvider(provider).GetTransactionOverrideHistoryAsync(transactionId, ct);
 
+        /// <inheritdoc />
+        public async Task<IReadOnlyList<ZInTransactionOverrideRule>> GetTransactionOverrideRulesAsync(
+            CancellationToken ct = default)
+        {
+            var rules = new List<ZInTransactionOverrideRule>();
+            foreach (var provider in _providers.Values)
+            {
+                rules.AddRange(await provider.GetTransactionOverrideRulesAsync(ct));
+            }
+
+            return rules
+                .OrderByDescending(rule => rule.CreatedAtUtc)
+                .ThenBy(rule => rule.Provider)
+                .ThenBy(rule => rule.Description)
+                .ToList();
+        }
+
+        /// <inheritdoc />
+        public Task DeleteTransactionOverrideRuleAsync(
+            string provider,
+            int ruleId,
+            CancellationToken ct = default) =>
+            GetProvider(provider).DeleteTransactionOverrideRuleAsync(ruleId, ct);
+
         private IFinancialProviderAdapter GetProvider(string provider)
         {
             if (string.IsNullOrWhiteSpace(provider) || !_providers.TryGetValue(provider, out var adapter))

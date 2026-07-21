@@ -82,5 +82,9 @@ namespace KMLabs.ZakaInsights.Application.Providers
         Task<IReadOnlyList<ZInTransactionOverrideHistoryEntry>> GetTransactionOverrideHistoryAsync(
             int transactionId,
             CancellationToken ct);
+
+        Task<IReadOnlyList<ZInTransactionOverrideRule>> GetTransactionOverrideRulesAsync(CancellationToken ct);
+
+        Task DeleteTransactionOverrideRuleAsync(int ruleId, CancellationToken ct);
     }
 }
