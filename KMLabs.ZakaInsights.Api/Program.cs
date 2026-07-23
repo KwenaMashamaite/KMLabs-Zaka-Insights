@@ -1,3 +1,4 @@
+using KMLabs.Auditing.DataAccess.Extensions;
 using KMLabs.ZakaInsights.Agents.Extensions;
 using KMLabs.ZakaInsights.Api.Auth;
 using KMLabs.ZakaInsights.Api.ExceptionHandling;
@@ -26,6 +27,7 @@ try
 
     // Add services
     builder.Services.AddAgents(builder.Configuration);
+    builder.Services.AddAuditing(builder.Configuration);
     builder.Services.AddApplication(builder.Configuration);
     builder.Services.AddBudgetCreationJob(builder.Configuration);
     builder.Services.AddBudgetDocumentDeliveryJob(builder.Configuration);
@@ -76,6 +78,7 @@ try
     var app = builder.Build();
 
     await app.Services.ApplyMigrationsAsync();
+    await app.Services.ApplyAuditingMigrationsAsync();
 
     app.UseExceptionHandler();
 
