@@ -94,6 +94,16 @@ namespace KMLabs.ZakaInsights.Web.Components.Layout
                         tokenWindow <= TimeSpan.FromSeconds(warningSeconds) &&
                         dialogReason != SessionDialogReason.TokenExpiry)
                     {
+                        var warningWindowActivity = await GetLastActivityAsync(ct);
+                        var warningStartedAt = accessTokenExpiresAt!.Value
+                            .Subtract(TimeSpan.FromSeconds(warningSeconds));
+
+                        if (warningWindowActivity >= warningStartedAt &&
+                            await TryRefreshSessionAsync(isSilent: true))
+                        {
+                            continue;
+                        }
+
                         await ShowDialogAsync(SessionDialogReason.TokenExpiry, now + tokenWindow);
                     }
 
@@ -116,10 +126,7 @@ namespace KMLabs.ZakaInsights.Web.Components.Layout
                         continue;
                     }
 
-                    var lastActivityMilliseconds = await JsRuntime.InvokeAsync<long>(
-                        "zakaSessionMonitor.getLastActivityAt",
-                        ct);
-                    var lastActivity = DateTimeOffset.FromUnixTimeMilliseconds(lastActivityMilliseconds);
+                    var lastActivity = await GetLastActivityAsync(ct);
                     var inactivityTimeout = TimeSpan.FromMinutes(
                         Math.Max(1, SessionOptions.Value.InactivityTimeoutMinutes));
 
@@ -170,9 +177,14 @@ namespace KMLabs.ZakaInsights.Web.Components.Layout
 
         private async Task ContinueSessionAsync()
         {
+            await TryRefreshSessionAsync(isSilent: false);
+        }
+
+        private async Task<bool> TryRefreshSessionAsync(bool isSilent)
+        {
             if (isRefreshingSession)
             {
-                return;
+                return false;
             }
 
             isRefreshingSession = true;
@@ -184,25 +196,47 @@ namespace KMLabs.ZakaInsights.Web.Components.Layout
                     "zakaSessionMonitor.refreshSession");
                 if (refresh == null)
                 {
-                    refreshErrorMessage = "Your session could not be refreshed. Try again before the countdown ends.";
-                    return;
+                    if (!isSilent)
+                    {
+                        refreshErrorMessage = "Your session could not be refreshed. Try again before the countdown ends.";
+                    }
+
+                    return false;
                 }
 
                 var refreshedExpiry = new DateTimeOffset(refresh.ExpiresAt.ToUniversalTime());
                 accessTokenExpiresAt = refreshedExpiry;
                 UpdateAuthenticationState(refresh, refreshedExpiry);
-                await JsRuntime.InvokeVoidAsync("zakaSessionMonitor.resetActivity");
-                await CloseDialogAsync();
+                if (!isSilent)
+                {
+                    await JsRuntime.InvokeVoidAsync("zakaSessionMonitor.resetActivity");
+                    await CloseDialogAsync();
+                }
+
+                return true;
             }
             catch (JSException)
             {
-                refreshErrorMessage = "Your session could not be refreshed. Check your connection and try again.";
+                if (!isSilent)
+                {
+                    refreshErrorMessage = "Your session could not be refreshed. Check your connection and try again.";
+                }
+
+                return false;
             }
             finally
             {
                 isRefreshingSession = false;
                 await InvokeAsync(StateHasChanged);
             }
+        }
+
+        private async Task<DateTimeOffset> GetLastActivityAsync(CancellationToken ct)
+        {
+            var lastActivityMilliseconds = await JsRuntime.InvokeAsync<long>(
+                "zakaSessionMonitor.getLastActivityAt",
+                ct);
+            return DateTimeOffset.FromUnixTimeMilliseconds(lastActivityMilliseconds);
         }
 
         private void UpdateAuthenticationState(AuthTokenResponse refresh, DateTimeOffset refreshedExpiry)
