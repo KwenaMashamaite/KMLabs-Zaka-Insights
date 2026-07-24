@@ -1556,6 +1556,71 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
             return budget.IsMinimumAmount ? "Minimum target" : "Maximum target";
         }
 
+        private static string GetBudgetOverviewClass(BudgetItem budget)
+        {
+            if (budget.IsMinimumAmount)
+            {
+                return GetBudgetTargetShortfallAmount(budget) > 0m
+                    ? "budget-overview-card budget-overview-warning"
+                    : "budget-overview-card budget-overview-positive";
+            }
+
+            if (IsOverBudget(budget))
+            {
+                return "budget-overview-card budget-overview-warning";
+            }
+
+            return IsLowSpend(budget)
+                    ? "budget-overview-card budget-overview-low"
+                    : "budget-overview-card";
+        }
+
+        private static bool IsLowSpend(BudgetItem budget)
+        {
+            return !budget.IsSystemGenerated &&
+                !budget.IsMinimumAmount &&
+                budget.Amount > 0m &&
+                budget.SpentAmount / budget.Amount * 100m < 25m;
+        }
+
+        private static string GetBudgetOverviewProgressStyle(BudgetItem budget)
+        {
+            var width = GetBudgetProgressWidth(budget)
+                .ToString("0.##", CultureInfo.InvariantCulture);
+            return $"--width: {width}%;";
+        }
+
+        private static string GetBudgetOverviewStatusIcon(BudgetItem budget)
+        {
+            if (budget.IsMinimumAmount)
+            {
+                return GetBudgetTargetShortfallAmount(budget) > 0m
+                    ? Icons.Material.Rounded.ArrowDownward
+                    : Icons.Material.Rounded.ArrowUpward;
+            }
+
+            return IsOverBudget(budget)
+                ? Icons.Material.Rounded.ArrowUpward
+                : IsLowSpend(budget)
+                    ? Icons.Material.Rounded.Remove
+                    : Icons.Material.Rounded.Check;
+        }
+
+        private string GetBudgetOverviewStatusLabel(BudgetItem budget)
+        {
+            if (budget.IsMinimumAmount)
+            {
+                var shortfall = GetBudgetTargetShortfallAmount(budget);
+                return shortfall > 0m
+                    ? $"{FormatCurrency(shortfall)} below target"
+                    : $"{FormatCurrency(GetBudgetAmountAboveTarget(budget))} above target";
+            }
+
+            return IsOverBudget(budget)
+                ? $"{FormatCurrency(GetBudgetOverspendAmount(budget))} over budget"
+                : $"{FormatCurrency(GetBudgetRemainingAmount(budget))} remaining";
+        }
+
         private decimal GetSalaryUsage(Budget salary)
         {
             if (salary.Amount <= 0m)

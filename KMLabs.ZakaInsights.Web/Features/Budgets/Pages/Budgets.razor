@@ -327,99 +327,79 @@
                     }
                     else
                     {
-                        <div class="budget-detail-header">
-                            <div class="budget-detail-title">
-                                <span class="budget-detail-icon" aria-hidden="true">
+                        <div class="budget-overview-header">
+                            <div class="budget-overview-title">
+                                <span class="budget-overview-icon" aria-hidden="true">
                                     <MudIcon Icon="@GetBudgetIcon(SelectedBudget.Icon)" Size="Size.Medium" />
                                 </span>
                                 <div>
-                                    <span>@BudgetDetailContextLabel</span>
                                     <h3>@SelectedBudget.Name</h3>
-                                    <small>@BudgetDetailMetaLabel</small>
+                                    <small>@GetBudgetPeriodLabel(SelectedBudget)</small>
                                 </div>
                             </div>
                             @if (!SelectedBudget.IsSystemGenerated && !IsSelectedBudgetFinalized)
                             {
-                                <div class="budget-detail-actions">
+                                <div class="budget-overview-actions">
                                     <MudButton Variant="Variant.Outlined"
                                                Color="Color.Primary"
                                                Size="Size.Small"
+                                               StartIcon="@Icons.Material.Rounded.Edit"
                                                OnClick="OpenEditDialog">
-                                        Edit budget item
+                                        Edit
                                     </MudButton>
                                     <MudButton Variant="Variant.Outlined"
                                                Color="Color.Error"
                                                Size="Size.Small"
+                                               StartIcon="@Icons.Material.Rounded.DeleteOutline"
                                                OnClick="OpenDeleteBudgetDialog">
-                                        Remove budget item
+                                        Delete
                                     </MudButton>
                                 </div>
                             }
                         </div>
 
-                        @if (IsIncomeSystemBudget(SelectedBudget))
-                        {
-                            <div class="budget-stats budget-stats-compact">
-                                <div>
-                                    <span>Amount</span>
-                                    <strong>@FormatCurrency(SelectedBudget.SpentAmount)</strong>
-                                </div>
-                                <div>
-                                    <span>Transactions</span>
-                                    <strong>@SelectedBudget.TransactionCount.ToString("N0")</strong>
-                                </div>
+                        <div class="@GetBudgetOverviewClass(SelectedBudget)">
+                            <div class="budget-overview-spend">
+                                <span>@(IsIncomeSystemBudget(SelectedBudget) ? "Amount" : "Spent")</span>
+                                <strong>@FormatCurrency(SelectedBudget.SpentAmount)</strong>
+                                @if (!IsIncomeSystemBudget(SelectedBudget))
+                                {
+                                    <small>of @FormatCurrency(SelectedBudget.Amount) target</small>
+                                    <div class="budget-overview-progress"
+                                         style="@GetBudgetOverviewProgressStyle(SelectedBudget)"
+                                         aria-hidden="true">
+                                        <b></b>
+                                    </div>
+                                    <div class="budget-overview-status">
+                                        <MudIcon Icon="@GetBudgetOverviewStatusIcon(SelectedBudget)" Size="Size.Small" />
+                                        <strong>@GetBudgetOverviewStatusLabel(SelectedBudget)</strong>
+                                    </div>
+                                }
                             </div>
-                        }
-                        else
-                        {
-                            <div class="budget-stats">
+                            <div class="budget-overview-facts">
                                 <div>
-                                    <span>@GetBudgetAmountTargetLabel(SelectedBudget)</span>
-                                    <strong>@FormatCurrency(SelectedBudget.Amount)</strong>
+                                    <span class="budget-overview-fact-icon" aria-hidden="true">
+                                        <MudIcon Icon="@Icons.Material.Rounded.SwapHoriz" Size="Size.Small" />
+                                    </span>
+                                    <span>
+                                        <small>Transactions</small>
+                                        <strong>@SelectedBudget.TransactionCount.ToString("N0")</strong>
+                                    </span>
                                 </div>
-                                <div>
-                                    <span>Spent</span>
-                                    <strong>@FormatCurrency(SelectedBudget.SpentAmount)</strong>
-                                    <small>@GetBudgetUsage(SelectedBudget).ToString("0.#")%</small>
-                                </div>
-                                @if (SelectedBudget.IsMinimumAmount)
+                                @if (!IsIncomeSystemBudget(SelectedBudget))
                                 {
                                     <div>
-                                        <span>Target status</span>
-                                        @if (GetBudgetTargetShortfallAmount(SelectedBudget) > 0m)
-                                        {
-                                            <strong>Not met</strong>
-                                            <small>@FormatCurrency(GetBudgetTargetShortfallAmount(SelectedBudget)) short</small>
-                                        }
-                                        else
-                                        {
-                                            <strong>Met</strong>
-                                            <small>@FormatCurrency(GetBudgetAmountAboveTarget(SelectedBudget)) above target</small>
-                                        }
+                                        <span class="budget-overview-fact-icon" aria-hidden="true">
+                                            <MudIcon Icon="@Icons.Material.Rounded.TrackChanges" Size="Size.Small" />
+                                        </span>
+                                        <span>
+                                            <small>Target type</small>
+                                            <strong>@(SelectedBudget.IsMinimumAmount ? "Minimum" : "Maximum")</strong>
+                                        </span>
                                     </div>
                                 }
-                                else if (IsOverBudget(SelectedBudget))
-                                {
-                                    <div>
-                                        <span>Over budget</span>
-                                        <strong>@FormatCurrency(GetBudgetOverspendAmount(SelectedBudget))</strong>
-                                        <small>@GetBudgetOverspendUsage(SelectedBudget).ToString("0.#")%</small>
-                                    </div>
-                                }
-                                @if (!SelectedBudget.IsMinimumAmount)
-                                {
-                                    <div>
-                                        <span>Remaining</span>
-                                        <strong>@(SelectedBudget.IsSystemGenerated ? "N/A" : FormatCurrency(GetBudgetRemainingAmount(SelectedBudget)))</strong>
-                                        <small>@(SelectedBudget.IsSystemGenerated ? "N/A" : $"{GetBudgetRemainingUsage(SelectedBudget):0.#}%")</small>
-                                    </div>
-                                }
-                                <div>
-                                    <span>Transactions</span>
-                                    <strong>@SelectedBudget.TransactionCount.ToString("N0")</strong>
-                                </div>
                             </div>
-                        }
+                        </div>
 
                         <div class="budget-rule-summary">
                             <div class="panel-subheading">
