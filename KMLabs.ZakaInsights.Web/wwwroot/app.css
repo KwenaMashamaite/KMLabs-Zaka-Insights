@@ -4186,7 +4186,8 @@ body.dark-mode .savings-contribution-summary .overview-metric small {
 
 .savings-goal-list button em,
 .savings-goal-detail-header > strong,
-.savings-goal-header-actions > strong {
+.savings-goal-header-actions > strong,
+.savings-goal-title-row > strong {
     display: inline-flex;
     align-items: center;
     min-height: 24px;
@@ -4215,6 +4216,10 @@ body.dark-mode .savings-contribution-summary .overview-metric small {
 
 .savings-goal-header-actions button {
     min-height: 28px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
     padding: 0 10px;
     color: #050505;
     background: #ffffff;
@@ -4242,48 +4247,66 @@ body.dark-mode .savings-contribution-summary .overview-metric small {
 .savings-goal-detail-panel {
     height: 100%;
     max-height: none;
-    grid-template-rows: auto auto auto auto auto minmax(180px, 1fr);
+    grid-template-rows: auto auto minmax(180px, 1fr);
     overflow-y: auto;
     overflow-x: hidden;
     scrollbar-gutter: stable;
 }
 
-.savings-goal-detail-panel > .savings-goal-detail-header {
+.savings-goal-detail-panel > .savings-goal-overview {
     grid-row: 1;
 }
 
-.savings-goal-detail-panel > .savings-goal-stats {
+.savings-goal-detail-panel > .savings-target-section-heading {
     grid-row: 2;
 }
 
-.savings-goal-detail-panel > .savings-progress-track {
-    grid-row: 3;
-}
-
-.savings-goal-detail-panel > .savings-goal-actions {
-    grid-row: 4;
-}
-
-.savings-goal-detail-panel > .savings-target-section-heading {
-    grid-row: 5;
-}
-
 .savings-goal-detail-panel > .savings-target-list {
-    grid-row: 6;
+    grid-row: 3;
     height: 100%;
     max-height: none;
 }
 
-.savings-goal-detail-header h3 {
-    margin: 3px 0 4px;
-    color: #050505;
-    font-size: clamp(1.3rem, 2vw, 1.8rem);
-    line-height: 1.05;
-    font-weight: 950;
+.savings-goal-overview {
+    display: grid;
+    gap: 16px;
 }
 
-.savings-goal-detail-header span,
-.savings-goal-detail-header small,
+.savings-goal-title-row {
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.savings-goal-title-row > strong {
+    gap: 6px;
+    color: #1f5fae;
+    background: #eef6ff;
+    border: 1px solid #b7d7fb;
+}
+
+.savings-goal-title-row > strong::before {
+    width: 5px;
+    height: 5px;
+    content: "";
+    flex: 0 0 5px;
+    background: #2f8cff;
+    border-radius: 50%;
+}
+
+.savings-goal-detail-header h3 {
+    min-width: 0;
+    margin: 0;
+    color: #050505;
+    font-size: clamp(1.2rem, 1.6vw, 1.55rem);
+    line-height: 1.05;
+    font-weight: 950;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
 .savings-target-section-heading span {
     color: #5f5f5f;
     font-size: 0.75rem;
@@ -4294,33 +4317,76 @@ body.dark-mode .savings-contribution-summary .overview-metric small {
 
 .savings-goal-stats {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+    grid-template-columns: repeat(5, minmax(0, 1fr));
     gap: 10px;
 }
 
-.savings-goal-stats div {
+.savings-goal-stats .savings-goal-stat {
     min-width: 0;
     display: grid;
-    gap: 5px;
-    padding: 12px;
+    grid-template-columns: 32px minmax(0, 1fr);
+    grid-template-rows: auto auto;
+    column-gap: 10px;
+    row-gap: 2px;
+    align-items: center;
+    min-height: 70px;
+    padding: 12px 14px;
     background: #ffffff;
     border: 1px solid #d8d8d8;
     border-radius: 10px;
 }
 
-.savings-goal-stats div.allocation-needed {
-    border-color: #050505;
-    box-shadow: inset 0 0 0 1px #050505;
+.savings-goal-stat-icon {
+    width: 28px;
+    height: 28px;
+    grid-row: 1 / span 2;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: #3b82f6;
+    background: rgba(59, 130, 246, 0.09);
+    border: 1px solid rgba(59, 130, 246, 0.2);
+    border-radius: 8px;
 }
 
-.savings-goal-stats span {
+.savings-goal-stat-icon .mud-icon-root {
+    font-size: 1rem;
+}
+
+.savings-goal-stat.saved .savings-goal-stat-icon {
+    color: #72b84a;
+    background: rgba(114, 184, 74, 0.09);
+    border-color: rgba(114, 184, 74, 0.22);
+}
+
+.savings-goal-stat.target .savings-goal-stat-icon,
+.savings-goal-stat-icon.targets {
+    color: #d99800;
+    background: rgba(217, 152, 0, 0.09);
+    border-color: rgba(217, 152, 0, 0.22);
+}
+
+.savings-goal-stat.unplanned .savings-goal-stat-icon {
+    color: #9a6bd1;
+    background: rgba(154, 107, 209, 0.09);
+    border-color: rgba(154, 107, 209, 0.22);
+}
+
+.savings-goal-stat.ready .savings-goal-stat-icon {
+    color: #28a99e;
+    background: rgba(40, 169, 158, 0.09);
+    border-color: rgba(40, 169, 158, 0.22);
+}
+
+.savings-goal-stats .savings-goal-stat > span:not(.savings-goal-stat-icon),
+.savings-goal-progress-copy span {
     color: #5f5f5f;
     font-size: 0.68rem;
-    font-weight: 900;
-    text-transform: uppercase;
+    font-weight: 800;
 }
 
-.savings-goal-stats strong {
+.savings-goal-stats .savings-goal-stat > strong,
+.savings-goal-progress-copy strong {
     min-width: 0;
     color: #050505;
     font-size: 0.94rem;
@@ -4330,26 +4396,61 @@ body.dark-mode .savings-contribution-summary .overview-metric small {
     white-space: nowrap;
 }
 
-.savings-goal-actions {
-    display: flex;
+.savings-goal-progress-summary {
+    min-width: 0;
+    display: grid;
+    grid-template-columns: 28px auto minmax(120px, 1fr) 28px minmax(80px, 0.45fr);
     align-items: center;
-    justify-content: flex-end;
-    gap: 10px;
-    flex-wrap: wrap;
+    gap: 12px;
+    min-height: 62px;
+    padding: 12px 14px;
+    background: #ffffff;
+    border: 1px solid #d8d8d8;
+    border-radius: 10px;
 }
 
-.allocation-indicator {
-    min-height: 30px;
-    display: inline-flex;
-    align-items: center;
-    padding: 0 10px;
+.savings-goal-progress-copy {
+    min-width: 0;
+    display: grid;
+    gap: 2px;
+}
+
+.savings-goal-progress-summary .savings-progress-track {
+    grid-column: 3;
+    grid-row: 1;
+    height: 8px;
+}
+
+.savings-goal-progress-summary > .savings-goal-stat-icon {
+    grid-row: 1;
+}
+
+.savings-goal-progress-summary > .savings-goal-stat-icon.progress {
+    grid-column: 1;
+}
+
+.savings-goal-progress-summary > .progress-details {
+    grid-column: 2;
+    grid-row: 1;
+}
+
+.savings-goal-progress-summary > .savings-goal-stat-icon.targets {
+    grid-column: 4;
+}
+
+.savings-goal-progress-summary > .targets-details {
+    grid-column: 5;
+    grid-row: 1;
+}
+
+.savings-goal-more-menu .mud-icon-button {
+    width: 36px;
+    height: 36px;
+    padding: 0;
     color: #050505;
     background: #ffffff;
-    border: 1px solid #050505;
-    border-radius: 999px;
-    font-size: 0.72rem;
-    font-weight: 950;
-    text-transform: uppercase;
+    border: 1px solid #d8d8d8;
+    border-radius: 8px;
 }
 
 .savings-target-inline-form.compact {
@@ -4555,16 +4656,28 @@ body.dark-mode .savings-contribution-summary .overview-metric small {
 .savings-target-card {
     position: relative;
     display: grid;
-    gap: 8px;
-    padding: 14px 14px 14px 18px;
+    grid-template-columns:
+        minmax(180px, 1.25fr)
+        minmax(100px, 0.65fr)
+        minmax(115px, 0.75fr)
+        minmax(180px, 1fr)
+        112px
+        28px;
+    align-items: center;
+    gap: 0;
+    min-height: 64px;
+    padding: 8px 6px;
     background: #fbfbfb;
     border: 1px solid #d8d8d8;
-    border-radius: 10px;
+    border-radius: 8px;
+    overflow: visible;
 }
 
 .savings-target-list {
     min-height: 0;
     max-height: min(360px, 40vh);
+    align-content: start;
+    gap: 6px;
     overflow-y: auto;
     padding-right: 6px;
 }
@@ -4589,84 +4702,204 @@ body.dark-mode .savings-contribution-summary .overview-metric small {
     line-height: 1.35;
 }
 
-.savings-target-card > div:first-child {
+.savings-target-row-name {
+    min-width: 0;
     display: flex;
-    justify-content: space-between;
-    gap: 12px;
-    align-items: start;
-}
-
-.savings-target-dates {
-    display: flex;
-    flex-wrap: wrap;
+    align-items: center;
     gap: 8px;
+    padding: 0 12px;
 }
 
-.savings-target-dates span {
-    min-height: 24px;
+.savings-target-row-name .mud-icon-root {
+    width: 28px;
+    height: 28px;
     display: inline-flex;
     align-items: center;
-    padding: 0 8px;
-    color: #4f4f4f;
+    justify-content: center;
+    color: #5f5f5f;
     background: #ffffff;
-    border: 1px solid #dedede;
+    border: 1px solid #d8d8d8;
     border-radius: 999px;
-    font-size: 0.72rem;
-    font-weight: 850;
+    font-size: 16px;
+    flex: 0 0 28px;
 }
 
-.savings-target-card::before {
-    content: "";
+.savings-target-row-name strong {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.savings-target-row-date {
+    min-width: 0;
+    display: grid;
+    align-content: center;
+    gap: 2px;
+    min-height: 40px;
+    padding: 0 16px;
+    border-left: 1px solid #e0e0e0;
+}
+
+.savings-target-row-date span {
+    min-width: 0;
+    color: #6a6a6a;
+    font-size: 0.62rem;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.savings-target-row-date strong {
+    min-width: 0;
+    font-size: 0.74rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.savings-target-card .savings-target-row-progress {
+    min-width: 0;
+    display: grid;
+    gap: 4px;
+    min-height: 40px;
+    align-content: center;
+    padding: 0 16px;
+    border-left: 1px solid #e0e0e0;
+}
+
+.savings-target-row-progress > span {
+    color: #6a6a6a;
+    font-size: 0.62rem;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.savings-target-row-progress > div {
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+}
+
+.savings-target-row-progress small {
+    min-width: 22px;
+    color: #050505;
+    font-size: 0.7rem;
+    font-weight: 900;
+    white-space: nowrap;
+}
+
+.savings-target-card .savings-target-progress-tooltip {
+    position: relative;
+    min-width: 80px;
+    height: 6px;
+    flex: 1 1 auto;
+    background: #dedede;
+    overflow: visible;
+    outline: none;
+    cursor: help;
+}
+
+.savings-target-card .savings-target-progress-tooltip i {
+    min-width: 4px;
+    background: #3b82f6;
+}
+
+.savings-target-progress-tooltip::after {
+    content: attr(data-amount);
     position: absolute;
-    inset: 12px auto 12px 0;
-    width: 5px;
-    border-radius: 999px;
+    left: 50%;
+    top: calc(100% + 9px);
+    z-index: 20;
+    padding: 5px 8px;
+    color: #ffffff;
     background: #050505;
+    border: 1px solid #3a3a3a;
+    border-radius: 6px;
+    box-shadow: 0 5px 16px rgba(0, 0, 0, 0.24);
+    font-size: 0.68rem;
+    font-weight: 850;
+    line-height: 1;
+    opacity: 0;
+    pointer-events: none;
+    transform: translate(-50%, 3px);
+    transition: opacity 120ms ease, transform 120ms ease;
+    white-space: nowrap;
 }
 
-.savings-target-card.target-met {
-    background: #ffffff;
+.savings-target-progress-tooltip:hover::after,
+.savings-target-progress-tooltip:focus-visible::after {
+    opacity: 1;
+    transform: translate(-50%, 0);
 }
 
-.savings-target-card.target-met::before {
-    background: #050505;
+.savings-target-card:has(.savings-target-progress-tooltip:hover),
+.savings-target-card:has(.savings-target-progress-tooltip:focus-visible) {
+    z-index: 2;
 }
 
-.savings-target-card.target-in-progress::before {
-    background: repeating-linear-gradient(
-        to bottom,
-        #050505 0,
-        #050505 6px,
-        transparent 6px,
-        transparent 10px
-    );
+.savings-target-status-cell {
+    width: 112px;
+    min-height: 40px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0 14px;
+    border-left: 1px solid #e0e0e0;
 }
 
-.savings-target-card.target-failed {
-    background: #f7f7f7;
+.savings-target-row-actions {
+    min-height: 40px;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    padding-left: 6px;
+    border-left: 1px solid #e0e0e0;
 }
 
-.savings-target-card.target-failed::before {
-    background: #8a8a8a;
+.savings-target-row-actions .mud-icon-button {
+    width: 28px;
+    height: 28px;
+    padding: 2px;
+    color: #050505;
+    background: transparent;
+    border: 0;
 }
 
-.savings-target-card.target-failed .savings-progress-track i {
-    background: #8a8a8a;
+.savings-target-actions-list {
+    min-width: 150px;
+    padding: 6px;
+}
+
+.savings-target-actions-list .mud-list-item {
+    min-height: 36px;
+    border-radius: 7px;
 }
 
 .savings-target-status {
     display: inline-flex;
     align-items: center;
-    min-height: 24px;
-    padding: 0 9px;
-    color: #050505 !important;
-    background: #ffffff;
+    justify-content: center;
+    gap: 5px;
+    min-height: 20px;
+    padding: 0 7px;
+    color: #ffffff !important;
+    background: #050505;
     border: 1px solid #050505;
     border-radius: 999px;
-    font-size: 0.7rem !important;
+    font-size: 0.58rem !important;
     font-weight: 920 !important;
     text-transform: uppercase;
     white-space: nowrap;
+}
+
+.savings-target-status::before {
+    content: "";
+    width: 5px;
+    height: 5px;
+    background: #3b82f6;
+    border-radius: 999px;
+    flex: 0 0 5px;
 }
 
 .target-met .savings-target-status {
@@ -4674,10 +4907,76 @@ body.dark-mode .savings-contribution-summary .overview-metric small {
     background: #050505;
 }
 
+.savings-target-card.target-met .savings-target-progress-tooltip i {
+    background: #52ad63;
+}
+
+.savings-target-card.target-met .savings-target-status::before {
+    background: #52ad63;
+}
+
+.target-failed {
+    background: #f7f7f7;
+}
+
 .target-failed .savings-target-status {
     color: #ffffff !important;
     background: #6a6a6a;
     border-color: #6a6a6a;
+}
+
+.target-failed .savings-progress-track i {
+    background: #8a8a8a;
+}
+
+@media (max-width: 1200px) {
+    .savings-target-card {
+        grid-template-columns: minmax(0, 1fr) auto;
+        min-height: 152px;
+        gap: 8px 12px;
+        padding: 12px;
+    }
+
+    .savings-target-row-name {
+        grid-column: 1;
+        grid-row: 1;
+        padding: 0;
+    }
+
+    .savings-target-created-date {
+        grid-column: 1;
+        grid-row: 2;
+    }
+
+    .savings-target-due-date {
+        grid-column: 2;
+        grid-row: 2;
+    }
+
+    .savings-target-row-progress {
+        grid-column: 1;
+        grid-row: 3;
+    }
+
+    .savings-target-status-cell {
+        grid-column: 2;
+        grid-row: 1;
+        width: auto;
+    }
+
+    .savings-target-row-actions {
+        grid-column: 2;
+        grid-row: 3;
+    }
+
+    .savings-target-row-date,
+    .savings-target-row-progress,
+    .savings-target-status-cell,
+    .savings-target-row-actions {
+        min-height: 32px;
+        padding: 0;
+        border-left: 0;
+    }
 }
 
 .savings-progress-track {
@@ -5929,6 +6228,10 @@ body.dark-mode .savings-contribution-summary .overview-metric small {
     color: #000;
     font-size: 0.88rem;
     font-weight: 900;
+}
+
+.savings-goal-header-actions button .mud-icon-root {
+    font-size: 0.95rem;
 }
 
 .budget-stats {
@@ -7469,6 +7772,47 @@ body.dark-mode .budget-empty-state {
     color: #c8c8c8 !important;
 }
 
+body.dark-mode .savings-target-row-name .mud-icon-root {
+    color: #c8c8c8;
+    background: #181818;
+    border-color: #3a3a3a;
+}
+
+body.dark-mode .savings-target-row-date,
+body.dark-mode .savings-target-row-progress,
+body.dark-mode .savings-target-status-cell,
+body.dark-mode .savings-target-row-actions {
+    border-color: #3a3a3a;
+}
+
+body.dark-mode .savings-target-row-date span,
+body.dark-mode .savings-target-row-progress > span {
+    color: #a8a8a8 !important;
+}
+
+body.dark-mode .savings-target-row-progress small {
+    color: #f4f4f4 !important;
+}
+
+body.dark-mode .savings-target-card .savings-target-progress-tooltip {
+    background: #343434;
+}
+
+body.dark-mode .savings-target-card .savings-target-status {
+    color: #ffffff !important;
+    background: #050505;
+    border-color: #050505;
+}
+
+body.dark-mode .savings-target-card.target-failed .savings-target-status {
+    background: #6a6a6a;
+    border-color: #6a6a6a;
+}
+
+body.dark-mode .savings-target-row-actions .mud-icon-button {
+    color: #f4f4f4;
+}
+
 body.dark-mode .money-in-bar,
 body.dark-mode .net-positive,
 body.dark-mode .category-chart-row i,
@@ -8812,4 +9156,161 @@ html.dark-mode body.dark-mode .transaction-category-scope-options small {
     .budget-icon-picker {
         grid-template-columns: 1fr;
     }
+}
+
+html.dark-mode body.dark-mode .savings-goal-stats .savings-goal-stat,
+html.dark-mode body.dark-mode .savings-goal-progress-summary {
+    color: #f4f4f4 !important;
+    background: #1f1f1f !important;
+    border-color: #343434 !important;
+    box-shadow: none !important;
+}
+
+html.dark-mode body.dark-mode .savings-goal-stats .savings-goal-stat > span:not(.savings-goal-stat-icon),
+html.dark-mode body.dark-mode .savings-goal-progress-copy span {
+    color: #c8c8c8 !important;
+}
+
+html.dark-mode body.dark-mode .savings-goal-stats .savings-goal-stat > strong,
+html.dark-mode body.dark-mode .savings-goal-progress-copy strong {
+    color: #f4f4f4 !important;
+}
+
+html.dark-mode body.dark-mode .savings-goal-title-row > strong {
+    color: #f4f4f4 !important;
+    background: #17202b !important;
+    border-color: #31455e !important;
+}
+
+html.dark-mode body.dark-mode .savings-goal-stat-icon {
+    color: #5da7ff !important;
+    background: rgba(59, 130, 246, 0.09) !important;
+    border-color: rgba(59, 130, 246, 0.2) !important;
+}
+
+html.dark-mode body.dark-mode .savings-goal-stat.saved .savings-goal-stat-icon {
+    color: #72b84a !important;
+    background: rgba(114, 184, 74, 0.09) !important;
+    border-color: rgba(114, 184, 74, 0.22) !important;
+}
+
+html.dark-mode body.dark-mode .savings-goal-stat.target .savings-goal-stat-icon,
+html.dark-mode body.dark-mode .savings-goal-stat-icon.targets {
+    color: #d99800 !important;
+    background: rgba(217, 152, 0, 0.09) !important;
+    border-color: rgba(217, 152, 0, 0.22) !important;
+}
+
+html.dark-mode body.dark-mode .savings-goal-stat.unplanned .savings-goal-stat-icon {
+    color: #aa7cdd !important;
+    background: rgba(154, 107, 209, 0.09) !important;
+    border-color: rgba(154, 107, 209, 0.22) !important;
+}
+
+html.dark-mode body.dark-mode .savings-goal-stat.ready .savings-goal-stat-icon {
+    color: #36bdb1 !important;
+    background: rgba(40, 169, 158, 0.09) !important;
+    border-color: rgba(40, 169, 158, 0.22) !important;
+}
+
+html.dark-mode body.dark-mode .savings-goal-progress-summary .savings-progress-track {
+    background: #3b3f43 !important;
+}
+
+html.dark-mode body.dark-mode .savings-goal-progress-summary .savings-progress-track i {
+    background: #2f8cff !important;
+}
+
+html.dark-mode body.dark-mode .savings-goal-more-menu .mud-icon-button {
+    color: #f4f4f4 !important;
+    background: #1b1b1b !important;
+    border-color: #343434 !important;
+}
+
+@media (max-width: 760px) {
+    .savings-goal-detail-header,
+    .savings-goal-title-row {
+        align-items: flex-start;
+    }
+
+    .savings-goal-title-row {
+        flex-wrap: wrap;
+    }
+
+    .savings-goal-progress-summary {
+        grid-template-columns: 28px auto minmax(80px, 1fr);
+    }
+
+    .savings-goal-progress-summary .savings-goal-stat-icon.targets {
+        grid-column: 1;
+        grid-row: 2;
+    }
+
+    .savings-goal-progress-summary .targets-details {
+        grid-column: 2 / span 2;
+        grid-row: 2;
+    }
+}
+
+html.dark-mode body.dark-mode .savings-allocation-modal .allocation-budget-row > div,
+html.dark-mode body.dark-mode .savings-allocation-modal .allocation-target-row {
+    color: #f4f4f4 !important;
+    background: #1f1f1f !important;
+    border-color: #3a3a3a !important;
+}
+
+html.dark-mode body.dark-mode .savings-allocation-modal .allocation-budget-row span,
+html.dark-mode body.dark-mode .savings-allocation-modal .allocation-target-row span,
+html.dark-mode body.dark-mode .savings-allocation-modal .allocation-target-row small {
+    color: #b8b8b8 !important;
+}
+
+html.dark-mode body.dark-mode .savings-allocation-modal .allocation-budget-row strong,
+html.dark-mode body.dark-mode .savings-allocation-modal .allocation-target-row strong {
+    color: #f4f4f4 !important;
+}
+
+html.dark-mode body.dark-mode .savings-allocation-modal .allocation-target-row .mud-input-control,
+html.dark-mode body.dark-mode .savings-allocation-modal .allocation-target-row .mud-input-root,
+html.dark-mode body.dark-mode .savings-allocation-modal .allocation-target-row .mud-input-slot {
+    color: #f4f4f4 !important;
+    background: #171717 !important;
+}
+
+html.dark-mode body.dark-mode .savings-allocation-modal .savings-target-modal-actions {
+    background: #171717 !important;
+    border-top-color: #3a3a3a !important;
+}
+
+html.dark-mode body.dark-mode .savings-target-modal .savings-selected-account {
+    color: #f4f4f4 !important;
+    background: #1f1f1f !important;
+    border-color: #3a3a3a !important;
+}
+
+html.dark-mode body.dark-mode .savings-target-modal .savings-selected-account span {
+    color: #b8b8b8 !important;
+}
+
+html.dark-mode body.dark-mode .savings-target-modal .savings-selected-account strong {
+    color: #f4f4f4 !important;
+}
+
+html.dark-mode body.dark-mode .savings-target-modal .savings-target-dialog-fields .mud-input-control,
+html.dark-mode body.dark-mode .savings-target-modal .savings-target-dialog-fields .mud-input-root,
+html.dark-mode body.dark-mode .savings-target-modal .savings-target-dialog-fields .mud-input,
+html.dark-mode body.dark-mode .savings-target-modal .savings-target-dialog-fields .mud-input-slot,
+html.dark-mode body.dark-mode .savings-target-modal .savings-target-dialog-fields input {
+    color: #f4f4f4 !important;
+    -webkit-text-fill-color: #f4f4f4 !important;
+}
+
+html.dark-mode body.dark-mode .savings-target-modal .savings-target-dialog-fields label {
+    color: #c8c8c8 !important;
+}
+
+html.dark-mode body.dark-mode .savings-target-modal .savings-target-dialog-fields input::placeholder {
+    color: #a8a8a8 !important;
+    -webkit-text-fill-color: #a8a8a8 !important;
+    opacity: 1;
 }
