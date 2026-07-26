@@ -16,6 +16,7 @@ namespace KMLabs.ZakaInsights.Application.Services
         private readonly IPaySlipImportService _paySlipImportService;
         private readonly ICurrentUserContext _currentUserContext;
         private readonly IMapper _mapper;
+        private readonly IDocumentService _documentService;
 
         /// <summary>
         /// Initializes a new instance of the <see cref="SalaryService"/> class.
@@ -24,16 +25,19 @@ namespace KMLabs.ZakaInsights.Application.Services
         /// <param name="paySlipImportService">The payslip import service.</param>
         /// <param name="currentUserContext">The current user context.</param>
         /// <param name="mapper">The mapper.</param>
+        /// <param name="documentService">The service that reports retained document availability.</param>
         public SalaryService(
             SalaryDbContext db,
             IPaySlipImportService paySlipImportService,
             ICurrentUserContext currentUserContext,
-            IMapper mapper)
+            IMapper mapper,
+            IDocumentService documentService)
         {
             _db = db;
             _paySlipImportService = paySlipImportService;
             _currentUserContext = currentUserContext;
             _mapper = mapper;
+            _documentService = documentService;
         }
 
         /// <inheritdoc />
@@ -77,7 +81,8 @@ namespace KMLabs.ZakaInsights.Application.Services
                 .OrderByDescending(paySlip => paySlip.SalaryMonth)
                 .ToListAsync(ct);
 
-            return _mapper.Map<IReadOnlyList<PaySlip>>(paySlips);
+            var result = _mapper.Map<IReadOnlyList<PaySlip>>(paySlips);
+            return await ClearUnavailableDocumentReferencesAsync(result, ct);
         }
 
         /// <inheritdoc />
@@ -107,6 +112,28 @@ namespace KMLabs.ZakaInsights.Application.Services
                 .Where(paySlip => paySlip.Id == id)
                 .Where(paySlip => paySlip.UserId == userId)
                 .ExecuteDeleteAsync(ct);
+        }
+
+        private async Task<IReadOnlyList<PaySlip>> ClearUnavailableDocumentReferencesAsync(
+            IReadOnlyList<PaySlip> paySlips,
+            CancellationToken ct)
+        {
+            var documentIds = paySlips
+                .Where(paySlip => paySlip.DocumentId.HasValue)
+                .Select(paySlip => paySlip.DocumentId!.Value)
+                .Distinct()
+                .ToList();
+            if (documentIds.Count == 0)
+                return paySlips;
+
+            var availableDocumentIds = await _documentService.GetAvailableIdsAsync(documentIds, ct);
+            return paySlips
+                .Select(paySlip =>
+                    paySlip.DocumentId is { } documentId &&
+                    !availableDocumentIds.Contains(documentId)
+                        ? paySlip with { DocumentId = null }
+                        : paySlip)
+                .ToList();
         }
     }
 }

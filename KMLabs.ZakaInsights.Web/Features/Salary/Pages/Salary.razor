@@ -60,7 +60,7 @@
                         <MudIcon Icon="@Icons.Material.Rounded.Search" Size="Size.Small" />
                         <input type="search"
                                placeholder="Search payslips"
-                               @bind="search"
+                               @bind="Search"
                                @bind:event="oninput" />
                     </label>
                     <div class="budget-list salary-list">
@@ -93,8 +93,16 @@
                     {
                         <div class="salary-placeholder">
                             <MudIcon Icon="@Icons.Material.Rounded.Payments" Size="Size.Large" />
-                            <strong>Select a payslip</strong>
-                            <span>Choose a payslip to view its details.</span>
+                            @if (FilteredPaySlips.Count == 0)
+                            {
+                                <strong>No payslip found</strong>
+                                <span>Adjust the search or provider filter to view payslip details.</span>
+                            }
+                            else
+                            {
+                                <strong>Select a payslip</strong>
+                                <span>Choose a payslip to view its details.</span>
+                            }
                         </div>
                     }
                     else

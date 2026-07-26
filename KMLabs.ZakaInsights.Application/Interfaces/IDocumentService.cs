@@ -87,6 +87,16 @@ namespace KMLabs.ZakaInsights.Application.Interfaces
         Task<DocumentDownload> GetAsync(int documentId, CancellationToken ct = default);
 
         /// <summary>
+        /// Gets the identifiers of stored documents that are owned by the current user and still exist in storage.
+        /// </summary>
+        /// <param name="documentIds">The document identifiers to check.</param>
+        /// <param name="ct">A token used to cancel the request.</param>
+        /// <returns>The identifiers whose metadata and stored files are both available.</returns>
+        Task<IReadOnlySet<int>> GetAvailableIdsAsync(
+            IReadOnlyCollection<int> documentIds,
+            CancellationToken ct = default);
+
+        /// <summary>
         /// Deletes documents owned by the current user.
         /// </summary>
         /// <param name="documentIds">The document identifiers to delete.</param>

@@ -1,4 +1,5 @@
 using AutoMapper;
+using KMLabs.ZakaInsights.Application.Interfaces;
 using KMLabs.ZakaInsights.Application.Mapping;
 using KMLabs.ZakaInsights.Application.Security;
 using KMLabs.ZakaInsights.Application.Services;
@@ -10,6 +11,7 @@ using KMLabs.ZakaInsights.DocumentsImporter.PaySlips.Interfaces;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
+using NSubstitute;
 using PaySlipEntity = KMLabs.ZakaInsights.DataAccess.Salary.Entities.PaySlip;
 using PaySlipItemEntity = KMLabs.ZakaInsights.DataAccess.Salary.Entities.PaySlipItem;
 
@@ -22,6 +24,7 @@ public sealed class SalaryServiceTests
     private SqliteConnection _connection = null!;
     private SalaryDbContext _db = null!;
     private RecordingPaySlipImportService _paySlipImportService = null!;
+    private IDocumentService _documentService = null!;
     private SalaryService _service = null!;
 
     [SetUp]
@@ -38,6 +41,12 @@ public sealed class SalaryServiceTests
         await _db.Database.EnsureCreatedAsync();
 
         _paySlipImportService = new RecordingPaySlipImportService();
+        _documentService = Substitute.For<IDocumentService>();
+        _documentService
+            .GetAvailableIdsAsync(
+                Arg.Any<IReadOnlyCollection<int>>(),
+                Arg.Any<CancellationToken>())
+            .Returns(call => new HashSet<int>(((IReadOnlyCollection<int>)call[0])));
         var mapperConfiguration = new MapperConfiguration(
             configuration => configuration.AddProfile<SalaryMappingProfile>(),
             NullLoggerFactory.Instance);
@@ -46,7 +55,8 @@ public sealed class SalaryServiceTests
             _db,
             _paySlipImportService,
             new TestCurrentUserContext(CurrentUserId),
-            mapperConfiguration.CreateMapper());
+            mapperConfiguration.CreateMapper(),
+            _documentService);
     }
 
     [TearDown]
@@ -105,6 +115,44 @@ public sealed class SalaryServiceTests
         var result = await _service.GetPaySlipsAsync(null);
 
         Assert.That(result.Select(paySlip => paySlip.Id), Is.EqualTo(new[] { 2, 1 }));
+    }
+
+    [Test]
+    public async Task GetPaySlipsAsync_WhenStoredDocumentIsUnavailable_ClearsDocumentReference()
+    {
+        _db.PaySlips.AddRange(
+            CreatePaySlip(
+                1,
+                CurrentUserId,
+                "Sage",
+                new DateTime(2026, 6, 1),
+                documentId: 71),
+            CreatePaySlip(
+                2,
+                CurrentUserId,
+                "Sage",
+                new DateTime(2026, 7, 1),
+                documentId: 72));
+        await _db.SaveChangesAsync();
+        _documentService
+            .GetAvailableIdsAsync(
+                Arg.Any<IReadOnlyCollection<int>>(),
+                Arg.Any<CancellationToken>())
+            .Returns(new HashSet<int> { 72 });
+
+        var result = await _service.GetPaySlipsAsync(null);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.Single(paySlip => paySlip.Id == 1).DocumentId, Is.Null);
+            Assert.That(result.Single(paySlip => paySlip.Id == 2).DocumentId, Is.EqualTo(72));
+        });
+        await _documentService.Received(1).GetAvailableIdsAsync(
+            Arg.Is<IReadOnlyCollection<int>>(ids =>
+                ids.Count == 2 &&
+                ids.Contains(71) &&
+                ids.Contains(72)),
+            Arg.Any<CancellationToken>());
     }
 
     [TestCase("  SaGe  ", 1)]
@@ -203,7 +251,8 @@ public sealed class SalaryServiceTests
         DateTime salaryMonth,
         string? itemName = null,
         string? itemDescription = null,
-        DateTime? uploadedAtUtc = null)
+        DateTime? uploadedAtUtc = null,
+        int? documentId = null)
     {
         var paySlip = new PaySlipEntity
         {
@@ -215,7 +264,8 @@ public sealed class SalaryServiceTests
             GrossPay = 100m,
             TotalDeductions = 20m,
             NettPay = 80m,
-            UploadedAtUtc = uploadedAtUtc ?? salaryMonth.AddDays(20)
+            UploadedAtUtc = uploadedAtUtc ?? salaryMonth.AddDays(20),
+            DocumentId = documentId
         };
 
         if (itemName is not null)

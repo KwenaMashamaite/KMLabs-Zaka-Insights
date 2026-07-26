@@ -223,6 +223,39 @@ public sealed class DocumentServiceTests
     }
 
     [Test]
+    public async Task GetAsync_WhenStoredFileIsMissing_ThrowsNotFoundWithRecoveryMessage()
+    {
+        _db.Documents.Add(CreateDocument(10, CurrentUserId, "missing.pdf"));
+        await _db.SaveChangesAsync();
+
+        var exception = Assert.ThrowsAsync<KeyNotFoundException>(
+            () => _service.GetAsync(10));
+
+        Assert.That(
+            exception!.Message,
+            Is.EqualTo(
+                "The stored document file is no longer available. Re-import the source document to restore it."));
+    }
+
+    [Test]
+    public async Task GetAvailableIdsAsync_ReturnsOnlyCurrentUsersDocumentsWithStoredFiles()
+    {
+        var availablePath = Path.Combine(_rootPath, "available.pdf");
+        var otherUserPath = Path.Combine(_rootPath, "other-user.pdf");
+        await File.WriteAllBytesAsync(availablePath, [1]);
+        await File.WriteAllBytesAsync(otherUserPath, [2]);
+        _db.Documents.AddRange(
+            CreateDocument(20, CurrentUserId, "available.pdf"),
+            CreateDocument(21, CurrentUserId, "missing.pdf"),
+            CreateDocument(22, "another-user", "other-user.pdf"));
+        await _db.SaveChangesAsync();
+
+        var result = await _service.GetAvailableIdsAsync([20, 21, 22, 404]);
+
+        Assert.That(result, Is.EquivalentTo(new[] { 20 }));
+    }
+
+    [Test]
     public async Task GetByStorageKeyAsync_RemovesStaleGeneratedDocumentMetadata()
     {
         var document = CreateDocument(11, CurrentUserId, "missing.pdf", "stale-key");

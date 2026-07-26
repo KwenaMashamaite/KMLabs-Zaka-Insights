@@ -38,7 +38,7 @@ namespace KMLabs.ZakaInsights.Web.Clients
             await AddBearerTokenAsync(ct);
             using var response = await SendAsync(() => _httpClient.GetAsync(endpoint, ct), ct);
             if (!response.IsSuccessStatusCode)
-                throw new InvalidOperationException($"The document request failed with status {(int)response.StatusCode}.");
+                await EnsureSuccessAsync(response, ct);
             return await response.Content.ReadAsByteArrayAsync(ct);
         }
 

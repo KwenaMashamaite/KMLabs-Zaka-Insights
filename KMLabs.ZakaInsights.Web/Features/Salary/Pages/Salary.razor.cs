@@ -50,6 +50,19 @@ namespace KMLabs.ZakaInsights.Web.Features.Salary.Pages
             .Where(MatchesProvider)
             .ToList();
 
+        private string Search
+        {
+            get => search;
+            set
+            {
+                if (string.Equals(search, value, StringComparison.Ordinal))
+                    return;
+
+                search = value ?? string.Empty;
+                SelectedPaySlip = FilteredPaySlips.FirstOrDefault();
+            }
+        }
+
         private IReadOnlyList<PaySlip> ProviderPaySlips => paySlips
             .Where(MatchesProvider)
             .ToList();
@@ -115,9 +128,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Salary.Pages
             try
             {
                 paySlips = await ZakaInsightsClient.GetAsync<IReadOnlyList<PaySlip>>("api/salary/payslips");
-                SelectedPaySlip = SelectedPaySlip == null
-                    ? FilteredPaySlips.FirstOrDefault()
-                    : FilteredPaySlips.FirstOrDefault(item => item.Id == SelectedPaySlip.Id) ?? FilteredPaySlips.FirstOrDefault();
+                SyncSelectedPaySlip();
             }
             catch (Exception ex)
             {
@@ -134,7 +145,13 @@ namespace KMLabs.ZakaInsights.Web.Features.Salary.Pages
         private void OnProviderChanged(string value)
         {
             selectedProvider = value;
-            SelectedPaySlip = FilteredPaySlips.FirstOrDefault(item => item.Id == SelectedPaySlip?.Id) ??
+            SyncSelectedPaySlip();
+        }
+
+        private void SyncSelectedPaySlip()
+        {
+            SelectedPaySlip = FilteredPaySlips.FirstOrDefault(
+                    paySlip => paySlip.Id == SelectedPaySlip?.Id) ??
                 FilteredPaySlips.FirstOrDefault();
         }
 

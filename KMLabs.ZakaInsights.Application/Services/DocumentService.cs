@@ -241,6 +241,47 @@ namespace KMLabs.ZakaInsights.Application.Services
         }
 
         /// <inheritdoc />
+        public async Task<IReadOnlySet<int>> GetAvailableIdsAsync(
+            IReadOnlyCollection<int> documentIds,
+            CancellationToken ct = default)
+        {
+            if (documentIds.Count == 0)
+                return new HashSet<int>();
+
+            var documents = await _db.Documents
+                .AsNoTracking()
+                .Where(document =>
+                    document.UserId == _currentUser.UserId &&
+                    documentIds.Contains(document.Id))
+                .Select(document => new
+                {
+                    document.Id,
+                    document.RelativePath
+                })
+                .ToListAsync(ct);
+            var availableIds = new HashSet<int>();
+
+            foreach (var document in documents)
+            {
+                ct.ThrowIfCancellationRequested();
+                try
+                {
+                    if (File.Exists(GetStoredFilePath(document.RelativePath)))
+                        availableIds.Add(document.Id);
+                }
+                catch (InvalidOperationException ex)
+                {
+                    _logger.LogWarning(
+                        ex,
+                        "Stored document {DocumentId} has an invalid storage path.",
+                        document.Id);
+                }
+            }
+
+            return availableIds;
+        }
+
+        /// <inheritdoc />
         public async Task<DocumentDownload?> GetByStorageKeyAsync(
             string storageKey,
             CancellationToken ct = default)
@@ -275,7 +316,8 @@ namespace KMLabs.ZakaInsights.Application.Services
             var fullPath = GetStoredFilePath(document.RelativePath);
             if (!File.Exists(fullPath))
             {
-                throw new InvalidOperationException("The stored document file could not be found.");
+                throw new KeyNotFoundException(
+                    "The stored document file is no longer available. Re-import the source document to restore it.");
             }
 
             var password = document.ProtectedPassword == null
