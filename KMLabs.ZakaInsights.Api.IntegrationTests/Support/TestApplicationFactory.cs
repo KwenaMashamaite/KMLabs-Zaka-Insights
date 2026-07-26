@@ -52,6 +52,8 @@ internal sealed class TestApplicationFactory : WebApplicationFactory<Program>
             services.RemoveAll<IGoogleTokenValidator>();
             services.RemoveAll<IDataDeletionService>();
             services.RemoveAll<IDataEncryptor>();
+            services.RemoveAll<IBudgetService>();
+            services.RemoveAll<IDocumentRetentionService>();
 
             _connection.Open();
             services.AddSingleton(_connection);
@@ -65,6 +67,12 @@ internal sealed class TestApplicationFactory : WebApplicationFactory<Program>
             services.AddSingleton<IGoogleTokenValidator, StubGoogleTokenValidator>();
             services.AddScoped<IDataDeletionService, AuthDatabaseDeletionService>();
             services.AddSingleton<IDataEncryptor, PlaintextTestDataEncryptor>();
+            services.AddSingleton<RecordingBudgetService>();
+            services.AddSingleton<IBudgetService>(
+                provider => provider.GetRequiredService<RecordingBudgetService>());
+            services.AddSingleton<RecordingDocumentRetentionService>();
+            services.AddSingleton<IDocumentRetentionService>(
+                provider => provider.GetRequiredService<RecordingDocumentRetentionService>());
             services.PostConfigure<AuthenticationOptions>(options =>
             {
                 options.AccessTokenMinutes = 30;
@@ -82,7 +90,13 @@ internal sealed class TestApplicationFactory : WebApplicationFactory<Program>
         var database = scope.ServiceProvider.GetRequiredService<AuthDbContext>();
         await database.Database.EnsureDeletedAsync();
         await database.Database.EnsureCreatedAsync();
+        Services.GetRequiredService<RecordingBudgetService>().Reset();
+        Services.GetRequiredService<RecordingDocumentRetentionService>().Reset();
     }
+
+    internal TService GetTestService<TService>()
+        where TService : notnull =>
+        Services.GetRequiredService<TService>();
 
     internal async Task<TResult> QueryDatabaseAsync<TResult>(
         Func<AuthDbContext, Task<TResult>> query)

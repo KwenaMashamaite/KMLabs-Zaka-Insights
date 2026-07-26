@@ -1,0 +1,292 @@
+using KMLabs.ZakaInsights.Application.Interfaces;
+using KMLabs.ZakaInsights.DTOs.Budgets;
+using KMLabs.ZakaInsights.DTOs.Rules;
+
+namespace KMLabs.ZakaInsights.Api.IntegrationTests.Support;
+
+internal sealed class RecordingBudgetService : IBudgetService
+{
+    private readonly Dictionary<string, string> _failures = new(StringComparer.Ordinal);
+
+    internal IReadOnlyList<Budget> Budgets { get; private set; } = [];
+    internal IReadOnlyList<BudgetItem> BudgetItems { get; private set; } = [];
+    internal IReadOnlyList<BudgetRuleOptions> RuleOptions { get; private set; } = [];
+    internal IReadOnlyList<BudgetTransaction> Transactions { get; private set; } = [];
+    internal DateTime? RequestedProposalMonth { get; private set; }
+    internal CreateBudgetRequest? CreateBudgetRequest { get; private set; }
+    internal (int Id, UpdateBudgetRequest Request)? UpdateBudgetCall { get; private set; }
+    internal int? FinalizedBudgetId { get; private set; }
+    internal CreateBudgetItemRequest? CreateBudgetItemRequest { get; private set; }
+    internal (int Id, UpdateBudgetItemRequest Request)? UpdateBudgetItemCall { get; private set; }
+    internal int? DeletedBudgetItemId { get; private set; }
+    internal int? TransactionBudgetItemId { get; private set; }
+
+    internal void Reset()
+    {
+        _failures.Clear();
+        RequestedProposalMonth = null;
+        CreateBudgetRequest = null;
+        UpdateBudgetCall = null;
+        FinalizedBudgetId = null;
+        CreateBudgetItemRequest = null;
+        UpdateBudgetItemCall = null;
+        DeletedBudgetItemId = null;
+        TransactionBudgetItemId = null;
+
+        Budgets =
+        [
+            new Budget(
+                41,
+                32_500m,
+                25,
+                new DateTime(2026, 7, 1),
+                new DateTime(2026, 7, 1),
+                true,
+                false,
+                new DateTime(2026, 7, 1),
+                new DateTime(2026, 6, 25),
+                new DateTime(2026, 7, 24),
+                19_250m,
+                13_250m,
+                3)
+        ];
+        BudgetItems =
+        [
+            CreateBudgetItem(
+                71,
+                "Groceries",
+                4_500m,
+                2_125.75m,
+                "cart-shopping",
+                [new BudgetRule(91, "capitec", "Groceries", "CHECKERS", DescriptionMatchType.Contains, "Retailers")],
+                [new BudgetComponent(72, "Household", 800m, 320m, 2, false)])
+        ];
+        RuleOptions =
+        [
+            new BudgetRuleOptions(
+                "capitec",
+                ["Groceries", "Transport"],
+                ["CHECKERS", "ENGEN"],
+                [new TransactionDescriptionGroup("Groceries", ["CHECKERS"])])
+        ];
+        Transactions =
+        [
+            new BudgetTransaction(
+                "capitec",
+                new DateTime(2026, 7, 4),
+                "CHECKERS HYPER",
+                "Groceries",
+                -845.60m,
+                "1002345678"),
+            new BudgetTransaction(
+                "discovery",
+                new DateTime(2026, 7, 12),
+                "WOOLWORTHS FOOD",
+                "Groceries",
+                -1_280.15m,
+                "9876543210")
+        ];
+    }
+
+    internal void Fail(string operation, string message) => _failures[operation] = message;
+
+    public Task<IReadOnlyList<BudgetItem>> GetBudgetItemsAsync(CancellationToken ct = default)
+    {
+        ThrowIfFailed(nameof(GetBudgetItemsAsync));
+        return Task.FromResult(BudgetItems);
+    }
+
+    public Task<IReadOnlyList<Budget>> GetBudgetsAsync(CancellationToken ct = default)
+    {
+        ThrowIfFailed(nameof(GetBudgetsAsync));
+        return Task.FromResult(Budgets);
+    }
+
+    public Task<BudgetPeriodProposal> GetBudgetPeriodProposalAsync(
+        DateTime budgetMonth,
+        CancellationToken ct = default)
+    {
+        ThrowIfFailed(nameof(GetBudgetPeriodProposalAsync));
+        RequestedProposalMonth = budgetMonth;
+        return Task.FromResult(new BudgetPeriodProposal(budgetMonth, 28_750.50m));
+    }
+
+    public Task<IReadOnlyList<Budget>> CreateBudgetAsync(
+        CreateBudgetRequest request,
+        CancellationToken ct = default)
+    {
+        ThrowIfFailed(nameof(CreateBudgetAsync));
+        CreateBudgetRequest = request;
+        Budgets =
+        [
+            new Budget(
+                42,
+                request.Amount,
+                request.PayDay,
+                request.FromMonth,
+                request.ToMonth,
+                request.Confirmed,
+                false,
+                request.FromMonth,
+                request.FromMonth.AddDays(request.PayDay - 1),
+                request.ToMonth.AddMonths(1).AddDays(request.PayDay - 2),
+                0m,
+                request.Amount,
+                0)
+        ];
+        return Task.FromResult(Budgets);
+    }
+
+    public Task<IReadOnlyList<Budget>> UpdateBudgetAsync(
+        int id,
+        UpdateBudgetRequest request,
+        CancellationToken ct = default)
+    {
+        ThrowIfFailed(nameof(UpdateBudgetAsync));
+        UpdateBudgetCall = (id, request);
+        Budgets =
+        [
+            new Budget(
+                id,
+                request.Amount,
+                request.PayDay,
+                request.FromMonth,
+                request.ToMonth,
+                true,
+                false,
+                request.FromMonth,
+                request.FromMonth.AddDays(request.PayDay - 1),
+                request.ToMonth.AddMonths(1).AddDays(request.PayDay - 2),
+                12_000m,
+                request.Amount - 12_000m,
+                2)
+        ];
+        return Task.FromResult(Budgets);
+    }
+
+    public Task<Budget> FinalizeBudgetAsync(int id, CancellationToken ct = default)
+    {
+        ThrowIfFailed(nameof(FinalizeBudgetAsync));
+        FinalizedBudgetId = id;
+        return Task.FromResult(Budgets[0] with { Id = id, IsFinalized = true });
+    }
+
+    public Task<IReadOnlyList<BudgetRuleOptions>> GetRuleOptionsAsync(CancellationToken ct = default)
+    {
+        ThrowIfFailed(nameof(GetRuleOptionsAsync));
+        return Task.FromResult(RuleOptions);
+    }
+
+    public Task<BudgetItem> CreateBudgetItemAsync(
+        CreateBudgetItemRequest request,
+        CancellationToken ct = default)
+    {
+        ThrowIfFailed(nameof(CreateBudgetItemAsync));
+        CreateBudgetItemRequest = request;
+        return Task.FromResult(CreateBudgetItem(
+            73,
+            request.Name,
+            request.Amount,
+            675.25m,
+            request.Icon ?? "wallet",
+            request.Rules.Select((rule, index) => new BudgetRule(
+                100 + index,
+                rule.Provider,
+                rule.Category,
+                rule.DescriptionValue,
+                rule.DescriptionMatchType,
+                rule.Name)).ToList(),
+            []));
+    }
+
+    public Task<BudgetItem> UpdateBudgetItemAsync(
+        int id,
+        UpdateBudgetItemRequest request,
+        CancellationToken ct = default)
+    {
+        ThrowIfFailed(nameof(UpdateBudgetItemAsync));
+        UpdateBudgetItemCall = (id, request);
+        return Task.FromResult(CreateBudgetItem(
+            id,
+            request.Name,
+            request.Amount,
+            925.50m,
+            request.Icon ?? "wallet",
+            request.Rules.Select((rule, index) => new BudgetRule(
+                200 + index,
+                rule.Provider,
+                rule.Category,
+                rule.DescriptionValue,
+                rule.DescriptionMatchType,
+                rule.Name)).ToList(),
+            []));
+    }
+
+    public Task DeleteBudgetItemAsync(int id, CancellationToken ct = default)
+    {
+        ThrowIfFailed(nameof(DeleteBudgetItemAsync));
+        DeletedBudgetItemId = id;
+        return Task.CompletedTask;
+    }
+
+    public Task<IReadOnlyList<BudgetTransaction>> GetBudgetItemTransactionsAsync(
+        int id,
+        CancellationToken ct = default)
+    {
+        ThrowIfFailed(nameof(GetBudgetItemTransactionsAsync));
+        TransactionBudgetItemId = id;
+        return Task.FromResult(Transactions);
+    }
+
+    public Task EnsureCategoryBudgetItemsRemainValidAsync(
+        int categoryId,
+        CancellationToken ct = default) => Task.CompletedTask;
+
+    public Task DeleteUserDataAsync(string userId, CancellationToken ct = default) =>
+        Task.CompletedTask;
+
+    private void ThrowIfFailed(string operation)
+    {
+        if (_failures.TryGetValue(operation, out var message))
+        {
+            throw new InvalidOperationException(message);
+        }
+    }
+
+    private static BudgetItem CreateBudgetItem(
+        int id,
+        string name,
+        decimal amount,
+        decimal spentAmount,
+        string icon,
+        IReadOnlyList<BudgetRule> rules,
+        IReadOnlyList<BudgetComponent> components) =>
+        new(
+            id,
+            name,
+            icon,
+            amount,
+            false,
+            true,
+            false,
+            false,
+            null,
+            null,
+            null,
+            null,
+            41,
+            new DateTime(2026, 7, 1),
+            32_500m,
+            19_250m,
+            13_250m,
+            new DateTime(2026, 6, 25),
+            new DateTime(2026, 7, 24),
+            spentAmount,
+            amount - spentAmount,
+            2,
+            new DateTime(2026, 6, 20, 10, 30, 0, DateTimeKind.Utc),
+            8,
+            "Groceries",
+            rules,
+            components);
+}
