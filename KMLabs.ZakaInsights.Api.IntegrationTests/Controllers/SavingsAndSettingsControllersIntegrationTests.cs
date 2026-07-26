@@ -1,0 +1,664 @@
+using System.Net;
+using KMLabs.ZakaInsights.Api.IntegrationTests.Support;
+using KMLabs.ZakaInsights.DTOs.Savings;
+using KMLabs.ZakaInsights.DTOs.Settings;
+using NSubstitute;
+
+namespace KMLabs.ZakaInsights.Api.IntegrationTests.Controllers;
+
+[TestFixture]
+[NonParallelizable]
+internal sealed class SavingsControllerIntegrationTests : AuthenticatedIntegrationTestBase
+{
+    private static readonly SavingsTarget Target = new(
+        12,
+        7,
+        "SAVE-001",
+        "Rainy day",
+        "Emergency fund",
+        30_000m,
+        12_500m,
+        new DateTime(2026, 1, 2, 9, 0, 0, DateTimeKind.Utc),
+        new DateTime(2026, 12, 31));
+
+    private static readonly SavingsGoal Goal = new(
+        7,
+        "SAVE-001",
+        "Rainy day",
+        "Financial buffer",
+        "Active",
+        50_000m,
+        18_250m,
+        10_000m,
+        null,
+        8_250m,
+        true,
+        new DateTime(2026, 1, 1, 9, 0, 0, DateTimeKind.Utc),
+        null,
+        new DateTime(2026, 12, 31),
+        [Target]);
+
+    [SetUp]
+    public void ConfigureSavings()
+    {
+        Factory.SavingsService.GetSavingsAccountsAsync(Arg.Any<CancellationToken>())
+            .Returns(
+            [
+                new SavingsAccountInfo(
+                    "discovery",
+                    "SAVE-001",
+                    "Savings",
+                    "Rainy day",
+                    "Rainy day (SAVE-001)",
+                    18_250m)
+            ]);
+        Factory.SavingsService.GetContributionsAsync(Arg.Any<CancellationToken>())
+            .Returns(
+            [
+                new SavingsContribution(
+                    "SAVE-001",
+                    "Rainy day",
+                    new DateTime(2026, 7, 15),
+                    2_500m)
+            ]);
+        Factory.SavingsService.GetGoalsAsync(Arg.Any<CancellationToken>()).Returns([Goal]);
+        Factory.SavingsService.GetTargetsAsync(Arg.Any<CancellationToken>()).Returns([Target]);
+        Factory.SavingsService.CreateGoalAsync(
+                Arg.Any<CreateSavingsGoalRequest>(),
+                Arg.Any<CancellationToken>())
+            .Returns(Goal);
+        Factory.SavingsService.CreateTargetAsync(
+                Arg.Any<CreateSavingsTargetRequest>(),
+                Arg.Any<CancellationToken>())
+            .Returns(Target);
+        Factory.SavingsService.UpdateTargetAsync(
+                Arg.Any<int>(),
+                Arg.Any<UpdateSavingsTargetRequest>(),
+                Arg.Any<CancellationToken>())
+            .Returns(Target);
+        Factory.SavingsService.DeleteTargetAsync(Arg.Any<int>(), Arg.Any<CancellationToken>())
+            .Returns(Task.CompletedTask);
+        Factory.SavingsService.CommitAllocationAsync(
+                Arg.Any<int>(),
+                Arg.Any<CommitSavingsAllocationRequest>(),
+                Arg.Any<CancellationToken>())
+            .Returns(Goal with { SavedAmount = 20_000m, AllocationBudget = 0m });
+        Factory.SavingsService.CloseGoalAsync(Arg.Any<int>(), Arg.Any<CancellationToken>())
+            .Returns(Goal with
+            {
+                Status = "Completed",
+                ClosingBalance = 50_000m,
+                CompletedAtUtc = new DateTime(2026, 7, 26, 10, 0, 0, DateTimeKind.Utc)
+            });
+    }
+
+    [TestCase("GET", "/api/savings/accounts")]
+    [TestCase("GET", "/api/savings/contributions")]
+    [TestCase("GET", "/api/savings/goals")]
+    [TestCase("POST", "/api/savings/goals")]
+    [TestCase("GET", "/api/savings/targets")]
+    [TestCase("POST", "/api/savings/targets")]
+    [TestCase("PUT", "/api/savings/targets/12")]
+    [TestCase("DELETE", "/api/savings/targets/12")]
+    [TestCase("POST", "/api/savings/goals/7/allocation-commits")]
+    [TestCase("POST", "/api/savings/goals/7/close")]
+    public async Task Endpoint_WithoutAccessToken_ReturnsUnauthorized(string method, string path)
+    {
+        var response = await Client.SendAsync(new HttpRequestMessage(new HttpMethod(method), path));
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
+    }
+
+    [Test]
+    public async Task GetAccounts_ReturnsCompleteAccountValues()
+    {
+        using var request = AuthorizedRequest(HttpMethod.Get, "/api/savings/accounts");
+        var response = await Client.SendAsync(request);
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        var account = (await ReadAsync<IReadOnlyList<SavingsAccountInfo>>(response)).Data!.Single();
+        Assert.Multiple(() =>
+        {
+            Assert.That(account.Provider, Is.EqualTo("discovery"));
+            Assert.That(account.AccountNumber, Is.EqualTo("SAVE-001"));
+            Assert.That(account.AccountName, Is.EqualTo("Rainy day"));
+            Assert.That(account.CurrentBalance, Is.EqualTo(18_250m));
+        });
+    }
+
+    [Test]
+    public async Task GetContributions_ReturnsExactContributionData()
+    {
+        using var request = AuthorizedRequest(HttpMethod.Get, "/api/savings/contributions");
+        var response = await Client.SendAsync(request);
+
+        var contribution = (await ReadAsync<IReadOnlyList<SavingsContribution>>(response)).Data!.Single();
+        Assert.Multiple(() =>
+        {
+            Assert.That(contribution.AccountNumber, Is.EqualTo("SAVE-001"));
+            Assert.That(contribution.Date, Is.EqualTo(new DateTime(2026, 7, 15)));
+            Assert.That(contribution.Amount, Is.EqualTo(2_500m));
+        });
+    }
+
+    [Test]
+    public async Task GetGoals_ReturnsGoalProgressAndNestedTargets()
+    {
+        using var request = AuthorizedRequest(HttpMethod.Get, "/api/savings/goals");
+        var response = await Client.SendAsync(request);
+
+        var goal = (await ReadAsync<IReadOnlyList<SavingsGoal>>(response)).Data!.Single();
+        Assert.Multiple(() =>
+        {
+            Assert.That(goal.TargetAmount, Is.EqualTo(50_000m));
+            Assert.That(goal.SavedAmount, Is.EqualTo(18_250m));
+            Assert.That(goal.OpeningBalance, Is.EqualTo(10_000m));
+            Assert.That(goal.AllocationBudget, Is.EqualTo(8_250m));
+            Assert.That(goal.AutoCommitAllocations, Is.True);
+            Assert.That(goal.Targets.Single().TargetAmount, Is.EqualTo(30_000m));
+            Assert.That(goal.Targets.Single().SavedAmount, Is.EqualTo(12_500m));
+        });
+    }
+
+    [Test]
+    public async Task CreateGoal_ForwardsAllFieldsAndReturnsGoal()
+    {
+        var input = new CreateSavingsGoalRequest(
+            "SAVE-001",
+            "Financial buffer",
+            50_000m,
+            new DateTime(2026, 12, 31));
+        using var request = AuthorizedRequest(HttpMethod.Post, "/api/savings/goals", input);
+
+        var response = await Client.SendAsync(request);
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        Assert.That((await ReadAsync<SavingsGoal>(response)).Data!.Id, Is.EqualTo(7));
+        await Factory.SavingsService.Received(1).CreateGoalAsync(
+            Arg.Is<CreateSavingsGoalRequest>(value => value == input),
+            Arg.Any<CancellationToken>());
+    }
+
+    [Test]
+    public async Task CreateGoal_WhenAccountHasActiveGoal_ReturnsBadRequest()
+    {
+        Factory.SavingsService.CreateGoalAsync(
+                Arg.Any<CreateSavingsGoalRequest>(),
+                Arg.Any<CancellationToken>())
+            .Returns<SavingsGoal>(_ => throw new InvalidOperationException("The account already has an active goal."));
+        using var request = AuthorizedRequest(
+            HttpMethod.Post,
+            "/api/savings/goals",
+            new CreateSavingsGoalRequest("SAVE-001", "Other", 10_000m, new DateTime(2027, 1, 1)));
+
+        var response = await Client.SendAsync(request);
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+        Assert.That(
+            (await ReadAsync<object>(response)).Message,
+            Is.EqualTo("The account already has an active goal."));
+    }
+
+    [Test]
+    public async Task GetTargets_ReturnsTargetProgress()
+    {
+        using var request = AuthorizedRequest(HttpMethod.Get, "/api/savings/targets");
+        var response = await Client.SendAsync(request);
+
+        var target = (await ReadAsync<IReadOnlyList<SavingsTarget>>(response)).Data!.Single();
+        Assert.Multiple(() =>
+        {
+            Assert.That(target.Id, Is.EqualTo(12));
+            Assert.That(target.GoalId, Is.EqualTo(7));
+            Assert.That(target.TargetAmount, Is.EqualTo(30_000m));
+            Assert.That(target.SavedAmount, Is.EqualTo(12_500m));
+        });
+    }
+
+    [Test]
+    public async Task CreateAndUpdateTarget_ForwardCompleteRequests()
+    {
+        var create = new CreateSavingsTargetRequest(
+            "SAVE-001",
+            "Emergency fund",
+            30_000m,
+            new DateTime(2026, 12, 31));
+        using var createRequest = AuthorizedRequest(HttpMethod.Post, "/api/savings/targets", create);
+        var createResponse = await Client.SendAsync(createRequest);
+        Assert.That(createResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        await Factory.SavingsService.Received(1).CreateTargetAsync(
+            Arg.Is<CreateSavingsTargetRequest>(value => value == create),
+            Arg.Any<CancellationToken>());
+
+        var update = new UpdateSavingsTargetRequest(
+            "SAVE-001",
+            "Emergency reserve",
+            35_000m,
+            new DateTime(2027, 2, 1));
+        using var updateRequest = AuthorizedRequest(HttpMethod.Put, "/api/savings/targets/12", update);
+        var updateResponse = await Client.SendAsync(updateRequest);
+        Assert.That(updateResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        await Factory.SavingsService.Received(1).UpdateTargetAsync(
+            12,
+            Arg.Is<UpdateSavingsTargetRequest>(value => value == update),
+            Arg.Any<CancellationToken>());
+    }
+
+    [Test]
+    public async Task TargetMutationFailures_ReturnBadRequestContracts()
+    {
+        Factory.SavingsService.CreateTargetAsync(
+                Arg.Any<CreateSavingsTargetRequest>(),
+                Arg.Any<CancellationToken>())
+            .Returns<SavingsTarget>(_ => throw new InvalidOperationException("Target amount exceeds the goal."));
+        using var createRequest = AuthorizedRequest(
+            HttpMethod.Post,
+            "/api/savings/targets",
+            new CreateSavingsTargetRequest("SAVE-001", "Too much", 99_000m, new DateTime(2027, 1, 1)));
+        var createResponse = await Client.SendAsync(createRequest);
+        Assert.That(createResponse.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+        Assert.That(
+            (await ReadAsync<object>(createResponse)).Message,
+            Is.EqualTo("Target amount exceeds the goal."));
+
+        Factory.SavingsService.UpdateTargetAsync(
+                12,
+                Arg.Any<UpdateSavingsTargetRequest>(),
+                Arg.Any<CancellationToken>())
+            .Returns<SavingsTarget>(_ => throw new InvalidOperationException("Target is locked."));
+        using var updateRequest = AuthorizedRequest(
+            HttpMethod.Put,
+            "/api/savings/targets/12",
+            new UpdateSavingsTargetRequest("SAVE-001", "Locked", 1m, new DateTime(2027, 1, 1)));
+        var updateResponse = await Client.SendAsync(updateRequest);
+        Assert.That(updateResponse.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+        Assert.That((await ReadAsync<object>(updateResponse)).Message, Is.EqualTo("Target is locked."));
+    }
+
+    [Test]
+    public async Task DeleteTarget_ForwardsIdentifierAndHandlesLockedTarget()
+    {
+        using var request = AuthorizedRequest(HttpMethod.Delete, "/api/savings/targets/12");
+        var response = await Client.SendAsync(request);
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        await Factory.SavingsService.Received(1).DeleteTargetAsync(12, Arg.Any<CancellationToken>());
+
+        Factory.SavingsService.DeleteTargetAsync(13, Arg.Any<CancellationToken>())
+            .Returns(_ => throw new InvalidOperationException("Target has committed allocations."));
+        using var failedRequest = AuthorizedRequest(HttpMethod.Delete, "/api/savings/targets/13");
+        var failedResponse = await Client.SendAsync(failedRequest);
+        Assert.That(failedResponse.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+        Assert.That(
+            (await ReadAsync<object>(failedResponse)).Message,
+            Is.EqualTo("Target has committed allocations."));
+    }
+
+    [Test]
+    public async Task CommitAllocation_ForwardsManualAllocationsAndReturnsUpdatedAmounts()
+    {
+        var input = new CommitSavingsAllocationRequest(
+            false,
+            true,
+            [new SavingsTargetAllocation(12, 7_500m)]);
+        using var request = AuthorizedRequest(
+            HttpMethod.Post,
+            "/api/savings/goals/7/allocation-commits",
+            input);
+
+        var response = await Client.SendAsync(request);
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        var goal = (await ReadAsync<SavingsGoal>(response)).Data!;
+        Assert.Multiple(() =>
+        {
+            Assert.That(goal.SavedAmount, Is.EqualTo(20_000m));
+            Assert.That(goal.AllocationBudget, Is.Zero);
+        });
+        await Factory.SavingsService.Received(1).CommitAllocationAsync(
+            7,
+            Arg.Is<CommitSavingsAllocationRequest>(value =>
+                value.UseAutomaticAllocation == false &&
+                value.AutoCommitAllocations &&
+                value.Allocations.SequenceEqual(input.Allocations)),
+            Arg.Any<CancellationToken>());
+    }
+
+    [Test]
+    public async Task CommitAllocation_WhenAmountsAreInvalid_ReturnsBadRequest()
+    {
+        Factory.SavingsService.CommitAllocationAsync(
+                Arg.Any<int>(),
+                Arg.Any<CommitSavingsAllocationRequest>(),
+                Arg.Any<CancellationToken>())
+            .Returns<SavingsGoal>(_ => throw new InvalidOperationException("Allocations exceed available savings."));
+        using var request = AuthorizedRequest(
+            HttpMethod.Post,
+            "/api/savings/goals/7/allocation-commits",
+            new CommitSavingsAllocationRequest(false, false, [new SavingsTargetAllocation(12, 99_000m)]));
+
+        var response = await Client.SendAsync(request);
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+        Assert.That(
+            (await ReadAsync<object>(response)).Message,
+            Is.EqualTo("Allocations exceed available savings."));
+    }
+
+    [Test]
+    public async Task CloseGoal_ReturnsClosedStateAndHandlesIncompleteGoal()
+    {
+        using var request = AuthorizedRequest(HttpMethod.Post, "/api/savings/goals/7/close");
+        var response = await Client.SendAsync(request);
+        var closed = (await ReadAsync<SavingsGoal>(response)).Data!;
+        Assert.Multiple(() =>
+        {
+            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+            Assert.That(closed.Status, Is.EqualTo("Completed"));
+            Assert.That(closed.ClosingBalance, Is.EqualTo(50_000m));
+            Assert.That(closed.CompletedAtUtc, Is.Not.Null);
+        });
+
+        Factory.SavingsService.CloseGoalAsync(8, Arg.Any<CancellationToken>())
+            .Returns<SavingsGoal>(_ => throw new InvalidOperationException("The goal target has not been met."));
+        using var failedRequest = AuthorizedRequest(HttpMethod.Post, "/api/savings/goals/8/close");
+        var failedResponse = await Client.SendAsync(failedRequest);
+        Assert.That(failedResponse.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+        Assert.That(
+            (await ReadAsync<object>(failedResponse)).Message,
+            Is.EqualTo("The goal target has not been met."));
+    }
+}
+
+[TestFixture]
+[NonParallelizable]
+internal sealed class SettingsControllerIntegrationTests : AuthenticatedIntegrationTestBase
+{
+    private static readonly FinancialSettings Financial = new(true, false);
+    private static readonly BudgetDocumentDeliverySettings Delivery = new(
+        false,
+        26,
+        new TimeOnly(8, 30),
+        25,
+        new TimeOnly(8, 0),
+        "Africa/Johannesburg",
+        BudgetDocumentDeliveryReportSelection.Both,
+        true);
+    private static readonly PaySlipUploadReminderSettings Reminders = new(
+        true,
+        23,
+        new TimeOnly(9, 15),
+        2,
+        3,
+        22,
+        new TimeOnly(9, 0),
+        3,
+        2,
+        "Africa/Johannesburg");
+
+    [SetUp]
+    public void ConfigureSettings()
+    {
+        Factory.UserSettingsService.GetFinancialSettingsAsync(Arg.Any<CancellationToken>())
+            .Returns(Financial);
+        Factory.UserSettingsService.UpdateFinancialSettingsAsync(
+                Arg.Any<FinancialSettings>(),
+                Arg.Any<CancellationToken>())
+            .Returns(call => call.Arg<FinancialSettings>());
+        Factory.BudgetDocumentDeliverySettingsService.GetAsync(Arg.Any<CancellationToken>())
+            .Returns(Delivery);
+        Factory.BudgetDocumentDeliverySettingsService.UpdateAsync(
+                Arg.Any<UpdateBudgetDocumentDeliverySettings>(),
+                Arg.Any<CancellationToken>())
+            .Returns(Delivery);
+        Factory.PaySlipUploadReminderSettingsService.GetAsync(Arg.Any<CancellationToken>())
+            .Returns(Reminders);
+        Factory.PaySlipUploadReminderSettingsService.UpdateAsync(
+                Arg.Any<UpdatePaySlipUploadReminderSettings>(),
+                Arg.Any<CancellationToken>())
+            .Returns(Reminders);
+        Factory.UserSettingsService.GetDocumentPasswordStatusAsync(Arg.Any<CancellationToken>())
+            .Returns(new DocumentPasswordStatus(true));
+        Factory.UserSettingsService.UpdateDocumentPasswordAsync(
+                Arg.Any<UpdateDocumentPasswordRequest>(),
+                Arg.Any<CancellationToken>())
+            .Returns(new DocumentPasswordStatus(true));
+        Factory.UserSettingsService.RequestDocumentPasswordResetCodeAsync(Arg.Any<CancellationToken>())
+            .Returns(Task.CompletedTask);
+    }
+
+    [TestCase("GET", "/api/settings/financial")]
+    [TestCase("PUT", "/api/settings/financial")]
+    [TestCase("GET", "/api/settings/budget-document-delivery")]
+    [TestCase("PUT", "/api/settings/budget-document-delivery")]
+    [TestCase("GET", "/api/settings/payslip-upload-reminders")]
+    [TestCase("PUT", "/api/settings/payslip-upload-reminders")]
+    [TestCase("GET", "/api/settings/document-password")]
+    [TestCase("PUT", "/api/settings/document-password")]
+    [TestCase("POST", "/api/settings/document-password/reset-code")]
+    public async Task Endpoint_WithoutAccessToken_ReturnsUnauthorized(string method, string path)
+    {
+        var response = await Client.SendAsync(new HttpRequestMessage(new HttpMethod(method), path));
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
+    }
+
+    [Test]
+    public async Task FinancialSettings_GetAndUpdate_PreserveBothTransferFlags()
+    {
+        using var getRequest = AuthorizedRequest(HttpMethod.Get, "/api/settings/financial");
+        var getResponse = await Client.SendAsync(getRequest);
+        Assert.That((await ReadAsync<FinancialSettings>(getResponse)).Data, Is.EqualTo(Financial));
+
+        var update = new FinancialSettings(false, true);
+        using var updateRequest = AuthorizedRequest(HttpMethod.Put, "/api/settings/financial", update);
+        var updateResponse = await Client.SendAsync(updateRequest);
+        Assert.That((await ReadAsync<FinancialSettings>(updateResponse)).Data, Is.EqualTo(update));
+        await Factory.UserSettingsService.Received(1).UpdateFinancialSettingsAsync(
+            update,
+            Arg.Any<CancellationToken>());
+    }
+
+    [Test]
+    public async Task BudgetDeliverySettings_GetAndUpdate_ReturnCompleteSchedule()
+    {
+        using var getRequest = AuthorizedRequest(
+            HttpMethod.Get,
+            "/api/settings/budget-document-delivery");
+        var getResponse = await Client.SendAsync(getRequest);
+        Assert.That((await ReadAsync<BudgetDocumentDeliverySettings>(getResponse)).Data, Is.EqualTo(Delivery));
+
+        var update = new UpdateBudgetDocumentDeliverySettings(
+            false,
+            26,
+            new TimeOnly(8, 30),
+            BudgetDocumentDeliveryReportSelection.Both);
+        using var updateRequest = AuthorizedRequest(
+            HttpMethod.Put,
+            "/api/settings/budget-document-delivery",
+            update);
+        var updateResponse = await Client.SendAsync(updateRequest);
+        var saved = (await ReadAsync<BudgetDocumentDeliverySettings>(updateResponse)).Data!;
+        Assert.Multiple(() =>
+        {
+            Assert.That(saved.DayOfMonth, Is.EqualTo(26));
+            Assert.That(saved.RunAt, Is.EqualTo(new TimeOnly(8, 30)));
+            Assert.That(saved.TimeZoneId, Is.EqualTo("Africa/Johannesburg"));
+            Assert.That(saved.ReportSelection, Is.EqualTo(BudgetDocumentDeliveryReportSelection.Both));
+            Assert.That(saved.CurrentReportWillBeResent, Is.True);
+        });
+        await Factory.BudgetDocumentDeliverySettingsService.Received(1).UpdateAsync(
+            update,
+            Arg.Any<CancellationToken>());
+    }
+
+    [Test]
+    public async Task BudgetDeliverySettings_WhenInvalid_ReturnBadRequest()
+    {
+        Factory.BudgetDocumentDeliverySettingsService.UpdateAsync(
+                Arg.Any<UpdateBudgetDocumentDeliverySettings>(),
+                Arg.Any<CancellationToken>())
+            .Returns<BudgetDocumentDeliverySettings>(
+                _ => throw new InvalidOperationException("Delivery day must be between 1 and 28."));
+        using var request = AuthorizedRequest(
+            HttpMethod.Put,
+            "/api/settings/budget-document-delivery",
+            new UpdateBudgetDocumentDeliverySettings(
+                false,
+                31,
+                new TimeOnly(8, 0),
+                BudgetDocumentDeliveryReportSelection.Standard));
+
+        var response = await Client.SendAsync(request);
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+        Assert.That(
+            (await ReadAsync<object>(response)).Message,
+            Is.EqualTo("Delivery day must be between 1 and 28."));
+    }
+
+    [Test]
+    public async Task PaySlipReminderSettings_GetAndUpdate_ReturnCompleteSchedule()
+    {
+        using var getRequest = AuthorizedRequest(
+            HttpMethod.Get,
+            "/api/settings/payslip-upload-reminders");
+        var getResponse = await Client.SendAsync(getRequest);
+        Assert.That((await ReadAsync<PaySlipUploadReminderSettings>(getResponse)).Data, Is.EqualTo(Reminders));
+
+        var update = new UpdatePaySlipUploadReminderSettings(
+            true,
+            23,
+            new TimeOnly(9, 15),
+            2,
+            3);
+        using var updateRequest = AuthorizedRequest(
+            HttpMethod.Put,
+            "/api/settings/payslip-upload-reminders",
+            update);
+        var updateResponse = await Client.SendAsync(updateRequest);
+        var saved = (await ReadAsync<PaySlipUploadReminderSettings>(updateResponse)).Data!;
+        Assert.Multiple(() =>
+        {
+            Assert.That(saved.Enabled, Is.True);
+            Assert.That(saved.DayOfMonth, Is.EqualTo(23));
+            Assert.That(saved.FrequencyDays, Is.EqualTo(2));
+            Assert.That(saved.MaxTimes, Is.EqualTo(3));
+            Assert.That(saved.TimeZoneId, Is.EqualTo("Africa/Johannesburg"));
+        });
+    }
+
+    [Test]
+    public async Task PaySlipReminderSettings_WhenInvalid_ReturnBadRequest()
+    {
+        Factory.PaySlipUploadReminderSettingsService.UpdateAsync(
+                Arg.Any<UpdatePaySlipUploadReminderSettings>(),
+                Arg.Any<CancellationToken>())
+            .Returns<PaySlipUploadReminderSettings>(
+                _ => throw new InvalidOperationException("Reminder frequency is invalid."));
+        using var request = AuthorizedRequest(
+            HttpMethod.Put,
+            "/api/settings/payslip-upload-reminders",
+            new UpdatePaySlipUploadReminderSettings(true, 20, new TimeOnly(9, 0), 0, 2));
+
+        var response = await Client.SendAsync(request);
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+        Assert.That(
+            (await ReadAsync<object>(response)).Message,
+            Is.EqualTo("Reminder frequency is invalid."));
+    }
+
+    [Test]
+    public async Task DocumentPassword_GetUpdateAndResetCode_UseExpectedContracts()
+    {
+        using var getRequest = AuthorizedRequest(HttpMethod.Get, "/api/settings/document-password");
+        var getResponse = await Client.SendAsync(getRequest);
+        Assert.That((await ReadAsync<DocumentPasswordStatus>(getResponse)).Data!.IsSet, Is.True);
+
+        var update = new UpdateDocumentPasswordRequest
+        {
+            CurrentPasswordOrOtp = "123456",
+            Password = "DocumentPass123!",
+            ConfirmPassword = "DocumentPass123!",
+            ReprotectExistingDocuments = true
+        };
+        using var updateRequest = AuthorizedRequest(
+            HttpMethod.Put,
+            "/api/settings/document-password",
+            update);
+        var updateResponse = await Client.SendAsync(updateRequest);
+        Assert.That((await ReadAsync<DocumentPasswordStatus>(updateResponse)).Data!.IsSet, Is.True);
+        await Factory.UserSettingsService.Received(1).UpdateDocumentPasswordAsync(
+            Arg.Is<UpdateDocumentPasswordRequest>(value =>
+                value.CurrentPasswordOrOtp == "123456" &&
+                value.Password == "DocumentPass123!" &&
+                value.ReprotectExistingDocuments),
+            Arg.Any<CancellationToken>());
+
+        using var resetRequest = AuthorizedRequest(
+            HttpMethod.Post,
+            "/api/settings/document-password/reset-code");
+        var resetResponse = await Client.SendAsync(resetRequest);
+        Assert.That((await ReadAsync<bool>(resetResponse)).Data, Is.True);
+        await Factory.UserSettingsService.Received(1)
+            .RequestDocumentPasswordResetCodeAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Test]
+    public async Task UpdateDocumentPassword_WithInvalidModel_ReturnsValidationBeforeService()
+    {
+        using var request = AuthorizedRequest(
+            HttpMethod.Put,
+            "/api/settings/document-password",
+            new UpdateDocumentPasswordRequest
+            {
+                Password = "short",
+                ConfirmPassword = "different"
+            });
+
+        var response = await Client.SendAsync(request);
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+        var body = await ReadAsync<Dictionary<string, string[]>>(response);
+        Assert.Multiple(() =>
+        {
+            Assert.That(body.Data!.Keys, Does.Contain(nameof(UpdateDocumentPasswordRequest.Password)));
+            Assert.That(body.Data.Keys, Does.Contain(nameof(UpdateDocumentPasswordRequest.ConfirmPassword)));
+        });
+        await Factory.UserSettingsService.DidNotReceiveWithAnyArgs()
+            .UpdateDocumentPasswordAsync(default!, default);
+    }
+
+    [Test]
+    public async Task DocumentPasswordOperations_WhenRejected_ReturnBadRequest()
+    {
+        Factory.UserSettingsService.UpdateDocumentPasswordAsync(
+                Arg.Any<UpdateDocumentPasswordRequest>(),
+                Arg.Any<CancellationToken>())
+            .Returns<DocumentPasswordStatus>(
+                _ => throw new InvalidOperationException("The current password or code is invalid."));
+        using var updateRequest = AuthorizedRequest(
+            HttpMethod.Put,
+            "/api/settings/document-password",
+            new UpdateDocumentPasswordRequest
+            {
+                Password = "DocumentPass123!",
+                ConfirmPassword = "DocumentPass123!"
+            });
+        var updateResponse = await Client.SendAsync(updateRequest);
+        Assert.That(updateResponse.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+        Assert.That(
+            (await ReadAsync<object>(updateResponse)).Message,
+            Is.EqualTo("The current password or code is invalid."));
+
+        Factory.UserSettingsService
+            .RequestDocumentPasswordResetCodeAsync(Arg.Any<CancellationToken>())
+            .Returns(_ => throw new InvalidOperationException("An email/password account is required."));
+        using var resetRequest = AuthorizedRequest(
+            HttpMethod.Post,
+            "/api/settings/document-password/reset-code");
+        var resetResponse = await Client.SendAsync(resetRequest);
+        Assert.That(resetResponse.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+        Assert.That(
+            (await ReadAsync<object>(resetResponse)).Message,
+            Is.EqualTo("An email/password account is required."));
+    }
+}

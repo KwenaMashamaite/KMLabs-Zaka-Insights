@@ -1,0 +1,540 @@
+using System.Net;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Runtime.CompilerServices;
+using System.Text;
+using KMLabs.ZakaInsights.Api.IntegrationTests.Support;
+using KMLabs.ZakaInsights.Application.Models;
+using KMLabs.ZakaInsights.DTOs.Agent;
+using KMLabs.ZakaInsights.DTOs.Documents;
+using KMLabs.ZakaInsights.DTOs.Features;
+using KMLabs.ZakaInsights.DTOs.Salary;
+using KMLabs.ZakaInsights.DTOs.Settings;
+using KMLabs.ZakaInsights.DocumentsImporter.Statements.Core.Exceptions;
+using NSubstitute;
+
+namespace KMLabs.ZakaInsights.Api.IntegrationTests.Controllers;
+
+[TestFixture]
+[NonParallelizable]
+internal sealed class AgentControllerIntegrationTests : AuthenticatedIntegrationTestBase
+{
+    [SetUp]
+    public void ConfigureAgent()
+    {
+        Factory.FinancialInsightsAgent
+            .StreamAsync(Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<CancellationToken>())
+            .Returns(Stream("Your spending ", "is on track.", "[SESSION:session-42]"));
+    }
+
+    [Test]
+    public async Task Chat_WithoutAccessToken_ReturnsUnauthorized()
+    {
+        var response = await Client.PostAsJsonAsync(
+            "/api/agent/chat",
+            new AgentChatRequest { Message = "How am I doing?" });
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
+        _ = Factory.FinancialInsightsAgent.DidNotReceiveWithAnyArgs()
+            .StreamAsync(default!, default, default);
+    }
+
+    [Test]
+    public async Task Chat_StreamsEscapedChunksSessionAndDoneSentinel()
+    {
+        Factory.FinancialInsightsAgent
+            .StreamAsync("Show progress", "existing-session", Arg.Any<CancellationToken>())
+            .Returns(Stream("Line one\nLine two", "[SESSION:session-42]"));
+        using var request = AuthorizedRequest(
+            HttpMethod.Post,
+            "/api/agent/chat",
+            new AgentChatRequest
+            {
+                Message = "Show progress",
+                SessionId = "existing-session"
+            });
+
+        var response = await Client.SendAsync(request);
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        Assert.That(response.Content.Headers.ContentType!.MediaType, Is.EqualTo("text/event-stream"));
+        Assert.That(
+            await response.Content.ReadAsStringAsync(),
+            Is.EqualTo(
+                "data: Line one Line two\n\n" +
+                "data: [SESSION:session-42]\n\n" +
+                "data: [DONE]\n\n"));
+        _ = Factory.FinancialInsightsAgent.Received(1)
+            .StreamAsync("Show progress", "existing-session", Arg.Any<CancellationToken>());
+    }
+
+    [Test]
+    public async Task Chat_WhenAgentFails_StreamsSafeErrorEventWithoutDoneSentinel()
+    {
+        Factory.FinancialInsightsAgent
+            .StreamAsync("fail", null, Arg.Any<CancellationToken>())
+            .Returns(FailingStream());
+        using var request = AuthorizedRequest(
+            HttpMethod.Post,
+            "/api/agent/chat",
+            new AgentChatRequest { Message = "fail" });
+
+        var response = await Client.SendAsync(request);
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        Assert.That(
+            await response.Content.ReadAsStringAsync(),
+            Is.EqualTo("data: [ERROR] Agent failed safely.\n\n"));
+    }
+
+    [Test]
+    public async Task Chat_WithMissingMessage_ReturnsNotAcceptableBeforeAgentRuns()
+    {
+        using var request = AuthorizedRequest(
+            HttpMethod.Post,
+            "/api/agent/chat",
+            new AgentChatRequest { Message = "" });
+
+        var response = await Client.SendAsync(request);
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.NotAcceptable));
+        _ = Factory.FinancialInsightsAgent.DidNotReceiveWithAnyArgs()
+            .StreamAsync(default!, default, default);
+    }
+
+    private static async IAsyncEnumerable<string> Stream(params string[] chunks)
+    {
+        foreach (var chunk in chunks)
+        {
+            yield return chunk;
+            await Task.Yield();
+        }
+    }
+
+    private static async IAsyncEnumerable<string> FailingStream(
+        [EnumeratorCancellation] CancellationToken ct = default)
+    {
+        await Task.Yield();
+        ct.ThrowIfCancellationRequested();
+        throw new InvalidOperationException("Agent failed\nsafely.");
+#pragma warning disable CS0162
+        yield break;
+#pragma warning restore CS0162
+    }
+}
+
+[TestFixture]
+[NonParallelizable]
+internal sealed class DocumentsControllerIntegrationTests : AuthenticatedIntegrationTestBase
+{
+    private static readonly byte[] GeneratedBytes = [0x25, 0x50, 0x44, 0x46];
+    private static readonly byte[] StoredBytes = [1, 3, 5, 7];
+
+    [SetUp]
+    public void ConfigureDocuments()
+    {
+        Factory.DocumentGenerationService
+            .GetAvailableDocumentsAsync(Arg.Any<CancellationToken>())
+            .Returns(
+            [
+                new GeneratedDocumentInfo(
+                    "budget-41",
+                    "July budget",
+                    "25 June to 24 July",
+                    "budget-july.pdf",
+                    "application/pdf",
+                    new DateTime(2026, 6, 25),
+                    new DateTime(2026, 7, 24))
+            ]);
+        Factory.DocumentGenerationService
+            .GenerateAsync(
+                Arg.Any<string>(),
+                Arg.Any<BudgetReportType>(),
+                Arg.Any<CancellationToken>())
+            .Returns(new GeneratedDocument("budget-july.pdf", "application/pdf", GeneratedBytes));
+        Factory.DocumentService
+            .GetAsync(Arg.Any<int>(), Arg.Any<CancellationToken>())
+            .Returns(new DocumentDownload(StoredBytes, "application/pdf", "source.pdf"));
+        Factory.BudgetDocumentDeliveryService
+            .DeliverAsync(
+                Arg.Any<string>(),
+                Arg.Any<BudgetDocumentDeliveryReportSelection>(),
+                Arg.Any<CancellationToken>())
+            .Returns(Task.CompletedTask);
+    }
+
+    [TestCase("GET", "/api/documents")]
+    [TestCase("GET", "/api/documents/budget-41")]
+    [TestCase("GET", "/api/documents/stored/17")]
+    [TestCase("POST", "/api/documents/budget-41/email")]
+    public async Task Endpoint_WithoutAccessToken_ReturnsUnauthorized(string method, string path)
+    {
+        var response = await Client.SendAsync(new HttpRequestMessage(new HttpMethod(method), path));
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
+    }
+
+    [Test]
+    public async Task GetAvailable_ReturnsCompleteDocumentMetadata()
+    {
+        using var request = AuthorizedRequest(HttpMethod.Get, "/api/documents");
+
+        var response = await Client.SendAsync(request);
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        var document = (await ReadAsync<IReadOnlyList<GeneratedDocumentInfo>>(response)).Data!.Single();
+        Assert.Multiple(() =>
+        {
+            Assert.That(document.Id, Is.EqualTo("budget-41"));
+            Assert.That(document.Name, Is.EqualTo("July budget"));
+            Assert.That(document.Description, Is.EqualTo("25 June to 24 July"));
+            Assert.That(document.FileName, Is.EqualTo("budget-july.pdf"));
+            Assert.That(document.PeriodStart, Is.EqualTo(new DateTime(2026, 6, 25)));
+            Assert.That(document.PeriodEnd, Is.EqualTo(new DateTime(2026, 7, 24)));
+        });
+    }
+
+    [TestCase(false, "inline")]
+    [TestCase(true, "attachment")]
+    public async Task Generate_ReturnsExactBytesDispositionAndSelectedReport(
+        bool download,
+        string disposition)
+    {
+        using var request = AuthorizedRequest(
+            HttpMethod.Get,
+            $"/api/documents/budget-41?download={download}&reportType=Advanced");
+
+        var response = await Client.SendAsync(request);
+        var content = await response.Content.ReadAsByteArrayAsync();
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        Assert.Multiple(() =>
+        {
+            Assert.That(response.Content.Headers.ContentType!.MediaType, Is.EqualTo("application/pdf"));
+            Assert.That(response.Content.Headers.ContentDisposition!.DispositionType, Is.EqualTo(disposition));
+            Assert.That(response.Content.Headers.ContentDisposition.FileName, Is.EqualTo("budget-july.pdf"));
+            Assert.That(content, Is.EqualTo(GeneratedBytes));
+        });
+        await Factory.DocumentGenerationService.Received(1).GenerateAsync(
+            "budget-41",
+            BudgetReportType.Advanced,
+            Arg.Any<CancellationToken>());
+    }
+
+    [Test]
+    public async Task Generate_WhenDocumentDoesNotExist_ReturnsNotFound()
+    {
+        Factory.DocumentGenerationService
+            .GenerateAsync("missing", Arg.Any<BudgetReportType>(), Arg.Any<CancellationToken>())
+            .Returns<GeneratedDocument>(_ => throw new KeyNotFoundException());
+        using var request = AuthorizedRequest(HttpMethod.Get, "/api/documents/missing");
+
+        var response = await Client.SendAsync(request);
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
+    }
+
+    [Test]
+    public async Task Generate_WhenDocumentCannotBeProduced_ReturnsErrorEnvelope()
+    {
+        Factory.DocumentGenerationService
+            .GenerateAsync("locked", Arg.Any<BudgetReportType>(), Arg.Any<CancellationToken>())
+            .Returns<GeneratedDocument>(_ => throw new InvalidOperationException("Finalize the budget first."));
+        using var request = AuthorizedRequest(HttpMethod.Get, "/api/documents/locked");
+
+        var response = await Client.SendAsync(request);
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+        Assert.That(
+            (await ReadAsync<object>(response)).Message,
+            Is.EqualTo("Finalize the budget first."));
+    }
+
+    [Test]
+    public async Task GetStored_ReturnsExactBytesAndDownloadMetadata()
+    {
+        using var request = AuthorizedRequest(
+            HttpMethod.Get,
+            "/api/documents/stored/17?download=true");
+
+        var response = await Client.SendAsync(request);
+        var content = await response.Content.ReadAsByteArrayAsync();
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        Assert.Multiple(() =>
+        {
+            Assert.That(response.Content.Headers.ContentDisposition!.DispositionType, Is.EqualTo("attachment"));
+            Assert.That(response.Content.Headers.ContentDisposition.FileName, Is.EqualTo("source.pdf"));
+            Assert.That(content, Is.EqualTo(StoredBytes));
+        });
+        await Factory.DocumentService.Received(1).GetAsync(17, Arg.Any<CancellationToken>());
+    }
+
+    [Test]
+    public async Task GetStored_WhenMissing_ReturnsNotFound()
+    {
+        Factory.DocumentService
+            .GetAsync(404, Arg.Any<CancellationToken>())
+            .Returns<DocumentDownload>(_ => throw new KeyNotFoundException());
+        using var request = AuthorizedRequest(HttpMethod.Get, "/api/documents/stored/404");
+
+        var response = await Client.SendAsync(request);
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
+    }
+
+    [Test]
+    public async Task Email_ForwardsReportSelectionAndReturnsSuccess()
+    {
+        using var request = AuthorizedRequest(
+            HttpMethod.Post,
+            "/api/documents/budget-41/email?reportSelection=Both");
+
+        var response = await Client.SendAsync(request);
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        var body = await ReadAsync<bool>(response);
+        Assert.Multiple(() =>
+        {
+            Assert.That(body.Data, Is.True);
+            Assert.That(body.Message, Is.EqualTo("The document was sent to your registered email address."));
+        });
+        await Factory.BudgetDocumentDeliveryService.Received(1).DeliverAsync(
+            "budget-41",
+            BudgetDocumentDeliveryReportSelection.Both,
+            Arg.Any<CancellationToken>());
+    }
+
+    [Test]
+    public async Task Email_WhenDeliveryIsInvalid_ReturnsBadRequest()
+    {
+        Factory.BudgetDocumentDeliveryService
+            .DeliverAsync(
+                "budget-41",
+                Arg.Any<BudgetDocumentDeliveryReportSelection>(),
+                Arg.Any<CancellationToken>())
+            .Returns(_ => throw new InvalidOperationException("Document password is required."));
+        using var request = AuthorizedRequest(
+            HttpMethod.Post,
+            "/api/documents/budget-41/email");
+
+        var response = await Client.SendAsync(request);
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+        Assert.That(
+            (await ReadAsync<object>(response)).Message,
+            Is.EqualTo("Document password is required."));
+    }
+}
+
+[TestFixture]
+[NonParallelizable]
+internal sealed class FeaturesControllerIntegrationTests : AuthenticatedIntegrationTestBase
+{
+    [Test]
+    public async Task Get_WithoutAccessToken_ReturnsUnauthorized()
+    {
+        var response = await Client.GetAsync("/api/features");
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
+    }
+
+    [TestCase(true)]
+    [TestCase(false)]
+    public async Task Get_ReturnsEveryClientVisibleFeatureAndConfiguredState(bool enabled)
+    {
+        Factory.FeatureAvailabilityService
+            .IsEnabledAsync(FeatureNames.AdvancedBudgetReports, Arg.Any<CancellationToken>())
+            .Returns(enabled);
+        using var request = AuthorizedRequest(HttpMethod.Get, "/api/features");
+
+        var response = await Client.SendAsync(request);
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        var body = await ReadAsync<IReadOnlyCollection<FeatureState>>(response);
+        Assert.That(
+            body.Data,
+            Is.EqualTo(new[] { new FeatureState(FeatureNames.AdvancedBudgetReports, enabled) }));
+        await Factory.FeatureAvailabilityService.Received(1).IsEnabledAsync(
+            FeatureNames.AdvancedBudgetReports,
+            Arg.Any<CancellationToken>());
+    }
+}
+
+[TestFixture]
+[NonParallelizable]
+internal sealed class SalaryControllerIntegrationTests : AuthenticatedIntegrationTestBase
+{
+    private RecordingDocumentRetentionService Retention =>
+        Factory.GetTestService<RecordingDocumentRetentionService>();
+
+    [SetUp]
+    public void ConfigureSalary()
+    {
+        Factory.SalaryService
+            .GetPaySlipsAsync(Arg.Any<string?>(), Arg.Any<CancellationToken>())
+            .Returns([CreatePaySlip()]);
+        Factory.SalaryService
+            .DeletePaySlipAsync(Arg.Any<int>(), Arg.Any<CancellationToken>())
+            .Returns(Task.CompletedTask);
+        Factory.DocumentService
+            .DeleteAsync(Arg.Any<IReadOnlyCollection<int>>(), Arg.Any<CancellationToken>())
+            .Returns(Task.CompletedTask);
+    }
+
+    [TestCase("GET", "/api/salary/payslips")]
+    [TestCase("POST", "/api/salary/payslips/import/acme")]
+    [TestCase("DELETE", "/api/salary/payslips/9")]
+    public async Task Endpoint_WithoutAccessToken_ReturnsUnauthorized(string method, string path)
+    {
+        using var request = new HttpRequestMessage(new HttpMethod(method), path);
+        var response = await Client.SendAsync(request);
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
+    }
+
+    [Test]
+    public async Task GetPaySlips_ForwardsSearchAndReturnsCompletePayslipData()
+    {
+        using var request = AuthorizedRequest(
+            HttpMethod.Get,
+            "/api/salary/payslips?search=July%20salary");
+
+        var response = await Client.SendAsync(request);
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        var paySlip = (await ReadAsync<IReadOnlyList<PaySlip>>(response)).Data!.Single();
+        Assert.Multiple(() =>
+        {
+            Assert.That(paySlip.Id, Is.EqualTo(9));
+            Assert.That(paySlip.Provider, Is.EqualTo("acme"));
+            Assert.That(paySlip.CostToCompany, Is.EqualTo(45_000m));
+            Assert.That(paySlip.GrossPay, Is.EqualTo(40_000m));
+            Assert.That(paySlip.TotalDeductions, Is.EqualTo(10_500m));
+            Assert.That(paySlip.NettPay, Is.EqualTo(29_500m));
+            Assert.That(paySlip.Earnings.Single().Name, Is.EqualTo("Basic salary"));
+            Assert.That(paySlip.Deductions.Single().Amount, Is.EqualTo(7_500m));
+        });
+        await Factory.SalaryService.Received(1).GetPaySlipsAsync(
+            "July salary",
+            Arg.Any<CancellationToken>());
+    }
+
+    [Test]
+    public async Task ImportPaySlip_PassesProviderFileMetadataAndExactBytes()
+    {
+        var bytes = Encoding.UTF8.GetBytes("payslip-pdf");
+        using var request = AuthorizedMultipartRequest(
+            "/api/salary/payslips/import/acme",
+            "july.pdf",
+            "application/pdf",
+            bytes);
+
+        var response = await Client.SendAsync(request);
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        var imported = Retention.Imports.Single();
+        Assert.Multiple(() =>
+        {
+            Assert.That(imported.Operation, Is.EqualTo("payslip:acme"));
+            Assert.That(imported.FileName, Is.EqualTo("july.pdf"));
+            Assert.That(imported.ContentType, Is.EqualTo("application/pdf"));
+            Assert.That(imported.Content, Is.EqualTo(bytes));
+        });
+    }
+
+    [Test]
+    public async Task ImportPaySlip_WithWrongExtension_ReturnsValidationErrorBeforeImport()
+    {
+        using var request = AuthorizedMultipartRequest(
+            "/api/salary/payslips/import/acme",
+            "july.csv",
+            "text/csv",
+            [1]);
+
+        var response = await Client.SendAsync(request);
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+        Assert.That(
+            (await ReadAsync<object>(response)).Message,
+            Is.EqualTo("Unsupported file type '.csv'. Supported types: pdf."));
+        Assert.That(Retention.Imports, Is.Empty);
+    }
+
+    [Test]
+    public async Task ImportPaySlip_WhenParserRejectsDocument_ReturnsBadRequest()
+    {
+        Retention.Fail(
+            "invalid.pdf",
+            new StatementImportValidationException("The payslip is not recognised."));
+        using var request = AuthorizedMultipartRequest(
+            "/api/salary/payslips/import/acme",
+            "invalid.pdf",
+            "application/pdf",
+            [1]);
+
+        var response = await Client.SendAsync(request);
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+        Assert.That(
+            (await ReadAsync<object>(response)).Message,
+            Is.EqualTo("The payslip is not recognised."));
+    }
+
+    [Test]
+    public async Task DeletePaySlip_DeletesSalaryDataAndAssociatedStoredDocument()
+    {
+        using var request = AuthorizedRequest(HttpMethod.Delete, "/api/salary/payslips/9");
+
+        var response = await Client.SendAsync(request);
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        await Factory.SalaryService.Received(1).DeletePaySlipAsync(9, Arg.Any<CancellationToken>());
+        await Factory.DocumentService.Received(1).DeleteAsync(
+            Arg.Is<IReadOnlyCollection<int>>(ids => ids.SequenceEqual(new[] { 77 })),
+            Arg.Any<CancellationToken>());
+    }
+
+    [Test]
+    public async Task DeletePaySlip_WithoutStoredDocument_DoesNotDeleteDocument()
+    {
+        Factory.SalaryService
+            .GetPaySlipsAsync(null, Arg.Any<CancellationToken>())
+            .Returns([CreatePaySlip() with { DocumentId = null }]);
+        using var request = AuthorizedRequest(HttpMethod.Delete, "/api/salary/payslips/9");
+
+        var response = await Client.SendAsync(request);
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        await Factory.DocumentService.DidNotReceiveWithAnyArgs()
+            .DeleteAsync(default!, default);
+    }
+
+    private HttpRequestMessage AuthorizedMultipartRequest(
+        string path,
+        string fileName,
+        string contentType,
+        byte[] bytes)
+    {
+        var multipart = new MultipartFormDataContent();
+        var file = new ByteArrayContent(bytes);
+        file.Headers.ContentType = new MediaTypeHeaderValue(contentType);
+        multipart.Add(file, "file", fileName);
+        var request = new HttpRequestMessage(HttpMethod.Post, path) { Content = multipart };
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", AccessToken);
+        return request;
+    }
+
+    private static PaySlip CreatePaySlip() =>
+        new(
+            9,
+            "acme",
+            new DateTime(2026, 7, 1),
+            45_000m,
+            40_000m,
+            10_500m,
+            29_500m,
+            new DateTime(2026, 7, 24, 8, 30, 0, DateTimeKind.Utc),
+            77,
+            [new PaySlipItem(1, "Retirement", null, 5_000m)],
+            [new PaySlipItem(2, "Basic salary", null, 40_000m)],
+            [new PaySlipItem(3, "PAYE", null, 7_500m)]);
+}

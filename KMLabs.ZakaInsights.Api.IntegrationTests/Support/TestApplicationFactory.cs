@@ -1,5 +1,6 @@
 using KMLabs.ZakaInsights.Application.Interfaces;
 using KMLabs.ZakaInsights.Application.Options;
+using KMLabs.ZakaInsights.Agents.Interfaces;
 using KMLabs.ZakaInsights.DataAccess.Auth.Context;
 using KMLabs.ZakaInsights.DataAccess.Interfaces;
 using KMLabs.ZakaInsights.DTOs.Auth;
@@ -12,6 +13,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
+using NSubstitute;
 
 namespace KMLabs.ZakaInsights.Api.IntegrationTests.Support;
 
@@ -22,6 +24,28 @@ internal sealed class TestApplicationFactory : WebApplicationFactory<Program>
         new ServiceCollection().AddEntityFrameworkSqlite().BuildServiceProvider();
     private readonly string _dataProtectionPath =
         Path.Combine(Path.GetTempPath(), "zaka-insights-integration-tests", Guid.NewGuid().ToString("N"));
+
+    internal IDocumentGenerationService DocumentGenerationService { get; } =
+        Substitute.For<IDocumentGenerationService>();
+    internal IDocumentService DocumentService { get; } = Substitute.For<IDocumentService>();
+    internal IBudgetDocumentDeliveryService BudgetDocumentDeliveryService { get; } =
+        Substitute.For<IBudgetDocumentDeliveryService>();
+    internal IFeatureAvailabilityService FeatureAvailabilityService { get; } =
+        Substitute.For<IFeatureAvailabilityService>();
+    internal IFinancialDataService FinancialDataService { get; } =
+        Substitute.For<IFinancialDataService>();
+    internal ISalaryService SalaryService { get; } = Substitute.For<ISalaryService>();
+    internal ISavingsService SavingsService { get; } = Substitute.For<ISavingsService>();
+    internal IUserSettingsService UserSettingsService { get; } =
+        Substitute.For<IUserSettingsService>();
+    internal IBudgetDocumentDeliverySettingsService BudgetDocumentDeliverySettingsService { get; } =
+        Substitute.For<IBudgetDocumentDeliverySettingsService>();
+    internal IPaySlipUploadReminderSettingsService PaySlipUploadReminderSettingsService { get; } =
+        Substitute.For<IPaySlipUploadReminderSettingsService>();
+    internal ITransactionCategorizationService TransactionCategorizationService { get; } =
+        Substitute.For<ITransactionCategorizationService>();
+    internal IFinancialInsightsAgent FinancialInsightsAgent { get; } =
+        Substitute.For<IFinancialInsightsAgent>();
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
@@ -54,6 +78,18 @@ internal sealed class TestApplicationFactory : WebApplicationFactory<Program>
             services.RemoveAll<IDataEncryptor>();
             services.RemoveAll<IBudgetService>();
             services.RemoveAll<IDocumentRetentionService>();
+            services.RemoveAll<IDocumentGenerationService>();
+            services.RemoveAll<IDocumentService>();
+            services.RemoveAll<IBudgetDocumentDeliveryService>();
+            services.RemoveAll<IFeatureAvailabilityService>();
+            services.RemoveAll<IFinancialDataService>();
+            services.RemoveAll<ISalaryService>();
+            services.RemoveAll<ISavingsService>();
+            services.RemoveAll<IUserSettingsService>();
+            services.RemoveAll<IBudgetDocumentDeliverySettingsService>();
+            services.RemoveAll<IPaySlipUploadReminderSettingsService>();
+            services.RemoveAll<ITransactionCategorizationService>();
+            services.RemoveAll<IFinancialInsightsAgent>();
 
             _connection.Open();
             services.AddSingleton(_connection);
@@ -73,6 +109,18 @@ internal sealed class TestApplicationFactory : WebApplicationFactory<Program>
             services.AddSingleton<RecordingDocumentRetentionService>();
             services.AddSingleton<IDocumentRetentionService>(
                 provider => provider.GetRequiredService<RecordingDocumentRetentionService>());
+            services.AddSingleton(DocumentGenerationService);
+            services.AddSingleton(DocumentService);
+            services.AddSingleton(BudgetDocumentDeliveryService);
+            services.AddSingleton(FeatureAvailabilityService);
+            services.AddSingleton(FinancialDataService);
+            services.AddSingleton(SalaryService);
+            services.AddSingleton(SavingsService);
+            services.AddSingleton(UserSettingsService);
+            services.AddSingleton(BudgetDocumentDeliverySettingsService);
+            services.AddSingleton(PaySlipUploadReminderSettingsService);
+            services.AddSingleton(TransactionCategorizationService);
+            services.AddSingleton(FinancialInsightsAgent);
             services.PostConfigure<AuthenticationOptions>(options =>
             {
                 options.AccessTokenMinutes = 30;
@@ -92,6 +140,18 @@ internal sealed class TestApplicationFactory : WebApplicationFactory<Program>
         await database.Database.EnsureCreatedAsync();
         Services.GetRequiredService<RecordingBudgetService>().Reset();
         Services.GetRequiredService<RecordingDocumentRetentionService>().Reset();
+        DocumentGenerationService.ClearReceivedCalls();
+        DocumentService.ClearReceivedCalls();
+        BudgetDocumentDeliveryService.ClearReceivedCalls();
+        FeatureAvailabilityService.ClearReceivedCalls();
+        FinancialDataService.ClearReceivedCalls();
+        SalaryService.ClearReceivedCalls();
+        SavingsService.ClearReceivedCalls();
+        UserSettingsService.ClearReceivedCalls();
+        BudgetDocumentDeliverySettingsService.ClearReceivedCalls();
+        PaySlipUploadReminderSettingsService.ClearReceivedCalls();
+        TransactionCategorizationService.ClearReceivedCalls();
+        FinancialInsightsAgent.ClearReceivedCalls();
     }
 
     internal TService GetTestService<TService>()
