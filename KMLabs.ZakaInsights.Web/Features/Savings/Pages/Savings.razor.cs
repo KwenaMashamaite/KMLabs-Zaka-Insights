@@ -206,14 +206,6 @@ namespace KMLabs.ZakaInsights.Web.Features.Savings.Pages
             };
         }
 
-        private static string GetSavingsAccountDetail(SavingsAccountInfo account)
-        {
-            return string.IsNullOrWhiteSpace(account.AccountName) ||
-                string.Equals(account.DisplayName, account.AccountName, StringComparison.OrdinalIgnoreCase)
-                ? account.AccountNumber
-                : $"{account.AccountNumber} - {account.AccountName}";
-        }
-
         private static string GetProviderName(string provider)
         {
             return FinancialProviders.Resolve(provider)?.Name ?? provider;

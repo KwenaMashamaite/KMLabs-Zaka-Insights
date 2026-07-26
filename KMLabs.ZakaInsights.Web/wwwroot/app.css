@@ -3569,6 +3569,14 @@ body.dark-mode .savings-contribution-summary .overview-metric small {
     min-height: 370px;
 }
 
+.savings-balance-panel {
+    padding: 22px 24px;
+}
+
+.savings-balance-panel > .panel-subheading {
+    padding-bottom: 18px;
+}
+
 .savings-active-count {
     display: inline-flex;
     align-items: center;
@@ -3588,9 +3596,7 @@ body.dark-mode .savings-contribution-summary .overview-metric small {
 
 .savings-account-list-redesigned {
     gap: 0;
-    border: 1px solid #d8d8d8;
-    border-radius: 10px;
-    overflow: hidden;
+    border-top: 1px solid #d8d8d8;
 }
 
 .savings-account-row {
@@ -3602,10 +3608,10 @@ body.dark-mode .savings-contribution-summary .overview-metric small {
 }
 
 .savings-account-row-redesigned {
-    grid-template-columns: 38px minmax(0, 1fr);
+    grid-template-columns: 42px minmax(0, 1fr);
     align-items: center;
-    min-height: 54px;
-    padding: 8px 10px;
+    min-height: 82px;
+    padding: 14px 10px;
     border-bottom: 1px solid #e3e3e3;
 }
 
@@ -3617,7 +3623,14 @@ body.dark-mode .savings-contribution-summary .overview-metric small {
     width: 34px;
     height: 34px;
     flex: 0 0 34px;
-    border-radius: 8px;
+    color: #6a6a6a;
+    background: transparent;
+    border: 0;
+    border-radius: 0;
+}
+
+.savings-account-icon .mud-icon-root {
+    font-size: 1.65rem;
 }
 
 .savings-account-row div {
@@ -3638,6 +3651,13 @@ body.dark-mode .savings-contribution-summary .overview-metric small {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+}
+
+.savings-account-detail-divider {
+    width: 1px;
+    height: 16px;
+    flex: 0 0 1px;
+    background: #d8d8d8;
 }
 
 .savings-account-row .savings-provider-pill {
@@ -3661,6 +3681,10 @@ body.dark-mode .savings-contribution-summary .overview-metric small {
     color: #050505;
     font-size: 0.88rem;
     font-weight: 920;
+}
+
+.savings-account-row-redesigned strong {
+    font-size: 0.92rem;
 }
 
 .savings-account-row span,
@@ -4030,7 +4054,8 @@ body.dark-mode .savings-contribution-summary .overview-metric small {
 }
 
 .savings-goal-list button.savings-goal-list-card.selected {
-    border-color: #737373;
+    border-color: #050505;
+    background: #f1f1f1;
     box-shadow: none;
 }
 
@@ -4038,10 +4063,10 @@ body.dark-mode .savings-contribution-summary .overview-metric small {
     position: relative;
     grid-template-columns: minmax(0, 1fr);
     align-content: center;
-    gap: 14px;
-    min-height: 156px;
-    max-height: 156px;
-    padding: 18px;
+    gap: 9px;
+    min-height: 124px;
+    max-height: 124px;
+    padding: 12px 14px;
     overflow: hidden;
 }
 
@@ -4049,12 +4074,17 @@ body.dark-mode .savings-contribution-summary .overview-metric small {
     display: inline-flex !important;
     align-items: center !important;
     justify-content: center !important;
-    width: 42px;
-    height: 42px;
+    width: 36px;
+    height: 36px;
     color: #050505;
     background: #f1f1f1;
     border: 1px solid #d8d8d8;
     border-radius: 8px;
+    flex: 0 0 36px;
+}
+
+.savings-goal-card-icon .mud-icon-root {
+    font-size: 1.1rem;
 }
 
 .savings-goal-card-heading {
@@ -4062,7 +4092,7 @@ body.dark-mode .savings-contribution-summary .overview-metric small {
     display: flex !important;
     align-items: center !important;
     justify-content: flex-start !important;
-    gap: 12px !important;
+    gap: 10px !important;
 }
 
 .savings-goal-card-heading strong {
@@ -4090,7 +4120,7 @@ body.dark-mode .savings-contribution-summary .overview-metric small {
 .savings-goal-card-due small {
     min-width: 0;
     color: inherit;
-    font-size: 0.78rem;
+    font-size: 0.72rem;
     font-weight: 760;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -4100,7 +4130,7 @@ body.dark-mode .savings-contribution-summary .overview-metric small {
 .savings-goal-card-progress {
     display: block !important;
     color: #050505;
-    font-size: 0.82rem;
+    font-size: 0.76rem;
     font-weight: 850;
 }
 
@@ -7876,11 +7906,16 @@ body.dark-mode .savings-allocation-chart {
     border-bottom-color: #f4f4f4 !important;
 }
 
-body.dark-mode .savings-summary-icon,
-body.dark-mode .savings-account-icon {
+body.dark-mode .savings-summary-icon {
     border-color: #3a3a3a;
     background: #252230;
     color: #d8cfff !important;
+}
+
+body.dark-mode .savings-account-icon {
+    color: #b8b8b8 !important;
+    background: transparent;
+    border-color: transparent;
 }
 
 body.dark-mode .savings-summary-metric .savings-summary-copy small,
@@ -7900,6 +7935,10 @@ body.dark-mode .savings-account-list-redesigned {
 
 body.dark-mode .savings-account-row-redesigned {
     border-bottom-color: #303030;
+}
+
+body.dark-mode .savings-account-detail-divider {
+    background: #444444;
 }
 
 body.dark-mode .savings-account-row .savings-provider-pill {
@@ -9357,8 +9396,8 @@ html.dark-mode body.dark-mode .savings-target-modal .savings-target-dialog-field
 }
 
 html.dark-mode body.dark-mode .savings-goal-list button.savings-goal-list-card.selected {
-    background: #1f1f1f !important;
-    border-color: #4a4a4a !important;
+    background: #242424 !important;
+    border-color: #f4f4f4 !important;
     box-shadow: none !important;
 }
 

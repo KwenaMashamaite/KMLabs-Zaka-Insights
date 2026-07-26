@@ -159,7 +159,8 @@
                                     <div>
                                         <strong>@account.DisplayName</strong>
                                         <span class="savings-account-detail-row">
-                                            <span>@GetSavingsAccountDetail(account)</span>
+                                            <span>@account.AccountNumber</span>
+                                            <i class="savings-account-detail-divider" aria-hidden="true"></i>
                                             <i class="savings-provider-pill">@GetProviderName(account.Provider)</i>
                                         </span>
                                     </div>
