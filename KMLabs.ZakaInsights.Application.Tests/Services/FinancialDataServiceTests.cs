@@ -6,7 +6,7 @@ using KMLabs.ZakaInsights.DTOs.Categorization;
 using KMLabs.ZakaInsights.DTOs.Financial;
 using NSubstitute;
 
-namespace KMLabs.ZakaInsights.Application.Tests;
+namespace KMLabs.ZakaInsights.Application.Tests.Services;
 
 public sealed class FinancialDataServiceTests
 {
@@ -285,35 +285,371 @@ public sealed class FinancialDataServiceTests
     }
 
     [Test]
-    public async Task QueryTransactionsAsync_AggregatesProvidersAndSkipsBlankProviderEntries()
+    public async Task QueryTransactionsAsync_DelegatesEachCompleteProviderRequestAndToken()
     {
-        var filter = new ZInTransactionFilter();
-        _capitec.QueryTransactionsAsync(filter, Arg.Any<CancellationToken>())
-            .Returns(QueryResult(CreateTransaction("Capitec", 1, "Food")));
-        _discovery.QueryTransactionsAsync(filter, Arg.Any<CancellationToken>())
-            .Returns(QueryResult(CreateTransaction("Discovery", 2, "Travel")));
+        using var cancellationSource = new CancellationTokenSource();
+        var capitecFilter = new ZInTransactionFilter
+        {
+            AccountType = "Transactional",
+            AccountNumbers = ["1001", "1002"],
+            FromDate = new DateTime(2026, 6, 1),
+            ToDate = new DateTime(2026, 6, 30),
+            Category = "Groceries",
+            Description = "Market",
+            CardReference = "1234",
+            Flow = ZInTransactionFlow.MoneyOut,
+            MinimumAmount = 10m,
+            MaximumAmount = 500m,
+            MinimumMoneyOut = 20m,
+            MaximumMoneyOut = 450m,
+            MinimumFee = 1m,
+            MaximumFee = 10m,
+            MinimumBalance = 100m,
+            MaximumBalance = 5_000m
+        };
+        var discoveryFilter = new ZInTransactionFilter
+        {
+            AccountType = "Credit Card",
+            AccountNumbers = ["2001"],
+            FromDate = new DateTime(2026, 7, 1),
+            ToDate = new DateTime(2026, 7, 31),
+            Category = "Purchase",
+            Description = "Fuel",
+            Flow = ZInTransactionFlow.MoneyIn,
+            MinimumMoneyIn = 50m,
+            MaximumMoneyIn = 1_000m
+        };
         var request = new ZInMultiProviderTransactionQueryRequest(
         [
-            new ZInProviderTransactionQuery("Capitec", filter),
-            new ZInProviderTransactionQuery("", filter),
-            new ZInProviderTransactionQuery("Discovery", filter)
+            new ZInProviderTransactionQuery("Capitec", capitecFilter),
+            new ZInProviderTransactionQuery("", new ZInTransactionFilter()),
+            new ZInProviderTransactionQuery("Discovery", discoveryFilter)
+        ]);
+
+        await _service.QueryTransactionsAsync(request, cancellationSource.Token);
+
+        await _capitec.Received(1).QueryTransactionsAsync(
+            Arg.Is<ZInTransactionFilter>(filter =>
+                ReferenceEquals(filter, capitecFilter) &&
+                filter.AccountType == "Transactional" &&
+                filter.AccountNumbers!.SequenceEqual(new[] { "1001", "1002" }) &&
+                filter.FromDate == new DateTime(2026, 6, 1) &&
+                filter.ToDate == new DateTime(2026, 6, 30) &&
+                filter.Category == "Groceries" &&
+                filter.Description == "Market" &&
+                filter.CardReference == "1234" &&
+                filter.Flow == ZInTransactionFlow.MoneyOut &&
+                filter.MinimumAmount == 10m &&
+                filter.MaximumAmount == 500m &&
+                filter.MinimumMoneyOut == 20m &&
+                filter.MaximumMoneyOut == 450m &&
+                filter.MinimumFee == 1m &&
+                filter.MaximumFee == 10m &&
+                filter.MinimumBalance == 100m &&
+                filter.MaximumBalance == 5_000m),
+            cancellationSource.Token);
+        await _discovery.Received(1).QueryTransactionsAsync(
+            Arg.Is<ZInTransactionFilter>(filter =>
+                ReferenceEquals(filter, discoveryFilter) &&
+                filter.AccountType == "Credit Card" &&
+                filter.AccountNumbers!.SequenceEqual(new[] { "2001" }) &&
+                filter.Category == "Purchase" &&
+                filter.Description == "Fuel" &&
+                filter.Flow == ZInTransactionFlow.MoneyIn &&
+                filter.MinimumMoneyIn == 50m &&
+                filter.MaximumMoneyIn == 1_000m),
+            cancellationSource.Token);
+    }
+
+    [Test]
+    public async Task QueryTransactionsAsync_WhenCrossBankMatchingIsDisabled_PreservesDataAndCalculatesSummaries()
+    {
+        var capitecTransaction = CreateTransaction("capitec", 1, "Transfer") with
+        {
+            AccountNumber = "1001",
+            Description = "Banking app external payment: Discovery Bank Acc",
+            OriginalDescription = "Banking app external payment: Discovery Bank Acc",
+            MoneyOut = 250m,
+            Fee = 5m,
+            Balance = 1_500m,
+            CardReference = "4321",
+            ImportSource = "Statement"
+        };
+        var discoveryTransaction = CreateTransaction("discovery", 2, "Income") with
+        {
+            AccountNumber = "2001",
+            Date = capitecTransaction.Date.AddDays(2),
+            Description = "Incoming transfer",
+            OriginalDescription = "Incoming transfer",
+            MoneyIn = 250m,
+            MoneyOut = null,
+            Balance = null,
+            ImportSource = "Statement"
+        };
+        _capitec.QueryTransactionsAsync(
+                Arg.Any<ZInTransactionFilter>(),
+                Arg.Any<CancellationToken>())
+            .Returns(QueryResult(capitecTransaction));
+        _discovery.QueryTransactionsAsync(
+                Arg.Any<ZInTransactionFilter>(),
+                Arg.Any<CancellationToken>())
+            .Returns(QueryResult(discoveryTransaction));
+        _settingsService.IsCrossBankTransferMatchingEnabledAsync(Arg.Any<CancellationToken>())
+            .Returns(false);
+        var request = new ZInMultiProviderTransactionQueryRequest(
+        [
+            new ZInProviderTransactionQuery("Capitec", new ZInTransactionFilter()),
+            new ZInProviderTransactionQuery("Discovery", new ZInTransactionFilter())
         ]);
 
         var result = await _service.QueryTransactionsAsync(request);
 
-        Assert.That(result.Transactions.Select(transaction => transaction.Id), Is.EquivalentTo(new[] { 1, 2 }));
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.Transactions, Is.EqualTo(new[] { capitecTransaction, discoveryTransaction }));
+            Assert.That(result.Transactions, Has.All.Property("IsMatchedInternalTransfer").False);
+            Assert.That(result.Summaries.Single(summary => summary.Name == "Money in").Total, Is.EqualTo(250m));
+            Assert.That(result.Summaries.Single(summary => summary.Name == "Money out").Total, Is.EqualTo(250m));
+            Assert.That(result.Summaries.Single(summary => summary.Name == "Fees").Total, Is.EqualTo(5m));
+            Assert.That(result.Summaries.Single(summary => summary.Name == "Net movement").Total, Is.EqualTo(-5m));
+        });
     }
 
     [Test]
-    public async Task QueryTransactionsAsync_ReadsCrossBankTransferSetting()
+    public async Task QueryTransactionsAsync_PreservesInterAccountMatchesAndExcludesThemFromSummaries()
     {
+        var capitecInterAccountOut = CreateTransaction("capitec", 1, "Transfer") with
+        {
+            Description = "Banking app transfer to savings account: transfer monthly",
+            OriginalDescription = "Banking app transfer to savings account: transfer monthly",
+            MoneyOut = 125m,
+            IsMatchedInternalTransfer = true
+        };
+        var capitecInterAccountIn = CreateTransaction("capitec", 2, "Transfer") with
+        {
+            AccountNumber = "5678",
+            Date = capitecInterAccountOut.Date,
+            Description = "Banking app transfer received from main account: transfer monthly",
+            OriginalDescription = "Banking app transfer received from main account: transfer monthly",
+            MoneyIn = 125m,
+            MoneyOut = null,
+            IsMatchedInternalTransfer = true
+        };
+        var discoveryInterAccountOut = CreateTransaction("discovery", 3, "Transfer") with
+        {
+            AccountNumber = "00001234",
+            Description = "Inter account transfer to account 5678",
+            OriginalDescription = "Inter account transfer to account 5678",
+            MoneyOut = 75m,
+            Balance = null,
+            IsMatchedInternalTransfer = true
+        };
+        var discoveryInterAccountIn = CreateTransaction("discovery", 4, "Transfer") with
+        {
+            AccountNumber = "00005678",
+            Date = discoveryInterAccountOut.Date,
+            Description = "Inter account transfer from account 1234",
+            OriginalDescription = "Inter account transfer from account 1234",
+            MoneyIn = 75m,
+            MoneyOut = null,
+            Balance = null,
+            IsMatchedInternalTransfer = true
+        };
+        var purchase = CreateTransaction("discovery", 5, "Groceries") with
+        {
+            MoneyOut = 40m,
+            Balance = null
+        };
+        _capitec.QueryTransactionsAsync(
+                Arg.Any<ZInTransactionFilter>(),
+                Arg.Any<CancellationToken>())
+            .Returns(QueryResult(capitecInterAccountOut, capitecInterAccountIn));
+        _discovery.QueryTransactionsAsync(
+                Arg.Any<ZInTransactionFilter>(),
+                Arg.Any<CancellationToken>())
+            .Returns(QueryResult(discoveryInterAccountOut, discoveryInterAccountIn, purchase));
+        _settingsService.IsCrossBankTransferMatchingEnabledAsync(Arg.Any<CancellationToken>())
+            .Returns(false);
+        var request = new ZInMultiProviderTransactionQueryRequest(
+        [
+            new ZInProviderTransactionQuery("Capitec", new ZInTransactionFilter()),
+            new ZInProviderTransactionQuery("Discovery", new ZInTransactionFilter())
+        ]);
+
+        var result = await _service.QueryTransactionsAsync(request);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.Transactions.Select(transaction => transaction.Id), Is.EqualTo(new[] { 1, 2, 3, 4, 5 }));
+            Assert.That(
+                result.Transactions.Where(transaction => transaction.Id is 1 or 2 or 3 or 4),
+                Has.All.Property("IsMatchedInternalTransfer").True);
+            Assert.That(result.Transactions.Single(transaction => transaction.Id == 5).IsMatchedInternalTransfer, Is.False);
+            Assert.That(result.Summaries.Single(summary => summary.Name == "Money in").Total, Is.Zero);
+            Assert.That(result.Summaries.Single(summary => summary.Name == "Money out").Total, Is.EqualTo(40m));
+            Assert.That(result.Summaries.Single(summary => summary.Name == "Net movement").Total, Is.EqualTo(-40m));
+            Assert.That(
+                result.Summaries.Single(summary => summary.Name == "Money out").Items.Single(),
+                Is.EqualTo(new KMLabs.ZakaInsights.DTOs.Banking.Common.TransactionSummaryItem("Groceries", 40m)));
+        });
+    }
+
+    [Test]
+    public async Task QueryTransactionsAsync_WhenCrossBankMatchingIsEnabled_MarksMatchesAndExcludesThemFromSummaries()
+    {
+        var outgoing = CreateTransaction("capitec", 1, "Transfer") with
+        {
+            AccountNumber = "1001",
+            Description = "Banking app external payment: Discovery Bank Acc",
+            OriginalDescription = "Banking app external payment: Discovery Bank Acc",
+            MoneyOut = 250m
+        };
+        var incoming = CreateTransaction("discovery", 2, "Transfer") with
+        {
+            AccountNumber = "2001",
+            Date = outgoing.Date.AddDays(3),
+            Description = "Incoming transfer",
+            OriginalDescription = "Incoming transfer",
+            MoneyIn = 250m,
+            MoneyOut = null,
+            Balance = null
+        };
+        var purchase = CreateTransaction("discovery", 3, "Groceries") with
+        {
+            AccountNumber = "2001",
+            MoneyOut = 80m,
+            Balance = null
+        };
+        _capitec.QueryTransactionsAsync(
+                Arg.Any<ZInTransactionFilter>(),
+                Arg.Any<CancellationToken>())
+            .Returns(QueryResult(outgoing));
+        _discovery.QueryTransactionsAsync(
+                Arg.Any<ZInTransactionFilter>(),
+                Arg.Any<CancellationToken>())
+            .Returns(QueryResult(incoming, purchase));
         _settingsService.IsCrossBankTransferMatchingEnabledAsync(Arg.Any<CancellationToken>())
             .Returns(true);
+        var request = new ZInMultiProviderTransactionQueryRequest(
+        [
+            new ZInProviderTransactionQuery("Capitec", new ZInTransactionFilter()),
+            new ZInProviderTransactionQuery("Discovery", new ZInTransactionFilter())
+        ]);
+
+        var result = await _service.QueryTransactionsAsync(request);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.Transactions.Select(transaction => transaction.Id), Is.EqualTo(new[] { 1, 2, 3 }));
+            Assert.That(
+                result.Transactions.Where(transaction => transaction.Id is 1 or 2),
+                Has.All.Property("IsMatchedInternalTransfer").True);
+            Assert.That(result.Transactions.Single(transaction => transaction.Id == 3).IsMatchedInternalTransfer, Is.False);
+            Assert.That(result.Transactions.Single(transaction => transaction.Id == 1).Description, Is.EqualTo(outgoing.Description));
+            Assert.That(result.Transactions.Single(transaction => transaction.Id == 2).MoneyIn, Is.EqualTo(250m));
+            Assert.That(result.Summaries.Single(summary => summary.Name == "Money in").Total, Is.Zero);
+            Assert.That(result.Summaries.Single(summary => summary.Name == "Money out").Total, Is.EqualTo(80m));
+            Assert.That(result.Summaries.Single(summary => summary.Name == "Net movement").Total, Is.EqualTo(-80m));
+            Assert.That(
+                result.Summaries.Single(summary => summary.Name == "Money out").Items.Single().Name,
+                Is.EqualTo("Groceries"));
+        });
+    }
+
+    [TestCase(249, 2, "discovery", "Banking app external payment: Discovery Bank Acc")]
+    [TestCase(250, -1, "discovery", "Banking app external payment: Discovery Bank Acc")]
+    [TestCase(250, 8, "discovery", "Banking app external payment: Discovery Bank Acc")]
+    [TestCase(250, 2, "capitec", "Banking app external payment: Discovery Bank Acc")]
+    [TestCase(250, 2, "discovery", "Ordinary external payment")]
+    public async Task QueryTransactionsAsync_WhenCrossBankCandidateDoesNotQualify_DoesNotMarkTransactions(
+        decimal incomingAmount,
+        int settlementDays,
+        string incomingProvider,
+        string outgoingDescription)
+    {
+        var outgoing = CreateTransaction("capitec", 1, "Transfer") with
+        {
+            Description = outgoingDescription,
+            OriginalDescription = outgoingDescription,
+            MoneyOut = 250m
+        };
+        var candidate = CreateTransaction(incomingProvider, 2, "Transfer") with
+        {
+            Date = outgoing.Date.AddDays(settlementDays),
+            MoneyIn = incomingAmount,
+            MoneyOut = null,
+            Balance = null
+        };
+        _capitec.QueryTransactionsAsync(
+                Arg.Any<ZInTransactionFilter>(),
+                Arg.Any<CancellationToken>())
+            .Returns(QueryResult(outgoing));
+        _discovery.QueryTransactionsAsync(
+                Arg.Any<ZInTransactionFilter>(),
+                Arg.Any<CancellationToken>())
+            .Returns(QueryResult(candidate));
+        _settingsService.IsCrossBankTransferMatchingEnabledAsync(Arg.Any<CancellationToken>())
+            .Returns(true);
+        var request = new ZInMultiProviderTransactionQueryRequest(
+        [
+            new ZInProviderTransactionQuery("Capitec", new ZInTransactionFilter()),
+            new ZInProviderTransactionQuery("Discovery", new ZInTransactionFilter())
+        ]);
+
+        var result = await _service.QueryTransactionsAsync(request);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.Transactions, Has.All.Property("IsMatchedInternalTransfer").False);
+            Assert.That(
+                result.Summaries.Single(summary => summary.Name == "Money in").Total,
+                Is.EqualTo(incomingAmount));
+            Assert.That(
+                result.Summaries.Single(summary => summary.Name == "Money out").Total,
+                Is.EqualTo(250m));
+            Assert.That(
+                result.Summaries.Single(summary => summary.Name == "Net movement").Total,
+                Is.EqualTo(incomingAmount - 250m));
+        });
+    }
+
+    [Test]
+    public void QueryTransactionsAsync_WhenSettingsLookupIsCanceled_PropagatesTheExactCancellation()
+    {
+        using var cancellationSource = new CancellationTokenSource();
+        cancellationSource.Cancel();
+        _settingsService.IsCrossBankTransferMatchingEnabledAsync(cancellationSource.Token)
+            .Returns(Task.FromCanceled<bool>(cancellationSource.Token));
         var request = new ZInMultiProviderTransactionQueryRequest([]);
 
-        await _service.QueryTransactionsAsync(request);
+        var exception = Assert.ThrowsAsync<TaskCanceledException>(
+            () => _service.QueryTransactionsAsync(request, cancellationSource.Token));
 
-        await _settingsService.Received(1)
+        Assert.That(exception!.CancellationToken, Is.EqualTo(cancellationSource.Token));
+    }
+
+    [Test]
+    public void QueryTransactionsAsync_WhenAProviderFails_StopsAggregationAndPropagatesTheFailure()
+    {
+        var failure = new InvalidOperationException("Provider query failed.");
+        _capitec.QueryTransactionsAsync(
+                Arg.Any<ZInTransactionFilter>(),
+                Arg.Any<CancellationToken>())
+            .Returns(Task.FromException<ZInTransactionQueryResult>(failure));
+        var request = new ZInMultiProviderTransactionQueryRequest(
+        [
+            new ZInProviderTransactionQuery("Capitec", new ZInTransactionFilter()),
+            new ZInProviderTransactionQuery("Discovery", new ZInTransactionFilter())
+        ]);
+
+        var actual = Assert.ThrowsAsync<InvalidOperationException>(
+            () => _service.QueryTransactionsAsync(request));
+
+        Assert.That(actual, Is.SameAs(failure));
+        _discovery.DidNotReceive().QueryTransactionsAsync(
+            Arg.Any<ZInTransactionFilter>(),
+            Arg.Any<CancellationToken>());
+        _settingsService.DidNotReceive()
             .IsCrossBankTransferMatchingEnabledAsync(Arg.Any<CancellationToken>());
     }
 

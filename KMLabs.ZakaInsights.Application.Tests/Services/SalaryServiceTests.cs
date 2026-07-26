@@ -13,7 +13,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using PaySlipEntity = KMLabs.ZakaInsights.DataAccess.Salary.Entities.PaySlip;
 using PaySlipItemEntity = KMLabs.ZakaInsights.DataAccess.Salary.Entities.PaySlipItem;
 
-namespace KMLabs.ZakaInsights.Application.Tests;
+namespace KMLabs.ZakaInsights.Application.Tests.Services;
 
 public sealed class SalaryServiceTests
 {

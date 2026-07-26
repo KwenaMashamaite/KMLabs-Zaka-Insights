@@ -13,7 +13,7 @@ using CustomCategoryEntity = KMLabs.ZakaInsights.DataAccess.Categorization.Entit
 using TransactionCategoryEntity = KMLabs.ZakaInsights.DataAccess.Categorization.Entities.TransactionCategory;
 using TransactionCategoryRuleEntity = KMLabs.ZakaInsights.DataAccess.Categorization.Entities.TransactionCategoryRule;
 
-namespace KMLabs.ZakaInsights.Application.Tests;
+namespace KMLabs.ZakaInsights.Application.Tests.Services;
 
 public sealed class CustomTransactionCategoryServiceTests
 {

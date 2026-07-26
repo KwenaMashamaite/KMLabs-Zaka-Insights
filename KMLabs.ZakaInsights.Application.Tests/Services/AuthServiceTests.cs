@@ -11,7 +11,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 
-namespace KMLabs.ZakaInsights.Application.Tests;
+namespace KMLabs.ZakaInsights.Application.Tests.Services;
 
 public sealed class AuthServiceTests
 {

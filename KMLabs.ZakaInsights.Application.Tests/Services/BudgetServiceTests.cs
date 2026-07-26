@@ -24,7 +24,7 @@ using BudgetComponentEntity = KMLabs.ZakaInsights.DataAccess.Budgets.Entities.Bu
 using BudgetRuleEntity = KMLabs.ZakaInsights.DataAccess.Budgets.Entities.BudgetRule;
 using EntityDescriptionMatchType = KMLabs.ZakaInsights.DataAccess.Rules.DescriptionMatchType;
 
-namespace KMLabs.ZakaInsights.Application.Tests;
+namespace KMLabs.ZakaInsights.Application.Tests.Services;
 
 public sealed class BudgetServiceTests
 {

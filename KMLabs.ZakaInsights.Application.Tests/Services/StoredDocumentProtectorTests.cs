@@ -2,7 +2,7 @@ using System.Security.Cryptography;
 using KMLabs.ZakaInsights.Application.Services;
 using Microsoft.AspNetCore.DataProtection;
 
-namespace KMLabs.ZakaInsights.Application.Tests;
+namespace KMLabs.ZakaInsights.Application.Tests.Services;
 
 public sealed class StoredDocumentProtectorTests
 {

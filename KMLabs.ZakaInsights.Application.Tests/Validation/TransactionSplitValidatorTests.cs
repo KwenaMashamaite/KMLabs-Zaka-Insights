@@ -1,7 +1,7 @@
 using KMLabs.ZakaInsights.Application.Services;
 using KMLabs.ZakaInsights.DTOs.Financial;
 
-namespace KMLabs.ZakaInsights.Application.Tests;
+namespace KMLabs.ZakaInsights.Application.Tests.Validation;
 
 public sealed class TransactionSplitValidatorTests
 {

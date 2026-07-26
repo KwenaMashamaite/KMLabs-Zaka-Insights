@@ -2,7 +2,7 @@ using KMLabs.ZakaInsights.Application.Providers;
 using KMLabs.ZakaInsights.DTOs.Banking.Capitec;
 using KMLabs.ZakaInsights.DTOs.Banking.Discovery;
 
-namespace KMLabs.ZakaInsights.Application.Tests;
+namespace KMLabs.ZakaInsights.Application.Tests.Processors;
 
 public sealed class BudgetTransactionQueryProcessorTests
 {
@@ -68,6 +68,87 @@ public sealed class BudgetTransactionQueryProcessorTests
             .ToList();
 
         Assert.That(result.Select(transaction => transaction.Id), Is.EqualTo(new[] { 2, 3 }));
+    }
+
+    [Test]
+    public void ExcludeSplitParents_WithOrdinaryCapitecTransactions_PreservesDataAndOrder()
+    {
+        var first = CreateCapitecTransaction(2, 25m);
+        var second = CreateCapitecTransaction(1, 75m);
+
+        var result = BudgetTransactionQueryProcessor
+            .ExcludeSplitParents([first, second])
+            .ToList();
+
+        Assert.That(result, Is.EqualTo(new[] { first, second }));
+    }
+
+    [Test]
+    public void ExcludeSplitParents_WithOrdinaryDiscoveryTransactions_PreservesDataAndOrder()
+    {
+        var first = CreateDiscoveryTransaction(2, 25m);
+        var second = CreateDiscoveryTransaction(1, 75m);
+
+        var result = BudgetTransactionQueryProcessor
+            .ExcludeSplitParents([first, second])
+            .ToList();
+
+        Assert.That(result, Is.EqualTo(new[] { first, second }));
+    }
+
+    [Test]
+    public void ExcludeSplitParents_RemovesFlaggedParentsWithoutLoadedChildren()
+    {
+        var capitec = BudgetTransactionQueryProcessor
+            .ExcludeSplitParents(
+            [
+                CreateCapitecTransaction(1, 100m) with { IsSplitParent = true },
+                CreateCapitecTransaction(2, 50m)
+            ])
+            .ToList();
+        var discovery = BudgetTransactionQueryProcessor
+            .ExcludeSplitParents(
+            [
+                CreateDiscoveryTransaction(1, 100m) with { IsSplitParent = true },
+                CreateDiscoveryTransaction(2, 50m)
+            ])
+            .ToList();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(capitec.Select(transaction => transaction.Id), Is.EqualTo(new[] { 2 }));
+            Assert.That(discovery.Select(transaction => transaction.Id), Is.EqualTo(new[] { 2 }));
+        });
+    }
+
+    [Test]
+    public void ExcludeSplitParents_WithOrphanedChildren_KeepsChildren()
+    {
+        var capitecChild = CreateCapitecTransaction(2, 50m) with { ParentTransactionId = 999 };
+        var discoveryChild = CreateDiscoveryTransaction(2, 50m) with { ParentTransactionId = 999 };
+
+        var capitec = BudgetTransactionQueryProcessor.ExcludeSplitParents([capitecChild]);
+        var discovery = BudgetTransactionQueryProcessor.ExcludeSplitParents([discoveryChild]);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(capitec, Is.EqualTo(new[] { capitecChild }));
+            Assert.That(discovery, Is.EqualTo(new[] { discoveryChild }));
+        });
+    }
+
+    [Test]
+    public void ExcludeSplitParents_WithEmptyCollections_ReturnsEmptyCollections()
+    {
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                BudgetTransactionQueryProcessor.ExcludeSplitParents(Array.Empty<CapitecBankTransaction>()),
+                Is.Empty);
+            Assert.That(
+                BudgetTransactionQueryProcessor.ExcludeSplitParents(Array.Empty<DiscoveryBankTransaction>()),
+                Is.Empty);
+        });
     }
 
     private static CapitecBankTransaction CreateCapitecTransaction(int id, decimal moneyOut) =>
