@@ -104,6 +104,7 @@ namespace KMLabs.ZakaInsights.Application.Services
         {
             var user = await _authDb.Users
                 .AsNoTracking()
+                .Include(item => item.Settings)
                 .FirstOrDefaultAsync(item => item.Id == _currentUserContext.UserId, ct)
                 ?? throw new InvalidOperationException("The registered user account was not found.");
             var budget = (await _budgetService.GetBudgetsAsync(ct))
@@ -125,6 +126,14 @@ namespace KMLabs.ZakaInsights.Application.Services
                     ct));
             }
 
+            if (user.Settings?.GeneratedReportEmailsEnabled == false)
+            {
+                _logger.LogInformation(
+                    "Generated finalized budget reports for user {UserId} without sending email because generated report emails are disabled.",
+                    user.Id);
+                return;
+            }
+
             await SendAsync(
                 user.Email,
                 user.Name,
@@ -140,7 +149,8 @@ namespace KMLabs.ZakaInsights.Application.Services
         {
             var users = await _authDb.Users
                 .Include(user => user.Settings)
-                .Where(user => user.EmailVerified)
+                .Where(user => user.EmailVerified &&
+                    (user.Settings == null || user.Settings.GeneratedReportEmailsEnabled))
                 .OrderBy(user => user.Id)
                 .ToListAsync(ct);
             var deliveredCount = 0;

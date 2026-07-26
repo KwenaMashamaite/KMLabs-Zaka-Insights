@@ -91,6 +91,41 @@ namespace KMLabs.ZakaInsights.Application.Services
         }
 
         /// <inheritdoc />
+        public async Task<NotificationSettings> GetNotificationSettingsAsync(CancellationToken ct = default)
+        {
+            var settings = await _authDb.UserSettings
+                .AsNoTracking()
+                .FirstOrDefaultAsync(item => item.UserId == _currentUser.UserId, ct);
+
+            return settings == null
+                ? new NotificationSettings(false, true, true, true)
+                : ToNotificationSettings(settings);
+        }
+
+        /// <inheritdoc />
+        public async Task<NotificationSettings> UpdateNotificationSettingsAsync(
+            UpdateNotificationSettingsRequest request,
+            CancellationToken ct = default)
+        {
+            var entity = await _authDb.UserSettings
+                .FirstOrDefaultAsync(item => item.UserId == _currentUser.UserId, ct);
+            if (entity == null)
+            {
+                entity = new UserSettings { UserId = _currentUser.UserId };
+                _authDb.UserSettings.Add(entity);
+            }
+
+            entity.PaySlipUploadRemindersEnabled = request.PaySlipUploadRemindersEnabled;
+            entity.BudgetPeriodUpdatesEnabled = request.BudgetPeriodUpdatesEnabled;
+            entity.BudgetFinalizationUpdatesEnabled = request.BudgetFinalizationUpdatesEnabled;
+            entity.GeneratedReportEmailsEnabled = request.GeneratedReportEmailsEnabled;
+            entity.UpdatedAt = DateTime.UtcNow;
+            await _authDb.SaveChangesAsync(ct);
+
+            return ToNotificationSettings(entity);
+        }
+
+        /// <inheritdoc />
         public async Task<bool> IsInternalTransferMatchingEnabledAsync(CancellationToken ct = default)
         {
             var settings = await GetFinancialSettingsAsync(ct);
@@ -224,6 +259,15 @@ namespace KMLabs.ZakaInsights.Application.Services
                 code,
                 _authenticationOptions.PasswordResetCodeMinutes,
                 ct);
+        }
+
+        private static NotificationSettings ToNotificationSettings(UserSettings settings)
+        {
+            return new NotificationSettings(
+                settings.PaySlipUploadRemindersEnabled,
+                settings.BudgetPeriodUpdatesEnabled,
+                settings.BudgetFinalizationUpdatesEnabled,
+                settings.GeneratedReportEmailsEnabled);
         }
     }
 }

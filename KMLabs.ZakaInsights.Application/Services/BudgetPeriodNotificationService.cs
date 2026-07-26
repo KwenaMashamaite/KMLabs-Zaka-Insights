@@ -52,6 +52,7 @@ namespace KMLabs.ZakaInsights.Application.Services
                 .ToList();
             var usersById = await _authDb.Users
                 .AsNoTracking()
+                .Include(user => user.Settings)
                 .Where(user => userIds.Contains(user.Id))
                 .ToDictionaryAsync(user => user.Id, StringComparer.OrdinalIgnoreCase, ct);
 
@@ -62,6 +63,14 @@ namespace KMLabs.ZakaInsights.Application.Services
                     _logger.LogWarning(
                         "Budget period was created for user {UserId}, but the user account was not found for notification.",
                         period.UserId);
+                    continue;
+                }
+
+                if (user.Settings?.BudgetPeriodUpdatesEnabled == false)
+                {
+                    _logger.LogInformation(
+                        "Skipped budget period notification for user {UserId} because the notification type is disabled.",
+                        user.Id);
                     continue;
                 }
 

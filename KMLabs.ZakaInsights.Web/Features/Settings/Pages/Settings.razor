@@ -86,6 +86,12 @@
                 <div class="grouped-settings-layout">
                     <nav class="settings-subnavigation" aria-label="Notification settings">
                         <button type="button"
+                                class="@GetNotificationNavigationClass(NotificationSettingsSection.EmailPreferences)"
+                                aria-current="@(activeNotificationSection == NotificationSettingsSection.EmailPreferences ? "page" : null)"
+                                @onclick="() => SelectNotificationSection(NotificationSettingsSection.EmailPreferences)">
+                            <strong>Email preferences</strong>
+                        </button>
+                        <button type="button"
                                 class="@GetNotificationNavigationClass(NotificationSettingsSection.Reminders)"
                                 aria-current="@(activeNotificationSection == NotificationSettingsSection.Reminders ? "page" : null)"
                                 @onclick="() => SelectNotificationSection(NotificationSettingsSection.Reminders)">
@@ -100,7 +106,83 @@
                     </nav>
 
                     <div class="grouped-settings-content">
-                    @if (activeNotificationSection == NotificationSettingsSection.Reminders)
+                    @if (activeNotificationSection == NotificationSettingsSection.EmailPreferences)
+                    {
+                        <MudPaper Class="settings-panel" Elevation="0">
+                            <div class="settings-panel-header">
+                                <div>
+                                    <h2>Email preferences</h2>
+                                    <p>Choose which optional updates ZakaInsights sends to your registered email address.</p>
+                                </div>
+                            </div>
+
+                            @if (isLoadingNotificationSettings)
+                            {
+                                <AppLoading Message="Loading notification preferences..." />
+                            }
+                            else
+                            {
+                                <div class="settings-row">
+                                    <div>
+                                        <strong>Payslip and budget setup reminders</strong>
+                                        <span>Remind me when the next budget period still needs a payslip or budget setup.</span>
+                                    </div>
+                                    <MudSwitch T="bool"
+                                               Value="paySlipRemindersEnabled"
+                                               ValueChanged="SetNotificationPaySlipRemindersEnabled"
+                                               Color="Color.Primary" />
+                                </div>
+                                <div class="settings-row">
+                                    <div>
+                                        <strong>Budget period updates</strong>
+                                        <span>Tell me when a new budget period has been created and is ready.</span>
+                                    </div>
+                                    <MudSwitch T="bool"
+                                               Value="budgetPeriodUpdatesEnabled"
+                                               ValueChanged="SetBudgetPeriodUpdatesEnabled"
+                                               Color="Color.Primary" />
+                                </div>
+                                <div class="settings-row">
+                                    <div>
+                                        <strong>Budget finalization updates</strong>
+                                        <span>Confirm when a budget has been finalized.</span>
+                                    </div>
+                                    <MudSwitch T="bool"
+                                               Value="budgetFinalizationUpdatesEnabled"
+                                               ValueChanged="SetBudgetFinalizationUpdatesEnabled"
+                                               Color="Color.Primary" />
+                                </div>
+                                <div class="settings-row">
+                                    <div>
+                                        <strong>Generated budget reports</strong>
+                                        <span>Email reports generated automatically for completed and finalized budget periods.</span>
+                                    </div>
+                                    <MudSwitch T="bool"
+                                               Value="generatedReportEmailsEnabled"
+                                               ValueChanged="SetGeneratedReportEmailsEnabled"
+                                               Color="Color.Primary" />
+                                </div>
+
+                                <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true" Class="notification-required-message">
+                                    Account verification, sign-in codes, password resets and other security emails are always sent when required.
+                                </MudAlert>
+
+                                <div class="delivery-schedule-actions">
+                                    <MudButton Variant="Variant.Filled"
+                                               Color="Color.Primary"
+                                               Disabled="@(isSavingNotificationSettings || !HasNotificationSettingsChanges)"
+                                               OnClick="SaveNotificationSettingsAsync">
+                                        @(isSavingNotificationSettings ? "Saving..." : "Save email preferences")
+                                    </MudButton>
+                                    @if (!string.IsNullOrWhiteSpace(notificationSuccessMessage))
+                                    {
+                                        <span>@notificationSuccessMessage</span>
+                                    }
+                                </div>
+                            }
+                        </MudPaper>
+                    }
+                    else if (activeNotificationSection == NotificationSettingsSection.Reminders)
                     {
                         <MudPaper Class="settings-panel" Elevation="0">
                     <div class="settings-panel-header">

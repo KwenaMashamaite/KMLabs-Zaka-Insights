@@ -373,6 +373,11 @@ internal sealed class SavingsControllerIntegrationTests : AuthenticatedIntegrati
 internal sealed class SettingsControllerIntegrationTests : AuthenticatedIntegrationTestBase
 {
     private static readonly FinancialSettings Financial = new(true, false);
+    private static readonly NotificationSettings Notifications = new(
+        true,
+        false,
+        true,
+        false);
     private static readonly BudgetDocumentDeliverySettings Delivery = new(
         false,
         26,
@@ -403,6 +408,20 @@ internal sealed class SettingsControllerIntegrationTests : AuthenticatedIntegrat
                 Arg.Any<FinancialSettings>(),
                 Arg.Any<CancellationToken>())
             .Returns(call => call.Arg<FinancialSettings>());
+        Factory.UserSettingsService.GetNotificationSettingsAsync(Arg.Any<CancellationToken>())
+            .Returns(Notifications);
+        Factory.UserSettingsService.UpdateNotificationSettingsAsync(
+                Arg.Any<UpdateNotificationSettingsRequest>(),
+                Arg.Any<CancellationToken>())
+            .Returns(call =>
+            {
+                var request = call.Arg<UpdateNotificationSettingsRequest>();
+                return new NotificationSettings(
+                    request.PaySlipUploadRemindersEnabled,
+                    request.BudgetPeriodUpdatesEnabled,
+                    request.BudgetFinalizationUpdatesEnabled,
+                    request.GeneratedReportEmailsEnabled);
+            });
         Factory.BudgetDocumentDeliverySettingsService.GetAsync(Arg.Any<CancellationToken>())
             .Returns(Delivery);
         Factory.BudgetDocumentDeliverySettingsService.UpdateAsync(
@@ -427,6 +446,8 @@ internal sealed class SettingsControllerIntegrationTests : AuthenticatedIntegrat
 
     [TestCase("GET", "/api/settings/financial")]
     [TestCase("PUT", "/api/settings/financial")]
+    [TestCase("GET", "/api/settings/notifications")]
+    [TestCase("PUT", "/api/settings/notifications")]
     [TestCase("GET", "/api/settings/budget-document-delivery")]
     [TestCase("PUT", "/api/settings/budget-document-delivery")]
     [TestCase("GET", "/api/settings/payslip-upload-reminders")]
@@ -453,6 +474,34 @@ internal sealed class SettingsControllerIntegrationTests : AuthenticatedIntegrat
         Assert.That((await ReadAsync<FinancialSettings>(updateResponse)).Data, Is.EqualTo(update));
         await Factory.UserSettingsService.Received(1).UpdateFinancialSettingsAsync(
             update,
+            Arg.Any<CancellationToken>());
+    }
+
+    [Test]
+    public async Task NotificationSettings_GetAndUpdate_PreserveEveryOptionalEmailPreference()
+    {
+        using var getRequest = AuthorizedRequest(HttpMethod.Get, "/api/settings/notifications");
+        var getResponse = await Client.SendAsync(getRequest);
+        Assert.That(
+            (await ReadAsync<NotificationSettings>(getResponse)).Data,
+            Is.EqualTo(Notifications));
+
+        var update = new UpdateNotificationSettingsRequest(false, true, false, true);
+        using var updateRequest = AuthorizedRequest(
+            HttpMethod.Put,
+            "/api/settings/notifications",
+            update);
+        var updateResponse = await Client.SendAsync(updateRequest);
+        var saved = (await ReadAsync<NotificationSettings>(updateResponse)).Data!;
+        Assert.Multiple(() =>
+        {
+            Assert.That(saved.PaySlipUploadRemindersEnabled, Is.False);
+            Assert.That(saved.BudgetPeriodUpdatesEnabled, Is.True);
+            Assert.That(saved.BudgetFinalizationUpdatesEnabled, Is.False);
+            Assert.That(saved.GeneratedReportEmailsEnabled, Is.True);
+        });
+        await Factory.UserSettingsService.Received(1).UpdateNotificationSettingsAsync(
+            Arg.Is<UpdateNotificationSettingsRequest>(value => value == update),
             Arg.Any<CancellationToken>());
     }
 

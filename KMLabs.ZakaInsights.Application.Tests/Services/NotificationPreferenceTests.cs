@@ -1,0 +1,241 @@
+using KMLabs.Notifications.Interfaces;
+using KMLabs.ZakaInsights.Application.Interfaces;
+using KMLabs.ZakaInsights.Application.Models;
+using KMLabs.ZakaInsights.Application.Models.Budgets;
+using KMLabs.ZakaInsights.Application.Options;
+using KMLabs.ZakaInsights.Application.Security;
+using KMLabs.ZakaInsights.Application.Services;
+using KMLabs.ZakaInsights.DataAccess.Auth.Context;
+using KMLabs.ZakaInsights.DataAccess.Auth.Entities;
+using KMLabs.ZakaInsights.DTOs.Budgets;
+using KMLabs.ZakaInsights.DTOs.Documents;
+using KMLabs.ZakaInsights.DTOs.Settings;
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
+using NSubstitute;
+
+namespace KMLabs.ZakaInsights.Application.Tests.Services;
+
+[TestFixture]
+internal sealed class NotificationPreferenceTests
+{
+    private const string UserId = "notification-user";
+
+    private SqliteConnection _connection = null!;
+    private AuthDbContext _db = null!;
+
+    [SetUp]
+    public async Task SetUp()
+    {
+        _connection = new SqliteConnection("Data Source=:memory:");
+        await _connection.OpenAsync();
+        _db = new AuthDbContext(
+            new DbContextOptionsBuilder<AuthDbContext>()
+                .UseSqlite(_connection)
+                .Options,
+            new TestDataEncryptor());
+        await _db.Database.EnsureCreatedAsync();
+        _db.Users.Add(new AuthUser
+        {
+            Id = UserId,
+            Name = "Nandi",
+            Surname = "Tester",
+            Email = "nandi@example.com",
+            NormalizedEmail = "NANDI@EXAMPLE.COM",
+            EmailVerified = true,
+            CreatedAt = new DateTime(2026, 7, 1, 8, 0, 0, DateTimeKind.Utc),
+            UpdatedAt = new DateTime(2026, 7, 1, 8, 0, 0, DateTimeKind.Utc)
+        });
+        await _db.SaveChangesAsync();
+    }
+
+    [TearDown]
+    public async Task TearDown()
+    {
+        await _db.DisposeAsync();
+        await _connection.DisposeAsync();
+    }
+
+    [Test]
+    public async Task GetNotificationSettingsAsync_WhenNoSettingsExist_ReturnsSafeDefaults()
+    {
+        var service = CreateUserSettingsService();
+
+        var result = await service.GetNotificationSettingsAsync();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.PaySlipUploadRemindersEnabled, Is.False);
+            Assert.That(result.BudgetPeriodUpdatesEnabled, Is.True);
+            Assert.That(result.BudgetFinalizationUpdatesEnabled, Is.True);
+            Assert.That(result.GeneratedReportEmailsEnabled, Is.True);
+        });
+    }
+
+    [Test]
+    public async Task UpdateNotificationSettingsAsync_PersistsEveryOptionalEmailPreference()
+    {
+        var service = CreateUserSettingsService();
+        var request = new UpdateNotificationSettingsRequest(true, false, true, false);
+
+        var result = await service.UpdateNotificationSettingsAsync(request);
+
+        _db.ChangeTracker.Clear();
+        var persisted = await _db.UserSettings.SingleAsync();
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.PaySlipUploadRemindersEnabled, Is.True);
+            Assert.That(result.BudgetPeriodUpdatesEnabled, Is.False);
+            Assert.That(result.BudgetFinalizationUpdatesEnabled, Is.True);
+            Assert.That(result.GeneratedReportEmailsEnabled, Is.False);
+            Assert.That(persisted.PaySlipUploadRemindersEnabled, Is.True);
+            Assert.That(persisted.BudgetPeriodUpdatesEnabled, Is.False);
+            Assert.That(persisted.BudgetFinalizationUpdatesEnabled, Is.True);
+            Assert.That(persisted.GeneratedReportEmailsEnabled, Is.False);
+            Assert.That(persisted.UpdatedAt, Is.Not.EqualTo(default(DateTime)));
+        });
+    }
+
+    [Test]
+    public async Task NotifyBudgetPeriodsCreatedAsync_WhenDisabled_SkipsRenderingAndEmail()
+    {
+        await AddSettingsAsync(settings => settings.BudgetPeriodUpdatesEnabled = false);
+        var emailSender = Substitute.For<IEmailSender>();
+        var renderer = Substitute.For<IRazorComponentRenderer>();
+        var service = new BudgetPeriodNotificationService(
+            _db,
+            emailSender,
+            renderer,
+            NullLogger<BudgetPeriodNotificationService>.Instance);
+
+        await service.NotifyBudgetPeriodsCreatedAsync(
+        [
+            new CreatedBudgetPeriod(
+                UserId,
+                new DateTime(2026, 8, 1),
+                new DateTime(2026, 7, 25),
+                new DateTime(2026, 8, 24),
+                4)
+        ]);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(renderer.ReceivedCalls(), Is.Empty);
+            Assert.That(emailSender.ReceivedCalls(), Is.Empty);
+        });
+    }
+
+    [Test]
+    public async Task NotifyAsync_WhenBudgetFinalizationUpdatesDisabled_SkipsBudgetLookupAndEmail()
+    {
+        await AddSettingsAsync(settings => settings.BudgetFinalizationUpdatesEnabled = false);
+        var budgetService = Substitute.For<IBudgetService>();
+        var emailSender = Substitute.For<IEmailSender>();
+        var renderer = Substitute.For<IRazorComponentRenderer>();
+        var currentUser = Substitute.For<ICurrentUserContext>();
+        currentUser.UserId.Returns(UserId);
+        var service = new BudgetFinalizationNotificationService(
+            _db,
+            budgetService,
+            currentUser,
+            emailSender,
+            renderer);
+
+        await service.NotifyAsync(42);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(budgetService.ReceivedCalls(), Is.Empty);
+            Assert.That(renderer.ReceivedCalls(), Is.Empty);
+            Assert.That(emailSender.ReceivedCalls(), Is.Empty);
+        });
+    }
+
+    [Test]
+    public async Task DeliverFinalizedAsync_WhenGeneratedReportEmailsDisabled_GeneratesWithoutEmail()
+    {
+        await AddSettingsAsync(settings => settings.GeneratedReportEmailsEnabled = false);
+        var documentGenerationService = Substitute.For<IDocumentGenerationService>();
+        var budgetService = Substitute.For<IBudgetService>();
+        budgetService.GetBudgetsAsync(Arg.Any<CancellationToken>())
+            .Returns(
+            [
+                new Budget(
+                    42,
+                    25_000m,
+                    25,
+                    new DateTime(2026, 7, 1),
+                    new DateTime(2026, 7, 1),
+                    true,
+                    true,
+                    new DateTime(2026, 7, 1),
+                    new DateTime(2026, 6, 25),
+                    new DateTime(2026, 7, 24),
+                    20_000m,
+                    5_000m,
+                    4)
+            ]);
+        documentGenerationService.GenerateFinalizedAsync(
+                42,
+                Arg.Any<BudgetReportType>(),
+                Arg.Any<CancellationToken>())
+            .Returns(new GeneratedDocument("budget.pdf", "application/pdf", [1, 2, 3]));
+        var emailSender = Substitute.For<IBudgetDocumentEmailSender>();
+        var renderer = Substitute.For<IRazorComponentRenderer>();
+        var currentUser = Substitute.For<ICurrentUserContext>();
+        currentUser.UserId.Returns(UserId);
+        var service = new BudgetDocumentDeliveryService(
+            _db,
+            Substitute.For<IUserExecutionContext>(),
+            currentUser,
+            documentGenerationService,
+            budgetService,
+            new BudgetDocumentDeliveryDefaults(
+                25,
+                new TimeOnly(8, 0),
+                TimeZoneInfo.Utc),
+            emailSender,
+            renderer,
+            NullLogger<BudgetDocumentDeliveryService>.Instance,
+            Substitute.For<IFeatureAvailabilityService>());
+
+        await service.DeliverFinalizedAsync(42);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(budgetService.ReceivedCalls().Count(), Is.EqualTo(1));
+            Assert.That(documentGenerationService.ReceivedCalls().Count(), Is.EqualTo(1));
+            Assert.That(renderer.ReceivedCalls(), Is.Empty);
+            Assert.That(emailSender.ReceivedCalls(), Is.Empty);
+        });
+    }
+
+    private UserSettingsService CreateUserSettingsService()
+    {
+        var currentUser = Substitute.For<ICurrentUserContext>();
+        currentUser.UserId.Returns(UserId);
+        return new UserSettingsService(
+            _db,
+            currentUser,
+            new EphemeralDataProtectionProvider(),
+            Substitute.For<IVerificationCodeService>(),
+            Substitute.For<IAuthNotificationService>(),
+            Substitute.For<IStoredDocumentPasswordRotationService>(),
+            Microsoft.Extensions.Options.Options.Create(new AuthenticationOptions
+            {
+                PasswordResetCodeMinutes = 10
+            }));
+    }
+
+    private async Task AddSettingsAsync(Action<UserSettings> configure)
+    {
+        var settings = new UserSettings { UserId = UserId };
+        configure(settings);
+        _db.UserSettings.Add(settings);
+        await _db.SaveChangesAsync();
+        _db.ChangeTracker.Clear();
+    }
+}

@@ -29,6 +29,15 @@ namespace KMLabs.ZakaInsights.DataAccess.Auth.Entities
         /// <summary>Gets or sets a value indicating whether payslip and budget setup reminders are enabled.</summary>
         public bool PaySlipUploadRemindersEnabled { get; set; }
 
+        /// <summary>Gets or sets a value indicating whether budget period update emails are enabled.</summary>
+        public bool BudgetPeriodUpdatesEnabled { get; set; } = true;
+
+        /// <summary>Gets or sets a value indicating whether budget finalization confirmation emails are enabled.</summary>
+        public bool BudgetFinalizationUpdatesEnabled { get; set; } = true;
+
+        /// <summary>Gets or sets a value indicating whether automatically generated report emails are enabled.</summary>
+        public bool GeneratedReportEmailsEnabled { get; set; } = true;
+
         /// <summary>Gets or sets the user's reminder calendar day.</summary>
         public int? PaySlipUploadReminderDayOfMonth { get; set; }
 

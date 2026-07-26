@@ -38,7 +38,17 @@ namespace KMLabs.ZakaInsights.Web.Features.Settings.Pages
         private string? deliveryWarningMessage;
         private bool isLoadingReminderSettings;
         private bool isSavingReminderSettings;
+        private bool isLoadingNotificationSettings;
+        private bool isSavingNotificationSettings;
         private bool paySlipRemindersEnabled;
+        private bool budgetPeriodUpdatesEnabled = true;
+        private bool budgetFinalizationUpdatesEnabled = true;
+        private bool generatedReportEmailsEnabled = true;
+        private bool savedNotificationPaySlipRemindersEnabled;
+        private bool savedBudgetPeriodUpdatesEnabled = true;
+        private bool savedBudgetFinalizationUpdatesEnabled = true;
+        private bool savedGeneratedReportEmailsEnabled = true;
+        private string? notificationSuccessMessage;
         private int? reminderDayOfMonth;
         private TimeSpan? reminderTime;
         private int? reminderFrequencyDays;
@@ -57,7 +67,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Settings.Pages
         private BudgetDocumentDeliveryReportSelection savedDeliveryReportSelection =
             BudgetDocumentDeliveryReportSelection.Standard;
         private SettingsSection activeSettingsSection = SettingsSection.Appearance;
-        private NotificationSettingsSection activeNotificationSection = NotificationSettingsSection.Reminders;
+        private NotificationSettingsSection activeNotificationSection = NotificationSettingsSection.EmailPreferences;
 
         private enum SettingsSection
         {
@@ -69,6 +79,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Settings.Pages
 
         private enum NotificationSettingsSection
         {
+            EmailPreferences,
             Reminders,
             ReportDelivery
         }
@@ -102,6 +113,12 @@ namespace KMLabs.ZakaInsights.Web.Features.Settings.Pages
                     reminderFrequencyDays != savedReminderFrequencyDays ||
                     reminderMaxTimes != savedReminderMaxTimes));
 
+        private bool HasNotificationSettingsChanges =>
+            paySlipRemindersEnabled != savedNotificationPaySlipRemindersEnabled ||
+            budgetPeriodUpdatesEnabled != savedBudgetPeriodUpdatesEnabled ||
+            budgetFinalizationUpdatesEnabled != savedBudgetFinalizationUpdatesEnabled ||
+            generatedReportEmailsEnabled != savedGeneratedReportEmailsEnabled;
+
         private string DeliveryReportDescription => deliveryReportSelection switch
         {
             BudgetDocumentDeliveryReportSelection.Advanced =>
@@ -123,7 +140,82 @@ namespace KMLabs.ZakaInsights.Web.Features.Settings.Pages
             await LoadFinancialSettingsAsync();
             await LoadDocumentPasswordStatusAsync();
             await LoadDeliverySettingsAsync();
+            await LoadNotificationSettingsAsync();
             await LoadReminderSettingsAsync();
+        }
+
+        private async Task LoadNotificationSettingsAsync()
+        {
+            try
+            {
+                isLoadingNotificationSettings = true;
+                var settings = await ZakaInsightsClient.GetAsync<NotificationSettings>(
+                    "api/settings/notifications");
+                ApplyNotificationSettings(settings);
+            }
+            catch (Exception ex) { errorMessage = ex.Message; }
+            finally { isLoadingNotificationSettings = false; }
+        }
+
+        private void SetNotificationPaySlipRemindersEnabled(bool value)
+        {
+            paySlipRemindersEnabled = value;
+            notificationSuccessMessage = null;
+            reminderSuccessMessage = null;
+        }
+
+        private void SetBudgetPeriodUpdatesEnabled(bool value)
+        {
+            budgetPeriodUpdatesEnabled = value;
+            notificationSuccessMessage = null;
+        }
+
+        private void SetBudgetFinalizationUpdatesEnabled(bool value)
+        {
+            budgetFinalizationUpdatesEnabled = value;
+            notificationSuccessMessage = null;
+        }
+
+        private void SetGeneratedReportEmailsEnabled(bool value)
+        {
+            generatedReportEmailsEnabled = value;
+            notificationSuccessMessage = null;
+        }
+
+        private async Task SaveNotificationSettingsAsync()
+        {
+            try
+            {
+                isSavingNotificationSettings = true;
+                errorMessage = null;
+                notificationSuccessMessage = null;
+                var request = new UpdateNotificationSettingsRequest(
+                    paySlipRemindersEnabled,
+                    budgetPeriodUpdatesEnabled,
+                    budgetFinalizationUpdatesEnabled,
+                    generatedReportEmailsEnabled);
+                var settings = await ZakaInsightsClient
+                    .PutAsync<UpdateNotificationSettingsRequest, NotificationSettings>(
+                        "api/settings/notifications",
+                        request);
+                ApplyNotificationSettings(settings);
+                savedPaySlipRemindersEnabled = settings.PaySlipUploadRemindersEnabled;
+                notificationSuccessMessage = "Email preferences saved.";
+            }
+            catch (Exception ex) { errorMessage = ex.Message; }
+            finally { isSavingNotificationSettings = false; }
+        }
+
+        private void ApplyNotificationSettings(NotificationSettings settings)
+        {
+            paySlipRemindersEnabled = settings.PaySlipUploadRemindersEnabled;
+            budgetPeriodUpdatesEnabled = settings.BudgetPeriodUpdatesEnabled;
+            budgetFinalizationUpdatesEnabled = settings.BudgetFinalizationUpdatesEnabled;
+            generatedReportEmailsEnabled = settings.GeneratedReportEmailsEnabled;
+            savedNotificationPaySlipRemindersEnabled = paySlipRemindersEnabled;
+            savedBudgetPeriodUpdatesEnabled = budgetPeriodUpdatesEnabled;
+            savedBudgetFinalizationUpdatesEnabled = budgetFinalizationUpdatesEnabled;
+            savedGeneratedReportEmailsEnabled = generatedReportEmailsEnabled;
         }
 
         private async Task LoadFeatureStatesAsync()
@@ -240,6 +332,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Settings.Pages
         private void SetPaySlipRemindersEnabled(bool value)
         {
             paySlipRemindersEnabled = value;
+            notificationSuccessMessage = null;
             ClearReminderMessages();
         }
 
@@ -307,6 +400,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Settings.Pages
             reminderFrequencyDays = settings.FrequencyDays;
             reminderMaxTimes = settings.MaxTimes;
             savedPaySlipRemindersEnabled = paySlipRemindersEnabled;
+            savedNotificationPaySlipRemindersEnabled = paySlipRemindersEnabled;
             savedReminderDayOfMonth = reminderDayOfMonth;
             savedReminderTime = reminderTime;
             savedReminderFrequencyDays = reminderFrequencyDays;

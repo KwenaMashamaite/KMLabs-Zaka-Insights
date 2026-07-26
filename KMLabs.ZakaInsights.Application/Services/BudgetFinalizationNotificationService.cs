@@ -45,8 +45,14 @@ public sealed class BudgetFinalizationNotificationService : IBudgetFinalizationN
         var userId = _currentUserContext.UserId;
         var user = await _authDb.Users
             .AsNoTracking()
+            .Include(item => item.Settings)
             .SingleOrDefaultAsync(item => item.Id == userId, ct)
             ?? throw new InvalidOperationException("The registered user account was not found.");
+        if (user.Settings?.BudgetFinalizationUpdatesEnabled == false)
+        {
+            return;
+        }
+
         var budget = (await _budgetService.GetBudgetsAsync(ct))
             .SingleOrDefault(item => item.Id == budgetId && item.IsFinalized)
             ?? throw new InvalidOperationException("The finalized budget was not found.");

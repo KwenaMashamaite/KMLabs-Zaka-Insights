@@ -177,6 +177,16 @@ namespace KMLabs.ZakaInsights.DataAccess.Auth.Migrations
                     b.Property<TimeOnly?>("BudgetDocumentDeliveryTime")
                         .HasColumnType("time without time zone");
 
+                    b.Property<bool>("BudgetFinalizationUpdatesEnabled")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true);
+
+                    b.Property<bool>("BudgetPeriodUpdatesEnabled")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true);
+
                     b.Property<bool>("CrossBankTransferMatchingEnabled")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("boolean")
@@ -188,6 +198,11 @@ namespace KMLabs.ZakaInsights.DataAccess.Auth.Migrations
                     b.Property<string>("DocumentPasswordResetCodeHash")
                         .HasMaxLength(128)
                         .HasColumnType("character varying(128)");
+
+                    b.Property<bool>("GeneratedReportEmailsEnabled")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true);
 
                     b.Property<bool>("InternalTransferMatchingEnabled")
                         .ValueGeneratedOnAdd()

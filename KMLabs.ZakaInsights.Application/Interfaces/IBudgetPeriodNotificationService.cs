@@ -8,7 +8,7 @@ namespace KMLabs.ZakaInsights.Application.Interfaces
     public interface IBudgetPeriodNotificationService
     {
         /// <summary>
-        /// Notifies affected users that their budget periods have started.
+        /// Notifies affected users who have enabled budget period updates that their periods have started.
         /// </summary>
         /// <param name="createdPeriods">The budget periods that were created.</param>
         /// <param name="ct">A token used to cancel the operation.</param>

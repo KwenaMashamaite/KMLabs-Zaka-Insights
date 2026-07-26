@@ -24,7 +24,8 @@ namespace KMLabs.ZakaInsights.Application.Interfaces
             CancellationToken ct = default);
 
         /// <summary>
-        /// Generates, persists and emails every available report variant for a finalized budget.
+        /// Generates and persists every available report variant for a finalized budget, then emails
+        /// the reports when the user has enabled generated report emails.
         /// </summary>
         /// <param name="budgetId">The finalized budget identifier.</param>
         /// <param name="ct">A token used to cancel the operation.</param>

@@ -231,6 +231,10 @@
     font-size: .86rem;
 }
 
+.notification-required-message {
+    margin: 20px 0;
+}
+
 @media (max-width: 900px) {
     .settings-layout {
         grid-template-columns: 210px minmax(0, 1fr);

@@ -25,6 +25,23 @@ namespace KMLabs.ZakaInsights.Application.Interfaces
             CancellationToken ct = default);
 
         /// <summary>
+        /// Gets the signed-in user's optional email notification preferences.
+        /// </summary>
+        /// <param name="ct">A token used to cancel the request.</param>
+        /// <returns>The user's optional email notification preferences.</returns>
+        Task<NotificationSettings> GetNotificationSettingsAsync(CancellationToken ct = default);
+
+        /// <summary>
+        /// Updates the signed-in user's optional email notification preferences.
+        /// </summary>
+        /// <param name="request">The notification preferences to save.</param>
+        /// <param name="ct">A token used to cancel the request.</param>
+        /// <returns>The saved optional email notification preferences.</returns>
+        Task<NotificationSettings> UpdateNotificationSettingsAsync(
+            UpdateNotificationSettingsRequest request,
+            CancellationToken ct = default);
+
+        /// <summary>
         /// Indicates whether internal transfer matching is enabled for the signed-in user.
         /// </summary>
         /// <param name="ct">A token used to cancel the request.</param>

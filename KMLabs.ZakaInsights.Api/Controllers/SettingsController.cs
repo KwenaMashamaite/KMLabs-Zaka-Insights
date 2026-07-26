@@ -70,6 +70,37 @@ namespace KMLabs.ZakaInsights.Api.Controllers
         }
 
         /// <summary>
+        /// Gets the signed-in user's optional email notification preferences.
+        /// </summary>
+        /// <param name="ct">Stops the request when the client disconnects.</param>
+        /// <returns>The user's optional email notification preferences.</returns>
+        [HttpGet("notifications")]
+        public async Task<IActionResult> GetNotificationSettings(CancellationToken ct)
+        {
+            var settings = await _userSettingsService.GetNotificationSettingsAsync(ct);
+            return Ok(ApiResponse<NotificationSettings>.SuccessResponse(
+                "Notification settings retrieved successfully.",
+                settings));
+        }
+
+        /// <summary>
+        /// Updates the signed-in user's optional email notification preferences.
+        /// </summary>
+        /// <param name="request">The notification preferences to save.</param>
+        /// <param name="ct">Stops the request when the client disconnects.</param>
+        /// <returns>The saved optional email notification preferences.</returns>
+        [HttpPut("notifications")]
+        public async Task<IActionResult> UpdateNotificationSettings(
+            [FromBody] UpdateNotificationSettingsRequest request,
+            CancellationToken ct)
+        {
+            var settings = await _userSettingsService.UpdateNotificationSettingsAsync(request, ct);
+            return Ok(ApiResponse<NotificationSettings>.SuccessResponse(
+                "Notification settings updated successfully.",
+                settings));
+        }
+
+        /// <summary>
         /// Gets the signed-in user's effective automated budget report delivery schedule.
         /// </summary>
         /// <param name="ct">Stops the request when the client disconnects.</param>

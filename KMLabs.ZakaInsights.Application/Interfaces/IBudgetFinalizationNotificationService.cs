@@ -6,7 +6,7 @@ namespace KMLabs.ZakaInsights.Application.Interfaces;
 public interface IBudgetFinalizationNotificationService
 {
     /// <summary>
-    /// Notifies the current user that the specified budget was finalized.
+    /// Notifies the current user that the specified budget was finalized when that notification type is enabled.
     /// </summary>
     /// <param name="budgetId">The finalized budget identifier.</param>
     /// <param name="ct">A token used to cancel the operation.</param>
