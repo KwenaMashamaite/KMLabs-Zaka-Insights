@@ -822,10 +822,11 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
         private Task<IEnumerable<string>> SearchFinancialCategoriesAsync(string? value, CancellationToken ct)
         {
             var options = ClassificationOptions.AsEnumerable();
+            var search = Clean(value);
 
-            if (!string.IsNullOrWhiteSpace(value))
+            if (search != null &&
+                !string.Equals(search, classification, StringComparison.OrdinalIgnoreCase))
             {
-                var search = value.Trim();
                 options = options.Where(option => option.Contains(search, StringComparison.OrdinalIgnoreCase));
             }
 

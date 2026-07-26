@@ -144,8 +144,9 @@
                         }
                         else
                         {
-                        <MudStack Spacing="2">
-                            <div class="filter-grid transactions-filter-grid">
+                        <MudStack Spacing="0" Class="transaction-filters-stack">
+                            <h3 class="transaction-filters-heading">Filters</h3>
+                            <div class="filter-grid transactions-filter-grid transactions-filter-grid-primary">
                                 <MudSelect T="string"
                                            Label="Banks"
                                            Variant="Variant.Outlined"
@@ -212,7 +213,7 @@
                                 </div>
                             </div>
 
-                            <div class="filter-grid transactions-filter-grid">
+                            <div class="filter-grid transactions-filter-grid transactions-filter-grid-secondary">
                                 <MudAutocomplete T="string"
                                                  Label="Category"
                                                  Variant="Variant.Outlined"
@@ -236,12 +237,10 @@
                                     <MudSelectItem T="bool?" Value="@((bool?)false)">Money out</MudSelectItem>
                                 </MudSelect>
                                 <MudNumericField T="decimal?" Label="Min amount" Variant="Variant.Outlined" Margin="Margin.Dense" Min="0" @bind-Value="minimumAmount" />
-                            </div>
-                            <div class="filter-grid filter-grid-half transactions-filter-grid">
                                 <MudNumericField T="decimal?" Label="Max amount" Variant="Variant.Outlined" Margin="Margin.Dense" Min="0" @bind-Value="maximumAmount" />
                             </div>
 
-                            <div class="filter-actions">
+                            <div class="filter-actions transaction-filter-actions">
                                 <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Medium" Disabled="isLoading" OnClick="LoadInsightsAsync">Apply</MudButton>
                                 <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Medium" Disabled="isLoading" OnClick="ClearFiltersAsync">Clear</MudButton>
                             </div>

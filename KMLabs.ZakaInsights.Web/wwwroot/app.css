@@ -1297,6 +1297,55 @@ a {
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
 }
 
+.transaction-filters-stack {
+    gap: 14px;
+}
+
+.transaction-filters-heading {
+    margin: 0;
+    color: #050505;
+    font-size: 0.88rem;
+    font-weight: 900;
+    line-height: 1.2;
+}
+
+.filter-grid.transactions-filter-grid-primary {
+    grid-template-columns:
+        minmax(0, 0.95fr)
+        minmax(0, 1.1fr)
+        minmax(0, 1fr);
+}
+
+.filter-grid.transactions-filter-grid-primary:has(.custom-date-filter-group) {
+    grid-template-columns:
+        minmax(0, 0.9fr)
+        minmax(0, 1.05fr)
+        minmax(0, 2.15fr);
+}
+
+.filter-grid.transactions-filter-grid-primary .date-filter-group.custom-date-filter-group {
+    grid-column: auto;
+}
+
+.filter-grid.transactions-filter-grid-secondary {
+    grid-template-columns:
+        minmax(0, 1.05fr)
+        minmax(0, 1.35fr)
+        minmax(0, 0.85fr)
+        minmax(0, 0.78fr)
+        minmax(0, 0.78fr);
+}
+
+.transaction-filter-actions {
+    margin-top: 2px;
+}
+
+.insights-filter-panel .transaction-filter-actions .mud-button-root {
+    min-width: 58px;
+    min-height: 34px;
+    padding: 5px 14px;
+}
+
 .transactions-filter-grid .date-filter-group.custom-date-filter-group {
     grid-column: auto / span 2;
 }
@@ -4712,6 +4761,19 @@ body.dark-mode .savings-contribution-summary .overview-metric small {
         grid-column: 1 / -1;
     }
 
+    .filter-grid.transactions-filter-grid-primary,
+    .filter-grid.transactions-filter-grid-secondary {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .filter-grid.transactions-filter-grid-primary:has(.custom-date-filter-group) {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .filter-grid.transactions-filter-grid-primary .date-filter-group.custom-date-filter-group {
+        grid-column: 1 / -1;
+    }
+
     .overview-grid,
     .overview-summary-strip,
     .savings-overview-grid,
@@ -4756,6 +4818,15 @@ body.dark-mode .savings-contribution-summary .overview-metric small {
     .date-filter-group.custom-date-filter-group,
     .category-rule-description-row {
         grid-column: auto;
+        grid-template-columns: 1fr;
+    }
+
+    .filter-grid.transactions-filter-grid-primary,
+    .filter-grid.transactions-filter-grid-secondary {
+        grid-template-columns: 1fr;
+    }
+
+    .filter-grid.transactions-filter-grid-primary:has(.custom-date-filter-group) {
         grid-template-columns: 1fr;
     }
 
@@ -7092,6 +7163,10 @@ body.dark-mode .statement-drop-zone {
     background: #171717 !important;
     color: #f4f4f4 !important;
     border-color: #3a3a3a !important;
+}
+
+body.dark-mode .transaction-filters-heading {
+    color: #f4f4f4;
 }
 
 body.dark-mode .mud-table,
