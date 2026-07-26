@@ -21,10 +21,6 @@
                         <strong>Start here</strong>
                     </div>
 
-                    <p class="savings-target-note">
-                        Create one savings goal for @SelectedAccountLabel, then add targets to it. The goal is locked once created. You can only create another goal for this account after the active goal is met or failed.
-                    </p>
-
                     <div class="savings-target-fields">
                         <MudTextField T="string"
                                       Label="Goal name"
@@ -252,15 +248,19 @@
                                     <button type="button"
                                             class="savings-goal-list-card @GetGoalCardClass(goal)"
                                             @onclick="() => SelectGoal(goal.Id)">
-                                        <span class="savings-goal-card-icon" aria-hidden="true">
-                                            <MudIcon Icon="@Icons.Material.Rounded.TrackChanges" Size="Size.Small" />
-                                        </span>
-                                        <span class="savings-goal-card-copy">
+                                        <span class="savings-goal-card-heading">
+                                            <span class="savings-goal-card-icon" aria-hidden="true">
+                                                <MudIcon Icon="@Icons.Material.Rounded.TrackChanges" Size="Size.Small" />
+                                            </span>
                                             <strong>@goal.Name</strong>
-                                            <small>Created @FormatDate(goal.CreatedAtUtc) · @FormatGoalTimeline(goal)</small>
-                                            <i>@FormatCurrency(goal.SavedAmount) / @FormatCurrency(goal.TargetAmount)</i>
                                         </span>
-                                        <em class="savings-goal-status-badge">@goal.Status</em>
+                                        <span class="savings-goal-card-due">
+                                            <MudIcon Icon="@Icons.Material.Rounded.CalendarMonth" Size="Size.Small" />
+                                            <small>@FormatGoalTimeline(goal)</small>
+                                        </span>
+                                        <span class="savings-goal-card-progress">
+                                            @GetGoalProgressPercentage(goal).ToString("0")% complete
+                                        </span>
                                     </button>
                                 }
                             </div>
@@ -425,6 +425,11 @@
                                                          TransformOrigin="Origin.TopRight"
                                                          PopoverClass="savings-target-actions-popover"
                                                          ListClass="savings-target-actions-list">
+                                                    <MudMenuItem Icon="@Icons.Material.Rounded.AccountBalanceWallet"
+                                                                 Disabled="@(!CanAllocateTarget(target))"
+                                                                 OnClick="() => OpenTargetAllocationDialog(target)">
+                                                        Allocate
+                                                    </MudMenuItem>
                                                     <MudMenuItem Icon="@Icons.Material.Rounded.Edit"
                                                                  OnClick="() => EditTarget(target)">
                                                         Edit
@@ -644,10 +649,6 @@
                     <strong>@SelectedAccountLabel</strong>
                 </div>
 
-                <p class="savings-target-note">
-                    Create one active savings goal for this account. Targets can be added after the goal is created.
-                </p>
-
                 <div class="savings-target-dialog-fields">
                     <MudTextField T="string"
                                   Label="Goal name"
@@ -701,7 +702,7 @@
         <div class="savings-modal-backdrop">
             <section class="savings-target-modal savings-allocation-modal" @onclick:stopPropagation="true">
                 <div class="panel-subheading">
-                    <span>Allocate savings</span>
+                    <span>@AllocationDialogTitle</span>
                     <strong>@FormatCurrency(AllocationBudget) available</strong>
                 </div>
 
@@ -716,21 +717,20 @@
                     </div>
                 </div>
 
-                <MudCheckBox T="bool"
-                             Label="Commit the automatic allocation"
-                             Value="commitAutomaticAllocation"
-                             ValueChanged="value => { commitAutomaticAllocation = value; if (value) { UseAutomaticAllocation(); } }" />
+                @if (!IsIndividualTargetAllocation)
+                {
+                    <MudCheckBox T="bool"
+                                 Label="Commit the automatic allocation"
+                                 Value="commitAutomaticAllocation"
+                                 ValueChanged="value => { commitAutomaticAllocation = value; if (value) { UseAutomaticAllocation(); } }" />
 
-                <MudCheckBox T="bool"
-                             Label="Automatically commit future default allocations for this goal"
-                             @bind-Value="autoCommitAllocations" />
+                    <MudCheckBox T="bool"
+                                 Label="Automatically commit future default allocations for this goal"
+                                 @bind-Value="autoCommitAllocations" />
+                }
 
                 <div class="allocation-target-list">
-                    @foreach (var target in SelectedGoal.Targets
-                        .OrderBy(target => target.TargetAmount)
-                        .ThenBy(target => target.TargetDate)
-                        .ThenBy(target => target.CreatedAtUtc)
-                        .ThenBy(target => target.Name))
+                    @foreach (var target in AllocationDialogTargets)
                     {
                         var remainingTarget = Math.Max(0m, target.TargetAmount - target.SavedAmount);
                         <div class="allocation-target-row">
