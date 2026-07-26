@@ -34,7 +34,7 @@ namespace KMLabs.ZakaInsights.Application.Services
     /// <inheritdoc />
     public sealed class BudgetService : IBudgetService, IBudgetPeriodAutomationService
     {
-        private const string SystemBudgetName = "Unallocated spend";
+        private const string SystemBudgetName = "Unallocated transactions";
         private const string IncomeSystemBudgetName = "Other Income";
         private const string SalaryCategoryName = "Salary";
         private static readonly CultureInfo CurrencyCulture = CultureInfo.GetCultureInfo("en-ZA");
@@ -1048,7 +1048,9 @@ namespace KMLabs.ZakaInsights.Application.Services
                     },
                     ct);
 
-                transactions.AddRange(capitecTransactions.Select(transaction => new BudgetTransaction(
+                transactions.AddRange(BudgetTransactionQueryProcessor
+                    .ExcludeSplitParents(capitecTransactions)
+                    .Select(transaction => new BudgetTransaction(
                     FinancialProviders.CapitecName,
                     transaction.Date,
                     transaction.Description,
@@ -1067,7 +1069,9 @@ namespace KMLabs.ZakaInsights.Application.Services
                     },
                     ct);
 
-                transactions.AddRange(discoveryTransactions.Select(transaction => new BudgetTransaction(
+                transactions.AddRange(BudgetTransactionQueryProcessor
+                    .ExcludeSplitParents(discoveryTransactions)
+                    .Select(transaction => new BudgetTransaction(
                     FinancialProviders.DiscoveryName,
                     transaction.Date,
                     transaction.Details,
@@ -1158,11 +1162,13 @@ namespace KMLabs.ZakaInsights.Application.Services
                 new CapitecBankTransactionFilter
                 {
                     FromDate = fromDate,
-                    ToDate = toDate
+                    ToDate = toDate,
+                    IncludeSplitParents = true
                 },
                 ct);
 
-            var capitecBudgetTransactions = capitecTransactions
+            var capitecBudgetTransactions = BudgetTransactionQueryProcessor
+                .ExcludeSplitParents(capitecTransactions)
                 .Select(transaction => new BudgetTransactionCandidate(
                     new BudgetTransaction(
                         FinancialProviders.CapitecName,
@@ -1212,11 +1218,13 @@ namespace KMLabs.ZakaInsights.Application.Services
                 new DiscoveryBankTransactionFilter
                 {
                     FromDate = fromDate,
-                    ToDate = toDate
+                    ToDate = toDate,
+                    IncludeSplitParents = true
                 },
                 ct);
 
-            var discoveryBudgetTransactions = discoveryTransactions
+            var discoveryBudgetTransactions = BudgetTransactionQueryProcessor
+                .ExcludeSplitParents(discoveryTransactions)
                 .Select(transaction => new BudgetTransactionCandidate(
                     new BudgetTransaction(
                         FinancialProviders.DiscoveryName,
