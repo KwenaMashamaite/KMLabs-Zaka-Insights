@@ -87,6 +87,14 @@ namespace KMLabs.ZakaInsights.Application.Interfaces
         Task<DocumentDownload> GetAsync(int documentId, CancellationToken ct = default);
 
         /// <summary>
+        /// Gets the retained payslips and statements available to the current user.
+        /// </summary>
+        /// <param name="ct">A token used to cancel the request.</param>
+        /// <returns>Available retained document metadata ordered from newest to oldest.</returns>
+        Task<IReadOnlyList<StoredDocumentInfo>> GetStoredDocumentsAsync(
+            CancellationToken ct = default);
+
+        /// <summary>
         /// Gets the identifiers of stored documents that are owned by the current user and still exist in storage.
         /// </summary>
         /// <param name="documentIds">The document identifiers to check.</param>

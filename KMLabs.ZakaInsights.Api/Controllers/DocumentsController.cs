@@ -1,5 +1,7 @@
 using KMLabs.ZakaInsights.Api.Models;
 using KMLabs.ZakaInsights.Application.Interfaces;
+using KMLabs.ZakaInsights.Application.Models;
+using KMLabs.ZakaInsights.DataAccess.Documents.Enums;
 using KMLabs.ZakaInsights.DTOs.Documents;
 using KMLabs.ZakaInsights.DTOs.Settings;
 using Microsoft.AspNetCore.Authorization;
@@ -39,12 +41,42 @@ namespace KMLabs.ZakaInsights.Api.Controllers
         [HttpGet]
         public async Task<IActionResult> GetAvailable(CancellationToken ct)
         {
-            var documents = await _documentGenerationService.GetAvailableDocumentsAsync(ct);
+            var generatedDocuments = await _documentGenerationService.GetAvailableDocumentsAsync(ct);
+            var storedDocuments = await _documentService.GetStoredDocumentsAsync(ct);
+            var documents = generatedDocuments
+                .Concat(storedDocuments.Select(ToDocumentInfo))
+                .OrderByDescending(document => document.PeriodEnd)
+                .ThenBy(document => document.Name)
+                .ToList();
             var result = ApiResponse<IReadOnlyList<GeneratedDocumentInfo>>.SuccessResponse(
                 "Documents retrieved successfully.",
                 documents);
 
             return Ok(result);
+        }
+
+        private static GeneratedDocumentInfo ToDocumentInfo(StoredDocumentInfo document)
+        {
+            var kind = document.DocumentType == DocumentType.PaySlip
+                ? DocumentKind.PaySlip
+                : DocumentKind.Statement;
+            var name = Path.GetFileNameWithoutExtension(document.FileName);
+            var periodStart = new DateTime(
+                document.DocumentMonth.Year,
+                document.DocumentMonth.Month,
+                1);
+            var periodEnd = periodStart.AddMonths(1).AddDays(-1);
+
+            return new GeneratedDocumentInfo(
+                document.Id.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                name,
+                $"{document.Provider} · {document.DocumentMonth:MMMM yyyy}",
+                document.FileName,
+                document.ContentType,
+                periodStart,
+                periodEnd,
+                kind,
+                IsStored: true);
         }
 
         /// <summary>

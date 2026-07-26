@@ -238,6 +238,70 @@ public sealed class DocumentServiceTests
     }
 
     [Test]
+    public async Task GetStoredDocumentsAsync_ReturnsAvailableStatementsAndPaySlipsWithCompleteMetadata()
+    {
+        var statement = CreateDocument(30, CurrentUserId, "capitec-june.pdf");
+        statement.DocumentType = DocumentType.Statement;
+        statement.RelativePath = "Statements/CapitecBank/2026/June/capitec-june.pdf";
+        statement.CreatedAtUtc = new DateTime(2026, 7, 1, 8, 0, 0, DateTimeKind.Utc);
+        var paySlip = CreateDocument(31, CurrentUserId, "sage-july.pdf");
+        paySlip.DocumentType = DocumentType.PaySlip;
+        paySlip.RelativePath = "PaySlips/Sage/2026/July/sage-july.pdf";
+        paySlip.CreatedAtUtc = new DateTime(2026, 7, 25, 8, 0, 0, DateTimeKind.Utc);
+        var newerPaySlipForSameMonth = CreateDocument(35, CurrentUserId, "sage-july-reimported.pdf");
+        newerPaySlipForSameMonth.DocumentType = DocumentType.PaySlip;
+        newerPaySlipForSameMonth.RelativePath =
+            "PaySlips/Sage/2026/July/sage-july-reimported.pdf";
+        newerPaySlipForSameMonth.CreatedAtUtc =
+            new DateTime(2026, 7, 26, 8, 0, 0, DateTimeKind.Utc);
+        var transactionFile = CreateDocument(32, CurrentUserId, "transactions.csv");
+        transactionFile.DocumentType = DocumentType.TransactionFile;
+        transactionFile.RelativePath = "Transactions/DiscoveryBank/2026/July/transactions.csv";
+        var anotherUsersDocument = CreateDocument(33, "another-user", "private.pdf");
+        var missingDocument = CreateDocument(34, CurrentUserId, "missing.pdf");
+        missingDocument.RelativePath = "Statements/DiscoveryBank/2026/August/missing.pdf";
+        _db.Documents.AddRange(
+            statement,
+            paySlip,
+            newerPaySlipForSameMonth,
+            transactionFile,
+            anotherUsersDocument,
+            missingDocument);
+        await _db.SaveChangesAsync();
+        foreach (var document in new[]
+                 {
+                     statement,
+                     paySlip,
+                     newerPaySlipForSameMonth,
+                     transactionFile,
+                     anotherUsersDocument
+                 })
+        {
+            var path = Path.Combine(
+                _rootPath,
+                document.RelativePath.Replace('/', Path.DirectorySeparatorChar));
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            await File.WriteAllBytesAsync(path, [1]);
+        }
+
+        var result = await _service.GetStoredDocumentsAsync();
+
+        Assert.That(result, Has.Count.EqualTo(2));
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.Select(document => document.Id), Is.EqualTo(new[] { 35, 30 }));
+            Assert.That(result[0].DocumentType, Is.EqualTo(DocumentType.PaySlip));
+            Assert.That(result[0].FileName, Is.EqualTo("sage-july-reimported.pdf"));
+            Assert.That(result[0].ContentType, Is.EqualTo("application/pdf"));
+            Assert.That(result[0].Provider, Is.EqualTo("Sage"));
+            Assert.That(result[0].DocumentMonth, Is.EqualTo(
+                new DateTime(2026, 7, 1, 0, 0, 0, DateTimeKind.Utc)));
+            Assert.That(result[0].CreatedAtUtc, Is.EqualTo(newerPaySlipForSameMonth.CreatedAtUtc));
+            Assert.That(result[1].Provider, Is.EqualTo("Capitec Bank"));
+        });
+    }
+
+    [Test]
     public async Task GetAvailableIdsAsync_ReturnsOnlyCurrentUsersDocumentsWithStoredFiles()
     {
         var availablePath = Path.Combine(_rootPath, "available.pdf");

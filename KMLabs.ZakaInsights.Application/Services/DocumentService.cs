@@ -241,6 +241,76 @@ namespace KMLabs.ZakaInsights.Application.Services
         }
 
         /// <inheritdoc />
+        public async Task<IReadOnlyList<StoredDocumentInfo>> GetStoredDocumentsAsync(
+            CancellationToken ct = default)
+        {
+            var documents = await _db.Documents
+                .AsNoTracking()
+                .Where(document =>
+                    document.UserId == _currentUser.UserId &&
+                    (document.DocumentType == DocumentType.Statement ||
+                     document.DocumentType == DocumentType.PaySlip))
+                .OrderByDescending(document => document.CreatedAtUtc)
+                .ToListAsync(ct);
+            var availableDocuments = new List<StoredDocumentInfo>(documents.Count);
+
+            foreach (var document in documents)
+            {
+                ct.ThrowIfCancellationRequested();
+
+                try
+                {
+                    if (!File.Exists(GetStoredFilePath(document.RelativePath)))
+                        continue;
+
+                    var pathSegments = document.RelativePath
+                        .Split('/', StringSplitOptions.RemoveEmptyEntries);
+                    var provider = pathSegments.Length > 1
+                        ? FormatProvider(pathSegments[1])
+                        : "Unknown provider";
+                    var documentMonth = GetDocumentMonth(pathSegments, document.CreatedAtUtc);
+
+                    availableDocuments.Add(new StoredDocumentInfo(
+                        document.Id,
+                        document.DocumentType,
+                        document.OriginalFileName,
+                        document.ContentType,
+                        provider,
+                        documentMonth,
+                        document.CreatedAtUtc));
+                }
+                catch (InvalidOperationException ex)
+                {
+                    _logger.LogWarning(
+                        ex,
+                        "Stored document {DocumentId} has an invalid storage path.",
+                        document.Id);
+                }
+            }
+
+            var statements = availableDocuments
+                .Where(document => document.DocumentType == DocumentType.Statement);
+            var latestPaySlips = availableDocuments
+                .Where(document => document.DocumentType == DocumentType.PaySlip)
+                .GroupBy(document => new
+                {
+                    document.Provider,
+                    document.DocumentMonth.Year,
+                    document.DocumentMonth.Month
+                })
+                .Select(group => group
+                    .OrderByDescending(document => document.CreatedAtUtc)
+                    .ThenByDescending(document => document.Id)
+                    .First());
+
+            return statements
+                .Concat(latestPaySlips)
+                .OrderByDescending(document => document.DocumentMonth)
+                .ThenByDescending(document => document.CreatedAtUtc)
+                .ToList();
+        }
+
+        /// <inheritdoc />
         public async Task<IReadOnlySet<int>> GetAvailableIdsAsync(
             IReadOnlyCollection<int> documentIds,
             CancellationToken ct = default)
@@ -387,6 +457,46 @@ namespace KMLabs.ZakaInsights.Application.Services
         {
             return new DateTime(value.Year, value.Month, 1, 0, 0, 0, DateTimeKind.Utc);
         }
+
+        private static DateTime GetDocumentMonth(
+            IReadOnlyList<string> pathSegments,
+            DateTime fallback)
+        {
+            if (pathSegments.Count > 3 &&
+                int.TryParse(pathSegments[2], NumberStyles.None, CultureInfo.InvariantCulture, out var year) &&
+                DateTime.TryParseExact(
+                    pathSegments[3],
+                    "MMMM",
+                    CultureInfo.InvariantCulture,
+                    DateTimeStyles.None,
+                    out var parsedMonth))
+            {
+                return new DateTime(
+                    year,
+                    parsedMonth.Month,
+                    1,
+                    0,
+                    0,
+                    0,
+                    DateTimeKind.Utc);
+            }
+
+            return new DateTime(
+                fallback.Year,
+                fallback.Month,
+                1,
+                0,
+                0,
+                0,
+                DateTimeKind.Utc);
+        }
+
+        private static string FormatProvider(string provider) => provider switch
+        {
+            "CapitecBank" => "Capitec Bank",
+            "DiscoveryBank" => "Discovery Bank",
+            _ => provider
+        };
 
         private static string NormalizeProvider(string provider)
         {

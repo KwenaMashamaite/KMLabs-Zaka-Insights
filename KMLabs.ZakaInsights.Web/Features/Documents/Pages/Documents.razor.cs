@@ -5,6 +5,7 @@ using Microsoft.JSInterop;
 using KMLabs.ZakaInsights.DTOs.Settings;
 using KMLabs.ZakaInsights.DTOs.Features;
 using KMLabs.ZakaInsights.Web.Features.FeatureManagement.Services;
+using MudBlazor;
 
 namespace KMLabs.ZakaInsights.Web.Features.Documents.Pages;
 
@@ -19,6 +20,7 @@ public partial class Documents
     private byte[]? selectedContent;
     private CancellationTokenSource? generationCancellation;
     private string documentSearch = string.Empty;
+    private DocumentKind selectedDocumentKind = DocumentKind.Budget;
     private bool isLoading = true;
     private bool isPasswordRequired;
     private bool isGenerating;
@@ -49,11 +51,13 @@ public partial class Documents
         ? "Standard and Advanced versions"
         : $"{emailReportSelection} version";
 
-    private IReadOnlyList<GeneratedDocumentInfo> VisibleDocuments => string.IsNullOrWhiteSpace(documentSearch)
-        ? documents
-        : documents
-            .Where(document => document.Name.Contains(documentSearch.Trim(), StringComparison.OrdinalIgnoreCase))
-            .ToList();
+    private IReadOnlyList<GeneratedDocumentInfo> VisibleDocuments => documents
+        .Where(document =>
+            document.Kind == selectedDocumentKind &&
+            (string.IsNullOrWhiteSpace(documentSearch) ||
+             document.Name.Contains(documentSearch.Trim(), StringComparison.OrdinalIgnoreCase) ||
+             document.Description.Contains(documentSearch.Trim(), StringComparison.OrdinalIgnoreCase)))
+        .ToList();
 
     protected override async Task OnInitializedAsync()
     {
@@ -87,7 +91,7 @@ public partial class Documents
         selectedDocument = document; selectedContent = null; errorMessage = null; isGenerating = true;
         try
         {
-            selectedContent = await Client.GetBytesAsync($"api/documents/{Uri.EscapeDataString(document.Id)}?reportType={reportType}", ct);
+            selectedContent = await Client.GetBytesAsync(GetDocumentUrl(document), ct);
             ct.ThrowIfCancellationRequested();
             await Js.InvokeVoidAsync("zakaDocuments.show", ViewerId, selectedContent, document.ContentType);
         }
@@ -113,8 +117,11 @@ public partial class Documents
         isGenerating = true;
         try
         {
-            var content = selectedContent ?? await Client.GetBytesAsync($"api/documents/{Uri.EscapeDataString(selectedDocument.Id)}?download=true&reportType={reportType}");
-            var fileName = $"ZakaInsights_Budget_Insight_{reportType}_{selectedDocument.PeriodEnd:MMMM_yyyy}.pdf";
+            var content = selectedContent ?? await Client.GetBytesAsync(
+                GetDocumentUrl(selectedDocument, download: true));
+            var fileName = selectedDocument.IsStored
+                ? selectedDocument.FileName
+                : $"ZakaInsights_Budget_Insight_{reportType}_{selectedDocument.PeriodEnd:MMMM_yyyy}.pdf";
             await Js.InvokeVoidAsync("zakaDocuments.download", content, selectedDocument.ContentType, fileName);
         }
         catch (Exception ex) { errorMessage = ex.Message; }
@@ -168,7 +175,74 @@ public partial class Documents
         }
     }
 
-    private string GetDocumentClass(GeneratedDocumentInfo document) => document.Id == selectedDocument?.Id ? "document-list-item selected" : "document-list-item";
+    private async Task OnDocumentKindChangedAsync(DocumentKind value)
+    {
+        selectedDocumentKind = value;
+        await SynchronizeSelectionAsync();
+    }
+
+    private async Task OnDocumentSearchChangedAsync(ChangeEventArgs args)
+    {
+        documentSearch = args.Value?.ToString() ?? string.Empty;
+        await SynchronizeSelectionAsync();
+    }
+
+    private async Task SynchronizeSelectionAsync()
+    {
+        var firstDocument = VisibleDocuments.FirstOrDefault();
+        if (firstDocument == null)
+        {
+            await ClearSelectionAsync();
+            return;
+        }
+
+        if (selectedDocument is { } selected &&
+            selected.Id == firstDocument.Id &&
+            selected.IsStored == firstDocument.IsStored)
+            return;
+
+        await ViewAsync(firstDocument);
+    }
+
+    private async Task ClearSelectionAsync()
+    {
+        await CancelGenerationAsync();
+        selectedDocument = null;
+        selectedContent = null;
+        isGenerating = false;
+        try { await Js.InvokeVoidAsync("zakaDocuments.release", ViewerId); }
+        catch (JSDisconnectedException) { }
+    }
+
+    private string GetDocumentUrl(GeneratedDocumentInfo document, bool download = false)
+    {
+        var escapedId = Uri.EscapeDataString(document.Id);
+        return document.IsStored
+            ? $"api/documents/stored/{escapedId}?download={download.ToString().ToLowerInvariant()}"
+            : $"api/documents/{escapedId}?download={download.ToString().ToLowerInvariant()}&reportType={reportType}";
+    }
+
+    private static string GetDocumentIcon(DocumentKind kind) => kind switch
+    {
+        DocumentKind.PaySlip => Icons.Material.Rounded.ReceiptLong,
+        DocumentKind.Statement => Icons.Material.Rounded.AccountBalance,
+        _ => Icons.Material.Rounded.PictureAsPdf
+    };
+
+    private static string GetDocumentKindClass(DocumentKind kind) =>
+        $"document-icon-{kind.ToString().ToLowerInvariant()}";
+
+    private static string GetDocumentDateLabel(GeneratedDocumentInfo document) =>
+        document.Kind == DocumentKind.Budget
+            ? $"{document.PeriodStart:dd MMM yyyy} - {document.PeriodEnd:dd MMM yyyy}"
+            : document.Description;
+
+    private string GetDocumentClass(GeneratedDocumentInfo document) =>
+        selectedDocument is { } selected &&
+        document.Id == selected.Id &&
+        document.IsStored == selected.IsStored
+            ? "document-list-item selected"
+            : "document-list-item";
     private Task CancelGenerationAsync()
     {
         generationCancellation?.Cancel();

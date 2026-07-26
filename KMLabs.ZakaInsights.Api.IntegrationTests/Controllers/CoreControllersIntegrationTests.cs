@@ -5,6 +5,7 @@ using System.Runtime.CompilerServices;
 using System.Text;
 using KMLabs.ZakaInsights.Api.IntegrationTests.Support;
 using KMLabs.ZakaInsights.Application.Models;
+using KMLabs.ZakaInsights.DataAccess.Documents.Enums;
 using KMLabs.ZakaInsights.DTOs.Agent;
 using KMLabs.ZakaInsights.DTOs.Documents;
 using KMLabs.ZakaInsights.DTOs.Features;
@@ -153,6 +154,9 @@ internal sealed class DocumentsControllerIntegrationTests : AuthenticatedIntegra
                 Arg.Any<CancellationToken>())
             .Returns(new GeneratedDocument("budget-july.pdf", "application/pdf", GeneratedBytes));
         Factory.DocumentService
+            .GetStoredDocumentsAsync(Arg.Any<CancellationToken>())
+            .Returns(Array.Empty<StoredDocumentInfo>());
+        Factory.DocumentService
             .GetAsync(Arg.Any<int>(), Arg.Any<CancellationToken>())
             .Returns(new DocumentDownload(StoredBytes, "application/pdf", "source.pdf"));
         Factory.BudgetDocumentDeliveryService
@@ -191,6 +195,57 @@ internal sealed class DocumentsControllerIntegrationTests : AuthenticatedIntegra
             Assert.That(document.FileName, Is.EqualTo("budget-july.pdf"));
             Assert.That(document.PeriodStart, Is.EqualTo(new DateTime(2026, 6, 25)));
             Assert.That(document.PeriodEnd, Is.EqualTo(new DateTime(2026, 7, 24)));
+            Assert.That(document.Kind, Is.EqualTo(DocumentKind.Budget));
+            Assert.That(document.IsStored, Is.False);
+        });
+    }
+
+    [Test]
+    public async Task GetAvailable_WithRetainedDocuments_ReturnsAllSupportedKindsNewestFirst()
+    {
+        Factory.DocumentService
+            .GetStoredDocumentsAsync(Arg.Any<CancellationToken>())
+            .Returns(
+            [
+                new StoredDocumentInfo(
+                    17,
+                    DocumentType.PaySlip,
+                    "sage-july.pdf",
+                    "application/pdf",
+                    "Sage",
+                    new DateTime(2026, 7, 1),
+                    new DateTime(2026, 7, 25, 10, 0, 0, DateTimeKind.Utc)),
+                new StoredDocumentInfo(
+                    18,
+                    DocumentType.Statement,
+                    "capitec-august.pdf",
+                    "application/pdf",
+                    "Capitec Bank",
+                    new DateTime(2026, 8, 1),
+                    new DateTime(2026, 8, 25, 10, 0, 0, DateTimeKind.Utc))
+            ]);
+        using var request = AuthorizedRequest(HttpMethod.Get, "/api/documents");
+
+        var response = await Client.SendAsync(request);
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        var documents = (await ReadAsync<IReadOnlyList<GeneratedDocumentInfo>>(response)).Data!;
+        Assert.Multiple(() =>
+        {
+            Assert.That(documents.Select(document => document.Kind), Is.EqualTo(new[]
+            {
+                DocumentKind.Statement,
+                DocumentKind.PaySlip,
+                DocumentKind.Budget
+            }));
+            Assert.That(documents[0].Id, Is.EqualTo("18"));
+            Assert.That(documents[0].Name, Is.EqualTo("capitec-august"));
+            Assert.That(documents[0].Description, Is.EqualTo("Capitec Bank · August 2026"));
+            Assert.That(documents[0].FileName, Is.EqualTo("capitec-august.pdf"));
+            Assert.That(documents[0].ContentType, Is.EqualTo("application/pdf"));
+            Assert.That(documents[0].PeriodStart, Is.EqualTo(new DateTime(2026, 8, 1)));
+            Assert.That(documents[0].PeriodEnd, Is.EqualTo(new DateTime(2026, 8, 31)));
+            Assert.That(documents[0].IsStored, Is.True);
         });
     }
 

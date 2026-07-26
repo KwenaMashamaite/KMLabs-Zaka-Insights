@@ -11,6 +11,19 @@
     <MudPaper Class="insight-panel documents-workspace" Elevation="0">
         <div class="panel-heading documents-heading">
             <div><h2>Documents</h2></div>
+            <div class="documents-heading-actions">
+                <MudSelect T="DocumentKind"
+                           Label="Document type"
+                           Variant="Variant.Outlined"
+                           Margin="Margin.Dense"
+                           Value="selectedDocumentKind"
+                           ValueChanged="OnDocumentKindChangedAsync"
+                           Class="document-type-filter">
+                    <MudSelectItem T="DocumentKind" Value="DocumentKind.Budget">Budgets</MudSelectItem>
+                    <MudSelectItem T="DocumentKind" Value="DocumentKind.PaySlip">Payslips</MudSelectItem>
+                    <MudSelectItem T="DocumentKind" Value="DocumentKind.Statement">Statements</MudSelectItem>
+                </MudSelect>
+            </div>
         </div>
         @if (isLoading)
         {
@@ -22,7 +35,7 @@
         }
         else if (documents.Count == 0)
         {
-            <div class="budget-empty-state compact-empty-state"><strong>No documents available</strong><span>Budget PDFs appear here after a budget month has ended.</span></div>
+            <div class="budget-empty-state compact-empty-state"><strong>No documents available</strong><span>Budget reports, payslips and statements will appear here when they become available.</span></div>
         }
         else
         {
@@ -37,17 +50,24 @@
                         <MudIcon Icon="@Icons.Material.Rounded.Search" Size="Size.Small" />
                         <input type="search"
                                placeholder="Search documents"
-                               @bind="documentSearch"
-                               @bind:event="oninput" />
+                               value="@documentSearch"
+                               @oninput="OnDocumentSearchChangedAsync" />
                     </label>
                     <div class="budget-list documents-list-scroll">
+                    @if (VisibleDocuments.Count == 0)
+                    {
+                        <div class="documents-filter-empty">
+                            <strong>No matching documents</strong>
+                            <span>Try another document type or search term.</span>
+                        </div>
+                    }
                     @foreach (var document in VisibleDocuments)
                     {
                         <button type="button" class="@GetDocumentClass(document)" @onclick="() => ViewAsync(document)">
-                            <span class="budget-card-icon document-icon" aria-hidden="true"><MudIcon Icon="@Icons.Material.Rounded.PictureAsPdf" Size="Size.Small" /></span>
+                            <span class="budget-card-icon document-icon @GetDocumentKindClass(document.Kind)" aria-hidden="true"><MudIcon Icon="@GetDocumentIcon(document.Kind)" Size="Size.Small" /></span>
                             <span class="budget-card-copy">
                                 <strong class="budget-card-title">@document.Name</strong>
-                                <em>@document.PeriodStart.ToString("dd MMM yyyy") - @document.PeriodEnd.ToString("dd MMM yyyy")</em>
+                                <em>@GetDocumentDateLabel(document)</em>
                             </span>
                         </button>
                     }
@@ -63,27 +83,33 @@
                         <div class="document-toolbar">
                             <div class="document-toolbar-summary"><strong>@selectedDocument.Name</strong><span>@selectedDocument.Description</span></div>
                             <div class="document-toolbar-actions">
-                                <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Rounded.Email" Disabled="isGenerating" OnClick="OpenEmailDialog">Email</MudButton>
-                                <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Rounded.Download" Disabled="isGenerating" OnClick="DownloadAsync">Download PDF</MudButton>
+                                @if (selectedDocument.Kind == DocumentKind.Budget)
+                                {
+                                    <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Rounded.Email" Disabled="isGenerating" OnClick="OpenEmailDialog">Email</MudButton>
+                                }
+                                <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Rounded.Download" Disabled="isGenerating" OnClick="DownloadAsync">Download</MudButton>
                             </div>
                         </div>
-                        <div class="report-type-selector">
-                            <div class="report-type-copy">
-                                <strong>Report type</strong>
-                                <span>@ReportTypeDescription</span>
-                            </div>
-                            <MudButtonGroup Color="Color.Primary" Variant="Variant.Outlined" Size="Size.Medium" Class="report-type-buttons">
-                                <MudButton Class="@(reportType == BudgetReportType.Standard ? "active-view-button" : null)" OnClick="() => SetReportTypeAsync(BudgetReportType.Standard)">Standard</MudButton>
-                                <MudButton Class="@(reportType == BudgetReportType.Advanced ? "active-view-button" : null)"
-                                           Disabled="@(!isAdvancedReportsEnabled)"
-                                           OnClick="() => SetReportTypeAsync(BudgetReportType.Advanced)">Advanced</MudButton>
-                            </MudButtonGroup>
-                        </div>
-                        @if (!isAdvancedReportsEnabled)
+                        @if (selectedDocument.Kind == DocumentKind.Budget)
                         {
-                            <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true" Class="advanced-feature-message">
-                                Advanced reports are not currently available. Standard reports remain available.
-                            </MudAlert>
+                            <div class="report-type-selector">
+                                <div class="report-type-copy">
+                                    <strong>Report type</strong>
+                                    <span>@ReportTypeDescription</span>
+                                </div>
+                                <MudButtonGroup Color="Color.Primary" Variant="Variant.Outlined" Size="Size.Medium" Class="report-type-buttons">
+                                    <MudButton Class="@(reportType == BudgetReportType.Standard ? "active-view-button" : null)" OnClick="() => SetReportTypeAsync(BudgetReportType.Standard)">Standard</MudButton>
+                                    <MudButton Class="@(reportType == BudgetReportType.Advanced ? "active-view-button" : null)"
+                                               Disabled="@(!isAdvancedReportsEnabled)"
+                                               OnClick="() => SetReportTypeAsync(BudgetReportType.Advanced)">Advanced</MudButton>
+                                </MudButtonGroup>
+                            </div>
+                            @if (!isAdvancedReportsEnabled)
+                            {
+                                <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true" Class="advanced-feature-message">
+                                    Advanced reports are not currently available. Standard reports remain available.
+                                </MudAlert>
+                            }
                         }
                         @if (isGenerating) { <AppLoading Message="Generating PDF..." /> }
                         <iframe id="document-pdf-viewer" class="document-frame @(isGenerating ? "is-loading" : null)" title="@selectedDocument.Name"></iframe>

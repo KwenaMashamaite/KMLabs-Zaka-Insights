@@ -1,0 +1,22 @@
+using KMLabs.ZakaInsights.DataAccess.Documents.Enums;
+
+namespace KMLabs.ZakaInsights.Application.Models;
+
+/// <summary>
+/// Describes a retained source document owned by the signed-in user.
+/// </summary>
+/// <param name="Id">The stored document identifier.</param>
+/// <param name="DocumentType">The retained document type.</param>
+/// <param name="FileName">The original customer-facing file name.</param>
+/// <param name="ContentType">The stored document MIME type.</param>
+/// <param name="Provider">The provider associated with the document.</param>
+/// <param name="DocumentMonth">The month represented by the retained document.</param>
+/// <param name="CreatedAtUtc">The UTC time at which the document was retained.</param>
+public sealed record StoredDocumentInfo(
+    int Id,
+    DocumentType DocumentType,
+    string FileName,
+    string ContentType,
+    string Provider,
+    DateTime DocumentMonth,
+    DateTime CreatedAtUtc);
