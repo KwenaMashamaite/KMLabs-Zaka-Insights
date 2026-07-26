@@ -1,0 +1,284 @@
+using KMLabs.ZakaInsights.Application.Exceptions;
+using KMLabs.ZakaInsights.Application.Interfaces;
+using KMLabs.ZakaInsights.Application.Options;
+using KMLabs.ZakaInsights.Application.Security;
+using KMLabs.ZakaInsights.Application.Services;
+using KMLabs.ZakaInsights.DataAccess.Documents.Context;
+using KMLabs.ZakaInsights.DataAccess.Documents.Entities;
+using KMLabs.ZakaInsights.DataAccess.Documents.Enums;
+using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
+using NSubstitute;
+
+namespace KMLabs.ZakaInsights.Application.Tests;
+
+public sealed class DocumentServiceTests
+{
+    private const string CurrentUserId = "current-user";
+
+    private SqliteConnection _connection = null!;
+    private DocumentsDbContext _db = null!;
+    private IUserSettingsService _settings = null!;
+    private IStoredDocumentProtector _protector = null!;
+    private IStoredDocumentPasswordProtector _passwordProtector = null!;
+    private string _rootPath = null!;
+    private DocumentService _service = null!;
+
+    [SetUp]
+    public async Task SetUp()
+    {
+        _connection = new SqliteConnection("Data Source=:memory:");
+        await _connection.OpenAsync();
+        _db = new DocumentsDbContext(
+            new DbContextOptionsBuilder<DocumentsDbContext>()
+                .UseSqlite(_connection)
+                .Options);
+        await _db.Database.EnsureCreatedAsync();
+
+        _rootPath = Path.Combine(
+            TestContext.CurrentContext.WorkDirectory,
+            "document-service-tests",
+            Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(_rootPath);
+
+        _settings = Substitute.For<IUserSettingsService>();
+        _protector = Substitute.For<IStoredDocumentProtector>();
+        _passwordProtector = Substitute.For<IStoredDocumentPasswordProtector>();
+        _settings.GetDocumentPasswordAsync(Arg.Any<CancellationToken>())
+            .Returns("secret");
+        _protector.Protect(
+                Arg.Any<byte[]>(),
+                Arg.Any<string>(),
+                Arg.Any<string>(),
+                Arg.Any<CancellationToken>())
+            .Returns(call => ((byte[])call[0]).Concat(new byte[] { 99 }).ToArray());
+        _protector.PrepareForDownload(
+                Arg.Any<byte[]>(),
+                Arg.Any<string>(),
+                Arg.Any<string>(),
+                Arg.Any<CancellationToken>())
+            .Returns(call => ((byte[])call[0])[..^1]);
+        _passwordProtector.Protect("secret").Returns("protected-secret");
+        _passwordProtector.Unprotect("protected-secret").Returns("secret");
+
+        var currentUser = Substitute.For<ICurrentUserContext>();
+        currentUser.UserId.Returns(CurrentUserId);
+        _service = new DocumentService(
+            _db,
+            currentUser,
+            _settings,
+            _protector,
+            _passwordProtector,
+            Microsoft.Extensions.Options.Options.Create(
+                new DocumentStorageOptions { RootPath = _rootPath }),
+            NullLogger<DocumentService>.Instance);
+    }
+
+    [TearDown]
+    public async Task TearDown()
+    {
+        await _db.DisposeAsync();
+        await _connection.DisposeAsync();
+        if (Directory.Exists(_rootPath))
+        {
+            Directory.Delete(_rootPath, recursive: true);
+        }
+    }
+
+    [Test]
+    public async Task SaveAsync_ProtectsContentAndPersistsNormalizedMetadata()
+    {
+        await using var content = new MemoryStream([1, 2, 3]);
+
+        var id = await _service.SaveAsync(
+            content,
+            "../statement.pdf",
+            null,
+            DocumentType.Statement,
+            "Statements",
+            "capitec bank",
+            new DateTime(2026, 7, 26));
+
+        var document = await _db.Documents.SingleAsync(item => item.Id == id);
+        var storedPath = Path.Combine(
+            _rootPath,
+            document.RelativePath.Replace('/', Path.DirectorySeparatorChar));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(document.UserId, Is.EqualTo(CurrentUserId));
+            Assert.That(document.OriginalFileName, Is.EqualTo("statement.pdf"));
+            Assert.That(document.ContentType, Is.EqualTo("application/pdf"));
+            Assert.That(document.RelativePath, Does.StartWith("Statements/CapitecBank/2026/July/"));
+            Assert.That(document.ProtectedPassword, Is.EqualTo("protected-secret"));
+            Assert.That(File.ReadAllBytes(storedPath), Is.EqualTo(new byte[] { 1, 2, 3, 99 }));
+        });
+    }
+
+    [Test]
+    public void SaveAsync_WhenPasswordIsMissing_ThrowsWithoutWritingMetadata()
+    {
+        _settings.GetDocumentPasswordAsync(Arg.Any<CancellationToken>())
+            .Returns((string?)null);
+        using var content = new MemoryStream([1]);
+
+        Assert.ThrowsAsync<DocumentPasswordRequiredException>(
+            () => _service.SaveAsync(
+                content,
+                "statement.pdf",
+                "application/pdf",
+                DocumentType.Statement,
+                "Statements",
+                "Capitec",
+                DateTime.Today));
+        Assert.That(_db.Documents.Count(), Is.Zero);
+    }
+
+    [Test]
+    public async Task SaveGeneratedAsync_WithExistingStorageKey_ReturnsExistingDocument()
+    {
+        _db.Documents.Add(CreateDocument(17, CurrentUserId, "existing.pdf", "generated-key"));
+        await _db.SaveChangesAsync();
+        using var content = new MemoryStream([1]);
+
+        var result = await _service.SaveGeneratedAsync(
+            content,
+            "new.pdf",
+            "application/pdf",
+            DocumentType.BudgetDocument,
+            "Budgets",
+            "Standard",
+            DateTime.Today,
+            "generated-key");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result, Is.EqualTo(17));
+            Assert.That(_db.Documents.Count(), Is.EqualTo(1));
+        });
+        _protector.DidNotReceive().Protect(
+            Arg.Any<byte[]>(),
+            Arg.Any<string>(),
+            Arg.Any<string>(),
+            Arg.Any<CancellationToken>());
+    }
+
+    [Test]
+    public void SaveGeneratedAsync_WithBlankStorageKey_Throws()
+    {
+        using var content = new MemoryStream();
+
+        var exception = Assert.ThrowsAsync<ArgumentException>(
+            () => _service.SaveGeneratedAsync(
+                content,
+                "budget.pdf",
+                "application/pdf",
+                DocumentType.BudgetDocument,
+                "Budgets",
+                "Standard",
+                DateTime.Today,
+                " "));
+
+        Assert.That(exception!.ParamName, Is.EqualTo("storageKey"));
+    }
+
+    [Test]
+    public async Task GetAsync_ReturnsPreparedContentForCurrentUser()
+    {
+        var relativePath = "Statements/Sage/2026/July/payslip.csv";
+        var fullPath = Path.Combine(
+            _rootPath,
+            relativePath.Replace('/', Path.DirectorySeparatorChar));
+        Directory.CreateDirectory(Path.GetDirectoryName(fullPath)!);
+        await File.WriteAllBytesAsync(fullPath, [7, 8, 99]);
+        var document = CreateDocument(5, CurrentUserId, "payslip.csv");
+        document.ContentType = "text/csv";
+        document.RelativePath = relativePath;
+        document.ProtectedPassword = "protected-secret";
+        _db.Documents.Add(document);
+        await _db.SaveChangesAsync();
+
+        var result = await _service.GetAsync(5);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.Content, Is.EqualTo(new byte[] { 7, 8 }));
+            Assert.That(result.FileName, Is.EqualTo("payslip.csv"));
+            Assert.That(result.ContentType, Is.EqualTo("text/csv"));
+        });
+    }
+
+    [Test]
+    public void GetAsync_ForAnotherUsersDocument_ThrowsNotFound()
+    {
+        _db.Documents.Add(CreateDocument(9, "another-user", "private.pdf"));
+        _db.SaveChanges();
+
+        var exception = Assert.ThrowsAsync<KeyNotFoundException>(
+            () => _service.GetAsync(9));
+
+        Assert.That(exception!.Message, Is.EqualTo("The selected document could not be found."));
+    }
+
+    [Test]
+    public async Task GetByStorageKeyAsync_RemovesStaleGeneratedDocumentMetadata()
+    {
+        var document = CreateDocument(11, CurrentUserId, "missing.pdf", "stale-key");
+        document.DocumentType = DocumentType.BudgetDocument;
+        _db.Documents.Add(document);
+        await _db.SaveChangesAsync();
+
+        var result = await _service.GetByStorageKeyAsync("stale-key");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result, Is.Null);
+            Assert.That(_db.Documents.Count(), Is.Zero);
+        });
+    }
+
+    [Test]
+    public async Task DeleteAsync_DeletesOnlyCurrentUsersMetadataAndFile()
+    {
+        var ownPath = Path.Combine(_rootPath, "own.pdf");
+        var otherPath = Path.Combine(_rootPath, "other.pdf");
+        await File.WriteAllBytesAsync(ownPath, [1]);
+        await File.WriteAllBytesAsync(otherPath, [2]);
+        var ownDocument = CreateDocument(1, CurrentUserId, "own.pdf");
+        var otherDocument = CreateDocument(2, "another-user", "other.pdf");
+        ownDocument.RelativePath = "own.pdf";
+        otherDocument.RelativePath = "other.pdf";
+        _db.Documents.AddRange(ownDocument, otherDocument);
+        await _db.SaveChangesAsync();
+
+        await _service.DeleteAsync([1, 2]);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(File.Exists(ownPath), Is.False);
+            Assert.That(File.Exists(otherPath), Is.True);
+            Assert.That(_db.Documents.Select(item => item.Id), Is.EqualTo(new[] { 2 }));
+        });
+    }
+
+    private static Document CreateDocument(
+        int id,
+        string userId,
+        string fileName,
+        string? storageKey = null) =>
+        new()
+        {
+            Id = id,
+            UserId = userId,
+            DocumentType = DocumentType.Statement,
+            OriginalFileName = fileName,
+            StoredFileName = fileName,
+            ContentType = "application/pdf",
+            SizeBytes = 1,
+            RelativePath = fileName,
+            StorageKey = storageKey,
+            CreatedAtUtc = DateTime.UtcNow
+        };
+}
