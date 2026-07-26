@@ -77,8 +77,11 @@ try
 
     var app = builder.Build();
 
-    await app.Services.ApplyMigrationsAsync();
-    await app.Services.ApplyAuditingMigrationsAsync();
+    if (!app.Environment.IsEnvironment("Testing"))
+    {
+        await app.Services.ApplyMigrationsAsync();
+        await app.Services.ApplyAuditingMigrationsAsync();
+    }
 
     app.UseExceptionHandler();
 
@@ -106,3 +109,8 @@ finally
 {
     LogManager.Shutdown();
 }
+
+/// <summary>
+/// Provides the API entry point used by the application host and integration tests.
+/// </summary>
+public partial class Program;
