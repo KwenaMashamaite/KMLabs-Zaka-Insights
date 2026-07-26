@@ -114,22 +114,30 @@
                                     <span>Salary month</span>
                                 </div>
                                 <div class="salary-detail-actions">
-                                    <i>@SelectedPaySlip.Provider</i>
-                                    @if (SelectedPaySlip.DocumentId.HasValue)
-                                    {
-                                        <MudButton Variant="Variant.Outlined"
-                                                   Color="Color.Primary"
-                                                   StartIcon="@Icons.Material.Rounded.Visibility"
-                                                   OnClick="ViewPaySlipDocumentAsync">
-                                            View document
-                                        </MudButton>
-                                    }
-                                    <MudButton Variant="Variant.Outlined"
-                                               Color="Color.Error"
-                                               StartIcon="@Icons.Material.Rounded.Delete"
-                                               OnClick="OpenDeleteDialog">
-                                        Delete
-                                    </MudButton>
+                                    <span class="salary-provider-label">
+                                        Provider: <strong>@SelectedPaySlip.Provider</strong>
+                                    </span>
+                                    <MudMenu Icon="@Icons.Material.Rounded.MoreVert"
+                                             AriaLabel="@($"Actions for {SelectedPaySlip.SalaryMonth:MMMM yyyy} payslip")"
+                                             Size="Size.Small"
+                                             Dense="true"
+                                             AnchorOrigin="Origin.BottomRight"
+                                             TransformOrigin="Origin.TopRight"
+                                             Class="savings-goal-more-menu"
+                                             PopoverClass="savings-target-actions-popover"
+                                             ListClass="savings-target-actions-list">
+                                        @if (SelectedPaySlip.DocumentId.HasValue)
+                                        {
+                                            <MudMenuItem Icon="@Icons.Material.Rounded.Visibility"
+                                                         OnClick="ViewPaySlipDocumentAsync">
+                                                View document
+                                            </MudMenuItem>
+                                        }
+                                        <MudMenuItem Icon="@Icons.Material.Rounded.DeleteOutline"
+                                                     OnClick="OpenDeleteDialog">
+                                            Delete
+                                        </MudMenuItem>
+                                    </MudMenu>
                                 </div>
                             </div>
 

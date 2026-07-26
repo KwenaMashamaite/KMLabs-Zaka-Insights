@@ -19,7 +19,8 @@
 .salary-toolbar-summary { display: grid; gap: 3px; min-width: 0; }
 .salary-toolbar-summary span { color: var(--app-muted); font-size: .8rem; }
 .salary-detail-actions { display: flex; align-items: center; justify-content: flex-end; gap: 12px; flex: 0 0 auto; }
-.salary-detail-toolbar i { display: inline-flex; align-items: center; justify-content: center; padding: 5px 11px; color: var(--app-text); border: 1px solid var(--app-border); border-radius: 999px; font-style: normal; font-weight: 900; }
+.salary-provider-label { color: var(--app-muted); font-size: .78rem; font-weight: 700; white-space: nowrap; }
+.salary-provider-label strong { color: var(--app-text); font-weight: 900; }
 .salary-placeholder { display: grid; place-content: center; justify-items: center; gap: 8px; height: 100%; color: var(--app-muted); text-align: center; }
 .salary-placeholder strong { color: var(--app-text); font-size: 1.05rem; }
 .salary-total-strip { grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 18px; }
