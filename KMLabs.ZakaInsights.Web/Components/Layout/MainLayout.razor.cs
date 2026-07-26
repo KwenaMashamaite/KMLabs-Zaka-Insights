@@ -121,7 +121,10 @@ namespace KMLabs.ZakaInsights.Web.Components.Layout
         }
 
         private string GetMoreTriggerClass() =>
-            IsPathActive("/documents") || IsPathActive("/accounts") || IsPathActive("/uploads", true)
+            IsPathActive("/documents") ||
+            IsPathActive("/accounts") ||
+            IsPathActive("/uploads", true) ||
+            IsPathActive("/about")
                 ? "top-tabs-more-trigger active"
                 : "top-tabs-more-trigger";
 
