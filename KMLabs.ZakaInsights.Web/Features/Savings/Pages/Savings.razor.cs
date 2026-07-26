@@ -28,6 +28,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Savings.Pages
         private DateTime? contributionFromDate = new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1).AddMonths(-5);
         private DateTime? contributionToDate = DateTime.Today;
         private string selectedAccountNumber = AllAccountsValue;
+        private string? goalListSearch;
         private string? goalName;
         private decimal? goalTargetAmount;
         private DateTime? goalTargetDate = DateTime.Today.AddMonths(6);
@@ -127,6 +128,10 @@ namespace KMLabs.ZakaInsights.Web.Features.Savings.Pages
                 .OrderByDescending(goal => goal.Status == "In progress")
                 .ThenByDescending(goal => goal.CreatedAtUtc)
                 .ToList();
+
+        private IReadOnlyList<SavingsGoal> VisibleAccountGoals => AccountGoals
+            .Where(MatchesGoalListSearch)
+            .ToList();
 
         private IReadOnlyList<SavingsTarget> VisibleSavingsTargets => SelectedGoal?.Targets ?? [];
 
@@ -319,6 +324,17 @@ namespace KMLabs.ZakaInsights.Web.Features.Savings.Pages
             selectedGoalId = goalId;
             ClearTargetForm();
             CloseAllocationDialog();
+        }
+
+        private void OnGoalListSearchChanged(ChangeEventArgs args)
+        {
+            goalListSearch = args.Value?.ToString();
+            var visibleGoals = VisibleAccountGoals;
+            if (visibleGoals.Count > 0 &&
+                (!selectedGoalId.HasValue || visibleGoals.All(goal => goal.Id != selectedGoalId.Value)))
+            {
+                SelectGoal(visibleGoals[0].Id);
+            }
         }
 
         private string GetGoalCardClass(SavingsGoal goal)
@@ -698,6 +714,19 @@ namespace KMLabs.ZakaInsights.Web.Features.Savings.Pages
             }
 
             selectedGoalId = goals.First().Id;
+        }
+
+        private bool MatchesGoalListSearch(SavingsGoal goal)
+        {
+            if (string.IsNullOrWhiteSpace(goalListSearch))
+            {
+                return true;
+            }
+
+            var search = goalListSearch.Trim();
+            return goal.Name.Contains(search, StringComparison.OrdinalIgnoreCase) ||
+                goal.Status.Contains(search, StringComparison.OrdinalIgnoreCase) ||
+                FormatGoalTimeline(goal).Contains(search, StringComparison.OrdinalIgnoreCase);
         }
 
         private decimal GetOverallGoalProgress()

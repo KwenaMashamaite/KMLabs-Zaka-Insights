@@ -203,36 +203,68 @@
                     <aside class="savings-goals-rail">
                         <div class="panel-subheading">
                             <span>Goals</span>
-                            <strong>@AccountGoals.Count total</strong>
+                            <strong>@VisibleAccountGoals.Count total</strong>
                         </div>
 
-                        @if (ActiveGoal == null)
-                        {
-                            <MudButton Variant="Variant.Filled"
-                                       Color="Color.Primary"
-                                       Size="Size.Small"
-                                       Class="savings-create-goal-button"
-                                       Disabled="@string.IsNullOrWhiteSpace(selectedAccountNumber)"
-                                       OnClick="OpenGoalDialog">
-                                Add goal
-                            </MudButton>
-                        }
+                        <label class="list-search-box">
+                            <MudIcon Icon="@Icons.Material.Rounded.Search" Size="Size.Small" />
+                            <input type="search"
+                                   placeholder="Search goals"
+                                   value="@goalListSearch"
+                                   @oninput="OnGoalListSearchChanged" />
+                        </label>
 
-                        <div class="savings-goal-list">
-                            @foreach (var goal in AccountGoals)
+                        <div class="savings-goal-list-actions">
+                            @if (ActiveGoal == null)
                             {
-                                <button type="button"
-                                        class="@GetGoalCardClass(goal)"
-                                        @onclick="() => SelectGoal(goal.Id)">
-                                    <span>
-                                        <strong>@goal.Name</strong>
-                                        <em>@goal.Status</em>
-                                    </span>
-                                    <small>Created @FormatDate(goal.CreatedAtUtc) · @FormatGoalTimeline(goal)</small>
-                                    <i>@FormatCurrency(goal.SavedAmount) / @FormatCurrency(goal.TargetAmount)</i>
-                                </button>
+                                <MudButton Variant="Variant.Filled"
+                                           Color="Color.Primary"
+                                           Size="Size.Small"
+                                           Class="savings-create-goal-button"
+                                           StartIcon="@Icons.Material.Rounded.Add"
+                                           Disabled="@string.IsNullOrWhiteSpace(selectedAccountNumber)"
+                                           OnClick="OpenGoalDialog">
+                                    Add goal
+                                </MudButton>
                             }
                         </div>
+
+                        @if (VisibleAccountGoals.Count == 0)
+                        {
+                            <div class="budget-empty-state">
+                                @if (string.IsNullOrWhiteSpace(goalListSearch))
+                                {
+                                    <strong>No goals yet</strong>
+                                    <span>Create a savings goal for the selected account.</span>
+                                }
+                                else
+                                {
+                                    <strong>No goals found</strong>
+                                    <span>Try another goal name or status.</span>
+                                }
+                            </div>
+                        }
+                        else
+                        {
+                            <div class="savings-goal-list">
+                                @foreach (var goal in VisibleAccountGoals)
+                                {
+                                    <button type="button"
+                                            class="savings-goal-list-card @GetGoalCardClass(goal)"
+                                            @onclick="() => SelectGoal(goal.Id)">
+                                        <span class="savings-goal-card-icon" aria-hidden="true">
+                                            <MudIcon Icon="@Icons.Material.Rounded.TrackChanges" Size="Size.Small" />
+                                        </span>
+                                        <span class="savings-goal-card-copy">
+                                            <strong>@goal.Name</strong>
+                                            <small>Created @FormatDate(goal.CreatedAtUtc) · @FormatGoalTimeline(goal)</small>
+                                            <i>@FormatCurrency(goal.SavedAmount) / @FormatCurrency(goal.TargetAmount)</i>
+                                        </span>
+                                        <em class="savings-goal-status-badge">@goal.Status</em>
+                                    </button>
+                                }
+                            </div>
+                        }
                     </aside>
 
                     <section class="savings-goal-detail-panel">

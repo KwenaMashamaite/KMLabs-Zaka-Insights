@@ -3944,9 +3944,11 @@ body.dark-mode .savings-contribution-summary .overview-metric small {
 }
 
 .savings-targets-shell {
-    min-height: min(560px, calc(100vh - 315px));
+    height: clamp(560px, calc(100vh - 300px), 780px);
+    min-height: 560px;
     display: grid;
-    grid-template-columns: minmax(250px, 0.34fr) minmax(0, 1fr);
+    grid-template-columns: minmax(340px, 395px) minmax(0, 1fr);
+    align-items: stretch;
     gap: 18px;
 }
 
@@ -3964,8 +3966,10 @@ body.dark-mode .savings-contribution-summary .overview-metric small {
 }
 
 .savings-goals-rail {
-    max-height: min(590px, calc(100vh - 300px));
-    grid-template-rows: auto auto minmax(0, 1fr);
+    height: 100%;
+    max-height: none;
+    grid-template-rows: auto auto auto minmax(0, 1fr);
+    align-content: stretch;
 }
 
 .transaction-category-list.savings-goals-rail {
@@ -3998,6 +4002,7 @@ body.dark-mode .savings-contribution-summary .overview-metric small {
 
 .savings-goal-list {
     min-height: 0;
+    height: 100%;
     display: grid;
     align-content: start;
     gap: 10px;
@@ -4022,6 +4027,60 @@ body.dark-mode .savings-contribution-summary .overview-metric small {
 .savings-goal-list button.selected {
     border-color: #050505;
     box-shadow: inset 0 0 0 2px #050505;
+}
+
+.savings-goal-list button.savings-goal-list-card {
+    position: relative;
+    grid-template-columns: 42px minmax(0, 1fr);
+    align-items: center;
+    min-height: 92px;
+    max-height: 92px;
+    padding: 12px 14px;
+    overflow: hidden;
+}
+
+.savings-goal-card-icon {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    width: 42px;
+    height: 42px;
+    color: #050505;
+    background: #f1f1f1;
+    border: 1px solid #d8d8d8;
+    border-radius: 8px;
+}
+
+.savings-goal-card-copy {
+    min-width: 0;
+    display: grid !important;
+    align-content: center;
+    gap: 4px;
+    padding-right: 72px;
+}
+
+.savings-goal-card-copy strong,
+.savings-goal-card-copy small,
+.savings-goal-card-copy i {
+    display: block;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.savings-goal-status-badge {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+}
+
+.savings-goal-list-actions {
+    min-height: 0;
+}
+
+.savings-goal-list-actions:empty {
+    margin-bottom: -10px;
 }
 
 .transaction-category-list .savings-goal-list button {
@@ -4181,8 +4240,38 @@ body.dark-mode .savings-contribution-summary .overview-metric small {
 }
 
 .savings-goal-detail-panel {
-    max-height: min(590px, calc(100vh - 300px));
-    grid-template-rows: auto auto auto auto auto minmax(0, 1fr);
+    height: 100%;
+    max-height: none;
+    grid-template-rows: auto auto auto auto auto minmax(180px, 1fr);
+    overflow-y: auto;
+    overflow-x: hidden;
+    scrollbar-gutter: stable;
+}
+
+.savings-goal-detail-panel > .savings-goal-detail-header {
+    grid-row: 1;
+}
+
+.savings-goal-detail-panel > .savings-goal-stats {
+    grid-row: 2;
+}
+
+.savings-goal-detail-panel > .savings-progress-track {
+    grid-row: 3;
+}
+
+.savings-goal-detail-panel > .savings-goal-actions {
+    grid-row: 4;
+}
+
+.savings-goal-detail-panel > .savings-target-section-heading {
+    grid-row: 5;
+}
+
+.savings-goal-detail-panel > .savings-target-list {
+    grid-row: 6;
+    height: 100%;
+    max-height: none;
 }
 
 .savings-goal-detail-header h3 {
@@ -4475,6 +4564,7 @@ body.dark-mode .savings-contribution-summary .overview-metric small {
 
 .savings-target-list {
     min-height: 0;
+    max-height: min(360px, 40vh);
     overflow-y: auto;
     padding-right: 6px;
 }
@@ -4902,6 +4992,21 @@ body.dark-mode .savings-contribution-summary .overview-metric small {
     .savings-target-form-standalone {
         grid-column: auto;
         max-width: none;
+    }
+
+    .savings-targets-shell {
+        height: auto;
+        min-height: 0;
+    }
+
+    .savings-goals-rail {
+        height: min(560px, calc(100vh - 160px));
+        min-height: 420px;
+    }
+
+    .savings-goal-detail-panel {
+        height: auto;
+        min-height: 560px;
     }
 
     .savings-target-inline-form .savings-target-fields {
@@ -7518,6 +7623,7 @@ body.dark-mode .list-search-box input::placeholder {
     color: #8f8f8f !important;
 }
 
+body.dark-mode .savings-goal-card-icon,
 body.dark-mode .category-card-icon,
 body.dark-mode .category-detail-icon,
 body.dark-mode .budget-card-icon,
