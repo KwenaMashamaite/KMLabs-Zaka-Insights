@@ -49,6 +49,70 @@ These instructions describe the conventions already used in the ZakaInsights cod
 - AutoMapper profiles use the feature name plus `MappingProfile`, such as `BudgetMappingProfile`, `CategorizationMappingProfile`, `FinancialMappingProfile`, `SalaryMappingProfile` and `SavingsMappingProfile`.
 - Use mapping profiles for entity-to-DTO projection and conversion. Do not reintroduce ad hoc `ToDto` or `ToDTO` methods.
 
+## Testing
+
+Testing in this repository must be suitable for an enterprise financial application. A passing happy-path test is not sufficient when request data, calculations, persistence, security or provider behavior can vary.
+
+### Test projects and structure
+
+- Application unit tests live in `KMLabs.ZakaInsights.Application.Tests`.
+- Keep the unit-test folder structure aligned with the production architectural role. Put service tests under `Services`, adapter tests under `Adapters`, provider and provider-helper tests under `Providers`, and other tests under matching folders such as `Jobs`, `Mapping`, `Security` or `Utilities`.
+- API integration tests live in `KMLabs.ZakaInsights.Api.IntegrationTests`. Controller fixtures belong under `Controllers`; reusable test hosts, deterministic substitutes and test-only infrastructure belong under `Support`.
+- Data-access tests live in `KMLabs.ZakaInsights.DataAccess.Tests` and should be grouped by bounded data-access area.
+- Use the existing NUnit naming pattern `Method_Scenario_ExpectedOutcome`. Test names must identify the behavior and condition being verified.
+- Keep reusable test data explicit and strongly typed. Do not create generic fixture dumping grounds or obscure important values behind random data generators.
+
+### Required behavioral coverage
+
+- Cover every public service operation and API endpoint with its successful behavior and all meaningful failure paths.
+- Include validation failures, missing and conflicting data, unauthorized access, invalid identifiers, boundary values, empty collections, cancellation and downstream exceptions where those outcomes are part of the contract.
+- For financial requests, verify all material request fields reach the dependency or persistence layer. Do not assert only that a method was called.
+- Validate returned data field by field where values affect customer-visible behavior or financial correctness. This includes amounts, signs, dates, balances, totals, percentages, account identifiers, provider keys, categories, descriptions, filters, sorting, pagination, nested components and summary values.
+- Verify calculations with representative values and boundary cases. Reconcile totals and derived values instead of checking only that a result exists.
+- Verify persistence and side effects explicitly: inserted or updated values, deleted records, token revocation, document identifiers, queue or notification requests, and the absence of side effects after a rejected operation.
+- Cover provider parity intentionally. When behavior supports Capitec and Discovery, test both providers and their provider-specific data shapes. Shared behavior must not be inferred from one provider's tests.
+- Cover both internal-transfer and cross-bank-transfer behavior, including enabled and disabled settings, matched and unmatched data, and the actual transactions included or excluded.
+- Test helper classes in provider folders directly. Include null, empty, malformed, multiline, date, amount, ordering and boundary inputs relevant to the helper's contract.
+- A test that checks only an enabled flag, HTTP status, non-null value, mock invocation or collection count is incomplete when the behavior produces meaningful data.
+
+### Unit-test standards
+
+- Unit tests should isolate the class under test while preserving realistic input and output shapes.
+- Use SQLite in-memory contexts where EF Core queries, relationships, constraints or persistence behavior are part of a service operation. Inspect persisted entities after mutations.
+- Mock external dependencies and orchestration boundaries, not the data or calculation being verified.
+- Adapter tests must validate complete mapping in both directions that the adapter supports, including provider identifiers, filters, transaction values and account metadata.
+- Negative tests must assert the specific exception type and message when the message is part of the application contract, and must verify that no unintended dependency calls or database writes occurred.
+- Cancellation tests must use a cancelled token and verify cancellation propagates without partial persistence or notifications.
+- Keep tests deterministic. Use fixed dates, explicit UTC values, stable cultures and controlled identifiers; do not depend on the current calendar date unless the clock itself is the behavior under test.
+
+### API integration-test standards
+
+- Exercise controllers through `WebApplicationFactory` and `HttpClient`. Do not call controller methods directly and describe those tests as integration tests.
+- Run the real ASP.NET Core routing, model binding, authentication, authorization, filters, exception handling, serialization and content negotiation pipeline.
+- Every protected controller must have unauthorized coverage. Every endpoint must have positive coverage, and endpoints with validation or documented error handling must have corresponding negative coverage.
+- Validate response envelopes, messages and complete response data. For file endpoints, also validate bytes, content type, file name and content disposition. For multipart endpoints, validate extensions, empty or missing files, metadata and exact uploaded bytes. For SSE endpoints, validate event framing, escaping, completion and error events.
+- Service substitutes may isolate a controller boundary, but tests must configure realistic return data and verify complete forwarded requests and side effects. Such tests do not replace persistence integration tests.
+- Use isolated test state and reset it between tests. Tests must not depend on execution order or share mutable customer data.
+- Keep one integration fixture per controller, or a clearly shared base fixture for controllers with intentionally identical provider behavior.
+
+### Database and migration integration tests
+
+- SQLite `EnsureCreated` tests validate the current EF model only. They do not validate PostgreSQL migrations, PostgreSQL-specific behavior, schemas or the upgrade path.
+- Migration verification must use a disposable PostgreSQL database, apply the real migrations for every affected `DbContext`, and exercise the application against the migrated schema.
+- Include both empty-database migration tests and supported upgrade-path tests when a schema change can affect existing installations.
+- Do not disable migrations solely because the environment name is `Testing`. Use an explicit test-host setting so controller tests may opt out while PostgreSQL integration tests can run in the same environment with migrations enabled.
+- Never point integration tests at a shared development, staging or production database.
+
+### Verification and quality gates
+
+- Run focused tests while developing, then run `dotnet test KMLabs.ZakaInsights.slnx --no-restore --verbosity:minimal` before finishing when dependencies are already restored.
+- When adding a new test project or package, run restore once before the no-restore verification command.
+- Report the number of passed, failed and skipped tests. Do not describe verification as successful when relevant tests were skipped or only a filtered subset was run.
+- Resolve test-code compilation warnings introduced by the change. Report existing dependency or vulnerability warnings separately instead of hiding them.
+- Run `git diff --check` before staging test changes.
+- Do not weaken assertions, remove negative cases, replace data assertions with invocation-only assertions, or change production behavior merely to make a test pass. Reconcile failures against the intended contract.
+- Do not commit failing or flaky tests.
+
 ## Database migrations
 
 These instructions apply whenever a change modifies an Entity Framework Core model, entity configuration or database schema.
