@@ -3,7 +3,7 @@ using KMLabs.ZakaInsights.DTOs.Savings;
 namespace KMLabs.ZakaInsights.Application.Interfaces
 {
     /// <summary>
-    /// Provides savings account and target operations for the signed-in user.
+    /// Provides savings account, goal, and target operations for the signed-in user.
     /// </summary>
     public interface ISavingsService
     {

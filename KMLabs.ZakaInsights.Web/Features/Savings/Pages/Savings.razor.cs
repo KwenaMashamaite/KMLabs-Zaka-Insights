@@ -1,5 +1,6 @@
 using System.Globalization;
 using KMLabs.ZakaInsights.DTOs.Savings;
+using KMLabs.ZakaInsights.Domain.Providers;
 using KMLabs.ZakaInsights.Web.Clients;
 using KMLabs.ZakaInsights.Web.Shared.Charts;
 using Microsoft.AspNetCore.Components;
@@ -170,7 +171,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Savings.Pages
         [
             new("Total savings", FormatCurrency(TotalSavings)),
             new("Savings accounts", VisibleSavingsAccounts.Count.ToString("N0", CultureInfo.InvariantCulture)),
-            new("Target progress", $"{GetOverallTargetProgress():0}%"),
+            new("Goal progress", $"{GetOverallGoalProgress():0}%"),
             new("Still needed", FormatCurrency(Math.Max(0m, TotalTargetAmount - TotalTargetSaved)))
         ];
 
@@ -180,7 +181,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Savings.Pages
             {
                 "Total savings" => Icons.Material.Rounded.AccountBalanceWallet,
                 "Savings accounts" => Icons.Material.Rounded.AccountBalance,
-                "Target progress" => Icons.Material.Rounded.TrackChanges,
+                "Goal progress" => Icons.Material.Rounded.TrackChanges,
                 _ => Icons.Material.Rounded.Layers
             };
         }
@@ -193,9 +194,14 @@ namespace KMLabs.ZakaInsights.Web.Features.Savings.Pages
                 : $"{account.AccountNumber} - {account.AccountName}";
         }
 
+        private static string GetProviderName(string provider)
+        {
+            return FinancialProviders.Resolve(provider)?.Name ?? provider;
+        }
+
         private string ActiveViewTitle => activeView switch
         {
-            SavingsView.Targets => "Savings targets",
+            SavingsView.Goals => "Savings goals",
             SavingsView.Contributions => "Savings contributions",
             _ => "Current savings"
         };
@@ -270,7 +276,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Savings.Pages
         private void SetActiveView(SavingsView view)
         {
             activeView = view;
-            EnsureAccountSelectedForTargets();
+            EnsureAccountSelectedForGoals();
         }
 
         private Task OnContributionPeriodChanged(ContributionPeriod value)
@@ -628,7 +634,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Savings.Pages
                 savingsContributions = await ZakaInsightsClient.GetAsync<IReadOnlyList<SavingsContribution>>("api/savings/contributions");
                 savingsTargets = savingsGoals.SelectMany(goal => goal.Targets).ToList();
                 SyncSelectedAccounts();
-                EnsureAccountSelectedForTargets();
+                EnsureAccountSelectedForGoals();
                 SyncSelectedGoal();
             }
             catch (Exception ex)
@@ -664,9 +670,9 @@ namespace KMLabs.ZakaInsights.Web.Features.Savings.Pages
             }
         }
 
-        private void EnsureAccountSelectedForTargets()
+        private void EnsureAccountSelectedForGoals()
         {
-            if (activeView != SavingsView.Targets ||
+            if (activeView != SavingsView.Goals ||
                 !string.IsNullOrWhiteSpace(selectedAccountNumber))
             {
                 return;
@@ -694,7 +700,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Savings.Pages
             selectedGoalId = goals.First().Id;
         }
 
-        private decimal GetOverallTargetProgress()
+        private decimal GetOverallGoalProgress()
         {
             return TotalTargetAmount <= 0m ? 0m : Math.Min(100m, TotalTargetSaved / TotalTargetAmount * 100m);
         }
@@ -823,7 +829,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Savings.Pages
             {
                 Title = new ApexCharts.AxisTitle
                 {
-                    Text = "Amount (ZAR)"
+                    Text = "Amount (R)"
                 }
             };
 
@@ -900,6 +906,11 @@ namespace KMLabs.ZakaInsights.Web.Features.Savings.Pages
             return $"{selectedAccountNumber}:{contributionPeriod}";
         }
 
+        private string GetAllocationChartKey()
+        {
+            return selectedAccountNumber;
+        }
+
         private static string FormatGoalTimeline(SavingsGoal goal)
         {
             return goal.CompletedAtUtc.HasValue
@@ -910,7 +921,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Savings.Pages
         private enum SavingsView
         {
             Current,
-            Targets,
+            Goals,
             Contributions
         }
 

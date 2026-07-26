@@ -74,7 +74,7 @@
                     </div>
 
                     <p class="savings-target-note">
-                        This goal cannot be changed. In-progress goals can have targets managed from the targets panel.
+                        This goal cannot be changed. In-progress goals can have targets managed from the Goals tab.
                     </p>
                 }
             </MudPaper>
@@ -113,7 +113,7 @@
                     </MudSelect>
                     <MudButtonGroup Color="Color.Primary" Variant="Variant.Outlined" Size="Size.Medium">
                         <MudButton Class="@GetViewButtonClass(SavingsView.Current)" OnClick="() => SetActiveView(SavingsView.Current)">Current savings</MudButton>
-                        <MudButton Class="@GetViewButtonClass(SavingsView.Targets)" OnClick="() => SetActiveView(SavingsView.Targets)">Targets</MudButton>
+                        <MudButton Class="@GetViewButtonClass(SavingsView.Goals)" OnClick="() => SetActiveView(SavingsView.Goals)">Goals</MudButton>
                         <MudButton Class="@GetViewButtonClass(SavingsView.Contributions)" OnClick="() => SetActiveView(SavingsView.Contributions)">Contributions</MudButton>
                     </MudButtonGroup>
                 </div>
@@ -162,7 +162,10 @@
                                     </span>
                                     <div>
                                         <strong>@account.DisplayName</strong>
-                                        <span>@GetSavingsAccountDetail(account)</span>
+                                        <span class="savings-account-detail-row">
+                                            <span>@GetSavingsAccountDetail(account)</span>
+                                            <i class="savings-provider-pill">@GetProviderName(account.Provider)</i>
+                                        </span>
                                     </div>
                                 </div>
                             }
@@ -179,7 +182,10 @@
                         </div>
 
                         <div class="apex-chart-panel savings-apex-panel">
-                            <ApexCharts.ApexChart TItem="SavingsAllocationPoint" Height="320" Options="savingsAllocationChartOptions">
+                            <ApexCharts.ApexChart @key="GetAllocationChartKey()"
+                                                 TItem="SavingsAllocationPoint"
+                                                 Height="320"
+                                                 Options="savingsAllocationChartOptions">
                                 <ApexCharts.ApexPointSeries TItem="SavingsAllocationPoint"
                                                      Items="SavingsAllocationPoints"
                                                      Name="Savings"
@@ -191,7 +197,7 @@
                     </div>
                 </div>
             }
-            else if (activeView == SavingsView.Targets)
+            else if (activeView == SavingsView.Goals)
             {
                 <div class="savings-targets-shell">
                     <aside class="savings-goals-rail">
@@ -269,7 +275,7 @@
                                         <strong>@FormatCurrency(SelectedGoal.SavedAmount)</strong>
                                     </div>
                                     <div>
-                                        <span>Target</span>
+                                        <span>Goal amount</span>
                                         <strong>@FormatCurrency(SelectedGoal.TargetAmount)</strong>
                                     </div>
                                     <div>
