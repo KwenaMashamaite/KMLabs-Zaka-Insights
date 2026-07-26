@@ -1520,6 +1520,24 @@ a {
     margin-bottom: 16px;
 }
 
+.category-date-toolbar {
+    display: flex;
+    justify-content: flex-end;
+    margin: 12px 0 16px;
+}
+
+.category-date-toolbar .date-filter-group {
+    flex: 0 1 300px;
+    width: 300px;
+    max-width: 100%;
+}
+
+.category-date-toolbar .date-filter-group.custom-date-filter-group {
+    flex-basis: 760px;
+    width: 760px;
+    grid-column: auto;
+}
+
 .insights-actions {
     display: flex;
     align-items: center;
@@ -4819,6 +4837,15 @@ body.dark-mode .savings-contribution-summary .overview-metric small {
     .category-rule-description-row {
         grid-column: auto;
         grid-template-columns: 1fr;
+    }
+
+    .category-date-toolbar {
+        justify-content: stretch;
+    }
+
+    .category-date-toolbar .date-filter-group,
+    .category-date-toolbar .date-filter-group.custom-date-filter-group {
+        width: 100%;
     }
 
     .filter-grid.transactions-filter-grid-primary,

@@ -70,7 +70,6 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
         private bool isLoading;
         private bool hasLoadedAccounts;
         private bool filtersExpanded;
-        private bool sortExpanded;
         private bool isCategoryDialogOpen;
         private bool isCategoryRuleDialogOpen;
         private bool isDeleteCategoryDialogOpen;
@@ -310,8 +309,6 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
                 new InsightMetric("Transactions", transactions.Count.ToString("N0"))
             };
 
-        private IEnumerable<SortOption> SortOptions => TransactionSortOptions;
-
         private bool IsMultipleProvidersSelected => selectedProviderKeys.Count > 1;
 
         private bool ShowBalanceColumn => selectedAccountKeys.Count == 1;
@@ -325,12 +322,10 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
 
         private string FilterButtonText => filtersExpanded ? "Hide filters" : "Show filters";
 
-        private string SortButtonText => sortExpanded ? "Hide sort" : "Show sort";
+        private bool IsTransactionSortActive(ZInTransactionSortBy column) =>
+            string.Equals(sortBy, column.ToString(), StringComparison.OrdinalIgnoreCase);
 
-        private bool IsDateSortActive =>
-            string.Equals(sortBy, nameof(ZInTransactionSortBy.Date), StringComparison.OrdinalIgnoreCase);
-
-        private string DateSortIcon => sortDirection == TransactionSortDirection.Ascending
+        private string TransactionSortIcon => sortDirection == TransactionSortDirection.Ascending
             ? Icons.Material.Rounded.ArrowUpward
             : Icons.Material.Rounded.ArrowDownward;
 
@@ -692,14 +687,6 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
             AddColumn(builder, 7, "4%");
         };
 
-        private static readonly IReadOnlyList<SortOption> TransactionSortOptions =
-        [
-            new(nameof(ZInTransactionSortBy.Date), "Date"),
-            new(nameof(ZInTransactionSortBy.Description), "Description"),
-            new(nameof(ZInTransactionSortBy.Category), "Category"),
-            new(nameof(ZInTransactionSortBy.Amount), "Amount")
-        ];
-
         protected override async Task OnInitializedAsync()
         {
             if (string.Equals(InitialView, "categories", StringComparison.OrdinalIgnoreCase))
@@ -775,18 +762,18 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
             return Task.CompletedTask;
         }
 
-        private Task OnCategoryFromDateChanged(DateTime? value)
+        private async Task OnCategoryFromDateChanged(DateTime? value)
         {
             categoryFromDate = value;
             categoryDateRangeKey = CustomDateRangeKey;
-            return Task.CompletedTask;
+            await RefreshCategoryDateRangeAsync();
         }
 
-        private Task OnCategoryToDateChanged(DateTime? value)
+        private async Task OnCategoryToDateChanged(DateTime? value)
         {
             categoryToDate = value;
             categoryDateRangeKey = CustomDateRangeKey;
-            return Task.CompletedTask;
+            await RefreshCategoryDateRangeAsync();
         }
 
         private Task OnTransactionDateRangeChanged(string value)
@@ -801,7 +788,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
             return Task.CompletedTask;
         }
 
-        private Task OnCategoryDateRangeChanged(string value)
+        private async Task OnCategoryDateRangeChanged(string value)
         {
             categoryDateRangeKey = Clean(value) ?? CurrentMonthKey;
             ApplyDateRangeKey(categoryDateRangeKey, (from, to) =>
@@ -810,7 +797,22 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
                 categoryToDate = to;
             });
 
-            return Task.CompletedTask;
+            if (!IsCategoryCustomDateRange)
+            {
+                await LoadSelectedCategoryTransactionsAsync();
+            }
+        }
+
+        private async Task RefreshCategoryDateRangeAsync()
+        {
+            if (!categoryFromDate.HasValue ||
+                !categoryToDate.HasValue ||
+                categoryFromDate.Value.Date > categoryToDate.Value.Date)
+            {
+                return;
+            }
+
+            await LoadSelectedCategoryTransactionsAsync();
         }
 
         private Task OnClassificationChanged(string? value)
@@ -836,12 +838,6 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
         private void ToggleFilters()
         {
             filtersExpanded = !filtersExpanded;
-            CaptureFilterState();
-        }
-
-        private void ToggleSort()
-        {
-            sortExpanded = !sortExpanded;
             CaptureFilterState();
         }
 
@@ -895,21 +891,9 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
             dailySpendGraphView = view;
         }
 
-        private async Task OnSortByChanged(string value)
+        private Task SortTransactionsByColumnAsync(ZInTransactionSortBy column)
         {
-            sortBy = value;
-            await LoadInsightsAsync();
-        }
-
-        private async Task OnSortDirectionChanged(TransactionSortDirection value)
-        {
-            sortDirection = value;
-            await LoadInsightsAsync();
-        }
-
-        private Task SortTransactionsByDateAsync()
-        {
-            if (IsDateSortActive)
+            if (IsTransactionSortActive(column))
             {
                 sortDirection = sortDirection == TransactionSortDirection.Ascending
                     ? TransactionSortDirection.Descending
@@ -917,7 +901,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
             }
             else
             {
-                sortBy = nameof(ZInTransactionSortBy.Date);
+                sortBy = column.ToString();
                 sortDirection = TransactionSortDirection.Descending;
             }
 
@@ -1046,6 +1030,12 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
                 ZInTransactionSortBy.Description => SortDirection(rows, row => row.Description)
                     .ThenBy(row => row.Date),
                 ZInTransactionSortBy.Category => SortDirection(rows, row => row.Category)
+                    .ThenByDescending(row => row.Date),
+                ZInTransactionSortBy.MoneyIn => SortDirection(rows, row => row.MoneyIn ?? 0m)
+                    .ThenByDescending(row => row.Date),
+                ZInTransactionSortBy.MoneyOut => SortDirection(rows, row => row.MoneyOut ?? 0m)
+                    .ThenByDescending(row => row.Date),
+                ZInTransactionSortBy.Fee => SortDirection(rows, row => row.Fee ?? 0m)
                     .ThenByDescending(row => row.Date),
                 ZInTransactionSortBy.Amount => SortDirection(rows, row => (row.MoneyIn ?? row.MoneyOut ?? row.Fee) ?? 0m)
                     .ThenByDescending(row => row.Date),
@@ -1854,19 +1844,6 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
             await LoadInsightsAsync();
         }
 
-        private async Task ApplyCategoryFiltersAsync()
-        {
-            await LoadSelectedCategoryTransactionsAsync();
-        }
-
-        private async Task ClearCategoryFiltersAsync()
-        {
-            categoryFromDate = CurrentMonthStart;
-            categoryToDate = DateTime.Today;
-            categoryDateRangeKey = CurrentMonthKey;
-            await LoadSelectedCategoryTransactionsAsync();
-        }
-
         private void SetSelectedAccounts(IEnumerable<string> selectedAccounts)
         {
             selectedAccountKeys = selectedAccounts
@@ -1928,7 +1905,6 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
             sortBy = snapshot.SortBy;
             sortDirection = snapshot.SortDirection;
             filtersExpanded = snapshot.FiltersExpanded;
-            sortExpanded = snapshot.SortExpanded;
             categoryFromDate = snapshot.CategoryFromDate;
             categoryToDate = snapshot.CategoryToDate;
             categoryDateRangeKey = InferDateRangeKey(categoryFromDate, categoryToDate);
@@ -1994,7 +1970,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
                 sortBy,
                 sortDirection,
                 filtersExpanded,
-                sortExpanded,
+                false,
                 categoryFromDate,
                 categoryToDate);
         }
@@ -2040,7 +2016,6 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
         {
             categoryWorkspaceView = view;
             filtersExpanded = false;
-            sortExpanded = false;
         }
 
         private string GetCategoryWorkspaceButtonClass(CategoryWorkspaceView view)
@@ -3745,7 +3720,6 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
             Bar
         }
 
-        private sealed record SortOption(string Value, string Label);
 
         private sealed record InsightMetric(string Label, string Value);
 
