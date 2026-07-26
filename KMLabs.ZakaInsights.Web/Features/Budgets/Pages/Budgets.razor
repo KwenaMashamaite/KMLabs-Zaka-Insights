@@ -74,40 +74,62 @@
                 </MudAlert>
             }
 
-            <section class="budget-salary-strip">
-                <div class="budget-summary-pill salary-pill">
-                    <span>Budget period</span>
-                    <strong>@SalarySummaryTitle</strong>
-                    @if (SelectedSalary != null)
-                    {
-                        <b>@FormatCurrency(SelectedSalary.Amount)</b>
-                    }
-                    @if (SelectedSalary == null)
-                    {
-                        <small>@SalarySummaryDetail</small>
-                    }
-                    else
-                    {
-                        <small>Pay period: @FormatDate(SelectedSalary.PeriodStartDate) to @FormatDate(SelectedSalary.PeriodEndDate)</small>
-                        <small>Pay day: @SelectedSalary.PayDay</small>
-                    }
+            <section class="budget-period-summary
+                            @(SelectedSalary == null ? "budget-period-summary-empty" : null)
+                            @(SelectedSalary != null && SelectedUnbudgetedTransactionCount == 0 ? "budget-period-summary-no-unallocated" : null)">
+                <div class="budget-period-summary-item budget-period-dates">
+                    <span class="budget-period-summary-copy">
+                        <small>Budget period</small>
+                        @if (SelectedSalary == null)
+                        {
+                            <strong>@SalarySummaryTitle</strong>
+                            <span>@SalarySummaryDetail</span>
+                        }
+                        else
+                        {
+                            <strong>@FormatMonth(SelectedSalary.Month)</strong>
+                            <span class="budget-period-range-pill">
+                                <MudIcon Icon="@Icons.Material.Rounded.CalendarMonth" Size="Size.Small" />
+                                @GetBudgetPeriodSummaryRange(SelectedSalary)
+                            </span>
+                        }
+                    </span>
                 </div>
                 @if (SelectedSalary != null)
                 {
-                    <div class="budget-summary-pill budget-salary-meter">
-                        <span>Budgets</span>
-                        <strong>@FormatCurrency(SelectedSalaryBudgetedAmount)</strong>
-                        <small>@GetSalaryUsage(SelectedSalary).ToString("0.#")% budgeted</small>
-                        <strong>@FormatCurrency(SelectedSalaryRemainingAmount)</strong>
-                        <small>@GetSalaryRemainingUsage(SelectedSalary).ToString("0.#")% remaining</small>
+                    <div class="@GetBudgetAllocationPanelClass(SelectedSalary)">
+                        <span class="budget-period-summary-copy">
+                            <small class="budget-allocation-label">Available &amp; allocation</small>
+                            <strong class="budget-allocation-available">@FormatCurrency(SelectedSalary.Amount)</strong>
+                            <span>available to budget</span>
+                            <span class="budget-allocation-breakdown">
+                                <span class="budget-allocation-breakdown-item budget-allocation-budgeted-stat">
+                                    <i aria-hidden="true"></i>
+                                    <small>Budgeted</small>
+                                    <strong>@FormatCurrency(SelectedSalaryBudgetedAmount)</strong>
+                                    <em>@GetSalaryUsage(SelectedSalary).ToString("0.#")%</em>
+                                </span>
+                                <span class="budget-allocation-breakdown-item budget-allocation-remaining-stat">
+                                    <i aria-hidden="true"></i>
+                                    <small>Remaining</small>
+                                    <strong>@FormatCurrency(SelectedSalaryRemainingAmount)</strong>
+                                    <em>@GetSalaryRemainingUsage(SelectedSalary).ToString("0.#")%</em>
+                                </span>
+                            </span>
+                        </span>
                     </div>
-                    <div class="budget-summary-pill budget-salary-meter budget-unbudgeted-meter">
-                        <span>Unallocated</span>
-                        <strong>@FormatCurrency(SelectedUnbudgetedSpentAmount)</strong>
-                        <small>@GetUnbudgetedContribution().ToString("0.#")% of spend</small>
-                        <strong>@SelectedUnbudgetedTransactionCount.ToString("N0")</strong>
-                        <small>transactions</small>
-                    </div>
+                    @if (SelectedUnbudgetedTransactionCount > 0)
+                    {
+                        <div class="budget-period-summary-item budget-period-unallocated">
+                            <span class="budget-period-summary-copy">
+                                <small>Unallocated transactions</small>
+                                <strong>@FormatCurrency(SelectedUnbudgetedSpentAmount)</strong>
+                                <span class="budget-unallocated-transactions">
+                                    @GetUnallocatedTransactionLabel()
+                                </span>
+                            </span>
+                        </div>
+                    }
                 }
             </section>
 
@@ -322,7 +344,7 @@
                     {
                         <div class="savings-empty-panel">
                             <strong>Select a budget item</strong>
-                            <span>Once salary is confirmed, ZakaInsights creates a protected unallocated spend item for transactions that do not belong to any budget item.</span>
+                            <span>Once salary is confirmed, ZakaInsights creates a protected unallocated transactions item for transactions that do not belong to any budget item.</span>
                         </div>
                     }
                     else
@@ -360,9 +382,9 @@
 
                         <div class="@GetBudgetOverviewClass(SelectedBudget)">
                             <div class="budget-overview-spend">
-                                <span>@(IsIncomeSystemBudget(SelectedBudget) ? "Amount" : "Spent")</span>
+                                <span>@(IsAmountOnlySystemBudget(SelectedBudget) ? "Amount" : "Spent")</span>
                                 <strong>@FormatCurrency(SelectedBudget.SpentAmount)</strong>
-                                @if (!IsIncomeSystemBudget(SelectedBudget))
+                                @if (!IsAmountOnlySystemBudget(SelectedBudget))
                                 {
                                     <small>of @FormatCurrency(SelectedBudget.Amount) target</small>
                                     <div class="budget-overview-progress"
@@ -386,7 +408,7 @@
                                         <strong>@SelectedBudget.TransactionCount.ToString("N0")</strong>
                                     </span>
                                 </div>
-                                @if (!IsIncomeSystemBudget(SelectedBudget))
+                                @if (!IsAmountOnlySystemBudget(SelectedBudget))
                                 {
                                     <div>
                                         <span class="budget-overview-fact-icon" aria-hidden="true">
@@ -788,7 +810,7 @@
                 <div class="budget-current-salary">
                     <span>Current salary period</span>
                     <strong>@FormatMonth(SelectedSalary.Month)</strong>
-                    <small>@FormatDate(SelectedSalary.PeriodStartDate) to @FormatDate(SelectedSalary.PeriodEndDate) - @FormatCurrency(SelectedSalary.AvailableAmount) in unallocated spend</small>
+                    <small>@FormatDate(SelectedSalary.PeriodStartDate) to @FormatDate(SelectedSalary.PeriodEndDate) - @FormatCurrency(SelectedSalary.AvailableAmount) in unallocated transactions</small>
                 </div>
             }
 
@@ -1368,7 +1390,7 @@
             }
 
             <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Dense="true">
-                Once saved, this budget period is committed and cannot be changed. ZakaInsights will create its unallocated spend item when the period starts.
+                Once saved, this budget period is committed and cannot be changed. ZakaInsights will create its unallocated transactions item when the period starts.
             </MudAlert>
 
             <div class="budget-current-salary">

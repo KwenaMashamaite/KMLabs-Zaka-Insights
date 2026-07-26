@@ -4,6 +4,7 @@ using KMLabs.ZakaInsights.Web.Clients;
 using KMLabs.ZakaInsights.Web.Shared.Charts;
 using Microsoft.AspNetCore.Components;
 using Microsoft.JSInterop;
+using MudBlazor;
 
 namespace KMLabs.ZakaInsights.Web.Features.Savings.Pages
 {
@@ -18,7 +19,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Savings.Pages
         private static readonly CultureInfo CurrencyCulture = CultureInfo.GetCultureInfo("en-ZA");
         private const string AllAccountsValue = "";
 
-        private readonly ApexCharts.ApexChartOptions<SavingsAllocationPoint> savingsAllocationChartOptions = ZakaApexChartOptions.Currency<SavingsAllocationPoint>();
+        private readonly ApexCharts.ApexChartOptions<SavingsAllocationPoint> savingsAllocationChartOptions = CreateSavingsAllocationChartOptions();
         private readonly ApexCharts.ApexChartOptions<SavingsContributionPoint> savingsContributionChartOptions = CreateSavingsContributionChartOptions();
 
         private SavingsView activeView = SavingsView.Current;
@@ -172,6 +173,25 @@ namespace KMLabs.ZakaInsights.Web.Features.Savings.Pages
             new("Target progress", $"{GetOverallTargetProgress():0}%"),
             new("Still needed", FormatCurrency(Math.Max(0m, TotalTargetAmount - TotalTargetSaved)))
         ];
+
+        private static string GetSavingsMetricIcon(string label)
+        {
+            return label switch
+            {
+                "Total savings" => Icons.Material.Rounded.AccountBalanceWallet,
+                "Savings accounts" => Icons.Material.Rounded.AccountBalance,
+                "Target progress" => Icons.Material.Rounded.TrackChanges,
+                _ => Icons.Material.Rounded.Layers
+            };
+        }
+
+        private static string GetSavingsAccountDetail(SavingsAccountInfo account)
+        {
+            return string.IsNullOrWhiteSpace(account.AccountName) ||
+                string.Equals(account.DisplayName, account.AccountName, StringComparison.OrdinalIgnoreCase)
+                ? account.AccountNumber
+                : $"{account.AccountNumber} - {account.AccountName}";
+        }
 
         private string ActiveViewTitle => activeView switch
         {
@@ -679,12 +699,6 @@ namespace KMLabs.ZakaInsights.Web.Features.Savings.Pages
             return TotalTargetAmount <= 0m ? 0m : Math.Min(100m, TotalTargetSaved / TotalTargetAmount * 100m);
         }
 
-        private string FormatSavingsShare(decimal amount)
-        {
-            var percentage = TotalSavings <= 0m ? 0m : Math.Round(amount / TotalSavings * 100m, 2);
-            return percentage.ToString(CultureInfo.InvariantCulture);
-        }
-
         private static decimal GetProgressPercentage(SavingsTarget target)
         {
             return target.TargetAmount <= 0m ? 0m : Math.Min(100m, target.SavedAmount / target.TargetAmount * 100m);
@@ -784,6 +798,34 @@ namespace KMLabs.ZakaInsights.Web.Features.Savings.Pages
                     }
                 }
             ];
+
+            return options;
+        }
+
+        private static ApexCharts.ApexChartOptions<SavingsAllocationPoint> CreateSavingsAllocationChartOptions()
+        {
+            var options = ZakaApexChartOptions.Currency<SavingsAllocationPoint>();
+            options.Colors = ["#4f8a67"];
+            options.DataLabels = new ApexCharts.DataLabels
+            {
+                Enabled = false
+            };
+            options.PlotOptions = new ApexCharts.PlotOptions
+            {
+                Bar = new ApexCharts.PlotOptionsBar
+                {
+                    Horizontal = true,
+                    BarHeight = "38%",
+                    BorderRadius = 3
+                }
+            };
+            options.Xaxis = new ApexCharts.XAxis
+            {
+                Title = new ApexCharts.AxisTitle
+                {
+                    Text = "Amount (ZAR)"
+                }
+            };
 
             return options;
         }

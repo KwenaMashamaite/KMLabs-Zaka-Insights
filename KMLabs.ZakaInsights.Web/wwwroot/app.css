@@ -3422,6 +3422,59 @@ body.dark-mode .savings-contribution-summary .overview-metric small {
     gap: 18px;
 }
 
+.savings-overview-grid {
+    grid-template-columns: minmax(340px, 0.95fr) minmax(420px, 1.1fr);
+}
+
+.savings-summary-strip {
+    gap: 14px;
+}
+
+.savings-summary-metric {
+    min-height: 88px;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 14px 16px;
+}
+
+.savings-summary-icon,
+.savings-account-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid #d8d8d8;
+    border-radius: 10px;
+    background: #f1f1f1;
+    color: #050505;
+}
+
+.savings-summary-icon {
+    width: 44px;
+    height: 44px;
+    flex: 0 0 44px;
+}
+
+.savings-summary-copy {
+    min-width: 0;
+    display: grid;
+    gap: 4px;
+}
+
+.savings-summary-metric .savings-summary-copy small {
+    color: #666;
+    font-size: 0.72rem;
+    font-weight: 700;
+    text-transform: uppercase;
+}
+
+.savings-summary-metric .savings-summary-copy strong {
+    color: #050505;
+    font-size: 1.2rem;
+    font-weight: 900;
+    line-height: 1.1;
+}
+
 .savings-target-grid {
     align-items: start;
     grid-template-columns: minmax(0, 1fr) minmax(300px, 420px);
@@ -3444,12 +3497,60 @@ body.dark-mode .savings-contribution-summary .overview-metric small {
     gap: 12px;
 }
 
+.savings-balance-panel,
+.savings-visual-panel {
+    min-height: 370px;
+}
+
+.savings-active-count {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 9px;
+    border: 1px solid #d8d8d8;
+    border-radius: 999px;
+    font-size: 0.72rem !important;
+}
+
+.savings-active-count i {
+    width: 6px;
+    height: 6px;
+    border-radius: 999px;
+    background: #4f8a67;
+}
+
+.savings-account-list-redesigned {
+    gap: 0;
+    border: 1px solid #d8d8d8;
+    border-radius: 10px;
+    overflow: hidden;
+}
+
 .savings-account-row {
     position: relative;
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     gap: 12px;
     padding: 0 0 15px;
+}
+
+.savings-account-row-redesigned {
+    grid-template-columns: 38px minmax(0, 1fr);
+    align-items: center;
+    min-height: 54px;
+    padding: 8px 10px;
+    border-bottom: 1px solid #e3e3e3;
+}
+
+.savings-account-row-redesigned:last-child {
+    border-bottom: 0;
+}
+
+.savings-account-icon {
+    width: 34px;
+    height: 34px;
+    flex: 0 0 34px;
+    border-radius: 8px;
 }
 
 .savings-account-row div {
@@ -3461,7 +3562,7 @@ body.dark-mode .savings-contribution-summary .overview-metric small {
 .savings-account-row strong,
 .savings-target-card strong {
     color: #050505;
-    font-size: 0.95rem;
+    font-size: 0.88rem;
     font-weight: 920;
 }
 
@@ -3482,14 +3583,24 @@ body.dark-mode .savings-contribution-summary .overview-metric small {
     white-space: nowrap;
 }
 
-.savings-account-row > i {
-    position: absolute;
-    left: 0;
-    bottom: 0;
-    width: var(--width);
-    height: 5px;
-    background: #050505;
-    border-radius: 999px;
+.savings-allocation-total {
+    display: grid;
+    justify-items: end;
+    gap: 2px;
+}
+
+.savings-allocation-total strong {
+    font-size: 0.9rem;
+}
+
+.savings-allocation-total small {
+    color: #666;
+    font-size: 0.72rem;
+    font-weight: 600;
+}
+
+.savings-apex-panel {
+    min-height: 320px;
 }
 
 .savings-allocation-chart {
@@ -4898,6 +5009,202 @@ body.dark-mode .savings-contribution-summary .overview-metric small {
     font-weight: 800;
 }
 
+.budget-period-summary {
+    display: grid;
+    grid-template-columns:
+        minmax(280px, 0.9fr)
+        minmax(480px, 1.7fr)
+        minmax(220px, 0.72fr);
+    align-items: stretch;
+    margin-bottom: 18px;
+    padding: 10px;
+    border: 1px solid #d8d8d8;
+    border-radius: 10px;
+    background: #fbfbfb;
+}
+
+.budget-period-summary-empty {
+    grid-template-columns: 1fr;
+}
+
+.budget-period-summary-no-unallocated {
+    grid-template-columns:
+        minmax(280px, 0.9fr)
+        minmax(480px, 2.42fr);
+}
+
+.budget-period-summary-item {
+    min-width: 0;
+    min-height: 128px;
+    display: flex;
+    align-items: center;
+    padding: 12px 34px;
+    border-left: 1px solid #dedede;
+}
+
+.budget-period-summary-item:first-child {
+    padding-left: 20px;
+    border-left: 0;
+}
+
+.budget-period-summary-item:last-child {
+    padding-right: 20px;
+}
+
+.budget-period-summary-copy {
+    min-width: 0;
+    display: grid;
+    justify-items: start;
+    gap: 3px;
+}
+
+.budget-period-summary-copy small,
+.budget-period-summary-copy > span {
+    color: #666;
+    font-size: 0.82rem;
+    font-weight: 600;
+    line-height: 1.25;
+}
+
+.budget-period-summary-copy > small {
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+.budget-period-summary-copy strong {
+    color: #000;
+    font-size: 1.2rem;
+    font-weight: 900;
+    line-height: 1.15;
+}
+
+.budget-period-summary-copy b {
+    color: #333;
+    font-size: 0.86rem;
+    font-weight: 800;
+}
+
+.budget-period-dates .budget-period-summary-copy > strong {
+    white-space: nowrap;
+}
+
+.savings-account-row > i {
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    width: var(--width);
+    height: 5px;
+    background: #050505;
+    border-radius: 999px;
+}
+
+.budget-period-range-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    margin-top: 6px;
+    padding: 5px 10px;
+    border: 1px solid #d8d8d8;
+    border-radius: 999px;
+    background: #f5f5f5;
+    white-space: nowrap;
+}
+
+.budget-period-range-pill .mud-icon-root {
+    width: 15px;
+    height: 15px;
+}
+
+.budget-period-unallocated .budget-period-summary-copy > strong {
+    margin-top: 5px;
+    font-size: 1.45rem;
+}
+
+.budget-period-allocation .budget-period-summary-copy {
+    width: 100%;
+}
+
+.budget-allocation-available {
+    margin-top: 4px;
+    font-size: 1.55rem;
+}
+
+.budget-allocation-breakdown {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    margin-top: 12px;
+    padding-top: 12px;
+    border-top: 1px solid #dedede;
+}
+
+.budget-allocation-breakdown-item {
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    white-space: nowrap;
+}
+
+.budget-allocation-breakdown-item + .budget-allocation-breakdown-item {
+    margin-left: 24px;
+    padding-left: 24px;
+    border-left: 1px solid #dedede;
+}
+
+.budget-allocation-breakdown-item > i {
+    width: 10px;
+    height: 10px;
+    flex: 0 0 10px;
+    border-radius: 999px;
+    background: #929292;
+}
+
+.budget-allocation-breakdown-item > small {
+    color: #666;
+    font-size: 0.88rem;
+    font-weight: 600;
+}
+
+.budget-allocation-breakdown-item > strong {
+    color: #222;
+    font-size: 1rem;
+}
+
+.budget-allocation-breakdown-item > em {
+    margin-left: 4px;
+    padding-left: 16px;
+    border-left: 1px solid #dedede;
+    color: #666;
+    font-size: 0.9rem;
+    font-style: normal;
+    font-weight: 800;
+}
+
+.budget-allocation-low .budget-allocation-budgeted-stat > i {
+    background: #43bd77;
+}
+
+.budget-allocation-low .budget-allocation-budgeted-stat > em {
+    color: #28945a;
+}
+
+.budget-allocation-over .budget-allocation-budgeted-stat > i {
+    background: #ef6464;
+}
+
+.budget-allocation-over .budget-allocation-budgeted-stat > em {
+    color: #c83f3f;
+}
+
+.budget-unallocated-transactions {
+    width: 100%;
+    margin-top: 22px;
+    padding-top: 18px;
+    border-top: 1px solid #dedede;
+}
+
 .budgets-shell {
     display: grid;
     grid-template-columns: minmax(280px, 0.34fr) minmax(0, 1fr);
@@ -5206,14 +5513,14 @@ body.dark-mode .savings-contribution-summary .overview-metric small {
 .budget-overview-title h3 {
     margin: 0 0 5px;
     color: #000;
-    font-size: clamp(1.65rem, 2.5vw, 2.2rem);
+    font-size: clamp(1.45rem, 2vw, 1.85rem);
     font-weight: 900;
     line-height: 1.1;
 }
 
 .budget-overview-title small {
     color: #666;
-    font-size: 0.86rem;
+    font-size: 0.8rem;
     font-weight: 600;
 }
 
@@ -5258,14 +5565,14 @@ body.dark-mode .savings-contribution-summary .overview-metric small {
 .budget-overview-spend > span,
 .budget-overview-facts small {
     color: #666;
-    font-size: 0.82rem;
+    font-size: 0.78rem;
     font-weight: 600;
 }
 
 .budget-overview-spend > strong {
     margin-top: 6px;
     color: #000;
-    font-size: clamp(1.75rem, 3vw, 2.35rem);
+    font-size: clamp(1.5rem, 2.4vw, 2rem);
     font-weight: 900;
     line-height: 1.1;
 }
@@ -5273,7 +5580,7 @@ body.dark-mode .savings-contribution-summary .overview-metric small {
 .budget-overview-spend > small {
     margin-top: 6px;
     color: #666;
-    font-size: 0.86rem;
+    font-size: 0.8rem;
     font-weight: 600;
 }
 
@@ -5312,7 +5619,7 @@ body.dark-mode .savings-contribution-summary .overview-metric small {
 }
 
 .budget-overview-status strong {
-    font-size: 0.86rem;
+    font-size: 0.82rem;
     font-weight: 800;
 }
 
@@ -5387,7 +5694,7 @@ body.dark-mode .savings-contribution-summary .overview-metric small {
 
 .budget-overview-facts strong {
     color: #000;
-    font-size: 0.95rem;
+    font-size: 0.88rem;
     font-weight: 900;
 }
 
@@ -5907,6 +6214,26 @@ body.dark-mode .savings-contribution-summary .overview-metric small {
 }
 
 @media (max-width: 760px) {
+    .budget-period-summary {
+        grid-template-columns: 1fr;
+    }
+
+    .budget-period-summary-item,
+    .budget-period-summary-item:first-child,
+    .budget-period-summary-item:last-child {
+        padding: 16px 0;
+        border-left: 0;
+        border-top: 1px solid #dedede;
+    }
+
+    .budget-period-summary-item:first-child {
+        border-top: 0;
+    }
+
+    body.dark-mode .budget-period-summary-item {
+        border-top-color: #3a3a3a;
+    }
+
     .budget-breakdown-toolbar {
         flex-direction: column;
     }
@@ -6932,6 +7259,32 @@ body.dark-mode .savings-allocation-chart {
     border-bottom-color: #f4f4f4 !important;
 }
 
+body.dark-mode .savings-summary-icon,
+body.dark-mode .savings-account-icon {
+    border-color: #3a3a3a;
+    background: #252230;
+    color: #d8cfff !important;
+}
+
+body.dark-mode .savings-summary-metric .savings-summary-copy small,
+body.dark-mode .savings-allocation-total small {
+    color: #bdbdbd;
+}
+
+body.dark-mode .savings-summary-metric .savings-summary-copy strong,
+body.dark-mode .savings-allocation-total strong {
+    color: #f4f4f4;
+}
+
+body.dark-mode .savings-active-count,
+body.dark-mode .savings-account-list-redesigned {
+    border-color: #3a3a3a;
+}
+
+body.dark-mode .savings-account-row-redesigned {
+    border-bottom-color: #303030;
+}
+
 body.dark-mode .cashflow-plot {
     background-image:
         linear-gradient(to top, #353535 1px, transparent 1px) !important;
@@ -7393,6 +7746,74 @@ body.dark-mode .budget-salary-strip b,
 body.dark-mode .budget-current-salary strong,
 body.dark-mode .budget-salary-meter strong {
     color: #f4f4f4 !important;
+}
+
+body.dark-mode .budget-period-summary {
+    border-color: #454545;
+    background: #1f1f1f;
+}
+
+body.dark-mode .budget-period-summary-item {
+    border-left-color: #3a3a3a;
+}
+
+body.dark-mode .budget-period-summary-icon {
+    border-color: #3a3a3a;
+    background: #252230;
+    color: #d8cfff;
+}
+
+body.dark-mode .budget-period-summary-copy small,
+body.dark-mode .budget-period-summary-copy > span {
+    color: #c8c8c8;
+}
+
+body.dark-mode .budget-period-summary-copy strong {
+    color: #f4f4f4;
+}
+
+body.dark-mode .budget-period-summary-copy b {
+    color: #dedede;
+}
+
+body.dark-mode .budget-period-range-pill {
+    border-color: #3a3a3a;
+    background: #242424;
+}
+
+body.dark-mode .budget-allocation-breakdown,
+body.dark-mode .budget-allocation-breakdown-item + .budget-allocation-breakdown-item,
+body.dark-mode .budget-allocation-breakdown-item > em {
+    border-color: #3a3a3a;
+}
+
+body.dark-mode .budget-allocation-breakdown-item > small,
+body.dark-mode .budget-allocation-breakdown-item > em {
+    color: #c8c8c8;
+}
+
+body.dark-mode .budget-allocation-breakdown-item > strong {
+    color: #f4f4f4;
+}
+
+body.dark-mode .budget-allocation-low .budget-allocation-budgeted-stat > i {
+    background: #75c894;
+}
+
+body.dark-mode .budget-allocation-low .budget-allocation-budgeted-stat > em {
+    color: #75c894;
+}
+
+body.dark-mode .budget-allocation-over .budget-allocation-budgeted-stat > i {
+    background: #ef6464;
+}
+
+body.dark-mode .budget-allocation-over .budget-allocation-budgeted-stat > em {
+    color: #ff7d72;
+}
+
+body.dark-mode .budget-unallocated-transactions {
+    border-top-color: #3a3a3a;
 }
 
 body.dark-mode .budget-empty-state strong,
@@ -8117,6 +8538,24 @@ html.dark-mode body.dark-mode .transaction-category-override-summary span,
 html.dark-mode body.dark-mode .transaction-category-modal-field label,
 html.dark-mode body.dark-mode .transaction-category-scope-options small {
     color: #b8b8b8;
+}
+
+@media (min-width: 761px) and (max-width: 1100px) {
+    .budget-period-summary {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .budget-period-summary-item:nth-child(3) {
+        border-left: 0;
+    }
+
+    .budget-period-summary-item:nth-child(n + 3) {
+        border-top: 1px solid #dedede;
+    }
+
+    body.dark-mode .budget-period-summary-item:nth-child(n + 3) {
+        border-top-color: #3a3a3a;
+    }
 }
 
 @media (max-width: 1100px) {

@@ -16,7 +16,8 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
         private const string CapitecProvider = "Capitec";
         private const string DiscoveryProvider = "Discovery";
         private const string DefaultBudgetIconKey = "budget";
-        private const string UnallocatedSystemBudgetName = "Unallocated spend";
+        private const string UnallocatedSystemBudgetName = "Unallocated transactions";
+        private const string LegacyUnallocatedSystemBudgetName = "Unallocated spend";
         private const string IncomeSystemBudgetName = "Other Income";
         private static readonly CultureInfo CurrencyCulture = CultureInfo.GetCultureInfo("en-ZA");
         private static readonly IReadOnlyList<BudgetIconOption> BudgetIconOptions =
@@ -158,6 +159,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
         private BudgetBreakdownChartView budgetBreakdownChartView = BudgetBreakdownChartView.BudgetedSpend;
         private BudgetItemBreakdownChartView selectedBudgetBreakdownChartView = BudgetItemBreakdownChartView.Pie;
         private DailySpendChartView dailySpendChartView = DailySpendChartView.Bar;
+        private int budgetChartRenderVersion;
 
         private bool IsAnyDialogOpen =>
             isBudgetDialogOpen ||
@@ -232,6 +234,24 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
         private string SalarySummaryDetail => SelectedSalary == null
             ? "Add salary coverage for the months you want to budget. ZakaInsights will use the salary that covers the active pay period."
             : $"{FormatDate(SelectedSalary.PeriodStartDate)} to {FormatDate(SelectedSalary.PeriodEndDate)}. Pay day: {SelectedSalary.PayDay}";
+
+        private static string GetBudgetPeriodSummaryRange(Budget budget)
+        {
+            return $"{FormatDate(budget.PeriodStartDate)} – {FormatDate(budget.PeriodEndDate)}";
+        }
+
+        private string GetBudgetAllocationPanelClass(Budget budget)
+        {
+            if (SelectedSalaryBudgetedAmount > budget.Amount)
+            {
+                return "budget-period-summary-item budget-period-allocation budget-allocation-over";
+            }
+
+            return budget.Amount > 0m &&
+                SelectedSalaryRemainingAmount / budget.Amount * 100m < 25m
+                    ? "budget-period-summary-item budget-period-allocation budget-allocation-low"
+                    : "budget-period-summary-item budget-period-allocation";
+        }
 
         private string SalaryDialogTitle => editingBudgetPeriodId.HasValue ? "Edit budget period" : "New budget period";
 
@@ -719,6 +739,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
             ApplySelectedBudgetMonthToBudgetDates();
             actionErrorMessage = null;
             await LoadBudgetTransactionsAsync();
+            budgetChartRenderVersion++;
         }
 
         private void SetBudgetDetailView(BudgetDetailView view)
@@ -753,17 +774,17 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
                 : "plain-panel-action";
         }
 
-        private string SalaryPieChartKey => $"{selectedSalaryKey}:salary-pie:{budgetBreakdownChartView}:{salaryBreakdownChartType}";
+        private string SalaryPieChartKey => $"{selectedSalaryKey}:salary-pie:{budgetBreakdownChartView}:{salaryBreakdownChartType}:{budgetChartRenderVersion}";
 
-        private string SalaryBarChartKey => $"{selectedSalaryKey}:salary-bar:{budgetBreakdownChartView}:{salaryBreakdownChartType}";
+        private string SalaryBarChartKey => $"{selectedSalaryKey}:salary-bar:{budgetBreakdownChartView}:{salaryBreakdownChartType}:{budgetChartRenderVersion}";
 
-        private string SalaryExpectationChartKey => $"{selectedSalaryKey}:salary-expectations:{budgetBreakdownChartView}";
+        private string SalaryExpectationChartKey => $"{selectedSalaryKey}:salary-expectations:{budgetBreakdownChartView}:{budgetChartRenderVersion}";
 
-        private string SelectedBudgetPieChartKey => $"{selectedSalaryKey}:{selectedBudgetItemId}:budget-pie:{selectedBudgetBreakdownChartView}";
+        private string SelectedBudgetPieChartKey => $"{selectedSalaryKey}:{selectedBudgetItemId}:budget-pie:{selectedBudgetBreakdownChartView}:{budgetChartRenderVersion}";
 
-        private string SelectedBudgetBarChartKey => $"{selectedSalaryKey}:{selectedBudgetItemId}:budget-bar:{selectedBudgetBreakdownChartView}";
+        private string SelectedBudgetBarChartKey => $"{selectedSalaryKey}:{selectedBudgetItemId}:budget-bar:{selectedBudgetBreakdownChartView}:{budgetChartRenderVersion}";
 
-        private string DailySpendChartKey => $"{selectedSalaryKey}:{selectedBudgetItemId}:daily:{dailySpendChartView}";
+        private string DailySpendChartKey => $"{selectedSalaryKey}:{selectedBudgetItemId}:daily:{dailySpendChartView}:{budgetChartRenderVersion}";
 
         private static void ApplyBudgetExpectationMarker(ApexCharts.DataPoint<BudgetBreakdownItem> point)
         {
@@ -1518,13 +1539,19 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
         private static bool IsUnallocatedSystemBudget(BudgetItem budget)
         {
             return budget.IsSystemGenerated &&
-                string.Equals(budget.Name, UnallocatedSystemBudgetName, StringComparison.OrdinalIgnoreCase);
+                (string.Equals(budget.Name, UnallocatedSystemBudgetName, StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(budget.Name, LegacyUnallocatedSystemBudgetName, StringComparison.OrdinalIgnoreCase));
         }
 
         private static bool IsIncomeSystemBudget(BudgetItem budget)
         {
             return budget.IsSystemGenerated &&
                 string.Equals(budget.Name, IncomeSystemBudgetName, StringComparison.OrdinalIgnoreCase);
+        }
+
+        private static bool IsAmountOnlySystemBudget(BudgetItem budget)
+        {
+            return IsIncomeSystemBudget(budget) || IsUnallocatedSystemBudget(budget);
         }
 
         private static decimal GetBudgetOverspendUsage(BudgetItem budget)
@@ -1639,6 +1666,13 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
             }
 
             return Math.Min(100m, Math.Max(0m, SelectedUnbudgetedSpentAmount / SelectedTotalBudgetSpend * 100m));
+        }
+
+        private string GetUnallocatedTransactionLabel()
+        {
+            return SelectedUnbudgetedTransactionCount == 1
+                ? "1 transaction"
+                : $"{SelectedUnbudgetedTransactionCount:N0} transactions";
         }
 
         private decimal GetSalaryRemainingUsage(Budget salary)

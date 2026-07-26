@@ -129,12 +129,17 @@
             @if (activeView == SavingsView.Current)
             {
                 <div class="savings-overview-grid">
-                    <div class="overview-summary-strip">
+                    <div class="overview-summary-strip savings-summary-strip">
                         @foreach (var metric in SavingsMetrics)
                         {
-                            <div class="overview-metric">
-                                <span>@metric.Label</span>
-                                <strong>@metric.Value</strong>
+                            <div class="overview-metric savings-summary-metric">
+                                <span class="savings-summary-icon" aria-hidden="true">
+                                    <MudIcon Icon="@GetSavingsMetricIcon(metric.Label)" Size="Size.Small" />
+                                </span>
+                                <span class="savings-summary-copy">
+                                    <small>@metric.Label</small>
+                                    <strong>@metric.Value</strong>
+                                </span>
                             </div>
                         }
                     </div>
@@ -142,19 +147,23 @@
                     <div class="savings-panel savings-balance-panel">
                         <div class="panel-subheading">
                             <span>Savings accounts</span>
-                            <strong>@VisibleSavingsAccounts.Count active</strong>
+                            <strong class="savings-active-count">
+                                <i aria-hidden="true"></i>
+                                @VisibleSavingsAccounts.Count active
+                            </strong>
                         </div>
 
-                        <div class="savings-account-list">
+                        <div class="savings-account-list savings-account-list-redesigned">
                             @foreach (var account in VisibleSavingsAccounts)
                             {
-                                <div class="savings-account-row">
+                                <div class="savings-account-row savings-account-row-redesigned">
+                                    <span class="savings-account-icon" aria-hidden="true">
+                                        <MudIcon Icon="@Icons.Material.Rounded.AccountBalanceWallet" Size="Size.Small" />
+                                    </span>
                                     <div>
                                         <strong>@account.DisplayName</strong>
-                                        <span>@account.AccountNumber - @account.AccountName</span>
+                                        <span>@GetSavingsAccountDetail(account)</span>
                                     </div>
-                                    <em>@FormatCurrency(account.CurrentBalance)</em>
-                                    <i style="--width: @FormatSavingsShare(account.CurrentBalance)%"></i>
                                 </div>
                             }
                         </div>
@@ -163,11 +172,14 @@
                     <div class="savings-panel savings-visual-panel">
                         <div class="panel-subheading">
                             <span>Allocation</span>
-                            <strong>@FormatCurrency(TotalSavings)</strong>
+                            <span class="savings-allocation-total">
+                                <strong>@FormatCurrency(TotalSavings)</strong>
+                                <small>Total savings</small>
+                            </span>
                         </div>
 
                         <div class="apex-chart-panel savings-apex-panel">
-                            <ApexCharts.ApexChart TItem="SavingsAllocationPoint" Height="300" Options="savingsAllocationChartOptions">
+                            <ApexCharts.ApexChart TItem="SavingsAllocationPoint" Height="320" Options="savingsAllocationChartOptions">
                                 <ApexCharts.ApexPointSeries TItem="SavingsAllocationPoint"
                                                      Items="SavingsAllocationPoints"
                                                      Name="Savings"
