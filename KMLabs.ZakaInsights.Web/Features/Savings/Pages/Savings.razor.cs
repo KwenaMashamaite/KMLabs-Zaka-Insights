@@ -118,17 +118,17 @@ namespace KMLabs.ZakaInsights.Web.Features.Savings.Pages
                 string.Equals(goal.AccountNumber, selectedAccountNumber, StringComparison.OrdinalIgnoreCase) &&
                 goal.Status == "In progress");
 
-        private SavingsGoal? SelectedGoal => string.IsNullOrWhiteSpace(selectedAccountNumber)
-            ? null
-            : AccountGoals.FirstOrDefault(goal => goal.Id == selectedGoalId) ?? AccountGoals.FirstOrDefault();
+        private SavingsGoal? SelectedGoal =>
+            VisibleAccountGoals.FirstOrDefault(goal => goal.Id == selectedGoalId) ??
+            VisibleAccountGoals.FirstOrDefault();
 
-        private IReadOnlyList<SavingsGoal> AccountGoals => string.IsNullOrWhiteSpace(selectedAccountNumber)
-            ? []
-            : savingsGoals
-                .Where(goal => string.Equals(goal.AccountNumber, selectedAccountNumber, StringComparison.OrdinalIgnoreCase))
-                .OrderByDescending(goal => goal.Status == "In progress")
-                .ThenByDescending(goal => goal.CreatedAtUtc)
-                .ToList();
+        private IReadOnlyList<SavingsGoal> AccountGoals => savingsGoals
+            .Where(goal =>
+                string.IsNullOrWhiteSpace(selectedAccountNumber) ||
+                string.Equals(goal.AccountNumber, selectedAccountNumber, StringComparison.OrdinalIgnoreCase))
+            .OrderByDescending(goal => goal.Status == "In progress")
+            .ThenByDescending(goal => goal.CreatedAtUtc)
+            .ToList();
 
         private IReadOnlyList<SavingsGoal> VisibleAccountGoals => AccountGoals
             .Where(MatchesGoalListSearch)
@@ -229,7 +229,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Savings.Pages
         private bool IsSaveTargetDisabled =>
             isLoading ||
             isSavingAction ||
-            ActiveGoal == null ||
+            SelectedGoal == null ||
             SelectedGoal?.Status != "In progress" ||
             string.IsNullOrWhiteSpace(targetAccountNumber) ||
             string.IsNullOrWhiteSpace(targetName) ||
@@ -296,7 +296,6 @@ namespace KMLabs.ZakaInsights.Web.Features.Savings.Pages
         private void SetActiveView(SavingsView view)
         {
             activeView = view;
-            EnsureAccountSelectedForGoals();
         }
 
         private Task OnContributionPeriodChanged(ContributionPeriod value)
@@ -345,8 +344,15 @@ namespace KMLabs.ZakaInsights.Web.Features.Savings.Pages
         {
             goalListSearch = args.Value?.ToString();
             var visibleGoals = VisibleAccountGoals;
-            if (visibleGoals.Count > 0 &&
-                (!selectedGoalId.HasValue || visibleGoals.All(goal => goal.Id != selectedGoalId.Value)))
+            if (visibleGoals.Count == 0)
+            {
+                selectedGoalId = null;
+                ClearTargetForm();
+                CloseAllocationDialog();
+                return;
+            }
+
+            if (!selectedGoalId.HasValue || visibleGoals.All(goal => goal.Id != selectedGoalId.Value))
             {
                 SelectGoal(visibleGoals[0].Id);
             }
@@ -512,7 +518,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Savings.Pages
             await ExecuteSavingsActionAsync(async () =>
             {
                 var request = new CreateSavingsTargetRequest(
-                    ActiveGoal!.AccountNumber,
+                    SelectedGoal!.AccountNumber,
                     targetName!.Trim(),
                     targetAmount!.Value,
                     targetDate!.Value);
@@ -654,7 +660,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Savings.Pages
         private void ClearTargetForm()
         {
             editingTargetId = null;
-            targetAccountNumber = ActiveGoal?.AccountNumber ?? selectedAccountNumber;
+            targetAccountNumber = SelectedGoal?.AccountNumber ?? selectedAccountNumber;
             targetName = null;
             targetAmount = null;
             targetDate = SelectedGoal?.TargetDate.Date ?? DateTime.Today.AddMonths(6);
@@ -693,7 +699,6 @@ namespace KMLabs.ZakaInsights.Web.Features.Savings.Pages
                 savingsContributions = await ZakaInsightsClient.GetAsync<IReadOnlyList<SavingsContribution>>("api/savings/contributions");
                 savingsTargets = savingsGoals.SelectMany(goal => goal.Targets).ToList();
                 SyncSelectedAccounts();
-                EnsureAccountSelectedForGoals();
                 SyncSelectedGoal();
             }
             catch (Exception ex)
@@ -729,21 +734,9 @@ namespace KMLabs.ZakaInsights.Web.Features.Savings.Pages
             }
         }
 
-        private void EnsureAccountSelectedForGoals()
-        {
-            if (activeView != SavingsView.Goals ||
-                !string.IsNullOrWhiteSpace(selectedAccountNumber))
-            {
-                return;
-            }
-
-            selectedAccountNumber = savingsAccounts.FirstOrDefault()?.AccountNumber ?? AllAccountsValue;
-            targetAccountNumber = selectedAccountNumber;
-        }
-
         private void SyncSelectedGoal()
         {
-            var goals = AccountGoals;
+            var goals = VisibleAccountGoals;
             if (goals.Count == 0)
             {
                 selectedGoalId = null;
@@ -769,6 +762,8 @@ namespace KMLabs.ZakaInsights.Web.Features.Savings.Pages
             var search = goalListSearch.Trim();
             return goal.Name.Contains(search, StringComparison.OrdinalIgnoreCase) ||
                 goal.Status.Contains(search, StringComparison.OrdinalIgnoreCase) ||
+                goal.AccountNumber.Contains(search, StringComparison.OrdinalIgnoreCase) ||
+                goal.AccountName.Contains(search, StringComparison.OrdinalIgnoreCase) ||
                 FormatGoalTimeline(goal).Contains(search, StringComparison.OrdinalIgnoreCase);
         }
 

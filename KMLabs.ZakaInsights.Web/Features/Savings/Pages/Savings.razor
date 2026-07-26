@@ -271,8 +271,16 @@
                         @if (SelectedGoal == null)
                         {
                             <div class="savings-empty-panel">
-                                <strong>Create a goal first</strong>
-                                <span>Targets are added after the selected account has a savings goal.</span>
+                                @if (string.IsNullOrWhiteSpace(goalListSearch))
+                                {
+                                    <strong>Create a goal first</strong>
+                                    <span>Targets are added after the selected account has a savings goal.</span>
+                                }
+                                else
+                                {
+                                    <strong>No matching goal</strong>
+                                    <span>Adjust or clear the search to view goal details.</span>
+                                }
                             </div>
                         }
                         else
@@ -380,7 +388,18 @@
 
                             <div class="savings-target-section-heading">
                                 <span>Targets</span>
-                                <strong>@VisibleSavingsTargets.Count total</strong>
+                                <div class="savings-target-section-heading-actions">
+                                    @if (CanManageTargets && VisibleSavingsTargets.Count == 0)
+                                    {
+                                        <MudButton Variant="Variant.Filled"
+                                                   Color="Color.Primary"
+                                                   Size="Size.Medium"
+                                                   OnClick="OpenTargetDialog">
+                                            Add target
+                                        </MudButton>
+                                    }
+                                    <strong>@VisibleSavingsTargets.Count total</strong>
+                                </div>
                             </div>
 
                             <div class="savings-target-list">

@@ -4504,6 +4504,13 @@ body.dark-mode .savings-contribution-summary .overview-metric small {
     gap: 12px;
 }
 
+.savings-target-section-heading-actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 12px;
+}
+
 .savings-target-section-heading strong {
     color: #050505;
     font-size: 0.86rem;
