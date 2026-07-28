@@ -68,6 +68,84 @@ namespace KMLabs.ZakaInsights.Web.Features.Settings.Pages
             BudgetDocumentDeliveryReportSelection.Standard;
         private SettingsSection activeSettingsSection = SettingsSection.Appearance;
         private NotificationSettingsSection activeNotificationSection = NotificationSettingsSection.EmailPreferences;
+        private string settingsSearch = string.Empty;
+
+        private static readonly IReadOnlyList<SettingSearchItem> SearchableSettings =
+        [
+            new(
+                "Dark mode",
+                "Appearance",
+                "Use a darker interface across the app.",
+                "Theme appearance darker interface colours",
+                SettingsSection.Appearance),
+            new(
+                "Email preferences",
+                "Notifications · Email preferences",
+                "Choose which optional updates are sent to your registered email address.",
+                "Optional email notifications communication types",
+                SettingsSection.Notifications,
+                NotificationSettingsSection.EmailPreferences),
+            new(
+                "Payslip and budget setup reminders",
+                "Notifications · Email preferences",
+                "Control emails about missing payslips and budget setup.",
+                "Payslip upload missing budget setup reminder email",
+                SettingsSection.Notifications,
+                NotificationSettingsSection.EmailPreferences),
+            new(
+                "Budget period updates",
+                "Notifications · Email preferences",
+                "Receive an email when a new budget period is ready.",
+                "New budget period ready email notification",
+                SettingsSection.Notifications,
+                NotificationSettingsSection.EmailPreferences),
+            new(
+                "Budget finalization updates",
+                "Notifications · Email preferences",
+                "Receive confirmation when a budget is finalized.",
+                "Finalized budget confirmation email notification",
+                SettingsSection.Notifications,
+                NotificationSettingsSection.EmailPreferences),
+            new(
+                "Generated budget reports",
+                "Notifications · Email preferences",
+                "Control automatic report emails for completed and finalized budget periods.",
+                "Automatic completed finalized report email",
+                SettingsSection.Notifications,
+                NotificationSettingsSection.EmailPreferences),
+            new(
+                "Payslip reminder schedule",
+                "Notifications · Payslip reminders",
+                "Set the reminder date, time, frequency and maximum number of reminders.",
+                "Reminder date time repeat frequency maximum",
+                SettingsSection.Notifications,
+                NotificationSettingsSection.Reminders),
+            new(
+                "Budget report delivery",
+                "Notifications · Report delivery",
+                "Choose the automated report schedule and document type.",
+                "Automated report schedule day time document type standard advanced",
+                SettingsSection.Notifications,
+                NotificationSettingsSection.ReportDelivery),
+            new(
+                "Inter-account transfer matching",
+                "Financial data",
+                "Match transfers between your own accounts and exclude cancel-out pairs from totals.",
+                "Internal transfers matching insights totals unallocated budgets",
+                SettingsSection.FinancialData),
+            new(
+                "Cross-bank transfer matching",
+                "Financial data",
+                "Match transfers between your banks and exclude cancel-out pairs from totals.",
+                "Transfers between banks matching insights totals",
+                SettingsSection.FinancialData),
+            new(
+                "Document password",
+                "Document security",
+                "Manage password protection for generated documents and uploaded files.",
+                "PDF password protection generated documents uploaded files reset",
+                SettingsSection.DocumentSecurity)
+        ];
 
         private enum SettingsSection
         {
@@ -82,6 +160,58 @@ namespace KMLabs.ZakaInsights.Web.Features.Settings.Pages
             EmailPreferences,
             Reminders,
             ReportDelivery
+        }
+
+        private sealed record SettingSearchItem(
+            string Label,
+            string Location,
+            string Description,
+            string SearchTerms,
+            SettingsSection Section,
+            NotificationSettingsSection? NotificationSection = null);
+
+        private bool HasSettingsSearch => !string.IsNullOrWhiteSpace(settingsSearch);
+
+        private string SettingsSearchSummary =>
+            SettingsSearchResults.Count == 1
+                ? $"1 setting matches “{settingsSearch.Trim()}”."
+                : $"{SettingsSearchResults.Count} settings match “{settingsSearch.Trim()}”.";
+
+        private IReadOnlyList<SettingSearchItem> SettingsSearchResults
+        {
+            get
+            {
+                var terms = settingsSearch.Split(
+                    ' ',
+                    StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+                if (terms.Length == 0)
+                {
+                    return [];
+                }
+
+                return SearchableSettings
+                    .Where(item => terms.All(term =>
+                        item.Label.Contains(term, StringComparison.OrdinalIgnoreCase) ||
+                        item.Location.Contains(term, StringComparison.OrdinalIgnoreCase) ||
+                        item.SearchTerms.Contains(term, StringComparison.OrdinalIgnoreCase)))
+                    .ToList();
+            }
+        }
+
+        private void OnSettingsSearchChanged(ChangeEventArgs args)
+        {
+            settingsSearch = args.Value?.ToString() ?? string.Empty;
+        }
+
+        private void SelectSearchResult(SettingSearchItem result)
+        {
+            activeSettingsSection = result.Section;
+            if (result.NotificationSection.HasValue)
+            {
+                activeNotificationSection = result.NotificationSection.Value;
+            }
+
+            settingsSearch = string.Empty;
         }
 
         private void SelectSettingsSection(SettingsSection section) => activeSettingsSection = section;

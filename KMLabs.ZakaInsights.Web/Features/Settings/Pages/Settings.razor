@@ -16,6 +16,15 @@
 
     <div class="settings-layout">
         <nav class="settings-navigation" aria-label="Settings sections">
+            <label class="settings-search-box">
+                <MudIcon Icon="@Icons.Material.Rounded.Search" Size="Size.Small" />
+                <input type="search"
+                       aria-label="Search settings"
+                       placeholder="Search settings"
+                       value="@settingsSearch"
+                       @oninput="OnSettingsSearchChanged" />
+            </label>
+
             <button type="button"
                     class="@GetSettingsNavigationClass(SettingsSection.Appearance)"
                     aria-current="@(activeSettingsSection == SettingsSection.Appearance ? "page" : null)"
@@ -59,7 +68,45 @@
         </nav>
 
         <div class="settings-content">
-            @if (activeSettingsSection == SettingsSection.Appearance)
+            @if (HasSettingsSearch)
+            {
+                <MudPaper Class="settings-panel settings-search-panel" Elevation="0">
+                    <div class="settings-panel-header">
+                        <div>
+                            <h2>Search results</h2>
+                            <p>@SettingsSearchSummary</p>
+                        </div>
+                    </div>
+
+                    @if (SettingsSearchResults.Count == 0)
+                    {
+                        <div class="settings-search-empty" role="status">
+                            <MudIcon Icon="@Icons.Material.Rounded.SearchOff" />
+                            <strong>No settings found</strong>
+                            <span>Try a different word or search for a section such as notifications or security.</span>
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="settings-search-results" aria-label="Settings search results">
+                            @foreach (var result in SettingsSearchResults)
+                            {
+                                <button type="button"
+                                        class="settings-search-result"
+                                        @onclick="() => SelectSearchResult(result)">
+                                    <span class="settings-search-result-copy">
+                                        <strong>@result.Label</strong>
+                                        <small>@result.Description</small>
+                                    </span>
+                                    <span class="settings-search-result-location">@result.Location</span>
+                                    <MudIcon Icon="@Icons.Material.Rounded.ChevronRight" />
+                                </button>
+                            }
+                        </div>
+                    }
+                </MudPaper>
+            }
+            else if (activeSettingsSection == SettingsSection.Appearance)
             {
                 <MudPaper Class="settings-panel" Elevation="0">
                     <div class="settings-panel-header">
