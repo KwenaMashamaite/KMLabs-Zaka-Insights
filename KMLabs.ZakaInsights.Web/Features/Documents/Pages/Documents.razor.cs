@@ -27,6 +27,7 @@ public partial class Documents
     private bool isEmailDialogOpen;
     private bool isSendingEmail;
     private bool isAdvancedReportsEnabled;
+    private bool isInteractive;
     private BudgetReportType reportType = BudgetReportType.Standard;
     private BudgetDocumentDeliveryReportSelection emailReportSelection =
         BudgetDocumentDeliveryReportSelection.Standard;
@@ -72,6 +73,14 @@ public partial class Documents
         }
         catch (Exception ex) { errorMessage = ex.Message; }
         finally { isLoading = false; }
+    }
+
+    protected override Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+            isInteractive = true;
+
+        return Task.CompletedTask;
     }
 
     private async Task OnPasswordSetAsync()
@@ -251,9 +260,13 @@ public partial class Documents
         return Task.CompletedTask;
     }
 
+    /// <inheritdoc />
     public async ValueTask DisposeAsync()
     {
         await CancelGenerationAsync();
+        if (!isInteractive)
+            return;
+
         try { await Js.InvokeVoidAsync("zakaDocuments.release", ViewerId); }
         catch (JSDisconnectedException) { }
     }
