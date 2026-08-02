@@ -15,6 +15,18 @@ namespace KMLabs.ZakaInsights.Application.Interfaces
         Task<IReadOnlyList<BudgetItem>> GetBudgetItemsAsync(CancellationToken ct = default);
 
         /// <summary>
+        /// Gets budget items matching an optional month and customer-facing name.
+        /// </summary>
+        /// <param name="budgetMonth">A date within the owning budget month.</param>
+        /// <param name="name">The exact customer-facing budget item name.</param>
+        /// <param name="ct">A token used to cancel the request.</param>
+        /// <returns>The matching budget items with their spend progress.</returns>
+        Task<IReadOnlyList<BudgetItem>> GetBudgetItemsAsync(
+            DateTime? budgetMonth,
+            string? name,
+            CancellationToken ct = default);
+
+        /// <summary>
         /// Budgets available for planning.
         /// </summary>
         /// <param name="ct">A token used to cancel the request.</param>

@@ -1,7 +1,5 @@
 using KMLabs.ZakaInsights.Application.Interfaces;
-using KMLabs.ZakaInsights.DataAccess.Auth.Context;
 using KMLabs.ZakaInsights.DTOs.Integrations;
-using Microsoft.EntityFrameworkCore;
 
 namespace KMLabs.ZakaInsights.Application.Services
 {
@@ -10,15 +8,15 @@ namespace KMLabs.ZakaInsights.Application.Services
     /// </summary>
     public sealed class KmlabsIntegrationService : IKmlabsIntegrationService
     {
-        private readonly AuthDbContext _authDb;
+        private readonly IAuthService _authService;
 
         /// <summary>
         /// Creates the integration account resolver.
         /// </summary>
-        /// <param name="authDb">The authentication data context.</param>
-        public KmlabsIntegrationService(AuthDbContext authDb)
+        /// <param name="authService">The authentication service that grants scoped user access.</param>
+        public KmlabsIntegrationService(IAuthService authService)
         {
-            _authDb = authDb;
+            _authService = authService;
         }
 
         /// <inheritdoc />
@@ -31,16 +29,17 @@ namespace KMLabs.ZakaInsights.Application.Services
                 return null;
             }
 
-            var normalizedEmail = email.Trim().ToUpperInvariant();
-            var account = await _authDb.Users
-                .AsNoTracking()
-                .SingleOrDefaultAsync(
-                    user => user.NormalizedEmail == normalizedEmail && user.EmailVerified,
-                    ct);
+            var authorization = await _authService
+                .GrantIntegrationAccessAsync(email, ct);
+            if (authorization is null)
+            {
+                return null;
+            }
 
-            return account is null
-                ? null
-                : new KmlabsAccountReference(account.Id, account.Email);
+            return new KmlabsAccountReference(
+                authorization.Profile.Id,
+                authorization.Profile.Email,
+                authorization);
         }
     }
 }

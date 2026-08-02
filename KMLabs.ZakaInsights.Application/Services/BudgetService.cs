@@ -102,9 +102,18 @@ namespace KMLabs.ZakaInsights.Application.Services
         /// <inheritdoc />
         public async Task<IReadOnlyList<BudgetItem>> GetBudgetItemsAsync(CancellationToken ct = default)
         {
+            return await GetBudgetItemsAsync(null, null, ct);
+        }
+
+        /// <inheritdoc />
+        public async Task<IReadOnlyList<BudgetItem>> GetBudgetItemsAsync(
+            DateTime? budgetMonth,
+            string? name,
+            CancellationToken ct = default)
+        {
             await EnsureStartedBudgetPeriodsAsync(ct);
 
-            var budgets = await _budgetsDb.BudgetItems
+            var query = _budgetsDb.BudgetItems
                 .AsNoTracking()
                 .Include(budgetItem => budgetItem.Budget)
                 .Include(budgetItem => budgetItem.Rules)
@@ -112,7 +121,21 @@ namespace KMLabs.ZakaInsights.Application.Services
                     .ThenInclude(component => component.ChildBudgetItem)
                 .Include(budgetItem => budgetItem.ParentComponents)
                     .ThenInclude(component => component.ParentBudgetItem)
-                .Where(budgetItem => budgetItem.UserId == _currentUser.UserId)
+                .Where(budgetItem => budgetItem.UserId == _currentUser.UserId);
+
+            if (budgetMonth.HasValue)
+            {
+                var month = AsUtcMonth(budgetMonth.Value);
+                query = query.Where(budgetItem => budgetItem.BudgetMonth == month);
+            }
+
+            if (!string.IsNullOrWhiteSpace(name))
+            {
+                var normalizedName = name.Trim().ToUpperInvariant();
+                query = query.Where(budgetItem => budgetItem.Name.ToUpper() == normalizedName);
+            }
+
+            var budgets = await query
                 .OrderBy(budgetItem => budgetItem.IsSystemGenerated)
                 .ThenBy(budgetItem => budgetItem.Name)
                 .ToListAsync(ct);

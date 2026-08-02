@@ -11,7 +11,7 @@ using Microsoft.Extensions.Options;
 namespace KMLabs.ZakaInsights.Api.Controllers
 {
     /// <summary>
-    /// Provides trusted account resolution for other KMLabs applications.
+    /// Establishes trusted, user-scoped access for other KMLabs applications.
     /// </summary>
     [ApiController]
     [AllowAnonymous]
@@ -37,7 +37,7 @@ namespace KMLabs.ZakaInsights.Api.Controllers
         }
 
         /// <summary>
-        /// Resolves a verified ZakaInsights account for a trusted KMLabs application.
+        /// Resolves a verified account and grants short-lived user-scoped ZakaInsights access.
         /// </summary>
         /// <param name="request">The shared account email address.</param>
         /// <param name="ct">Stops the lookup when the caller disconnects.</param>

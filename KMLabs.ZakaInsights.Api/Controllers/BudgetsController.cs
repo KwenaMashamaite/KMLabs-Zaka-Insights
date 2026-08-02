@@ -28,12 +28,18 @@ namespace KMLabs.ZakaInsights.Api.Controllers
         /// <summary>
         /// Gets budget items with spend progress.
         /// </summary>
+        /// <param name="budgetMonth">An optional month used to narrow the result.</param>
+        /// <param name="name">An optional exact budget item name.</param>
         /// <param name="ct">Stops the request when the client disconnects.</param>
         /// <returns>The user's budget items.</returns>
         [HttpGet("items")]
-        public async Task<IActionResult> GetBudgetItems(CancellationToken ct)
+        public async Task<IActionResult> GetBudgetItems(
+            [FromQuery] DateTime? budgetMonth,
+            [FromQuery] string? name,
+            CancellationToken ct)
         {
-            var budgetItems = await _budgetService.GetBudgetItemsAsync(ct);
+            var budgetItems = await _budgetService
+                .GetBudgetItemsAsync(budgetMonth, name, ct);
             var result = ApiResponse<IReadOnlyList<BudgetItem>>.SuccessResponse(
                 "Budget items retrieved successfully.",
                 budgetItems);

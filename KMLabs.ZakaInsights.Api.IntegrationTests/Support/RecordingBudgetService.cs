@@ -13,6 +13,8 @@ internal sealed class RecordingBudgetService : IBudgetService
     internal IReadOnlyList<BudgetRuleOptions> RuleOptions { get; private set; } = [];
     internal IReadOnlyList<BudgetTransaction> Transactions { get; private set; } = [];
     internal DateTime? RequestedProposalMonth { get; private set; }
+    internal DateTime? RequestedBudgetMonth { get; private set; }
+    internal string? RequestedBudgetItemName { get; private set; }
     internal CreateBudgetRequest? CreateBudgetRequest { get; private set; }
     internal (int Id, UpdateBudgetRequest Request)? UpdateBudgetCall { get; private set; }
     internal int? FinalizedBudgetId { get; private set; }
@@ -25,6 +27,8 @@ internal sealed class RecordingBudgetService : IBudgetService
     {
         _failures.Clear();
         RequestedProposalMonth = null;
+        RequestedBudgetMonth = null;
+        RequestedBudgetItemName = null;
         CreateBudgetRequest = null;
         UpdateBudgetCall = null;
         FinalizedBudgetId = null;
@@ -93,6 +97,17 @@ internal sealed class RecordingBudgetService : IBudgetService
     public Task<IReadOnlyList<BudgetItem>> GetBudgetItemsAsync(CancellationToken ct = default)
     {
         ThrowIfFailed(nameof(GetBudgetItemsAsync));
+        return Task.FromResult(BudgetItems);
+    }
+
+    public Task<IReadOnlyList<BudgetItem>> GetBudgetItemsAsync(
+        DateTime? budgetMonth,
+        string? name,
+        CancellationToken ct = default)
+    {
+        ThrowIfFailed(nameof(GetBudgetItemsAsync));
+        RequestedBudgetMonth = budgetMonth;
+        RequestedBudgetItemName = name;
         return Task.FromResult(BudgetItems);
     }
 
