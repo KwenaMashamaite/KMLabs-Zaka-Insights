@@ -34,6 +34,11 @@ namespace KMLabs.ZakaInsights.DataAccess.Auth.Context
         public DbSet<AuthAccessToken> AccessTokens => Set<AuthAccessToken>();
 
         /// <summary>
+        /// Gets user-managed personal access tokens.
+        /// </summary>
+        public DbSet<PersonalAccessToken> PersonalAccessTokens => Set<PersonalAccessToken>();
+
+        /// <summary>
         /// Gets the user-specific application settings.
         /// </summary>
         public DbSet<UserSettings> UserSettings => Set<UserSettings>();

@@ -1,6 +1,7 @@
 @page "/settings"
 @using KMLabs.ZakaInsights.Web.Features.Documents.Components
 @using KMLabs.ZakaInsights.DTOs.Settings
+@using KMLabs.ZakaInsights.DTOs.Auth
 
 <PageTitle>ZakaInsights | Settings</PageTitle>
 
@@ -63,6 +64,16 @@
                 <span>
                     <strong>Document security</strong>
                     <small>PDF password protection</small>
+                </span>
+            </button>
+            <button type="button"
+                    class="@GetSettingsNavigationClass(SettingsSection.ApiAccess)"
+                    aria-current="@(activeSettingsSection == SettingsSection.ApiAccess ? "page" : null)"
+                    @onclick="() => SelectSettingsSection(SettingsSection.ApiAccess)">
+                <MudIcon Icon="@Icons.Material.Filled.VpnKey" />
+                <span>
+                    <strong>API access</strong>
+                    <small>Personal access tokens</small>
                 </span>
             </button>
         </nav>
@@ -441,6 +452,65 @@
                     </div>
                 </MudPaper>
             }
+            else if (activeSettingsSection == SettingsSection.ApiAccess)
+            {
+                <MudPaper Class="settings-panel api-access-panel" Elevation="0">
+                    <div class="settings-panel-header api-access-header">
+                        <div>
+                            <h2>API access</h2>
+                            <p>Create personal access tokens to securely connect external applications to your account.</p>
+                        </div>
+                        <MudButton Variant="Variant.Filled" Color="Color.Primary"
+                                   StartIcon="@Icons.Material.Rounded.Add" OnClick="OpenCreateTokenDialog">
+                            Create access token
+                        </MudButton>
+                    </div>
+
+                    <div class="api-benefits">
+                        <div><MudIcon Icon="@Icons.Material.Rounded.VerifiedUser" /><strong>You're in control</strong><span>Rotate or delete any token at any time.</span></div>
+                        <div><MudIcon Icon="@Icons.Material.Rounded.Lock" /><strong>Secure by design</strong><span>Tokens are stored securely and shown only once.</span></div>
+                        <div><MudIcon Icon="@Icons.Material.Rounded.Tune" /><strong>Budget permissions</strong><span>Grant read or write access to budgets.</span></div>
+                        <div><MudIcon Icon="@Icons.Material.Rounded.Event" /><strong>Optional expiry</strong><span>Set an expiry date for added security.</span></div>
+                    </div>
+
+                    <div class="api-token-heading"><h3>Your access tokens</h3><p>These tokens can be used to access the ZakaInsights budgets API.</p></div>
+                    @if (isLoadingPersonalAccessTokens)
+                    {
+                        <AppLoading Message="Loading access tokens..." Compact="true" />
+                    }
+                    else if (personalAccessTokens.Count == 0)
+                    {
+                        <div class="api-token-empty"><MudIcon Icon="@Icons.Material.Rounded.VpnKeyOff" /><strong>No access tokens</strong><span>Create a token when you are ready to connect an external application.</span></div>
+                    }
+                    else
+                    {
+                        <div class="api-token-table" role="table" aria-label="Personal access tokens">
+                            <div class="api-token-row api-token-columns" role="row">
+                                <span>Token name</span><span>Permissions</span><span>Created</span><span>Last used</span><span>Expires</span><span>Status</span><span>Actions</span>
+                            </div>
+                            @foreach (var token in personalAccessTokens)
+                            {
+                                <div class="api-token-row" role="row">
+                                    <span class="api-token-name"><strong>@token.Name</strong><small>@token.TokenPrefix</small></span>
+                                    <span><span class="api-permission-pill">@PermissionLabel(token)</span></span>
+                                    <span>@FormatDate(token.CreatedAt)</span>
+                                    <span>@FormatLastUsed(token.LastUsedAt)</span>
+                                    <span>@FormatExpiry(token.ExpiresAt)</span>
+                                    <span><span class="@StatusClass(token)">@StatusLabel(token)</span></span>
+                                    <span class="api-token-actions">
+                                        <MudMenu Icon="@Icons.Material.Rounded.MoreVert" Size="Size.Small" AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight">
+                                            <MudMenuItem Icon="@Icons.Material.Rounded.Description" OnClick="() => OpenTokenDetails(token)">View</MudMenuItem>
+                                            <MudMenuItem Icon="@Icons.Material.Rounded.Refresh" OnClick="() => OpenRotateTokenDialog(token)">Revoke</MudMenuItem>
+                                            <MudMenuItem Icon="@Icons.Material.Rounded.DeleteOutline" OnClick="() => OpenDeleteTokenDialog(token)">Delete</MudMenuItem>
+                                        </MudMenu>
+                                    </span>
+                                </div>
+                            }
+                        </div>
+                    }
+                    <p class="api-token-note"><MudIcon Icon="@Icons.Material.Rounded.Info" Size="Size.Small" /> Tokens are linked to your account. Do not share your tokens.</p>
+                </MudPaper>
+            }
             else
             {
                 <MudPaper Class="settings-panel" Elevation="0">
@@ -468,4 +538,57 @@
 @if (isDocumentPasswordDialogOpen)
 {
     <DocumentPasswordDialog Required="false" OnSaved="DocumentPasswordSaved" OnCancel="CloseDocumentPasswordDialog" />
+}
+
+@if (isCreateTokenDialogOpen)
+{
+    <div class="pat-modal-backdrop" role="presentation">
+        <MudPaper Class="pat-modal" Elevation="0" @onclick:stopPropagation="true">
+            <div class="pat-modal-header"><div><h3>Create access token</h3><p>Connect an external application to your account.</p></div><button @onclick="CloseTokenDialogs" aria-label="Close create token dialog"><MudIcon Icon="@Icons.Material.Rounded.Close" /></button></div>
+            <div class="pat-modal-body">
+                <label class="pat-field"><strong>Token name</strong><input maxlength="100" placeholder="For example, Grozer" @bind="newTokenName" /><span>Use a name that helps you remember where this token is used.</span></label>
+                <fieldset class="pat-permissions"><legend>Budget permissions</legend>
+                    <div class="pat-permission-columns"><span>Resource</span><span>Description</span><span>Read</span><span>Write</span></div>
+                    <div class="pat-permission-row"><span><MudIcon Icon="@Icons.Material.Rounded.AccountBalanceWallet" /><strong>Budgets</strong></span><small>Budget periods available for planning and tracking.</small><MudCheckBox T="bool" @bind-Value="newTokenCanRead" Color="Color.Primary" /><MudCheckBox T="bool" @bind-Value="newTokenCanWrite" Color="Color.Primary" /></div>
+                    <div class="pat-permission-row"><span><MudIcon Icon="@Icons.Material.Rounded.Send" /><strong>Budget proposal</strong></span><small>Proposed periods and payable or locked values.</small><MudCheckBox T="bool" @bind-Value="newTokenCanReadProposal" Color="Color.Primary" /><span class="pat-permission-unavailable" aria-label="Write permission is not applicable"></span></div>
+                    <div class="pat-permission-row"><span><MudIcon Icon="@Icons.Material.Rounded.ReceiptLong" /><strong>Budget items</strong></span><small>Budget items and their spend-matching rules.</small><MudCheckBox T="bool" @bind-Value="newTokenCanReadItems" Color="Color.Primary" /><MudCheckBox T="bool" @bind-Value="newTokenCanWriteItems" Color="Color.Primary" /></div>
+                    <div class="pat-permission-row"><span><MudIcon Icon="@Icons.Material.Rounded.SwapHoriz" /><strong>Budget item transactions</strong></span><small>Transactions contributing to item spend progress.</small><MudCheckBox T="bool" @bind-Value="newTokenCanReadItemTransactions" Color="Color.Primary" /><span class="pat-permission-unavailable" aria-label="Write permission is not applicable"></span></div>
+                </fieldset>
+                <fieldset class="pat-expiry"><legend>Expiry</legend>
+                    <div class="pat-expiry-options">
+                        @foreach (var option in ExpiryOptions)
+                        { <label><input type="radio" name="pat-expiry" value="@option.Days" checked="@(newTokenExpiryDays == option.Days)" @onchange="() => newTokenExpiryDays = option.Days" /><span>@option.Label</span></label> }
+                    </div>
+                </fieldset>
+            </div>
+            <div class="pat-security-note pat-modal-disclaimer"><MudIcon Icon="@Icons.Material.Rounded.GppGood" /><span><strong>Your token will only be shown once.</strong> Copy it and store it securely before closing the confirmation.</span></div>
+            <div class="pat-modal-actions"><MudButton Variant="Variant.Outlined" Color="Color.Primary" OnClick="CloseTokenDialogs">Cancel</MudButton><MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="@(!CanCreateToken || isSavingPersonalAccessToken)" OnClick="CreateTokenAsync">@(isSavingPersonalAccessToken ? "Creating..." : "Create token")</MudButton></div>
+        </MudPaper>
+    </div>
+}
+
+@if (issuedPersonalAccessToken is not null)
+{
+    <div class="pat-modal-backdrop" role="presentation">
+        <MudPaper Class="pat-modal pat-created-modal" Elevation="0" @onclick:stopPropagation="true">
+            <div class="pat-modal-header"><div><h3><MudIcon Icon="@Icons.Material.Rounded.CheckCircle" /> Access token created</h3><p>This is the only time the token will be shown.</p></div><button @onclick="CloseTokenDialogs" aria-label="Close generated token dialog"><MudIcon Icon="@Icons.Material.Rounded.Close" /></button></div>
+            <div class="pat-modal-body">
+                <strong>Generated token</strong><div class="pat-secret"><code>@issuedPersonalAccessToken.Secret</code><MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Rounded.ContentCopy" OnClick="CopyIssuedTokenAsync">Copy token</MudButton></div>
+                <div class="pat-security-note"><MudIcon Icon="@Icons.Material.Rounded.Info" /><span>Copy and store this token securely. You won't be able to view it again.</span></div>
+                <div class="pat-permission-summary"><strong>Permissions</strong>@foreach (var permission in PermissionDetails(issuedPersonalAccessToken.Token)) { <span>@permission</span> }</div>
+                <div class="pat-summary"><div><small>Token name</small><strong>@issuedPersonalAccessToken.Token.Name</strong></div><div><small>Permissions</small><strong>@PermissionLabel(issuedPersonalAccessToken.Token)</strong></div><div><small>Expiry</small><strong>@FormatExpiry(issuedPersonalAccessToken.Token.ExpiresAt)</strong></div></div>
+            </div>
+            <div class="pat-modal-actions"><span>@copyTokenMessage</span><MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="CloseTokenDialogs">Done</MudButton></div>
+        </MudPaper>
+    </div>
+}
+
+@if (tokenPendingAction is not null && tokenDialogMode == TokenDialogMode.Details)
+{
+    <div class="pat-modal-backdrop" role="presentation"><MudPaper Class="pat-modal pat-details-modal" Elevation="0"><div class="pat-modal-header"><div><h3>Access token details</h3><p>Review this token's access and activity.</p></div><button @onclick="CloseTokenDialogs" aria-label="Close token details"><MudIcon Icon="@Icons.Material.Rounded.Close" /></button></div><div class="pat-modal-body"><dl class="pat-detail-list"><div><dt>Name</dt><dd>@tokenPendingAction.Name</dd></div><div><dt>Token</dt><dd><code>@tokenPendingAction.TokenPrefix</code></dd></div><div><dt>Created</dt><dd>@FormatDateTime(tokenPendingAction.CreatedAt)</dd></div><div><dt>Last used</dt><dd>@FormatLastUsed(tokenPendingAction.LastUsedAt)</dd></div><div><dt>Expires</dt><dd>@FormatExpiry(tokenPendingAction.ExpiresAt)</dd></div><div><dt>Status</dt><dd><span class="@StatusClass(tokenPendingAction)">@StatusLabel(tokenPendingAction)</span></dd></div></dl><div class="pat-permission-summary"><strong>Permissions</strong>@foreach (var permission in PermissionDetails(tokenPendingAction)) { <span>@permission</span> }</div></div><div class="pat-modal-actions"><MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="CloseTokenDialogs">Close</MudButton></div></MudPaper></div>
+}
+
+@if (tokenPendingAction is not null && tokenDialogMode is TokenDialogMode.Rotate or TokenDialogMode.Delete)
+{
+    <div class="pat-modal-backdrop" role="presentation"><MudPaper Class="pat-modal pat-confirm-modal" Elevation="0"><div class="pat-modal-header"><div><h3>@(tokenDialogMode == TokenDialogMode.Rotate ? "Revoke and replace token?" : "Delete access token?")</h3></div><button @onclick="CloseTokenDialogs" aria-label="Close confirmation"><MudIcon Icon="@Icons.Material.Rounded.Close" /></button></div><div class="pat-modal-body"><p><strong>@tokenPendingAction.Name</strong> @(tokenDialogMode == TokenDialogMode.Rotate ? "will stop working immediately and a new token will be generated." : "will be permanently deleted and will stop working immediately.")</p></div><div class="pat-modal-actions"><MudButton Variant="Variant.Outlined" Color="Color.Primary" OnClick="CloseTokenDialogs">Cancel</MudButton><MudButton Variant="Variant.Filled" Color="@(tokenDialogMode == TokenDialogMode.Delete ? Color.Error : Color.Primary)" Disabled="isSavingPersonalAccessToken" OnClick="ConfirmTokenActionAsync">@(isSavingPersonalAccessToken ? "Working..." : tokenDialogMode == TokenDialogMode.Rotate ? "Revoke and generate" : "Delete token")</MudButton></div></MudPaper></div>
 }

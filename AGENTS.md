@@ -49,6 +49,16 @@ These instructions describe the conventions already used in the ZakaInsights cod
 - AutoMapper profiles use the feature name plus `MappingProfile`, such as `BudgetMappingProfile`, `CategorizationMappingProfile`, `FinancialMappingProfile`, `SalaryMappingProfile` and `SavingsMappingProfile`.
 - Use mapping profiles for entity-to-DTO projection and conversion. Do not reintroduce ad hoc `ToDto` or `ToDTO` methods.
 
+## C# readability and file organization
+
+- Write production code for human readability first. Do not compress conditionals, controller actions, service operations or configuration into one-line forms merely because the compiler permits it.
+- Always use braces for `if`, `else`, loops and other control-flow bodies, including single-statement bodies. Put the controlled statement on its own line inside the braces.
+- Use block-bodied constructors, controller actions and service methods. Expression-bodied methods are permitted only for a single, straightforward delegation or value return that does not contain control flow, object construction, query composition or a fluent call chain.
+- Keep one top-level class, interface, record, enum or other declared type per source file. Supporting results, validation models and records must have their own correctly named files and folders rather than being declared beneath an interface or service.
+- Format fluent call chains vertically with one call per line. In Entity Framework configurations, keep each property, index and relationship configuration in a separate statement, use blank lines between concerns, and place every chained configuration call on its own line.
+- Keep `Program.cs` focused on application composition. Put authentication, authorization, options and other non-trivial service registration details in clearly named service-collection extension methods under the appropriate `Extensions` folder.
+- Use AutoMapper profiles for entity-to-DTO and entity-to-contract mapping. Application services must inject `IMapper`; do not add manual mapping helpers, inline DTO construction or `ToDto` methods when a mapping profile can express the conversion.
+
 ## Testing
 
 Testing in this repository must be suitable for an enterprise financial application. A passing happy-path test is not sufficient when request data, calculations, persistence, security or provider behavior can vary.

@@ -43,6 +43,11 @@ namespace KMLabs.ZakaInsights.DataAccess.Auth.Entities
 
         public ICollection<AuthAccessToken> AccessTokens { get; set; } = new List<AuthAccessToken>();
 
+        /// <summary>
+        /// Gets or sets personal access tokens owned by the account.
+        /// </summary>
+        public ICollection<PersonalAccessToken> PersonalAccessTokens { get; set; } = new List<PersonalAccessToken>();
+
         public UserSettings? Settings { get; set; }
     }
 }

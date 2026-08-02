@@ -160,6 +160,74 @@ namespace KMLabs.ZakaInsights.DataAccess.Auth.Migrations
                     b.ToTable("DataEncryptionState", "auth");
                 });
 
+            modelBuilder.Entity("KMLabs.ZakaInsights.DataAccess.Auth.Entities.PersonalAccessToken", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<bool>("CanReadBudgetItemTransactions")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("CanReadBudgetItems")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("CanReadBudgetProposal")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("CanReadBudgets")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("CanWriteBudgetItems")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("CanWriteBudgets")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("LastUsedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<DateTime?>("RevokedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("TokenHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("TokenPrefix")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TokenHash")
+                        .IsUnique();
+
+                    b.HasIndex("UserId", "Name");
+
+                    b.ToTable("PersonalAccessTokens", "auth");
+                });
+
             modelBuilder.Entity("KMLabs.ZakaInsights.DataAccess.Auth.Entities.UserSettings", b =>
                 {
                     b.Property<string>("UserId")
@@ -263,6 +331,17 @@ namespace KMLabs.ZakaInsights.DataAccess.Auth.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("KMLabs.ZakaInsights.DataAccess.Auth.Entities.PersonalAccessToken", b =>
+                {
+                    b.HasOne("KMLabs.ZakaInsights.DataAccess.Auth.Entities.AuthUser", "User")
+                        .WithMany("PersonalAccessTokens")
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("KMLabs.ZakaInsights.DataAccess.Auth.Entities.UserSettings", b =>
                 {
                     b.HasOne("KMLabs.ZakaInsights.DataAccess.Auth.Entities.AuthUser", "User")
@@ -277,6 +356,8 @@ namespace KMLabs.ZakaInsights.DataAccess.Auth.Migrations
             modelBuilder.Entity("KMLabs.ZakaInsights.DataAccess.Auth.Entities.AuthUser", b =>
                 {
                     b.Navigation("AccessTokens");
+
+                    b.Navigation("PersonalAccessTokens");
 
                     b.Navigation("Settings");
                 });

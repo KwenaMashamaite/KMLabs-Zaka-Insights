@@ -3,6 +3,7 @@ using KMLabs.ZakaInsights.Application.Interfaces;
 using KMLabs.ZakaInsights.DTOs.Budgets;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using KMLabs.ZakaInsights.Api.Auth;
 
 namespace KMLabs.ZakaInsights.Api.Controllers
 {
@@ -11,7 +12,6 @@ namespace KMLabs.ZakaInsights.Api.Controllers
     /// </summary>
     [ApiController]
     [Route("api/budgets")]
-    [Authorize]
     public sealed class BudgetsController : ControllerBase
     {
         private readonly IBudgetService _budgetService;
@@ -33,6 +33,7 @@ namespace KMLabs.ZakaInsights.Api.Controllers
         /// <param name="ct">Stops the request when the client disconnects.</param>
         /// <returns>The user's budget items.</returns>
         [HttpGet("items")]
+        [Authorize(Policy = AuthorizationPolicies.BudgetItemsRead)]
         public async Task<IActionResult> GetBudgetItems(
             [FromQuery] DateTime? budgetMonth,
             [FromQuery] string? name,
@@ -53,6 +54,7 @@ namespace KMLabs.ZakaInsights.Api.Controllers
         /// <param name="ct">Stops the request when the client disconnects.</param>
         /// <returns>The user's budgets.</returns>
         [HttpGet]
+        [Authorize(Policy = AuthorizationPolicies.BudgetRead)]
         public async Task<IActionResult> GetBudgets(CancellationToken ct)
         {
             var budgets = await _budgetService.GetBudgetsAsync(ct);
@@ -70,6 +72,7 @@ namespace KMLabs.ZakaInsights.Api.Controllers
         /// <param name="ct">Stops the request when the client disconnects.</param>
         /// <returns>The proposed budget-period values.</returns>
         [HttpGet("proposal")]
+        [Authorize(Policy = AuthorizationPolicies.BudgetProposalRead)]
         public async Task<IActionResult> GetBudgetPeriodProposal(
             [FromQuery] DateTime budgetMonth,
             CancellationToken ct)
@@ -94,6 +97,7 @@ namespace KMLabs.ZakaInsights.Api.Controllers
         /// <param name="ct">Stops the request when the client disconnects.</param>
         /// <returns>The created budgets.</returns>
         [HttpPost]
+        [Authorize(Policy = AuthorizationPolicies.BudgetWrite)]
         public async Task<IActionResult> CreateBudget(
             [FromBody] CreateBudgetRequest request,
             CancellationToken ct)
@@ -122,6 +126,7 @@ namespace KMLabs.ZakaInsights.Api.Controllers
         /// <param name="ct">Stops the request when the client disconnects.</param>
         /// <returns>The revised budgets.</returns>
         [HttpPut("{id:int}")]
+        [Authorize(Policy = AuthorizationPolicies.BudgetWrite)]
         public async Task<IActionResult> UpdateBudget(
             int id,
             [FromBody] UpdateBudgetRequest request,
@@ -150,6 +155,7 @@ namespace KMLabs.ZakaInsights.Api.Controllers
         /// <param name="ct">Stops the request when the client disconnects.</param>
         /// <returns>The finalized budget period after its background document work has been queued.</returns>
         [HttpPost("{id:int}/finalize")]
+        [Authorize(Policy = AuthorizationPolicies.BudgetWrite)]
         public async Task<IActionResult> FinalizeBudget(int id, CancellationToken ct)
         {
             try
@@ -172,6 +178,7 @@ namespace KMLabs.ZakaInsights.Api.Controllers
         /// <returns>The transaction values available for budget matching.</returns>
         [HttpGet("rule-options")]
         [HttpPost("rule-options")]
+        [Authorize(Policy = AuthorizationPolicies.BudgetItemsRead)]
         public async Task<IActionResult> GetRuleOptions(CancellationToken ct)
         {
             var options = await _budgetService.GetRuleOptionsAsync(ct);
@@ -189,6 +196,7 @@ namespace KMLabs.ZakaInsights.Api.Controllers
         /// <param name="ct">Stops the request when the client disconnects.</param>
         /// <returns>The budget item with its calculated spend progress.</returns>
         [HttpPost("items")]
+        [Authorize(Policy = AuthorizationPolicies.BudgetItemsWrite)]
         public async Task<IActionResult> CreateBudgetItem([FromBody] CreateBudgetItemRequest request, CancellationToken ct)
         {
             try
@@ -213,6 +221,7 @@ namespace KMLabs.ZakaInsights.Api.Controllers
         /// <param name="ct">Stops the request when the client disconnects.</param>
         /// <returns>The budget item with its calculated spend progress.</returns>
         [HttpPut("items/{id:int}")]
+        [Authorize(Policy = AuthorizationPolicies.BudgetItemsWrite)]
         public async Task<IActionResult> UpdateBudgetItem(
             int id,
             [FromBody] UpdateBudgetItemRequest request,
@@ -239,6 +248,7 @@ namespace KMLabs.ZakaInsights.Api.Controllers
         /// <param name="ct">Stops the request when the client disconnects.</param>
         /// <returns>A success response.</returns>
         [HttpDelete("items/{id:int}")]
+        [Authorize(Policy = AuthorizationPolicies.BudgetItemsWrite)]
         public async Task<IActionResult> DeleteBudgetItem(int id, CancellationToken ct)
         {
             try
@@ -262,6 +272,7 @@ namespace KMLabs.ZakaInsights.Api.Controllers
         /// <param name="ct">Stops the request when the client disconnects.</param>
         /// <returns>The transactions matched by the budget item rules.</returns>
         [HttpGet("items/{id:int}/transactions")]
+        [Authorize(Policy = AuthorizationPolicies.BudgetItemTransactionsRead)]
         public async Task<IActionResult> GetBudgetItemTransactions(int id, CancellationToken ct)
         {
             try

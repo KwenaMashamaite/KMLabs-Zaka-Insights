@@ -4,6 +4,8 @@ using KMLabs.ZakaInsights.Web.Features.Settings.Services;
 using Microsoft.AspNetCore.Components;
 using KMLabs.ZakaInsights.DTOs.Features;
 using KMLabs.ZakaInsights.Web.Features.FeatureManagement.Services;
+using KMLabs.ZakaInsights.DTOs.Auth;
+using Microsoft.JSInterop;
 
 namespace KMLabs.ZakaInsights.Web.Features.Settings.Pages
 {
@@ -17,6 +19,9 @@ namespace KMLabs.ZakaInsights.Web.Features.Settings.Pages
 
         [Inject]
         private IClientFeatureService ClientFeatureService { get; set; } = default!;
+
+        [Inject]
+        private IJSRuntime JsRuntime { get; set; } = default!;
 
         private bool isDarkMode;
         private bool internalTransferMatchingEnabled = true;
@@ -69,6 +74,25 @@ namespace KMLabs.ZakaInsights.Web.Features.Settings.Pages
         private SettingsSection activeSettingsSection = SettingsSection.Appearance;
         private NotificationSettingsSection activeNotificationSection = NotificationSettingsSection.EmailPreferences;
         private string settingsSearch = string.Empty;
+        private List<PersonalAccessToken> personalAccessTokens = [];
+        private bool isLoadingPersonalAccessTokens;
+        private bool isSavingPersonalAccessToken;
+        private bool isCreateTokenDialogOpen;
+        private string newTokenName = string.Empty;
+        private bool newTokenCanRead = true;
+        private bool newTokenCanWrite;
+        private bool newTokenCanReadProposal = true;
+        private bool newTokenCanReadItems = true;
+        private bool newTokenCanWriteItems;
+        private bool newTokenCanReadItemTransactions = true;
+        private int? newTokenExpiryDays = 365;
+        private IssuedPersonalAccessToken? issuedPersonalAccessToken;
+        private PersonalAccessToken? tokenPendingAction;
+        private TokenDialogMode tokenDialogMode;
+        private string? copyTokenMessage;
+
+        private static readonly (int? Days, string Label)[] ExpiryOptions =
+            [(30, "30 days"), (90, "90 days"), (365, "1 year"), (null, "Never")];
 
         private static readonly IReadOnlyList<SettingSearchItem> SearchableSettings =
         [
@@ -140,6 +164,12 @@ namespace KMLabs.ZakaInsights.Web.Features.Settings.Pages
                 "Transfers between banks matching insights totals",
                 SettingsSection.FinancialData),
             new(
+                "Personal access tokens",
+                "API access",
+                "Create credentials for external applications to access budgets.",
+                "API PAT integrations budgets read write token expiry",
+                SettingsSection.ApiAccess),
+            new(
                 "Document password",
                 "Document security",
                 "Manage password protection for generated documents and uploaded files.",
@@ -152,6 +182,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Settings.Pages
             Appearance,
             Notifications,
             FinancialData,
+            ApiAccess,
             DocumentSecurity
         }
 
@@ -272,7 +303,147 @@ namespace KMLabs.ZakaInsights.Web.Features.Settings.Pages
             await LoadDeliverySettingsAsync();
             await LoadNotificationSettingsAsync();
             await LoadReminderSettingsAsync();
+            await LoadPersonalAccessTokensAsync();
         }
+
+        private bool CanCreateToken => !string.IsNullOrWhiteSpace(newTokenName) &&
+            newTokenName.Trim().Length >= 2 &&
+            (newTokenCanRead || newTokenCanWrite || newTokenCanReadProposal ||
+             newTokenCanReadItems || newTokenCanWriteItems || newTokenCanReadItemTransactions);
+
+        private async Task LoadPersonalAccessTokensAsync()
+        {
+            try
+            {
+                isLoadingPersonalAccessTokens = true;
+                personalAccessTokens = (await ZakaInsightsClient.GetAsync<IReadOnlyList<PersonalAccessToken>>(
+                    "api/personal-access-tokens")).ToList();
+            }
+            catch (Exception ex) { errorMessage = ex.Message; }
+            finally { isLoadingPersonalAccessTokens = false; }
+        }
+
+        private void OpenCreateTokenDialog()
+        {
+            newTokenName = string.Empty;
+            newTokenCanRead = true;
+            newTokenCanWrite = false;
+            newTokenCanReadProposal = true;
+            newTokenCanReadItems = true;
+            newTokenCanWriteItems = false;
+            newTokenCanReadItemTransactions = true;
+            newTokenExpiryDays = 365;
+            isCreateTokenDialogOpen = true;
+            issuedPersonalAccessToken = null;
+            tokenPendingAction = null;
+        }
+
+        private async Task CreateTokenAsync()
+        {
+            try
+            {
+                isSavingPersonalAccessToken = true;
+                errorMessage = null;
+                var expiresAt = newTokenExpiryDays.HasValue
+                    ? DateTime.UtcNow.AddDays(newTokenExpiryDays.Value)
+                    : (DateTime?)null;
+                issuedPersonalAccessToken = await ZakaInsightsClient.PostAsync<CreatePersonalAccessTokenRequest, IssuedPersonalAccessToken>(
+                    "api/personal-access-tokens",
+                    new CreatePersonalAccessTokenRequest(
+                        newTokenName, newTokenCanRead, newTokenCanWrite,
+                        newTokenCanReadProposal, newTokenCanReadItems, newTokenCanWriteItems,
+                        newTokenCanReadItemTransactions, expiresAt));
+                isCreateTokenDialogOpen = false;
+                await LoadPersonalAccessTokensAsync();
+            }
+            catch (Exception ex) { errorMessage = ex.Message; }
+            finally { isSavingPersonalAccessToken = false; }
+        }
+
+        private void OpenTokenDetails(PersonalAccessToken token)
+        {
+            tokenPendingAction = token;
+            tokenDialogMode = TokenDialogMode.Details;
+        }
+
+        private void OpenRotateTokenDialog(PersonalAccessToken token)
+        {
+            tokenPendingAction = token;
+            tokenDialogMode = TokenDialogMode.Rotate;
+        }
+
+        private void OpenDeleteTokenDialog(PersonalAccessToken token)
+        {
+            tokenPendingAction = token;
+            tokenDialogMode = TokenDialogMode.Delete;
+        }
+
+        private async Task ConfirmTokenActionAsync()
+        {
+            if (tokenPendingAction is null) return;
+            try
+            {
+                isSavingPersonalAccessToken = true;
+                errorMessage = null;
+                if (tokenDialogMode == TokenDialogMode.Rotate)
+                {
+                    issuedPersonalAccessToken = await ZakaInsightsClient.PostAsync<object, IssuedPersonalAccessToken>(
+                        $"api/personal-access-tokens/{tokenPendingAction.Id}/revoke", new { });
+                }
+                else
+                {
+                    await ZakaInsightsClient.DeleteAsync($"api/personal-access-tokens/{tokenPendingAction.Id}");
+                }
+                tokenPendingAction = null;
+                await LoadPersonalAccessTokensAsync();
+            }
+            catch (Exception ex) { errorMessage = ex.Message; }
+            finally { isSavingPersonalAccessToken = false; }
+        }
+
+        private async Task CopyIssuedTokenAsync()
+        {
+            if (issuedPersonalAccessToken is null) return;
+            await JsRuntime.InvokeVoidAsync("navigator.clipboard.writeText", issuedPersonalAccessToken.Secret);
+            copyTokenMessage = "Token copied.";
+        }
+
+        private void CloseTokenDialogs()
+        {
+            isCreateTokenDialogOpen = false;
+            issuedPersonalAccessToken = null;
+            tokenPendingAction = null;
+            copyTokenMessage = null;
+        }
+
+        private static int PermissionCount(PersonalAccessToken token) =>
+            (token.CanReadBudgets ? 1 : 0) + (token.CanWriteBudgets ? 1 : 0) +
+            (token.CanReadBudgetProposal ? 1 : 0) + (token.CanReadBudgetItems ? 1 : 0) +
+            (token.CanWriteBudgetItems ? 1 : 0) + (token.CanReadBudgetItemTransactions ? 1 : 0);
+        private static string PermissionLabel(PersonalAccessToken token) =>
+            PermissionCount(token) == 1 ? "1 budget permission" : $"{PermissionCount(token)} budget permissions";
+        private static IReadOnlyList<string> PermissionDetails(PersonalAccessToken token)
+        {
+            var permissions = new List<string>();
+            if (token.CanReadBudgets) permissions.Add("Budgets: Read");
+            if (token.CanWriteBudgets) permissions.Add("Budgets: Write");
+            if (token.CanReadBudgetProposal) permissions.Add("Budget proposal: Read");
+            if (token.CanReadBudgetItems) permissions.Add("Budget items: Read");
+            if (token.CanWriteBudgetItems) permissions.Add("Budget items: Write");
+            if (token.CanReadBudgetItemTransactions) permissions.Add("Budget item transactions: Read");
+            return permissions;
+        }
+        private static string FormatDate(DateTime value) => value.ToLocalTime().ToString("dd MMM yyyy");
+        private static string FormatDateTime(DateTime value) => value.ToLocalTime().ToString("dd MMM yyyy, HH:mm");
+        private static string FormatLastUsed(DateTime? value) => value.HasValue ? FormatDateTime(value.Value) : "Never";
+        private static string FormatExpiry(DateTime? value) => value.HasValue ? FormatDate(value.Value) : "Never";
+        private static string StatusLabel(PersonalAccessToken token) => token.RevokedAt.HasValue
+            ? "Revoked"
+            : token.ExpiresAt.HasValue && token.ExpiresAt <= DateTime.UtcNow ? "Expired" : "Active";
+        private static string StatusClass(PersonalAccessToken token) =>
+            $"api-status {StatusLabel(token).ToLowerInvariant()}";
+
+        private enum TokenDialogMode { None, Details, Rotate, Delete }
 
         private async Task LoadNotificationSettingsAsync()
         {

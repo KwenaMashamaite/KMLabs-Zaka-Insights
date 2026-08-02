@@ -54,6 +54,7 @@ namespace KMLabs.ZakaInsights.Application.Extensions
 
             // Application services
             services.AddScoped<IAuthService, AuthService>();
+            services.AddScoped<IPersonalAccessTokenService, PersonalAccessTokenService>();
             services.AddScoped<IAuthNotificationService, AuthNotificationService>();
             services.AddScoped<IKmlabsIntegrationService, KmlabsIntegrationService>();
             services.AddScoped<IDataDeletionService, DataDeletionService>();

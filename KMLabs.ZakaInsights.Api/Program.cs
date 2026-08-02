@@ -44,7 +44,7 @@ try
             BearerTokenAuthenticationHandler.SchemeName,
             options => { });
 
-    builder.Services.AddAuthorization();
+    builder.Services.AddZakaInsightsAuthorization();
     builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
     builder.Services.AddProblemDetails();
 
