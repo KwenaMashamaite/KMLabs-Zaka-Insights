@@ -128,14 +128,5 @@ namespace KMLabs.ZakaInsights.Application.Interfaces
         /// <returns>The account profile when the token is valid; otherwise <c>null</c>.</returns>
         Task<AuthProfile?> ValidateAccessTokenAsync(string accessToken, CancellationToken ct = default);
 
-        /// <summary>
-        /// Grants a trusted integration short-lived access for a verified account.
-        /// </summary>
-        /// <param name="email">The verified account email address.</param>
-        /// <param name="ct">Stops token issuance when cancelled.</param>
-        /// <returns>The access token and profile, or <see langword="null"/> when the account is unavailable.</returns>
-        Task<AuthTokenResponse?> GrantIntegrationAccessAsync(
-            string email,
-            CancellationToken ct = default);
     }
 }

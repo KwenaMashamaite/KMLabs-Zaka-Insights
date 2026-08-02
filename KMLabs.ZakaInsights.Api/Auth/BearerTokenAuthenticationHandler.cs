@@ -2,6 +2,7 @@ using System.Security.Claims;
 using System.Text.Encodings.Web;
 using KMLabs.ZakaInsights.Application.Interfaces;
 using KMLabs.ZakaInsights.Application.Models.Auth;
+using KMLabs.ZakaInsights.DTOs.Auth;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.Extensions.Options;
 
@@ -70,32 +71,44 @@ namespace KMLabs.ZakaInsights.Api.Auth
                 };
                 if (personalToken.CanReadBudgets)
                 {
-                    personalClaims.Add(new Claim("scope", "budgets:read"));
+                    personalClaims.Add(new Claim(
+                        "scope",
+                        PersonalAccessTokenPermissionNames.BudgetsRead));
                 }
 
                 if (personalToken.CanWriteBudgets)
                 {
-                    personalClaims.Add(new Claim("scope", "budgets:write"));
+                    personalClaims.Add(new Claim(
+                        "scope",
+                        PersonalAccessTokenPermissionNames.BudgetsWrite));
                 }
 
                 if (personalToken.CanReadBudgetProposal)
                 {
-                    personalClaims.Add(new Claim("scope", "budget-proposal:read"));
+                    personalClaims.Add(new Claim(
+                        "scope",
+                        PersonalAccessTokenPermissionNames.BudgetProposalRead));
                 }
 
                 if (personalToken.CanReadBudgetItems)
                 {
-                    personalClaims.Add(new Claim("scope", "budget-items:read"));
+                    personalClaims.Add(new Claim(
+                        "scope",
+                        PersonalAccessTokenPermissionNames.BudgetItemsRead));
                 }
 
                 if (personalToken.CanWriteBudgetItems)
                 {
-                    personalClaims.Add(new Claim("scope", "budget-items:write"));
+                    personalClaims.Add(new Claim(
+                        "scope",
+                        PersonalAccessTokenPermissionNames.BudgetItemsWrite));
                 }
 
                 if (personalToken.CanReadBudgetItemTransactions)
                 {
-                    personalClaims.Add(new Claim("scope", "budget-item-transactions:read"));
+                    personalClaims.Add(new Claim(
+                        "scope",
+                        PersonalAccessTokenPermissionNames.BudgetItemTransactionsRead));
                 }
 
                 return Success(personalClaims);

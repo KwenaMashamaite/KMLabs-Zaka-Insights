@@ -1,12 +1,10 @@
 using KMLabs.Auditing.DataAccess.Extensions;
 using KMLabs.ZakaInsights.Agents.Extensions;
-using KMLabs.ZakaInsights.Api.Auth;
 using KMLabs.ZakaInsights.Api.ExceptionHandling;
 using KMLabs.ZakaInsights.Api.Extensions;
 using KMLabs.ZakaInsights.Application.Extensions;
 using KMLabs.ZakaInsights.Application.Interfaces;
 using KMLabs.ZakaInsights.Api.Services;
-using Microsoft.AspNetCore.Authentication;
 using Microsoft.FeatureManagement;
 using Microsoft.OpenApi;
 using NLog;
@@ -38,12 +36,7 @@ try
     builder.Services.AddHttpClient();
     builder.Services.AddHttpContextAccessor();
 
-    builder.Services
-        .AddAuthentication(BearerTokenAuthenticationHandler.SchemeName)
-        .AddScheme<AuthenticationSchemeOptions, BearerTokenAuthenticationHandler>(
-            BearerTokenAuthenticationHandler.SchemeName,
-            options => { });
-
+    builder.Services.AddZakaInsightsAuthentication(builder.Configuration);
     builder.Services.AddZakaInsightsAuthorization();
     builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
     builder.Services.AddProblemDetails();

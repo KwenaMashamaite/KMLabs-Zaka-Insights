@@ -413,20 +413,6 @@ namespace KMLabs.ZakaInsights.Application.Services
             return storedToken == null ? null : ToProfile(storedToken.User);
         }
 
-        /// <inheritdoc />
-        public async Task<AuthTokenResponse?> GrantIntegrationAccessAsync(
-            string email,
-            CancellationToken ct = default)
-        {
-            var user = await FindByEmailAsync(email, ct);
-            if (user is null || !user.EmailVerified)
-            {
-                return null;
-            }
-
-            return await CreateTokenResponseAsync(user, ct);
-        }
-
         private async Task<AuthUser?> FindByEmailAsync(string email, CancellationToken ct)
         {
             var normalizedEmail = NormalizeEmail(email);

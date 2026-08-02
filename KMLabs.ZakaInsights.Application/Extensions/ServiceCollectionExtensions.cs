@@ -33,9 +33,6 @@ namespace KMLabs.ZakaInsights.Application.Extensions
             services.Configure<GoogleAuthenticationOptions>(
                 configuration.GetSection(GoogleAuthenticationOptions.SectionName));
 
-            services.Configure<KmlabsIntegrationOptions>(
-                configuration.GetSection(KmlabsIntegrationOptions.SectionName));
-
             services.Configure<DocumentStorageOptions>(
                 configuration.GetSection(DocumentStorageOptions.SectionName));
 
@@ -56,7 +53,6 @@ namespace KMLabs.ZakaInsights.Application.Extensions
             services.AddScoped<IAuthService, AuthService>();
             services.AddScoped<IPersonalAccessTokenService, PersonalAccessTokenService>();
             services.AddScoped<IAuthNotificationService, AuthNotificationService>();
-            services.AddScoped<IKmlabsIntegrationService, KmlabsIntegrationService>();
             services.AddScoped<IDataDeletionService, DataDeletionService>();
             services.AddScoped<IVerificationCodeService, VerificationCodeService>();
             services.AddScoped<IDiscoveryBankService, DiscoveryBankService>();

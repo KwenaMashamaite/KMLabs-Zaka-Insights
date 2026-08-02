@@ -124,6 +124,123 @@ public sealed class PersonalAccessTokenServiceTests
     }
 
     [Test]
+    public async Task ValidateRequirementsAsync_WhenTokenGrantsEveryRequirement_ReturnsAuthorizedResult()
+    {
+        var issued = await _service.CreateAsync(UserId, Request());
+        IReadOnlyCollection<PersonalAccessTokenPermission> requirements =
+        [
+            PersonalAccessTokenPermission.BudgetsRead,
+            PersonalAccessTokenPermission.BudgetItemsRead,
+            PersonalAccessTokenPermission.BudgetItemsWrite
+        ];
+
+        var result = await _service.ValidateRequirementsAsync(
+            issued.Secret,
+            requirements);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.IsValid, Is.True);
+            Assert.That(result.HasRequiredPermissions, Is.True);
+            Assert.That(result.UserId, Is.EqualTo(UserId));
+            Assert.That(result.MissingPermissions, Is.Empty);
+        });
+    }
+
+    [Test]
+    public async Task ValidateRequirementsAsync_WhenPermissionIsMissing_ReturnsExactMissingScope()
+    {
+        var issued = await _service.CreateAsync(UserId, Request());
+        IReadOnlyCollection<PersonalAccessTokenPermission> requirements =
+        [
+            PersonalAccessTokenPermission.BudgetsRead,
+            PersonalAccessTokenPermission.BudgetsWrite,
+            PersonalAccessTokenPermission.BudgetItemTransactionsRead
+        ];
+
+        var result = await _service.ValidateRequirementsAsync(
+            issued.Secret,
+            requirements);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.IsValid, Is.True);
+            Assert.That(result.HasRequiredPermissions, Is.False);
+            Assert.That(
+                result.MissingPermissions,
+                Is.EqualTo(new[]
+                {
+                    PersonalAccessTokenPermission.BudgetsWrite,
+                    PersonalAccessTokenPermission.BudgetItemTransactionsRead
+                }));
+        });
+    }
+
+    [Test]
+    public async Task ValidateRequirementsAsync_WithUnknownToken_ReturnsEveryRequiredScopeAsMissing()
+    {
+        IReadOnlyCollection<PersonalAccessTokenPermission> requirements =
+        [
+            PersonalAccessTokenPermission.BudgetProposalRead,
+            PersonalAccessTokenPermission.BudgetItemsRead
+        ];
+
+        var result = await _service.ValidateRequirementsAsync(
+            "zaka_pat_unknown",
+            requirements);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.IsValid, Is.False);
+            Assert.That(result.HasRequiredPermissions, Is.False);
+            Assert.That(result.UserId, Is.Null);
+            Assert.That(
+                result.MissingPermissions,
+                Is.EqualTo(new[]
+                {
+                    PersonalAccessTokenPermission.BudgetProposalRead,
+                    PersonalAccessTokenPermission.BudgetItemsRead
+                }));
+        });
+    }
+
+    [Test]
+    public void ValidateRequirementsAsync_WithoutRequiredPermissions_ThrowsValidationError()
+    {
+        IReadOnlyCollection<PersonalAccessTokenPermission> requirements = [];
+
+        var exception = Assert.ThrowsAsync<InvalidOperationException>(async () =>
+        {
+            await _service.ValidateRequirementsAsync(
+                "zaka_pat_unknown",
+                requirements);
+        });
+
+        Assert.That(
+            exception!.Message,
+            Is.EqualTo("Specify at least one required budget permission."));
+    }
+
+    [Test]
+    public void ValidateRequirementsAsync_WithUnsupportedPermission_ThrowsValidationError()
+    {
+        IReadOnlyCollection<PersonalAccessTokenPermission> requirements =
+            [(PersonalAccessTokenPermission)999];
+
+        var exception = Assert.ThrowsAsync<InvalidOperationException>(async () =>
+        {
+            await _service.ValidateRequirementsAsync(
+                "zaka_pat_unknown",
+                requirements);
+        });
+
+        Assert.That(
+            exception!.Message,
+            Is.EqualTo(
+                "Unsupported personal access token permission: 999."));
+    }
+
+    [Test]
     public async Task DeleteAsync_WithOwnedToken_RemovesCredential()
     {
         var issued = await _service.CreateAsync(UserId, Request());
@@ -134,7 +251,16 @@ public sealed class PersonalAccessTokenServiceTests
         Assert.That(await _service.ValidateAsync(issued.Secret), Is.Null);
     }
 
-    private static CreatePersonalAccessTokenRequest Request(DateTime? expiresAt = null) => new(
-        "Budget integration", true, false, false, true, true, false,
-        expiresAt ?? DateTime.UtcNow.AddDays(30));
+    private static CreatePersonalAccessTokenRequest Request(DateTime? expiresAt = null)
+    {
+        return new CreatePersonalAccessTokenRequest(
+            "Budget integration",
+            true,
+            false,
+            false,
+            true,
+            true,
+            false,
+            expiresAt ?? DateTime.UtcNow.AddDays(30));
+    }
 }

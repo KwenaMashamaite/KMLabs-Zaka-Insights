@@ -5,6 +5,9 @@ namespace KMLabs.ZakaInsights.Api.Auth;
 /// </summary>
 public static class AuthorizationPolicies
 {
+    /// <summary>Requires the configured integration API key.</summary>
+    public const string IntegrationApiKey = "IntegrationApiKey";
+
     /// <summary>Requires an authenticated user session and rejects personal access tokens.</summary>
     public const string SessionOnly = "SessionOnly";
 

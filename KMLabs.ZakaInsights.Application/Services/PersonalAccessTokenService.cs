@@ -172,6 +172,52 @@ public sealed class PersonalAccessTokenService : IPersonalAccessTokenService
         return _mapper.Map<ValidatedPersonalAccessToken>(token);
     }
 
+    /// <inheritdoc />
+    public async Task<PersonalAccessTokenValidationResult> ValidateRequirementsAsync(
+        string secret,
+        IReadOnlyCollection<PersonalAccessTokenPermission> requiredPermissions,
+        CancellationToken ct = default)
+    {
+        var normalizedPermissions = NormalizeRequiredPermissions(requiredPermissions);
+        if (normalizedPermissions.Count == 0)
+        {
+            throw new InvalidOperationException(
+                "Specify at least one required budget permission.");
+        }
+
+        var unsupportedPermissions = normalizedPermissions
+            .Where(permission => !Enum.IsDefined(permission))
+            .ToList();
+        if (unsupportedPermissions.Count > 0)
+        {
+            var unsupportedPermissionNames = string.Join(
+                ", ",
+                unsupportedPermissions);
+
+            throw new InvalidOperationException(
+                $"Unsupported personal access token permission: {unsupportedPermissionNames}.");
+        }
+
+        var token = await ValidateAsync(secret, ct);
+        var missingPermissions = GetMissingPermissions(
+            token,
+            normalizedPermissions);
+        var isValid = token is not null;
+        var hasRequiredPermissions = isValid && missingPermissions.Count == 0;
+
+        return new PersonalAccessTokenValidationResult(
+            isValid,
+            hasRequiredPermissions,
+            token?.UserId,
+            token?.CanReadBudgets == true,
+            token?.CanWriteBudgets == true,
+            token?.CanReadBudgetProposal == true,
+            token?.CanReadBudgetItems == true,
+            token?.CanWriteBudgetItems == true,
+            token?.CanReadBudgetItemTransactions == true,
+            missingPermissions);
+    }
+
     private async Task<PersonalAccessTokenEntity> FindOwnedAsync(
         string userId,
         int id,
@@ -197,6 +243,64 @@ public sealed class PersonalAccessTokenService : IPersonalAccessTokenService
             request.CanReadBudgetItems ||
             request.CanWriteBudgetItems ||
             request.CanReadBudgetItemTransactions;
+    }
+
+    private static IReadOnlyList<PersonalAccessTokenPermission> NormalizeRequiredPermissions(
+        IReadOnlyCollection<PersonalAccessTokenPermission>? requiredPermissions)
+    {
+        if (requiredPermissions is null)
+        {
+            return [];
+        }
+
+        return requiredPermissions
+            .Distinct()
+            .ToList();
+    }
+
+    private static IReadOnlyList<PersonalAccessTokenPermission> GetMissingPermissions(
+        ValidatedPersonalAccessToken? token,
+        IReadOnlyList<PersonalAccessTokenPermission> requiredPermissions)
+    {
+        var missingPermissions = new List<PersonalAccessTokenPermission>();
+
+        foreach (var requiredPermission in requiredPermissions)
+        {
+            if (!HasPermission(token, requiredPermission))
+            {
+                missingPermissions.Add(requiredPermission);
+            }
+        }
+
+        return missingPermissions;
+    }
+
+    private static bool HasPermission(
+        ValidatedPersonalAccessToken? token,
+        PersonalAccessTokenPermission permission)
+    {
+        if (token is null)
+        {
+            return false;
+        }
+
+        switch (permission)
+        {
+            case PersonalAccessTokenPermission.BudgetsRead:
+                return token.CanReadBudgets;
+            case PersonalAccessTokenPermission.BudgetsWrite:
+                return token.CanWriteBudgets;
+            case PersonalAccessTokenPermission.BudgetProposalRead:
+                return token.CanReadBudgetProposal;
+            case PersonalAccessTokenPermission.BudgetItemsRead:
+                return token.CanReadBudgetItems;
+            case PersonalAccessTokenPermission.BudgetItemsWrite:
+                return token.CanWriteBudgetItems;
+            case PersonalAccessTokenPermission.BudgetItemTransactionsRead:
+                return token.CanReadBudgetItemTransactions;
+            default:
+                return false;
+        }
     }
 
     private static string CreateSecret()

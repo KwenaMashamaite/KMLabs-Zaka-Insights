@@ -78,4 +78,17 @@ public interface IPersonalAccessTokenService
     Task<ValidatedPersonalAccessToken?> ValidateAsync(
         string secret,
         CancellationToken ct = default);
+
+    /// <summary>
+    /// Validates a personal access token against the exact permissions required by a trusted integration.
+    /// </summary>
+    /// <param name="secret">The complete personal access token secret.</param>
+    /// <param name="requiredPermissions">The granular permission scopes required by the integration.</param>
+    /// <param name="ct">A token used to cancel the request.</param>
+    /// <returns>The token validity, granted permissions, and any required permissions that are missing.</returns>
+    /// <exception cref="InvalidOperationException">No required permission was specified.</exception>
+    Task<PersonalAccessTokenValidationResult> ValidateRequirementsAsync(
+        string secret,
+        IReadOnlyCollection<PersonalAccessTokenPermission> requiredPermissions,
+        CancellationToken ct = default);
 }

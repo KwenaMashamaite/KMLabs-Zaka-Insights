@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using AutoMapper;
 using KMLabs.ZakaInsights.Api.Auth;
 using KMLabs.ZakaInsights.Api.Models;
 using KMLabs.ZakaInsights.Application.Interfaces;
@@ -13,18 +14,22 @@ namespace KMLabs.ZakaInsights.Api.Controllers;
 /// </summary>
 [ApiController]
 [Route("api/personal-access-tokens")]
-[Authorize(Policy = AuthorizationPolicies.SessionOnly)]
 public sealed class PersonalAccessTokensController : ControllerBase
 {
     private readonly IPersonalAccessTokenService _service;
+    private readonly IMapper _mapper;
 
     /// <summary>
     /// Creates a controller for personal access token management.
     /// </summary>
     /// <param name="service">The token lifecycle service.</param>
-    public PersonalAccessTokensController(IPersonalAccessTokenService service)
+    /// <param name="mapper">The object mapper.</param>
+    public PersonalAccessTokensController(
+        IPersonalAccessTokenService service,
+        IMapper mapper)
     {
         _service = service;
+        _mapper = mapper;
     }
 
     /// <summary>
@@ -33,6 +38,7 @@ public sealed class PersonalAccessTokensController : ControllerBase
     /// <param name="ct">Stops the request when the client disconnects.</param>
     /// <returns>Token metadata without token secrets.</returns>
     [HttpGet]
+    [Authorize(Policy = AuthorizationPolicies.SessionOnly)]
     public async Task<IActionResult> GetAll(CancellationToken ct)
     {
         var tokens = await _service.GetAllAsync(UserId, ct);
@@ -50,6 +56,7 @@ public sealed class PersonalAccessTokensController : ControllerBase
     /// <param name="ct">Stops the request when the client disconnects.</param>
     /// <returns>The requested token metadata.</returns>
     [HttpGet("{id:int}")]
+    [Authorize(Policy = AuthorizationPolicies.SessionOnly)]
     public async Task<IActionResult> Get(int id, CancellationToken ct)
     {
         try
@@ -75,6 +82,7 @@ public sealed class PersonalAccessTokensController : ControllerBase
     /// <param name="ct">Stops issuance when the client disconnects.</param>
     /// <returns>The token metadata and one-time secret.</returns>
     [HttpPost]
+    [Authorize(Policy = AuthorizationPolicies.SessionOnly)]
     public async Task<IActionResult> Create(
         CreatePersonalAccessTokenRequest request,
         CancellationToken ct)
@@ -102,6 +110,7 @@ public sealed class PersonalAccessTokensController : ControllerBase
     /// <param name="ct">Stops rotation when the client disconnects.</param>
     /// <returns>The existing token metadata and one-time replacement secret.</returns>
     [HttpPost("{id:int}/revoke")]
+    [Authorize(Policy = AuthorizationPolicies.SessionOnly)]
     public async Task<IActionResult> Revoke(int id, CancellationToken ct)
     {
         try
@@ -127,6 +136,7 @@ public sealed class PersonalAccessTokensController : ControllerBase
     /// <param name="ct">Stops deletion when the client disconnects.</param>
     /// <returns>A confirmation that the token was removed.</returns>
     [HttpDelete("{id:int}")]
+    [Authorize(Policy = AuthorizationPolicies.SessionOnly)]
     public async Task<IActionResult> Delete(int id, CancellationToken ct)
     {
         try
@@ -134,6 +144,38 @@ public sealed class PersonalAccessTokensController : ControllerBase
             await _service.DeleteAsync(UserId, id, ct);
             var result = ApiResponse<object>.SuccessResponse(
                 "Personal access token deleted successfully.");
+
+            return Ok(result);
+        }
+        catch (InvalidOperationException ex)
+        {
+            var result = ApiResponse<object>.ErrorResponse(ex.Message);
+            return BadRequest(result);
+        }
+    }
+
+    /// <summary>
+    /// Validates a user-supplied personal access token for a trusted third party.
+    /// </summary>
+    /// <param name="request">The complete personal access token supplied by the user.</param>
+    /// <param name="ct">Stops validation when the caller disconnects.</param>
+    /// <returns>The token validity, owning account, and exact granular permissions.</returns>
+    [HttpPost("validate")]
+    [Authorize(Policy = AuthorizationPolicies.IntegrationApiKey)]
+    public async Task<IActionResult> Validate(
+        ValidatePersonalAccessTokenRequest request,
+        CancellationToken ct)
+    {
+        try
+        {
+            var validationResult = await _service.ValidateRequirementsAsync(
+                request.Token,
+                request.RequiredPermissions,
+                ct);
+            var validation = _mapper.Map<PersonalAccessTokenValidation>(validationResult);
+            var result = ApiResponse<PersonalAccessTokenValidation>.SuccessResponse(
+                "Personal access token validation completed.",
+                validation);
 
             return Ok(result);
         }
