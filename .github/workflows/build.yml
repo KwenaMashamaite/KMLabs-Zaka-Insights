@@ -17,7 +17,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       KMLABS_GITHUB_USERNAME: ${{ github.actor }}
-      KMLABS_GITHUB_PACKAGES_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      KMLABS_GITHUB_PACKAGES_TOKEN: ${{ secrets.KMLABS_GITHUB_PACKAGES_TOKEN }}
 
     steps:
       - name: Check out source
