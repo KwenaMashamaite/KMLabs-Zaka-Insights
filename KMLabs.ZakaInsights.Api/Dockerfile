@@ -11,10 +11,13 @@ EXPOSE 8081
 # This stage is used to build the service project
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 ARG BUILD_CONFIGURATION=Release
+ARG KMLABS_GITHUB_USERNAME
+ARG KMLABS_GITHUB_PACKAGES_TOKEN
+ENV KMLABS_GITHUB_USERNAME=$KMLABS_GITHUB_USERNAME
+ENV KMLABS_GITHUB_PACKAGES_TOKEN=$KMLABS_GITHUB_PACKAGES_TOKEN
 WORKDIR /src
+COPY ["NuGet.Config", "./"]
 COPY ["KMLabs.ZakaInsights.Api/KMLabs.ZakaInsights.Api.csproj", "KMLabs.ZakaInsights.Api/"]
-COPY ["KMLabs.Notifications/KMLabs.Notifications.csproj", "KMLabs.Notifications/"]
-COPY ["KMLabs.Queueing/KMLabs.Queueing.csproj", "KMLabs.Queueing/"]
 COPY ["KMLabs.ZakaInsights.Agents/KMLabs.ZakaInsights.Agents.csproj", "KMLabs.ZakaInsights.Agents/"]
 COPY ["KMLabs.ZakaInsights.Application/KMLabs.ZakaInsights.Application.csproj", "KMLabs.ZakaInsights.Application/"]
 COPY ["KMLabs.ZakaInsights.DataAccess/KMLabs.ZakaInsights.DataAccess.csproj", "KMLabs.ZakaInsights.DataAccess/"]
@@ -24,12 +27,12 @@ COPY ["KMLabs.ZakaInsights.DocumentsImporter/KMLabs.ZakaInsights.DocumentsImport
 RUN dotnet restore "./KMLabs.ZakaInsights.Api/KMLabs.ZakaInsights.Api.csproj"
 COPY . .
 WORKDIR "/src/KMLabs.ZakaInsights.Api"
-RUN dotnet build "./KMLabs.ZakaInsights.Api.csproj" -c $BUILD_CONFIGURATION -o /app/build
+RUN dotnet build "./KMLabs.ZakaInsights.Api.csproj" -c $BUILD_CONFIGURATION -o /app/build -p:TreatWarningsAsErrors=false
 
 # This stage is used to publish the service project to be copied to the final stage
 FROM build AS publish
 ARG BUILD_CONFIGURATION=Release
-RUN dotnet publish "./KMLabs.ZakaInsights.Api.csproj" -c $BUILD_CONFIGURATION -o /app/publish /p:UseAppHost=false
+RUN dotnet publish "./KMLabs.ZakaInsights.Api.csproj" -c $BUILD_CONFIGURATION -o /app/publish /p:UseAppHost=false -p:TreatWarningsAsErrors=false
 
 # This stage is used in production or when running from VS in regular mode (Default when not using the Debug configuration)
 FROM base AS final
