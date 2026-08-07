@@ -133,19 +133,17 @@ namespace KMLabs.ZakaInsights.Application.Services
 
             var points = dates.Select(date =>
                 {
-                    var latestPoints = accountUtilizations
+                    var matchingPoints = accountUtilizations
                         .Select(utilization => utilization.Points
-                            .Where(point => point.Date.Date <= date)
-                            .OrderBy(point => point.Date)
-                            .LastOrDefault())
+                            .FirstOrDefault(point => point.Date.Date == date))
                         .Where(point => point != null)
                         .Select(point => point!)
                         .ToList();
 
                     return new ZInCreditUtilizationPoint(
                         date,
-                        latestPoints.Sum(point => point.UtilizedAmount),
-                        latestPoints.Sum(point => point.CreditLimit),
+                        matchingPoints.Sum(point => point.UtilizedAmount),
+                        combinedCreditLimit,
                         null);
                 })
                 .ToList();
