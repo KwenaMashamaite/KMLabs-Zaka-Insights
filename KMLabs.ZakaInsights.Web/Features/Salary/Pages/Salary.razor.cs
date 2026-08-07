@@ -38,12 +38,17 @@ namespace KMLabs.ZakaInsights.Web.Features.Salary.Pages
         private bool isPaySlipDocumentDialogOpen;
         private bool isLoadingPaySlipDocument;
         private SalaryView activeView = SalaryView.PaySlips;
+        private SalaryHistorySubView activeSalaryHistoryView = SalaryHistorySubView.History;
         private SalaryLineItemView activeLineItemView = SalaryLineItemView.CostToCompany;
         private SalaryBreakdownBasis breakdownBasis = SalaryBreakdownBasis.Ctc;
         private SalaryHistoryMetric salaryHistoryMetric = SalaryHistoryMetric.All;
         private SalaryHistoryPeriod salaryHistoryPeriod = SalaryHistoryPeriod.SixMonths;
         private DateTime? salaryHistoryFromDate = new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1).AddMonths(-5);
         private DateTime? salaryHistoryToDate = DateTime.Today;
+        private SalaryHistoryMetric salaryIncreaseMetric = SalaryHistoryMetric.All;
+        private SalaryHistoryPeriod salaryIncreasePeriod = SalaryHistoryPeriod.Custom;
+        private DateTime? salaryIncreaseFromDate;
+        private DateTime? salaryIncreaseToDate;
 
         private IReadOnlyList<PaySlip> FilteredPaySlips => paySlips
             .Where(MatchesSearch)
@@ -69,11 +74,60 @@ namespace KMLabs.ZakaInsights.Web.Features.Salary.Pages
 
         private IReadOnlyList<SalaryHistoryPoint> SalaryHistoryPoints => BuildSalaryHistoryPoints();
 
+        private IReadOnlyList<SalaryIncreaseMetricResult> SalaryIncreaseMetrics => BuildSalaryIncreaseMetrics();
+
+        private IReadOnlyList<decimal> SalaryIncreaseChartTicks => Enumerable
+            .Range(0, 6)
+            .Select(index => SalaryIncreaseChartMaxValue * index / 5m)
+            .OrderByDescending(value => value)
+            .ToList();
+
+        private decimal SalaryIncreaseChartMaxValue
+        {
+            get
+            {
+                var maximumValue = SalaryIncreaseMetrics
+                    .SelectMany(metric => new[] { metric.From, metric.To })
+                    .DefaultIfEmpty()
+                    .Max();
+                if (maximumValue <= 0m)
+                {
+                    return 1m;
+                }
+
+                var roughStep = maximumValue / 5m;
+                var magnitude = (decimal)Math.Pow(10, Math.Floor(Math.Log10((double)roughStep)));
+                var normalizedStep = roughStep / magnitude;
+                var step = normalizedStep <= 1m
+                    ? 1m
+                    : normalizedStep <= 2m
+                        ? 2m
+                        : normalizedStep <= 2.5m
+                            ? 2.5m
+                        : normalizedStep <= 5m
+                            ? 5m
+                            : 10m;
+                return step * magnitude * 5m;
+            }
+        }
+
         private bool IsSalaryHistoryCustomDateRange => salaryHistoryPeriod == SalaryHistoryPeriod.Custom;
+
+        private bool IsSalaryIncreaseCustomDateRange => salaryIncreasePeriod == SalaryHistoryPeriod.Custom;
+
+        private string SalaryIncreaseFromLabel => CurrentSalaryIncreaseComparison is { } comparison
+            ? FormatSalaryMonth(comparison.FromMonth)
+            : "—";
+
+        private string SalaryIncreaseToLabel => CurrentSalaryIncreaseComparison is { } comparison
+            ? FormatSalaryMonth(comparison.ToMonth)
+            : "—";
 
         private string ActiveViewTitle => activeView == SalaryView.History
             ? "Salary history"
             : "Salary";
+
+        private SalaryIncreaseComparison? CurrentSalaryIncreaseComparison => BuildSalaryIncreaseComparison();
 
         private IReadOnlyList<PaySlipItem> ActiveLineItems => (SelectedPaySlip, activeLineItemView) switch
         {
@@ -128,6 +182,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Salary.Pages
             try
             {
                 paySlips = await ZakaInsightsClient.GetAsync<IReadOnlyList<PaySlip>>("api/salary/payslips");
+                InitializeSalaryIncreaseDateRange();
                 SyncSelectedPaySlip();
             }
             catch (Exception ex)
@@ -160,6 +215,11 @@ namespace KMLabs.ZakaInsights.Web.Features.Salary.Pages
             activeView = view;
         }
 
+        private void SetSalaryHistoryView(SalaryHistorySubView view)
+        {
+            activeSalaryHistoryView = view;
+        }
+
         private Task OnSalaryHistoryPeriodChanged(SalaryHistoryPeriod value)
         {
             salaryHistoryPeriod = value;
@@ -189,6 +249,36 @@ namespace KMLabs.ZakaInsights.Web.Features.Salary.Pages
         private void SetSalaryHistoryMetric(SalaryHistoryMetric metric)
         {
             salaryHistoryMetric = metric;
+        }
+
+        private Task OnSalaryIncreasePeriodChanged(SalaryHistoryPeriod value)
+        {
+            salaryIncreasePeriod = value;
+            if (value == SalaryHistoryPeriod.Custom)
+            {
+                InitializeSalaryIncreaseDateRange();
+            }
+
+            return Task.CompletedTask;
+        }
+
+        private Task OnSalaryIncreaseFromDateChanged(DateTime? value)
+        {
+            salaryIncreaseFromDate = value;
+            salaryIncreasePeriod = SalaryHistoryPeriod.Custom;
+            return Task.CompletedTask;
+        }
+
+        private Task OnSalaryIncreaseToDateChanged(DateTime? value)
+        {
+            salaryIncreaseToDate = value;
+            salaryIncreasePeriod = SalaryHistoryPeriod.Custom;
+            return Task.CompletedTask;
+        }
+
+        private void SetSalaryIncreaseMetric(SalaryHistoryMetric metric)
+        {
+            salaryIncreaseMetric = metric;
         }
 
         private void SelectPaySlip(PaySlip paySlip)
@@ -349,6 +439,30 @@ namespace KMLabs.ZakaInsights.Web.Features.Salary.Pages
             return string.Format(CurrencyCulture, "R{0:N2}", value);
         }
 
+        private static string FormatSignedCurrency(decimal value)
+        {
+            return value >= 0m
+                ? $"+{FormatCurrency(value)}"
+                : $"-{FormatCurrency(Math.Abs(value))}";
+        }
+
+        private static string FormatPercentage(decimal value)
+        {
+            return value >= 0m
+                ? $"+{value:0.0}%"
+                : $"{value:0.0}%";
+        }
+
+        private static string FormatChartAmount(decimal value)
+        {
+            return value.ToString("#,##0", CurrencyCulture);
+        }
+
+        private static string FormatSalaryMonth(DateTime value)
+        {
+            return value.ToString("MMM yyyy", CultureInfo.InvariantCulture);
+        }
+
         private static ApexCharts.ApexChartOptions<SalaryBreakdownItem> CreateSalaryCtcBreakdownPieOptions()
         {
             var options = ZakaApexChartOptions.CurrencyPie<SalaryBreakdownItem>(useLegend: false);
@@ -492,6 +606,124 @@ namespace KMLabs.ZakaInsights.Web.Features.Salary.Pages
             return points;
         }
 
+        private IReadOnlyList<SalaryIncreaseMetricResult> BuildSalaryIncreaseMetrics()
+        {
+            if (CurrentSalaryIncreaseComparison is not { } comparison)
+            {
+                return [];
+            }
+
+            SalaryIncreaseMetricResult[] metrics =
+            [
+                new(SalaryHistoryMetric.Ctc, "CTC", comparison.FromCtc, comparison.ToCtc),
+                new(SalaryHistoryMetric.Gross, "Gross", comparison.FromGross, comparison.ToGross),
+                new(SalaryHistoryMetric.Deductions, "Deductions", comparison.FromDeductions, comparison.ToDeductions),
+                new(SalaryHistoryMetric.Nett, "Nett", comparison.FromNett, comparison.ToNett)
+            ];
+
+            return metrics
+                .Where(metric => salaryIncreaseMetric == SalaryHistoryMetric.All || metric.Metric == salaryIncreaseMetric)
+                .ToList();
+        }
+
+        private SalaryIncreaseComparison? BuildSalaryIncreaseComparison()
+        {
+            var periodStart = GetSalaryIncreasePeriodStart();
+            var periodEnd = GetSalaryIncreasePeriodEnd();
+            var visiblePaySlips = ProviderPaySlips
+                .Where(paySlip => !periodStart.HasValue || paySlip.SalaryMonth.Date >= periodStart.Value)
+                .Where(paySlip => !periodEnd.HasValue || paySlip.SalaryMonth.Date <= periodEnd.Value)
+                .GroupBy(paySlip => new DateTime(paySlip.SalaryMonth.Year, paySlip.SalaryMonth.Month, 1))
+                .OrderBy(group => group.Key)
+                .Select(group => new SalaryIncreasePeriod(
+                    group.Key,
+                    group.Sum(paySlip => paySlip.CostToCompany),
+                    group.Sum(paySlip => paySlip.GrossPay),
+                    group.Sum(paySlip => paySlip.TotalDeductions),
+                    group.Sum(paySlip => paySlip.NettPay)))
+                .ToList();
+
+            return visiblePaySlips.Count < 2
+                ? null
+                : new SalaryIncreaseComparison(visiblePaySlips[0], visiblePaySlips[^1]);
+        }
+
+        private void InitializeSalaryIncreaseDateRange()
+        {
+            if (salaryIncreaseFromDate.HasValue && salaryIncreaseToDate.HasValue)
+            {
+                return;
+            }
+
+            var providerSalaryMonths = ProviderPaySlips
+                .Select(paySlip => paySlip.SalaryMonth)
+                .ToList();
+            if (providerSalaryMonths.Count == 0)
+            {
+                salaryIncreaseFromDate ??= new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1).AddMonths(-11);
+                salaryIncreaseToDate ??= DateTime.Today;
+                return;
+            }
+
+            var firstMonth = providerSalaryMonths.Min();
+            var lastMonth = providerSalaryMonths.Max();
+            salaryIncreaseFromDate ??= new DateTime(firstMonth.Year, firstMonth.Month, 1);
+            salaryIncreaseToDate ??= new DateTime(
+                lastMonth.Year,
+                lastMonth.Month,
+                DateTime.DaysInMonth(lastMonth.Year, lastMonth.Month));
+        }
+
+        private DateTime? GetSalaryIncreasePeriodStart()
+        {
+            var currentMonth = new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1);
+            return salaryIncreasePeriod switch
+            {
+                SalaryHistoryPeriod.ThreeMonths => currentMonth.AddMonths(-2),
+                SalaryHistoryPeriod.SixMonths => currentMonth.AddMonths(-5),
+                SalaryHistoryPeriod.TwelveMonths => currentMonth.AddMonths(-11),
+                SalaryHistoryPeriod.Custom => salaryIncreaseFromDate?.Date,
+                _ => null
+            };
+        }
+
+        private DateTime? GetSalaryIncreasePeriodEnd()
+        {
+            return salaryIncreasePeriod == SalaryHistoryPeriod.Custom
+                ? salaryIncreaseToDate?.Date
+                : DateTime.Today;
+        }
+
+        private decimal GetIncreaseBarHeight(decimal value)
+        {
+            if (value <= 0m)
+            {
+                return 0m;
+            }
+
+            return Math.Min(100m, value / SalaryIncreaseChartMaxValue * 100m);
+        }
+
+        private decimal GetChartTickPosition(decimal value)
+        {
+            return Math.Min(100m, Math.Max(0m, value / SalaryIncreaseChartMaxValue * 100m));
+        }
+
+        private string GetChartTickStyle(decimal value)
+        {
+            return $"bottom: {GetChartTickPosition(value):0.##}%;";
+        }
+
+        private string GetIncreaseBarStyle(decimal value)
+        {
+            return $"height: {GetIncreaseBarHeight(value):0.##}%;";
+        }
+
+        private string GetIncreaseBarsStyle()
+        {
+            return $"grid-template-columns: repeat({Math.Max(1, SalaryIncreaseMetrics.Count)}, minmax(0, 1fr));";
+        }
+
         private DateTime? GetSalaryHistoryPeriodStart()
         {
             var currentMonth = new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1);
@@ -517,14 +749,41 @@ namespace KMLabs.ZakaInsights.Web.Features.Salary.Pages
             return $"{selectedProvider}:{salaryHistoryPeriod}:{salaryHistoryMetric}:{salaryHistoryFromDate:O}:{salaryHistoryToDate:O}";
         }
 
+        private string GetSalaryBreakdownChartKey()
+        {
+            return $"{SelectedPaySlip?.Id}:{breakdownBasis}";
+        }
+
         private string GetViewButtonClass(SalaryView view)
         {
             return activeView == view ? "active-view-button" : string.Empty;
         }
 
+        private string GetSalaryHistoryViewButtonClass(SalaryHistorySubView view)
+        {
+            return activeSalaryHistoryView == view ? "active-view-button" : string.Empty;
+        }
+
         private string GetSalaryHistoryMetricButtonClass(SalaryHistoryMetric metric)
         {
             return salaryHistoryMetric == metric ? "active-view-button" : string.Empty;
+        }
+
+        private string GetSalaryIncreaseMetricButtonClass(SalaryHistoryMetric metric)
+        {
+            return salaryIncreaseMetric == metric ? "active-view-button" : string.Empty;
+        }
+
+        private static string GetSalaryIncreaseMetricClass(SalaryHistoryMetric metric)
+        {
+            return metric switch
+            {
+                SalaryHistoryMetric.Ctc => "ctc",
+                SalaryHistoryMetric.Gross => "gross",
+                SalaryHistoryMetric.Deductions => "deductions",
+                SalaryHistoryMetric.Nett => "nett",
+                _ => string.Empty
+            };
         }
 
         private string GetLineItemViewButtonClass(SalaryLineItemView view)
@@ -536,6 +795,12 @@ namespace KMLabs.ZakaInsights.Web.Features.Salary.Pages
         {
             PaySlips,
             History
+        }
+
+        private enum SalaryHistorySubView
+        {
+            History,
+            Increase
         }
 
         private enum SalaryHistoryMetric
@@ -584,5 +849,50 @@ namespace KMLabs.ZakaInsights.Web.Features.Salary.Pages
             decimal Gross,
             decimal Nett,
             decimal Deductions);
+
+        private sealed record SalaryIncreasePeriod(
+            DateTime Month,
+            decimal Ctc,
+            decimal Gross,
+            decimal Deductions,
+            decimal Nett);
+
+        private sealed record SalaryIncreaseComparison(
+            SalaryIncreasePeriod From,
+            SalaryIncreasePeriod To)
+        {
+            public DateTime FromMonth => From.Month;
+
+            public DateTime ToMonth => To.Month;
+
+            public decimal FromCtc => From.Ctc;
+
+            public decimal ToCtc => To.Ctc;
+
+            public decimal FromGross => From.Gross;
+
+            public decimal ToGross => To.Gross;
+
+            public decimal FromDeductions => From.Deductions;
+
+            public decimal ToDeductions => To.Deductions;
+
+            public decimal FromNett => From.Nett;
+
+            public decimal ToNett => To.Nett;
+        }
+
+        private sealed record SalaryIncreaseMetricResult(
+            SalaryHistoryMetric Metric,
+            string Name,
+            decimal From,
+            decimal To)
+        {
+            public decimal Increase => To - From;
+
+            public decimal Percentage => From == 0m
+                ? 0m
+                : Increase / From * 100m;
+        }
     }
 }
