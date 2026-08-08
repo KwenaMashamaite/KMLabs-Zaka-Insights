@@ -1566,7 +1566,10 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
                     }
 
                     await LoadSalariesAsync();
-                    selectedSalaryKey = GetInitialSalaryKey();
+                    var createdBudget = created.FirstOrDefault();
+                    selectedSalaryKey = createdBudget != null && salaries.Any(salary => salary.Id == createdBudget.Id)
+                        ? GetSalaryKey(createdBudget)
+                        : GetInitialSalaryKey();
                     ApplySelectedBudgetMonthToBudgetDates();
                     isSalaryDialogOpen = false;
                     isSalaryConfirmationOpen = false;
