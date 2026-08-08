@@ -629,14 +629,69 @@
                                                    OnClick="() => SetBudgetDetailView(BudgetDetailView.Breakdown)">
                                             Breakdown
                                         </MudButton>
+                                        @if (CanViewRecurringBudgetHistory)
+                                        {
+                                            <MudButton Class="@GetBudgetViewButtonClass(BudgetDetailView.SpendingHistory)"
+                                                       OnClick="() => SetBudgetDetailView(BudgetDetailView.SpendingHistory)">
+                                                Spend history
+                                            </MudButton>
+                                        }
                                     </MudButtonGroup>
-                                    <strong>@budgetTransactions.Count</strong>
+                                    <strong>@BudgetDetailViewCount</strong>
                                 </div>
                             </div>
 
                             @if (isLoadingTransactions)
                             {
                                 <AppLoading Message="Loading transactions..." Compact="true" />
+                            }
+                            else if (budgetDetailView == BudgetDetailView.SpendingHistory)
+                            {
+                                @if (SelectedRecurringBudgetHistory.Count == 0)
+                                {
+                                    <div class="budget-empty-state">
+                                        <strong>No spending history available</strong>
+                                        <span>Previous periods for this recurring budget item do not contain spending yet.</span>
+                                    </div>
+                                }
+                                else
+                                {
+                                    <section class="budget-recurring-history" aria-labelledby="budget-recurring-history-title">
+                                        <div class="panel-subheading budget-recurring-history-heading">
+                                            <span id="budget-recurring-history-title">Spending history</span>
+                                            <strong>@SelectedRecurringBudgetHistory.Count.ToString("N0") periods</strong>
+                                        </div>
+                                        <div class="budget-recurring-history-summary">
+                                            <div>
+                                                <small>Total spent</small>
+                                                <strong>@FormatCurrency(SelectedRecurringBudgetHistoryTotal)</strong>
+                                            </div>
+                                            <div>
+                                                <small>Average per period</small>
+                                                <strong>@FormatCurrency(SelectedRecurringBudgetHistoryAverage)</strong>
+                                            </div>
+                                        </div>
+                                        <div class="budget-recurring-history-table">
+                                            <table>
+                                                <thead>
+                                                    <tr>
+                                                        <th>Period</th>
+                                                        <th>Spent</th>
+                                                    </tr>
+                                                </thead>
+                                                <tbody>
+                                                    @foreach (var historyItem in SelectedRecurringBudgetHistory)
+                                                    {
+                                                        <tr>
+                                                            <td>@FormatMonth(historyItem.Month)</td>
+                                                            <td>@FormatCurrency(historyItem.SpentAmount)</td>
+                                                        </tr>
+                                                    }
+                                                </tbody>
+                                            </table>
+                                        </div>
+                                    </section>
+                                }
                             }
                             else if (budgetTransactions.Count == 0)
                             {

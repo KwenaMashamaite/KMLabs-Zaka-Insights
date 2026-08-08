@@ -198,6 +198,46 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
         private IReadOnlyList<BudgetRuleDisplayRow> SelectedBudgetRuleRows =>
             SelectedBudget == null ? [] : GetBudgetRuleRows(SelectedBudget.Rules);
 
+        private IReadOnlyList<BudgetRecurringHistoryRow> SelectedRecurringBudgetHistory
+        {
+            get
+            {
+                if (SelectedBudget is not { IsRecurring: true } selectedBudget)
+                {
+                    return [];
+                }
+
+                return budgets
+                    .Where(budget => budget.IsRecurring)
+                    .Where(budget => budget.BudgetMonth.HasValue)
+                    .Where(budget => budget.IsComponent == selectedBudget.IsComponent)
+                    .Where(budget => string.Equals(
+                        budget.Name,
+                        selectedBudget.Name,
+                        StringComparison.OrdinalIgnoreCase))
+                    .Where(budget => string.Equals(
+                        budget.ParentBudgetItemName,
+                        selectedBudget.ParentBudgetItemName,
+                        StringComparison.OrdinalIgnoreCase))
+                    .GroupBy(budget => new DateTime(
+                        budget.BudgetMonth!.Value.Year,
+                        budget.BudgetMonth.Value.Month,
+                        1))
+                    .Select(group => new BudgetRecurringHistoryRow(
+                        group.Key,
+                        group.Sum(budget => budget.SpentAmount)))
+                    .OrderByDescending(item => item.Month)
+                    .ToList();
+            }
+        }
+
+        private decimal SelectedRecurringBudgetHistoryTotal => SelectedRecurringBudgetHistory
+            .Sum(item => item.SpentAmount);
+
+        private decimal SelectedRecurringBudgetHistoryAverage => SelectedRecurringBudgetHistory.Count == 0
+            ? 0m
+            : SelectedRecurringBudgetHistoryTotal / SelectedRecurringBudgetHistory.Count;
+
         private IReadOnlyList<BudgetRuleDisplayRow> BudgetDialogRuleRows => GetBudgetRuleRows(budgetRules);
 
         private decimal SelectedSalaryBudgetedAmount => SelectedSalary == null
@@ -351,8 +391,16 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
         {
             BudgetDetailView.DailySpend => "Daily spend",
             BudgetDetailView.Breakdown => "Budget item breakdown",
+            BudgetDetailView.SpendingHistory => "Spending history",
             _ => "Contributing transactions"
         };
+
+        private int BudgetDetailViewCount => budgetDetailView == BudgetDetailView.SpendingHistory
+            ? SelectedRecurringBudgetHistory.Count
+            : budgetTransactions.Count;
+
+        private bool CanViewRecurringBudgetHistory =>
+            SelectedBudget?.IsRecurring == true && SelectedRecurringBudgetHistory.Count > 0;
 
         private string BudgetDetailContextLabel => SelectedBudget?.IsComponent == true
             ? "Selected child budget item"
@@ -700,6 +748,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
         private async Task SelectBudget(int budgetId)
         {
             selectedBudgetItemId = budgetId;
+            EnsureBudgetDetailViewAvailable();
             actionErrorMessage = null;
             await LoadBudgetTransactionsAsync();
         }
@@ -709,6 +758,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
             budgetListSearch = args.Value?.ToString();
             var previousBudgetId = selectedBudgetItemId;
             EnsureSelectedBudgetBelongsToSelectedMonth();
+            EnsureBudgetDetailViewAvailable();
 
             if (previousBudgetId != selectedBudgetItemId)
             {
@@ -736,6 +786,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
         {
             selectedSalaryKey = value;
             EnsureSelectedBudgetBelongsToSelectedMonth();
+            EnsureBudgetDetailViewAvailable();
             ApplySelectedBudgetMonthToBudgetDates();
             actionErrorMessage = null;
             await LoadBudgetTransactionsAsync();
@@ -744,6 +795,11 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
 
         private void SetBudgetDetailView(BudgetDetailView view)
         {
+            if (view == BudgetDetailView.SpendingHistory && !CanViewRecurringBudgetHistory)
+            {
+                return;
+            }
+
             budgetDetailView = view;
         }
 
@@ -1378,16 +1434,27 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
             if (SelectedSalary == null)
             {
                 selectedBudgetItemId = null;
+                EnsureBudgetDetailViewAvailable();
                 return;
             }
 
             var monthBudgets = VisibleBudgets;
             if (selectedBudgetItemId.HasValue && monthBudgets.Any(budget => budget.Id == selectedBudgetItemId.Value))
             {
+                EnsureBudgetDetailViewAvailable();
                 return;
             }
 
             selectedBudgetItemId = monthBudgets.FirstOrDefault()?.Id;
+            EnsureBudgetDetailViewAvailable();
+        }
+
+        private void EnsureBudgetDetailViewAvailable()
+        {
+            if (budgetDetailView == BudgetDetailView.SpendingHistory && !CanViewRecurringBudgetHistory)
+            {
+                budgetDetailView = BudgetDetailView.Transactions;
+            }
         }
 
         private async Task ExecuteBudgetActionAsync(Func<Task> action)
@@ -2251,7 +2318,8 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
         {
             Transactions,
             DailySpend,
-            Breakdown
+            Breakdown,
+            SpendingHistory
         }
 
         private enum BudgetAmountEntryMode
@@ -2316,6 +2384,10 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
             DescriptionMatchType? DescriptionMatchType);
 
         private sealed record DailySpendPoint(DateTime Date, decimal Amount);
+
+        private sealed record BudgetRecurringHistoryRow(
+            DateTime Month,
+            decimal SpentAmount);
 
         private sealed record BudgetBreakdownItem(
             string Name,
