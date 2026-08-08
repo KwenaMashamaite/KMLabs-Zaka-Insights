@@ -549,7 +549,7 @@ namespace KMLabs.ZakaInsights.DocumentsImporter.Statements.Banks.Discovery.Parse
             details = details.Replace("!!", "", StringComparison.OrdinalIgnoreCase).Trim();
             details = NormalizeTransactionPrefix(details);
 
-            return details is "POS Purchase" or "ATM Cash" or "Transfer" or "Fee";
+            return details is "POS Purchase" or "Purchase" or "ATM Cash" or "Transfer" or "Fee";
         }
 
         private static bool IsTransactionTableEnd(string line, bool isSavings = false)
