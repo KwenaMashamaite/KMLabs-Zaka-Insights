@@ -671,6 +671,10 @@
                                                            OnClick="() => SetRecurringHistoryView(RecurringHistoryView.Trend)">
                                                     Trend
                                                 </MudButton>
+                                                <MudButton Class="@GetRecurringHistoryViewButtonClass(RecurringHistoryView.BudgetVsActual)"
+                                                           OnClick="() => SetRecurringHistoryView(RecurringHistoryView.BudgetVsActual)">
+                                                    Budget vs actual
+                                                </MudButton>
                                             </MudButtonGroup>
                                         </div>
                                         <div class="budget-recurring-history-summary">
@@ -714,13 +718,31 @@
                                                     <ApexCharts.ApexChart @key="RecurringHistoryChartKey"
                                                                          TItem="BudgetRecurringHistoryRow"
                                                                          Height="300"
-                                                                         Options="@(recurringHistoryView == RecurringHistoryView.Trend ? recurringHistoryTrendChartOptions : recurringHistoryBarChartOptions)">
-                                                        <ApexCharts.ApexPointSeries TItem="BudgetRecurringHistoryRow"
-                                                                                     Items="SelectedRecurringBudgetHistoryForChart"
-                                                                                     Name="Spent"
-                                                                                     SeriesType="@(recurringHistoryView == RecurringHistoryView.Trend ? ApexCharts.SeriesType.Line : ApexCharts.SeriesType.Bar)"
-                                                                                     XValue="item => FormatMonth(item.Month)"
-                                                                                     YValue="item => item.SpentAmount" />
+                                                                         Options="GetRecurringHistoryChartOptions()">
+                                                        @if (recurringHistoryView == RecurringHistoryView.BudgetVsActual)
+                                                        {
+                                                            <ApexCharts.ApexPointSeries TItem="BudgetRecurringHistoryRow"
+                                                                                         Items="SelectedRecurringBudgetHistoryForChart"
+                                                                                         Name="Budget"
+                                                                                         SeriesType="ApexCharts.SeriesType.Line"
+                                                                                         XValue="item => FormatMonth(item.Month)"
+                                                                                         YValue="item => item.BudgetAmount" />
+                                                            <ApexCharts.ApexPointSeries TItem="BudgetRecurringHistoryRow"
+                                                                                         Items="SelectedRecurringBudgetHistoryForChart"
+                                                                                         Name="Actual spend"
+                                                                                         SeriesType="ApexCharts.SeriesType.Line"
+                                                                                         XValue="item => FormatMonth(item.Month)"
+                                                                                         YValue="item => item.SpentAmount" />
+                                                        }
+                                                        else
+                                                        {
+                                                            <ApexCharts.ApexPointSeries TItem="BudgetRecurringHistoryRow"
+                                                                                         Items="SelectedRecurringBudgetHistoryForChart"
+                                                                                         Name="Spent"
+                                                                                         SeriesType="@GetRecurringHistoryChartSeriesType()"
+                                                                                         XValue="item => FormatMonth(item.Month)"
+                                                                                         YValue="item => item.SpentAmount" />
+                                                        }
                                                     </ApexCharts.ApexChart>
                                                 </div>
                                             </div>

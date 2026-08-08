@@ -89,6 +89,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
         private readonly ApexCharts.ApexChartOptions<BudgetBreakdownItem> budgetBreakdownPieLegendOptions = ZakaApexChartOptions.CurrencyPie<BudgetBreakdownItem>(useLegend: true);
         private readonly ApexCharts.ApexChartOptions<BudgetRecurringHistoryRow> recurringHistoryBarChartOptions = CreateRecurringHistoryChartOptions();
         private readonly ApexCharts.ApexChartOptions<BudgetRecurringHistoryRow> recurringHistoryTrendChartOptions = CreateRecurringHistoryTrendChartOptions();
+        private readonly ApexCharts.ApexChartOptions<BudgetRecurringHistoryRow> recurringHistoryBudgetVsActualChartOptions = CreateRecurringHistoryBudgetVsActualChartOptions();
 
         [Inject]
         private IZakaInsightsClient ZakaInsightsClient { get; set; } = default!;
@@ -496,6 +497,46 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
             };
 
             return options;
+        }
+
+        private static ApexCharts.ApexChartOptions<BudgetRecurringHistoryRow> CreateRecurringHistoryBudgetVsActualChartOptions()
+        {
+            var options = CreateRecurringHistoryTrendChartOptions();
+            options.Colors = ["#38bdf8", "#f59e0b"];
+            options.Legend = new ApexCharts.Legend
+            {
+                Show = true,
+                Position = ApexCharts.LegendPosition.Bottom
+            };
+            options.Yaxis =
+            [
+                new ApexCharts.YAxis
+                {
+                    Title = new ApexCharts.AxisTitle
+                    {
+                        Text = "Amount (R)"
+                    }
+                }
+            ];
+
+            return options;
+        }
+
+        private ApexCharts.ApexChartOptions<BudgetRecurringHistoryRow> GetRecurringHistoryChartOptions()
+        {
+            return recurringHistoryView switch
+            {
+                RecurringHistoryView.Trend => recurringHistoryTrendChartOptions,
+                RecurringHistoryView.BudgetVsActual => recurringHistoryBudgetVsActualChartOptions,
+                _ => recurringHistoryBarChartOptions
+            };
+        }
+
+        private ApexCharts.SeriesType GetRecurringHistoryChartSeriesType()
+        {
+            return recurringHistoryView == RecurringHistoryView.Trend
+                ? ApexCharts.SeriesType.Line
+                : ApexCharts.SeriesType.Bar;
         }
 
         private IReadOnlyList<BudgetBreakdownItem> SelectedBudgetBreakdownItems
@@ -2435,7 +2476,8 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
         {
             Table,
             BarGraph,
-            Trend
+            Trend,
+            BudgetVsActual
         }
 
         private sealed record BudgetIconOption(string Key, string Label, string Icon);
