@@ -603,19 +603,6 @@
                             <div class="panel-subheading budget-transactions-heading">
                                 <span>@BudgetDetailViewTitle</span>
                                 <div class="budget-view-tabs">
-                                    @if (budgetDetailView == BudgetDetailView.DailySpend)
-                                    {
-                                        <MudButtonGroup Color="Color.Primary" Variant="Variant.Outlined" Size="Size.Small">
-                                            <MudButton Class="@GetDailySpendChartButtonClass(DailySpendChartView.Bar)"
-                                                       OnClick="() => SetDailySpendChartView(DailySpendChartView.Bar)">
-                                                Bar graph
-                                            </MudButton>
-                                            <MudButton Class="@GetDailySpendChartButtonClass(DailySpendChartView.Movement)"
-                                                       OnClick="() => SetDailySpendChartView(DailySpendChartView.Movement)">
-                                                Movement
-                                            </MudButton>
-                                        </MudButtonGroup>
-                                    }
                                     <MudButtonGroup Color="Color.Primary" Variant="Variant.Outlined" Size="Size.Small">
                                         <MudButton Class="@GetBudgetViewButtonClass(BudgetDetailView.Transactions)"
                                                    OnClick="() => SetBudgetDetailView(BudgetDetailView.Transactions)">
@@ -750,6 +737,43 @@
                                     </section>
                                 }
                             }
+                            else if (budgetDetailView == BudgetDetailView.DailySpend)
+                            {
+                                <div class="budget-view-tabs">
+                                    <MudButtonGroup Color="Color.Primary" Variant="Variant.Outlined" Size="Size.Small">
+                                        <MudButton Class="@GetDailySpendChartButtonClass(DailySpendChartView.Bar)"
+                                                   OnClick="() => SetDailySpendChartView(DailySpendChartView.Bar)">
+                                            Bar graph
+                                        </MudButton>
+                                        <MudButton Class="@GetDailySpendChartButtonClass(DailySpendChartView.Movement)"
+                                                   OnClick="() => SetDailySpendChartView(DailySpendChartView.Movement)">
+                                            Movement
+                                        </MudButton>
+                                    </MudButtonGroup>
+                                </div>
+                                @if (budgetTransactions.Count == 0)
+                                {
+                                    <div class="budget-empty-state">
+                                        <strong>No matching transactions</strong>
+                                        <span>Adjust the budget rules or date range to include spending.</span>
+                                    </div>
+                                }
+                                else
+                                {
+                                    <div class="apex-chart-scroll" style="--apex-min-width: @GetDailySpendChartMinWidth()">
+                                        <div class="apex-chart-panel">
+                                            <ApexCharts.ApexChart @key="DailySpendChartKey" TItem="DailySpendPoint" Height="300" Options="dailySpendChartOptions">
+                                                <ApexCharts.ApexPointSeries TItem="DailySpendPoint"
+                                                                     Items="DailySpendPoints"
+                                                                     Name="@(dailySpendChartView == DailySpendChartView.Bar ? "Daily spend" : "Daily spend movement")"
+                                                                     SeriesType="@(dailySpendChartView == DailySpendChartView.Bar ? ApexCharts.SeriesType.Bar : ApexCharts.SeriesType.Line)"
+                                                                     XValue="point => FormatShortDate(point.Date)"
+                                                                     YValue="point => point.Amount" />
+                                            </ApexCharts.ApexChart>
+                                        </div>
+                                    </div>
+                                }
+                            }
                             else if (budgetTransactions.Count == 0)
                             {
                                 <div class="budget-empty-state">
@@ -868,21 +892,6 @@
                                                 </div>
                                             </div>
                                         }
-                                    </div>
-                                }
-                                else
-                                {
-                                    <div class="apex-chart-scroll" style="--apex-min-width: @GetDailySpendChartMinWidth()">
-                                        <div class="apex-chart-panel">
-                                            <ApexCharts.ApexChart @key="DailySpendChartKey" TItem="DailySpendPoint" Height="300" Options="dailySpendChartOptions">
-                                                <ApexCharts.ApexPointSeries TItem="DailySpendPoint"
-                                                                 Items="DailySpendPoints"
-                                                                 Name="@(dailySpendChartView == DailySpendChartView.Bar ? "Daily spend" : "Daily spend movement")"
-                                                                 SeriesType="@(dailySpendChartView == DailySpendChartView.Bar ? ApexCharts.SeriesType.Bar : ApexCharts.SeriesType.Line)"
-                                                                 XValue="point => FormatShortDate(point.Date)"
-                                                                 YValue="point => point.Amount" />
-                                            </ApexCharts.ApexChart>
-                                        </div>
                                     </div>
                                 }
                             }
