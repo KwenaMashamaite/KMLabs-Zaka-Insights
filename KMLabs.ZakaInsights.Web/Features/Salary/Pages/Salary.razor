@@ -510,6 +510,11 @@
                                                    OnClick="() => SetSalaryAnnualMetric(SalaryHistoryMetric.All)">All metrics</MudButton>
                                         <MudButton Class="@GetSalaryAnnualMetricButtonClass(SalaryHistoryMetric.Ctc)"
                                                    OnClick="() => SetSalaryAnnualMetric(SalaryHistoryMetric.Ctc)">CTC</MudButton>
+                                        @if (HasAnnualBonusData)
+                                        {
+                                            <MudButton Class="@GetSalaryAnnualMetricButtonClass(SalaryHistoryMetric.Bonus)"
+                                                       OnClick="() => SetSalaryAnnualMetric(SalaryHistoryMetric.Bonus)">Bonus</MudButton>
+                                        }
                                         <MudButton Class="@GetSalaryAnnualMetricButtonClass(SalaryHistoryMetric.Gross)"
                                                    OnClick="() => SetSalaryAnnualMetric(SalaryHistoryMetric.Gross)">Gross</MudButton>
                                         <MudButton Class="@GetSalaryAnnualMetricButtonClass(SalaryHistoryMetric.Deductions)"
@@ -530,10 +535,7 @@
                             else
                             {
                                 <div class="salary-annual-content">
-                                    <section class="salary-annual-chart-panel" aria-labelledby="salary-annual-chart-title">
-                                        <div class="salary-annual-chart-heading">
-                                            <h3 id="salary-annual-chart-title">Annual salary by year</h3>
-                                        </div>
+                                    <section class="salary-annual-chart-panel" aria-label="Annual salary chart">
                                         <div class="salary-annual-chart">
                                             <div class="salary-annual-y-axis" aria-label="Amount in rand">
                                                 <span class="salary-annual-axis-title">Amount (R)</span>
@@ -570,6 +572,15 @@
                                                 </div>
                                                 <span class="salary-annual-x-axis-title">Year</span>
                                             </div>
+                                        </div>
+                                        <div class="salary-annual-chart-legend" aria-label="Annual salary chart legend">
+                                            @foreach (var metric in SalaryAnnualMetricColumns)
+                                            {
+                                                <span>
+                                                    <i class="salary-annual-legend-swatch @GetSalaryIncreaseMetricClass(metric.Metric)" aria-hidden="true"></i>
+                                                    @metric.Name
+                                                </span>
+                                            }
                                         </div>
                                     </section>
 

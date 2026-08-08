@@ -80,15 +80,28 @@ namespace KMLabs.ZakaInsights.Web.Features.Salary.Pages
 
         private IReadOnlyList<SalaryAnnualRow> SalaryAnnualRows => BuildSalaryAnnualRows();
 
+        private bool HasAnnualBonusData => SalaryAnnualRows.Any(row => row.Bonus != 0m);
+
+        private SalaryHistoryMetric EffectiveSalaryAnnualMetric =>
+            salaryAnnualMetric == SalaryHistoryMetric.Bonus && !HasAnnualBonusData
+                ? SalaryHistoryMetric.All
+                : salaryAnnualMetric;
+
         private IReadOnlyList<SalaryAnnualMetricDefinition> SalaryAnnualMetricColumns =>
-        new SalaryAnnualMetricDefinition[]
+        new List<SalaryAnnualMetricDefinition>
         {
-            new(SalaryHistoryMetric.Ctc, "CTC"),
-            new(SalaryHistoryMetric.Gross, "Gross"),
-            new(SalaryHistoryMetric.Deductions, "Deductions"),
-            new(SalaryHistoryMetric.Nett, "Nett")
+            new(SalaryHistoryMetric.Ctc, "CTC")
         }
-        .Where(metric => salaryAnnualMetric == SalaryHistoryMetric.All || metric.Metric == salaryAnnualMetric)
+        .Concat(HasAnnualBonusData
+            ? [new SalaryAnnualMetricDefinition(SalaryHistoryMetric.Bonus, "Bonus")]
+            : [])
+        .Concat(
+        [
+            new SalaryAnnualMetricDefinition(SalaryHistoryMetric.Gross, "Gross"),
+            new SalaryAnnualMetricDefinition(SalaryHistoryMetric.Deductions, "Deductions"),
+            new SalaryAnnualMetricDefinition(SalaryHistoryMetric.Nett, "Nett")
+        ])
+        .Where(metric => EffectiveSalaryAnnualMetric == SalaryHistoryMetric.All || metric.Metric == EffectiveSalaryAnnualMetric)
         .ToList();
 
         private IReadOnlyList<decimal> SalaryIncreaseChartTicks => Enumerable
@@ -147,17 +160,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Salary.Pages
 
                 var roughStep = maximumValue / 5m;
                 var magnitude = (decimal)Math.Pow(10, Math.Floor(Math.Log10((double)roughStep)));
-                var normalizedStep = roughStep / magnitude;
-                var step = normalizedStep <= 1m
-                    ? 1m
-                    : normalizedStep <= 2m
-                        ? 2m
-                        : normalizedStep <= 2.5m
-                            ? 2.5m
-                            : normalizedStep <= 5m
-                                ? 5m
-                                : 10m;
-                return step * magnitude * 5m * 1.1m;
+                return Math.Ceiling(maximumValue * 1.1m / magnitude) * magnitude;
             }
         }
 
@@ -736,10 +739,18 @@ namespace KMLabs.ZakaInsights.Web.Features.Salary.Pages
                 .Select(group => new SalaryAnnualRow(
                     group.Key,
                     group.Sum(paySlip => paySlip.CostToCompany),
+                    group.Sum(GetBonusAmount),
                     group.Sum(paySlip => paySlip.GrossPay),
                     group.Sum(paySlip => paySlip.TotalDeductions),
                     group.Sum(paySlip => paySlip.NettPay)))
                 .ToList();
+        }
+
+        private static decimal GetBonusAmount(PaySlip paySlip)
+        {
+            return paySlip.Earnings
+                .Where(IsBonusItem)
+                .Sum(item => item.Amount);
         }
 
         private static decimal GetAnnualMetricValue(SalaryAnnualRow row, SalaryHistoryMetric metric)
@@ -747,6 +758,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Salary.Pages
             return metric switch
             {
                 SalaryHistoryMetric.Ctc => row.Ctc,
+                SalaryHistoryMetric.Bonus => row.Bonus,
                 SalaryHistoryMetric.Gross => row.Gross,
                 SalaryHistoryMetric.Deductions => row.Deductions,
                 SalaryHistoryMetric.Nett => row.Nett,
@@ -885,7 +897,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Salary.Pages
 
         private string GetAnnualDetailsGridStyle()
         {
-            return $"grid-template-columns: minmax(54px, .8fr) repeat({Math.Max(1, SalaryAnnualMetricColumns.Count)}, minmax(80px, 1fr));";
+            return $"grid-template-columns: minmax(0, .8fr) repeat({Math.Max(1, SalaryAnnualMetricColumns.Count)}, minmax(0, 1fr));";
         }
 
         private DateTime? GetSalaryHistoryPeriodStart()
@@ -965,6 +977,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Salary.Pages
             return metric switch
             {
                 SalaryHistoryMetric.Ctc => "ctc",
+                SalaryHistoryMetric.Bonus => "bonus",
                 SalaryHistoryMetric.Gross => "gross",
                 SalaryHistoryMetric.Deductions => "deductions",
                 SalaryHistoryMetric.Nett => "nett",
@@ -999,6 +1012,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Salary.Pages
         {
             All,
             Ctc,
+            Bonus,
             Gross,
             Nett,
             Deductions
@@ -1090,6 +1104,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Salary.Pages
         private sealed record SalaryAnnualRow(
             int Year,
             decimal Ctc,
+            decimal Bonus,
             decimal Gross,
             decimal Deductions,
             decimal Nett);
