@@ -141,8 +141,12 @@
                                 </div>
                             </div>
 
-                            <div class="budget-stats salary-total-strip">
+                            <div class="@SalaryTotalStripClass">
                                 <div><span>Cost to company</span><strong>@FormatCurrency(SelectedPaySlip.CostToCompany)</strong></div>
+                                @if (SelectedPaySlipBonusAmount is { } bonusAmount)
+                                {
+                                    <div><span>Bonus</span><strong>@FormatCurrency(bonusAmount)</strong></div>
+                                }
                                 <div><span>Gross pay</span><strong>@FormatCurrency(SelectedPaySlip.GrossPay)</strong></div>
                                 <div><span>Total deductions</span><strong>@FormatCurrency(SelectedPaySlip.TotalDeductions)</strong></div>
                                 <div><span>Nett pay</span><strong>@FormatCurrency(SelectedPaySlip.NettPay)</strong></div>

@@ -24,6 +24,7 @@
 .salary-placeholder { display: grid; place-content: center; justify-items: center; gap: 8px; height: 100%; color: var(--app-muted); text-align: center; }
 .salary-placeholder strong { color: var(--app-text); font-size: 1.05rem; }
 .salary-total-strip { grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 18px; }
+.salary-total-strip-with-bonus { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 .salary-total-strip > div { min-height: 112px; }
 .salary-breakdown-panel { display: grid; gap: 14px; padding: 0 18px 18px; }
 .salary-view-tabs { display: flex; justify-content: flex-end; }
