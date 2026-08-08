@@ -1457,7 +1457,7 @@ namespace KMLabs.ZakaInsights.Application.Services
 
             return RuleCategoryMatches(rule, transaction) &&
                 !string.IsNullOrWhiteSpace(rule.DescriptionValue) &&
-                ContainsWholeTerm(transaction.Description, rule.DescriptionValue.Trim());
+                ContainsRulePhrase(transaction.Description, rule.DescriptionValue.Trim());
         }
 
         private static bool RuleCategoryMatches(BudgetRuleEntity rule, BudgetTransaction transaction)
@@ -2654,21 +2654,22 @@ namespace KMLabs.ZakaInsights.Application.Services
             return rule.DescriptionMatchType switch
             {
                 EntityDescriptionMatchType.Equals => string.Equals(description, value, StringComparison.OrdinalIgnoreCase),
-                EntityDescriptionMatchType.NotContains => !ContainsWholeTerm(description, value),
-                _ => ContainsWholeTerm(description, value)
+                EntityDescriptionMatchType.NotContains => !ContainsRulePhrase(description, value),
+                _ => ContainsRulePhrase(description, value)
             };
         }
 
-        private static bool ContainsWholeTerm(string description, string value)
+        private static bool ContainsRulePhrase(string description, string value)
         {
             if (string.IsNullOrWhiteSpace(value))
             {
                 return true;
             }
 
+            // Preserve the existing term-start boundary while allowing the provider to append a subword.
             return Regex.IsMatch(
                 description,
-                $@"(?<![A-Za-z0-9]){Regex.Escape(value.Trim())}(?![A-Za-z0-9])",
+                $@"(?<![A-Za-z0-9]){Regex.Escape(value.Trim())}",
                 RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
         }
 

@@ -957,7 +957,7 @@ public sealed class BudgetServiceTests
                 UserId = CurrentUserId,
                 Provider = "Capitec",
                 Category = "Food",
-                DescriptionValue = "market",
+                DescriptionValue = "Corner Market",
                 DescriptionMatchType = EntityDescriptionMatchType.Contains
             });
         _budgetsDb.BudgetItems.Add(item);
@@ -966,8 +966,9 @@ public sealed class BudgetServiceTests
             .GetTransactionsAsync(Arg.Any<CapitecBankTransactionFilter>(), Arg.Any<CancellationToken>())
             .Returns(
             [
-                CreateCapitecTransaction(1, new DateTime(2026, 7, 10), "Corner Market", "Food", 125m),
-                CreateCapitecTransaction(2, new DateTime(2026, 7, 11), "Fuel Station", "Transport", 80m)
+                CreateCapitecTransaction(1, new DateTime(2026, 7, 10), "Corner MarketABC424720430", "Food", 125m),
+                CreateCapitecTransaction(2, new DateTime(2026, 7, 11), "XCorner MarketABC424720430", "Food", 80m),
+                CreateCapitecTransaction(3, new DateTime(2026, 7, 12), "Fuel Station", "Transport", 80m)
             ]);
 
         var result = await _service.GetBudgetItemTransactionsAsync(item.Id);
@@ -975,7 +976,7 @@ public sealed class BudgetServiceTests
         Assert.Multiple(() =>
         {
             Assert.That(result, Has.Count.EqualTo(1));
-            Assert.That(result.Single().Description, Is.EqualTo("Corner Market"));
+            Assert.That(result.Single().Description, Is.EqualTo("Corner MarketABC424720430"));
             Assert.That(result.Single().Amount, Is.EqualTo(125m));
         });
     }
