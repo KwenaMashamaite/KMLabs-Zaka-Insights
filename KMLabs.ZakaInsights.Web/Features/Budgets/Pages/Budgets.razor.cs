@@ -690,7 +690,16 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
         private bool IsSpendBreakdownSelected =>
             budgetBreakdownChartView is BudgetBreakdownChartView.BudgetedSpend or BudgetBreakdownChartView.ActualSpend;
 
-        private decimal BudgetBreakdownTotal => SelectedSalary?.Amount ?? BudgetBreakdownItems.Sum(item => item.Amount);
+        private string SalaryBreakdownHeading => budgetBreakdownChartView switch
+        {
+            BudgetBreakdownChartView.ActualSpend => "Actual spend",
+            BudgetBreakdownChartView.Expectations => "Budget expectations",
+            _ => "Budgeted spend"
+        };
+
+        private decimal BudgetBreakdownTotal => budgetBreakdownChartView == BudgetBreakdownChartView.ActualSpend
+            ? ActualBudgetBreakdownItems.Sum(item => item.Amount)
+            : SelectedSalary?.Amount ?? BudgetBreakdownItems.Sum(item => item.Amount);
 
         private decimal SalaryPieBreakdownTotal => budgetBreakdownChartView == BudgetBreakdownChartView.ActualSpend
             ? ActualBudgetBreakdownItems.Sum(item => item.Amount)
