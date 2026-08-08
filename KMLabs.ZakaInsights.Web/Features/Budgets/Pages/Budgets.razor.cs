@@ -550,24 +550,10 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
         {
             get
             {
-                if (SelectedBudget is { Components.Count: 0, Rules.Count: > 0 })
-                {
-                    return SelectedBudget.Rules
-                        .GroupBy(rule => string.IsNullOrWhiteSpace(rule.Name) ? "Untitled" : rule.Name.Trim(), StringComparer.OrdinalIgnoreCase)
-                        .Select(group => CreateBudgetRuleBreakdownItem(
-                            group.Key,
-                            budgetTransactions.Where(transaction => group.Any(rule => MatchesBudgetRule(rule, transaction)))))
-                        .Where(item => item.Amount > 0m || item.TransactionCount > 0)
-                        .OrderByDescending(item => item.Amount)
-                        .ThenBy(item => item.Name)
-                        .ToList();
-                }
-
                 return budgetTransactions
-                    .GroupBy(transaction => string.IsNullOrWhiteSpace(transaction.Category)
-                        ? "Unallocated"
-                        : transaction.Category.Trim())
-                    .Select(group => CreateBudgetRuleBreakdownItem(group.Key, group))
+                    .GroupBy(GetBudgetTransactionBreakdownName, StringComparer.OrdinalIgnoreCase)
+                    .Where(group => !string.IsNullOrWhiteSpace(group.Key))
+                    .Select(group => CreateBudgetBreakdownItem(group.Key, group))
                     .Where(item => item.Amount > 0m)
                     .OrderByDescending(item => item.Amount)
                     .ThenBy(item => item.Name)
@@ -575,7 +561,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
             }
         }
 
-        private static BudgetBreakdownItem CreateBudgetRuleBreakdownItem(
+        private static BudgetBreakdownItem CreateBudgetBreakdownItem(
             string name,
             IEnumerable<BudgetTransaction> transactions)
         {
@@ -584,33 +570,14 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
             return new BudgetBreakdownItem(name, amount, amount, matchingTransactions.Count, false);
         }
 
-        private static bool MatchesBudgetRule(BudgetRule rule, BudgetTransaction transaction)
+        private static string GetBudgetTransactionBreakdownName(BudgetTransaction transaction)
         {
-            if (!string.IsNullOrWhiteSpace(rule.Provider) &&
-                !string.Equals(rule.Provider, transaction.Provider, StringComparison.OrdinalIgnoreCase))
+            if (!string.IsNullOrWhiteSpace(transaction.Name))
             {
-                return false;
+                return transaction.Name.Trim();
             }
 
-            if (!string.IsNullOrWhiteSpace(rule.Category) &&
-                !string.Equals(rule.Category, transaction.Category, StringComparison.OrdinalIgnoreCase))
-            {
-                return false;
-            }
-
-            if (string.IsNullOrWhiteSpace(rule.DescriptionValue))
-            {
-                return true;
-            }
-
-            var value = rule.DescriptionValue.Trim();
-            return rule.DescriptionMatchType switch
-            {
-                DescriptionMatchType.Equals => string.Equals(transaction.Description, value, StringComparison.OrdinalIgnoreCase),
-                DescriptionMatchType.NotContains => !transaction.Description.Contains(value, StringComparison.OrdinalIgnoreCase),
-                DescriptionMatchType.Contains => transaction.Description.Contains(value, StringComparison.OrdinalIgnoreCase),
-                _ => false
-            };
+            return transaction.Category.Trim();
         }
 
         private decimal SelectedBudgetBreakdownTotal => SelectedBudgetBreakdownItems.Sum(item => item.Amount);
