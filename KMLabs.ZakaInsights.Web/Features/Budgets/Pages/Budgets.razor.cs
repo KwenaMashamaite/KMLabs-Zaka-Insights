@@ -87,6 +87,8 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
         private readonly ApexCharts.ApexChartOptions<BudgetBreakdownItem> salaryBreakdownPieLegendOptions = ZakaApexChartOptions.CurrencyPie<BudgetBreakdownItem>(useLegend: true);
         private readonly ApexCharts.ApexChartOptions<BudgetBreakdownItem> budgetBreakdownPieOptions = ZakaApexChartOptions.CurrencyPie<BudgetBreakdownItem>(useLegend: false);
         private readonly ApexCharts.ApexChartOptions<BudgetBreakdownItem> budgetBreakdownPieLegendOptions = ZakaApexChartOptions.CurrencyPie<BudgetBreakdownItem>(useLegend: true);
+        private readonly ApexCharts.ApexChartOptions<BudgetRecurringHistoryRow> recurringHistoryBarChartOptions = CreateRecurringHistoryChartOptions();
+        private readonly ApexCharts.ApexChartOptions<BudgetRecurringHistoryRow> recurringHistoryTrendChartOptions = CreateRecurringHistoryTrendChartOptions();
 
         [Inject]
         private IZakaInsightsClient ZakaInsightsClient { get; set; } = default!;
@@ -159,6 +161,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
         private BudgetBreakdownChartView budgetBreakdownChartView = BudgetBreakdownChartView.BudgetedSpend;
         private BudgetItemBreakdownChartView selectedBudgetBreakdownChartView = BudgetItemBreakdownChartView.Pie;
         private DailySpendChartView dailySpendChartView = DailySpendChartView.Bar;
+        private RecurringHistoryView recurringHistoryView = RecurringHistoryView.Table;
         private int budgetChartRenderVersion;
 
         private bool IsAnyDialogOpen =>
@@ -225,6 +228,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
                         1))
                     .Select(group => new BudgetRecurringHistoryRow(
                         group.Key,
+                        group.Sum(budget => budget.Amount),
                         group.Sum(budget => budget.SpentAmount)))
                     .OrderByDescending(item => item.Month)
                     .ToList();
@@ -237,6 +241,10 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
         private decimal SelectedRecurringBudgetHistoryAverage => SelectedRecurringBudgetHistory.Count == 0
             ? 0m
             : SelectedRecurringBudgetHistoryTotal / SelectedRecurringBudgetHistory.Count;
+
+        private IReadOnlyList<BudgetRecurringHistoryRow> SelectedRecurringBudgetHistoryForChart => SelectedRecurringBudgetHistory
+            .OrderBy(item => item.Month)
+            .ToList();
 
         private IReadOnlyList<BudgetRuleDisplayRow> BudgetDialogRuleRows => GetBudgetRuleRows(budgetRules);
 
@@ -433,9 +441,61 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
             return $"{Math.Max(620, DailySpendPoints.Count * 42)}px";
         }
 
+        private string GetRecurringHistoryChartMinWidth()
+        {
+            return $"{Math.Max(620, SelectedRecurringBudgetHistory.Count * 90)}px";
+        }
+
         private static string GetBudgetBreakdownChartMinWidth(IReadOnlyCollection<BudgetBreakdownItem> items)
         {
             return $"{Math.Max(620, items.Count * 72)}px";
+        }
+
+        private static ApexCharts.ApexChartOptions<BudgetRecurringHistoryRow> CreateRecurringHistoryChartOptions()
+        {
+            var options = ZakaApexChartOptions.Currency<BudgetRecurringHistoryRow>();
+            options.Chart = new ApexCharts.Chart
+            {
+                Toolbar = new ApexCharts.Toolbar
+                {
+                    Show = false
+                }
+            };
+            options.Xaxis = new ApexCharts.XAxis
+            {
+                Title = new ApexCharts.AxisTitle
+                {
+                    Text = "Period"
+                }
+            };
+            options.Yaxis =
+            [
+                new ApexCharts.YAxis
+                {
+                    Title = new ApexCharts.AxisTitle
+                    {
+                        Text = "Spent (R)"
+                    }
+                }
+            ];
+
+            return options;
+        }
+
+        private static ApexCharts.ApexChartOptions<BudgetRecurringHistoryRow> CreateRecurringHistoryTrendChartOptions()
+        {
+            var options = CreateRecurringHistoryChartOptions();
+            options.Stroke = new ApexCharts.Stroke
+            {
+                Curve = ApexCharts.Curve.Smooth,
+                Width = 3
+            };
+            options.Markers = new ApexCharts.Markers
+            {
+                Size = 4
+            };
+
+            return options;
         }
 
         private IReadOnlyList<BudgetBreakdownItem> SelectedBudgetBreakdownItems
@@ -842,6 +902,8 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
 
         private string DailySpendChartKey => $"{selectedSalaryKey}:{selectedBudgetItemId}:daily:{dailySpendChartView}:{budgetChartRenderVersion}";
 
+        private string RecurringHistoryChartKey => $"{selectedSalaryKey}:{selectedBudgetItemId}:recurring-history:{recurringHistoryView}:{budgetChartRenderVersion}";
+
         private static void ApplyBudgetExpectationMarker(ApexCharts.DataPoint<BudgetBreakdownItem> point)
         {
             var item = point.Items?.FirstOrDefault();
@@ -865,6 +927,11 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
         private void SetDailySpendChartView(DailySpendChartView view)
         {
             dailySpendChartView = view;
+        }
+
+        private void SetRecurringHistoryView(RecurringHistoryView view)
+        {
+            recurringHistoryView = view;
         }
 
         private void OpenCreateDialog()
@@ -1539,6 +1606,11 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
         private string GetDailySpendChartButtonClass(DailySpendChartView view)
         {
             return dailySpendChartView == view ? "active-view-button" : string.Empty;
+        }
+
+        private string GetRecurringHistoryViewButtonClass(RecurringHistoryView view)
+        {
+            return recurringHistoryView == view ? "active-view-button" : string.Empty;
         }
 
         private void ToggleBudgetRules()
@@ -2359,6 +2431,13 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
             Movement
         }
 
+        private enum RecurringHistoryView
+        {
+            Table,
+            BarGraph,
+            Trend
+        }
+
         private sealed record BudgetIconOption(string Key, string Label, string Icon);
 
         private sealed record BudgetRuleDisplayRow(
@@ -2387,6 +2466,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
 
         private sealed record BudgetRecurringHistoryRow(
             DateTime Month,
+            decimal BudgetAmount,
             decimal SpentAmount);
 
         private sealed record BudgetBreakdownItem(

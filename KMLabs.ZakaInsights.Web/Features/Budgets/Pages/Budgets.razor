@@ -656,10 +656,22 @@
                                 }
                                 else
                                 {
-                                    <section class="budget-recurring-history" aria-labelledby="budget-recurring-history-title">
-                                        <div class="panel-subheading budget-recurring-history-heading">
-                                            <span id="budget-recurring-history-title">Spending history</span>
-                                            <strong>@SelectedRecurringBudgetHistory.Count.ToString("N0") periods</strong>
+                                    <section class="budget-recurring-history" aria-label="Recurring budget spending history">
+                                        <div class="budget-view-tabs">
+                                            <MudButtonGroup Color="Color.Primary" Variant="Variant.Outlined" Size="Size.Small">
+                                                <MudButton Class="@GetRecurringHistoryViewButtonClass(RecurringHistoryView.Table)"
+                                                           OnClick="() => SetRecurringHistoryView(RecurringHistoryView.Table)">
+                                                    Table
+                                                </MudButton>
+                                                <MudButton Class="@GetRecurringHistoryViewButtonClass(RecurringHistoryView.BarGraph)"
+                                                           OnClick="() => SetRecurringHistoryView(RecurringHistoryView.BarGraph)">
+                                                    Bar graph
+                                                </MudButton>
+                                                <MudButton Class="@GetRecurringHistoryViewButtonClass(RecurringHistoryView.Trend)"
+                                                           OnClick="() => SetRecurringHistoryView(RecurringHistoryView.Trend)">
+                                                    Trend
+                                                </MudButton>
+                                            </MudButtonGroup>
                                         </div>
                                         <div class="budget-recurring-history-summary">
                                             <div>
@@ -671,25 +683,48 @@
                                                 <strong>@FormatCurrency(SelectedRecurringBudgetHistoryAverage)</strong>
                                             </div>
                                         </div>
-                                        <div class="budget-recurring-history-table">
-                                            <table>
-                                                <thead>
+                                        @if (recurringHistoryView == RecurringHistoryView.Table)
+                                        {
+                                            <div class="budget-recurring-history-table">
+                                                <table>
+                                                    <thead>
                                                     <tr>
                                                         <th>Period</th>
+                                                        <th>Budget</th>
                                                         <th>Spent</th>
-                                                    </tr>
-                                                </thead>
-                                                <tbody>
-                                                    @foreach (var historyItem in SelectedRecurringBudgetHistory)
-                                                    {
+                                                        </tr>
+                                                    </thead>
+                                                    <tbody>
+                                                        @foreach (var historyItem in SelectedRecurringBudgetHistory)
+                                                        {
                                                         <tr>
                                                             <td>@FormatMonth(historyItem.Month)</td>
+                                                            <td>@FormatCurrency(historyItem.BudgetAmount)</td>
                                                             <td>@FormatCurrency(historyItem.SpentAmount)</td>
-                                                        </tr>
-                                                    }
-                                                </tbody>
-                                            </table>
-                                        </div>
+                                                            </tr>
+                                                        }
+                                                    </tbody>
+                                                </table>
+                                            </div>
+                                        }
+                                        else
+                                        {
+                                            <div class="apex-chart-scroll" style="--apex-min-width: @GetRecurringHistoryChartMinWidth()">
+                                                <div class="apex-chart-panel">
+                                                    <ApexCharts.ApexChart @key="RecurringHistoryChartKey"
+                                                                         TItem="BudgetRecurringHistoryRow"
+                                                                         Height="300"
+                                                                         Options="@(recurringHistoryView == RecurringHistoryView.Trend ? recurringHistoryTrendChartOptions : recurringHistoryBarChartOptions)">
+                                                        <ApexCharts.ApexPointSeries TItem="BudgetRecurringHistoryRow"
+                                                                                     Items="SelectedRecurringBudgetHistoryForChart"
+                                                                                     Name="Spent"
+                                                                                     SeriesType="@(recurringHistoryView == RecurringHistoryView.Trend ? ApexCharts.SeriesType.Line : ApexCharts.SeriesType.Bar)"
+                                                                                     XValue="item => FormatMonth(item.Month)"
+                                                                                     YValue="item => item.SpentAmount" />
+                                                    </ApexCharts.ApexChart>
+                                                </div>
+                                            </div>
+                                        }
                                     </section>
                                 }
                             }
