@@ -101,6 +101,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
         private NavigationManager NavigationManager { get; set; } = default!;
 
         private IReadOnlyList<BudgetItem> budgets = [];
+        private IReadOnlyList<BudgetItem> recurringBudgetHistoryItems = [];
         private IReadOnlyList<Budget> salaries = [];
         private IReadOnlyList<BudgetRuleOptions> ruleOptions = [];
         private IReadOnlyList<TransactionCategory> transactionCategories = [];
@@ -138,10 +139,13 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
         private List<int> componentBudgetIds = [];
         private List<int> excludedComponentBudgetItemIds = [];
         private bool isLoading;
+        private bool isLoadingBudgetPeriod;
         private bool isLoadingTransactions;
         private bool isSavingBudget;
         private bool isSavingSalary;
         private bool isLoadingSalarySetup;
+        private bool isLoadingRecurringBudgetHistory;
+        private bool isLoadingBudgetFormOptions;
         private bool isDeletingBudget;
         private bool isFinalizingBudget;
         private bool isBudgetDialogOpen;
@@ -156,6 +160,9 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
         private bool showBudgetRules = true;
         private string? errorMessage;
         private string? actionErrorMessage;
+        private string? recurringBudgetHistoryKey;
+        private bool ruleOptionsLoaded;
+        private bool transactionCategoriesLoaded;
         private BudgetWorkspaceView budgetWorkspaceView = BudgetWorkspaceView.BudgetItems;
         private BudgetDetailView budgetDetailView = BudgetDetailView.Transactions;
         private SalaryBreakdownChartType salaryBreakdownChartType = SalaryBreakdownChartType.Bar;
@@ -211,7 +218,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
                     return [];
                 }
 
-                return budgets
+                return recurringBudgetHistoryItems
                     .Where(budget => budget.IsRecurring)
                     .Where(budget => budget.BudgetMonth.HasValue)
                     .Where(budget => budget.IsComponent == selectedBudget.IsComponent)
@@ -409,7 +416,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
             : budgetTransactions.Count;
 
         private bool CanViewRecurringBudgetHistory =>
-            SelectedBudget?.IsRecurring == true && SelectedRecurringBudgetHistory.Count > 0;
+            SelectedBudget?.IsRecurring == true;
 
         private string BudgetDetailContextLabel => SelectedBudget?.IsComponent == true
             ? "Selected child budget item"
@@ -755,15 +762,18 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
             isLoading = true;
             errorMessage = null;
             actionErrorMessage = null;
+            InvalidateRecurringBudgetHistory();
 
             try
             {
-                budgets = await ZakaInsightsClient.GetAsync<IReadOnlyList<BudgetItem>>("api/budgets/items");
                 await LoadSalariesAsync();
+                await LoadCurrentBudgetItemsAsync();
                 EnsureSelectedBudgetBelongsToSelectedMonth();
-                await LoadRuleOptionsAsync();
-                await LoadTransactionCategoriesAsync();
                 await LoadBudgetTransactionsAsync();
+                if (budgetDetailView == BudgetDetailView.SpendingHistory)
+                {
+                    await LoadRecurringBudgetHistoryAsync();
+                }
             }
             catch (Exception ex)
             {
@@ -772,6 +782,26 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
             finally
             {
                 isLoading = false;
+            }
+        }
+
+        private async Task LoadCurrentBudgetItemsAsync()
+        {
+            if (SelectedSalary == null)
+            {
+                budgets = [];
+                return;
+            }
+
+            try
+            {
+                budgets = await ZakaInsightsClient.GetAsync<IReadOnlyList<BudgetItem>>(
+                    $"api/budgets/items?budgetMonth={SelectedSalary.Month:yyyy-MM-dd}");
+            }
+            catch (Exception ex)
+            {
+                budgets = [];
+                actionErrorMessage = $"Budget items could not be loaded. {ex.Message}";
             }
         }
 
@@ -799,6 +829,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
                 ruleOptions = await ZakaInsightsClient.PostAsync<object, IReadOnlyList<BudgetRuleOptions>>(
                     "api/budgets/rule-options",
                     new { });
+                ruleOptionsLoaded = true;
             }
             catch (Exception ex)
             {
@@ -813,12 +844,93 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
             {
                 transactionCategories = await ZakaInsightsClient
                     .GetAsync<IReadOnlyList<TransactionCategory>>("api/transaction-categories");
+                transactionCategoriesLoaded = true;
             }
             catch (Exception ex)
             {
                 transactionCategories = [];
                 actionErrorMessage = $"Transaction categories could not be loaded. {ex.Message}";
             }
+        }
+
+        private async Task EnsureBudgetFormOptionsLoadedAsync()
+        {
+            if (ruleOptionsLoaded && transactionCategoriesLoaded)
+            {
+                return;
+            }
+
+            if (isLoadingBudgetFormOptions)
+            {
+                return;
+            }
+
+            isLoadingBudgetFormOptions = true;
+            try
+            {
+                var loadTasks = new List<Task>();
+                if (!ruleOptionsLoaded)
+                {
+                    loadTasks.Add(LoadRuleOptionsAsync());
+                }
+
+                if (!transactionCategoriesLoaded)
+                {
+                    loadTasks.Add(LoadTransactionCategoriesAsync());
+                }
+
+                await Task.WhenAll(loadTasks);
+            }
+            finally
+            {
+                isLoadingBudgetFormOptions = false;
+            }
+        }
+
+        private async Task LoadRecurringBudgetHistoryAsync()
+        {
+            if (SelectedBudget is not { IsRecurring: true } selectedBudget)
+            {
+                InvalidateRecurringBudgetHistory();
+                return;
+            }
+
+            var requestedKey = GetRecurringBudgetHistoryKey(selectedBudget);
+            if (string.Equals(recurringBudgetHistoryKey, requestedKey, StringComparison.Ordinal))
+            {
+                return;
+            }
+
+            isLoadingRecurringBudgetHistory = true;
+            actionErrorMessage = null;
+            try
+            {
+                var encodedName = Uri.EscapeDataString(selectedBudget.Name);
+                recurringBudgetHistoryItems = await ZakaInsightsClient.GetAsync<IReadOnlyList<BudgetItem>>(
+                    $"api/budgets/items?name={encodedName}");
+                recurringBudgetHistoryKey = requestedKey;
+            }
+            catch (Exception ex)
+            {
+                recurringBudgetHistoryItems = [];
+                recurringBudgetHistoryKey = null;
+                actionErrorMessage = $"Spending history could not be loaded. {ex.Message}";
+            }
+            finally
+            {
+                isLoadingRecurringBudgetHistory = false;
+            }
+        }
+
+        private static string GetRecurringBudgetHistoryKey(BudgetItem budget)
+        {
+            return $"{budget.Name}|{budget.IsComponent}|{budget.ParentBudgetItemName ?? string.Empty}";
+        }
+
+        private void InvalidateRecurringBudgetHistory()
+        {
+            recurringBudgetHistoryItems = [];
+            recurringBudgetHistoryKey = null;
         }
 
         private async Task LoadBudgetTransactionsAsync()
@@ -852,6 +964,10 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
             EnsureBudgetDetailViewAvailable();
             actionErrorMessage = null;
             await LoadBudgetTransactionsAsync();
+            if (budgetDetailView == BudgetDetailView.SpendingHistory)
+            {
+                await LoadRecurringBudgetHistoryAsync();
+            }
         }
 
         private async Task OnBudgetListSearchChanged(ChangeEventArgs args)
@@ -865,6 +981,10 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
             {
                 actionErrorMessage = null;
                 await LoadBudgetTransactionsAsync();
+                if (budgetDetailView == BudgetDetailView.SpendingHistory)
+                {
+                    await LoadRecurringBudgetHistoryAsync();
+                }
             }
         }
 
@@ -886,15 +1006,30 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
         private async Task OnBudgetMonthChanged(string? value)
         {
             selectedSalaryKey = value;
-            EnsureSelectedBudgetBelongsToSelectedMonth();
-            EnsureBudgetDetailViewAvailable();
-            ApplySelectedBudgetMonthToBudgetDates();
+            isLoadingBudgetPeriod = true;
             actionErrorMessage = null;
-            await LoadBudgetTransactionsAsync();
-            budgetChartRenderVersion++;
+            await InvokeAsync(StateHasChanged);
+            try
+            {
+                InvalidateRecurringBudgetHistory();
+                await LoadCurrentBudgetItemsAsync();
+                EnsureSelectedBudgetBelongsToSelectedMonth();
+                EnsureBudgetDetailViewAvailable();
+                ApplySelectedBudgetMonthToBudgetDates();
+                await LoadBudgetTransactionsAsync();
+                if (budgetDetailView == BudgetDetailView.SpendingHistory)
+                {
+                    await LoadRecurringBudgetHistoryAsync();
+                }
+                budgetChartRenderVersion++;
+            }
+            finally
+            {
+                isLoadingBudgetPeriod = false;
+            }
         }
 
-        private void SetBudgetDetailView(BudgetDetailView view)
+        private async Task SetBudgetDetailView(BudgetDetailView view)
         {
             if (view == BudgetDetailView.SpendingHistory && !CanViewRecurringBudgetHistory)
             {
@@ -902,6 +1037,10 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
             }
 
             budgetDetailView = view;
+            if (view == BudgetDetailView.SpendingHistory)
+            {
+                await LoadRecurringBudgetHistoryAsync();
+            }
         }
 
         private void SetBudgetWorkspaceView(BudgetWorkspaceView view)
@@ -975,7 +1114,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
             recurringHistoryView = view;
         }
 
-        private void OpenCreateDialog()
+        private async Task OpenCreateDialog()
         {
             if (IsSelectedBudgetFinalized)
             {
@@ -1000,6 +1139,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
             excludedComponentBudgetItemIds = [];
             ClearRuleForm();
             actionErrorMessage = null;
+            await EnsureBudgetFormOptionsLoadedAsync();
             isBudgetDialogOpen = true;
         }
 
@@ -1076,7 +1216,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
             actionErrorMessage = null;
         }
 
-        private void OpenEditDialog()
+        private async Task OpenEditDialog()
         {
             if (SelectedBudget == null)
             {
@@ -1128,6 +1268,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
                 .ToList();
             ClearRuleForm();
             actionErrorMessage = null;
+            await EnsureBudgetFormOptionsLoadedAsync();
             isBudgetDialogOpen = true;
         }
 
@@ -1539,10 +1680,16 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
 
         private void EnsureSelectedBudgetBelongsToSelectedMonth()
         {
+            var previousBudgetId = selectedBudgetItemId;
             if (SelectedSalary == null)
             {
                 selectedBudgetItemId = null;
                 EnsureBudgetDetailViewAvailable();
+                if (previousBudgetId != selectedBudgetItemId)
+                {
+                    InvalidateRecurringBudgetHistory();
+                }
+
                 return;
             }
 
@@ -1555,6 +1702,10 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
 
             selectedBudgetItemId = monthBudgets.FirstOrDefault()?.Id;
             EnsureBudgetDetailViewAvailable();
+            if (previousBudgetId != selectedBudgetItemId)
+            {
+                InvalidateRecurringBudgetHistory();
+            }
         }
 
         private void EnsureBudgetDetailViewAvailable()

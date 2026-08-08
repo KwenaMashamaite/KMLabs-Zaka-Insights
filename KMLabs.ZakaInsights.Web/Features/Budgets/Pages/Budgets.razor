@@ -54,6 +54,7 @@
                                        Variant="Variant.Outlined"
                                        Margin="Margin.Dense"
                                        Value="selectedSalaryKey"
+                                       Disabled="@isLoadingBudgetPeriod"
                                        ValueChanged="OnBudgetMonthChanged">
                                 @foreach (var salary in salaries)
                                 {
@@ -133,7 +134,13 @@
                 }
             </section>
 
-            @if (budgetWorkspaceView == BudgetWorkspaceView.Breakdown)
+            @if (isLoadingBudgetPeriod)
+            {
+                <div class="budget-period-loading" role="status">
+                    <AppLoading Message="Loading budget items..." />
+                </div>
+            }
+            else if (budgetWorkspaceView == BudgetWorkspaceView.Breakdown)
             {
                 <section class="budget-breakdown-view salary-breakdown-view">
                     <div class="budget-breakdown-toolbar">
@@ -634,7 +641,11 @@
                             }
                             else if (budgetDetailView == BudgetDetailView.SpendingHistory)
                             {
-                                @if (SelectedRecurringBudgetHistory.Count == 0)
+                                @if (isLoadingRecurringBudgetHistory)
+                                {
+                                    <AppLoading Message="Loading spending history..." Compact="true" />
+                                }
+                                else if (SelectedRecurringBudgetHistory.Count == 0)
                                 {
                                     <div class="budget-empty-state">
                                         <strong>No spending history available</strong>
