@@ -195,8 +195,8 @@
                                     }
                                     else
                                     {
-                                        <div class="salary-ctc-breakdown apex-chart-panel">
-                                            <ApexCharts.ApexChart @key="GetSalaryBreakdownChartKey()" TItem="SalaryBreakdownItem" Height="320" Options="salaryCtcBreakdownPieOptions">
+                                        <div @key="GetSalaryBreakdownChartKey()" class="salary-ctc-breakdown apex-chart-panel">
+                                            <ApexCharts.ApexChart TItem="SalaryBreakdownItem" Height="320" Options="salaryCtcBreakdownPieOptions">
                                                 <ApexCharts.ApexPointSeries TItem="SalaryBreakdownItem"
                                                                              Items="CtcBreakdownItems"
                                                                              Name="@BreakdownChartName"
@@ -228,6 +228,10 @@
                         <MudButton Class="@GetSalaryHistoryViewButtonClass(SalaryHistorySubView.Increase)"
                                    OnClick="() => SetSalaryHistoryView(SalaryHistorySubView.Increase)">
                             Salary increase
+                        </MudButton>
+                        <MudButton Class="@GetSalaryHistoryViewButtonClass(SalaryHistorySubView.Annual)"
+                                   OnClick="() => SetSalaryHistoryView(SalaryHistorySubView.Annual)">
+                            Annual salary
                         </MudButton>
                     </div>
 
@@ -341,7 +345,7 @@
                     }
                         </div>
                     }
-                    else
+                    else if (activeSalaryHistoryView == SalaryHistorySubView.Increase)
                     {
                         <div class="salary-increase-view">
                             <div class="salary-increase-filter-panel">
@@ -404,18 +408,20 @@
                                 <div class="salary-increase-content">
                                     <section class="salary-increase-chart-panel" aria-label="Salary increase chart">
                                         <div class="salary-increase-chart-heading">
-                                            <span>Amount (R)</span>
                                             <div class="salary-increase-chart-legend" aria-label="Salary increase chart legend">
                                                 <span><i class="salary-increase-legend-swatch from"></i>From @SalaryIncreaseFromLabel</span>
                                                 <span><i class="salary-increase-legend-swatch to"></i>To @SalaryIncreaseToLabel</span>
                                             </div>
                                         </div>
                                         <div class="salary-increase-chart">
-                                            <div class="salary-increase-axis-labels" aria-hidden="true">
-                                                @foreach (var tick in SalaryIncreaseChartTicks)
-                                                {
-                                                    <span>@FormatChartAmount(tick)</span>
-                                                }
+                                            <div class="salary-increase-y-axis" aria-label="Amount in rand">
+                                                <span class="salary-increase-axis-title">Amount (R)</span>
+                                                <div class="salary-increase-axis-labels" aria-hidden="true">
+                                                    @foreach (var tick in SalaryIncreaseChartTicks)
+                                                    {
+                                                        <span>@FormatChartAmount(tick)</span>
+                                                    }
+                                                </div>
                                             </div>
                                             <div class="salary-increase-plot">
                                                 @foreach (var tick in SalaryIncreaseChartTicks)
@@ -441,6 +447,7 @@
                                                         </div>
                                                     }
                                                 </div>
+                                                <span class="salary-increase-x-axis-title">Metric</span>
                                             </div>
                                         </div>
                                     </section>
@@ -466,6 +473,120 @@
                                                     <span class="salary-increase-to-value"><span aria-hidden="true">→</span>@FormatCurrency(metric.To)</span>
                                                     <span class="salary-increase-positive">@FormatSignedCurrency(metric.Increase)</span>
                                                     <span class="salary-increase-positive">@FormatPercentage(metric.Percentage)</span>
+                                                </div>
+                                            }
+                                        </div>
+                                    </section>
+                                </div>
+                            }
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="salary-annual-view">
+                            <div class="salary-annual-filter-panel">
+                                <div class="date-filter-group salary-annual-period-filter">
+                                    <MudSelect T="SalaryAnnualPeriod"
+                                               Label="Period"
+                                               Variant="Variant.Outlined"
+                                               Margin="Margin.Dense"
+                                               Value="salaryAnnualPeriod"
+                                               ValueChanged="OnSalaryAnnualPeriodChanged"
+                                               ListClass="month-filter-list"
+                                               PopoverClass="month-filter-popover">
+                                        <MudSelectItem Value="SalaryAnnualPeriod.AllYears">All years</MudSelectItem>
+                                    </MudSelect>
+                                </div>
+                                <div class="salary-annual-metric-tabs" aria-label="Annual salary metric">
+                                    <span class="salary-annual-filter-label">Metric</span>
+                                    <MudButtonGroup Color="Color.Primary"
+                                                    Variant="Variant.Outlined"
+                                                    Size="Size.Small">
+                                        <MudButton Class="@GetSalaryAnnualMetricButtonClass(SalaryHistoryMetric.All)"
+                                                   OnClick="() => SetSalaryAnnualMetric(SalaryHistoryMetric.All)">All metrics</MudButton>
+                                        <MudButton Class="@GetSalaryAnnualMetricButtonClass(SalaryHistoryMetric.Ctc)"
+                                                   OnClick="() => SetSalaryAnnualMetric(SalaryHistoryMetric.Ctc)">CTC</MudButton>
+                                        <MudButton Class="@GetSalaryAnnualMetricButtonClass(SalaryHistoryMetric.Gross)"
+                                                   OnClick="() => SetSalaryAnnualMetric(SalaryHistoryMetric.Gross)">Gross</MudButton>
+                                        <MudButton Class="@GetSalaryAnnualMetricButtonClass(SalaryHistoryMetric.Deductions)"
+                                                   OnClick="() => SetSalaryAnnualMetric(SalaryHistoryMetric.Deductions)">Deductions</MudButton>
+                                        <MudButton Class="@GetSalaryAnnualMetricButtonClass(SalaryHistoryMetric.Nett)"
+                                                   OnClick="() => SetSalaryAnnualMetric(SalaryHistoryMetric.Nett)">Nett</MudButton>
+                                    </MudButtonGroup>
+                                </div>
+                            </div>
+
+                            @if (SalaryAnnualRows.Count == 0)
+                            {
+                                <div class="budget-empty-state salary-history-empty">
+                                    <strong>No annual salary data available</strong>
+                                    <span>Imported payslips for the selected provider will appear here.</span>
+                                </div>
+                            }
+                            else
+                            {
+                                <div class="salary-annual-content">
+                                    <section class="salary-annual-chart-panel" aria-labelledby="salary-annual-chart-title">
+                                        <div class="salary-annual-chart-heading">
+                                            <h3 id="salary-annual-chart-title">Annual salary by year</h3>
+                                        </div>
+                                        <div class="salary-annual-chart">
+                                            <div class="salary-annual-y-axis" aria-label="Amount in rand">
+                                                <span class="salary-annual-axis-title">Amount (R)</span>
+                                                <div class="salary-annual-axis-labels" aria-hidden="true">
+                                                    @foreach (var tick in SalaryAnnualChartTicks)
+                                                    {
+                                                        <span>@FormatChartAmount(tick)</span>
+                                                    }
+                                                </div>
+                                            </div>
+                                            <div class="salary-annual-plot">
+                                                @foreach (var tick in SalaryAnnualChartTicks)
+                                                {
+                                                    <span class="salary-annual-gridline"
+                                                          style="@GetAnnualChartTickStyle(tick)"></span>
+                                                }
+                                                <div class="salary-annual-bars" style="@GetAnnualBarsStyle()">
+                                                    @foreach (var row in SalaryAnnualRows)
+                                                    {
+                                                        <div class="salary-annual-year">
+                                                            <div class="salary-annual-metric-bars" style="@GetAnnualMetricBarsStyle()">
+                                                                @foreach (var metric in SalaryAnnualMetricColumns)
+                                                                {
+                                                                    var amount = GetAnnualMetricValue(row, metric.Metric);
+                                                                    <div class="salary-annual-bar @GetSalaryIncreaseMetricClass(metric.Metric)"
+                                                                         style="@GetAnnualBarStyle(amount)">
+                                                                        <span>@FormatChartAmount(amount)</span>
+                                                                    </div>
+                                                                }
+                                                            </div>
+                                                            <strong>@row.Year</strong>
+                                                        </div>
+                                                    }
+                                                </div>
+                                                <span class="salary-annual-x-axis-title">Year</span>
+                                            </div>
+                                        </div>
+                                    </section>
+
+                                    <section class="salary-annual-details-panel" aria-labelledby="salary-annual-details-title">
+                                        <h3 id="salary-annual-details-title">Annual details</h3>
+                                        <div class="salary-annual-details-header" style="@GetAnnualDetailsGridStyle()">
+                                            <span>Year</span>
+                                            @foreach (var metric in SalaryAnnualMetricColumns)
+                                            {
+                                                <span>@metric.Name</span>
+                                            }
+                                        </div>
+                                        <div class="salary-annual-details-list">
+                                            @foreach (var row in SalaryAnnualRows)
+                                            {
+                                                <div class="salary-annual-detail-row" style="@GetAnnualDetailsGridStyle()">
+                                                    <span>@row.Year</span>
+                                                    @foreach (var metric in SalaryAnnualMetricColumns)
+                                                    {
+                                                        <span>@FormatAnnualCurrency(GetAnnualMetricValue(row, metric.Metric))</span>
+                                                    }
                                                 </div>
                                             }
                                         </div>

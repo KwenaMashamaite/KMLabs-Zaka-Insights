@@ -49,6 +49,8 @@ namespace KMLabs.ZakaInsights.Web.Features.Salary.Pages
         private SalaryHistoryPeriod salaryIncreasePeriod = SalaryHistoryPeriod.Custom;
         private DateTime? salaryIncreaseFromDate;
         private DateTime? salaryIncreaseToDate;
+        private SalaryHistoryMetric salaryAnnualMetric = SalaryHistoryMetric.All;
+        private SalaryAnnualPeriod salaryAnnualPeriod = SalaryAnnualPeriod.AllYears;
 
         private IReadOnlyList<PaySlip> FilteredPaySlips => paySlips
             .Where(MatchesSearch)
@@ -75,6 +77,19 @@ namespace KMLabs.ZakaInsights.Web.Features.Salary.Pages
         private IReadOnlyList<SalaryHistoryPoint> SalaryHistoryPoints => BuildSalaryHistoryPoints();
 
         private IReadOnlyList<SalaryIncreaseMetricResult> SalaryIncreaseMetrics => BuildSalaryIncreaseMetrics();
+
+        private IReadOnlyList<SalaryAnnualRow> SalaryAnnualRows => BuildSalaryAnnualRows();
+
+        private IReadOnlyList<SalaryAnnualMetricDefinition> SalaryAnnualMetricColumns =>
+        new SalaryAnnualMetricDefinition[]
+        {
+            new(SalaryHistoryMetric.Ctc, "CTC"),
+            new(SalaryHistoryMetric.Gross, "Gross"),
+            new(SalaryHistoryMetric.Deductions, "Deductions"),
+            new(SalaryHistoryMetric.Nett, "Nett")
+        }
+        .Where(metric => salaryAnnualMetric == SalaryHistoryMetric.All || metric.Metric == salaryAnnualMetric)
+        .ToList();
 
         private IReadOnlyList<decimal> SalaryIncreaseChartTicks => Enumerable
             .Range(0, 6)
@@ -107,6 +122,41 @@ namespace KMLabs.ZakaInsights.Web.Features.Salary.Pages
                         : normalizedStep <= 5m
                             ? 5m
                             : 10m;
+                return step * magnitude * 5m;
+            }
+        }
+
+        private IReadOnlyList<decimal> SalaryAnnualChartTicks => Enumerable
+            .Range(0, 6)
+            .Select(index => SalaryAnnualChartMaxValue * index / 5m)
+            .OrderByDescending(value => value)
+            .ToList();
+
+        private decimal SalaryAnnualChartMaxValue
+        {
+            get
+            {
+                var maximumValue = SalaryAnnualRows
+                    .SelectMany(row => SalaryAnnualMetricColumns.Select(metric => GetAnnualMetricValue(row, metric.Metric)))
+                    .DefaultIfEmpty()
+                    .Max();
+                if (maximumValue <= 0m)
+                {
+                    return 1m;
+                }
+
+                var roughStep = maximumValue / 5m;
+                var magnitude = (decimal)Math.Pow(10, Math.Floor(Math.Log10((double)roughStep)));
+                var normalizedStep = roughStep / magnitude;
+                var step = normalizedStep <= 1m
+                    ? 1m
+                    : normalizedStep <= 2m
+                        ? 2m
+                        : normalizedStep <= 2.5m
+                            ? 2.5m
+                            : normalizedStep <= 5m
+                                ? 5m
+                                : 10m;
                 return step * magnitude * 5m;
             }
         }
@@ -279,6 +329,17 @@ namespace KMLabs.ZakaInsights.Web.Features.Salary.Pages
         private void SetSalaryIncreaseMetric(SalaryHistoryMetric metric)
         {
             salaryIncreaseMetric = metric;
+        }
+
+        private Task OnSalaryAnnualPeriodChanged(SalaryAnnualPeriod value)
+        {
+            salaryAnnualPeriod = value;
+            return Task.CompletedTask;
+        }
+
+        private void SetSalaryAnnualMetric(SalaryHistoryMetric metric)
+        {
+            salaryAnnualMetric = metric;
         }
 
         private void SelectPaySlip(PaySlip paySlip)
@@ -458,6 +519,11 @@ namespace KMLabs.ZakaInsights.Web.Features.Salary.Pages
             return value.ToString("#,##0", CurrencyCulture);
         }
 
+        private static string FormatAnnualCurrency(decimal value)
+        {
+            return string.Format(CurrencyCulture, "R{0:N0}", value);
+        }
+
         private static string FormatSalaryMonth(DateTime value)
         {
             return value.ToString("MMM yyyy", CultureInfo.InvariantCulture);
@@ -626,6 +692,32 @@ namespace KMLabs.ZakaInsights.Web.Features.Salary.Pages
                 .ToList();
         }
 
+        private IReadOnlyList<SalaryAnnualRow> BuildSalaryAnnualRows()
+        {
+            return ProviderPaySlips
+                .GroupBy(paySlip => paySlip.SalaryMonth.Year)
+                .OrderBy(group => group.Key)
+                .Select(group => new SalaryAnnualRow(
+                    group.Key,
+                    group.Sum(paySlip => paySlip.CostToCompany),
+                    group.Sum(paySlip => paySlip.GrossPay),
+                    group.Sum(paySlip => paySlip.TotalDeductions),
+                    group.Sum(paySlip => paySlip.NettPay)))
+                .ToList();
+        }
+
+        private static decimal GetAnnualMetricValue(SalaryAnnualRow row, SalaryHistoryMetric metric)
+        {
+            return metric switch
+            {
+                SalaryHistoryMetric.Ctc => row.Ctc,
+                SalaryHistoryMetric.Gross => row.Gross,
+                SalaryHistoryMetric.Deductions => row.Deductions,
+                SalaryHistoryMetric.Nett => row.Nett,
+                _ => 0m
+            };
+        }
+
         private SalaryIncreaseComparison? BuildSalaryIncreaseComparison()
         {
             var periodStart = GetSalaryIncreasePeriodStart();
@@ -724,6 +816,42 @@ namespace KMLabs.ZakaInsights.Web.Features.Salary.Pages
             return $"grid-template-columns: repeat({Math.Max(1, SalaryIncreaseMetrics.Count)}, minmax(0, 1fr));";
         }
 
+        private decimal GetAnnualBarHeight(decimal value)
+        {
+            if (value <= 0m)
+            {
+                return 0m;
+            }
+
+            return Math.Min(100m, value / SalaryAnnualChartMaxValue * 100m);
+        }
+
+        private string GetAnnualChartTickStyle(decimal value)
+        {
+            var position = Math.Min(100m, Math.Max(0m, value / SalaryAnnualChartMaxValue * 100m));
+            return $"bottom: {position:0.##}%;";
+        }
+
+        private string GetAnnualBarStyle(decimal value)
+        {
+            return $"height: {GetAnnualBarHeight(value):0.##}%;";
+        }
+
+        private string GetAnnualBarsStyle()
+        {
+            return $"grid-template-columns: repeat({Math.Max(1, SalaryAnnualRows.Count)}, minmax(0, 1fr));";
+        }
+
+        private string GetAnnualMetricBarsStyle()
+        {
+            return $"grid-template-columns: repeat({Math.Max(1, SalaryAnnualMetricColumns.Count)}, minmax(0, 1fr));";
+        }
+
+        private string GetAnnualDetailsGridStyle()
+        {
+            return $"grid-template-columns: minmax(54px, .8fr) repeat({Math.Max(1, SalaryAnnualMetricColumns.Count)}, minmax(80px, 1fr));";
+        }
+
         private DateTime? GetSalaryHistoryPeriodStart()
         {
             var currentMonth = new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1);
@@ -774,6 +902,11 @@ namespace KMLabs.ZakaInsights.Web.Features.Salary.Pages
             return salaryIncreaseMetric == metric ? "active-view-button" : string.Empty;
         }
 
+        private string GetSalaryAnnualMetricButtonClass(SalaryHistoryMetric metric)
+        {
+            return salaryAnnualMetric == metric ? "active-view-button" : string.Empty;
+        }
+
         private static string GetSalaryIncreaseMetricClass(SalaryHistoryMetric metric)
         {
             return metric switch
@@ -800,7 +933,13 @@ namespace KMLabs.ZakaInsights.Web.Features.Salary.Pages
         private enum SalaryHistorySubView
         {
             History,
-            Increase
+            Increase,
+            Annual
+        }
+
+        private enum SalaryAnnualPeriod
+        {
+            AllYears
         }
 
         private enum SalaryHistoryMetric
@@ -894,5 +1033,16 @@ namespace KMLabs.ZakaInsights.Web.Features.Salary.Pages
                 ? 0m
                 : Increase / From * 100m;
         }
+
+        private sealed record SalaryAnnualRow(
+            int Year,
+            decimal Ctc,
+            decimal Gross,
+            decimal Deductions,
+            decimal Nett);
+
+        private sealed record SalaryAnnualMetricDefinition(
+            SalaryHistoryMetric Metric,
+            string Name);
     }
 }
