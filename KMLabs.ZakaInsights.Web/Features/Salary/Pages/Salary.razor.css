@@ -137,7 +137,8 @@
 .salary-annual-details-header { display: grid; padding: 0 6px 12px; border-bottom: 1px solid var(--app-border); color: var(--app-muted); font-size: .72rem; font-weight: 800; }
 .salary-annual-detail-row { display: grid; min-height: 60px; padding: 11px 6px; border-bottom: 1px solid var(--app-border); color: var(--app-text); font-size: .78rem; }
 .salary-annual-detail-row:last-child { border-bottom: 0; }
-.salary-annual-details-header > span:not(:first-child), .salary-annual-detail-row > span:not(:first-child) { text-align: right; }
+.salary-annual-details-header > span { text-align: center; }
+.salary-annual-detail-row > span:not(:first-child) { text-align: right; }
 @media (max-width: 1120px) { .salary-annual-content { grid-template-columns: 1fr; } }
 @media (max-width: 720px) { .salary-annual-filter-panel { grid-template-columns: 1fr; } .salary-annual-metric-tabs ::deep .mud-button-group-root { width: 100%; flex-wrap: wrap; } .salary-annual-chart-panel { padding-inline: 10px; } .salary-annual-chart { grid-template-columns: 48px minmax(0, 1fr); gap: 6px; } .salary-annual-bars { gap: 6px; padding-inline: 4px; } .salary-annual-metric-bars { gap: 2px; } .salary-annual-bar { width: 86%; } .salary-annual-details-panel { overflow-x: auto; } .salary-annual-details-header, .salary-annual-detail-row { min-width: 500px; } }
 @media (max-width: 720px) { .salary-increase-chart { grid-template-columns: 68px minmax(0, 1fr); } .salary-increase-y-axis, .salary-annual-y-axis { grid-template-columns: 18px minmax(0, 1fr); gap: 4px; } .salary-annual-chart { grid-template-columns: 68px minmax(0, 1fr); } }
