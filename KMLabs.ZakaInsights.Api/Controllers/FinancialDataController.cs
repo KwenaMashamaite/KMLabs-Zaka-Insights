@@ -364,6 +364,54 @@ namespace KMLabs.ZakaInsights.Api.Controllers
                 new { }));
         }
 
+        /// <summary>Gets saved names applied to transactions across all providers.</summary>
+        /// <param name="ct">Stops the request when the client disconnects.</param>
+        /// <returns>The current user's saved transaction names.</returns>
+        [HttpGet("transaction-name-rules")]
+        public async Task<IActionResult> GetTransactionNameRules(CancellationToken ct)
+        {
+            var rules = await _financialDataService.GetTransactionNameRulesAsync(ct);
+            return Ok(ApiResponse<IReadOnlyList<ZInTransactionNameRule>>.SuccessResponse(
+                "Transaction names retrieved successfully.",
+                rules));
+        }
+
+        /// <summary>Updates a saved transaction name and its future-transaction setting.</summary>
+        /// <param name="provider">The provider key that owns the rule.</param>
+        /// <param name="ruleId">The provider name-rule identifier.</param>
+        /// <param name="request">The revised transaction name.</param>
+        /// <param name="ct">Stops the request when the client disconnects.</param>
+        /// <returns>A success response after the name is updated.</returns>
+        [HttpPut("providers/{provider}/transaction-name-rules/{ruleId:int}")]
+        public async Task<IActionResult> UpdateTransactionNameRule(
+            string provider,
+            int ruleId,
+            [FromBody] UpdateZInTransactionNameRuleRequest request,
+            CancellationToken ct)
+        {
+            await _financialDataService.UpdateTransactionNameRuleAsync(provider, ruleId, request, ct);
+            return Ok(ApiResponse<object>.SuccessResponse(
+                "Transaction name updated successfully.",
+                new { }));
+        }
+
+        /// <summary>Deletes a saved transaction name assignment.</summary>
+        /// <param name="provider">The provider key that owns the rule.</param>
+        /// <param name="ruleId">The provider name-rule identifier.</param>
+        /// <param name="ct">Stops the request when the client disconnects.</param>
+        /// <returns>A success response after the name is deleted.</returns>
+        [HttpDelete("providers/{provider}/transaction-name-rules/{ruleId:int}")]
+        public async Task<IActionResult> DeleteTransactionNameRule(
+            string provider,
+            int ruleId,
+            CancellationToken ct)
+        {
+            await _financialDataService.DeleteTransactionNameRuleAsync(provider, ruleId, ct);
+            return Ok(ApiResponse<object>.SuccessResponse(
+                "Transaction name deleted successfully.",
+                new { }));
+        }
+
         /// <summary>
         /// Sets a user-defined transaction description override.
         /// </summary>
@@ -390,6 +438,30 @@ namespace KMLabs.ZakaInsights.Api.Controllers
                 transaction);
 
             return Ok(result);
+        }
+
+        /// <summary>Assigns a customer-defined name to a transaction.</summary>
+        /// <param name="provider">The provider key.</param>
+        /// <param name="transactionId">The transaction identifier.</param>
+        /// <param name="request">The name and application scope.</param>
+        /// <param name="ct">Stops the request when the client disconnects.</param>
+        /// <returns>The updated transaction.</returns>
+        [HttpPut("providers/{provider}/transactions/{transactionId:int}/name")]
+        public async Task<IActionResult> UpdateTransactionName(
+            string provider,
+            int transactionId,
+            [FromBody] UpdateZInTransactionNameRequest request,
+            CancellationToken ct)
+        {
+            var transaction = await _financialDataService.UpdateTransactionNameAsync(
+                provider,
+                transactionId,
+                request,
+                ct);
+
+            return Ok(ApiResponse<ZInTransaction>.SuccessResponse(
+                "Transaction name saved successfully.",
+                transaction));
         }
 
         /// <summary>

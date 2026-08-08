@@ -2159,6 +2159,11 @@ body.dark-mode .apexcharts-menu-item:hover {
     overflow-x: hidden;
 }
 
+.transactions-table-body .insights-native-table tbody tr > td:first-child,
+.category-fixed-table-body table tbody tr > td:nth-child(2) {
+    white-space: nowrap;
+}
+
 .transactions-table-shell .insights-native-table {
     width: 100%;
     min-width: 0;
@@ -2232,6 +2237,32 @@ body.dark-mode .apexcharts-menu-item:hover {
     overflow-wrap: anywhere;
 }
 
+.transaction-pill-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    margin-top: 4px;
+}
+
+.transaction-cell-has-pills {
+    position: relative;
+    padding-bottom: 36px !important;
+}
+
+.transaction-cell-has-pills .transaction-pill-row {
+    position: absolute;
+    right: 20px;
+    bottom: 12px;
+    left: 20px;
+    margin-top: 0;
+}
+
+.transaction-pill-row .transaction-description-override,
+.transaction-pill-row .transaction-name-pill {
+    margin-left: 0;
+}
+
 .transaction-description-override {
     display: inline-flex;
     align-items: center;
@@ -2254,6 +2285,25 @@ body.dark-mode .apexcharts-menu-item:hover {
 .transaction-description-override:focus-visible {
     border-color: #111111;
     outline: none;
+}
+
+.transaction-name-pill {
+    display: inline-flex;
+    align-items: center;
+    max-width: min(220px, 100%);
+    margin-left: 6px;
+    padding: 2px 7px;
+    overflow: hidden;
+    border: 1px solid #8a7ca8;
+    border-radius: 999px;
+    background: #f2f0f7;
+    color: #4f4268;
+    font-size: 0.68rem;
+    font-weight: 800;
+    line-height: 1.3;
+    text-overflow: ellipsis;
+    vertical-align: middle;
+    white-space: nowrap;
 }
 
 .transaction-override-history-dialog {
@@ -2462,6 +2512,10 @@ body.dark-mode .apexcharts-menu-item:hover {
     justify-content: flex-end;
     gap: 8px;
     white-space: nowrap;
+}
+
+.override-rules-table .custom-transaction-category-actions {
+    gap: 10px;
 }
 
 .custom-transaction-category-delete-message {
@@ -9220,6 +9274,12 @@ html.dark-mode body.dark-mode .transaction-description-override {
 html.dark-mode body.dark-mode .transaction-description-override:hover,
 html.dark-mode body.dark-mode .transaction-description-override:focus-visible {
     border-color: #f0f0f0;
+}
+
+html.dark-mode body.dark-mode .transaction-name-pill {
+    border-color: #8f7fb6;
+    background: #252230;
+    color: #d8cfff;
 }
 
 html.dark-mode body.dark-mode .transaction-override-history-summary,

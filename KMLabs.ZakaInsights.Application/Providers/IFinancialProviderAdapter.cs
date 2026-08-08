@@ -53,6 +53,11 @@ namespace KMLabs.ZakaInsights.Application.Providers
             bool applyToMatchingTransactions,
             CancellationToken ct);
 
+        Task<ZInTransaction> UpdateTransactionNameAsync(
+            int transactionId,
+            UpdateZInTransactionNameRequest request,
+            CancellationToken ct);
+
         Task<string> CreateProviderCategoryAsync(
             CreateZInProviderCategoryRequest request,
             CancellationToken ct);
@@ -86,5 +91,14 @@ namespace KMLabs.ZakaInsights.Application.Providers
         Task<IReadOnlyList<ZInTransactionOverrideRule>> GetTransactionOverrideRulesAsync(CancellationToken ct);
 
         Task DeleteTransactionOverrideRuleAsync(int ruleId, CancellationToken ct);
+
+        Task<IReadOnlyList<ZInTransactionNameRule>> GetTransactionNameRulesAsync(CancellationToken ct);
+
+        Task UpdateTransactionNameRuleAsync(
+            int ruleId,
+            UpdateZInTransactionNameRuleRequest request,
+            CancellationToken ct);
+
+        Task DeleteTransactionNameRuleAsync(int ruleId, CancellationToken ct);
     }
 }

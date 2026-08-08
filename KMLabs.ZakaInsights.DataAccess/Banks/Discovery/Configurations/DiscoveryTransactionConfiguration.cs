@@ -23,6 +23,7 @@ namespace KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Configurations
             builder.Property(x => x.TypeOverride).HasMaxLength(200);
             builder.Property(x => x.Details).IsRequired();
             builder.Property(x => x.DetailsOverride);
+            builder.Property(x => x.NameOverride).HasMaxLength(200);
             builder.Property(x => x.ImportSource)
                 .IsRequired()
                 .HasConversion<string>()

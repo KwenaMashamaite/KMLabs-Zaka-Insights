@@ -153,6 +153,21 @@ namespace KMLabs.ZakaInsights.Application.Providers
             return _mapper.Map<ZInTransaction>(transaction);
         }
 
+        public async Task<ZInTransaction> UpdateTransactionNameAsync(
+            int transactionId,
+            UpdateZInTransactionNameRequest request,
+            CancellationToken ct)
+        {
+            var transaction = await _bankService.UpdateTransactionNameAsync(
+                transactionId,
+                request.Name,
+                request.ApplyToMatchingTransactions,
+                request.ApplyToFutureTransactions,
+                ct);
+
+            return _mapper.Map<ZInTransaction>(transaction);
+        }
+
         public Task<string> CreateProviderCategoryAsync(
             CreateZInProviderCategoryRequest request,
             CancellationToken ct)
@@ -222,6 +237,23 @@ namespace KMLabs.ZakaInsights.Application.Providers
 
         public Task DeleteTransactionOverrideRuleAsync(int ruleId, CancellationToken ct) =>
             _bankService.DeleteTransactionOverrideRuleAsync(ruleId, ct);
+
+        public Task<IReadOnlyList<ZInTransactionNameRule>> GetTransactionNameRulesAsync(
+            CancellationToken ct) =>
+            _bankService.GetTransactionNameRulesAsync(ct);
+
+        public Task UpdateTransactionNameRuleAsync(
+            int ruleId,
+            UpdateZInTransactionNameRuleRequest request,
+            CancellationToken ct) =>
+            _bankService.UpdateTransactionNameRuleAsync(
+                ruleId,
+                request.Name,
+                request.ApplyToFutureTransactions,
+                ct);
+
+        public Task DeleteTransactionNameRuleAsync(int ruleId, CancellationToken ct) =>
+            _bankService.DeleteTransactionNameRuleAsync(ruleId, ct);
 
         private static CapitecBankTransactionSortBy MapSort(ZInTransactionSortBy sortBy)
         {

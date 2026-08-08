@@ -652,6 +652,42 @@ public sealed class DiscoveryBankServiceTests
     }
 
     [Test]
+    public async Task TransactionNames_ApplyToMatchingTransactionsAndFutureRuleThenCanBeEditedAndDeleted()
+    {
+        var account = await AddAccountAsync("1111", DiscoveryAccountType.TransactionAccount, "Main");
+        var statement = TransactionStatement(account, new DateTime(2026, 7, 1), new DateTime(2026, 7, 31));
+        var first = Transaction(statement, new DateTime(2026, 7, 1), "Card purchase", "Recurring Card Purchase: VIRTUALDJ", 100m, false);
+        var second = Transaction(statement, new DateTime(2026, 7, 2), "Card purchase", "Recurring Card Purchase: VIRTUALDJ", 100m, false);
+        _db.Statements.Add(statement);
+        _db.Transactions.AddRange(first, second);
+        await _db.SaveChangesAsync();
+
+        await _service.UpdateTransactionNameAsync(first.Id, " Virtual DJ ", true, true);
+
+        var rule = (await _service.GetTransactionNameRulesAsync()).Single();
+        Assert.Multiple(() =>
+        {
+            Assert.That(rule.Name, Is.EqualTo("Virtual DJ"));
+            Assert.That(rule.Description, Is.EqualTo("Recurring Card Purchase: VIRTUALDJ"));
+            Assert.That(rule.TransactionId, Is.Null);
+            Assert.That(rule.ApplyToFutureTransactions, Is.True);
+            Assert.That(_db.Transactions.Select(item => item.NameOverride), Is.EqualTo(new[] { "Virtual DJ", "Virtual DJ" }));
+        });
+
+        await _service.UpdateTransactionNameRuleAsync(rule.Id, "DJ subscription", false);
+
+        Assert.That(_db.Transactions.Select(item => item.NameOverride), Is.EqualTo(new[] { "DJ subscription", "DJ subscription" }));
+
+        await _service.DeleteTransactionNameRuleAsync(rule.Id);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(_db.TransactionNameRules, Is.Empty);
+            Assert.That(_db.Transactions.Select(item => item.NameOverride), Is.All.Null);
+        });
+    }
+
+    [Test]
     public async Task DeleteUserDataAsync_RemovesOnlySpecifiedUsersBankData()
     {
         await AddAccountAsync("1111", DiscoveryAccountType.TransactionAccount, "Owned");

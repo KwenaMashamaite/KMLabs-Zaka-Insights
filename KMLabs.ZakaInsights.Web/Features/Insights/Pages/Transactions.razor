@@ -46,6 +46,7 @@
                                     <MudButton Class="@GetViewButtonClass(InsightView.Transactions)" OnClick="() => SetActiveView(InsightView.Transactions)">Transactions</MudButton>
                                     <MudButton Class="@GetViewButtonClass(InsightView.Categories)" OnClick="() => SetActiveView(InsightView.Categories)">Categories</MudButton>
                                     <MudButton Class="@GetViewButtonClass(InsightView.Overrides)" OnClick="() => SetActiveView(InsightView.Overrides)">Overrides</MudButton>
+                                    <MudButton Class="@GetViewButtonClass(InsightView.NamedTransactions)" OnClick="() => SetActiveView(InsightView.NamedTransactions)">Transaction names</MudButton>
                                 </MudButtonGroup>
                         }
                         @if (insightMode == InsightMode.BuiltIn &&
@@ -433,7 +434,7 @@
                         </div>
                     </div>
                 }
-                else if (activeView is InsightView.Transactions or InsightView.Categories or InsightView.Overrides)
+                else if (activeView is InsightView.Transactions or InsightView.Categories or InsightView.Overrides or InsightView.NamedTransactions)
                 {
                     @if (activeView == InsightView.Categories &&
                          !isCategoryDialogOpen &&
@@ -553,36 +554,45 @@
                                                             @transaction.AccountNumber
                                                         }
                                                     </td>
-                                                    <td class="@GetTransactionDescriptionCellClass(transaction)">
+                                                    <td class="@GetTransactionDescriptionCellClass(transaction) @(transaction.HasDescriptionOverride || transaction.HasNameOverride ? "transaction-cell-has-pills" : string.Empty)">
                                                         <div class="transaction-description-display">
-                                                            <span class="transaction-display-value">
-                                                                @transaction.Description
-                                                                @if (transaction.HasDescriptionOverride)
-                                                                {
-                                                                    <button type="button"
-                                                                            class="transaction-description-override"
-                                                                            title="@FormatOverrideTooltip("Description", transaction.DescriptionOverrideChangedAtUtc)"
-                                                                            @onclick="() => OpenOverrideHistoryDialogAsync(transaction)">
-                                                                        Override
-                                                                    </button>
-                                                                }
-                                                            </span>
+                                                            <span class="transaction-display-value">@transaction.Description</span>
+                                                            @if (transaction.HasDescriptionOverride || transaction.HasNameOverride)
+                                                            {
+                                                                <div class="transaction-pill-row">
+                                                                    @if (transaction.HasDescriptionOverride)
+                                                                    {
+                                                                        <button type="button"
+                                                                                class="transaction-description-override"
+                                                                                title="@FormatOverrideTooltip("Description", transaction.DescriptionOverrideChangedAtUtc)"
+                                                                                @onclick="() => OpenOverrideHistoryDialogAsync(transaction)">
+                                                                            Override
+                                                                        </button>
+                                                                    }
+                                                                    @if (transaction.HasNameOverride)
+                                                                    {
+                                                                        <span class="transaction-name-pill" title="Transaction name: @transaction.NameOverride">
+                                                                            @transaction.NameOverride
+                                                                        </span>
+                                                                    }
+                                                                </div>
+                                                            }
                                                         </div>
                                                     </td>
-                                                    <td class="transaction-category-cell">
+                                                    <td class="transaction-category-cell @(transaction.HasCategoryOverride ? "transaction-cell-has-pills" : string.Empty)">
                                                         <div class="transaction-category-display">
-                                                            <span class="transaction-display-value">
-                                                                @transaction.Category
-                                                                @if (transaction.HasCategoryOverride)
-                                                                {
+                                                            <span class="transaction-display-value">@transaction.Category</span>
+                                                            @if (transaction.HasCategoryOverride)
+                                                            {
+                                                                <div class="transaction-pill-row">
                                                                     <button type="button"
                                                                             class="transaction-description-override"
                                                                             title="@FormatOverrideTooltip("Category", transaction.CategoryOverrideChangedAtUtc)"
                                                                             @onclick="() => OpenOverrideHistoryDialogAsync(transaction)">
                                                                         Override
                                                                     </button>
-                                                                }
-                                                            </span>
+                                                                </div>
+                                                            }
                                                         </div>
                                                     </td>
                                                     <td class="numeric-cell">@FormatOptionalCurrency(transaction.MoneyIn)</td>
@@ -613,6 +623,10 @@
                                                                 <MudMenuItem Icon="@Icons.Material.Rounded.Edit"
                                                                              OnClick="() => BeginTransactionDescriptionEdit(transaction)">
                                                                     Edit description
+                                                                </MudMenuItem>
+                                                                <MudMenuItem Icon="@Icons.Material.Rounded.Label"
+                                                                             OnClick="() => BeginTransactionNameEdit(transaction)">
+                                                                    @(transaction.HasNameOverride ? "Edit transaction name" : "Name transaction")
                                                                 </MudMenuItem>
                                                                 @if (transaction.HasDescriptionOverride)
                                                                 {
@@ -797,6 +811,113 @@
                                                                    OnClick="() => OpenCancelOverrideRuleDialog(rule)">
                                                             Cancel
                                                         </MudButton>
+                                                    </td>
+                                                </tr>
+                                            }
+                                        }
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    }
+                    else if (activeView == InsightView.NamedTransactions)
+                    {
+                        @if (!string.IsNullOrWhiteSpace(transactionNameRulesErrorMessage))
+                        {
+                            <MudAlert Severity="Severity.Error" Variant="Variant.Outlined">
+                                @transactionNameRulesErrorMessage
+                            </MudAlert>
+                        }
+
+                        <div class="override-rules-toolbar">
+                            <div class="override-rules-search">
+                                <MudTextField T="string"
+                                              @bind-Value="transactionNameRuleSearch"
+                                              Placeholder="Search transaction names"
+                                              Variant="Variant.Outlined"
+                                              Margin="Margin.Dense"
+                                              Immediate="true"
+                                              Clearable="true"
+                                              Adornment="Adornment.Start"
+                                              AdornmentIcon="@Icons.Material.Rounded.Search" />
+                            </div>
+                        </div>
+
+                        <div class="transactions-table-shell override-rules-table-shell">
+                            <div class="transactions-table-header">
+                                <table class="insights-native-table override-rules-table">
+                                    <colgroup>
+                                        <col style="width: 16%;" />
+                                        <col style="width: 10%;" />
+                                        <col style="width: 29%;" />
+                                        <col style="width: 15%;" />
+                                        <col style="width: 15%;" />
+                                        <col style="width: 15%;" />
+                                    </colgroup>
+                                    <thead>
+                                        <tr>
+                                            <th>Name</th>
+                                            <th>Bank</th>
+                                            <th>Description</th>
+                                            <th>Future transactions</th>
+                                            <th>Created</th>
+                                            <th class="transaction-actions-cell" aria-label="Actions"></th>
+                                        </tr>
+                                    </thead>
+                                </table>
+                            </div>
+                            <div class="transactions-table-body">
+                                <table class="insights-native-table override-rules-table">
+                                    <colgroup>
+                                        <col style="width: 16%;" />
+                                        <col style="width: 10%;" />
+                                        <col style="width: 29%;" />
+                                        <col style="width: 15%;" />
+                                        <col style="width: 15%;" />
+                                        <col style="width: 15%;" />
+                                    </colgroup>
+                                    <tbody>
+                                        @if (isLoadingTransactionNameRules)
+                                        {
+                                            <tr>
+                                                <td colspan="6" class="table-empty-cell">Loading transaction names...</td>
+                                            </tr>
+                                        }
+                                        else if (FilteredTransactionNameRules.Count == 0)
+                                        {
+                                            <tr>
+                                                <td colspan="6" class="table-empty-cell">
+                                                    @(string.IsNullOrWhiteSpace(transactionNameRuleSearch)
+                                                        ? "No transaction names have been saved."
+                                                        : "No transaction names match your search.")
+                                                </td>
+                                            </tr>
+                                        }
+                                        else
+                                        {
+                                            @foreach (var rule in FilteredTransactionNameRules)
+                                            {
+                                                <tr>
+                                                    <td><strong>@rule.Name</strong></td>
+                                                    <td>@FormatProviderName(rule.Provider)</td>
+                                                    <td>@rule.Description</td>
+                                                    <td>@(rule.ApplyToFutureTransactions ? "Yes" : "No")</td>
+                                                    <td>@rule.CreatedAtUtc.ToLocalTime().ToString("dd MMM yyyy, HH:mm")</td>
+                                                    <td class="transaction-actions-cell">
+                                                        <div class="custom-transaction-category-actions">
+                                                            <MudButton Variant="Variant.Outlined"
+                                                                       Color="Color.Primary"
+                                                                       Size="Size.Small"
+                                                                       OnClick="() => BeginTransactionNameRuleEdit(rule)">
+                                                                Edit
+                                                            </MudButton>
+                                                            <MudButton Variant="Variant.Outlined"
+                                                                       Color="Color.Error"
+                                                                       Size="Size.Small"
+                                                                       OnClick="() => OpenDeleteTransactionNameRuleDialog(rule)">
+                                                                Delete
+                                                            </MudButton>
+                                                        </div>
                                                     </td>
                                                 </tr>
                                             }
@@ -1233,36 +1354,36 @@
                                                                     title="@GetTransferMatchTitle(transaction)">
                                                                     <td>@transaction.Provider</td>
                                                                     <td>@transaction.Date.ToString("dd MMM yyyy")</td>
-                                                                    <td class="transaction-description-cell">
+                                                                    <td class="transaction-description-cell @(transaction.HasDescriptionOverride ? "transaction-cell-has-pills" : string.Empty)">
                                                                         <div class="transaction-description-display">
-                                                                            <span class="transaction-display-value">
-                                                                                @transaction.Description
-                                                                                @if (transaction.HasDescriptionOverride)
-                                                                                {
+                                                                            <span class="transaction-display-value">@transaction.Description</span>
+                                                                            @if (transaction.HasDescriptionOverride)
+                                                                            {
+                                                                                <div class="transaction-pill-row">
                                                                                     <button type="button"
                                                                                             class="transaction-description-override"
                                                                                             title="@FormatOverrideTooltip("Description", transaction.DescriptionOverrideChangedAtUtc)"
                                                                                             @onclick="() => OpenOverrideHistoryDialogAsync(transaction)">
                                                                                         Override
                                                                                     </button>
-                                                                                }
-                                                                            </span>
+                                                                                </div>
+                                                                            }
                                                                         </div>
                                                                     </td>
-                                                                    <td class="transaction-category-cell">
+                                                                    <td class="transaction-category-cell @(transaction.HasCategoryOverride ? "transaction-cell-has-pills" : string.Empty)">
                                                                         <div class="transaction-category-display">
-                                                                            <span class="transaction-display-value">
-                                                                                @transaction.Category
-                                                                                @if (transaction.HasCategoryOverride)
-                                                                                {
+                                                                            <span class="transaction-display-value">@transaction.Category</span>
+                                                                            @if (transaction.HasCategoryOverride)
+                                                                            {
+                                                                                <div class="transaction-pill-row">
                                                                                     <button type="button"
                                                                                             class="transaction-description-override"
                                                                                             title="@FormatOverrideTooltip("Category", transaction.CategoryOverrideChangedAtUtc)"
                                                                                             @onclick="() => OpenOverrideHistoryDialogAsync(transaction)">
                                                                                         Override
                                                                                     </button>
-                                                                                }
-                                                                            </span>
+                                                                                </div>
+                                                                            }
                                                                         </div>
                                                                     </td>
                                                                     <td class="numeric-cell">@FormatOptionalCurrency(transaction.MoneyIn)</td>
@@ -1289,6 +1410,10 @@
                                                                                 <MudMenuItem Icon="@Icons.Material.Rounded.Edit"
                                                                                              OnClick="() => BeginTransactionDescriptionEdit(transaction)">
                                                                                     Edit description
+                                                                                </MudMenuItem>
+                                                                                <MudMenuItem Icon="@Icons.Material.Rounded.Label"
+                                                                                             OnClick="() => BeginTransactionNameEdit(transaction)">
+                                                                                    @(transaction.HasNameOverride ? "Edit transaction name" : "Name transaction")
                                                                                 </MudMenuItem>
                                                                                 @if (transaction.HasDescriptionOverride)
                                                                                 {
@@ -1920,6 +2045,183 @@
                                 OnClick="() => SaveTransactionDescriptionAsync(transaction)">
                         Save description
                     </BusyButton>
+                </div>
+            </div>
+        </div>
+    }
+
+    @if (editingTransactionNameTransaction != null)
+    {
+        var transaction = editingTransactionNameTransaction;
+        <div class="savings-modal-backdrop">
+            <div class="savings-target-modal transaction-category-override-modal" @onclick:stopPropagation>
+                <div class="modal-header">
+                    <div>
+                        <span>@transaction.Provider</span>
+                        <h3>@(transaction.HasNameOverride ? "Edit transaction name" : "Name transaction")</h3>
+                    </div>
+                    <button type="button" @onclick="CancelTransactionNameDialog" aria-label="Close transaction name dialog">
+                        <MudIcon Icon="@Icons.Material.Rounded.Close" Size="Size.Small" />
+                    </button>
+                </div>
+
+                <div class="transaction-category-override-summary">
+                    <div>
+                        <span>Description</span>
+                        <strong>@transaction.OriginalDescription</strong>
+                    </div>
+                    <div>
+                        <span>Category</span>
+                        <strong>@transaction.Category</strong>
+                    </div>
+                </div>
+
+                <MudTextField T="string"
+                              Label="Transaction name"
+                              Variant="Variant.Outlined"
+                              Margin="Margin.Dense"
+                              Immediate="true"
+                              @bind-Value="editingTransactionNameValue" />
+
+                <div class="transaction-category-scope-options">
+                    <label>
+                        <input type="checkbox" @bind="applyTransactionNameToMatchingTransactions" />
+                        <span>
+                            <strong>Apply to all existing transactions with this description</strong>
+                            <small>Rename matching transactions already imported.</small>
+                        </span>
+                    </label>
+                    <label>
+                        <input type="checkbox" @bind="applyTransactionNameToFutureTransactions" />
+                        <span>
+                            <strong>Apply to future transactions</strong>
+                            <small>Automatically name future transactions with this description.</small>
+                        </span>
+                    </label>
+                </div>
+
+                <div class="modal-actions">
+                    <MudButton Variant="Variant.Outlined"
+                               Color="Color.Primary"
+                               Disabled="@isSavingTransactionName"
+                               OnClick="CancelTransactionNameDialog">
+                        Cancel
+                    </MudButton>
+                    <BusyButton Variant="Variant.Filled"
+                                Color="Color.Primary"
+                                Disabled="@isSavingTransactionName"
+                                IsBusy="@isSavingTransactionName"
+                                BusyText="Saving..."
+                                OnClick="() => SaveTransactionNameAsync(transaction)">
+                        Save name
+                    </BusyButton>
+                </div>
+            </div>
+        </div>
+    }
+
+    @if (editingTransactionNameRule != null)
+    {
+        var rule = editingTransactionNameRule;
+        <div class="savings-modal-backdrop">
+            <div class="savings-target-modal transaction-category-override-modal" @onclick:stopPropagation>
+                <div class="modal-header">
+                    <div>
+                        <span>@FormatProviderName(rule.Provider)</span>
+                        <h3>Edit transaction name</h3>
+                    </div>
+                    <button type="button" @onclick="CancelTransactionNameDialog" aria-label="Close transaction name dialog">
+                        <MudIcon Icon="@Icons.Material.Rounded.Close" Size="Size.Small" />
+                    </button>
+                </div>
+
+                <div class="transaction-category-override-summary">
+                    <div>
+                        <span>Description</span>
+                        <strong>@rule.Description</strong>
+                    </div>
+                    <div>
+                        <span>Current name</span>
+                        <strong>@rule.Name</strong>
+                    </div>
+                </div>
+
+                <MudTextField T="string"
+                              Label="Transaction name"
+                              Variant="Variant.Outlined"
+                              Margin="Margin.Dense"
+                              Immediate="true"
+                              @bind-Value="editingTransactionNameValue" />
+
+                <div class="transaction-category-scope-options">
+                    <label>
+                        <input type="checkbox" @bind="applyTransactionNameToFutureTransactions" />
+                        <span>
+                            <strong>Apply to future transactions</strong>
+                            <small>Continue naming future transactions with this description.</small>
+                        </span>
+                    </label>
+                </div>
+
+                <div class="modal-actions">
+                    <MudButton Variant="Variant.Outlined"
+                               Color="Color.Primary"
+                               Disabled="@isSavingTransactionNameRule"
+                               OnClick="CancelTransactionNameDialog">
+                        Cancel
+                    </MudButton>
+                    <BusyButton Variant="Variant.Filled"
+                                Color="Color.Primary"
+                                Disabled="@isSavingTransactionNameRule"
+                                IsBusy="@isSavingTransactionNameRule"
+                                BusyText="Saving..."
+                                OnClick="SaveTransactionNameRuleAsync">
+                        Save changes
+                    </BusyButton>
+                </div>
+            </div>
+        </div>
+    }
+
+    @if (transactionNameRulePendingDeletion != null)
+    {
+        var rule = transactionNameRulePendingDeletion;
+        <div class="savings-modal-backdrop">
+            <div class="savings-target-modal compact-budget-dialog" @onclick:stopPropagation>
+                <div class="modal-header">
+                    <div>
+                        <span>Transaction name</span>
+                        <h3>Delete transaction name</h3>
+                    </div>
+                    <button type="button" @onclick="CloseDeleteTransactionNameRuleDialog" aria-label="Close delete transaction name dialog">
+                        <MudIcon Icon="@Icons.Material.Rounded.Close" Size="Size.Small" />
+                    </button>
+                </div>
+
+                @if (!string.IsNullOrWhiteSpace(transactionNameRulesErrorMessage))
+                {
+                    <MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Dense="true">
+                        @transactionNameRulesErrorMessage
+                    </MudAlert>
+                }
+
+                <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Dense="true">
+                    Delete <strong>@rule.Name</strong> for <strong>@rule.Description</strong>? The assigned name will be removed from matching transactions.
+                </MudAlert>
+
+                <div class="modal-actions">
+                    <MudButton Variant="Variant.Outlined"
+                               Color="Color.Primary"
+                               Disabled="@isDeletingTransactionNameRule"
+                               OnClick="CloseDeleteTransactionNameRuleDialog">
+                        Keep name
+                    </MudButton>
+                    <MudButton Variant="Variant.Filled"
+                               Color="Color.Error"
+                               Disabled="@isDeletingTransactionNameRule"
+                               OnClick="ConfirmDeleteTransactionNameRuleAsync">
+                        @(isDeletingTransactionNameRule ? "Deleting..." : "Delete name")
+                    </MudButton>
                 </div>
             </div>
         </div>

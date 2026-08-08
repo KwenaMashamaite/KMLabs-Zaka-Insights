@@ -164,6 +164,18 @@ namespace KMLabs.ZakaInsights.Application.Interfaces
             bool applyToMatchingTransactions = false,
             CancellationToken ct = default);
 
+        /// <summary>Assigns a customer-defined name to a transaction.</summary>
+        /// <param name="provider">The financial provider name.</param>
+        /// <param name="transactionId">The transaction identifier.</param>
+        /// <param name="request">The name and application scope.</param>
+        /// <param name="ct">A token used to cancel the request.</param>
+        /// <returns>The updated transaction.</returns>
+        Task<ZInTransaction> UpdateTransactionNameAsync(
+            string provider,
+            int transactionId,
+            UpdateZInTransactionNameRequest request,
+            CancellationToken ct = default);
+
         /// <summary>Gets custom transaction categories shared across all financial providers.</summary>
         Task<IReadOnlyList<CustomTransactionCategory>> GetCustomTransactionCategoriesAsync(
             CancellationToken ct = default);
@@ -233,6 +245,32 @@ namespace KMLabs.ZakaInsights.Application.Interfaces
         /// <param name="ruleId">The provider rule identifier.</param>
         /// <param name="ct">A token used to cancel the request.</param>
         Task DeleteTransactionOverrideRuleAsync(
+            string provider,
+            int ruleId,
+            CancellationToken ct = default);
+
+        /// <summary>Gets saved transaction name assignments across all providers.</summary>
+        /// <param name="ct">A token used to cancel the request.</param>
+        /// <returns>The current user's saved transaction name assignments.</returns>
+        Task<IReadOnlyList<ZInTransactionNameRule>> GetTransactionNameRulesAsync(
+            CancellationToken ct = default);
+
+        /// <summary>Updates a saved transaction name assignment.</summary>
+        /// <param name="provider">The provider that owns the rule.</param>
+        /// <param name="ruleId">The provider name-rule identifier.</param>
+        /// <param name="request">The revised name-rule values.</param>
+        /// <param name="ct">A token used to cancel the request.</param>
+        Task UpdateTransactionNameRuleAsync(
+            string provider,
+            int ruleId,
+            UpdateZInTransactionNameRuleRequest request,
+            CancellationToken ct = default);
+
+        /// <summary>Deletes a saved transaction name assignment.</summary>
+        /// <param name="provider">The provider that owns the rule.</param>
+        /// <param name="ruleId">The provider name-rule identifier.</param>
+        /// <param name="ct">A token used to cancel the request.</param>
+        Task DeleteTransactionNameRuleAsync(
             string provider,
             int ruleId,
             CancellationToken ct = default);

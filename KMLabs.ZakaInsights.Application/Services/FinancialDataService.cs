@@ -262,6 +262,17 @@ namespace KMLabs.ZakaInsights.Application.Services
                 ct);
 
         /// <inheritdoc />
+        public Task<ZInTransaction> UpdateTransactionNameAsync(
+            string provider,
+            int transactionId,
+            UpdateZInTransactionNameRequest request,
+            CancellationToken ct = default)
+        {
+            ArgumentNullException.ThrowIfNull(request);
+            return GetProvider(provider).UpdateTransactionNameAsync(transactionId, request, ct);
+        }
+
+        /// <inheritdoc />
         public Task<IReadOnlyList<CustomTransactionCategory>> GetCustomTransactionCategoriesAsync(
             CancellationToken ct = default)
         {
@@ -395,6 +406,41 @@ namespace KMLabs.ZakaInsights.Application.Services
             int ruleId,
             CancellationToken ct = default) =>
             GetProvider(provider).DeleteTransactionOverrideRuleAsync(ruleId, ct);
+
+        /// <inheritdoc />
+        public async Task<IReadOnlyList<ZInTransactionNameRule>> GetTransactionNameRulesAsync(
+            CancellationToken ct = default)
+        {
+            var rules = new List<ZInTransactionNameRule>();
+            foreach (var provider in _providers.Values)
+            {
+                rules.AddRange(await provider.GetTransactionNameRulesAsync(ct));
+            }
+
+            return rules
+                .OrderByDescending(rule => rule.CreatedAtUtc)
+                .ThenBy(rule => rule.Provider)
+                .ThenBy(rule => rule.Name)
+                .ToList();
+        }
+
+        /// <inheritdoc />
+        public Task UpdateTransactionNameRuleAsync(
+            string provider,
+            int ruleId,
+            UpdateZInTransactionNameRuleRequest request,
+            CancellationToken ct = default)
+        {
+            ArgumentNullException.ThrowIfNull(request);
+            return GetProvider(provider).UpdateTransactionNameRuleAsync(ruleId, request, ct);
+        }
+
+        /// <inheritdoc />
+        public Task DeleteTransactionNameRuleAsync(
+            string provider,
+            int ruleId,
+            CancellationToken ct = default) =>
+            GetProvider(provider).DeleteTransactionNameRuleAsync(ruleId, ct);
 
         private IFinancialProviderAdapter GetProvider(string provider)
         {

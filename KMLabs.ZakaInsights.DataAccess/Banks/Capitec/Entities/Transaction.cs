@@ -22,6 +22,9 @@
         public string Description { get; set; } = null!;
         public string? DescriptionOverride { get; set; }
 
+        /// <summary>Gets or sets the customer-defined name assigned to this transaction.</summary>
+        public string? NameOverride { get; set; }
+
         /// <summary>Gets or sets when the current description override was applied.</summary>
         public DateTime? DescriptionOverrideChangedAtUtc { get; set; }
 
