@@ -966,7 +966,11 @@ public sealed class BudgetServiceTests
             .GetTransactionsAsync(Arg.Any<CapitecBankTransactionFilter>(), Arg.Any<CancellationToken>())
             .Returns(
             [
-                CreateCapitecTransaction(1, new DateTime(2026, 7, 10), "Corner MarketABC424720430", "Food", 125m),
+                CreateCapitecTransaction(1, new DateTime(2026, 7, 10), "Corner MarketABC424720430", "Food", 125m)
+                    with
+                    {
+                        NameOverride = "Corner Market"
+                    },
                 CreateCapitecTransaction(2, new DateTime(2026, 7, 11), "XCorner MarketABC424720430", "Food", 80m),
                 CreateCapitecTransaction(3, new DateTime(2026, 7, 12), "Fuel Station", "Transport", 80m)
             ]);
@@ -978,6 +982,7 @@ public sealed class BudgetServiceTests
             Assert.That(result, Has.Count.EqualTo(1));
             Assert.That(result.Single().Description, Is.EqualTo("Corner MarketABC424720430"));
             Assert.That(result.Single().Amount, Is.EqualTo(125m));
+            Assert.That(result.Single().Name, Is.EqualTo("Corner Market"));
         });
     }
 

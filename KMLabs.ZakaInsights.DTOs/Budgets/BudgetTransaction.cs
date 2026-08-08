@@ -7,5 +7,6 @@ namespace KMLabs.ZakaInsights.DTOs.Budgets
         string Category,
         decimal Amount,
         string? AccountNumber = null,
-        bool IsMoneyIn = false);
+        bool IsMoneyIn = false,
+        string? Name = null);
 }

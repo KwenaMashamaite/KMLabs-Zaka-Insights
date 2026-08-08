@@ -1048,7 +1048,8 @@ namespace KMLabs.ZakaInsights.Application.Services
                     transaction.Category,
                     Math.Abs(transaction.MoneyOut ?? 0m) + Math.Abs(transaction.Fee ?? 0m),
                     transaction.AccountNumber,
-                    false))
+                    false,
+                    transaction.NameOverride))
                 .Where(transaction => transaction.Amount > 0m)
                 .ToList();
         }
@@ -1078,7 +1079,10 @@ namespace KMLabs.ZakaInsights.Application.Services
                     transaction.Date,
                     transaction.Description,
                     transaction.Classification,
-                    Math.Abs(transaction.MoneyOut ?? 0m) + Math.Abs(transaction.Fee ?? 0m))));
+                    Math.Abs(transaction.MoneyOut ?? 0m) + Math.Abs(transaction.Fee ?? 0m),
+                    null,
+                    false,
+                    transaction.NameOverride)));
             }
 
             if (ShouldIncludeProvider(rules, FinancialProviders.DiscoveryName))
@@ -1099,7 +1103,10 @@ namespace KMLabs.ZakaInsights.Application.Services
                     transaction.Date,
                     transaction.Details,
                     transaction.Type,
-                    Math.Abs(transaction.Amount))));
+                    Math.Abs(transaction.Amount),
+                    null,
+                    false,
+                    transaction.NameOverride)));
             }
 
             return transactions
@@ -1200,7 +1207,8 @@ namespace KMLabs.ZakaInsights.Application.Services
                         transaction.Classification,
                         Math.Abs(transaction.MoneyIn ?? transaction.MoneyOut ?? 0m) + Math.Abs(transaction.Fee ?? 0m),
                         transaction.AccountNumber,
-                        transaction.MoneyIn.HasValue && transaction.MoneyIn.Value != 0m),
+                        transaction.MoneyIn.HasValue && transaction.MoneyIn.Value != 0m,
+                        transaction.NameOverride),
                     new ZInTransaction(
                         FinancialProviders.CapitecName,
                         transaction.Id,
@@ -1256,7 +1264,8 @@ namespace KMLabs.ZakaInsights.Application.Services
                         transaction.Type,
                         Math.Abs(transaction.Amount),
                         transaction.AccountNumber,
-                        transaction.IsCredit),
+                        transaction.IsCredit,
+                        transaction.NameOverride),
                     new ZInTransaction(
                         FinancialProviders.DiscoveryName,
                         transaction.Id,
