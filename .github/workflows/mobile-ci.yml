@@ -4,6 +4,15 @@ on:
   push:
     branches:
       - master
+    paths:
+      - 'KMLabs.ZakaInsights.Mobile/**'
+      - '.github/workflows/mobile-ci.yml'
+  pull_request:
+    branches:
+      - master
+    paths:
+      - 'KMLabs.ZakaInsights.Mobile/**'
+      - '.github/workflows/mobile-ci.yml'
   workflow_dispatch:
 
 concurrency:
