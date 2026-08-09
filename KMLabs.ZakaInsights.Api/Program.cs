@@ -35,6 +35,7 @@ try
     builder.Services.AddScoped<IFeatureAvailabilityService, FeatureAvailabilityService>();
     builder.Services.AddHttpClient();
     builder.Services.AddHttpContextAccessor();
+    builder.Services.AddHealthChecks();
 
     builder.Services.AddZakaInsightsAuthentication(builder.Configuration);
     builder.Services.AddZakaInsightsAuthorization();
@@ -88,6 +89,7 @@ try
     app.UseAuthentication();
     app.UseAuthorization();
 
+    app.MapHealthChecks("/health").AllowAnonymous();
     app.MapControllers();
 
     await app.RunAsync();

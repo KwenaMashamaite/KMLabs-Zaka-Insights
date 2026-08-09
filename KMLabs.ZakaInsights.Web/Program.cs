@@ -17,6 +17,7 @@ builder.Services.AddRazorComponents()
 
 builder.Services.AddMudServices();
 builder.Services.AddApexCharts();
+builder.Services.AddHealthChecks();
 builder.Services.AddCascadingAuthenticationState();
 builder.Services
     .AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
@@ -65,6 +66,7 @@ app.UseAuthentication();
 app.UseAuthorization();
 app.UseAntiforgery();
 
+app.MapHealthChecks("/health").AllowAnonymous();
 app.MapWebAuthEndpoints();
 app.MapStaticAssets();
 app.MapRazorComponents<App>()
