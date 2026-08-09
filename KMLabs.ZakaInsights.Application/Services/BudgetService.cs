@@ -1048,7 +1048,8 @@ namespace KMLabs.ZakaInsights.Application.Services
                     transaction.Category,
                     Math.Abs(transaction.MoneyOut ?? 0m) + Math.Abs(transaction.Fee ?? 0m),
                     transaction.AccountNumber,
-                    false))
+                    false,
+                    transaction.NameOverride))
                 .Where(transaction => transaction.Amount > 0m)
                 .ToList();
         }
@@ -1078,7 +1079,10 @@ namespace KMLabs.ZakaInsights.Application.Services
                     transaction.Date,
                     transaction.Description,
                     transaction.Classification,
-                    Math.Abs(transaction.MoneyOut ?? 0m) + Math.Abs(transaction.Fee ?? 0m))));
+                    Math.Abs(transaction.MoneyOut ?? 0m) + Math.Abs(transaction.Fee ?? 0m),
+                    null,
+                    false,
+                    transaction.NameOverride)));
             }
 
             if (ShouldIncludeProvider(rules, FinancialProviders.DiscoveryName))
@@ -1099,7 +1103,10 @@ namespace KMLabs.ZakaInsights.Application.Services
                     transaction.Date,
                     transaction.Details,
                     transaction.Type,
-                    Math.Abs(transaction.Amount))));
+                    Math.Abs(transaction.Amount),
+                    null,
+                    false,
+                    transaction.NameOverride)));
             }
 
             return transactions
@@ -1200,7 +1207,8 @@ namespace KMLabs.ZakaInsights.Application.Services
                         transaction.Classification,
                         Math.Abs(transaction.MoneyIn ?? transaction.MoneyOut ?? 0m) + Math.Abs(transaction.Fee ?? 0m),
                         transaction.AccountNumber,
-                        transaction.MoneyIn.HasValue && transaction.MoneyIn.Value != 0m),
+                        transaction.MoneyIn.HasValue && transaction.MoneyIn.Value != 0m,
+                        transaction.NameOverride),
                     new ZInTransaction(
                         FinancialProviders.CapitecName,
                         transaction.Id,
@@ -1256,7 +1264,8 @@ namespace KMLabs.ZakaInsights.Application.Services
                         transaction.Type,
                         Math.Abs(transaction.Amount),
                         transaction.AccountNumber,
-                        transaction.IsCredit),
+                        transaction.IsCredit,
+                        transaction.NameOverride),
                     new ZInTransaction(
                         FinancialProviders.DiscoveryName,
                         transaction.Id,
@@ -1457,7 +1466,7 @@ namespace KMLabs.ZakaInsights.Application.Services
 
             return RuleCategoryMatches(rule, transaction) &&
                 !string.IsNullOrWhiteSpace(rule.DescriptionValue) &&
-                ContainsWholeTerm(transaction.Description, rule.DescriptionValue.Trim());
+                ContainsRulePhrase(transaction.Description, rule.DescriptionValue.Trim());
         }
 
         private static bool RuleCategoryMatches(BudgetRuleEntity rule, BudgetTransaction transaction)
@@ -2654,21 +2663,22 @@ namespace KMLabs.ZakaInsights.Application.Services
             return rule.DescriptionMatchType switch
             {
                 EntityDescriptionMatchType.Equals => string.Equals(description, value, StringComparison.OrdinalIgnoreCase),
-                EntityDescriptionMatchType.NotContains => !ContainsWholeTerm(description, value),
-                _ => ContainsWholeTerm(description, value)
+                EntityDescriptionMatchType.NotContains => !ContainsRulePhrase(description, value),
+                _ => ContainsRulePhrase(description, value)
             };
         }
 
-        private static bool ContainsWholeTerm(string description, string value)
+        private static bool ContainsRulePhrase(string description, string value)
         {
             if (string.IsNullOrWhiteSpace(value))
             {
                 return true;
             }
 
+            // Preserve the existing term-start boundary while allowing the provider to append a subword.
             return Regex.IsMatch(
                 description,
-                $@"(?<![A-Za-z0-9]){Regex.Escape(value.Trim())}(?![A-Za-z0-9])",
+                $@"(?<![A-Za-z0-9]){Regex.Escape(value.Trim())}",
                 RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
         }
 

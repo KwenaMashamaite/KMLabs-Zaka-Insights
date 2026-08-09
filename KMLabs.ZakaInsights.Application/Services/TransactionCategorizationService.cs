@@ -894,7 +894,8 @@ namespace KMLabs.ZakaInsights.Application.Services
 
         private static bool DescriptionContainsMatch(string description, string value)
         {
-            var pattern = $@"(?<![A-Za-z0-9]){Regex.Escape(value.Trim())}(?![A-Za-z0-9])";
+            // Preserve the existing term-start boundary while allowing the provider to append a subword.
+            var pattern = $@"(?<![A-Za-z0-9]){Regex.Escape(value.Trim())}";
             return Regex.IsMatch(description, pattern, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
         }
 

@@ -1,0 +1,44 @@
+import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import { useMemo } from 'react';
+import { createAuthenticatedApiHttpClient } from '../../../shared/http/apiHttpClientFactory';
+import { AuthSession } from '../../auth/models/AuthSession';
+import { TransactionStackParamList } from '../models/TransactionNavigation';
+import { TransactionsApiClient } from '../services/TransactionsApiClient';
+import { ChangeTransactionCategoryView } from './screens/ChangeTransactionCategoryView';
+import { CategoryBreakdownView } from './screens/CategoryBreakdownView';
+import { DerivedCategoriesView } from './screens/DerivedCategoriesView';
+import { EditTransactionDescriptionView } from './screens/EditTransactionDescriptionView';
+import { FutureOverridesView } from './screens/FutureOverridesView';
+import { OverrideHistoryView } from './screens/OverrideHistoryView';
+import { SplitTransactionView } from './screens/SplitTransactionView';
+import { TransactionActionsView } from './screens/TransactionActionsView';
+import { TransactionCategoriesView } from './screens/TransactionCategoriesView';
+import { TransactionFiltersView } from './screens/TransactionFiltersView';
+import { TransactionsLedgerView } from './screens/TransactionsLedgerView';
+
+const Stack = createNativeStackNavigator<TransactionStackParamList>();
+
+interface TransactionsNavigatorProps {
+  session: AuthSession;
+}
+
+export function TransactionsNavigator({ session }: TransactionsNavigatorProps) {
+  const client = useMemo(
+    () => new TransactionsApiClient(createAuthenticatedApiHttpClient(session.accessToken)),
+    [session.accessToken],
+  );
+
+  return <Stack.Navigator initialRouteName="Ledger" screenOptions={{ headerShown: false, animation: 'slide_from_right' }}>
+    <Stack.Screen name="Ledger">{({ navigation, route }) => <TransactionsLedgerView client={client} filter={route.params?.filter} navigation={navigation} />}</Stack.Screen>
+    <Stack.Screen name="Filters">{({ navigation, route }) => <TransactionFiltersView client={client} filter={route.params.filter} navigation={navigation} />}</Stack.Screen>
+    <Stack.Screen name="Actions">{({ navigation, route }) => <TransactionActionsView client={client} navigation={navigation} transaction={route.params.transaction} />}</Stack.Screen>
+    <Stack.Screen name="ChangeCategory">{({ navigation, route }) => <ChangeTransactionCategoryView client={client} navigation={navigation} transaction={route.params.transaction} />}</Stack.Screen>
+    <Stack.Screen name="EditDescription">{({ navigation, route }) => <EditTransactionDescriptionView client={client} navigation={navigation} transaction={route.params.transaction} />}</Stack.Screen>
+    <Stack.Screen name="Split">{({ navigation, route }) => <SplitTransactionView client={client} navigation={navigation} transaction={route.params.transaction} />}</Stack.Screen>
+    <Stack.Screen name="OverrideHistory">{({ navigation, route }) => <OverrideHistoryView client={client} navigation={navigation} transaction={route.params.transaction} />}</Stack.Screen>
+    <Stack.Screen name="DerivedCategories">{({ navigation }) => <DerivedCategoriesView client={client} navigation={navigation} />}</Stack.Screen>
+    <Stack.Screen name="CategoryBreakdown">{({ navigation, route }) => <CategoryBreakdownView category={route.params.category} client={client} month={route.params.month} navigation={navigation} />}</Stack.Screen>
+    <Stack.Screen name="TransactionCategories">{({ navigation }) => <TransactionCategoriesView client={client} navigation={navigation} />}</Stack.Screen>
+    <Stack.Screen name="FutureOverrides">{({ navigation }) => <FutureOverridesView client={client} navigation={navigation} />}</Stack.Screen>
+  </Stack.Navigator>;
+}

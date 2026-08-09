@@ -1,0 +1,78 @@
+name: ZakaInsights Mobile CI
+
+on:
+  push:
+    branches:
+      - master
+  workflow_dispatch:
+
+concurrency:
+  group: mobile-android-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build Android APK
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: KMLabs.ZakaInsights.Mobile
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v5
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: KMLabs.ZakaInsights.Mobile/package-lock.json
+
+      - name: Set up Expo and EAS
+        uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Type-check mobile project
+        run: npx tsc --noEmit
+
+      - name: Build APK on EAS
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          eas_output="$RUNNER_TEMP/eas-build.json"
+          apk_path="$RUNNER_TEMP/zakainsights-android.apk"
+
+          eas build \
+            --platform android \
+            --profile preview \
+            --non-interactive \
+            --wait \
+            --json > "$eas_output"
+
+          build_url="$(jq -r '.. | objects | .buildUrl? // empty' "$eas_output" | head -n 1)"
+          if [[ -z "$build_url" || "$build_url" == "null" ]]; then
+            echo "The EAS response did not contain an Android artifact URL."
+            cat "$eas_output"
+            exit 1
+          fi
+
+          curl --fail --location --retry 3 "$build_url" --output "$apk_path"
+          test -s "$apk_path"
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: zakainsights-android-apk
+          path: ${{ runner.temp }}/zakainsights-android.apk
+          if-no-files-found: error
+          retention-days: 14

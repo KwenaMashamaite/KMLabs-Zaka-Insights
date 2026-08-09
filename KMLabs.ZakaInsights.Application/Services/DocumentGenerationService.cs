@@ -298,6 +298,18 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
             .ToList();
     }
 
+    private static string GetTransactionBreakdownName(BudgetTransaction transaction)
+    {
+        if (!string.IsNullOrWhiteSpace(transaction.Name))
+        {
+            return transaction.Name.Trim();
+        }
+
+        return string.IsNullOrWhiteSpace(transaction.Category)
+            ? string.Empty
+            : transaction.Category.Trim();
+    }
+
     private static bool IsIncomeSystemBudget(BudgetItem budget) =>
         budget.IsSystemGenerated &&
         string.Equals(budget.Name, IncomeSystemBudgetName, StringComparison.OrdinalIgnoreCase);
@@ -552,9 +564,12 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
                         ParentCategoryDataCell(table.Cell(), category.StatusLabel, parentBackground, false, category.StatusColor);
 
                         foreach (var subcategory in category.Transactions
-                            .Where(item => !string.IsNullOrWhiteSpace(item.Category) &&
-                                !string.Equals(item.Category, category.Name, StringComparison.OrdinalIgnoreCase))
-                            .GroupBy(item => item.Category, StringComparer.OrdinalIgnoreCase)
+                            .Where(item => !string.IsNullOrWhiteSpace(GetTransactionBreakdownName(item)) &&
+                                !string.Equals(
+                                    GetTransactionBreakdownName(item),
+                                    category.Name,
+                                    StringComparison.OrdinalIgnoreCase))
+                            .GroupBy(GetTransactionBreakdownName, StringComparer.OrdinalIgnoreCase)
                             .Select(group => new { Name = group.Key, Amount = group.Sum(item => item.Amount) })
                             .OrderByDescending(item => item.Amount))
                         {
@@ -1849,9 +1864,12 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
                             Money(item.Amount),
                             item.Date.ToString("dd MMMM yyyy"))).ToList(),
                     category.Transactions
-                        .Where(item => !string.IsNullOrWhiteSpace(item.Category) &&
-                            !string.Equals(item.Category, category.Name, StringComparison.OrdinalIgnoreCase))
-                        .GroupBy(item => item.Category, StringComparer.OrdinalIgnoreCase)
+                        .Where(item => !string.IsNullOrWhiteSpace(GetTransactionBreakdownName(item)) &&
+                            !string.Equals(
+                                GetTransactionBreakdownName(item),
+                                category.Name,
+                                StringComparison.OrdinalIgnoreCase))
+                        .GroupBy(GetTransactionBreakdownName, StringComparer.OrdinalIgnoreCase)
                         .OrderByDescending(group => group.Sum(item => item.Amount))
                         .Select(group => new BudgetAnalysisSubcategory(
                             group.Key,

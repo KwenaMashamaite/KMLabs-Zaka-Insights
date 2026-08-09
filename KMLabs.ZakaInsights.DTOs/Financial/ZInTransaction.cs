@@ -32,6 +32,9 @@ namespace KMLabs.ZakaInsights.DTOs.Financial
         /// <summary>Gets when the current description override was applied.</summary>
         public DateTime? DescriptionOverrideChangedAtUtc { get; init; }
 
+        /// <summary>Gets the customer-defined name assigned to this transaction.</summary>
+        public string? NameOverride { get; init; }
+
         /// <summary>Gets when the current category override was applied.</summary>
         public DateTime? CategoryOverrideChangedAtUtc { get; init; }
     }

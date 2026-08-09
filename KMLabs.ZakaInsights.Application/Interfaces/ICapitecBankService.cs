@@ -147,6 +147,20 @@ namespace KMLabs.ZakaInsights.Application.Interfaces
             bool applyToMatchingTransactions = false,
             CancellationToken ct = default);
 
+        /// <summary>Assigns a customer-defined name to a Capitec transaction.</summary>
+        /// <param name="transactionId">The transaction identifier.</param>
+        /// <param name="name">The name to assign.</param>
+        /// <param name="applyToMatchingTransactions">Whether existing transactions with the same description should receive the name.</param>
+        /// <param name="applyToFutureTransactions">Whether future transactions with the same description should receive the name.</param>
+        /// <param name="ct">A token used to cancel the request.</param>
+        /// <returns>The updated transaction.</returns>
+        Task<CapitecBankTransaction> UpdateTransactionNameAsync(
+            int transactionId,
+            string name,
+            bool applyToMatchingTransactions = false,
+            bool applyToFutureTransactions = false,
+            CancellationToken ct = default);
+
         /// <summary>
         /// Creates a Capitec transaction category when it does not already exist.
         /// </summary>
@@ -232,6 +246,28 @@ namespace KMLabs.ZakaInsights.Application.Interfaces
         /// <param name="ruleId">The provider rule identifier.</param>
         /// <param name="ct">A token used to cancel the request.</param>
         Task DeleteTransactionOverrideRuleAsync(int ruleId, CancellationToken ct = default);
+
+        /// <summary>Gets saved Capitec transaction name assignments.</summary>
+        /// <param name="ct">A token used to cancel the request.</param>
+        /// <returns>The current user's saved name assignments.</returns>
+        Task<IReadOnlyList<ZInTransactionNameRule>> GetTransactionNameRulesAsync(
+            CancellationToken ct = default);
+
+        /// <summary>Updates a saved Capitec transaction name assignment.</summary>
+        /// <param name="ruleId">The provider name-rule identifier.</param>
+        /// <param name="name">The revised name.</param>
+        /// <param name="applyToFutureTransactions">Whether future matching transactions should receive the name.</param>
+        /// <param name="ct">A token used to cancel the request.</param>
+        Task UpdateTransactionNameRuleAsync(
+            int ruleId,
+            string name,
+            bool applyToFutureTransactions,
+            CancellationToken ct = default);
+
+        /// <summary>Deletes a saved Capitec transaction name assignment.</summary>
+        /// <param name="ruleId">The provider name-rule identifier.</param>
+        /// <param name="ct">A token used to cancel the request.</param>
+        Task DeleteTransactionNameRuleAsync(int ruleId, CancellationToken ct = default);
 
         /// <summary>
         /// Gets Capitec transaction summaries that match the supplied filter.

@@ -193,6 +193,11 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
         private InsightTransactionRow? editingDescriptionTransaction;
         private string editingDescriptionValue = string.Empty;
         private bool applyDescriptionOverrideToMatchingTransactions;
+        private InsightTransactionRow? editingTransactionNameTransaction;
+        private string editingTransactionNameValue = string.Empty;
+        private bool applyTransactionNameToMatchingTransactions;
+        private bool applyTransactionNameToFutureTransactions;
+        private bool isSavingTransactionName;
         private InsightTransactionRow? revertingDescriptionTransaction;
         private bool applyDescriptionRevertToMatchingTransactions;
         private bool isSavingTransactionDescription;
@@ -232,6 +237,14 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
         private string? overrideRuleSearch;
         private OverrideRuleSortColumn? overrideRuleSortColumn;
         private TransactionSortDirection overrideRuleSortDirection = TransactionSortDirection.Ascending;
+        private IReadOnlyList<ZInTransactionNameRule> transactionNameRules = Array.Empty<ZInTransactionNameRule>();
+        private ZInTransactionNameRule? editingTransactionNameRule;
+        private ZInTransactionNameRule? transactionNameRulePendingDeletion;
+        private bool isLoadingTransactionNameRules;
+        private bool isSavingTransactionNameRule;
+        private bool isDeletingTransactionNameRule;
+        private string? transactionNameRulesErrorMessage;
+        private string? transactionNameRuleSearch;
         private IReadOnlyList<TransactionCategory> transactionCategories = Array.Empty<TransactionCategory>();
         private IReadOnlyList<TransactionCategoryRuleOptions> categoryRuleOptions = Array.Empty<TransactionCategoryRuleOptions>();
         private List<SaveTransactionCategoryRuleRequest> categoryRules = [];
@@ -295,6 +308,13 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
             }
         }
 
+        private IReadOnlyList<ZInTransactionNameRule> FilteredTransactionNameRules =>
+            transactionNameRules
+                .Where(rule =>
+                    string.IsNullOrWhiteSpace(transactionNameRuleSearch) ||
+                    rule.Name.Contains(transactionNameRuleSearch.Trim(), StringComparison.OrdinalIgnoreCase))
+                .ToList();
+
         private string OverrideRuleSortIcon =>
             overrideRuleSortDirection == TransactionSortDirection.Ascending
                 ? Icons.Material.Rounded.ArrowUpward
@@ -334,11 +354,12 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
             InsightView.Transactions => $"{transactions.Count:N0} transactions",
             InsightView.Categories => "Categories",
             InsightView.Overrides => $"{transactionOverrideRules.Count:N0} future overrides",
+            InsightView.NamedTransactions => $"{transactionNameRules.Count:N0} transaction names",
             _ => $"{transactions.Count:N0} transactions"
         };
 
         private string DateRangeLabel =>
-            activeView == InsightView.Overrides ||
+            activeView is InsightView.Overrides or InsightView.NamedTransactions ||
             (activeView == InsightView.Categories &&
              categoryWorkspaceView == CategoryWorkspaceView.TransactionCategories)
                 ? string.Empty
@@ -697,6 +718,10 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
             {
                 activeView = InsightView.Overrides;
             }
+            else if (string.Equals(InitialView, "named-transactions", StringComparison.OrdinalIgnoreCase))
+            {
+                activeView = InsightView.NamedTransactions;
+            }
             else
             {
                 activeView = InsightView.Transactions;
@@ -852,6 +877,10 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
             else if (activeView == InsightView.Overrides)
             {
                 await LoadTransactionOverrideRulesAsync();
+            }
+            else if (activeView == InsightView.NamedTransactions)
+            {
+                await LoadTransactionNameRulesAsync();
             }
         }
 
@@ -2129,6 +2158,178 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
             finally
             {
                 isLoadingOverrideRules = false;
+            }
+        }
+
+        private async Task LoadTransactionNameRulesAsync()
+        {
+            isLoadingTransactionNameRules = true;
+            transactionNameRulesErrorMessage = null;
+
+            try
+            {
+                transactionNameRules = await ZakaInsightsClient
+                    .GetAsync<IReadOnlyList<ZInTransactionNameRule>>(
+                        "api/financial-data/transaction-name-rules");
+            }
+            catch (Exception ex)
+            {
+                transactionNameRules = [];
+                transactionNameRulesErrorMessage = ex.Message;
+            }
+            finally
+            {
+                isLoadingTransactionNameRules = false;
+            }
+        }
+
+        private void BeginTransactionNameEdit(InsightTransactionRow transaction)
+        {
+            editingTransactionNameTransaction = transaction;
+            editingTransactionNameRule = null;
+            editingTransactionNameValue = transaction.NameOverride ?? string.Empty;
+            applyTransactionNameToMatchingTransactions = false;
+            applyTransactionNameToFutureTransactions = false;
+            transactionNameRulesErrorMessage = null;
+            errorMessage = null;
+        }
+
+        private void BeginTransactionNameRuleEdit(ZInTransactionNameRule rule)
+        {
+            editingTransactionNameRule = rule;
+            editingTransactionNameTransaction = null;
+            editingTransactionNameValue = rule.Name;
+            applyTransactionNameToFutureTransactions = rule.ApplyToFutureTransactions;
+            transactionNameRulesErrorMessage = null;
+        }
+
+        private void CancelTransactionNameDialog()
+        {
+            editingTransactionNameTransaction = null;
+            editingTransactionNameRule = null;
+            editingTransactionNameValue = string.Empty;
+            applyTransactionNameToMatchingTransactions = false;
+            applyTransactionNameToFutureTransactions = false;
+        }
+
+        private async Task SaveTransactionNameAsync(InsightTransactionRow transaction)
+        {
+            if (isSavingTransactionName)
+            {
+                return;
+            }
+
+            var cleanName = Clean(editingTransactionNameValue);
+            if (cleanName == null)
+            {
+                errorMessage = "Transaction name is required.";
+                return;
+            }
+
+            isSavingTransactionName = true;
+            errorMessage = null;
+
+            try
+            {
+                await ZakaInsightsClient.PutAsync<UpdateZInTransactionNameRequest, ZInTransaction>(
+                    $"api/financial-data/providers/{Uri.EscapeDataString(transaction.ProviderKey)}/transactions/{transaction.Id}/name",
+                    new UpdateZInTransactionNameRequest(
+                        cleanName,
+                        applyTransactionNameToMatchingTransactions,
+                        applyTransactionNameToFutureTransactions));
+
+                CancelTransactionNameDialog();
+                await RefreshTransactionViewsAfterTransactionChangeAsync();
+            }
+            catch (Exception ex)
+            {
+                errorMessage = ex.Message;
+            }
+            finally
+            {
+                isSavingTransactionName = false;
+            }
+        }
+
+        private async Task SaveTransactionNameRuleAsync()
+        {
+            if (editingTransactionNameRule == null || isSavingTransactionNameRule)
+            {
+                return;
+            }
+
+            var cleanName = Clean(editingTransactionNameValue);
+            if (cleanName == null)
+            {
+                transactionNameRulesErrorMessage = "Transaction name is required.";
+                return;
+            }
+
+            isSavingTransactionNameRule = true;
+            transactionNameRulesErrorMessage = null;
+
+            try
+            {
+                await ZakaInsightsClient.PutAsync<UpdateZInTransactionNameRuleRequest, object>(
+                    $"api/financial-data/providers/{Uri.EscapeDataString(editingTransactionNameRule.Provider)}/transaction-name-rules/{editingTransactionNameRule.Id}",
+                    new UpdateZInTransactionNameRuleRequest(
+                        cleanName,
+                        applyTransactionNameToFutureTransactions));
+
+                CancelTransactionNameDialog();
+                await LoadTransactionNameRulesAsync();
+            }
+            catch (Exception ex)
+            {
+                transactionNameRulesErrorMessage = ex.Message;
+            }
+            finally
+            {
+                isSavingTransactionNameRule = false;
+            }
+        }
+
+        private void OpenDeleteTransactionNameRuleDialog(ZInTransactionNameRule rule)
+        {
+            transactionNameRulePendingDeletion = rule;
+            transactionNameRulesErrorMessage = null;
+        }
+
+        private void CloseDeleteTransactionNameRuleDialog()
+        {
+            if (isDeletingTransactionNameRule)
+            {
+                return;
+            }
+
+            transactionNameRulePendingDeletion = null;
+            transactionNameRulesErrorMessage = null;
+        }
+
+        private async Task ConfirmDeleteTransactionNameRuleAsync()
+        {
+            if (transactionNameRulePendingDeletion == null || isDeletingTransactionNameRule)
+            {
+                return;
+            }
+
+            isDeletingTransactionNameRule = true;
+            transactionNameRulesErrorMessage = null;
+
+            try
+            {
+                await ZakaInsightsClient.DeleteAsync(
+                    $"api/financial-data/providers/{Uri.EscapeDataString(transactionNameRulePendingDeletion.Provider)}/transaction-name-rules/{transactionNameRulePendingDeletion.Id}");
+                transactionNameRulePendingDeletion = null;
+                await LoadTransactionNameRulesAsync();
+            }
+            catch (Exception ex)
+            {
+                transactionNameRulesErrorMessage = ex.Message;
+            }
+            finally
+            {
+                isDeletingTransactionNameRule = false;
             }
         }
 
@@ -3629,6 +3830,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
                 transaction.OriginalDescription,
                 transaction.DescriptionOverride,
                 transaction.DescriptionOverrideChangedAtUtc,
+                transaction.NameOverride,
                 transaction.Category,
                 transaction.OriginalCategory,
                 transaction.CategoryOverride,
@@ -3671,6 +3873,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
             Transactions,
             Categories,
             Overrides,
+            NamedTransactions,
             Breakdown
         }
 
@@ -3798,6 +4001,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
             string OriginalDescription,
             string? DescriptionOverride,
             DateTime? DescriptionOverrideChangedAtUtc,
+            string? NameOverride,
             string Category,
             string OriginalCategory,
             string? CategoryOverride,
@@ -3813,6 +4017,8 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
             bool IsSplitParent)
         {
             public bool HasDescriptionOverride => !string.IsNullOrWhiteSpace(DescriptionOverride);
+
+            public bool HasNameOverride => !string.IsNullOrWhiteSpace(NameOverride);
 
             public bool HasCategoryOverride => !string.IsNullOrWhiteSpace(CategoryOverride);
 

@@ -34,6 +34,8 @@ public class CapitecBankDbContext : DbContext
     public DbSet<TransactionOverrideHistory> TransactionOverrideHistory => Set<TransactionOverrideHistory>();
     /// <summary>Gets the transaction category override rules.</summary>
     public DbSet<TransactionCategoryOverrideRule> TransactionCategoryOverrideRules => Set<TransactionCategoryOverrideRule>();
+    /// <summary>Gets the customer-defined transaction name rules.</summary>
+    public DbSet<TransactionNameRule> TransactionNameRules => Set<TransactionNameRule>();
     /// <summary>Gets the transaction classifications.</summary>
     public DbSet<Classification> Classifications => Set<Classification>();
     /// <summary>Gets the statement summary groups.</summary>

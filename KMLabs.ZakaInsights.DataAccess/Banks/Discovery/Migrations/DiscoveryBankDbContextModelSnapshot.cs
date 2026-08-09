@@ -150,6 +150,10 @@ namespace KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Migrations
                     b.Property<bool>("IsCredit")
                         .HasColumnType("boolean");
 
+                    b.Property<string>("NameOverride")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
                     b.Property<int?>("ParentTransactionId")
                         .HasColumnType("integer");
 
@@ -216,6 +220,46 @@ namespace KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Migrations
                         .IsUnique();
 
                     b.ToTable("TransactionCategoryOverrideRules", "discovery");
+                });
+
+            modelBuilder.Entity("KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Entities.DiscoveryTransactionNameRule", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<bool>("ApplyToFutureTransactions")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<int?>("TransactionId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId", "Description");
+
+                    b.HasIndex("UserId", "TransactionId");
+
+                    b.ToTable("TransactionNameRules", "discovery");
                 });
 
             modelBuilder.Entity("KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Entities.DiscoveryTransactionOverrideHistory", b =>

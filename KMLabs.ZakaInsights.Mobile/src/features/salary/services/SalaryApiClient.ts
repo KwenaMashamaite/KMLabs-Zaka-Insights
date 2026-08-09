@@ -1,0 +1,102 @@
+import { ApiHttpClient } from '../../../shared/http/ApiHttpClient';
+import { ApiHttpError } from '../../../shared/http/ApiHttpError';
+import { ApiHttpResponse } from '../../../shared/http/models/ApiHttpResponse';
+import { PaySlip, SalaryApiResponse } from '../models/SalaryApiTypes';
+import { ISalaryApiClient } from './ISalaryApiClient';
+
+export class SalaryApiError extends Error {
+  public readonly statusCode: number;
+
+  public constructor(message: string, statusCode: number) {
+    super(message);
+    this.name = 'SalaryApiError';
+    this.statusCode = statusCode;
+  }
+}
+
+export class SalaryApiClient implements ISalaryApiClient {
+  public constructor(private readonly httpClient: ApiHttpClient) {}
+
+  public async getPaySlips(signal: AbortSignal): Promise<PaySlip[]> {
+    const response = await this.request<PaySlip[]>('/api/salary/payslips', 'GET', undefined, signal);
+    if (response.data == null) {
+      throw new SalaryApiError('Payslips were not returned by the API.', 200);
+    }
+
+    return response.data;
+  }
+
+  public async deletePaySlip(id: number, signal: AbortSignal): Promise<string> {
+    return (await this.request<unknown>(`/api/salary/payslips/${id}`, 'DELETE', undefined, signal)).message;
+  }
+
+  public async getPaySlipDocument(documentId: number, signal: AbortSignal): Promise<ArrayBuffer> {
+    try {
+      const response = await this.httpClient.requestBytes(`/api/documents/stored/${documentId}`, signal);
+      if (!response.ok) {
+        throw new SalaryApiError(`The payslip document could not be loaded (HTTP ${response.status}).`, response.status);
+      }
+
+      return response.body;
+    } catch (error) {
+      if (error instanceof Error && error.name === 'AbortError') {
+        throw error;
+      }
+
+      if (error instanceof SalaryApiError) {
+        throw error;
+      }
+
+      if (error instanceof ApiHttpError) {
+        throw new SalaryApiError(error.message, error.statusCode);
+      }
+
+      throw new SalaryApiError('The payslip document could not be loaded.', 0);
+    }
+  }
+
+  private async request<T>(path: string, method: 'DELETE' | 'GET', body: unknown, signal: AbortSignal): Promise<SalaryApiResponse<T>> {
+    try {
+      const response = await this.httpClient.request(path, method, body, signal);
+      const payload = this.readResponse<T>(response);
+
+      if (!response.ok || !payload.success) {
+        throw new SalaryApiError(payload.message || 'The salary request could not be completed.', response.status);
+      }
+
+      return payload;
+    } catch (error) {
+      if (error instanceof Error && error.name === 'AbortError') {
+        throw error;
+      }
+
+      if (error instanceof SalaryApiError) {
+        throw error;
+      }
+
+      if (error instanceof ApiHttpError) {
+        throw new SalaryApiError(error.message, error.statusCode);
+      }
+
+      throw new SalaryApiError('The salary request could not be completed.', 0);
+    }
+  }
+
+  private readResponse<T>(response: ApiHttpResponse): SalaryApiResponse<T> {
+    const normalized = response.body.replace(/^\uFEFF/, '').trim();
+
+    if (!normalized) {
+      return { message: response.statusText, success: response.ok };
+    }
+
+    try {
+      return JSON.parse(normalized) as SalaryApiResponse<T>;
+    } catch {
+      if (response.contentType.includes('text/html') || normalized.startsWith('<')) {
+        throw new SalaryApiError(`The API returned an HTML response (HTTP ${response.status}). Check the ngrok tunnel and API status.`, response.status);
+      }
+
+      throw new SalaryApiError(`The API returned an invalid response (HTTP ${response.status}).`, response.status);
+    }
+  }
+}

@@ -54,6 +54,7 @@
                                        Variant="Variant.Outlined"
                                        Margin="Margin.Dense"
                                        Value="selectedSalaryKey"
+                                       Disabled="@isLoadingBudgetPeriod"
                                        ValueChanged="OnBudgetMonthChanged">
                                 @foreach (var salary in salaries)
                                 {
@@ -133,12 +134,18 @@
                 }
             </section>
 
-            @if (budgetWorkspaceView == BudgetWorkspaceView.Breakdown)
+            @if (isLoadingBudgetPeriod)
+            {
+                <div class="budget-period-loading" role="status">
+                    <AppLoading Message="Loading budget items..." />
+                </div>
+            }
+            else if (budgetWorkspaceView == BudgetWorkspaceView.Breakdown)
             {
                 <section class="budget-breakdown-view salary-breakdown-view">
                     <div class="budget-breakdown-toolbar">
                         <div class="budget-breakdown-heading">
-                            <span>Salary breakdown</span>
+                            <span>@SalaryBreakdownHeading</span>
                             <strong>@(SelectedSalary == null ? "No salary selected" : FormatCurrency(BudgetBreakdownTotal))</strong>
                         </div>
                         <div class="budget-breakdown-controls">
@@ -603,19 +610,6 @@
                             <div class="panel-subheading budget-transactions-heading">
                                 <span>@BudgetDetailViewTitle</span>
                                 <div class="budget-view-tabs">
-                                    @if (budgetDetailView == BudgetDetailView.DailySpend)
-                                    {
-                                        <MudButtonGroup Color="Color.Primary" Variant="Variant.Outlined" Size="Size.Small">
-                                            <MudButton Class="@GetDailySpendChartButtonClass(DailySpendChartView.Bar)"
-                                                       OnClick="() => SetDailySpendChartView(DailySpendChartView.Bar)">
-                                                Bar graph
-                                            </MudButton>
-                                            <MudButton Class="@GetDailySpendChartButtonClass(DailySpendChartView.Movement)"
-                                                       OnClick="() => SetDailySpendChartView(DailySpendChartView.Movement)">
-                                                Movement
-                                            </MudButton>
-                                        </MudButtonGroup>
-                                    }
                                     <MudButtonGroup Color="Color.Primary" Variant="Variant.Outlined" Size="Size.Small">
                                         <MudButton Class="@GetBudgetViewButtonClass(BudgetDetailView.Transactions)"
                                                    OnClick="() => SetBudgetDetailView(BudgetDetailView.Transactions)">
@@ -629,14 +623,167 @@
                                                    OnClick="() => SetBudgetDetailView(BudgetDetailView.Breakdown)">
                                             Breakdown
                                         </MudButton>
+                                        @if (CanViewRecurringBudgetHistory)
+                                        {
+                                            <MudButton Class="@GetBudgetViewButtonClass(BudgetDetailView.SpendingHistory)"
+                                                       OnClick="() => SetBudgetDetailView(BudgetDetailView.SpendingHistory)">
+                                                Spend history
+                                            </MudButton>
+                                        }
                                     </MudButtonGroup>
-                                    <strong>@budgetTransactions.Count</strong>
+                                    <strong>@BudgetDetailViewCount</strong>
                                 </div>
                             </div>
 
                             @if (isLoadingTransactions)
                             {
                                 <AppLoading Message="Loading transactions..." Compact="true" />
+                            }
+                            else if (budgetDetailView == BudgetDetailView.SpendingHistory)
+                            {
+                                @if (isLoadingRecurringBudgetHistory)
+                                {
+                                    <AppLoading Message="Loading spending history..." Compact="true" />
+                                }
+                                else if (SelectedRecurringBudgetHistory.Count == 0)
+                                {
+                                    <div class="budget-empty-state">
+                                        <strong>No spending history available</strong>
+                                        <span>Previous periods for this recurring budget item do not contain spending yet.</span>
+                                    </div>
+                                }
+                                else
+                                {
+                                    <section class="budget-recurring-history" aria-label="Recurring budget spending history">
+                                        <div class="budget-view-tabs">
+                                            <MudButtonGroup Color="Color.Primary" Variant="Variant.Outlined" Size="Size.Small">
+                                                <MudButton Class="@GetRecurringHistoryViewButtonClass(RecurringHistoryView.Table)"
+                                                           OnClick="() => SetRecurringHistoryView(RecurringHistoryView.Table)">
+                                                    Table
+                                                </MudButton>
+                                                <MudButton Class="@GetRecurringHistoryViewButtonClass(RecurringHistoryView.BarGraph)"
+                                                           OnClick="() => SetRecurringHistoryView(RecurringHistoryView.BarGraph)">
+                                                    Bar graph
+                                                </MudButton>
+                                                <MudButton Class="@GetRecurringHistoryViewButtonClass(RecurringHistoryView.Trend)"
+                                                           OnClick="() => SetRecurringHistoryView(RecurringHistoryView.Trend)">
+                                                    Trend
+                                                </MudButton>
+                                                <MudButton Class="@GetRecurringHistoryViewButtonClass(RecurringHistoryView.BudgetVsActual)"
+                                                           OnClick="() => SetRecurringHistoryView(RecurringHistoryView.BudgetVsActual)">
+                                                    Budget vs actual
+                                                </MudButton>
+                                            </MudButtonGroup>
+                                        </div>
+                                        <div class="budget-recurring-history-summary">
+                                            <div>
+                                                <small>Total spent</small>
+                                                <strong>@FormatCurrency(SelectedRecurringBudgetHistoryTotal)</strong>
+                                            </div>
+                                            <div>
+                                                <small>Average per period</small>
+                                                <strong>@FormatCurrency(SelectedRecurringBudgetHistoryAverage)</strong>
+                                            </div>
+                                        </div>
+                                        @if (recurringHistoryView == RecurringHistoryView.Table)
+                                        {
+                                            <div class="budget-recurring-history-table">
+                                                <table>
+                                                    <thead>
+                                                    <tr>
+                                                        <th>Period</th>
+                                                        <th>Budget</th>
+                                                        <th>Spent</th>
+                                                        </tr>
+                                                    </thead>
+                                                    <tbody>
+                                                        @foreach (var historyItem in SelectedRecurringBudgetHistory)
+                                                        {
+                                                        <tr>
+                                                            <td>@FormatMonth(historyItem.Month)</td>
+                                                            <td>@FormatCurrency(historyItem.BudgetAmount)</td>
+                                                            <td>@FormatCurrency(historyItem.SpentAmount)</td>
+                                                            </tr>
+                                                        }
+                                                    </tbody>
+                                                </table>
+                                            </div>
+                                        }
+                                        else
+                                        {
+                                            <div class="apex-chart-scroll" style="--apex-min-width: @GetRecurringHistoryChartMinWidth()">
+                                                <div class="apex-chart-panel">
+                                                    <ApexCharts.ApexChart @key="RecurringHistoryChartKey"
+                                                                         TItem="BudgetRecurringHistoryRow"
+                                                                         Height="300"
+                                                                         Options="GetRecurringHistoryChartOptions()">
+                                                        @if (recurringHistoryView == RecurringHistoryView.BudgetVsActual)
+                                                        {
+                                                            <ApexCharts.ApexPointSeries TItem="BudgetRecurringHistoryRow"
+                                                                                         Items="SelectedRecurringBudgetHistoryForChart"
+                                                                                         Name="Budget"
+                                                                                         SeriesType="ApexCharts.SeriesType.Line"
+                                                                                         XValue="item => FormatMonth(item.Month)"
+                                                                                         YValue="item => item.BudgetAmount" />
+                                                            <ApexCharts.ApexPointSeries TItem="BudgetRecurringHistoryRow"
+                                                                                         Items="SelectedRecurringBudgetHistoryForChart"
+                                                                                         Name="Actual spend"
+                                                                                         SeriesType="ApexCharts.SeriesType.Line"
+                                                                                         XValue="item => FormatMonth(item.Month)"
+                                                                                         YValue="item => item.SpentAmount" />
+                                                        }
+                                                        else
+                                                        {
+                                                            <ApexCharts.ApexPointSeries TItem="BudgetRecurringHistoryRow"
+                                                                                         Items="SelectedRecurringBudgetHistoryForChart"
+                                                                                         Name="Spent"
+                                                                                         SeriesType="@GetRecurringHistoryChartSeriesType()"
+                                                                                         XValue="item => FormatMonth(item.Month)"
+                                                                                         YValue="item => item.SpentAmount" />
+                                                        }
+                                                    </ApexCharts.ApexChart>
+                                                </div>
+                                            </div>
+                                        }
+                                    </section>
+                                }
+                            }
+                            else if (budgetDetailView == BudgetDetailView.DailySpend)
+                            {
+                                <div class="budget-view-tabs">
+                                    <MudButtonGroup Color="Color.Primary" Variant="Variant.Outlined" Size="Size.Small">
+                                        <MudButton Class="@GetDailySpendChartButtonClass(DailySpendChartView.Bar)"
+                                                   OnClick="() => SetDailySpendChartView(DailySpendChartView.Bar)">
+                                            Bar graph
+                                        </MudButton>
+                                        <MudButton Class="@GetDailySpendChartButtonClass(DailySpendChartView.Movement)"
+                                                   OnClick="() => SetDailySpendChartView(DailySpendChartView.Movement)">
+                                            Movement
+                                        </MudButton>
+                                    </MudButtonGroup>
+                                </div>
+                                @if (budgetTransactions.Count == 0)
+                                {
+                                    <div class="budget-empty-state">
+                                        <strong>No matching transactions</strong>
+                                        <span>Adjust the budget rules or date range to include spending.</span>
+                                    </div>
+                                }
+                                else
+                                {
+                                    <div class="apex-chart-scroll" style="--apex-min-width: @GetDailySpendChartMinWidth()">
+                                        <div class="apex-chart-panel">
+                                            <ApexCharts.ApexChart @key="DailySpendChartKey" TItem="DailySpendPoint" Height="300" Options="dailySpendChartOptions">
+                                                <ApexCharts.ApexPointSeries TItem="DailySpendPoint"
+                                                                     Items="DailySpendPoints"
+                                                                     Name="@(dailySpendChartView == DailySpendChartView.Bar ? "Daily spend" : "Daily spend movement")"
+                                                                     SeriesType="@(dailySpendChartView == DailySpendChartView.Bar ? ApexCharts.SeriesType.Bar : ApexCharts.SeriesType.Line)"
+                                                                     XValue="point => FormatShortDate(point.Date)"
+                                                                     YValue="point => point.Amount" />
+                                            </ApexCharts.ApexChart>
+                                        </div>
+                                    </div>
+                                }
                             }
                             else if (budgetTransactions.Count == 0)
                             {
@@ -658,6 +805,7 @@
                                                     <th>Description</th>
                                                     <th>Category</th>
                                                     <th>Amount</th>
+                                                    <th>Name</th>
                                                 </tr>
                                             </thead>
                                             <tbody>
@@ -669,6 +817,7 @@
                                                         <td>@transaction.Description</td>
                                                         <td>@transaction.Category</td>
                                                         <td>@FormatCurrency(transaction.Amount)</td>
+                                                        <td>@transaction.Name</td>
                                                     </tr>
                                                 }
                                             </tbody>
@@ -698,7 +847,7 @@
                                         {
                                             <div class="budget-empty-state">
                                                 <strong>No breakdown available</strong>
-                                                <span>Matching transactions need categories before a breakdown can be shown.</span>
+                                                <span>Matching transactions need names or categories before a breakdown can be shown.</span>
                                             </div>
                                         }
                                         else if (selectedBudgetBreakdownChartView == BudgetItemBreakdownChartView.Pie)
@@ -756,21 +905,6 @@
                                                 </div>
                                             </div>
                                         }
-                                    </div>
-                                }
-                                else
-                                {
-                                    <div class="apex-chart-scroll" style="--apex-min-width: @GetDailySpendChartMinWidth()">
-                                        <div class="apex-chart-panel">
-                                            <ApexCharts.ApexChart @key="DailySpendChartKey" TItem="DailySpendPoint" Height="300" Options="dailySpendChartOptions">
-                                                <ApexCharts.ApexPointSeries TItem="DailySpendPoint"
-                                                                 Items="DailySpendPoints"
-                                                                 Name="@(dailySpendChartView == DailySpendChartView.Bar ? "Daily spend" : "Daily spend movement")"
-                                                                 SeriesType="@(dailySpendChartView == DailySpendChartView.Bar ? ApexCharts.SeriesType.Bar : ApexCharts.SeriesType.Line)"
-                                                                 XValue="point => FormatShortDate(point.Date)"
-                                                                 YValue="point => point.Amount" />
-                                            </ApexCharts.ApexChart>
-                                        </div>
                                     </div>
                                 }
                             }

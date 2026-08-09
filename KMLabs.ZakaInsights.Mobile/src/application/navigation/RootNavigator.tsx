@@ -1,0 +1,48 @@
+import { DarkTheme, DefaultTheme, NavigationContainer } from '@react-navigation/native';
+import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import { AuthNavigator, useAuthSessionViewModel } from '../../features/auth';
+import { MainTabNavigator } from './MainTabNavigator';
+import { RootStackParamList } from './navigationTypes';
+import { useAppTheme } from '../../theme/AppThemeProvider';
+
+const Stack = createNativeStackNavigator<RootStackParamList>();
+
+export function RootNavigator() {
+  const authSessionViewModel = useAuthSessionViewModel();
+  const { colors, themeMode } = useAppTheme();
+  const navigationTheme = themeMode === 'dark' ? DarkTheme : DefaultTheme;
+
+  return (
+    <NavigationContainer
+      theme={{
+        ...navigationTheme,
+        colors: {
+          ...navigationTheme.colors,
+          background: colors.background,
+          card: colors.surface,
+          border: colors.softBorder,
+          notification: colors.action,
+          primary: colors.action,
+          text: colors.text,
+        },
+      }}
+    >
+      <Stack.Navigator key={authSessionViewModel.isAuthenticated ? 'signed-in' : 'signed-out'} screenOptions={{ headerShown: false }}>
+        {authSessionViewModel.isAuthenticated && authSessionViewModel.session ? (
+          <Stack.Screen name="Main">
+            {() => <MainTabNavigator session={authSessionViewModel.session!} />}
+          </Stack.Screen>
+        ) : (
+          <Stack.Screen name="Auth">
+            {() => (
+              <AuthNavigator
+                onAuthenticated={authSessionViewModel.authenticate}
+                onSplashComplete={authSessionViewModel.completeSplash}
+              />
+            )}
+          </Stack.Screen>
+        )}
+      </Stack.Navigator>
+    </NavigationContainer>
+  );
+}

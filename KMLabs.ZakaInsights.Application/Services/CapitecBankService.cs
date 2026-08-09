@@ -15,6 +15,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using CapitecClassificationEntity = KMLabs.ZakaInsights.DataAccess.Banks.Capitec.Entities.Classification;
 using CapitecCategoryOverrideRuleEntity = KMLabs.ZakaInsights.DataAccess.Banks.Capitec.Entities.TransactionCategoryOverrideRule;
+using CapitecNameRuleEntity = KMLabs.ZakaInsights.DataAccess.Banks.Capitec.Entities.TransactionNameRule;
 using CapitecTransactionEntity = KMLabs.ZakaInsights.DataAccess.Banks.Capitec.Entities.Transaction;
 
 namespace KMLabs.ZakaInsights.Application.Services
@@ -66,6 +67,7 @@ namespace KMLabs.ZakaInsights.Application.Services
                 ct);
 
             await ApplyFutureTransactionCategoryOverridesAsync(ct);
+            await ApplyFutureTransactionNamesAsync(ct);
         }
 
         /// <inheritdoc />
@@ -548,6 +550,36 @@ namespace KMLabs.ZakaInsights.Application.Services
         }
 
         /// <inheritdoc />
+        public async Task<CapitecBankTransaction> UpdateTransactionNameAsync(
+            int transactionId,
+            string name,
+            bool applyToMatchingTransactions = false,
+            bool applyToFutureTransactions = false,
+            CancellationToken ct = default)
+        {
+            var cleanName = Clean(name)
+                ?? throw new InvalidOperationException("Transaction name is required.");
+            var transaction = await GetEditableTransactionAsync(transactionId, ct);
+
+            if (applyToMatchingTransactions)
+            {
+                await UpdateMatchingTransactionNamesAsync(transaction.Description, cleanName, ct);
+            }
+
+            transaction.NameOverride = cleanName;
+            await SaveTransactionNameRuleAsync(
+                transaction.Id,
+                transaction.Description,
+                cleanName,
+                applyToMatchingTransactions,
+                applyToFutureTransactions,
+                ct);
+
+            await _db.SaveChangesAsync(ct);
+            return _mapper.Map<CapitecBankTransaction>(transaction);
+        }
+
+        /// <inheritdoc />
         public async Task<string> CreateTransactionCategoryAsync(
             string category,
             CancellationToken ct = default)
@@ -802,6 +834,105 @@ namespace KMLabs.ZakaInsights.Application.Services
         }
 
         /// <inheritdoc />
+        public async Task<IReadOnlyList<ZInTransactionNameRule>> GetTransactionNameRulesAsync(
+            CancellationToken ct = default)
+        {
+            var rules = await _db.TransactionNameRules
+                .AsNoTracking()
+                .Where(rule => rule.UserId == _currentUser.UserId)
+                .OrderByDescending(rule => rule.CreatedAtUtc)
+                .ThenBy(rule => rule.Name)
+                .ToListAsync(ct);
+
+            return _mapper.Map<IReadOnlyList<ZInTransactionNameRule>>(rules);
+        }
+
+        /// <inheritdoc />
+        public async Task UpdateTransactionNameRuleAsync(
+            int ruleId,
+            string name,
+            bool applyToFutureTransactions,
+            CancellationToken ct = default)
+        {
+            var cleanName = Clean(name)
+                ?? throw new InvalidOperationException("Transaction name is required.");
+            var rule = await _db.TransactionNameRules
+                .SingleOrDefaultAsync(
+                    item => item.Id == ruleId && item.UserId == _currentUser.UserId,
+                    ct);
+
+            if (rule == null)
+            {
+                return;
+            }
+
+            rule.Name = cleanName;
+            rule.ApplyToFutureTransactions = applyToFutureTransactions;
+            if (rule.TransactionId.HasValue)
+            {
+                var transactionId = rule.TransactionId.Value;
+                var transaction = await _db.Transactions
+                    .Include(item => item.Statement)
+                    .ThenInclude(statement => statement.Account)
+                    .SingleOrDefaultAsync(
+                        item => item.Id == transactionId &&
+                            item.Statement.Account.UserId == _currentUser.UserId,
+                        ct);
+                if (transaction != null)
+                {
+                    transaction.NameOverride = cleanName;
+                }
+
+                if (applyToFutureTransactions)
+                {
+                    rule.TransactionId = null;
+                }
+            }
+            else
+            {
+                await UpdateMatchingTransactionNamesAsync(rule.Description, cleanName, ct);
+            }
+
+            await _db.SaveChangesAsync(ct);
+        }
+
+        /// <inheritdoc />
+        public async Task DeleteTransactionNameRuleAsync(int ruleId, CancellationToken ct = default)
+        {
+            var rule = await _db.TransactionNameRules
+                .SingleOrDefaultAsync(
+                    item => item.Id == ruleId && item.UserId == _currentUser.UserId,
+                    ct);
+
+            if (rule == null)
+            {
+                return;
+            }
+
+            if (rule.TransactionId.HasValue)
+            {
+                var transaction = await _db.Transactions
+                    .Include(item => item.Statement)
+                    .ThenInclude(statement => statement.Account)
+                    .SingleOrDefaultAsync(
+                        item => item.Id == rule.TransactionId.Value &&
+                            item.Statement.Account.UserId == _currentUser.UserId,
+                        ct);
+                if (transaction != null)
+                {
+                    transaction.NameOverride = null;
+                }
+            }
+            else
+            {
+                await ClearMatchingTransactionNamesAsync(rule.Description, rule.Name, ct);
+            }
+
+            _db.TransactionNameRules.Remove(rule);
+            await _db.SaveChangesAsync(ct);
+        }
+
+        /// <inheritdoc />
         public async Task<IReadOnlyList<TransactionSummary>> GetTransactionSummariesAsync(
             CapitecBankTransactionFilter filter,
             CancellationToken ct = default)
@@ -939,6 +1070,9 @@ namespace KMLabs.ZakaInsights.Application.Services
                 await _db.Classifications
                     .Where(classification => classification.UserId == userId)
                     .ExecuteDeleteAsync(ct);
+                await _db.TransactionNameRules
+                    .Where(rule => rule.UserId == userId)
+                    .ExecuteDeleteAsync(ct);
                 return;
             }
 
@@ -980,6 +1114,10 @@ namespace KMLabs.ZakaInsights.Application.Services
 
             await _db.Classifications
                 .Where(classification => classification.UserId == userId)
+                .ExecuteDeleteAsync(ct);
+
+            await _db.TransactionNameRules
+                .Where(rule => rule.UserId == userId)
                 .ExecuteDeleteAsync(ct);
         }
 
@@ -1257,6 +1395,81 @@ namespace KMLabs.ZakaInsights.Application.Services
             }
         }
 
+        private async Task UpdateMatchingTransactionNamesAsync(
+            string description,
+            string name,
+            CancellationToken ct)
+        {
+            var normalizedDescription = NormalizeMatchText(description);
+            var transactions = await _db.Transactions
+                .Include(transaction => transaction.Statement)
+                .ThenInclude(statement => statement.Account)
+                .Where(transaction => transaction.Statement.Account.UserId == _currentUser.UserId)
+                .ToListAsync(ct);
+
+            foreach (var transaction in transactions.Where(transaction =>
+                NormalizeMatchText(transaction.Description) == normalizedDescription))
+            {
+                transaction.NameOverride = name;
+            }
+        }
+
+        private async Task ClearMatchingTransactionNamesAsync(
+            string description,
+            string name,
+            CancellationToken ct)
+        {
+            var normalizedDescription = NormalizeMatchText(description);
+            var transactions = await _db.Transactions
+                .Include(transaction => transaction.Statement)
+                .ThenInclude(statement => statement.Account)
+                .Where(transaction => transaction.Statement.Account.UserId == _currentUser.UserId)
+                .ToListAsync(ct);
+
+            foreach (var transaction in transactions.Where(transaction =>
+                NormalizeMatchText(transaction.Description) == normalizedDescription &&
+                string.Equals(transaction.NameOverride, name, StringComparison.Ordinal)))
+            {
+                transaction.NameOverride = null;
+            }
+        }
+
+        private async Task SaveTransactionNameRuleAsync(
+            int transactionId,
+            string description,
+            string name,
+            bool applyToMatchingTransactions,
+            bool applyToFutureTransactions,
+            CancellationToken ct)
+        {
+            var useDescriptionScope = applyToMatchingTransactions || applyToFutureTransactions;
+            var normalizedDescription = NormalizeMatchText(description);
+            var rules = await _db.TransactionNameRules
+                .Where(rule => rule.UserId == _currentUser.UserId)
+                .ToListAsync(ct);
+            var existingRule = rules.SingleOrDefault(rule => useDescriptionScope
+                ? !rule.TransactionId.HasValue && NormalizeMatchText(rule.Description) == normalizedDescription
+                : rule.TransactionId == transactionId);
+
+            if (existingRule == null)
+            {
+                _db.TransactionNameRules.Add(new CapitecNameRuleEntity
+                {
+                    UserId = _currentUser.UserId,
+                    TransactionId = useDescriptionScope ? null : transactionId,
+                    Description = description,
+                    Name = name,
+                    ApplyToFutureTransactions = applyToFutureTransactions,
+                    CreatedAtUtc = DateTime.UtcNow
+                });
+                return;
+            }
+
+            existingRule.Name = name;
+            existingRule.Description = description;
+            existingRule.ApplyToFutureTransactions = applyToFutureTransactions;
+        }
+
         private async Task SaveFutureTransactionCategoryOverrideAsync(
             string description,
             string category,
@@ -1311,6 +1524,24 @@ namespace KMLabs.ZakaInsights.Application.Services
                     rule.Category,
                     rule.OverrideCategory,
                     ct);
+            }
+
+            await _db.SaveChangesAsync(ct);
+        }
+
+        private async Task ApplyFutureTransactionNamesAsync(CancellationToken ct)
+        {
+            var rules = await _db.TransactionNameRules
+                .AsNoTracking()
+                .Where(rule =>
+                    rule.UserId == _currentUser.UserId &&
+                    rule.ApplyToFutureTransactions &&
+                    !rule.TransactionId.HasValue)
+                .ToListAsync(ct);
+
+            foreach (var rule in rules)
+            {
+                await UpdateMatchingTransactionNamesAsync(rule.Description, rule.Name, ct);
             }
 
             await _db.SaveChangesAsync(ct);

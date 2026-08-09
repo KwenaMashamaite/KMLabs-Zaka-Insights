@@ -36,6 +36,9 @@ namespace KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Entities
         public string Details { get; set; } = string.Empty;
         public string? DetailsOverride { get; set; }
 
+        /// <summary>Gets or sets the customer-defined name assigned to this transaction.</summary>
+        public string? NameOverride { get; set; }
+
         /// <summary>Gets or sets when the current description override was applied.</summary>
         public DateTime? DescriptionOverrideChangedAtUtc { get; set; }
 
