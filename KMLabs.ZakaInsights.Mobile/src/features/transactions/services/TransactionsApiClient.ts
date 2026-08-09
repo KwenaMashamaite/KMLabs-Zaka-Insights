@@ -2,6 +2,7 @@ import { API_BASE_URL } from '../../../config/apiConfig';
 import {
   CustomTransactionCategory,
   ProviderCategory,
+  ProviderTransactionQuery,
   SaveSplitRequest,
   TransactionAccount,
   TransactionCategory,
@@ -34,8 +35,7 @@ export class TransactionsApiClient implements ITransactionsApiClient {
     return this.requireData(await this.request<TransactionAccount[]>('/api/financial-data/accounts', 'GET', undefined, signal), 'Accounts were not returned by the API.');
   }
 
-  public async queryTransactions(providers: string[], filter: TransactionFilter, signal: AbortSignal): Promise<TransactionQueryResult> {
-    const queries = providers.map((provider) => ({ provider, filter }));
+  public async queryTransactions(queries: ProviderTransactionQuery[], signal: AbortSignal): Promise<TransactionQueryResult> {
     return this.requireData(
       await this.request<TransactionQueryResult>('/api/financial-data/transactions/query', 'POST', { queries }, signal),
       'Transactions were not returned by the API.',

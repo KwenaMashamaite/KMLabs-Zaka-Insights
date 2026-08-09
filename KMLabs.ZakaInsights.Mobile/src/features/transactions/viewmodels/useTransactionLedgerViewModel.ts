@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ITransactionsApiClient } from '../services/ITransactionsApiClient';
 import { TransactionAccount, TransactionFilterState, TransactionRecord, TransactionSummary } from '../models/TransactionApiTypes';
-import { createTransactionFilter, dateRangeFilter, deriveSummaries, latestStatementMonth, uniqueProviders } from './transactionFormatting';
+import { buildProviderTransactionQueries, createTransactionFilter, dateRangeFilter, deriveSummaries, latestStatementMonth, uniqueProviders } from './transactionFormatting';
 import { useTransactionRequestState } from './useTransactionRequestState';
 
 export interface TransactionLedgerViewModel {
@@ -32,8 +32,8 @@ export function useTransactionLedgerViewModel(client: ITransactionsApiClient, in
       const effectiveFilter = initialFilter ? requestedFilter : { ...requestedFilter, month: latestStatementMonth(loadedAccounts) ?? requestedFilter.month };
       setAccounts(loadedAccounts);
       setFilter(effectiveFilter);
-      const providers = effectiveFilter.provider ? [effectiveFilter.provider] : uniqueProviders(loadedAccounts);
-      return client.queryTransactions(providers, dateRangeFilter(effectiveFilter), signal);
+      const providers = effectiveFilter.providers.length ? effectiveFilter.providers : uniqueProviders(loadedAccounts);
+      return client.queryTransactions(buildProviderTransactionQueries(loadedAccounts, providers, dateRangeFilter(effectiveFilter)), signal);
     });
 
     if (result) {

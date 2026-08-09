@@ -1,4 +1,6 @@
 import {
+  ProviderTransactionQuery,
+  TransactionAccount,
   TransactionFilter,
   TransactionFilterState,
   TransactionRecord,
@@ -6,10 +8,11 @@ import {
   TransactionSummary,
 } from '../models/TransactionApiTypes';
 
-export const defaultTransactionSort: TransactionSort = { by: 'Date', direction: 'Descending' };
+export const defaultTransactionSort: TransactionSort = { sortBy: 1, direction: 2 };
 
 export function createTransactionFilter(month = monthKey(new Date())): TransactionFilterState {
   return {
+    providers: [],
     accountNumbers: [],
     month,
     category: '',
@@ -110,6 +113,23 @@ export function deriveSummaries(transactions: TransactionRecord[]): TransactionS
 
 export function uniqueProviders(accounts: Array<{ provider: string }>): string[] {
   return Array.from(new Set(accounts.map((account) => account.provider).filter(Boolean)));
+}
+
+export function buildProviderTransactionQueries(accounts: TransactionAccount[], providers: string[], filter: TransactionFilter): ProviderTransactionQuery[] {
+  const queries: Array<ProviderTransactionQuery | null> = providers.map((provider) => {
+    const providerAccountNumbers = accounts
+      .filter((account) => account.provider === provider)
+      .map((account) => account.accountNumber)
+      .filter((accountNumber) => !filter.accountNumbers?.length || filter.accountNumbers.includes(accountNumber));
+
+    if (providerAccountNumbers.length === 0) {
+      return null;
+    }
+
+    return { provider, filter: { ...filter, accountNumbers: providerAccountNumbers } };
+  });
+
+  return queries.filter((query): query is ProviderTransactionQuery => query !== null);
 }
 
 export function latestStatementMonth(accounts: Array<{ statementMonths: string[] }>): string | undefined {

@@ -5,6 +5,7 @@ import { HomeView, useHomeViewModel } from '../../features/home';
 import { MoreView } from '../../features/more/presentation/MoreView';
 import { SavingsView } from '../../features/savings/presentation/SavingsView';
 import { TransactionsNavigator } from '../../features/transactions/presentation/TransactionsNavigator';
+import { BottomTabIcon } from '../../shared/components/BottomTabIcon';
 import { useAppTheme } from '../../theme/AppThemeProvider';
 import { MainTabParamList } from './navigationTypes';
 
@@ -28,15 +29,15 @@ export function MainTabNavigator({ session }: MainTabNavigatorProps) {
         tabBarLabelStyle: { fontSize: 11, fontWeight: '700' },
       }}
     >
-      <Tab.Screen name="Home">
+      <Tab.Screen name="Home" options={{ tabBarIcon: ({ color, size }) => <BottomTabIcon color={color} name="home" size={size} /> }}>
         {() => <HomeView viewModel={homeViewModel} />}
       </Tab.Screen>
-      <Tab.Screen name="Transactions">
+      <Tab.Screen name="Transactions" options={{ tabBarIcon: ({ color, size }) => <BottomTabIcon color={color} name="transactions" size={size} /> }}>
         {() => <TransactionsNavigator session={session} />}
       </Tab.Screen>
-      <Tab.Screen component={BudgetsView} name="Budgets" />
-      <Tab.Screen component={SavingsView} name="Savings" />
-      <Tab.Screen component={MoreView} name="More" />
+      <Tab.Screen component={BudgetsView} name="Budgets" options={{ tabBarIcon: ({ color, size }) => <BottomTabIcon color={color} name="budgets" size={size} /> }} />
+      <Tab.Screen component={SavingsView} name="Savings" options={{ tabBarIcon: ({ color, size }) => <BottomTabIcon color={color} name="savings" size={size} /> }} />
+      <Tab.Screen component={MoreView} name="More" options={{ tabBarIcon: ({ color, size }) => <BottomTabIcon color={color} name="more" size={size} /> }} />
     </Tab.Navigator>
   );
 }

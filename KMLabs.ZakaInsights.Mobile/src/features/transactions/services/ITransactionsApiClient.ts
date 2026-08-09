@@ -1,6 +1,7 @@
 import {
   CustomTransactionCategory,
   ProviderCategory,
+  ProviderTransactionQuery,
   SaveSplitRequest,
   TransactionAccount,
   TransactionCategory,
@@ -16,7 +17,7 @@ import {
 
 export interface ITransactionsApiClient {
   getAccounts(signal: AbortSignal): Promise<TransactionAccount[]>;
-  queryTransactions(providers: string[], filter: TransactionFilter, signal: AbortSignal): Promise<TransactionQueryResult>;
+  queryTransactions(queries: ProviderTransactionQuery[], signal: AbortSignal): Promise<TransactionQueryResult>;
   getProviderCategories(provider: string, signal: AbortSignal): Promise<ProviderCategory[]>;
   getOverrideHistory(provider: string, transactionId: number, signal: AbortSignal): Promise<TransactionOverrideHistoryEntry[]>;
   getOverrideRules(signal: AbortSignal): Promise<TransactionOverrideRule[]>;

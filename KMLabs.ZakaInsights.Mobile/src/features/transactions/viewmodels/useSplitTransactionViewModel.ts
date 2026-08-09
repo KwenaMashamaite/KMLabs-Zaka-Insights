@@ -27,12 +27,15 @@ export function useSplitTransactionViewModel(client: ITransactionsApiClient, tra
 
   useEffect(() => {
     void request.run(async (signal) => {
-      const result = await client.queryTransactions([transaction.provider], {
-        accountNumbers: [transaction.accountNumber],
-        fromDate: monthStart(transaction.date.slice(0, 7)),
-        toDate: monthEnd(transaction.date.slice(0, 7)),
-        sort: { by: 'Date', direction: 'Ascending' },
-      }, signal);
+      const result = await client.queryTransactions([{
+        provider: transaction.provider,
+        filter: {
+          accountNumbers: [transaction.accountNumber],
+          fromDate: monthStart(transaction.date.slice(0, 7)),
+          toDate: monthEnd(transaction.date.slice(0, 7)),
+          sort: { sortBy: 1, direction: 1 },
+        },
+      }], signal);
       const existingChildren = result.transactions
         .filter((item) => item.parentTransactionId === transaction.id)
         .map((item) => ({

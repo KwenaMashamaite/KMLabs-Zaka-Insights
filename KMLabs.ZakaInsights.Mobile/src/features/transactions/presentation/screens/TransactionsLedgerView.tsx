@@ -25,7 +25,7 @@ export function TransactionsLedgerView({ client, navigation, filter }: Transacti
   const viewModel = useTransactionLedgerViewModel(client, filter);
   const groupedTransactions = groupByDate(viewModel.visibleTransactions);
 
-  return <TransactionScreenLayout title="Transactions" subtitle={`${viewModel.visibleTransactions.length} entries · ${formatMonthRange(viewModel.filter.month)}`} headerAction={{ label: 'Filters', onPress: () => navigation.navigate('Filters', { filter: viewModel.filter }) }}>
+  return <TransactionScreenLayout title="Transactions" titleAction={{ label: 'Filters', onPress: () => navigation.navigate('Filters', { filter: viewModel.filter }) }} subtitle={`${viewModel.visibleTransactions.length} entries · ${formatMonthRange(viewModel.filter.month)}`}>
     <View style={styles.section}><TransactionTabs styles={styles} active="transactions" onChange={(tab) => { if (tab === 'categories') navigation.replace('DerivedCategories'); if (tab === 'overrides') navigation.replace('FutureOverrides'); }} /></View>
     <View style={styles.section}><View style={styles.searchShell}><Text style={styles.searchGlyph}>⌕</Text><TextInput onChangeText={viewModel.setSearch} placeholder="Search descriptions" placeholderTextColor={colors.quiet} style={styles.searchInput} value={viewModel.search} /></View></View>
     <View style={[styles.sectionHeader, { marginTop: 20 }]}><Text style={styles.sectionTitle}>{formatMonth(viewModel.filter.month)}</Text><Text style={styles.sectionCaption}>Date ↓</Text></View>

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { TransactionFilter, TransactionRecord } from '../models/TransactionApiTypes';
 import { ITransactionsApiClient } from '../services/ITransactionsApiClient';
-import { monthEnd, monthStart, uniqueProviders } from './transactionFormatting';
+import { buildProviderTransactionQueries, monthEnd, monthStart, uniqueProviders } from './transactionFormatting';
 import { useTransactionRequestState } from './useTransactionRequestState';
 
 export interface CategoryBreakdownViewModel {
@@ -32,9 +32,9 @@ export function useCategoryBreakdownViewModel(client: ITransactionsApiClient, ca
         flow: null,
         fromDate: monthStart(month),
         toDate: monthEnd(month),
-        sort: { by: 'Amount', direction: 'Descending' },
+        sort: { sortBy: 8, direction: 2 },
       };
-      const transactionResult = await client.queryTransactions(uniqueProviders(loadedAccounts), transactionFilter, signal);
+      const transactionResult = await client.queryTransactions(buildProviderTransactionQueries(loadedAccounts, uniqueProviders(loadedAccounts), transactionFilter), signal);
       setTransactions(transactionResult.transactions ?? []);
       return transactionResult.transactions ?? [];
     });

@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { CustomTransactionCategory, TransactionAccount, TransactionCategory, TransactionFilter, TransactionRecord, TransactionSummary } from '../models/TransactionApiTypes';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { CustomTransactionCategory, TransactionCategory, TransactionFilter, TransactionRecord, TransactionSummary } from '../models/TransactionApiTypes';
 import { ITransactionsApiClient } from '../services/ITransactionsApiClient';
-import { deriveSummaries, monthEnd, monthKey, monthStart, uniqueProviders } from './transactionFormatting';
+import { buildProviderTransactionQueries, deriveSummaries, latestStatementMonth, monthEnd, monthKey, monthStart, uniqueProviders } from './transactionFormatting';
 import { useTransactionRequestState } from './useTransactionRequestState';
 
 export interface DerivedCategoryItem {
@@ -26,9 +26,9 @@ export function useDerivedCategoriesViewModel(client: ITransactionsApiClient): D
   const [categories, setCategories] = useState<TransactionCategory[]>([]);
   const [customCategories, setCustomCategories] = useState<CustomTransactionCategory[]>([]);
   const [transactions, setTransactions] = useState<TransactionRecord[]>([]);
-  const [accounts, setAccounts] = useState<TransactionAccount[]>([]);
   const [selectedCategory, setSelectedCategory] = useState('');
-  const month = monthKey(new Date());
+  const [month, setMonth] = useState(monthKey(new Date()));
+  const monthRef = useRef(month);
   const request = useTransactionRequestState();
 
   const load = useCallback(async () => {
@@ -38,26 +38,31 @@ export function useDerivedCategoriesViewModel(client: ITransactionsApiClient): D
         client.getCustomCategories(signal),
         client.getAccounts(signal),
       ]);
+      const effectiveMonth = latestStatementMonth(loadedAccounts) ?? monthRef.current;
+      if (effectiveMonth !== monthRef.current) {
+        monthRef.current = effectiveMonth;
+        setMonth(effectiveMonth);
+      }
       const transactionFilter: TransactionFilter = {
         accountNumbers: null,
         category: null,
         description: null,
         flow: null,
-        fromDate: monthStart(month),
-        toDate: monthEnd(month),
-        sort: { by: 'Date', direction: 'Descending' },
+        fromDate: monthStart(effectiveMonth),
+        toDate: monthEnd(effectiveMonth),
+        sort: { sortBy: 1, direction: 2 },
       };
-      const transactionResult = await client.queryTransactions(uniqueProviders(loadedAccounts), transactionFilter, signal);
+      const transactionResult = await client.queryTransactions(buildProviderTransactionQueries(loadedAccounts, uniqueProviders(loadedAccounts), transactionFilter), signal);
       setCategories(loadedCategories);
       setCustomCategories(loadedCustomCategories);
       setTransactions(transactionResult.transactions ?? []);
       return loadedCategories;
     });
 
-    if (result && !selectedCategory) {
-      setSelectedCategory(result[0]?.name ?? '');
+    if (result) {
+      setSelectedCategory((current) => current || result[0]?.name || '');
     }
-  }, [client, month, request.run, selectedCategory]);
+  }, [client, request.run]);
 
   useEffect(() => {
     void load();

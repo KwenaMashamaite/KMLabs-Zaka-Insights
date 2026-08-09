@@ -11,10 +11,12 @@ interface TransactionScreenLayoutProps {
   subtitle?: string;
   onBack?: () => void;
   headerAction?: { label: string; onPress: () => void };
+  titleAction?: { label: string; onPress: () => void };
+  fixedContent?: ReactNode;
   scroll?: boolean;
 }
 
-export function TransactionScreenLayout({ children, eyebrow, title, subtitle, onBack, headerAction, scroll = true }: TransactionScreenLayoutProps) {
+export function TransactionScreenLayout({ children, eyebrow, title, subtitle, onBack, headerAction, titleAction, fixedContent, scroll = true }: TransactionScreenLayoutProps) {
   const { colors, themeMode } = useAppTheme();
   const styles = createTransactionStyles(colors);
   const content = (
@@ -28,9 +30,8 @@ export function TransactionScreenLayout({ children, eyebrow, title, subtitle, on
         </View>
       </View>
       {eyebrow ? <Text style={styles.eyebrow}>{eyebrow}</Text> : null}
-      <Text style={styles.title}>{title}</Text>
+      {titleAction ? <View style={styles.titleRow}><Text style={styles.titleInRow}>{title}</Text><Pressable accessibilityRole="button" onPress={titleAction.onPress} style={styles.filterButton}><Text style={styles.filterButtonGlyph}>≡</Text><Text style={styles.filterButtonText}>{titleAction.label}</Text></Pressable></View> : <Text style={styles.title}>{title}</Text>}
       {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
-      {children}
     </>
   );
 
@@ -38,7 +39,8 @@ export function TransactionScreenLayout({ children, eyebrow, title, subtitle, on
     <SafeAreaView style={styles.safeArea}>
       <StatusBar backgroundColor={colors.background} barStyle={themeMode === 'dark' ? 'light-content' : 'dark-content'} />
       <View style={styles.screen}>
-        {scroll ? <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>{content}</ScrollView> : content}
+        <View>{content}{fixedContent}</View>
+        {scroll ? <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>{children}</ScrollView> : children}
       </View>
     </SafeAreaView>
   );
