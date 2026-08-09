@@ -1,7 +1,7 @@
 {
   "expo": {
     "name": "KMLabs.ZakaInsights.Mobile",
-    "slug": "KMLabs.ZakaInsights.Mobile",
+    "slug": "zakainsights",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -25,6 +25,12 @@
       "expo-secure-store",
       "expo-web-browser",
       "expo-sharing"
-    ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "17d76ffe-c574-4462-abb9-77442a74a0e7"
+      }
+    },
+    "owner": "mokwenathecroco"
   }
 }
