@@ -4,10 +4,10 @@ import { AuthSession } from '../../features/auth/models/AuthSession';
 import { BudgetsView } from '../../features/budgets/presentation/BudgetsView';
 import { HomeView, useHomeViewModel } from '../../features/home';
 import { MoreMenuOptionId } from '../../features/more/models/MoreMenuOption';
+import { MoreNavigator } from '../../features/more/presentation/MoreNavigator';
 import { useMoreMenuViewModel } from '../../features/more/viewmodels/useMoreMenuViewModel';
 import { SavingsView } from '../../features/savings/presentation/SavingsView';
 import { TransactionsNavigator } from '../../features/transactions/presentation/TransactionsNavigator';
-import { UploadsView } from '../../features/uploads/presentation/UploadsView';
 import { MainTabBar } from './MainTabBar';
 import { MainTabParamList } from './navigationTypes';
 
@@ -24,7 +24,7 @@ export function MainTabNavigator({ session }: MainTabNavigatorProps) {
   const handleMoreOption = (option: MoreMenuOptionId) => {
     moreMenuViewModel.close();
 
-    if (option !== 'uploads') {
+    if (option !== 'uploads' && option !== 'salary') {
       const label = option[0].toUpperCase() + option.slice(1);
       Alert.alert(label, `${label} is not available in the mobile app yet.`);
     }
@@ -53,7 +53,7 @@ export function MainTabNavigator({ session }: MainTabNavigatorProps) {
         <Tab.Screen component={BudgetsView} name="Budgets" />
         <Tab.Screen component={SavingsView} name="Savings" />
         <Tab.Screen name="More">
-          {() => <UploadsView session={session} />}
+          {() => <MoreNavigator session={session} />}
         </Tab.Screen>
       </Tab.Navigator>
     </>

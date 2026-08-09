@@ -4,6 +4,7 @@ import { IApiRequestInterceptor } from './interceptors/IApiRequestInterceptor';
 import { ApiHttpRequest } from './models/ApiHttpRequest';
 import { ApiHttpMethod } from './models/ApiHttpMethod';
 import { ApiHttpResponse } from './models/ApiHttpResponse';
+import { ApiHttpBinaryResponse } from './models/ApiHttpBinaryResponse';
 
 export class ApiHttpClient {
   public constructor(private readonly interceptors: readonly IApiRequestInterceptor[]) {}
@@ -30,6 +31,40 @@ export class ApiHttpClient {
 
       return {
         body: await response.text(),
+        contentType: response.headers.get('content-type') ?? '',
+        ok: response.ok,
+        status: response.status,
+        statusText: response.statusText,
+      };
+    } catch (error) {
+      if (error instanceof Error && error.name === 'AbortError') {
+        throw error;
+      }
+
+      throw new ApiHttpError(
+        `Unable to reach ZakaInsights API at ${API_BASE_URL}. Check that the API is running and reachable from the phone.`,
+        0,
+      );
+    }
+  }
+
+  public async requestBytes(path: string, signal: AbortSignal): Promise<ApiHttpBinaryResponse> {
+    const request = this.intercept({
+      headers: { Accept: 'application/pdf' },
+      method: 'GET',
+      signal,
+      url: this.buildApiUrl(path),
+    });
+
+    try {
+      const response = await fetch(request.url, {
+        headers: request.headers,
+        method: request.method,
+        signal: request.signal,
+      });
+
+      return {
+        body: await response.arrayBuffer(),
         contentType: response.headers.get('content-type') ?? '',
         ok: response.ok,
         status: response.status,

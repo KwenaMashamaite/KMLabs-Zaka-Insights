@@ -24,6 +24,12 @@ export function MoreMenuIcon({ color, option, size = 21 }: MoreMenuIconProps) {
           <Path d="M14 3.8v3h3M9.5 11h5M9.5 14.5h5" {...common} />
         </>
       ) : null}
+      {option === 'salary' ? (
+        <>
+          <Path d="M4 8.5h16v11H4z" {...common} />
+          <Path d="M7 8.5V6.8A2.8 2.8 0 0 1 9.8 4h4.4A2.8 2.8 0 0 1 17 6.8v1.7M8 12.5h8M8 16h5" {...common} />
+        </>
+      ) : null}
       {option === 'accounts' ? (
         <>
           <Path d="M3.5 9.5h17M5 9.5v9.2h14V9.5M4.5 9.5 12 4l7.5 5.5" {...common} />

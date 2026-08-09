@@ -41,7 +41,11 @@ export function MainTabBar({ descriptors, isMoreMenuOpen, navigation, onCloseMor
     onSelectMoreOption(option);
 
     if (option === 'uploads') {
-      navigation.navigate('More');
+      navigation.navigate('More', { screen: 'Uploads' });
+    }
+
+    if (option === 'salary') {
+      navigation.navigate('More', { screen: 'Salary' });
     }
   };
 

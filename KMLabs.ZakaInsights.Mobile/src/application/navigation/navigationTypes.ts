@@ -1,3 +1,6 @@
+import { NavigatorScreenParams } from '@react-navigation/native';
+import { MoreStackParamList } from '../../features/more/navigation/MoreNavigation';
+
 export type RootStackParamList = {
   Auth: undefined;
   Main: undefined;
@@ -8,5 +11,5 @@ export type MainTabParamList = {
   Transactions: undefined;
   Budgets: undefined;
   Savings: undefined;
-  More: undefined;
+  More: NavigatorScreenParams<MoreStackParamList> | undefined;
 };

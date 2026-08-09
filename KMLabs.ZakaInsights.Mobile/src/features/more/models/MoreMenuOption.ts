@@ -1,4 +1,4 @@
-export type MoreMenuOptionId = 'documents' | 'accounts' | 'uploads' | 'about';
+export type MoreMenuOptionId = 'documents' | 'accounts' | 'uploads' | 'about' | 'salary';
 
 export interface MoreMenuOption {
   id: MoreMenuOptionId;
