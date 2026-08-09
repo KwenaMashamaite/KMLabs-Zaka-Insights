@@ -1,11 +1,11 @@
-import { createContext, ReactNode, useContext, useMemo, useState } from 'react';
+import { createContext, ReactNode, useContext, useMemo } from 'react';
+import { useColorScheme } from 'react-native';
 import { AppColors, getAppColors } from './appTheme';
 import { ThemeMode } from './ThemeMode';
 
 interface AppThemeContextValue {
   colors: AppColors;
   themeMode: ThemeMode;
-  toggleTheme: () => void;
 }
 
 const AppThemeContext = createContext<AppThemeContextValue | null>(null);
@@ -15,12 +15,12 @@ interface AppThemeProviderProps {
 }
 
 export function AppThemeProvider({ children }: AppThemeProviderProps) {
-  const [themeMode, setThemeMode] = useState<ThemeMode>('dark');
+  const colorScheme = useColorScheme();
+  const themeMode: ThemeMode = colorScheme === 'light' ? 'light' : 'dark';
   const value = useMemo(
     () => ({
       colors: getAppColors(themeMode),
       themeMode,
-      toggleTheme: () => setThemeMode((current) => (current === 'dark' ? 'light' : 'dark')),
     }),
     [themeMode],
   );

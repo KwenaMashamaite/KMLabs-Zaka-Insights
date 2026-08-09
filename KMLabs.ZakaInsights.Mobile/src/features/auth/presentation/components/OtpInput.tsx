@@ -1,4 +1,4 @@
-import { TextInput } from 'react-native';
+import { Text, TextInput, View } from 'react-native';
 import { AppColors } from '../../../../theme/appTheme';
 import { AuthStyles } from '../authStyles';
 
@@ -10,19 +10,24 @@ interface OtpInputProps {
   length: number;
 }
 
-export function OtpInput({ colors, styles, value, onChangeText, length }: OtpInputProps) {
+export function OtpInput({ styles, value, onChangeText, length }: OtpInputProps) {
   return (
-    <TextInput
-      accessibilityLabel={`${length}-digit verification code`}
-      autoFocus
-      keyboardType="number-pad"
-      maxLength={length}
-      onChangeText={onChangeText}
-      placeholder={'•'.repeat(length)}
-      placeholderTextColor={colors.quiet}
-      style={styles.otp}
-      textContentType="oneTimeCode"
-      value={value}
-    />
+    <View style={styles.otpRow}>
+      {Array.from({ length }, (_, index) => (
+        <View accessibilityLabel={`Code digit ${index + 1}`} key={index} style={styles.otpCell}>
+          <Text style={styles.otpCellText}>{value[index] ?? ''}</Text>
+        </View>
+      ))}
+      <TextInput
+        accessibilityLabel={`${length}-digit verification code`}
+        autoFocus
+        keyboardType="number-pad"
+        maxLength={length}
+        onChangeText={onChangeText}
+        style={styles.otpTextInput}
+        textContentType="oneTimeCode"
+        value={value}
+      />
+    </View>
   );
 }

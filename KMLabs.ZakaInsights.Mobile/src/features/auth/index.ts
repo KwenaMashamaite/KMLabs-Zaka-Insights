@@ -1,2 +1,2 @@
-export { AuthFlow } from './presentation/AuthFlow';
-export { useAuthViewModel } from './viewmodels/useAuthViewModel';
+export { AuthNavigator } from './presentation/AuthNavigator';
+export { useAuthSessionViewModel } from './viewmodels/useAuthSessionViewModel';

@@ -1,12 +1,14 @@
-import { AuthViewModel } from '../../models/AuthViewModel';
 import { AppColors } from '../../../../theme/appTheme';
 import { AuthStyles } from '../authStyles';
 import { ThemeMode } from '../../../../theme/ThemeMode';
+import { AuthTokenResponse } from '../../models/AuthApiTypes';
 
 export interface AuthScreenProps {
   colors: AppColors;
   styles: AuthStyles;
-  viewModel: AuthViewModel;
   themeMode: ThemeMode;
-  toggleTheme: () => void;
+}
+
+export interface AuthenticatedScreenProps extends AuthScreenProps {
+  onAuthenticated: (token: AuthTokenResponse) => Promise<void>;
 }

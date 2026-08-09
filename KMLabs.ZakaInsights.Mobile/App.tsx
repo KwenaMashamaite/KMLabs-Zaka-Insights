@@ -1,17 +1,17 @@
 import { RootNavigator } from './src/application/navigation/RootNavigator';
-import { useAuthViewModel } from './src/features/auth';
 import { AppThemeProvider } from './src/theme/AppThemeProvider';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 function AppContent() {
-  const authViewModel = useAuthViewModel();
-
-  return <RootNavigator authViewModel={authViewModel} />;
+  return <RootNavigator />;
 }
 
 export default function App() {
   return (
-    <AppThemeProvider>
-      <AppContent />
-    </AppThemeProvider>
+    <SafeAreaProvider>
+      <AppThemeProvider>
+        <AppContent />
+      </AppThemeProvider>
+    </SafeAreaProvider>
   );
 }

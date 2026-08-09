@@ -98,9 +98,13 @@ export class AuthApiClient implements IAuthApiClient {
     let response: Response;
 
     try {
-      response = await fetch(`${API_BASE_URL}${path}`, {
+      response = await fetch(this.buildApiUrl(path), {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        headers: {
+          Accept: 'application/json',
+          'Content-Type': 'application/json',
+          'ngrok-skip-browser-warning': 'true',
+        },
         body: JSON.stringify(body),
         signal,
       });
@@ -126,16 +130,35 @@ export class AuthApiClient implements IAuthApiClient {
 
   private async readResponse<T>(response: Response): Promise<ApiResponse<T>> {
     const raw = await response.text();
+    const normalized = raw.replace(/^\uFEFF/, '').trim();
 
-    if (!raw) {
+    if (!normalized) {
       return { success: response.ok, message: response.statusText };
     }
 
     try {
-      return JSON.parse(raw) as ApiResponse<T>;
+      return JSON.parse(normalized) as ApiResponse<T>;
     } catch {
-      throw new AuthApiError('The API returned an invalid response.', response.status);
+      const contentType = response.headers.get('content-type') ?? '';
+      const isHtml = contentType.includes('text/html') || normalized.startsWith('<');
+
+      if (isHtml) {
+        throw new AuthApiError(
+          `The API returned an HTML response (HTTP ${response.status}). Check that the ngrok tunnel is still running and points to the API.`,
+          response.status,
+        );
+      }
+
+      throw new AuthApiError(
+        `The API returned an invalid response (HTTP ${response.status}).`,
+        response.status,
+      );
     }
+  }
+
+  private buildApiUrl(path: string): string {
+    const separator = path.includes('?') ? '&' : '?';
+    return `${API_BASE_URL}${path}${separator}ngrok-skip-browser-warning=true`;
   }
 
   private requireData<T>(response: ApiResponse<T>, message: string): T {

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Text, TextInput, View } from 'react-native';
+import { StyleProp, Text, TextInput, View, ViewStyle } from 'react-native';
 import { AppColors } from '../../../../theme/appTheme';
 import { AuthStyles } from '../authStyles';
 
@@ -15,6 +15,7 @@ interface AuthFieldProps {
   onToggleVisibility?: () => void;
   keyboardType?: 'default' | 'email-address';
   autoCapitalize?: 'none' | 'sentences' | 'words';
+  containerStyle?: StyleProp<ViewStyle>;
 }
 
 export function AuthField({
@@ -29,11 +30,12 @@ export function AuthField({
   onToggleVisibility,
   keyboardType = 'default',
   autoCapitalize = 'sentences',
+  containerStyle,
 }: AuthFieldProps) {
   const [isFocused, setIsFocused] = useState(false);
 
   return (
-    <View style={styles.fieldGroup}>
+    <View style={[styles.fieldGroup, containerStyle]}>
       <Text style={styles.fieldLabel}>{label}</Text>
       <View style={[styles.fieldShell, isFocused && styles.fieldShellFocused]}>
         <TextInput
