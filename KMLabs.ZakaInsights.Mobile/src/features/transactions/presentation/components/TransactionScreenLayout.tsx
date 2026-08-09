@@ -13,10 +13,11 @@ interface TransactionScreenLayoutProps {
   headerAction?: { label: string; onPress: () => void };
   titleAction?: { label: string; onPress: () => void };
   fixedContent?: ReactNode;
+  footer?: ReactNode;
   scroll?: boolean;
 }
 
-export function TransactionScreenLayout({ children, eyebrow, title, subtitle, onBack, headerAction, titleAction, fixedContent, scroll = true }: TransactionScreenLayoutProps) {
+export function TransactionScreenLayout({ children, eyebrow, title, subtitle, onBack, headerAction, titleAction, fixedContent, footer, scroll = true }: TransactionScreenLayoutProps) {
   const { colors, themeMode } = useAppTheme();
   const styles = createTransactionStyles(colors);
   const content = (
@@ -40,7 +41,8 @@ export function TransactionScreenLayout({ children, eyebrow, title, subtitle, on
       <StatusBar backgroundColor={colors.background} barStyle={themeMode === 'dark' ? 'light-content' : 'dark-content'} />
       <View style={styles.screen}>
         <View>{content}{fixedContent}</View>
-        {scroll ? <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>{children}</ScrollView> : children}
+        {scroll ? <ScrollView style={styles.scrollView} contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>{children}</ScrollView> : children}
+        {footer ? <View style={styles.stickyFooter}>{footer}</View> : null}
       </View>
     </SafeAreaView>
   );

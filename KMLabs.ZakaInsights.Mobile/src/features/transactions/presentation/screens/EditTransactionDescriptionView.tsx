@@ -5,10 +5,10 @@ import { TransactionRecord } from '../../models/TransactionApiTypes';
 import { TransactionStackParamList } from '../../models/TransactionNavigation';
 import { ITransactionsApiClient } from '../../services/ITransactionsApiClient';
 import { useEditTransactionDescriptionViewModel } from '../../viewmodels/useEditTransactionDescriptionViewModel';
-import { formatDate } from '../../viewmodels/transactionFormatting';
-import { TransactionCheckBox } from '../components/TransactionCheckBox';
+import { TransactionEditSummaryCard } from '../components/TransactionEditSummaryCard';
 import { TransactionField } from '../components/TransactionField';
 import { TransactionScreenLayout } from '../components/TransactionScreenLayout';
+import { TransactionScopeOption } from '../components/TransactionScopeOption';
 import { createTransactionStyles } from '../transactionStyles';
 
 interface EditTransactionDescriptionViewProps {
@@ -21,17 +21,13 @@ export function EditTransactionDescriptionView({ client, navigation, transaction
   const { colors } = useAppTheme();
   const styles = createTransactionStyles(colors);
   const viewModel = useEditTransactionDescriptionViewModel(client, transaction);
-  return <TransactionScreenLayout title="Change description" subtitle={`${transaction.provider} · ${formatDate(transaction.date)}`} onBack={() => navigation.goBack()}>
-    <TransactionField label="Current description" styles={styles} value={transaction.description} />
-    <TransactionField label="Category" styles={styles} value={transaction.categoryOverride || transaction.category} />
-    <TransactionField label="Original description" styles={styles} value={transaction.originalDescription} />
-    <TransactionField label="New description" placeholder="Enter a description" multiline styles={styles} value={viewModel.description} onChangeText={viewModel.setDescription} />
-    <TransactionCheckBox label="Apply to all matching transactions" styles={styles} value={viewModel.applyToMatching} onChange={viewModel.setApplyToMatching} />
-    {viewModel.error ? <Text style={[styles.helper, styles.errorCopy]}>{viewModel.error}</Text> : null}
-    <View style={styles.footerActions}><ActionButton label="Cancel" onPress={() => navigation.goBack()} primary={false} styles={styles} /><ActionButton disabled={viewModel.isLoading} label="Save description" onPress={async () => { if (await viewModel.save()) navigation.goBack(); }} primary styles={styles} /></View>
-  </TransactionScreenLayout>;
-}
+  const currentDescription = transaction.descriptionOverride || transaction.nameOverride || transaction.description;
+  const currentCategory = transaction.categoryOverride || transaction.category;
 
-function ActionButton({ label, onPress, primary, disabled = false, styles }: { label: string; onPress: () => void; primary: boolean; disabled?: boolean; styles: ReturnType<typeof createTransactionStyles> }) {
-  return <Pressable disabled={disabled} onPress={onPress} style={[styles.button, primary ? styles.primaryButton : styles.secondaryButton, disabled && styles.disabledButton]}><Text style={primary ? styles.primaryButtonText : styles.secondaryButtonText}>{label}</Text></Pressable>;
+  return <TransactionScreenLayout eyebrow={transaction.provider} title="Change description" onBack={() => navigation.goBack()} footer={<View style={styles.footerActions}><Pressable onPress={() => navigation.goBack()} style={[styles.button, styles.secondaryButton]}><Text style={styles.secondaryButtonText}>Cancel</Text></Pressable><Pressable disabled={viewModel.isLoading} onPress={async () => { if (await viewModel.save()) navigation.popToTop(); }} style={[styles.button, styles.primaryButton, viewModel.isLoading && styles.disabledButton]}><Text style={styles.primaryButtonText}>Save description</Text></Pressable></View>}>
+    <TransactionEditSummaryCard styles={styles} fields={[{ label: 'Current description', value: currentDescription }, { label: 'Category', value: currentCategory }, { label: 'Original description', value: transaction.originalDescription }]} />
+    <View style={styles.section}><TransactionField label="New description" placeholder="Enter a description" multiline styles={styles} value={viewModel.description} onChangeText={viewModel.setDescription} /></View>
+    <TransactionScopeOption styles={styles} title="Apply to all transactions" helper="Update existing transactions with the same description and category." value={viewModel.applyToMatching} onChange={viewModel.setApplyToMatching} />
+    {viewModel.error ? <Text style={[styles.helper, styles.errorCopy]}>{viewModel.error}</Text> : null}
+  </TransactionScreenLayout>;
 }

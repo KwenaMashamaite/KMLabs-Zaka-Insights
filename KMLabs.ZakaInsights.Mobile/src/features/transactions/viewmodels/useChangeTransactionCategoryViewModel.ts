@@ -1,10 +1,10 @@
-import { useCallback, useEffect, useState } from 'react';
-import { TransactionCategory, TransactionRecord } from '../models/TransactionApiTypes';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { TransactionRecord } from '../models/TransactionApiTypes';
 import { ITransactionsApiClient } from '../services/ITransactionsApiClient';
 import { useTransactionRequestState } from './useTransactionRequestState';
 
 export interface ChangeTransactionCategoryViewModel {
-  categories: TransactionCategory[];
+  categoryOptions: string[];
   category: string;
   applyToMatching: boolean;
   applyToFuture: boolean;
@@ -17,25 +17,33 @@ export interface ChangeTransactionCategoryViewModel {
 }
 
 export function useChangeTransactionCategoryViewModel(client: ITransactionsApiClient, transaction: TransactionRecord): ChangeTransactionCategoryViewModel {
-  const [categories, setCategories] = useState<TransactionCategory[]>([]);
-  const [category, setCategory] = useState(transaction.categoryOverride || transaction.category);
+  const [categoryOptions, setCategoryOptions] = useState<string[]>([]);
+  const currentCategory = transaction.categoryOverride || transaction.category;
+  const [category, setCategory] = useState(currentCategory);
   const [applyToMatching, setApplyToMatching] = useState(false);
   const [applyToFuture, setApplyToFuture] = useState(false);
+  const [validationError, setValidationError] = useState<string | null>(null);
   const request = useTransactionRequestState();
 
   useEffect(() => {
     void request.run(async (signal) => {
-      const loaded = await client.getCategories(signal);
-      setCategories(loaded);
-      return loaded;
+      const options = await client.getCategoryRuleOptions(signal);
+      const providerOptions = options
+        .filter((option) => option.provider.toLowerCase() === transaction.provider.toLowerCase())
+        .flatMap((option) => option.transactionTypes)
+        .filter((value) => value.trim() && value.toLowerCase() !== 'no category');
+      setCategoryOptions(Array.from(new Set([currentCategory, ...providerOptions])).sort((left, right) => left.localeCompare(right)));
+      return options;
     });
-  }, [client, request.run]);
+  }, [client, currentCategory, request.run, transaction.provider]);
 
   const save = useCallback(async () => {
     if (!category.trim()) {
+      setValidationError('Category is required.');
       return false;
     }
 
+    setValidationError(null);
     const result = await request.run(async (signal) => {
       await client.updateCategoryOverride(transaction.provider, transaction.id, {
         category: category.trim(),
@@ -47,5 +55,5 @@ export function useChangeTransactionCategoryViewModel(client: ITransactionsApiCl
     return result === true;
   }, [applyToFuture, applyToMatching, category, client, request.run, transaction.id, transaction.provider]);
 
-  return { categories, category, applyToMatching, applyToFuture, isLoading: request.isLoading, error: request.error, setCategory, setApplyToMatching, setApplyToFuture, save };
+  return useMemo(() => ({ categoryOptions, category, applyToMatching, applyToFuture, isLoading: request.isLoading, error: validationError ?? request.error, setCategory: (value: string) => { setValidationError(null); setCategory(value); }, setApplyToMatching, setApplyToFuture, save }), [applyToFuture, applyToMatching, category, categoryOptions, request.error, request.isLoading, save, validationError]);
 }

@@ -5,6 +5,7 @@ import {
   SaveSplitRequest,
   TransactionAccount,
   TransactionCategory,
+  TransactionCategoryRuleOptions,
   TransactionFilter,
   TransactionNameRule,
   TransactionOverrideHistoryEntry,
@@ -31,6 +32,7 @@ export interface ITransactionsApiClient {
   saveSplit(provider: string, transactionId: number, request: SaveSplitRequest, signal: AbortSignal): Promise<void>;
   removeSplit(provider: string, transactionId: number, signal: AbortSignal): Promise<void>;
   getCategories(signal: AbortSignal): Promise<TransactionCategory[]>;
+  getCategoryRuleOptions(signal: AbortSignal): Promise<TransactionCategoryRuleOptions[]>;
   getCustomCategories(signal: AbortSignal): Promise<CustomTransactionCategory[]>;
   createCustomCategory(name: string, signal: AbortSignal): Promise<CustomTransactionCategory>;
 }

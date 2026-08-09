@@ -6,6 +6,7 @@ import {
   SaveSplitRequest,
   TransactionAccount,
   TransactionCategory,
+  TransactionCategoryRuleOptions,
   TransactionFilter,
   TransactionNameRule,
   TransactionOverrideHistoryEntry,
@@ -92,6 +93,10 @@ export class TransactionsApiClient implements ITransactionsApiClient {
 
   public async getCategories(signal: AbortSignal): Promise<TransactionCategory[]> {
     return this.requireData(await this.request<TransactionCategory[]>('/api/transaction-categories', 'GET', undefined, signal), 'Transaction categories were not returned by the API.');
+  }
+
+  public async getCategoryRuleOptions(signal: AbortSignal): Promise<TransactionCategoryRuleOptions[]> {
+    return this.requireData(await this.request<TransactionCategoryRuleOptions[]>('/api/transaction-categories/rule-options', 'GET', undefined, signal), 'Category rule options were not returned by the API.');
   }
 
   public async getCustomCategories(signal: AbortSignal): Promise<CustomTransactionCategory[]> {

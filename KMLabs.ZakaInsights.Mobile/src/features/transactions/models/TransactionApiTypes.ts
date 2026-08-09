@@ -15,6 +15,7 @@ export type { TransactionOverrideRule } from './TransactionOverrideRule';
 export type { TransactionNameRule } from './TransactionNameRule';
 export type { ProviderCategory } from './ProviderCategory';
 export type { TransactionCategory } from './TransactionCategory';
+export type { TransactionCategoryRuleOptions } from './TransactionCategoryRuleOptions';
 export type { CustomTransactionCategory } from './CustomTransactionCategory';
 export type { SplitChildInput } from './SplitChildInput';
 export type { SaveSplitChildRequest } from './SaveSplitChildRequest';
