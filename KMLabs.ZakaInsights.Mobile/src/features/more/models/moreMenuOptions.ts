@@ -1,0 +1,8 @@
+import { MoreMenuOption } from './MoreMenuOption';
+
+export const moreMenuOptions: MoreMenuOption[] = [
+  { id: 'documents', label: 'Documents' },
+  { id: 'accounts', label: 'Accounts' },
+  { id: 'uploads', label: 'Uploads' },
+  { id: 'about', label: 'About' },
+];

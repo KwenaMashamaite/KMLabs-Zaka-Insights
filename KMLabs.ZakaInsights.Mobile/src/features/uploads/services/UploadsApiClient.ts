@@ -83,52 +83,95 @@ export class UploadsApiClient implements IUploadsApiClient {
   }
 
   private async requestMultipart(path: string, body: FormData, signal: AbortSignal): Promise<UploadApiResponse<unknown>> {
-    let response: Response;
+    return new Promise<UploadApiResponse<unknown>>((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      let settled = false;
 
-    try {
-      response = await fetch(this.buildApiUrl(path), {
-        method: 'POST',
-        headers: {
-          Accept: 'application/json',
-          Authorization: `Bearer ${this.accessToken}`,
-          'ngrok-skip-browser-warning': 'true',
-        },
-        body,
-        signal,
-      });
-    } catch (error) {
-      if (error instanceof Error && error.name === 'AbortError') {
-        throw error;
-      }
+      const cleanup = () => {
+        signal.removeEventListener('abort', abortRequest);
+      };
 
-      throw new UploadsApiError(`Unable to reach ZakaInsights API at ${API_BASE_URL}. Check that the API is running and reachable from the phone.`, 0);
-    }
+      const finish = (callback: () => void) => {
+        if (settled) {
+          return;
+        }
 
-    const payload = await this.readResponse<unknown>(response);
-    if (!response.ok || !payload.success) {
-      throw new UploadsApiError(payload.message || 'The file could not be imported.', response.status);
-    }
+        settled = true;
+        cleanup();
+        callback();
+      };
 
-    return payload;
+      const abortRequest = () => {
+        xhr.abort();
+      };
+
+      xhr.open('POST', this.buildApiUrl(path));
+      xhr.setRequestHeader('Accept', 'application/json');
+      xhr.setRequestHeader('Authorization', `Bearer ${this.accessToken}`);
+      xhr.setRequestHeader('ngrok-skip-browser-warning', 'true');
+      xhr.timeout = 120000;
+
+      xhr.onload = () => {
+        try {
+          const payload = this.parseResponseBody<unknown>(
+            xhr.responseText,
+            xhr.status,
+            xhr.statusText,
+            xhr.getResponseHeader('content-type') ?? '',
+          );
+
+          if (xhr.status < 200 || xhr.status >= 300 || !payload.success) {
+            finish(() => reject(new UploadsApiError(payload.message || 'The file could not be imported.', xhr.status)));
+            return;
+          }
+
+          finish(() => resolve(payload));
+        } catch (error) {
+          finish(() => reject(error));
+        }
+      };
+
+      xhr.onerror = () => {
+        finish(() => reject(new UploadsApiError(`Unable to reach ZakaInsights API at ${API_BASE_URL}. Check that the API is running and reachable from the phone.`, 0)));
+      };
+
+      xhr.ontimeout = () => {
+        finish(() => reject(new UploadsApiError('The upload request timed out. Check the connection and try again.', 0)));
+      };
+
+      xhr.onabort = () => {
+        if (signal.aborted) {
+          finish(() => reject(new DOMException('The upload request was cancelled.', 'AbortError')));
+          return;
+        }
+
+        finish(() => reject(new UploadsApiError('The upload request was cancelled.', 0)));
+      };
+
+      signal.addEventListener('abort', abortRequest, { once: true });
+      xhr.send(body);
+    });
   }
 
   private async readResponse<T>(response: Response): Promise<UploadApiResponse<T>> {
-    const raw = await response.text();
+    return this.parseResponseBody(await response.text(), response.status, response.statusText, response.headers.get('content-type') ?? '');
+  }
+
+  private parseResponseBody<T>(raw: string, status: number, statusText: string, contentType: string): UploadApiResponse<T> {
     const normalized = raw.replace(/^\uFEFF/, '').trim();
 
     if (!normalized) {
-      return { success: response.ok, message: response.statusText };
+      return { success: status >= 200 && status < 300, message: statusText };
     }
 
     try {
       return JSON.parse(normalized) as UploadApiResponse<T>;
     } catch {
-      const contentType = response.headers.get('content-type') ?? '';
       if (contentType.includes('text/html') || normalized.startsWith('<')) {
-        throw new UploadsApiError(`The API returned an HTML response (HTTP ${response.status}). Check the ngrok tunnel and API status.`, response.status);
+        throw new UploadsApiError(`The API returned an HTML response (HTTP ${status}). Check the ngrok tunnel and API status.`, status);
       }
 
-      throw new UploadsApiError(`The API returned an invalid response (HTTP ${response.status}).`, response.status);
+      throw new UploadsApiError(`The API returned an invalid response (HTTP ${status}).`, status);
     }
   }
 
