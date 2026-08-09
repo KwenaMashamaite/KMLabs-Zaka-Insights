@@ -4,7 +4,7 @@ import { BudgetsView } from '../../features/budgets/presentation/BudgetsView';
 import { HomeView, useHomeViewModel } from '../../features/home';
 import { MoreView } from '../../features/more/presentation/MoreView';
 import { SavingsView } from '../../features/savings/presentation/SavingsView';
-import { TransactionsView } from '../../features/transactions/presentation/TransactionsView';
+import { TransactionsNavigator } from '../../features/transactions/presentation/TransactionsNavigator';
 import { useAppTheme } from '../../theme/AppThemeProvider';
 import { MainTabParamList } from './navigationTypes';
 
@@ -31,7 +31,9 @@ export function MainTabNavigator({ session }: MainTabNavigatorProps) {
       <Tab.Screen name="Home">
         {() => <HomeView viewModel={homeViewModel} />}
       </Tab.Screen>
-      <Tab.Screen component={TransactionsView} name="Transactions" />
+      <Tab.Screen name="Transactions">
+        {() => <TransactionsNavigator session={session} />}
+      </Tab.Screen>
       <Tab.Screen component={BudgetsView} name="Budgets" />
       <Tab.Screen component={SavingsView} name="Savings" />
       <Tab.Screen component={MoreView} name="More" />

@@ -1,0 +1,35 @@
+import {
+  CustomTransactionCategory,
+  ProviderCategory,
+  SaveSplitRequest,
+  TransactionAccount,
+  TransactionCategory,
+  TransactionFilter,
+  TransactionNameRule,
+  TransactionOverrideHistoryEntry,
+  TransactionOverrideRule,
+  TransactionQueryResult,
+  UpdateCategoryOverrideRequest,
+  UpdateDescriptionOverrideRequest,
+  UpdateNameRequest,
+} from '../models/TransactionApiTypes';
+
+export interface ITransactionsApiClient {
+  getAccounts(signal: AbortSignal): Promise<TransactionAccount[]>;
+  queryTransactions(providers: string[], filter: TransactionFilter, signal: AbortSignal): Promise<TransactionQueryResult>;
+  getProviderCategories(provider: string, signal: AbortSignal): Promise<ProviderCategory[]>;
+  getOverrideHistory(provider: string, transactionId: number, signal: AbortSignal): Promise<TransactionOverrideHistoryEntry[]>;
+  getOverrideRules(signal: AbortSignal): Promise<TransactionOverrideRule[]>;
+  removeOverrideRule(provider: string, ruleId: number, signal: AbortSignal): Promise<void>;
+  getNameRules(signal: AbortSignal): Promise<TransactionNameRule[]>;
+  updateDescriptionOverride(provider: string, transactionId: number, request: UpdateDescriptionOverrideRequest, signal: AbortSignal): Promise<void>;
+  removeDescriptionOverride(provider: string, transactionId: number, applyToMatchingTransactions: boolean, signal: AbortSignal): Promise<void>;
+  updateName(provider: string, transactionId: number, request: UpdateNameRequest, signal: AbortSignal): Promise<void>;
+  updateCategoryOverride(provider: string, transactionId: number, request: UpdateCategoryOverrideRequest, signal: AbortSignal): Promise<void>;
+  removeCategoryOverride(provider: string, transactionId: number, applyToMatchingTransactions: boolean, signal: AbortSignal): Promise<void>;
+  saveSplit(provider: string, transactionId: number, request: SaveSplitRequest, signal: AbortSignal): Promise<void>;
+  removeSplit(provider: string, transactionId: number, signal: AbortSignal): Promise<void>;
+  getCategories(signal: AbortSignal): Promise<TransactionCategory[]>;
+  getCustomCategories(signal: AbortSignal): Promise<CustomTransactionCategory[]>;
+  createCustomCategory(name: string, signal: AbortSignal): Promise<CustomTransactionCategory>;
+}

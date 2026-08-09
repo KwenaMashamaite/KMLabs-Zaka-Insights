@@ -1,0 +1,172 @@
+import { API_BASE_URL } from '../../../config/apiConfig';
+import {
+  CustomTransactionCategory,
+  ProviderCategory,
+  SaveSplitRequest,
+  TransactionAccount,
+  TransactionCategory,
+  TransactionFilter,
+  TransactionNameRule,
+  TransactionOverrideHistoryEntry,
+  TransactionOverrideRule,
+  TransactionQueryResult,
+  TransactionApiResponse,
+  UpdateCategoryOverrideRequest,
+  UpdateDescriptionOverrideRequest,
+  UpdateNameRequest,
+} from '../models/TransactionApiTypes';
+import { ITransactionsApiClient } from './ITransactionsApiClient';
+
+export class TransactionsApiError extends Error {
+  public readonly statusCode: number;
+
+  public constructor(message: string, statusCode: number) {
+    super(message);
+    this.name = 'TransactionsApiError';
+    this.statusCode = statusCode;
+  }
+}
+
+export class TransactionsApiClient implements ITransactionsApiClient {
+  public constructor(private readonly accessToken: string) {}
+
+  public async getAccounts(signal: AbortSignal): Promise<TransactionAccount[]> {
+    return this.requireData(await this.request<TransactionAccount[]>('/api/financial-data/accounts', 'GET', undefined, signal), 'Accounts were not returned by the API.');
+  }
+
+  public async queryTransactions(providers: string[], filter: TransactionFilter, signal: AbortSignal): Promise<TransactionQueryResult> {
+    const queries = providers.map((provider) => ({ provider, filter }));
+    return this.requireData(
+      await this.request<TransactionQueryResult>('/api/financial-data/transactions/query', 'POST', { queries }, signal),
+      'Transactions were not returned by the API.',
+    );
+  }
+
+  public async getProviderCategories(provider: string, signal: AbortSignal): Promise<ProviderCategory[]> {
+    return this.requireData(await this.request<ProviderCategory[]>(`/api/financial-data/providers/${encodeURIComponent(provider)}/transaction-categories`, 'GET', undefined, signal), 'Categories were not returned by the API.');
+  }
+
+  public async getOverrideHistory(provider: string, transactionId: number, signal: AbortSignal): Promise<TransactionOverrideHistoryEntry[]> {
+    return this.requireData(await this.request<TransactionOverrideHistoryEntry[]>(`/api/financial-data/providers/${encodeURIComponent(provider)}/transactions/${transactionId}/override-history`, 'GET', undefined, signal), 'Override history was not returned by the API.');
+  }
+
+  public async getOverrideRules(signal: AbortSignal): Promise<TransactionOverrideRule[]> {
+    return this.requireData(await this.request<TransactionOverrideRule[]>('/api/financial-data/transaction-override-rules', 'GET', undefined, signal), 'Future overrides were not returned by the API.');
+  }
+
+  public async removeOverrideRule(provider: string, ruleId: number, signal: AbortSignal): Promise<void> {
+    await this.mutate(`/api/financial-data/providers/${encodeURIComponent(provider)}/transaction-override-rules/${ruleId}`, 'DELETE', undefined, signal);
+  }
+
+  public async getNameRules(signal: AbortSignal): Promise<TransactionNameRule[]> {
+    return this.requireData(await this.request<TransactionNameRule[]>('/api/financial-data/transaction-name-rules', 'GET', undefined, signal), 'Description rules were not returned by the API.');
+  }
+
+  public async updateDescriptionOverride(provider: string, transactionId: number, request: UpdateDescriptionOverrideRequest, signal: AbortSignal): Promise<void> {
+    await this.mutate(`/api/financial-data/providers/${encodeURIComponent(provider)}/transactions/${transactionId}/description-override`, 'PUT', request, signal);
+  }
+
+  public async removeDescriptionOverride(provider: string, transactionId: number, applyToMatchingTransactions: boolean, signal: AbortSignal): Promise<void> {
+    await this.mutate(`/api/financial-data/providers/${encodeURIComponent(provider)}/transactions/${transactionId}/description-override?applyToMatchingTransactions=${applyToMatchingTransactions}`, 'DELETE', undefined, signal);
+  }
+
+  public async updateName(provider: string, transactionId: number, request: UpdateNameRequest, signal: AbortSignal): Promise<void> {
+    await this.mutate(`/api/financial-data/providers/${encodeURIComponent(provider)}/transactions/${transactionId}/name`, 'PUT', request, signal);
+  }
+
+  public async updateCategoryOverride(provider: string, transactionId: number, request: UpdateCategoryOverrideRequest, signal: AbortSignal): Promise<void> {
+    await this.mutate(`/api/financial-data/providers/${encodeURIComponent(provider)}/transactions/${transactionId}/category-override`, 'PUT', request, signal);
+  }
+
+  public async removeCategoryOverride(provider: string, transactionId: number, applyToMatchingTransactions: boolean, signal: AbortSignal): Promise<void> {
+    await this.mutate(`/api/financial-data/providers/${encodeURIComponent(provider)}/transactions/${transactionId}/category-override?applyToMatchingTransactions=${applyToMatchingTransactions}`, 'DELETE', undefined, signal);
+  }
+
+  public async saveSplit(provider: string, transactionId: number, request: SaveSplitRequest, signal: AbortSignal): Promise<void> {
+    await this.mutate(`/api/financial-data/providers/${encodeURIComponent(provider)}/transactions/${transactionId}/split`, 'PUT', request, signal);
+  }
+
+  public async removeSplit(provider: string, transactionId: number, signal: AbortSignal): Promise<void> {
+    await this.mutate(`/api/financial-data/providers/${encodeURIComponent(provider)}/transactions/${transactionId}/split`, 'DELETE', undefined, signal);
+  }
+
+  public async getCategories(signal: AbortSignal): Promise<TransactionCategory[]> {
+    return this.requireData(await this.request<TransactionCategory[]>('/api/transaction-categories', 'GET', undefined, signal), 'Transaction categories were not returned by the API.');
+  }
+
+  public async getCustomCategories(signal: AbortSignal): Promise<CustomTransactionCategory[]> {
+    return this.requireData(await this.request<CustomTransactionCategory[]>('/api/transaction-categories/custom', 'GET', undefined, signal), 'Custom categories were not returned by the API.');
+  }
+
+  public async createCustomCategory(name: string, signal: AbortSignal): Promise<CustomTransactionCategory> {
+    return this.requireData(await this.request<CustomTransactionCategory>('/api/transaction-categories/custom', 'POST', { name }, signal), 'The custom category was not created.');
+  }
+
+  private async mutate(path: string, method: 'PUT' | 'DELETE', body: unknown, signal: AbortSignal): Promise<void> {
+    await this.request<unknown>(path, method, body, signal);
+  }
+
+  private async request<T>(path: string, method: 'GET' | 'POST' | 'PUT' | 'DELETE', body: unknown, signal: AbortSignal): Promise<TransactionApiResponse<T>> {
+    let response: Response;
+
+    try {
+      response = await fetch(this.buildApiUrl(path), {
+        method,
+        headers: {
+          Accept: 'application/json',
+          ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
+          Authorization: `Bearer ${this.accessToken}`,
+          'ngrok-skip-browser-warning': 'true',
+        },
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+        signal,
+      });
+    } catch (error) {
+      if (error instanceof Error && error.name === 'AbortError') {
+        throw error;
+      }
+
+      throw new TransactionsApiError(`Unable to reach ZakaInsights API at ${API_BASE_URL}.`, 0);
+    }
+
+    const payload = await this.readResponse<T>(response);
+    if (!response.ok || !payload.success) {
+      throw new TransactionsApiError(payload.message || 'The transaction request could not be completed.', response.status);
+    }
+
+    return payload;
+  }
+
+  private async readResponse<T>(response: Response): Promise<TransactionApiResponse<T>> {
+    const raw = await response.text();
+    const normalized = raw.replace(/^\uFEFF/, '').trim();
+
+    if (!normalized) {
+      return { success: response.ok, message: response.statusText };
+    }
+
+    try {
+      return JSON.parse(normalized) as TransactionApiResponse<T>;
+    } catch {
+      const contentType = response.headers.get('content-type') ?? '';
+      if (contentType.includes('text/html') || normalized.startsWith('<')) {
+        throw new TransactionsApiError(`The API returned an HTML response (HTTP ${response.status}). Check the ngrok tunnel and API status.`, response.status);
+      }
+
+      throw new TransactionsApiError(`The API returned an invalid response (HTTP ${response.status}).`, response.status);
+    }
+  }
+
+  private buildApiUrl(path: string): string {
+    const separator = path.includes('?') ? '&' : '?';
+    return `${API_BASE_URL}${path}${separator}ngrok-skip-browser-warning=true`;
+  }
+
+  private requireData<T>(response: TransactionApiResponse<T>, message: string): T {
+    if (response.data == null) {
+      throw new TransactionsApiError(message, 200);
+    }
+
+    return response.data;
+  }
+}
