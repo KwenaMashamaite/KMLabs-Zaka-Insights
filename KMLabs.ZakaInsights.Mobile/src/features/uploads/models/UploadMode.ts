@@ -1,0 +1,1 @@
+export type UploadMode = 'statements' | 'transactions' | 'payslips';

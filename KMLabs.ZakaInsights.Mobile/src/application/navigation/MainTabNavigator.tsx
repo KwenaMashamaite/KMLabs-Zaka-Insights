@@ -2,9 +2,9 @@ import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { AuthSession } from '../../features/auth/models/AuthSession';
 import { BudgetsView } from '../../features/budgets/presentation/BudgetsView';
 import { HomeView, useHomeViewModel } from '../../features/home';
-import { MoreView } from '../../features/more/presentation/MoreView';
 import { SavingsView } from '../../features/savings/presentation/SavingsView';
 import { TransactionsNavigator } from '../../features/transactions/presentation/TransactionsNavigator';
+import { UploadsView } from '../../features/uploads/presentation/UploadsView';
 import { BottomTabIcon } from '../../shared/components/BottomTabIcon';
 import { useAppTheme } from '../../theme/AppThemeProvider';
 import { MainTabParamList } from './navigationTypes';
@@ -37,7 +37,9 @@ export function MainTabNavigator({ session }: MainTabNavigatorProps) {
       </Tab.Screen>
       <Tab.Screen component={BudgetsView} name="Budgets" options={{ tabBarIcon: ({ color, size }) => <BottomTabIcon color={color} name="budgets" size={size} /> }} />
       <Tab.Screen component={SavingsView} name="Savings" options={{ tabBarIcon: ({ color, size }) => <BottomTabIcon color={color} name="savings" size={size} /> }} />
-      <Tab.Screen component={MoreView} name="More" options={{ tabBarIcon: ({ color, size }) => <BottomTabIcon color={color} name="more" size={size} /> }} />
+      <Tab.Screen name="More" options={{ tabBarIcon: ({ color, size }) => <BottomTabIcon color={color} name="more" size={size} /> }}>
+        {() => <UploadsView session={session} />}
+      </Tab.Screen>
     </Tab.Navigator>
   );
 }
