@@ -1,0 +1,9 @@
+import { Budget } from '../models/Budget';
+import { BudgetItem } from '../models/BudgetItem';
+
+export type BudgetStackParamList = {
+  BudgetItemDetail: { budget: Budget; budgetItem: BudgetItem; items: BudgetItem[] };
+  BudgetItemForm: { budget: Budget; budgetItem?: BudgetItem; items: BudgetItem[] };
+  BudgetPeriodForm: { budget?: Budget; budgets: Budget[] };
+  Overview: undefined;
+};

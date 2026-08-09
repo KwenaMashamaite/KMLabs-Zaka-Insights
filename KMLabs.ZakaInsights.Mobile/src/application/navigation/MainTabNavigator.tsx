@@ -50,7 +50,9 @@ export function MainTabNavigator({ session }: MainTabNavigatorProps) {
         <Tab.Screen name="Transactions">
           {() => <TransactionsNavigator session={session} />}
         </Tab.Screen>
-        <Tab.Screen component={BudgetsView} name="Budgets" />
+        <Tab.Screen name="Budgets">
+          {() => <BudgetsView session={session} />}
+        </Tab.Screen>
         <Tab.Screen component={SavingsView} name="Savings" />
         <Tab.Screen name="More">
           {() => <MoreNavigator session={session} />}

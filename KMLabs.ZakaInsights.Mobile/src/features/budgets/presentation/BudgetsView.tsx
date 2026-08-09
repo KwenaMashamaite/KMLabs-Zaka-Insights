@@ -1,5 +1,10 @@
-import { FeaturePlaceholderView } from '../../../shared/components/FeaturePlaceholderView';
+import { AuthSession } from '../../auth/models/AuthSession';
+import { BudgetNavigator } from './BudgetNavigator';
 
-export function BudgetsView() {
-  return <FeaturePlaceholderView description="Budget overview, budget details, rules, and editing flows live in this feature module." feature="Budgets" />;
+interface BudgetsViewProps {
+  session: AuthSession;
+}
+
+export function BudgetsView({ session }: BudgetsViewProps) {
+  return <BudgetNavigator session={session} />;
 }
