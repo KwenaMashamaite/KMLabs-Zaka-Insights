@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StatusBar, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { createAuthenticatedApiHttpClient } from '../../../shared/http/apiHttpClientFactory';
 import { useAppTheme } from '../../../theme/AppThemeProvider';
 import { AuthSession } from '../../auth/models/AuthSession';
 import { UploadMode } from '../models/UploadApiTypes';
@@ -22,7 +23,10 @@ interface UploadsViewProps {
 export function UploadsView({ session }: UploadsViewProps) {
   const { colors, themeMode } = useAppTheme();
   const styles = createUploadStyles(colors);
-  const client = useMemo(() => new UploadsApiClient(session.accessToken), [session.accessToken]);
+  const client = useMemo(
+    () => new UploadsApiClient(createAuthenticatedApiHttpClient(session.accessToken)),
+    [session.accessToken],
+  );
   const viewModel = useUploadsViewModel(client);
   const [providerSheetVisible, setProviderSheetVisible] = useState(false);
   const selectedProvider = viewModel.providers.find((provider) => provider.id === viewModel.providerId) ?? viewModel.providers[0];

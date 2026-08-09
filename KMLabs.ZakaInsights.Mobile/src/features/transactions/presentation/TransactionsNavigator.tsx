@@ -1,5 +1,6 @@
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { useMemo } from 'react';
+import { createAuthenticatedApiHttpClient } from '../../../shared/http/apiHttpClientFactory';
 import { AuthSession } from '../../auth/models/AuthSession';
 import { TransactionStackParamList } from '../models/TransactionNavigation';
 import { TransactionsApiClient } from '../services/TransactionsApiClient';
@@ -22,7 +23,10 @@ interface TransactionsNavigatorProps {
 }
 
 export function TransactionsNavigator({ session }: TransactionsNavigatorProps) {
-  const client = useMemo(() => new TransactionsApiClient(session.accessToken), [session.accessToken]);
+  const client = useMemo(
+    () => new TransactionsApiClient(createAuthenticatedApiHttpClient(session.accessToken)),
+    [session.accessToken],
+  );
 
   return <Stack.Navigator initialRouteName="Ledger" screenOptions={{ headerShown: false, animation: 'slide_from_right' }}>
     <Stack.Screen name="Ledger">{({ navigation, route }) => <TransactionsLedgerView client={client} filter={route.params?.filter} navigation={navigation} />}</Stack.Screen>

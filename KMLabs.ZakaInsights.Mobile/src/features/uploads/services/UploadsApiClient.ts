@@ -1,4 +1,6 @@
-import { API_BASE_URL } from '../../../config/apiConfig';
+import { ApiHttpClient } from '../../../shared/http/ApiHttpClient';
+import { ApiHttpError } from '../../../shared/http/ApiHttpError';
+import { ApiHttpResponse } from '../../../shared/http/models/ApiHttpResponse';
 import { DocumentPasswordStatus, UpdateDocumentPasswordRequest, UploadApiResponse, UploadFile, UploadFileResult, UploadMode } from '../models/UploadApiTypes';
 import { IUploadsApiClient } from './IUploadsApiClient';
 
@@ -13,7 +15,7 @@ export class UploadsApiError extends Error {
 }
 
 export class UploadsApiClient implements IUploadsApiClient {
-  public constructor(private readonly accessToken: string) {}
+  public constructor(private readonly httpClient: ApiHttpClient) {}
 
   public async getDocumentPasswordStatus(signal: AbortSignal): Promise<DocumentPasswordStatus> {
     return this.requireData(await this.request<DocumentPasswordStatus>('/api/settings/document-password', 'GET', undefined, signal), 'The document password status was not returned by the API.');
@@ -52,109 +54,61 @@ export class UploadsApiClient implements IUploadsApiClient {
   }
 
   private async request<T>(path: string, method: 'GET' | 'POST' | 'PUT', body: unknown, signal: AbortSignal): Promise<UploadApiResponse<T>> {
-    let response: Response;
-
     try {
-      response = await fetch(this.buildApiUrl(path), {
-        method,
-        headers: {
-          Accept: 'application/json',
-          ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
-          Authorization: `Bearer ${this.accessToken}`,
-          'ngrok-skip-browser-warning': 'true',
-        },
-        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-        signal,
-      });
+      const response = await this.httpClient.request(path, method, body, signal);
+      const payload = await this.readResponse<T>(response);
+
+      if (!response.ok || !payload.success) {
+        throw new UploadsApiError(payload.message || 'The upload request could not be completed.', response.status);
+      }
+
+      return payload;
     } catch (error) {
       if (error instanceof Error && error.name === 'AbortError') {
         throw error;
       }
 
-      throw new UploadsApiError(`Unable to reach ZakaInsights API at ${API_BASE_URL}. Check that the API is running and reachable from the phone.`, 0);
-    }
+      if (error instanceof UploadsApiError) {
+        throw error;
+      }
 
-    const payload = await this.readResponse<T>(response);
-    if (!response.ok || !payload.success) {
-      throw new UploadsApiError(payload.message || 'The upload request could not be completed.', response.status);
-    }
+      if (error instanceof ApiHttpError) {
+        throw new UploadsApiError(error.message, error.statusCode);
+      }
 
-    return payload;
+      throw new UploadsApiError('The upload request could not be completed.', 0);
+    }
   }
 
   private async requestMultipart(path: string, body: FormData, signal: AbortSignal): Promise<UploadApiResponse<unknown>> {
-    return new Promise<UploadApiResponse<unknown>>((resolve, reject) => {
-      const xhr = new XMLHttpRequest();
-      let settled = false;
+    try {
+      const response = await this.httpClient.requestMultipart(path, body, signal);
+      const payload = await this.readResponse<unknown>(response);
 
-      const cleanup = () => {
-        signal.removeEventListener('abort', abortRequest);
-      };
+      if (!response.ok || !payload.success) {
+        throw new UploadsApiError(payload.message || 'The file could not be imported.', response.status);
+      }
 
-      const finish = (callback: () => void) => {
-        if (settled) {
-          return;
-        }
+      return payload;
+    } catch (error) {
+      if (error instanceof Error && error.name === 'AbortError') {
+        throw error;
+      }
 
-        settled = true;
-        cleanup();
-        callback();
-      };
+      if (error instanceof UploadsApiError) {
+        throw error;
+      }
 
-      const abortRequest = () => {
-        xhr.abort();
-      };
+      if (error instanceof ApiHttpError) {
+        throw new UploadsApiError(error.message, error.statusCode);
+      }
 
-      xhr.open('POST', this.buildApiUrl(path));
-      xhr.setRequestHeader('Accept', 'application/json');
-      xhr.setRequestHeader('Authorization', `Bearer ${this.accessToken}`);
-      xhr.setRequestHeader('ngrok-skip-browser-warning', 'true');
-      xhr.timeout = 120000;
-
-      xhr.onload = () => {
-        try {
-          const payload = this.parseResponseBody<unknown>(
-            xhr.responseText,
-            xhr.status,
-            xhr.statusText,
-            xhr.getResponseHeader('content-type') ?? '',
-          );
-
-          if (xhr.status < 200 || xhr.status >= 300 || !payload.success) {
-            finish(() => reject(new UploadsApiError(payload.message || 'The file could not be imported.', xhr.status)));
-            return;
-          }
-
-          finish(() => resolve(payload));
-        } catch (error) {
-          finish(() => reject(error));
-        }
-      };
-
-      xhr.onerror = () => {
-        finish(() => reject(new UploadsApiError(`Unable to reach ZakaInsights API at ${API_BASE_URL}. Check that the API is running and reachable from the phone.`, 0)));
-      };
-
-      xhr.ontimeout = () => {
-        finish(() => reject(new UploadsApiError('The upload request timed out. Check the connection and try again.', 0)));
-      };
-
-      xhr.onabort = () => {
-        if (signal.aborted) {
-          finish(() => reject(new DOMException('The upload request was cancelled.', 'AbortError')));
-          return;
-        }
-
-        finish(() => reject(new UploadsApiError('The upload request was cancelled.', 0)));
-      };
-
-      signal.addEventListener('abort', abortRequest, { once: true });
-      xhr.send(body);
-    });
+      throw new UploadsApiError('The file could not be imported.', 0);
+    }
   }
 
-  private async readResponse<T>(response: Response): Promise<UploadApiResponse<T>> {
-    return this.parseResponseBody(await response.text(), response.status, response.statusText, response.headers.get('content-type') ?? '');
+  private async readResponse<T>(response: ApiHttpResponse): Promise<UploadApiResponse<T>> {
+    return this.parseResponseBody(response.body, response.status, response.statusText, response.contentType);
   }
 
   private parseResponseBody<T>(raw: string, status: number, statusText: string, contentType: string): UploadApiResponse<T> {
@@ -173,11 +127,6 @@ export class UploadsApiClient implements IUploadsApiClient {
 
       throw new UploadsApiError(`The API returned an invalid response (HTTP ${status}).`, status);
     }
-  }
-
-  private buildApiUrl(path: string): string {
-    const separator = path.includes('?') ? '&' : '?';
-    return `${API_BASE_URL}${path}${separator}ngrok-skip-browser-warning=true`;
   }
 
   private requireData<T>(response: UploadApiResponse<T>, message: string): T {

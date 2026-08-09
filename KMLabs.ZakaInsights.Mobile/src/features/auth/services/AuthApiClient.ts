@@ -1,5 +1,8 @@
-import { API_BASE_URL } from '../../../config/apiConfig';
 import { ApiResponse, AuthSignInResponse, AuthTokenResponse } from '../models/AuthApiTypes';
+import { ApiHttpClient } from '../../../shared/http/ApiHttpClient';
+import { ApiHttpError } from '../../../shared/http/ApiHttpError';
+import { ApiHttpResponse } from '../../../shared/http/models/ApiHttpResponse';
+import { createPublicApiHttpClient } from '../../../shared/http/apiHttpClientFactory';
 import { IAuthApiClient } from './IAuthApiClient';
 
 export class AuthApiError extends Error {
@@ -13,6 +16,8 @@ export class AuthApiError extends Error {
 }
 
 export class AuthApiClient implements IAuthApiClient {
+  public constructor(private readonly httpClient: ApiHttpClient) {}
+
   public async register(
     request: { name: string; surname: string; email: string; password: string },
     signal: AbortSignal,
@@ -95,41 +100,37 @@ export class AuthApiClient implements IAuthApiClient {
   }
 
   private async post<T>(path: string, body: unknown, signal: AbortSignal): Promise<ApiResponse<T>> {
-    let response: Response;
-
     try {
-      response = await fetch(this.buildApiUrl(path), {
-        method: 'POST',
-        headers: {
-          Accept: 'application/json',
-          'Content-Type': 'application/json',
-          'ngrok-skip-browser-warning': 'true',
-        },
-        body: JSON.stringify(body),
-        signal,
-      });
+      const response = await this.httpClient.request(path, 'POST', body, signal);
+      const payload = await this.readResponse<T>(response);
+
+      if (!response.ok || !payload.success) {
+        throw new AuthApiError(payload.message || 'The request could not be completed.', response.status);
+      }
+
+      return payload;
     } catch (error) {
       if (error instanceof Error && error.name === 'AbortError') {
         throw error;
       }
 
+      if (error instanceof AuthApiError) {
+        throw error;
+      }
+
+      if (error instanceof ApiHttpError) {
+        throw new AuthApiError(error.message, error.statusCode);
+      }
+
       throw new AuthApiError(
-        `Unable to reach ZakaInsights API at ${API_BASE_URL}. Check that the API is running and reachable from the phone.`,
+        'The request could not be completed.',
         0,
       );
     }
-
-    const payload = await this.readResponse<T>(response);
-
-    if (!response.ok || !payload.success) {
-      throw new AuthApiError(payload.message || 'The request could not be completed.', response.status);
-    }
-
-    return payload;
   }
 
-  private async readResponse<T>(response: Response): Promise<ApiResponse<T>> {
-    const raw = await response.text();
+  private async readResponse<T>(response: ApiHttpResponse): Promise<ApiResponse<T>> {
+    const raw = response.body;
     const normalized = raw.replace(/^\uFEFF/, '').trim();
 
     if (!normalized) {
@@ -139,7 +140,7 @@ export class AuthApiClient implements IAuthApiClient {
     try {
       return JSON.parse(normalized) as ApiResponse<T>;
     } catch {
-      const contentType = response.headers.get('content-type') ?? '';
+      const contentType = response.contentType;
       const isHtml = contentType.includes('text/html') || normalized.startsWith('<');
 
       if (isHtml) {
@@ -156,11 +157,6 @@ export class AuthApiClient implements IAuthApiClient {
     }
   }
 
-  private buildApiUrl(path: string): string {
-    const separator = path.includes('?') ? '&' : '?';
-    return `${API_BASE_URL}${path}${separator}ngrok-skip-browser-warning=true`;
-  }
-
   private requireData<T>(response: ApiResponse<T>, message: string): T {
     if (response.data == null) {
       throw new AuthApiError(message, 200);
@@ -170,4 +166,4 @@ export class AuthApiClient implements IAuthApiClient {
   }
 }
 
-export const authApiClient = new AuthApiClient();
+export const authApiClient = new AuthApiClient(createPublicApiHttpClient());

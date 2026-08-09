@@ -1,4 +1,6 @@
-import { API_BASE_URL } from '../../../config/apiConfig';
+import { ApiHttpClient } from '../../../shared/http/ApiHttpClient';
+import { ApiHttpError } from '../../../shared/http/ApiHttpError';
+import { ApiHttpResponse } from '../../../shared/http/models/ApiHttpResponse';
 import {
   CustomTransactionCategory,
   ProviderCategory,
@@ -30,7 +32,7 @@ export class TransactionsApiError extends Error {
 }
 
 export class TransactionsApiClient implements ITransactionsApiClient {
-  public constructor(private readonly accessToken: string) {}
+  public constructor(private readonly httpClient: ApiHttpClient) {}
 
   public async getAccounts(signal: AbortSignal): Promise<TransactionAccount[]> {
     return this.requireData(await this.request<TransactionAccount[]>('/api/financial-data/accounts', 'GET', undefined, signal), 'Accounts were not returned by the API.');
@@ -112,38 +114,34 @@ export class TransactionsApiClient implements ITransactionsApiClient {
   }
 
   private async request<T>(path: string, method: 'GET' | 'POST' | 'PUT' | 'DELETE', body: unknown, signal: AbortSignal): Promise<TransactionApiResponse<T>> {
-    let response: Response;
-
     try {
-      response = await fetch(this.buildApiUrl(path), {
-        method,
-        headers: {
-          Accept: 'application/json',
-          ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
-          Authorization: `Bearer ${this.accessToken}`,
-          'ngrok-skip-browser-warning': 'true',
-        },
-        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-        signal,
-      });
+      const response = await this.httpClient.request(path, method, body, signal);
+      const payload = await this.readResponse<T>(response);
+
+      if (!response.ok || !payload.success) {
+        throw new TransactionsApiError(payload.message || 'The transaction request could not be completed.', response.status);
+      }
+
+      return payload;
     } catch (error) {
       if (error instanceof Error && error.name === 'AbortError') {
         throw error;
       }
 
-      throw new TransactionsApiError(`Unable to reach ZakaInsights API at ${API_BASE_URL}.`, 0);
-    }
+      if (error instanceof TransactionsApiError) {
+        throw error;
+      }
 
-    const payload = await this.readResponse<T>(response);
-    if (!response.ok || !payload.success) {
-      throw new TransactionsApiError(payload.message || 'The transaction request could not be completed.', response.status);
-    }
+      if (error instanceof ApiHttpError) {
+        throw new TransactionsApiError(error.message, error.statusCode);
+      }
 
-    return payload;
+      throw new TransactionsApiError('The transaction request could not be completed.', 0);
+    }
   }
 
-  private async readResponse<T>(response: Response): Promise<TransactionApiResponse<T>> {
-    const raw = await response.text();
+  private async readResponse<T>(response: ApiHttpResponse): Promise<TransactionApiResponse<T>> {
+    const raw = response.body;
     const normalized = raw.replace(/^\uFEFF/, '').trim();
 
     if (!normalized) {
@@ -153,18 +151,13 @@ export class TransactionsApiClient implements ITransactionsApiClient {
     try {
       return JSON.parse(normalized) as TransactionApiResponse<T>;
     } catch {
-      const contentType = response.headers.get('content-type') ?? '';
+      const contentType = response.contentType;
       if (contentType.includes('text/html') || normalized.startsWith('<')) {
         throw new TransactionsApiError(`The API returned an HTML response (HTTP ${response.status}). Check the ngrok tunnel and API status.`, response.status);
       }
 
       throw new TransactionsApiError(`The API returned an invalid response (HTTP ${response.status}).`, response.status);
     }
-  }
-
-  private buildApiUrl(path: string): string {
-    const separator = path.includes('?') ? '&' : '?';
-    return `${API_BASE_URL}${path}${separator}ngrok-skip-browser-warning=true`;
   }
 
   private requireData<T>(response: TransactionApiResponse<T>, message: string): T {
