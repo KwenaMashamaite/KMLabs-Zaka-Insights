@@ -1,0 +1,27 @@
+import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import { useMemo } from 'react';
+import { AuthSession } from '../../auth/models/AuthSession';
+import { createAuthenticatedApiHttpClient } from '../../../shared/http/apiHttpClientFactory';
+import { BudgetsApiClient } from '../services/BudgetsApiClient';
+import { BudgetItemDetailView } from './BudgetItemDetailView';
+import { BudgetItemFormView } from './BudgetItemFormView';
+import { BudgetPeriodFormView } from './BudgetPeriodFormView';
+import { BudgetStackParamList } from './BudgetNavigation';
+import { BudgetsOverviewView } from './BudgetsOverviewView';
+
+const Stack = createNativeStackNavigator<BudgetStackParamList>();
+
+interface BudgetNavigatorProps {
+  session: AuthSession;
+}
+
+export function BudgetNavigator({ session }: BudgetNavigatorProps) {
+  const client = useMemo(() => new BudgetsApiClient(createAuthenticatedApiHttpClient(session.accessToken)), [session.accessToken]);
+
+  return <Stack.Navigator initialRouteName="Overview" screenOptions={{ animation: 'slide_from_right', headerShown: false }}>
+    <Stack.Screen name="Overview">{({ navigation }) => <BudgetsOverviewView client={client} navigation={navigation} />}</Stack.Screen>
+    <Stack.Screen name="BudgetItemDetail">{({ navigation, route }) => <BudgetItemDetailView budget={route.params.budget} budgetItem={route.params.budgetItem} client={client} items={route.params.items} navigation={navigation} />}</Stack.Screen>
+    <Stack.Screen name="BudgetItemForm">{({ navigation, route }) => <BudgetItemFormView budget={route.params.budget} budgetItem={route.params.budgetItem} client={client} items={route.params.items} navigation={navigation} />}</Stack.Screen>
+    <Stack.Screen name="BudgetPeriodForm">{({ navigation, route }) => <BudgetPeriodFormView budget={route.params.budget} budgets={route.params.budgets} client={client} navigation={navigation} />}</Stack.Screen>
+  </Stack.Navigator>;
+}
