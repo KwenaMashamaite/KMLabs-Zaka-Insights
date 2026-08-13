@@ -30,7 +30,6 @@
     visibility: hidden;
 }
 
-.reports-period-context > span:first-child,
 .report-section-heading span,
 .report-card-heading > div > span,
 .report-kpi-grid span,
@@ -40,26 +39,6 @@
     font-weight: 900;
     letter-spacing: .08em;
     text-transform: uppercase;
-}
-
-.reports-period-context > strong {
-    color: var(--app-text);
-    font-size: 1.05rem;
-    font-weight: 920;
-    line-height: 1.15;
-}
-
-.reports-period-range {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    color: var(--app-muted);
-    font-size: .78rem;
-    font-weight: 760;
-}
-
-.reports-period-range .mud-icon-root {
-    font-size: .95rem;
 }
 
 .reports-heading-actions {
@@ -477,11 +456,26 @@
 
 .report-history-card,
 .report-analysis-card {
-    gap: 18px;
+    gap: 12px;
+}
+
+.report-card-heading h3.report-period-heading {
+    font-family: inherit;
+    font-weight: 400;
+}
+
+.report-analysis-card,
+.report-details-card {
+    padding-top: 0;
+}
+
+.report-analysis-tabs + .report-analysis-card,
+.report-analysis-tabs + .report-details-card {
+    margin-top: 16px;
 }
 
 .report-details-card {
-    gap: 24px;
+    gap: 12px;
 }
 
 .report-history-summary {
@@ -584,35 +578,6 @@
     padding: 9px 18px;
     border-radius: 8px 8px 0 0;
     font-weight: 800;
-}
-
-.report-analysis-summary {
-    display: flex;
-    align-items: center;
-    gap: 7px;
-    padding: 10px 12px;
-    border: 1px solid var(--app-border);
-    border-radius: 8px;
-    background: rgba(255, 255, 255, .025);
-}
-
-.report-analysis-summary strong {
-    color: var(--app-text);
-    font-size: .95rem;
-    font-weight: 920;
-}
-
-.report-analysis-summary span {
-    color: var(--app-muted);
-    font-size: .72rem;
-    font-weight: 750;
-}
-
-.report-analysis-summary-divider {
-    width: 1px;
-    height: 14px;
-    margin: 0 4px;
-    background: var(--app-border);
 }
 
 .report-chart {
@@ -734,7 +699,6 @@ body.dark-mode .report-health-meter small,
 body.dark-mode .report-status-summary small,
 body.dark-mode .report-priority-copy > span,
 body.dark-mode .report-priority-amount small,
-body.dark-mode .report-analysis-summary span,
 body.dark-mode .report-budget-cell span {
     color: #bdbdbd !important;
 }
@@ -743,7 +707,6 @@ body.dark-mode .reports-workspace,
 body.dark-mode .report-card,
 body.dark-mode .report-metric-card,
 body.dark-mode .report-health-overview,
-body.dark-mode .report-analysis-summary,
 body.dark-mode .report-history-summary > div,
 body.dark-mode .report-coverage-summary > div {
     background: #1b1b1b !important;
@@ -866,14 +829,6 @@ body.dark-mode .report-status-under {
     .report-priority-amount small {
         text-align: left;
         white-space: normal;
-    }
-
-    .report-analysis-summary {
-        flex-wrap: wrap;
-    }
-
-    .report-analysis-summary-divider {
-        display: none;
     }
 
     .report-detail-table {

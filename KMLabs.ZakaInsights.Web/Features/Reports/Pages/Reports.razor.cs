@@ -149,10 +149,6 @@ namespace KMLabs.ZakaInsights.Web.Features.Reports.Pages
 
         private string BudgetCountLabel => IsSelectedPeriodCurrent ? "active budgets" : "budgets tracked";
 
-        private string DetailsHeading => IsSelectedPeriodCurrent
-            ? "Every active budget in this period"
-            : "Every budget in this completed period";
-
         private BudgetSpendStatus OverallStatus => OverspendingRows.Count > 0
             ? BudgetSpendStatus.Overspending
             : TargetNotMetRows.Count > 0
@@ -197,10 +193,6 @@ namespace KMLabs.ZakaInsights.Web.Features.Reports.Pages
             ? "No budget period selected"
             : $"{FormatDate(SelectedSalary.PeriodStartDate)} - {FormatDate(SelectedSalary.PeriodEndDate)}";
 
-        private string SelectedPeriodMonthLabel => SelectedSalary == null
-            ? "No budget period selected"
-            : SelectedSalary.Month.ToString("MMMM yyyy", CultureInfo.InvariantCulture);
-
         private IReadOnlyList<BudgetSpendingReportRow> PriorityRows => TargetNotMetRows.Count > 0
             ? TargetNotMetRows.Take(5).ToList()
             : OverspendingRows.Count > 0
@@ -235,22 +227,6 @@ namespace KMLabs.ZakaInsights.Web.Features.Reports.Pages
                 BudgetHealthView.GoingWell => "Where things went well",
                 BudgetHealthView.TargetsNotMet => "Where minimum targets were missed",
                 _ => "Where you underspent"
-            };
-
-        private string ActiveHealthSummary => IsSelectedPeriodCurrent
-            ? selectedHealthView switch
-            {
-                BudgetHealthView.Overspending => "Budgets consuming more than their allocation",
-                BudgetHealthView.GoingWell => "Budgets close to plan without crossing the target",
-                BudgetHealthView.TargetsNotMet => "Minimum budget items that have not reached their target",
-                _ => "Budgets with large unused allocations"
-            }
-            : selectedHealthView switch
-            {
-                BudgetHealthView.Overspending => "Budgets that consumed more than their allocation",
-                BudgetHealthView.GoingWell => "Budgets that stayed close to plan without crossing the target",
-                BudgetHealthView.TargetsNotMet => "Minimum budget items that missed their target",
-                _ => "Budgets with large unused allocations"
             };
 
         private string ActiveHealthSeriesName => selectedHealthView switch
