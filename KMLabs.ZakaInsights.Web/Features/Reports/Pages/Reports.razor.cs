@@ -15,6 +15,9 @@ namespace KMLabs.ZakaInsights.Web.Features.Reports.Pages
         [Inject]
         private IZakaInsightsClient ZakaInsightsClient { get; set; } = default!;
 
+        [Inject]
+        private NavigationManager NavigationManager { get; set; } = default!;
+
         private IReadOnlyList<BudgetItem> budgets = [];
         private IReadOnlyList<Budget> salaries = [];
         private string? selectedSalaryKey;
@@ -300,6 +303,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Reports.Pages
             var status = GetBudgetSpendStatus(target, spent, usagePercent, budget.IsMinimumAmount);
 
             return new BudgetSpendingReportRow(
+                budget.Id,
                 budget.Name,
                 target,
                 spent,
@@ -435,6 +439,34 @@ namespace KMLabs.ZakaInsights.Web.Features.Reports.Pages
         private string GetAnalysisSubViewButtonClass(AnalysisSubView view)
         {
             return analysisSubView == view ? "active-view-button" : string.Empty;
+        }
+
+        private void NavigateToBudgetPeriod(BudgetHistoryReportRow row)
+        {
+            var query = new Dictionary<string, object?>
+            {
+                ["budgetPeriodId"] = row.BudgetId
+            };
+
+            NavigationManager.NavigateTo(
+                NavigationManager.GetUriWithQueryParameters("/budgets", query));
+        }
+
+        private void NavigateToBudgetItem(BudgetSpendingReportRow row)
+        {
+            if (SelectedSalary == null)
+            {
+                return;
+            }
+
+            var query = new Dictionary<string, object?>
+            {
+                ["budgetPeriodId"] = SelectedSalary.Id,
+                ["budgetItemId"] = row.BudgetItemId
+            };
+
+            NavigationManager.NavigateTo(
+                NavigationManager.GetUriWithQueryParameters("/budgets", query));
         }
 
         private string GetHistoryRowClass(BudgetHistoryReportRow row)
@@ -705,6 +737,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Reports.Pages
             BudgetSpendStatus Status);
 
         private sealed record BudgetSpendingReportRow(
+            int BudgetItemId,
             string Name,
             decimal Target,
             decimal Spent,

@@ -533,7 +533,7 @@
 }
 
 .report-history-table table {
-    min-width: 760px;
+    min-width: 850px;
 }
 
 .report-history-table tbody tr.report-history-current td {
@@ -590,12 +590,26 @@
 }
 
 .report-detail-table table {
-    min-width: 820px;
+    min-width: 920px;
 }
 
 .report-detail-table .numeric-cell {
     text-align: right;
     white-space: nowrap;
+}
+
+.report-actions-cell {
+    text-align: right;
+    white-space: nowrap;
+}
+
+.report-actions-cell ::deep .report-view-action {
+    min-width: 58px;
+    padding: 4px 10px;
+    border-color: var(--app-border);
+    color: var(--app-text);
+    font-size: .68rem;
+    font-weight: 800;
 }
 
 .report-coverage-summary {

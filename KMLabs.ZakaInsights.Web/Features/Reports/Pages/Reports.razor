@@ -252,6 +252,7 @@
                                             <th class="numeric-cell">Variance</th>
                                             <th class="numeric-cell">Usage</th>
                                             <th>Status</th>
+                                            <th class="report-actions-cell">Actions</th>
                                         </tr>
                                     </thead>
                                     <tbody>
@@ -267,6 +268,14 @@
                                                 <td class="numeric-cell @GetVarianceClass(row.Variance)">@FormatSignedCurrency(row.Variance)</td>
                                                 <td class="numeric-cell">@FormatPercent(row.UsagePercent)</td>
                                                 <td><span class="report-status-pill @GetStatusClass(row.Status)">@GetHistoryStatusLabel(row)</span></td>
+                                                <td class="report-actions-cell">
+                                                    <MudButton Class="report-view-action"
+                                                               Variant="Variant.Outlined"
+                                                               Size="Size.Small"
+                                                               OnClick="() => NavigateToBudgetPeriod(row)">
+                                                        View
+                                                    </MudButton>
+                                                </td>
                                             </tr>
                                         }
                                     </tbody>
@@ -396,6 +405,7 @@
                                         <th class="numeric-cell">Usage</th>
                                         <th class="numeric-cell">Impact</th>
                                         <th>Status</th>
+                                        <th class="report-actions-cell">Actions</th>
                                     </tr>
                                 </thead>
                                 <tbody>
@@ -414,6 +424,14 @@
                                             </td>
                                             <td class="numeric-cell @GetVarianceClass(row)">@FormatSignedCurrency(row.Variance)</td>
                                             <td><span class="report-status-pill @GetStatusClass(row.Status)">@GetSelectedPeriodStatusLabel(row.Status)</span></td>
+                                            <td class="report-actions-cell">
+                                                <MudButton Class="report-view-action"
+                                                           Variant="Variant.Outlined"
+                                                           Size="Size.Small"
+                                                           OnClick="() => NavigateToBudgetItem(row)">
+                                                    View
+                                                </MudButton>
+                                            </td>
                                         </tr>
                                     }
                                 </tbody>

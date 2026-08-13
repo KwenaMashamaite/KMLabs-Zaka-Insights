@@ -100,6 +100,14 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
         [Inject]
         private NavigationManager NavigationManager { get; set; } = default!;
 
+        [Parameter]
+        [SupplyParameterFromQuery(Name = "budgetPeriodId")]
+        public int? InitialBudgetPeriodId { get; set; }
+
+        [Parameter]
+        [SupplyParameterFromQuery(Name = "budgetItemId")]
+        public int? InitialBudgetItemId { get; set; }
+
         private IReadOnlyList<BudgetItem> budgets = [];
         private IReadOnlyList<BudgetItem> recurringBudgetHistoryItems = [];
         private IReadOnlyList<Budget> salaries = [];
@@ -107,6 +115,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
         private IReadOnlyList<TransactionCategory> transactionCategories = [];
         private IReadOnlyList<BudgetTransaction> budgetTransactions = [];
         private int? selectedBudgetItemId;
+        private bool applyNavigationTarget = true;
         private int? editingBudgetPeriodId;
         private int? editingBudgetRuleIndex;
         private List<int> editingBudgetRuleIndexes = [];
@@ -744,6 +753,13 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
             {
                 await LoadSalariesAsync();
                 await LoadCurrentBudgetItemsAsync();
+                if (applyNavigationTarget &&
+                    InitialBudgetItemId.HasValue &&
+                    budgets.Any(budget => budget.Id == InitialBudgetItemId.Value))
+                {
+                    selectedBudgetItemId = InitialBudgetItemId.Value;
+                }
+
                 EnsureSelectedBudgetBelongsToSelectedMonth();
                 await LoadBudgetTransactionsAsync();
                 if (budgetDetailView == BudgetDetailView.SpendingHistory)
@@ -758,6 +774,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
             finally
             {
                 isLoading = false;
+                applyNavigationTarget = false;
             }
         }
 
@@ -787,7 +804,13 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
             {
                 var currentSalaryKey = selectedSalaryKey;
                 salaries = await ZakaInsightsClient.GetAsync<IReadOnlyList<Budget>>("api/budgets");
-                selectedSalaryKey = currentSalaryKey != null && salaries.Any(salary => GetSalaryKey(salary) == currentSalaryKey)
+                var requestedSalary = applyNavigationTarget && InitialBudgetPeriodId.HasValue
+                    ? salaries.FirstOrDefault(salary => salary.Id == InitialBudgetPeriodId.Value)
+                    : null;
+
+                selectedSalaryKey = requestedSalary != null
+                    ? GetSalaryKey(requestedSalary)
+                    : currentSalaryKey != null && salaries.Any(salary => GetSalaryKey(salary) == currentSalaryKey)
                     ? currentSalaryKey
                     : GetInitialSalaryKey();
             }
