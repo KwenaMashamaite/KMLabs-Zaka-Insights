@@ -6,4 +6,5 @@ export const moreMenuOptions: MoreMenuOption[] = [
   { id: 'accounts', label: 'Accounts' },
   { id: 'uploads', label: 'Uploads' },
   { id: 'about', label: 'About' },
+  { id: 'signout', label: 'Sign out' },
 ];

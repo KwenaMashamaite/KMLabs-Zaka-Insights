@@ -30,6 +30,7 @@
     },
     "plugins": [
       "expo-secure-store",
+      "expo-local-authentication",
       "expo-web-browser",
       "expo-sharing"
     ],

@@ -2,6 +2,7 @@ import { useCallback, useState } from 'react';
 import { AuthStackNavigation } from '../models/AuthNavigation';
 import { AuthTokenResponse } from '../models/AuthApiTypes';
 import { authApiClient } from '../services/AuthApiClient';
+import { biometricAuthService } from '../services/BiometricAuthService';
 import { AuthRequestState, useAuthRequestState } from './useAuthRequestState';
 import { defaultOtpCodeLength } from './authValidation';
 
@@ -60,6 +61,11 @@ export function useVerifySignInViewModel({
 
     await requestState.runRequest(async (signal) => {
       const token = await authApiClient.verifySignInOtp({ otpChallengeId, code }, signal);
+      try {
+        await biometricAuthService.finalizePendingCredential();
+      } catch {
+        requestState.showNotice('You are signed in, but biometric sign-in could not be enabled on this phone.');
+      }
       await onAuthenticated(token);
     });
   }, [code, onAuthenticated, otpChallengeId, otpCodeLength, requestState, requestState.runRequest, requestState.showNotice]);
@@ -90,6 +96,9 @@ export function useVerifySignInViewModel({
     setCode,
     verify,
     resend,
-    goBack: () => navigation.replace('Login'),
+    goBack: () => {
+      biometricAuthService.clearPendingCredential();
+      navigation.replace('Login');
+    },
   };
 }

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { AuthButton } from '../components/AuthButton';
 import { AuthField } from '../components/AuthField';
@@ -30,6 +30,25 @@ export function LoginView({ colors, styles, themeMode, onAuthenticated }: Authen
       <View style={styles.form}>
         <AuthField autoCapitalize="none" colors={colors} keyboardType="email-address" label="Email" onChangeText={viewModel.setEmail} placeholder="you@example.com" styles={styles} value={viewModel.email} />
         <AuthField colors={colors} isVisible={viewModel.isPasswordVisible} label="Password" onChangeText={viewModel.setPassword} onToggleVisibility={viewModel.togglePasswordVisibility} placeholder="Your password" secureTextEntry styles={styles} value={viewModel.password} />
+        {viewModel.isBiometricAvailable && !viewModel.isBiometricEnabled ? (
+          <Pressable
+            accessibilityRole="checkbox"
+            accessibilityState={{ checked: viewModel.useBiometricSignIn }}
+            onPress={() => viewModel.setUseBiometricSignIn(!viewModel.useBiometricSignIn)}
+            style={styles.biometricOption}
+          >
+            <View style={[styles.biometricCheckbox, viewModel.useBiometricSignIn && styles.biometricCheckboxSelected]}>
+              {viewModel.useBiometricSignIn ? <Text style={styles.biometricCheckboxText}>✓</Text> : null}
+            </View>
+            <View style={styles.biometricCopy}>
+              <Text style={styles.biometricTitle}>Use {viewModel.biometricLabel} next time</Text>
+              <Text style={styles.biometricSubtitle}>Protected by your phone's screen lock.</Text>
+            </View>
+          </Pressable>
+        ) : null}
+        {viewModel.isBiometricAvailable && viewModel.isBiometricEnabled ? (
+          <Text style={styles.biometricEnabled}>Biometric sign-in is enabled on this phone.</Text>
+        ) : null}
         <View style={styles.inlineActions}>
           <Text />
           <Text accessibilityRole="link" onPress={viewModel.goToForgotPassword} style={styles.mutedLink}>Forgot password?</Text>

@@ -8,6 +8,7 @@ export interface AuthSessionViewModel {
   isAuthenticated: boolean;
   completeSplash: () => Promise<void>;
   authenticate: (token: AuthTokenResponse) => Promise<void>;
+  signOut: () => Promise<void>;
 }
 
 function toSession(token: AuthTokenResponse): AuthSession {
@@ -64,10 +65,16 @@ export function useAuthSessionViewModel(): AuthSessionViewModel {
     setSession(nextSession);
   }, []);
 
+  const signOut = useCallback(async () => {
+    await authTokenStore.clear();
+    setSession(null);
+  }, []);
+
   return {
     session,
     isAuthenticated: session !== null,
     completeSplash,
     authenticate,
+    signOut,
   };
 }

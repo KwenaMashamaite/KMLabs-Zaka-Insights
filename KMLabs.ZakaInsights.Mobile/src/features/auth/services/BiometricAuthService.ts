@@ -1,0 +1,147 @@
+import * as LocalAuthentication from 'expo-local-authentication';
+import * as SecureStore from 'expo-secure-store';
+import { BiometricAvailability, BiometricKind } from '../models/BiometricAvailability';
+import { BiometricCredential } from '../models/BiometricCredential';
+
+const credentialKey = 'zaka-insights.auth.biometric.credential';
+const enabledKey = 'zaka-insights.auth.biometric.enabled';
+
+const protectedCredentialOptions: SecureStore.SecureStoreOptions = {
+  requireAuthentication: true,
+  authenticationPrompt: 'Confirm your identity to use biometric sign-in.',
+};
+
+export class BiometricAuthenticationCancelledError extends Error {
+  public constructor() {
+    super('Biometric authentication was cancelled.');
+    this.name = 'BiometricAuthenticationCancelledError';
+  }
+}
+
+function isCancellationError(error: unknown): boolean {
+  return error instanceof Error && /user[_ ]?cancel|cancelled|canceled/i.test(error.message);
+}
+
+function getBiometricLabel(types: LocalAuthentication.AuthenticationType[]): { kind: BiometricKind; label: string } {
+  const hasFingerprint = types.includes(LocalAuthentication.AuthenticationType.FINGERPRINT);
+  const hasFace = types.includes(LocalAuthentication.AuthenticationType.FACIAL_RECOGNITION);
+  const hasIris = types.includes(LocalAuthentication.AuthenticationType.IRIS);
+
+  if (hasFingerprint && hasFace) {
+    return { kind: 'biometric', label: 'fingerprint or face unlock' };
+  }
+
+  if (hasFingerprint) {
+    return { kind: 'fingerprint', label: 'fingerprint' };
+  }
+
+  if (hasFace) {
+    return { kind: 'face', label: 'face unlock' };
+  }
+
+  if (hasIris) {
+    return { kind: 'iris', label: 'iris scan' };
+  }
+
+  return { kind: 'biometric', label: 'biometrics' };
+}
+
+export interface IBiometricAuthService {
+  getAvailability(): Promise<BiometricAvailability>;
+  isEnabled(): Promise<boolean>;
+  saveCredential(credential: BiometricCredential): Promise<void>;
+  readCredential(): Promise<BiometricCredential | null>;
+  clearCredential(): Promise<void>;
+  setPendingCredential(credential: BiometricCredential): void;
+  finalizePendingCredential(): Promise<void>;
+  clearPendingCredential(): void;
+}
+
+export class BiometricAuthService implements IBiometricAuthService {
+  private pendingCredential: BiometricCredential | null = null;
+
+  public async getAvailability(): Promise<BiometricAvailability> {
+    try {
+      const [hasHardware, isEnrolled, supportedTypes] = await Promise.all([
+        LocalAuthentication.hasHardwareAsync(),
+        LocalAuthentication.isEnrolledAsync(),
+        LocalAuthentication.supportedAuthenticationTypesAsync(),
+      ]);
+      const biometric = getBiometricLabel(supportedTypes);
+      const isAvailable = hasHardware && isEnrolled && SecureStore.canUseBiometricAuthentication();
+
+      return { ...biometric, isAvailable };
+    } catch {
+      return { isAvailable: false, kind: 'biometric', label: 'biometrics' };
+    }
+  }
+
+  public async isEnabled(): Promise<boolean> {
+    try {
+      return (await SecureStore.getItemAsync(enabledKey)) === 'true';
+    } catch {
+      return false;
+    }
+  }
+
+  public async saveCredential(credential: BiometricCredential): Promise<void> {
+    await SecureStore.setItemAsync(credentialKey, JSON.stringify(credential), protectedCredentialOptions);
+    await SecureStore.setItemAsync(enabledKey, 'true');
+  }
+
+  public async readCredential(): Promise<BiometricCredential | null> {
+    let value: string | null;
+
+    try {
+      value = await SecureStore.getItemAsync(credentialKey, protectedCredentialOptions);
+    } catch (error) {
+      if (isCancellationError(error)) {
+        throw new BiometricAuthenticationCancelledError();
+      }
+
+      throw error;
+    }
+
+    if (!value) {
+      return null;
+    }
+
+    try {
+      const credential = JSON.parse(value) as BiometricCredential;
+
+      if (!credential.email || !credential.password) {
+        await this.clearCredential();
+        return null;
+      }
+
+      return credential;
+    } catch {
+      await this.clearCredential();
+      return null;
+    }
+  }
+
+  public async clearCredential(): Promise<void> {
+    await SecureStore.deleteItemAsync(credentialKey, protectedCredentialOptions);
+    await SecureStore.deleteItemAsync(enabledKey);
+  }
+
+  public setPendingCredential(credential: BiometricCredential): void {
+    this.pendingCredential = credential;
+  }
+
+  public async finalizePendingCredential(): Promise<void> {
+    const credential = this.pendingCredential;
+    this.pendingCredential = null;
+
+    if (credential) {
+      await this.saveCredential(credential);
+    }
+  }
+
+  public clearPendingCredential(): void {
+    this.pendingCredential = null;
+  }
+}
+
+export const biometricAuthService = new BiometricAuthService();
