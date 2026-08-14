@@ -5,6 +5,7 @@ import { AuthButton } from '../components/AuthButton';
 import { AuthField } from '../components/AuthField';
 import { AuthMessage } from '../components/AuthMessage';
 import { AuthScreenLayout } from '../components/AuthScreenLayout';
+import { BiometricSignInToggle } from '../components/BiometricSignInToggle';
 import { AuthenticatedScreenProps } from './AuthScreenProps';
 import { AuthStackNavigation } from '../../models/AuthNavigation';
 import { useGoogleAuth } from '../../viewmodels/useGoogleAuth';
@@ -30,6 +31,14 @@ export function LoginView({ colors, styles, themeMode, onAuthenticated }: Authen
       <View style={styles.form}>
         <AuthField autoCapitalize="none" colors={colors} keyboardType="email-address" label="Email" onChangeText={viewModel.setEmail} placeholder="you@example.com" styles={styles} value={viewModel.email} />
         <AuthField colors={colors} isVisible={viewModel.isPasswordVisible} label="Password" onChangeText={viewModel.setPassword} onToggleVisibility={viewModel.togglePasswordVisibility} placeholder="Your password" secureTextEntry styles={styles} value={viewModel.password} />
+        {viewModel.isBiometricAvailable ? (
+          <BiometricSignInToggle
+            label={viewModel.biometricLabel}
+            onToggle={() => viewModel.setUseBiometricSignIn(!viewModel.useBiometricSignIn)}
+            selected={viewModel.useBiometricSignIn}
+            styles={styles}
+          />
+        ) : null}
         <View style={styles.inlineActions}>
           <Text />
           <Text accessibilityRole="link" onPress={viewModel.goToForgotPassword} style={styles.mutedLink}>Forgot password?</Text>

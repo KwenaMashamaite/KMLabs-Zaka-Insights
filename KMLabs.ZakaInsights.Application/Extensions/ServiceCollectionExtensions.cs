@@ -65,6 +65,7 @@ namespace KMLabs.ZakaInsights.Application.Extensions
             services.AddScoped<IDocumentService, DocumentService>();
             services.AddScoped<IDocumentRetentionService, DocumentRetentionService>();
             services.AddScoped<IBudgetService, BudgetService>();
+            services.AddScoped<IReportsService, ReportsService>();
             services.AddScoped<IDocumentGenerationService, DocumentGenerationService>();
             services.AddScoped<IBudgetDocumentDeliveryService, BudgetDocumentDeliveryService>();
             services.AddScoped<IBudgetDocumentDeliverySettingsService, BudgetDocumentDeliverySettingsService>();

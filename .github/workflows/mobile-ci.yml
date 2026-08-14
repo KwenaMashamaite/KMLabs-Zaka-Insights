@@ -42,6 +42,7 @@ jobs:
           cache-dependency-path: KMLabs.ZakaInsights.Mobile/package-lock.json
 
       - name: Set up Expo and EAS
+        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
         uses: expo/expo-github-action@v8
         with:
           eas-version: latest
@@ -54,6 +55,7 @@ jobs:
         run: npx tsc --noEmit
 
       - name: Build APK on EAS
+        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
         shell: bash
         run: |
           set -euo pipefail
@@ -63,7 +65,7 @@ jobs:
 
           eas build \
             --platform android \
-            --profile preview \
+            --profile production \
             --non-interactive \
             --wait \
             --json > "$eas_output"
@@ -79,6 +81,7 @@ jobs:
           test -s "$apk_path"
 
       - name: Upload APK artifact
+        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
         uses: actions/upload-artifact@v4
         with:
           name: zakainsights-android-apk

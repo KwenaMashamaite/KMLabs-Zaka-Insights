@@ -39,8 +39,8 @@ export function MoreMenu({ activeOption, onClose, onSelect, options, visible }: 
                 pressed && styles.optionPressed,
               ]}
             >
-              <MoreMenuIcon color={colors.text} option={option.id} />
-              <Text style={styles.optionLabel}>{option.label}</Text>
+              <MoreMenuIcon color={option.id === 'signout' ? colors.error : colors.text} option={option.id} />
+              <Text style={[styles.optionLabel, option.id === 'signout' && styles.optionDestructive]}>{option.label}</Text>
             </Pressable>
           ))}
         </Pressable>
@@ -68,6 +68,9 @@ function createStyles(colors: AppColors, bottomInset: number) {
       color: colors.text,
       fontSize: 14,
       fontWeight: '800',
+    },
+    optionDestructive: {
+      color: colors.error,
     },
     optionPressed: {
       backgroundColor: colors.surfaceRaised,

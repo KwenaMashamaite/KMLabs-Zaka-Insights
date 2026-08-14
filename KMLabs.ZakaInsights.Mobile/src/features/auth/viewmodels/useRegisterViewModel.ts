@@ -2,6 +2,7 @@ import { useCallback, useState } from 'react';
 import { AuthStackNavigation } from '../models/AuthNavigation';
 import { AuthSignInResponse, AuthTokenResponse } from '../models/AuthApiTypes';
 import { AuthApiError, authApiClient } from '../services/AuthApiClient';
+import { biometricAuthService } from '../services/BiometricAuthService';
 import { AuthRequestState, useAuthRequestState } from './useAuthRequestState';
 import { defaultOtpCodeLength, isValidEmail, isValidPassword, normalizeEmail } from './authValidation';
 
@@ -67,6 +68,7 @@ export function useRegisterViewModel({ navigation, onAuthenticated }: UseRegiste
       throw new AuthApiError('Google registration did not return a valid session.', 200);
     }
 
+    await biometricAuthService.rememberAccount();
     await onAuthenticated(result.token);
   }, [navigation, onAuthenticated]);
 

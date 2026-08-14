@@ -2,6 +2,7 @@ import { useCallback, useState } from 'react';
 import { AuthStackNavigation } from '../models/AuthNavigation';
 import { AuthTokenResponse } from '../models/AuthApiTypes';
 import { authApiClient } from '../services/AuthApiClient';
+import { biometricAuthService } from '../services/BiometricAuthService';
 import { AuthRequestState, useAuthRequestState } from './useAuthRequestState';
 import { defaultOtpCodeLength } from './authValidation';
 
@@ -36,6 +37,7 @@ export function useVerifyEmailViewModel({ email, navigation, onAuthenticated }: 
 
     await requestState.runRequest(async (signal) => {
       const token = await authApiClient.verifyEmail({ email, code }, signal);
+      await biometricAuthService.rememberAccount();
       await onAuthenticated(token);
     });
   }, [code, email, onAuthenticated, requestState, requestState.runRequest, requestState.showNotice]);

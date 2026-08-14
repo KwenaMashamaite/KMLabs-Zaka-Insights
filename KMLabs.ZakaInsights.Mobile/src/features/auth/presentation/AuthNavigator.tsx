@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { AuthTokenResponse } from '../models/AuthApiTypes';
 import { AuthStackParamList } from '../models/AuthNavigation';
@@ -9,34 +9,45 @@ import { RegisterView } from './screens/RegisterView';
 import { ResetCodeSentView } from './screens/ResetCodeSentView';
 import { ResetPasswordView } from './screens/ResetPasswordView';
 import { SplashView } from './screens/SplashView';
+import { BiometricStartupView } from './screens/BiometricStartupView';
 import { VerifyEmailView } from './screens/VerifyEmailView';
 import { VerifySignInView } from './screens/VerifySignInView';
 import { WelcomeView } from './screens/WelcomeView';
 import { createAuthStyles } from './authStyles';
+import { useAuthStartupViewModel } from '../viewmodels/useAuthStartupViewModel';
 
 const Stack = createNativeStackNavigator<AuthStackParamList>();
 
 interface AuthNavigatorProps {
-  onSplashComplete: () => Promise<void>;
+  onSplashComplete: () => Promise<boolean>;
   onAuthenticated: (token: AuthTokenResponse) => Promise<void>;
+  skipStartup: boolean;
 }
 
-export function AuthNavigator({ onSplashComplete, onAuthenticated }: AuthNavigatorProps) {
+export function AuthNavigator({ onSplashComplete, onAuthenticated, skipStartup }: AuthNavigatorProps) {
   const { colors, themeMode } = useAppTheme();
   const styles = useMemo(() => createAuthStyles(colors), [colors]);
-  const [splashComplete, setSplashComplete] = useState(false);
+  const startupViewModel = useAuthStartupViewModel({ onSplashComplete, skipStartup });
 
-  const completeSplash = useCallback(async () => {
-    await onSplashComplete();
-    setSplashComplete(true);
-  }, [onSplashComplete]);
+  if (startupViewModel.phase === 'splash') {
+    return <SplashView colors={colors} onComplete={startupViewModel.completeSplash} styles={styles} themeMode={themeMode} />;
+  }
 
-  if (!splashComplete) {
-    return <SplashView colors={colors} onComplete={completeSplash} styles={styles} themeMode={themeMode} />;
+  if (startupViewModel.phase === 'biometric') {
+    return (
+      <BiometricStartupView
+        colors={colors}
+        onAuthenticated={onAuthenticated}
+        onCancelled={startupViewModel.continueWithPassword}
+        onVerificationRequired={(params) => startupViewModel.continueToVerification({ name: 'VerifySignIn', params })}
+        styles={styles}
+        themeMode={themeMode}
+      />
+    );
   }
 
   return (
-    <Stack.Navigator initialRouteName="Welcome" screenOptions={{ headerShown: false }}>
+    <Stack.Navigator initialRouteName={startupViewModel.initialRoute.name} screenOptions={{ headerShown: false }}>
       <Stack.Screen name="Welcome">
         {() => <WelcomeView colors={colors} styles={styles} themeMode={themeMode} />}
       </Stack.Screen>
@@ -49,7 +60,10 @@ export function AuthNavigator({ onSplashComplete, onAuthenticated }: AuthNavigat
       <Stack.Screen name="VerifyEmail">
         {() => <VerifyEmailView colors={colors} onAuthenticated={onAuthenticated} styles={styles} themeMode={themeMode} />}
       </Stack.Screen>
-      <Stack.Screen name="VerifySignIn">
+      <Stack.Screen
+        initialParams={startupViewModel.initialRoute.name === 'VerifySignIn' ? startupViewModel.initialRoute.params : undefined}
+        name="VerifySignIn"
+      >
         {() => <VerifySignInView colors={colors} onAuthenticated={onAuthenticated} styles={styles} themeMode={themeMode} />}
       </Stack.Screen>
       <Stack.Screen name="ForgotPassword">

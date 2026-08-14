@@ -48,6 +48,11 @@ export function MoreMenuIcon({ color, option, size = 21 }: MoreMenuIconProps) {
           <Path d="M12 10.8v5M12 7.6v.1" {...common} />
         </>
       ) : null}
+      {option === 'signout' ? (
+        <>
+          <Path d="M10 5H5v14h5M14 8l4 4-4 4M18 12H9" {...common} />
+        </>
+      ) : null}
     </Svg>
   );
 }
