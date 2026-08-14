@@ -5,10 +5,15 @@ import { BiometricCredential } from '../models/BiometricCredential';
 
 const credentialKey = 'zaka-insights.auth.biometric.credential';
 const enabledKey = 'zaka-insights.auth.biometric.enabled';
+const accountMarkerKey = 'zaka-insights.auth.account.exists';
 
 const protectedCredentialOptions: SecureStore.SecureStoreOptions = {
   requireAuthentication: true,
   authenticationPrompt: 'Confirm your identity to use biometric sign-in.',
+};
+
+const unprotectedDeleteOptions: SecureStore.SecureStoreOptions = {
+  requireAuthentication: false,
 };
 
 export class BiometricAuthenticationCancelledError extends Error {
@@ -49,9 +54,12 @@ function getBiometricLabel(types: LocalAuthentication.AuthenticationType[]): { k
 export interface IBiometricAuthService {
   getAvailability(): Promise<BiometricAvailability>;
   isEnabled(): Promise<boolean>;
+  hasAccountData(): Promise<boolean>;
+  rememberAccount(): Promise<void>;
   saveCredential(credential: BiometricCredential): Promise<void>;
   readCredential(): Promise<BiometricCredential | null>;
   clearCredential(): Promise<void>;
+  clearAll(): Promise<void>;
   setPendingCredential(credential: BiometricCredential): void;
   finalizePendingCredential(): Promise<void>;
   clearPendingCredential(): void;
@@ -84,9 +92,22 @@ export class BiometricAuthService implements IBiometricAuthService {
     }
   }
 
+  public async hasAccountData(): Promise<boolean> {
+    try {
+      return (await SecureStore.getItemAsync(accountMarkerKey)) === 'true';
+    } catch {
+      return false;
+    }
+  }
+
+  public async rememberAccount(): Promise<void> {
+    await SecureStore.setItemAsync(accountMarkerKey, 'true');
+  }
+
   public async saveCredential(credential: BiometricCredential): Promise<void> {
     await SecureStore.setItemAsync(credentialKey, JSON.stringify(credential), protectedCredentialOptions);
     await SecureStore.setItemAsync(enabledKey, 'true');
+    await this.rememberAccount();
   }
 
   public async readCredential(): Promise<BiometricCredential | null> {
@@ -122,8 +143,20 @@ export class BiometricAuthService implements IBiometricAuthService {
   }
 
   public async clearCredential(): Promise<void> {
-    await SecureStore.deleteItemAsync(credentialKey, protectedCredentialOptions);
-    await SecureStore.deleteItemAsync(enabledKey);
+    await Promise.all([
+      SecureStore.deleteItemAsync(credentialKey, unprotectedDeleteOptions),
+      SecureStore.deleteItemAsync(enabledKey, unprotectedDeleteOptions),
+    ]);
+  }
+
+  public async clearAll(): Promise<void> {
+    this.clearPendingCredential();
+
+    await Promise.all([
+      SecureStore.deleteItemAsync(credentialKey, unprotectedDeleteOptions),
+      SecureStore.deleteItemAsync(enabledKey, unprotectedDeleteOptions),
+      SecureStore.deleteItemAsync(accountMarkerKey, unprotectedDeleteOptions),
+    ]);
   }
 
   public setPendingCredential(credential: BiometricCredential): void {

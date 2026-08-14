@@ -38,6 +38,7 @@ export function RootNavigator() {
               <AuthNavigator
                 onAuthenticated={authSessionViewModel.authenticate}
                 onSplashComplete={authSessionViewModel.completeSplash}
+                skipStartup={authSessionViewModel.showWelcomeAfterSignOut}
               />
             )}
           </Stack.Screen>

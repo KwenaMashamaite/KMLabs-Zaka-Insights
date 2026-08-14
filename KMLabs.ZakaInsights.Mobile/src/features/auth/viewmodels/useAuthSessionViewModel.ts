@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AuthTokenResponse } from '../models/AuthApiTypes';
 import { AuthSession } from '../models/AuthSession';
+import { biometricAuthService } from '../services/BiometricAuthService';
 import { authTokenStore } from '../services/AuthTokenStore';
 
 export interface AuthSessionViewModel {
   session: AuthSession | null;
   isAuthenticated: boolean;
-  completeSplash: () => Promise<void>;
+  showWelcomeAfterSignOut: boolean;
+  completeSplash: () => Promise<boolean>;
   authenticate: (token: AuthTokenResponse) => Promise<void>;
   signOut: () => Promise<void>;
 }
@@ -26,6 +28,7 @@ function isSessionValid(session: AuthSession): boolean {
 
 export function useAuthSessionViewModel(): AuthSessionViewModel {
   const [session, setSession] = useState<AuthSession | null>(null);
+  const [showWelcomeAfterSignOut, setShowWelcomeAfterSignOut] = useState(false);
   const restorePromise = useRef<Promise<AuthSession | null>>(Promise.resolve(null));
 
   useEffect(() => {
@@ -57,22 +60,33 @@ export function useAuthSessionViewModel(): AuthSessionViewModel {
     if (storedSession) {
       setSession(storedSession);
     }
+
+    return storedSession !== null;
   }, []);
 
   const authenticate = useCallback(async (token: AuthTokenResponse) => {
     const nextSession = toSession(token);
     await authTokenStore.write(nextSession);
+    setShowWelcomeAfterSignOut(false);
     setSession(nextSession);
   }, []);
 
   const signOut = useCallback(async () => {
-    await authTokenStore.clear();
+    restorePromise.current = Promise.resolve(null);
+
+    await Promise.all([
+      authTokenStore.clear(),
+      biometricAuthService.clearAll(),
+    ]);
+
+    setShowWelcomeAfterSignOut(true);
     setSession(null);
   }, []);
 
   return {
     session,
     isAuthenticated: session !== null,
+    showWelcomeAfterSignOut,
     completeSplash,
     authenticate,
     signOut,

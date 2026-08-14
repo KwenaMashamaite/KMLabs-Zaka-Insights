@@ -66,6 +66,7 @@ export function useVerifySignInViewModel({
       } catch {
         requestState.showNotice('You are signed in, but biometric sign-in could not be enabled on this phone.');
       }
+      await biometricAuthService.rememberAccount();
       await onAuthenticated(token);
     });
   }, [code, onAuthenticated, otpChallengeId, otpCodeLength, requestState, requestState.runRequest, requestState.showNotice]);

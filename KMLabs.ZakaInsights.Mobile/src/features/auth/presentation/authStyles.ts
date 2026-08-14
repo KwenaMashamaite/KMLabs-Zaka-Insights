@@ -62,7 +62,6 @@ export function createAuthStyles(colors: AppColors) {
     biometricCopy: { flex: 1, gap: 3 },
     biometricTitle: { color: colors.text, fontSize: 12, fontWeight: '800' },
     biometricSubtitle: { color: colors.muted, fontSize: 11 },
-    biometricEnabled: { color: colors.muted, fontSize: 11, marginTop: -2 },
     button: { alignItems: 'center', borderRadius: 12, minHeight: 53, justifyContent: 'center', paddingHorizontal: 18 },
     primaryButton: { backgroundColor: colors.action },
     secondaryButton: { backgroundColor: colors.surface, borderColor: colors.softBorder, borderWidth: 1 },
