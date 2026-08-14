@@ -464,7 +464,10 @@
     font-weight: 400;
 }
 
-.report-analysis-card,
+.report-analysis-card {
+    padding-top: 18px;
+}
+
 .report-details-card {
     padding-top: 0;
 }
@@ -561,7 +564,7 @@
 }
 
 .report-analysis-filter {
-    width: min(260px, 100%);
+    width: min(220px, 100%);
     flex: none;
     margin-top: 0;
 }
