@@ -20,23 +20,6 @@ on:
       - 'NuGet.Config'
       - 'global.json'
       - '.github/workflows/api-ci.yml'
-  pull_request:
-    branches: [master]
-    paths:
-      - 'KMLabs.ZakaInsights.Api/**'
-      - 'KMLabs.ZakaInsights.Api.IntegrationTests/**'
-      - 'KMLabs.ZakaInsights.Agents/**'
-      - 'KMLabs.ZakaInsights.Application/**'
-      - 'KMLabs.ZakaInsights.Application.Tests/**'
-      - 'KMLabs.ZakaInsights.DataAccess/**'
-      - 'KMLabs.ZakaInsights.DataAccess.Tests/**'
-      - 'KMLabs.ZakaInsights.DocumentsImporter/**'
-      - 'KMLabs.ZakaInsights.Domain/**'
-      - 'KMLabs.ZakaInsights.DTOs/**'
-      - 'KMLabs.ZakaInsights.slnx'
-      - 'NuGet.Config'
-      - 'global.json'
-      - '.github/workflows/api-ci.yml'
   workflow_dispatch:
 
 permissions:
