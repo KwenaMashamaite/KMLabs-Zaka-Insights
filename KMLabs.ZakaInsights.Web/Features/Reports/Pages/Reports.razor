@@ -1,4 +1,5 @@
 @page "/reports"
+@using KMLabs.ZakaInsights.DTOs.Budgets
 
 <PageTitle>ZakaInsights | Reports</PageTitle>
 
@@ -19,15 +20,15 @@
                                 Variant="Variant.Outlined"
                                 Size="Size.Medium">
                     <MudButton Class="@GetReportViewButtonClass(ReportView.Snapshot)"
-                               OnClick="() => selectedReportView = ReportView.Snapshot">
+                               OnClick="() => SetReportViewAsync(ReportView.Snapshot)">
                         Snapshot
                     </MudButton>
                     <MudButton Class="@GetReportViewButtonClass(ReportView.History)"
-                               OnClick="() => selectedReportView = ReportView.History">
+                               OnClick="() => SetReportViewAsync(ReportView.History)">
                         History
                     </MudButton>
                     <MudButton Class="@GetReportViewButtonClass(ReportView.Analysis)"
-                               OnClick="() => selectedReportView = ReportView.Analysis">
+                               OnClick="() => SetReportViewAsync(ReportView.Analysis)">
                         Health
                     </MudButton>
                 </MudButtonGroup>
@@ -286,14 +287,14 @@
                         {
                             <div class="apex-chart-scroll" style="--apex-min-width: @($"{Math.Max(BudgetHistoryChartRows.Count * 110, 760)}px")">
                                 <div class="apex-chart-panel report-history-chart">
-                                    <ApexCharts.ApexChart @key="BudgetHistoryChartKey" TItem="BudgetHistoryReportRow" Height="340" Options="budgetHistoryChartOptions">
-                                        <ApexCharts.ApexPointSeries TItem="BudgetHistoryReportRow"
+                                    <ApexCharts.ApexChart @key="BudgetHistoryChartKey" TItem="BudgetReportHistoryRow" Height="340" Options="budgetHistoryChartOptions">
+                                        <ApexCharts.ApexPointSeries TItem="BudgetReportHistoryRow"
                                                                      Items="BudgetHistoryChartRows"
                                                                      Name="Target"
                                                                      SeriesType="ApexCharts.SeriesType.Line"
                                                                      XValue="row => FormatHistoryPeriod(row.Month)"
                                                                      YValue="row => row.Target" />
-                                        <ApexCharts.ApexPointSeries TItem="BudgetHistoryReportRow"
+                                        <ApexCharts.ApexPointSeries TItem="BudgetReportHistoryRow"
                                                                      Items="BudgetHistoryChartRows"
                                                                      Name="Actual spend"
                                                                      SeriesType="ApexCharts.SeriesType.Line"
@@ -354,8 +355,8 @@
                         {
                             <div class="apex-chart-scroll" style="--apex-min-width: @($"{Math.Max(HealthChartRows.Count * 112, 760)}px")">
                                 <div class="apex-chart-panel report-chart">
-                                    <ApexCharts.ApexChart @key="HealthChartKey" TItem="BudgetSpendingReportRow" Height="380" Options="budgetHealthChartOptions">
-                                        <ApexCharts.ApexPointSeries TItem="BudgetSpendingReportRow"
+                                    <ApexCharts.ApexChart @key="HealthChartKey" TItem="BudgetReportItem" Height="380" Options="budgetHealthChartOptions">
+                                        <ApexCharts.ApexPointSeries TItem="BudgetReportItem"
                                                                      Items="HealthChartRows"
                                                                      Name="@ActiveHealthSeriesName"
                                                                      SeriesType="ApexCharts.SeriesType.Bar"

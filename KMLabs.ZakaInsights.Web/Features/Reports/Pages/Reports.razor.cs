@@ -3,6 +3,10 @@ using KMLabs.ZakaInsights.DTOs.Budgets;
 using KMLabs.ZakaInsights.Web.Clients;
 using KMLabs.ZakaInsights.Web.Shared.Charts;
 using Microsoft.AspNetCore.Components;
+using BudgetHistoryReportRow = KMLabs.ZakaInsights.DTOs.Budgets.BudgetReportHistoryRow;
+using BudgetReportItem = KMLabs.ZakaInsights.DTOs.Budgets.BudgetReportItem;
+using BudgetSpendStatus = KMLabs.ZakaInsights.DTOs.Budgets.BudgetReportStatus;
+using BudgetSpendingReportRow = KMLabs.ZakaInsights.DTOs.Budgets.BudgetReportItem;
 
 namespace KMLabs.ZakaInsights.Web.Features.Reports.Pages
 {
@@ -18,8 +22,9 @@ namespace KMLabs.ZakaInsights.Web.Features.Reports.Pages
         [Inject]
         private NavigationManager NavigationManager { get; set; } = default!;
 
-        private IReadOnlyList<BudgetItem> budgets = [];
+        private IReadOnlyList<BudgetReportItem> budgets = [];
         private IReadOnlyList<Budget> salaries = [];
+        private IReadOnlyList<BudgetHistoryReportRow> budgetHistoryRows = [];
         private string? selectedSalaryKey;
         private ReportView selectedReportView = ReportView.Snapshot;
         private BudgetHealthView selectedHealthView = BudgetHealthView.Overspending;
@@ -30,22 +35,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Reports.Pages
 
         private Budget? SelectedSalary => salaries.FirstOrDefault(salary => GetSalaryKey(salary) == selectedSalaryKey);
 
-        private IReadOnlyList<BudgetItem> PeriodBudgets => SelectedSalary == null
-            ? []
-            : budgets
-                .Where(budget => budget.BudgetId == SelectedSalary.Id && budget.BudgetMonth == SelectedSalary.Month)
-                .Where(budget => !budget.IsComponent)
-                .Where(budget => !budget.IsSystemGenerated)
-                .OrderBy(budget => budget.Name)
-                .ToList();
-
-        private IReadOnlyList<BudgetSpendingReportRow> ReportRows => PeriodBudgets
-            .Where(budget => budget.Amount > 0m || budget.SpentAmount > 0m)
-            .Select(ToReportRow)
-            .OrderBy(row => row.StatusOrder)
-            .ThenByDescending(row => Math.Abs(row.Variance))
-            .ThenBy(row => row.Name)
-            .ToList();
+        private IReadOnlyList<BudgetSpendingReportRow> ReportRows => budgets;
 
         private IReadOnlyList<BudgetSpendingReportRow> HealthChartRows => ReportRows
             .Where(row => row.Status == GetSelectedStatus(selectedHealthView))
@@ -54,10 +44,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Reports.Pages
             .Take(12)
             .ToList();
 
-        private IReadOnlyList<BudgetHistoryReportRow> BudgetHistoryRows => salaries
-            .OrderByDescending(salary => salary.PeriodStartDate)
-            .Select(ToBudgetHistoryRow)
-            .ToList();
+        private IReadOnlyList<BudgetHistoryReportRow> BudgetHistoryRows => budgetHistoryRows;
 
         private IReadOnlyList<BudgetHistoryReportRow> BudgetHistoryChartRows => BudgetHistoryRows
             .OrderBy(row => row.PeriodStartDate)
@@ -249,6 +236,15 @@ namespace KMLabs.ZakaInsights.Web.Features.Reports.Pages
             budgetHistorySubView = view;
         }
 
+        private async Task SetReportViewAsync(ReportView view)
+        {
+            selectedReportView = view;
+            if (view == ReportView.History && budgetHistoryRows.Count == 0)
+            {
+                await LoadReportsAsync(null, null, includeHistory: true);
+            }
+        }
+
         protected override async Task OnInitializedAsync()
         {
             await LoadReportsAsync();
@@ -256,18 +252,56 @@ namespace KMLabs.ZakaInsights.Web.Features.Reports.Pages
 
         private async Task LoadReportsAsync()
         {
+            await LoadReportsAsync(null, null, includeHistory: false);
+        }
+
+        private async Task LoadReportsAsync(
+            int? budgetPeriodId,
+            DateTime? budgetMonth,
+            bool includeHistory)
+        {
             isLoading = true;
             errorMessage = null;
 
             try
             {
-                salaries = await ZakaInsightsClient.GetAsync<IReadOnlyList<Budget>>("api/budgets");
-                budgets = await ZakaInsightsClient.GetAsync<IReadOnlyList<BudgetItem>>("api/budgets/items");
-                selectedSalaryKey = GetNullableSalaryKey(GetDefaultSalary());
+                var query = new List<string>();
+                if (budgetPeriodId.HasValue)
+                {
+                    query.Add($"budgetPeriodId={budgetPeriodId.Value}");
+                }
+
+                if (budgetMonth.HasValue)
+                {
+                    query.Add($"budgetMonth={Uri.EscapeDataString(budgetMonth.Value.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture))}");
+                }
+
+                if (includeHistory)
+                {
+                    query.Add("includeHistory=true");
+                }
+
+                var endpoint = query.Count == 0
+                    ? "api/reports/budgets"
+                    : $"api/reports/budgets?{string.Join("&", query)}";
+                var report = await ZakaInsightsClient.GetAsync<BudgetReport>(endpoint);
+
+                salaries = report.Periods;
+                budgets = report.SelectedPeriodItems;
+                if (report.SelectedPeriodId.HasValue && report.SelectedPeriodMonth.HasValue)
+                {
+                    selectedSalaryKey = GetSalaryKey(
+                        report.SelectedPeriodId.Value,
+                        report.SelectedPeriodMonth.Value);
+                }
+
+                if (includeHistory)
+                {
+                    budgetHistoryRows = report.History;
+                }
             }
             catch (Exception ex)
             {
-                salaries = [];
                 budgets = [];
                 errorMessage = ex.Message;
             }
@@ -277,72 +311,19 @@ namespace KMLabs.ZakaInsights.Web.Features.Reports.Pages
             }
         }
 
-        private Task OnSalaryPeriodChanged(string? value)
+        private async Task OnSalaryPeriodChanged(string? value)
         {
             selectedSalaryKey = value;
-            return Task.CompletedTask;
-        }
+            if (!TryParseSalaryKey(value, out var budgetPeriodId, out var budgetMonth))
+            {
+                budgets = [];
+                return;
+            }
 
-        private Budget? GetDefaultSalary()
-        {
-            var today = DateTime.Today;
-            return salaries.FirstOrDefault(salary =>
-                    salary.PeriodStartDate.Date <= today &&
-                    today <= salary.PeriodEndDate.Date) ??
-                salaries.FirstOrDefault();
-        }
-
-        private static BudgetSpendingReportRow ToReportRow(BudgetItem budget)
-        {
-            var target = budget.Amount;
-            var spent = budget.SpentAmount;
-            var variance = spent - target;
-            var usagePercent = target <= 0m
-                ? spent > 0m ? 100m : 0m
-                : spent / target * 100m;
-            var status = GetBudgetSpendStatus(target, spent, usagePercent, budget.IsMinimumAmount);
-
-            return new BudgetSpendingReportRow(
-                budget.Id,
-                budget.Name,
-                target,
-                spent,
-                variance,
-                usagePercent,
-                status,
-                budget.IsMinimumAmount,
-                $"{(budget.IsMinimumAmount ? "Minimum" : "Maximum")} target · " +
-                      (string.IsNullOrWhiteSpace(budget.TransactionCategoryName)
-                          ? "Custom rules"
-                          : $"Category: {budget.TransactionCategoryName}"));
-        }
-
-        private BudgetHistoryReportRow ToBudgetHistoryRow(Budget salary)
-        {
-            var periodRows = budgets
-                .Where(budget => budget.BudgetId == salary.Id && budget.BudgetMonth == salary.Month)
-                .Where(budget => !budget.IsComponent && !budget.IsSystemGenerated)
-                .Where(budget => budget.Amount > 0m || budget.SpentAmount > 0m)
-                .Select(ToReportRow)
-                .ToList();
-            var target = periodRows.Sum(row => row.Target);
-            var spent = periodRows.Sum(row => row.Spent);
-            var usagePercent = target <= 0m
-                ? spent > 0m ? 100m : 0m
-                : spent / target * 100m;
-            var status = GetBudgetSpendStatus(target, spent, usagePercent, isMinimumAmount: false);
-
-            return new BudgetHistoryReportRow(
-                salary.Id,
-                salary.Month,
-                salary.PeriodStartDate,
-                salary.PeriodEndDate,
-                target,
-                spent,
-                spent - target,
-                usagePercent,
-                periodRows.Count,
-                status);
+            await LoadReportsAsync(
+                budgetPeriodId,
+                budgetMonth,
+                includeHistory: false);
         }
 
         private static ApexCharts.ApexChartOptions<BudgetHistoryReportRow> CreateBudgetHistoryChartOptions()
@@ -383,32 +364,6 @@ namespace KMLabs.ZakaInsights.Web.Features.Reports.Pages
             ];
 
             return options;
-        }
-
-        private static BudgetSpendStatus GetBudgetSpendStatus(
-            decimal target,
-            decimal spent,
-            decimal usagePercent,
-            bool isMinimumAmount)
-        {
-            if (isMinimumAmount)
-            {
-                return spent < target
-                    ? BudgetSpendStatus.TargetNotMet
-                    : BudgetSpendStatus.DoingOkay;
-            }
-
-            if (spent > target)
-            {
-                return BudgetSpendStatus.Overspending;
-            }
-
-            if (usagePercent < 80m)
-            {
-                return BudgetSpendStatus.Underspending;
-            }
-
-            return BudgetSpendStatus.DoingOkay;
         }
 
         private static string GetVarianceClass(decimal variance)
@@ -649,11 +604,6 @@ namespace KMLabs.ZakaInsights.Web.Features.Reports.Pages
             };
         }
 
-        private static string? GetNullableSalaryKey(Budget? salary)
-        {
-            return salary == null ? null : GetSalaryKey(salary.Id, salary.Month);
-        }
-
         private static string GetSalaryKey(Budget salary)
         {
             return GetSalaryKey(salary.Id, salary.Month);
@@ -662,6 +612,24 @@ namespace KMLabs.ZakaInsights.Web.Features.Reports.Pages
         private static string GetSalaryKey(int salaryId, DateTime month)
         {
             return $"{salaryId}:{month.Year:D4}-{month.Month:D2}";
+        }
+
+        private static bool TryParseSalaryKey(
+            string? value,
+            out int budgetPeriodId,
+            out DateTime budgetMonth)
+        {
+            budgetPeriodId = 0;
+            budgetMonth = default;
+            var parts = value?.Split(':', 2, StringSplitOptions.TrimEntries);
+            return parts is { Length: 2 } &&
+                int.TryParse(parts[0], CultureInfo.InvariantCulture, out budgetPeriodId) &&
+                DateTime.TryParseExact(
+                    parts[1],
+                    "yyyy-MM",
+                    CultureInfo.InvariantCulture,
+                    DateTimeStyles.None,
+                    out budgetMonth);
         }
 
         private static string FormatMonth(DateTime month)
@@ -693,14 +661,6 @@ namespace KMLabs.ZakaInsights.Web.Features.Reports.Pages
         private static string FormatPercent(decimal value)
         {
             return $"{value:N1}%";
-        }
-
-        private enum BudgetSpendStatus
-        {
-            Overspending,
-            DoingOkay,
-            TargetNotMet,
-            Underspending
         }
 
         private enum ReportView
@@ -736,36 +696,5 @@ namespace KMLabs.ZakaInsights.Web.Features.Reports.Pages
             string Detail,
             BudgetSpendStatus Status);
 
-        private sealed record BudgetSpendingReportRow(
-            int BudgetItemId,
-            string Name,
-            decimal Target,
-            decimal Spent,
-            decimal Variance,
-            decimal UsagePercent,
-            BudgetSpendStatus Status,
-            bool IsMinimumAmount,
-            string Basis)
-        {
-            public int StatusOrder => Status switch
-            {
-                BudgetSpendStatus.TargetNotMet => 0,
-                BudgetSpendStatus.Overspending => 1,
-                BudgetSpendStatus.DoingOkay => 2,
-                _ => 3
-            };
-        }
-
-        private sealed record BudgetHistoryReportRow(
-            int BudgetId,
-            DateTime Month,
-            DateTime PeriodStartDate,
-            DateTime PeriodEndDate,
-            decimal Target,
-            decimal Spent,
-            decimal Variance,
-            decimal UsagePercent,
-            int BudgetCount,
-            BudgetSpendStatus Status);
     }
 }

@@ -94,6 +94,8 @@ internal sealed class RecordingBudgetService : IBudgetService
 
     internal void Fail(string operation, string message) => _failures[operation] = message;
 
+    internal void ReplaceBudgetItems(IReadOnlyList<BudgetItem> items) => BudgetItems = items;
+
     public Task<IReadOnlyList<BudgetItem>> GetBudgetItemsAsync(CancellationToken ct = default)
     {
         ThrowIfFailed(nameof(GetBudgetItemsAsync));
