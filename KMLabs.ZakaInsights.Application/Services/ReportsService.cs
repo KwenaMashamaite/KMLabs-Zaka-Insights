@@ -6,6 +6,7 @@ namespace KMLabs.ZakaInsights.Application.Services
     /// <inheritdoc />
     public sealed class ReportsService : IReportsService
     {
+        private const int MaximumHistoryPageSize = 24;
         private readonly IBudgetService _budgetService;
 
         /// <summary>
@@ -22,30 +23,59 @@ namespace KMLabs.ZakaInsights.Application.Services
             int? budgetPeriodId,
             DateTime? budgetMonth,
             bool includeHistory,
+            int historyOffset,
+            int historyLimit,
             CancellationToken ct = default)
         {
-            var periods = await _budgetService.GetBudgetsAsync(ct);
+            var periods = await _budgetService.GetBudgetPeriodsAsync(ct);
             var selectedPeriod = FindSelectedPeriod(periods, budgetPeriodId, budgetMonth);
-            var items = includeHistory
-                ? await _budgetService.GetBudgetItemsAsync(ct)
-                : selectedPeriod == null
-                    ? []
-                    : await _budgetService.GetBudgetItemsAsync(
-                        selectedPeriod.Month,
-                        name: null,
-                        ct);
-            var itemsByPeriod = periods.ToDictionary(
-                period => period.Id,
-                period => GetReportableBudgetItems(items, period));
+            var historyPeriods = includeHistory
+                ? periods
+                    .Skip(Math.Max(historyOffset, 0))
+                    .Take(Math.Clamp(historyLimit, 1, MaximumHistoryPageSize))
+                    .ToList()
+                : [];
+            var historyItems = historyPeriods.Count == 0
+                ? []
+                : await _budgetService.GetBudgetItemSpendSummariesAsync(
+                    historyPeriods.Min(period => period.Month),
+                    historyPeriods.Max(period => period.Month),
+                    ct);
+            IReadOnlyList<BudgetItemSpendSummary> selectedItemsSource = selectedPeriod == null
+                ? []
+                : historyItems
+                    .Where(item => item.BudgetId == selectedPeriod.Id)
+                    .Where(item => item.BudgetMonth.Date == selectedPeriod.Month.Date)
+                    .ToList();
+            var selectedPeriodIncludedInHistory = selectedPeriod != null && historyPeriods.Any(period =>
+                period.Id == selectedPeriod.Id &&
+                period.Month.Date == selectedPeriod.Month.Date);
+            if (selectedPeriod != null && !selectedPeriodIncludedInHistory)
+            {
+                selectedItemsSource = await _budgetService.GetBudgetItemSpendSummariesAsync(
+                    selectedPeriod.Month,
+                    selectedPeriod.Month,
+                    ct);
+            }
+
+            var itemsByPeriod = historyPeriods.ToDictionary(
+                period => (period.Id, period.Month.Date),
+                period => historyItems
+                    .Where(item => item.BudgetId == period.Id)
+                    .Where(item => item.BudgetMonth.Date == period.Month.Date)
+                    .ToList());
 
             var selectedItems = selectedPeriod == null
                 ? []
-                : MapReportItems(itemsByPeriod[selectedPeriod.Id]);
+                : MapReportItems(selectedItemsSource
+                    .Where(item => item.BudgetId == selectedPeriod.Id)
+                    .Where(item => item.BudgetMonth.Date == selectedPeriod.Month.Date)
+                    .ToList());
             var history = includeHistory
-                ? periods
+                ? historyPeriods
                     .Select(period => MapHistoryRow(
                         period,
-                        itemsByPeriod.GetValueOrDefault(period.Id, [])))
+                        itemsByPeriod.GetValueOrDefault((period.Id, period.Month.Date), [])))
                     .ToList()
                 : [];
 
@@ -54,23 +84,12 @@ namespace KMLabs.ZakaInsights.Application.Services
                 selectedPeriod?.Id,
                 selectedPeriod?.Month,
                 selectedItems,
-                history);
+                history,
+                periods.Count);
         }
 
-        private static IReadOnlyList<BudgetItem> GetReportableBudgetItems(
-            IReadOnlyList<BudgetItem> items,
-            Budget period)
-        {
-            return items
-                .Where(item => item.BudgetId == period.Id)
-                .Where(item => item.BudgetMonth?.Date == period.Month.Date)
-                .Where(IsReportable)
-                .Where(item => item.Amount > 0m || item.SpentAmount > 0m)
-                .ToList();
-        }
-
-        private static Budget? FindSelectedPeriod(
-            IReadOnlyList<Budget> periods,
+        private static BudgetPeriodInfo? FindSelectedPeriod(
+            IReadOnlyList<BudgetPeriodInfo> periods,
             int? budgetPeriodId,
             DateTime? budgetMonth)
         {
@@ -95,9 +114,10 @@ namespace KMLabs.ZakaInsights.Application.Services
         }
 
         private static IReadOnlyList<BudgetReportItem> MapReportItems(
-            IReadOnlyList<BudgetItem> items)
+            IReadOnlyList<BudgetItemSpendSummary> items)
         {
             return items
+                .Where(item => item.Target > 0m || item.Spent > 0m)
                 .Select(MapReportItem)
                 .OrderBy(row => GetStatusOrder(row.Status))
                 .ThenByDescending(row => Math.Abs(row.Variance))
@@ -105,22 +125,22 @@ namespace KMLabs.ZakaInsights.Application.Services
                 .ToList();
         }
 
-        private static BudgetReportItem MapReportItem(BudgetItem item)
+        private static BudgetReportItem MapReportItem(BudgetItemSpendSummary item)
         {
-            var usagePercent = item.Amount <= 0m
-                ? item.SpentAmount > 0m ? 100m : 0m
-                : item.SpentAmount / item.Amount * 100m;
+            var usagePercent = item.Target <= 0m
+                ? item.Spent > 0m ? 100m : 0m
+                : item.Spent / item.Target * 100m;
 
             return new BudgetReportItem(
-                item.Id,
+                item.BudgetItemId,
                 item.Name,
-                item.Amount,
-                item.SpentAmount,
-                item.SpentAmount - item.Amount,
+                item.Target,
+                item.Spent,
+                item.Spent - item.Target,
                 usagePercent,
                 GetBudgetSpendStatus(
-                    item.Amount,
-                    item.SpentAmount,
+                    item.Target,
+                    item.Spent,
                     usagePercent,
                     item.IsMinimumAmount),
                 item.IsMinimumAmount,
@@ -131,8 +151,8 @@ namespace KMLabs.ZakaInsights.Application.Services
         }
 
         private static BudgetReportHistoryRow MapHistoryRow(
-            Budget period,
-            IReadOnlyList<BudgetItem> items)
+            BudgetPeriodInfo period,
+            IReadOnlyList<BudgetItemSpendSummary> items)
         {
             var reportItems = MapReportItems(items);
             var target = reportItems.Sum(item => item.Target);
@@ -152,11 +172,6 @@ namespace KMLabs.ZakaInsights.Application.Services
                 usagePercent,
                 reportItems.Count,
                 GetBudgetSpendStatus(target, spent, usagePercent, isMinimumAmount: false));
-        }
-
-        private static bool IsReportable(BudgetItem item)
-        {
-            return !item.IsSystemGenerated && !item.IsComponent;
         }
 
         private static BudgetReportStatus GetBudgetSpendStatus(

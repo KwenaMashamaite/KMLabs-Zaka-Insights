@@ -27,6 +27,25 @@ namespace KMLabs.ZakaInsights.Application.Interfaces
             CancellationToken ct = default);
 
         /// <summary>
+        /// Gets lightweight identifiers and dates for the user's available budget periods.
+        /// </summary>
+        /// <param name="ct">A token used to cancel the request.</param>
+        /// <returns>The available budget periods without allocation calculations.</returns>
+        Task<IReadOnlyList<BudgetPeriodInfo>> GetBudgetPeriodsAsync(CancellationToken ct = default);
+
+        /// <summary>
+        /// Gets spend summaries for customer-managed reportable budget items in a bounded month range.
+        /// </summary>
+        /// <param name="fromBudgetMonth">The first budget month to include.</param>
+        /// <param name="toBudgetMonth">The final budget month to include.</param>
+        /// <param name="ct">A token used to cancel the request.</param>
+        /// <returns>The matching budget-item spend summaries.</returns>
+        Task<IReadOnlyList<BudgetItemSpendSummary>> GetBudgetItemSpendSummariesAsync(
+            DateTime fromBudgetMonth,
+            DateTime toBudgetMonth,
+            CancellationToken ct = default);
+
+        /// <summary>
         /// Budgets available for planning.
         /// </summary>
         /// <param name="ct">A token used to cancel the request.</param>

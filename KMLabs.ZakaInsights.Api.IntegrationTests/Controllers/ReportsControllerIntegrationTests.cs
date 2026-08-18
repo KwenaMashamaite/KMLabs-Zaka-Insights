@@ -30,6 +30,7 @@ internal sealed class ReportsControllerIntegrationTests : AuthenticatedIntegrati
             Assert.That(body.Message, Is.EqualTo("Budget report retrieved successfully."));
             Assert.That(body.Data.SelectedPeriodId, Is.EqualTo(41));
             Assert.That(body.Data.SelectedPeriodMonth, Is.EqualTo(new DateTime(2026, 7, 1)));
+            Assert.That(body.Data.HistoryTotalCount, Is.EqualTo(1));
             Assert.That(reportItem.BudgetItemId, Is.EqualTo(71));
             Assert.That(reportItem.Name, Is.EqualTo("Groceries"));
             Assert.That(reportItem.Target, Is.EqualTo(4_500m));

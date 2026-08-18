@@ -31,7 +31,9 @@ namespace KMLabs.ZakaInsights.Api.Controllers
         /// </summary>
         /// <param name="budgetPeriodId">The optional selected budget-period identifier.</param>
         /// <param name="budgetMonth">The optional month represented by the selected period.</param>
-        /// <param name="includeHistory">Whether to include calculated history for all periods.</param>
+        /// <param name="includeHistory">Whether to include a bounded page of calculated history.</param>
+        /// <param name="historyOffset">The number of newest history periods to skip.</param>
+        /// <param name="historyLimit">The maximum number of history periods to include.</param>
         /// <param name="ct">Stops the request when the client disconnects.</param>
         /// <returns>The calculated budget report.</returns>
         [HttpGet("budgets")]
@@ -39,12 +41,16 @@ namespace KMLabs.ZakaInsights.Api.Controllers
             [FromQuery] int? budgetPeriodId,
             [FromQuery] DateTime? budgetMonth,
             [FromQuery] bool includeHistory,
-            CancellationToken ct)
+            [FromQuery] int historyOffset = 0,
+            [FromQuery] int historyLimit = 12,
+            CancellationToken ct = default)
         {
             var report = await _reportsService.GetBudgetReportAsync(
                 budgetPeriodId,
                 budgetMonth,
                 includeHistory,
+                historyOffset,
+                historyLimit,
                 ct);
             var result = ApiResponse<BudgetReport>.SuccessResponse(
                 "Budget report retrieved successfully.",

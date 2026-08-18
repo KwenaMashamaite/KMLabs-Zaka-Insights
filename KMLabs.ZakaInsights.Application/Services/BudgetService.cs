@@ -144,6 +144,96 @@ namespace KMLabs.ZakaInsights.Application.Services
         }
 
         /// <inheritdoc />
+        public async Task<IReadOnlyList<BudgetPeriodInfo>> GetBudgetPeriodsAsync(
+            CancellationToken ct = default)
+        {
+            await EnsureStartedBudgetPeriodsAsync(ct);
+
+            var budgets = await _budgetsDb.Budgets
+                .AsNoTracking()
+                .Where(budget => budget.UserId == _currentUser.UserId)
+                .Select(budget => new
+                {
+                    budget.Id,
+                    budget.PayDay,
+                    budget.FromMonth,
+                    budget.ToMonth
+                })
+                .ToListAsync(ct);
+            var periods = new List<BudgetPeriodInfo>();
+
+            foreach (var budget in budgets)
+            {
+                for (var month = budget.FromMonth; month <= budget.ToMonth; month = month.AddMonths(1))
+                {
+                    var normalizedMonth = AsUtcMonth(month);
+                    var period = GetBudgetPeriod(normalizedMonth, budget.PayDay);
+                    periods.Add(new BudgetPeriodInfo(
+                        budget.Id,
+                        normalizedMonth,
+                        period.Start,
+                        period.End));
+                }
+            }
+
+            return periods
+                .OrderByDescending(period => period.Month)
+                .ThenByDescending(period => period.Id)
+                .ToList();
+        }
+
+        /// <inheritdoc />
+        public async Task<IReadOnlyList<BudgetItemSpendSummary>> GetBudgetItemSpendSummariesAsync(
+            DateTime fromBudgetMonth,
+            DateTime toBudgetMonth,
+            CancellationToken ct = default)
+        {
+            await EnsureStartedBudgetPeriodsAsync(ct);
+
+            var fromMonth = AsUtcMonth(fromBudgetMonth);
+            var toMonth = AsUtcMonth(toBudgetMonth);
+            if (fromMonth > toMonth)
+            {
+                throw new InvalidOperationException(
+                    "The first budget month cannot be after the final budget month.");
+            }
+
+            var budgetItems = await _budgetsDb.BudgetItems
+                .AsNoTracking()
+                .Include(budgetItem => budgetItem.Rules)
+                .Include(budgetItem => budgetItem.Components)
+                    .ThenInclude(component => component.ChildBudgetItem)
+                .Where(budgetItem => budgetItem.UserId == _currentUser.UserId)
+                .Where(budgetItem => budgetItem.BudgetId.HasValue)
+                .Where(budgetItem => budgetItem.BudgetMonth.HasValue)
+                .Where(budgetItem => budgetItem.BudgetMonth >= fromMonth)
+                .Where(budgetItem => budgetItem.BudgetMonth <= toMonth)
+                .Where(budgetItem => !budgetItem.IsSystemGenerated)
+                .Where(budgetItem => !budgetItem.ParentComponents.Any(component => !component.IsExcluded))
+                .AsSplitQuery()
+                .OrderBy(budgetItem => budgetItem.BudgetMonth)
+                .ThenBy(budgetItem => budgetItem.Name)
+                .ToListAsync(ct);
+            var result = new List<BudgetItemSpendSummary>(budgetItems.Count);
+
+            foreach (var budgetItem in budgetItems)
+            {
+                var transactions = await GetMatchingTransactionsAsync(budgetItem, ct);
+                result.Add(new BudgetItemSpendSummary(
+                    budgetItem.Id,
+                    budgetItem.BudgetId!.Value,
+                    budgetItem.BudgetMonth!.Value,
+                    budgetItem.Name,
+                    budgetItem.Amount,
+                    transactions.Sum(transaction => transaction.Amount),
+                    budgetItem.IsMinimumAmount,
+                    budgetItem.TransactionCategoryName));
+            }
+
+            return result;
+        }
+
+        /// <inheritdoc />
         public async Task<IReadOnlyList<Budget>> GetBudgetsAsync(CancellationToken ct = default)
         {
             await EnsureStartedBudgetPeriodsAsync(ct);

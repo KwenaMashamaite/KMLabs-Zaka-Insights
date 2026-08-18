@@ -543,6 +543,12 @@
     background: rgba(255, 255, 255, .08);
 }
 
+.report-history-load-more {
+    display: flex;
+    justify-content: center;
+    padding-top: 4px;
+}
+
 .report-history-period-cell strong {
     display: block;
     color: var(--app-text);

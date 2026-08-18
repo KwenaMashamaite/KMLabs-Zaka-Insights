@@ -224,7 +224,7 @@
 
                         <div class="report-history-summary">
                             <div>
-                                <span>Periods tracked</span>
+                                <span>Periods shown</span>
                                 <strong>@BudgetHistoryRows.Count.ToString("N0")</strong>
                             </div>
                             <div>
@@ -302,6 +302,18 @@
                                                                      YValue="row => row.Spent" />
                                     </ApexCharts.ApexChart>
                                 </div>
+                            </div>
+                        }
+
+                        @if (HasMoreBudgetHistory)
+                        {
+                            <div class="report-history-load-more">
+                                <MudButton Variant="Variant.Outlined"
+                                           Size="Size.Small"
+                                           Disabled="isLoadingMoreHistory"
+                                           OnClick="LoadOlderHistoryAsync">
+                                    @(isLoadingMoreHistory ? "Loading..." : "Load older periods")
+                                </MudButton>
                             </div>
                         }
                     }

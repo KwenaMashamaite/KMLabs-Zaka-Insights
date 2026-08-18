@@ -15,6 +15,7 @@ internal sealed class RecordingBudgetService : IBudgetService
     internal DateTime? RequestedProposalMonth { get; private set; }
     internal DateTime? RequestedBudgetMonth { get; private set; }
     internal string? RequestedBudgetItemName { get; private set; }
+    internal (DateTime FromMonth, DateTime ToMonth)? RequestedSpendSummaryRange { get; private set; }
     internal CreateBudgetRequest? CreateBudgetRequest { get; private set; }
     internal (int Id, UpdateBudgetRequest Request)? UpdateBudgetCall { get; private set; }
     internal int? FinalizedBudgetId { get; private set; }
@@ -29,6 +30,7 @@ internal sealed class RecordingBudgetService : IBudgetService
         RequestedProposalMonth = null;
         RequestedBudgetMonth = null;
         RequestedBudgetItemName = null;
+        RequestedSpendSummaryRange = null;
         CreateBudgetRequest = null;
         UpdateBudgetCall = null;
         FinalizedBudgetId = null;
@@ -117,6 +119,45 @@ internal sealed class RecordingBudgetService : IBudgetService
     {
         ThrowIfFailed(nameof(GetBudgetsAsync));
         return Task.FromResult(Budgets);
+    }
+
+    public Task<IReadOnlyList<BudgetPeriodInfo>> GetBudgetPeriodsAsync(
+        CancellationToken ct = default)
+    {
+        ThrowIfFailed(nameof(GetBudgetPeriodsAsync));
+        IReadOnlyList<BudgetPeriodInfo> periods = Budgets
+            .Select(budget => new BudgetPeriodInfo(
+                budget.Id,
+                budget.Month,
+                budget.PeriodStartDate,
+                budget.PeriodEndDate))
+            .ToList();
+        return Task.FromResult(periods);
+    }
+
+    public Task<IReadOnlyList<BudgetItemSpendSummary>> GetBudgetItemSpendSummariesAsync(
+        DateTime fromBudgetMonth,
+        DateTime toBudgetMonth,
+        CancellationToken ct = default)
+    {
+        ThrowIfFailed(nameof(GetBudgetItemSpendSummariesAsync));
+        RequestedSpendSummaryRange = (fromBudgetMonth, toBudgetMonth);
+        IReadOnlyList<BudgetItemSpendSummary> summaries = BudgetItems
+            .Where(item => !item.IsSystemGenerated && !item.IsComponent)
+            .Where(item => item.BudgetId.HasValue && item.BudgetMonth.HasValue)
+            .Where(item => item.BudgetMonth!.Value.Date >= fromBudgetMonth.Date)
+            .Where(item => item.BudgetMonth!.Value.Date <= toBudgetMonth.Date)
+            .Select(item => new BudgetItemSpendSummary(
+                item.Id,
+                item.BudgetId!.Value,
+                item.BudgetMonth!.Value,
+                item.Name,
+                item.Amount,
+                item.SpentAmount,
+                item.IsMinimumAmount,
+                item.TransactionCategoryName))
+            .ToList();
+        return Task.FromResult(summaries);
     }
 
     public Task<BudgetPeriodProposal> GetBudgetPeriodProposalAsync(

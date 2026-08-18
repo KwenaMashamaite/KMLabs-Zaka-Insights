@@ -429,6 +429,88 @@ public sealed class BudgetServiceTests
     }
 
     [Test]
+    public async Task GetBudgetPeriodsAsync_ReturnsLightweightPeriodsNewestFirst()
+    {
+        var multiMonthBudget = CreateBudgetEntity(1, CurrentUserId, new DateTime(2025, 1, 1));
+        multiMonthBudget.ToMonth = new DateTime(2025, 3, 1, 0, 0, 0, DateTimeKind.Utc);
+        _budgetsDb.Budgets.AddRange(
+            multiMonthBudget,
+            CreateBudgetEntity(2, "another-user", new DateTime(2025, 4, 1)));
+        await _budgetsDb.SaveChangesAsync();
+
+        var result = await _service.GetBudgetPeriodsAsync();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.Select(period => period.Id), Is.EqualTo(new[] { 1, 1, 1 }));
+            Assert.That(
+                result.Select(period => period.Month),
+                Is.EqualTo(new[]
+                {
+                    new DateTime(2025, 3, 1, 0, 0, 0, DateTimeKind.Utc),
+                    new DateTime(2025, 2, 1, 0, 0, 0, DateTimeKind.Utc),
+                    new DateTime(2025, 1, 1, 0, 0, 0, DateTimeKind.Utc)
+                }));
+            Assert.That(result[0].PeriodStartDate, Is.EqualTo(new DateTime(2025, 2, 27)));
+            Assert.That(result[0].PeriodEndDate, Is.EqualTo(new DateTime(2025, 3, 26)));
+        });
+    }
+
+    [Test]
+    public async Task GetBudgetItemSpendSummariesAsync_ReturnsBoundedCustomerManagedItems()
+    {
+        var month = new DateTime(2025, 3, 1, 0, 0, 0, DateTimeKind.Utc);
+        var budget = CreateBudgetEntity(1, CurrentUserId, month);
+        var reportableItem = CreateBudgetItemEntity(11, CurrentUserId, budget, month);
+        reportableItem.Name = "Groceries";
+        reportableItem.Amount = 500m;
+        reportableItem.Rules.Add(new BudgetRuleEntity
+        {
+            UserId = CurrentUserId,
+            Provider = "Capitec",
+            Category = "Food"
+        });
+        var systemItem = CreateBudgetItemEntity(12, CurrentUserId, budget, month);
+        systemItem.IsSystemGenerated = true;
+        var outsideRangeItem = CreateBudgetItemEntity(
+            13,
+            CurrentUserId,
+            budget,
+            month.AddMonths(-1));
+        budget.BudgetItems.Add(reportableItem);
+        budget.BudgetItems.Add(systemItem);
+        budget.BudgetItems.Add(outsideRangeItem);
+        _budgetsDb.Budgets.Add(budget);
+        await _budgetsDb.SaveChangesAsync();
+        _capitecBankService
+            .GetTransactionsAsync(
+                Arg.Any<CapitecBankTransactionFilter>(),
+                Arg.Any<CancellationToken>())
+            .Returns(
+            [
+                CreateCapitecTransaction(
+                    1,
+                    month,
+                    "Corner Market",
+                    "Food",
+                    125.50m)
+            ]);
+
+        var result = await _service.GetBudgetItemSpendSummariesAsync(month, month);
+
+        Assert.That(result, Has.Count.EqualTo(1));
+        Assert.Multiple(() =>
+        {
+            Assert.That(result[0].BudgetItemId, Is.EqualTo(11));
+            Assert.That(result[0].BudgetId, Is.EqualTo(1));
+            Assert.That(result[0].BudgetMonth, Is.EqualTo(month));
+            Assert.That(result[0].Name, Is.EqualTo("Groceries"));
+            Assert.That(result[0].Target, Is.EqualTo(500m));
+            Assert.That(result[0].Spent, Is.EqualTo(125.50m));
+        });
+    }
+
+    [Test]
     public async Task GetBudgetItemsAsync_ReturnsOnlyCurrentUsersItemsInDisplayOrder()
     {
         _budgetsDb.BudgetItems.AddRange(
