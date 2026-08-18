@@ -33,22 +33,29 @@
                     </MudButton>
                 </MudButtonGroup>
 
-                <div class="reports-period-control">
-                    <MudSelect T="string"
-                               Label="Budget month"
-                               Variant="Variant.Outlined"
-                               Margin="Margin.Dense"
-                               Value="selectedSalaryKey"
-                               ValueChanged="OnSalaryPeriodChanged"
-                               Disabled="isLoading || salaries.Count == 0">
-                        @foreach (var salary in salaries)
-                        {
-                            <MudSelectItem T="string" Value="@GetSalaryKey(salary)">
-                                @FormatMonth(salary.Month)
-                            </MudSelectItem>
-                        }
-                    </MudSelect>
-                </div>
+                @if (selectedReportView == ReportView.History)
+                {
+                    <div class="reports-period-control reports-period-control-placeholder" aria-hidden="true"></div>
+                }
+                else
+                {
+                    <div class="reports-period-control">
+                        <MudSelect T="string"
+                                   Label="Budget month"
+                                   Variant="Variant.Outlined"
+                                   Margin="Margin.Dense"
+                                   Value="selectedSalaryKey"
+                                   ValueChanged="OnSalaryPeriodChanged"
+                                   Disabled="isLoading || salaries.Count == 0">
+                            @foreach (var salary in salaries)
+                            {
+                                <MudSelectItem T="string" Value="@GetSalaryKey(salary)">
+                                    @FormatMonth(salary.Month)
+                                </MudSelectItem>
+                            }
+                        </MudSelect>
+                    </div>
+                }
             </div>
         </div>
 
