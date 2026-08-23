@@ -88,8 +88,8 @@ jobs:
             exit 1
           fi
 
-          release_tag="mobile-v${mobile_version}"
-          release_name="ZakaInsights Mobile ${mobile_version}"
+          release_tag="zakainsights-mobile-v${mobile_version}-build.${GITHUB_RUN_NUMBER}"
+          release_name="ZakaInsights Mobile ${mobile_version} (Build ${GITHUB_RUN_NUMBER})"
           apk_path="$RUNNER_TEMP/zakainsights-android.apk"
 
           if gh release view "$release_tag" > /dev/null 2>&1; then
@@ -98,6 +98,5 @@ jobs:
             gh release create "$release_tag" "$apk_path#ZakaInsights-${mobile_version}.apk" \
               --target "$GITHUB_SHA" \
               --title "$release_name" \
-              --latest \
-              --generate-notes
+              --latest
           fi
