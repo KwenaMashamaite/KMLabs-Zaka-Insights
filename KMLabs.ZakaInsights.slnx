@@ -1,13 +1,13 @@
 <Solution>
-  <Project Path="KMLabs.ZakaInsights.Agents/KMLabs.ZakaInsights.Agents.csproj" Id="88dd949c-14e4-4ac1-a9b6-c7e41f9eba02" />
-  <Project Path="KMLabs.ZakaInsights.Api/KMLabs.ZakaInsights.Api.csproj" Id="c820d6ca-51f6-403c-9858-670edf8cf00c" />
-  <Project Path="KMLabs.ZakaInsights.Api.IntegrationTests/KMLabs.ZakaInsights.Api.IntegrationTests.csproj" />
-  <Project Path="KMLabs.ZakaInsights.Application/KMLabs.ZakaInsights.Application.csproj" Id="ecf28b43-69b7-4283-afbb-dfde02579b06" />
-  <Project Path="KMLabs.ZakaInsights.Application.Tests/KMLabs.ZakaInsights.Application.Tests.csproj" />
-  <Project Path="KMLabs.ZakaInsights.DataAccess/KMLabs.ZakaInsights.DataAccess.csproj" Id="a7fd1ef9-ad52-487c-8b19-b32e0ea60881" />
-  <Project Path="KMLabs.ZakaInsights.DataAccess.Tests/KMLabs.ZakaInsights.DataAccess.Tests.csproj" />
-  <Project Path="KMLabs.ZakaInsights.Domain/KMLabs.ZakaInsights.Domain.csproj" />
-  <Project Path="KMLabs.ZakaInsights.DTOs/KMLabs.ZakaInsights.DTOs.csproj" Id="f3a2b1c4-8d5e-4f6a-b7c8-d9e0f1a2b3c4" />
-  <Project Path="KMLabs.ZakaInsights.DocumentsImporter/KMLabs.ZakaInsights.DocumentsImporter.csproj" Id="a75b5fe8-beec-431c-9166-784fa064b63d" />
+  <Project Path="KMLabs.ZakaInsights.Backend/KMLabs.ZakaInsights.Agents/KMLabs.ZakaInsights.Agents.csproj" Id="88dd949c-14e4-4ac1-a9b6-c7e41f9eba02" />
+  <Project Path="KMLabs.ZakaInsights.Backend/KMLabs.ZakaInsights.Api/KMLabs.ZakaInsights.Api.csproj" Id="c820d6ca-51f6-403c-9858-670edf8cf00c" />
+  <Project Path="KMLabs.ZakaInsights.Backend/KMLabs.ZakaInsights.Api.IntegrationTests/KMLabs.ZakaInsights.Api.IntegrationTests.csproj" />
+  <Project Path="KMLabs.ZakaInsights.Backend/KMLabs.ZakaInsights.Application/KMLabs.ZakaInsights.Application.csproj" Id="ecf28b43-69b7-4283-afbb-dfde02579b06" />
+  <Project Path="KMLabs.ZakaInsights.Backend/KMLabs.ZakaInsights.Application.Tests/KMLabs.ZakaInsights.Application.Tests.csproj" />
+  <Project Path="KMLabs.ZakaInsights.Backend/KMLabs.ZakaInsights.DataAccess/KMLabs.ZakaInsights.DataAccess.csproj" Id="a7fd1ef9-ad52-487c-8b19-b32e0ea60881" />
+  <Project Path="KMLabs.ZakaInsights.Backend/KMLabs.ZakaInsights.DataAccess.Tests/KMLabs.ZakaInsights.DataAccess.Tests.csproj" />
+  <Project Path="KMLabs.ZakaInsights.Backend/KMLabs.ZakaInsights.Domain/KMLabs.ZakaInsights.Domain.csproj" />
+  <Project Path="KMLabs.ZakaInsights.Backend/KMLabs.ZakaInsights.DTOs/KMLabs.ZakaInsights.DTOs.csproj" Id="f3a2b1c4-8d5e-4f6a-b7c8-d9e0f1a2b3c4" />
+  <Project Path="KMLabs.ZakaInsights.Backend/KMLabs.ZakaInsights.DocumentsImporter/KMLabs.ZakaInsights.DocumentsImporter.csproj" Id="a75b5fe8-beec-431c-9166-784fa064b63d" />
   <Project Path="KMLabs.ZakaInsights.Web/KMLabs.ZakaInsights.Web.csproj" Id="961dc39d-d0ac-4a69-975e-0125cab224d0" />
 </Solution>

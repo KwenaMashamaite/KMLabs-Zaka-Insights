@@ -66,8 +66,8 @@ namespace KMLabs.ZakaInsights.Web.Features.Accounts.Pages
         private CreditUtilizationPeriod utilizationPeriod = CreditUtilizationPeriod.SixMonths;
         private DateTime? utilizationFromDate = new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1).AddMonths(-5);
         private DateTime? utilizationToDate = DateTime.Today;
-        private readonly ApexCharts.ApexChartOptions<MonthlyCreditUtilizationPoint> utilizationChartOptions =
-            CreateUtilizationChartOptions();
+        private ApexCharts.ApexChartOptions<MonthlyCreditUtilizationPoint> utilizationChartOptions =>
+            CreateUtilizationChartOptions(UtilizationChartCreditLimit);
 
         private static IReadOnlyList<FinancialProvider> ProviderOptions => FinancialProviders.All;
 
@@ -135,6 +135,8 @@ namespace KMLabs.ZakaInsights.Web.Features.Accounts.Pages
             .ToList();
 
         private bool IsUtilizationCustomDateRange => utilizationPeriod == CreditUtilizationPeriod.Custom;
+
+        private decimal UtilizationChartCreditLimit => combinedCreditUtilization?.CreditLimit ?? 0m;
 
         private bool IsSaveDisabled => isSaving || string.IsNullOrWhiteSpace(accountName);
 
@@ -575,7 +577,8 @@ namespace KMLabs.ZakaInsights.Web.Features.Accounts.Pages
             return displayValue.ToString("dd MMM yyyy HH:mm", CultureInfo.InvariantCulture);
         }
 
-        private static ApexCharts.ApexChartOptions<MonthlyCreditUtilizationPoint> CreateUtilizationChartOptions()
+        private static ApexCharts.ApexChartOptions<MonthlyCreditUtilizationPoint> CreateUtilizationChartOptions(
+            decimal creditLimit)
         {
             var options = new ApexCharts.ApexChartOptions<MonthlyCreditUtilizationPoint>
             {
@@ -664,6 +667,8 @@ namespace KMLabs.ZakaInsights.Web.Features.Accounts.Pages
                     new ApexCharts.YAxis
                     {
                         Opposite = true,
+                        Min = 0,
+                        Max = creditLimit > 0m ? creditLimit : null,
                         Title = new ApexCharts.AxisTitle
                         {
                             Text = "Balance used"

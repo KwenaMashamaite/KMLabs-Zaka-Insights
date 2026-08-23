@@ -1,0 +1,1273 @@
+using AutoMapper;
+using KMLabs.Queueing.Interfaces;
+using KMLabs.ZakaInsights.Application.Interfaces;
+using KMLabs.ZakaInsights.Application.Mapping;
+using KMLabs.ZakaInsights.Application.Models.Budgets;
+using KMLabs.ZakaInsights.Application.Options;
+using KMLabs.ZakaInsights.Application.Security;
+using KMLabs.ZakaInsights.Application.Services;
+using KMLabs.ZakaInsights.DataAccess.Budgets.Context;
+using KMLabs.ZakaInsights.DataAccess.Categorization.Context;
+using KMLabs.ZakaInsights.DTOs.Banking.Capitec;
+using KMLabs.ZakaInsights.DTOs.Banking.Discovery;
+using KMLabs.ZakaInsights.DTOs.Budgets;
+using KMLabs.ZakaInsights.DTOs.Rules;
+using KMLabs.ZakaInsights.DTOs.Salary;
+using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Logging;
+using NSubstitute;
+using BudgetEntity = KMLabs.ZakaInsights.DataAccess.Budgets.Entities.Budget;
+using BudgetItemEntity = KMLabs.ZakaInsights.DataAccess.Budgets.Entities.BudgetItem;
+using BudgetComponentEntity = KMLabs.ZakaInsights.DataAccess.Budgets.Entities.BudgetComponent;
+using BudgetRuleEntity = KMLabs.ZakaInsights.DataAccess.Budgets.Entities.BudgetRule;
+using EntityDescriptionMatchType = KMLabs.ZakaInsights.DataAccess.Rules.DescriptionMatchType;
+
+namespace KMLabs.ZakaInsights.Application.Tests.Services;
+
+public sealed class BudgetServiceTests
+{
+    private const string CurrentUserId = "current-user";
+    private const int PayDay = 27;
+
+    private SqliteConnection _budgetConnection = null!;
+    private SqliteConnection _categorizationConnection = null!;
+    private BudgetsDbContext _budgetsDb = null!;
+    private CategorizationDbContext _categorizationDb = null!;
+    private ICapitecBankService _capitecBankService = null!;
+    private IDiscoveryBankService _discoveryBankService = null!;
+    private ITransactionCategorizationService _categorizationService = null!;
+    private ISalaryService _salaryService = null!;
+    private IBudgetPeriodNotificationService _notificationService = null!;
+    private IMessageQueuePublisher _queuePublisher = null!;
+    private BudgetService _service = null!;
+
+    [SetUp]
+    public async Task SetUp()
+    {
+        _budgetConnection = new SqliteConnection("Data Source=:memory:");
+        _categorizationConnection = new SqliteConnection("Data Source=:memory:");
+        await _budgetConnection.OpenAsync();
+        await _categorizationConnection.OpenAsync();
+
+        var encryptor = new TestDataEncryptor();
+        _budgetsDb = new BudgetsDbContext(
+            new DbContextOptionsBuilder<BudgetsDbContext>()
+                .UseSqlite(_budgetConnection)
+                .Options,
+            encryptor);
+        _categorizationDb = new CategorizationDbContext(
+            new DbContextOptionsBuilder<CategorizationDbContext>()
+                .UseSqlite(_categorizationConnection)
+                .Options);
+        await _budgetsDb.Database.EnsureCreatedAsync();
+        await _categorizationDb.Database.EnsureCreatedAsync();
+
+        _capitecBankService = Substitute.For<ICapitecBankService>();
+        _discoveryBankService = Substitute.For<IDiscoveryBankService>();
+        _categorizationService = Substitute.For<ITransactionCategorizationService>();
+        _salaryService = Substitute.For<ISalaryService>();
+        _notificationService = Substitute.For<IBudgetPeriodNotificationService>();
+        _queuePublisher = Substitute.For<IMessageQueuePublisher>();
+
+        _capitecBankService
+            .GetTransactionsAsync(Arg.Any<CapitecBankTransactionFilter>(), Arg.Any<CancellationToken>())
+            .Returns(Array.Empty<CapitecBankTransaction>());
+        _discoveryBankService
+            .GetTransactionsAsync(Arg.Any<DiscoveryBankTransactionFilter>(), Arg.Any<CancellationToken>())
+            .Returns(Array.Empty<DiscoveryBankTransaction>());
+        _capitecBankService.GetTransactionCategoriesAsync(Arg.Any<CancellationToken>())
+            .Returns(Array.Empty<string>());
+        _discoveryBankService.GetTransactionCategoriesAsync(Arg.Any<CancellationToken>())
+            .Returns(Array.Empty<string>());
+
+        var currentUser = Substitute.For<ICurrentUserContext>();
+        currentUser.UserId.Returns(CurrentUserId);
+        var mapperConfiguration = new MapperConfiguration(
+            configuration => configuration.AddProfile<BudgetMappingProfile>(),
+            NullLoggerFactory.Instance);
+
+        _service = new BudgetService(
+            _budgetsDb,
+            _categorizationDb,
+            _capitecBankService,
+            _discoveryBankService,
+            _categorizationService,
+            _salaryService,
+            Substitute.For<IUserSettingsService>(),
+            _notificationService,
+            _queuePublisher,
+            Microsoft.Extensions.Options.Options.Create(
+                new BudgetFinalizationQueueOptions { QueueName = "budget-finalization" }),
+            currentUser,
+            NullLogger<BudgetService>.Instance,
+            mapperConfiguration.CreateMapper());
+    }
+
+    [TearDown]
+    public async Task TearDown()
+    {
+        await _budgetsDb.DisposeAsync();
+        await _categorizationDb.DisposeAsync();
+        await _budgetConnection.DisposeAsync();
+        await _categorizationConnection.DisposeAsync();
+    }
+
+    [Test]
+    public async Task GetBudgetPeriodProposalAsync_NormalizesMonthAndUsesPreviousPayslipNettPay()
+    {
+        var requestedMonth = new DateTime(2026, 7, 26);
+        _salaryService.GetPaySlipAsync(
+                new DateTime(2026, 6, 1),
+                Arg.Any<CancellationToken>())
+            .Returns(CreatePaySlip(new DateTime(2026, 6, 1), 25_000m));
+
+        var result = await _service.GetBudgetPeriodProposalAsync(requestedMonth);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.BudgetMonth, Is.EqualTo(new DateTime(2026, 7, 1, 0, 0, 0, DateTimeKind.Utc)));
+            Assert.That(result.SalaryIncome, Is.EqualTo(25_000m));
+        });
+    }
+
+    [Test]
+    public void GetBudgetPeriodProposalAsync_WhenPayslipIsMissing_ThrowsActionableError()
+    {
+        _salaryService.GetPaySlipAsync(Arg.Any<DateTime>(), Arg.Any<CancellationToken>())
+            .Returns((PaySlip?)null);
+
+        var exception = Assert.ThrowsAsync<InvalidOperationException>(
+            () => _service.GetBudgetPeriodProposalAsync(new DateTime(2026, 7, 1)));
+
+        Assert.That(
+            exception!.Message,
+            Is.EqualTo(
+                "No payslip was found for June 2026. Upload that payslip before creating the July 2026 budget period."));
+    }
+
+    [TestCase(0, PayDay, "Budget amount must be greater than zero.")]
+    [TestCase(-1, PayDay, "Budget amount must be greater than zero.")]
+    [TestCase(1000, 0, "Pay day must be a valid day of the month.")]
+    [TestCase(1000, 32, "Pay day must be a valid day of the month.")]
+    public void CreateBudgetAsync_WithInvalidAmountOrPayDay_Throws(
+        decimal amount,
+        int payDay,
+        string expectedMessage)
+    {
+        var month = new DateTime(2026, 7, 1);
+
+        var exception = Assert.ThrowsAsync<InvalidOperationException>(
+            () => _service.CreateBudgetAsync(
+                new CreateBudgetRequest(amount, payDay, month, month, true)));
+
+        Assert.That(exception!.Message, Is.EqualTo(expectedMessage));
+    }
+
+    [Test]
+    public void CreateBudgetAsync_WhenStartMonthIsAfterEndMonth_Throws()
+    {
+        var exception = Assert.ThrowsAsync<InvalidOperationException>(
+            () => _service.CreateBudgetAsync(
+                new CreateBudgetRequest(
+                    1000m,
+                    PayDay,
+                    new DateTime(2026, 8, 1),
+                    new DateTime(2026, 7, 1),
+                    true)));
+
+        Assert.That(exception!.Message, Is.EqualTo("Budget start month cannot be after the end month."));
+    }
+
+    [Test]
+    public void CreateBudgetAsync_WithMultipleMonths_Throws()
+    {
+        var exception = Assert.ThrowsAsync<InvalidOperationException>(
+            () => _service.CreateBudgetAsync(
+                new CreateBudgetRequest(
+                    1000m,
+                    PayDay,
+                    new DateTime(2026, 7, 1),
+                    new DateTime(2026, 8, 1),
+                    true)));
+
+        Assert.That(exception!.Message, Is.EqualTo("Create one budget period at a time."));
+    }
+
+    [Test]
+    public void CreateBudgetAsync_WhenNotConfirmed_ThrowsAfterValidatingPayslip()
+    {
+        var month = new DateTime(2026, 7, 1);
+        _salaryService.GetPaySlipAsync(Arg.Any<DateTime>(), Arg.Any<CancellationToken>())
+            .Returns(CreatePaySlip(month.AddMonths(-1), 1000m));
+
+        var exception = Assert.ThrowsAsync<InvalidOperationException>(
+            () => _service.CreateBudgetAsync(
+                new CreateBudgetRequest(1000m, PayDay, month, month, false)));
+
+        Assert.That(exception!.Message, Is.EqualTo("Confirm the budget before saving it."));
+    }
+
+    [Test]
+    public async Task CreateBudgetAsync_WhenMonthAlreadyExists_ThrowsWithoutAddingBudget()
+    {
+        var month = new DateTime(2026, 7, 1, 0, 0, 0, DateTimeKind.Utc);
+        _budgetsDb.Budgets.Add(CreateBudgetEntity(1, CurrentUserId, month));
+        await _budgetsDb.SaveChangesAsync();
+        _salaryService.GetPaySlipAsync(Arg.Any<DateTime>(), Arg.Any<CancellationToken>())
+            .Returns(CreatePaySlip(month.AddMonths(-1), 1000m));
+
+        var exception = Assert.ThrowsAsync<InvalidOperationException>(
+            () => _service.CreateBudgetAsync(
+                new CreateBudgetRequest(1000m, PayDay, month, month, true)));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                exception!.Message,
+                Is.EqualTo(
+                    "A budget is already set for one or more selected months. Edit the existing budget instead."));
+            Assert.That(_budgetsDb.Budgets.Count(), Is.EqualTo(1));
+        });
+    }
+
+    [Test]
+    public async Task CreateBudgetAsync_PersistsConfirmedBudgetForCurrentUser()
+    {
+        var month = GetActiveSalaryMonth(PayDay);
+        _salaryService.GetPaySlipAsync(month.AddMonths(-1), Arg.Any<CancellationToken>())
+            .Returns(CreatePaySlip(month.AddMonths(-1), 4_000m));
+
+        var result = await _service.CreateBudgetAsync(
+            new CreateBudgetRequest(4_000m, PayDay, month, month, true));
+
+        var entity = await _budgetsDb.Budgets.SingleAsync();
+        Assert.Multiple(() =>
+        {
+            Assert.That(entity.UserId, Is.EqualTo(CurrentUserId));
+            Assert.That(entity.IsCommitted, Is.True);
+            Assert.That(result.Single().Amount, Is.EqualTo(4_000m));
+            Assert.That(
+                _budgetsDb.BudgetItems.Count(item => item.IsSystemGenerated),
+                Is.EqualTo(2));
+        });
+        await _notificationService.Received(1).NotifyBudgetPeriodsCreatedAsync(
+            Arg.Is<IReadOnlyList<CreatedBudgetPeriod>>(periods => periods.Count == 1),
+            Arg.Any<CancellationToken>());
+    }
+
+    [Test]
+    public void UpdateBudgetAsync_WhenBudgetDoesNotExist_Throws()
+    {
+        var month = new DateTime(2027, 1, 1);
+
+        var exception = Assert.ThrowsAsync<InvalidOperationException>(
+            () => _service.UpdateBudgetAsync(
+                999,
+                new UpdateBudgetRequest(1000m, PayDay, month, month)));
+
+        Assert.That(exception!.Message, Is.EqualTo("Budget not found."));
+    }
+
+    [Test]
+    public async Task UpdateBudgetAsync_WhenBudgetIsFinalized_Throws()
+    {
+        var month = new DateTime(2027, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+        var budget = CreateBudgetEntity(1, CurrentUserId, month);
+        budget.IsFinalized = true;
+        _budgetsDb.Budgets.Add(budget);
+        await _budgetsDb.SaveChangesAsync();
+
+        var exception = Assert.ThrowsAsync<InvalidOperationException>(
+            () => _service.UpdateBudgetAsync(
+                1,
+                new UpdateBudgetRequest(1200m, PayDay, month, month)));
+
+        Assert.That(
+            exception!.Message,
+            Is.EqualTo(
+                "This budget has been finalized. Its budget items can no longer be added, changed, or removed."));
+    }
+
+    [Test]
+    public async Task UpdateBudgetAsync_WhenAllocationsExist_Throws()
+    {
+        var month = new DateTime(2027, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+        var budget = CreateBudgetEntity(1, CurrentUserId, month);
+        budget.BudgetItems.Add(CreateBudgetItemEntity(1, CurrentUserId, budget, month));
+        _budgetsDb.Budgets.Add(budget);
+        await _budgetsDb.SaveChangesAsync();
+
+        var exception = Assert.ThrowsAsync<InvalidOperationException>(
+            () => _service.UpdateBudgetAsync(
+                1,
+                new UpdateBudgetRequest(1200m, PayDay, month, month)));
+
+        Assert.That(
+            exception!.Message,
+            Is.EqualTo("This budget has already been confirmed and can no longer be changed."));
+    }
+
+    [Test]
+    public async Task UpdateBudgetAsync_UpdatesUnallocatedBudget()
+    {
+        var month = new DateTime(2027, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+        _budgetsDb.Budgets.Add(CreateBudgetEntity(1, CurrentUserId, month));
+        await _budgetsDb.SaveChangesAsync();
+
+        var result = await _service.UpdateBudgetAsync(
+            1,
+            new UpdateBudgetRequest(1_500m, 15, month, month));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.Single().Amount, Is.EqualTo(1_500m));
+            Assert.That(result.Single().PayDay, Is.EqualTo(15));
+        });
+    }
+
+    [Test]
+    public void FinalizeBudgetAsync_WhenBudgetDoesNotExist_Throws()
+    {
+        var exception = Assert.ThrowsAsync<InvalidOperationException>(
+            () => _service.FinalizeBudgetAsync(999));
+
+        Assert.That(exception!.Message, Is.EqualTo("Budget not found."));
+    }
+
+    [Test]
+    public async Task FinalizeBudgetAsync_WhenPeriodIsStillOpen_Throws()
+    {
+        var month = GetActiveSalaryMonth(PayDay);
+        _budgetsDb.Budgets.Add(CreateBudgetEntity(1, CurrentUserId, month));
+        await _budgetsDb.SaveChangesAsync();
+
+        var exception = Assert.ThrowsAsync<InvalidOperationException>(
+            () => _service.FinalizeBudgetAsync(1));
+
+        Assert.That(exception!.Message, Does.StartWith("This budget can only be finalized after the period closes on"));
+    }
+
+    [Test]
+    public async Task FinalizeBudgetAsync_WhenAlreadyFinalized_IsIdempotent()
+    {
+        var month = new DateTime(2025, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+        var budget = CreateBudgetEntity(1, CurrentUserId, month);
+        budget.IsFinalized = true;
+        budget.FinalizedAtUtc = DateTime.UtcNow.AddDays(-1);
+        _budgetsDb.Budgets.Add(budget);
+        await _budgetsDb.SaveChangesAsync();
+
+        var result = await _service.FinalizeBudgetAsync(1);
+
+        Assert.That(result.IsFinalized, Is.True);
+        await _queuePublisher.DidNotReceive().PublishAsync(
+            Arg.Any<string>(),
+            Arg.Any<BudgetFinalizationWorkItem>(),
+            Arg.Any<CancellationToken>());
+    }
+
+    [Test]
+    public async Task FinalizeBudgetAsync_ClosesBudgetAndQueuesIndependentWorkItems()
+    {
+        var month = new DateTime(2025, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+        _budgetsDb.Budgets.Add(CreateBudgetEntity(1, CurrentUserId, month));
+        await _budgetsDb.SaveChangesAsync();
+
+        var result = await _service.FinalizeBudgetAsync(1);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.IsFinalized, Is.True);
+            Assert.That(_budgetsDb.Budgets.Single().FinalizedAtUtc, Is.Not.Null);
+        });
+        await _queuePublisher.Received(1).PublishAsync(
+            "budget-finalization",
+            Arg.Is<BudgetFinalizationWorkItem>(
+                item => item.BudgetId == 1 &&
+                    item.UserId == CurrentUserId &&
+                    item.WorkType == BudgetFinalizationWorkType.DocumentDelivery),
+            CancellationToken.None);
+        await _queuePublisher.Received(1).PublishAsync(
+            "budget-finalization",
+            Arg.Is<BudgetFinalizationWorkItem>(
+                item => item.WorkType == BudgetFinalizationWorkType.Notification),
+            CancellationToken.None);
+    }
+
+    [Test]
+    public async Task GetRuleOptionsAsync_DeduplicatesAndSortsProviderCategories()
+    {
+        _capitecBankService.GetTransactionCategoriesAsync(Arg.Any<CancellationToken>())
+            .Returns(["Utilities", "food", "Food"]);
+        _discoveryBankService.GetTransactionCategoriesAsync(Arg.Any<CancellationToken>())
+            .Returns(["Travel", "bank fees", "Travel"]);
+
+        var result = await _service.GetRuleOptionsAsync();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result, Has.Count.EqualTo(2));
+            Assert.That(result[0].Categories, Is.EqualTo(new[] { "food", "Utilities" }).IgnoreCase);
+            Assert.That(result[1].Categories, Is.EqualTo(new[] { "bank fees", "Travel" }).IgnoreCase);
+        });
+    }
+
+    [Test]
+    public async Task GetBudgetsAsync_ReturnsOnlyCurrentUsersBudgetsNewestFirst()
+    {
+        _budgetsDb.Budgets.AddRange(
+            CreateBudgetEntity(1, CurrentUserId, new DateTime(2025, 1, 1)),
+            CreateBudgetEntity(2, CurrentUserId, new DateTime(2025, 3, 1)),
+            CreateBudgetEntity(3, "another-user", new DateTime(2025, 4, 1)));
+        await _budgetsDb.SaveChangesAsync();
+
+        var result = await _service.GetBudgetsAsync();
+
+        Assert.That(result.Select(budget => budget.Id), Is.EqualTo(new[] { 2, 1 }));
+    }
+
+    [Test]
+    public async Task GetBudgetPeriodsAsync_ReturnsLightweightPeriodsNewestFirst()
+    {
+        var multiMonthBudget = CreateBudgetEntity(1, CurrentUserId, new DateTime(2025, 1, 1));
+        multiMonthBudget.ToMonth = new DateTime(2025, 3, 1, 0, 0, 0, DateTimeKind.Utc);
+        _budgetsDb.Budgets.AddRange(
+            multiMonthBudget,
+            CreateBudgetEntity(2, "another-user", new DateTime(2025, 4, 1)));
+        await _budgetsDb.SaveChangesAsync();
+
+        var result = await _service.GetBudgetPeriodsAsync();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.Select(period => period.Id), Is.EqualTo(new[] { 1, 1, 1 }));
+            Assert.That(
+                result.Select(period => period.Month),
+                Is.EqualTo(new[]
+                {
+                    new DateTime(2025, 3, 1, 0, 0, 0, DateTimeKind.Utc),
+                    new DateTime(2025, 2, 1, 0, 0, 0, DateTimeKind.Utc),
+                    new DateTime(2025, 1, 1, 0, 0, 0, DateTimeKind.Utc)
+                }));
+            Assert.That(result[0].PeriodStartDate, Is.EqualTo(new DateTime(2025, 2, 27)));
+            Assert.That(result[0].PeriodEndDate, Is.EqualTo(new DateTime(2025, 3, 26)));
+        });
+    }
+
+    [Test]
+    public async Task GetBudgetItemSpendSummariesAsync_ReturnsBoundedCustomerManagedItems()
+    {
+        var month = new DateTime(2025, 3, 1, 0, 0, 0, DateTimeKind.Utc);
+        var budget = CreateBudgetEntity(1, CurrentUserId, month);
+        var reportableItem = CreateBudgetItemEntity(11, CurrentUserId, budget, month);
+        reportableItem.Name = "Groceries";
+        reportableItem.Amount = 500m;
+        reportableItem.Rules.Add(new BudgetRuleEntity
+        {
+            UserId = CurrentUserId,
+            Provider = "Capitec",
+            Category = "Food"
+        });
+        var systemItem = CreateBudgetItemEntity(12, CurrentUserId, budget, month);
+        systemItem.IsSystemGenerated = true;
+        var outsideRangeItem = CreateBudgetItemEntity(
+            13,
+            CurrentUserId,
+            budget,
+            month.AddMonths(-1));
+        budget.BudgetItems.Add(reportableItem);
+        budget.BudgetItems.Add(systemItem);
+        budget.BudgetItems.Add(outsideRangeItem);
+        _budgetsDb.Budgets.Add(budget);
+        await _budgetsDb.SaveChangesAsync();
+        _capitecBankService
+            .GetTransactionsAsync(
+                Arg.Any<CapitecBankTransactionFilter>(),
+                Arg.Any<CancellationToken>())
+            .Returns(
+            [
+                CreateCapitecTransaction(
+                    1,
+                    month,
+                    "Corner Market",
+                    "Food",
+                    125.50m)
+            ]);
+
+        var result = await _service.GetBudgetItemSpendSummariesAsync(month, month);
+
+        Assert.That(result, Has.Count.EqualTo(1));
+        Assert.Multiple(() =>
+        {
+            Assert.That(result[0].BudgetItemId, Is.EqualTo(11));
+            Assert.That(result[0].BudgetId, Is.EqualTo(1));
+            Assert.That(result[0].BudgetMonth, Is.EqualTo(month));
+            Assert.That(result[0].Name, Is.EqualTo("Groceries"));
+            Assert.That(result[0].Target, Is.EqualTo(500m));
+            Assert.That(result[0].Spent, Is.EqualTo(125.50m));
+        });
+    }
+
+    [Test]
+    public async Task GetBudgetItemsAsync_ReturnsOnlyCurrentUsersItemsInDisplayOrder()
+    {
+        _budgetsDb.BudgetItems.AddRange(
+            CreateStandaloneBudgetItem(1, CurrentUserId, "Zebra"),
+            CreateStandaloneBudgetItem(2, CurrentUserId, "Alpha"),
+            CreateStandaloneBudgetItem(3, "another-user", "Private"));
+        await _budgetsDb.SaveChangesAsync();
+
+        var result = await _service.GetBudgetItemsAsync();
+
+        Assert.That(result.Select(item => item.Name), Is.EqualTo(new[] { "Alpha", "Zebra" }));
+    }
+
+    [TestCase("", 100, 1, true, true, "Budget item name is required.")]
+    [TestCase("Food", 0, 1, true, true, "Budget item amount must be greater than zero.")]
+    [TestCase("Food", 100, 0, true, true, "Choose the budget month that funds this budget.")]
+    [TestCase("Food", 100, 1, false, true, "Budget item start and end dates are required.")]
+    public void CreateBudgetItemAsync_WithInvalidBasicFields_Throws(
+        string name,
+        decimal amount,
+        int budgetId,
+        bool hasFromDate,
+        bool hasToDate,
+        string expectedMessage)
+    {
+        var request = CreateBudgetItemRequest() with
+        {
+            Name = name,
+            Amount = amount,
+            BudgetId = budgetId,
+            FromDate = hasFromDate ? DateTime.Today : null,
+            ToDate = hasToDate ? DateTime.Today : null
+        };
+
+        var exception = Assert.ThrowsAsync<InvalidOperationException>(
+            () => _service.CreateBudgetItemAsync(request));
+
+        Assert.That(exception!.Message, Is.EqualTo(expectedMessage));
+    }
+
+    [Test]
+    public void CreateBudgetItemAsync_WhenStartDateIsAfterEndDate_Throws()
+    {
+        var request = CreateBudgetItemRequest() with
+        {
+            FromDate = DateTime.Today,
+            ToDate = DateTime.Today.AddDays(-1)
+        };
+
+        var exception = Assert.ThrowsAsync<InvalidOperationException>(
+            () => _service.CreateBudgetItemAsync(request));
+
+        Assert.That(exception!.Message, Is.EqualTo("Budget item start date cannot be after the end date."));
+    }
+
+    [Test]
+    public void CreateBudgetItemAsync_WithNoMatchingSource_Throws()
+    {
+        var request = CreateBudgetItemRequest() with { Rules = [] };
+
+        var exception = Assert.ThrowsAsync<InvalidOperationException>(
+            () => _service.CreateBudgetItemAsync(request));
+
+        Assert.That(
+            exception!.Message,
+            Is.EqualTo("Choose a category, add at least one budget item rule, or select one or more budget items."));
+    }
+
+    [Test]
+    public void CreateBudgetItemAsync_WithEmptyRule_Throws()
+    {
+        var request = CreateBudgetItemRequest() with
+        {
+            Rules = [new CreateBudgetRuleRequest(null, null, null, null, null)]
+        };
+
+        var exception = Assert.ThrowsAsync<InvalidOperationException>(
+            () => _service.CreateBudgetItemAsync(request));
+
+        Assert.That(
+            exception!.Message,
+            Is.EqualTo("Each budget rule must match a provider, category, or description."));
+    }
+
+    [Test]
+    public void CreateBudgetItemAsync_WithDescriptionWithoutMatchType_Throws()
+    {
+        var request = CreateBudgetItemRequest() with
+        {
+            Rules = [new CreateBudgetRuleRequest(null, null, "Groceries", null, null)]
+        };
+
+        var exception = Assert.ThrowsAsync<InvalidOperationException>(
+            () => _service.CreateBudgetItemAsync(request));
+
+        Assert.That(
+            exception!.Message,
+            Is.EqualTo("Each budget rule with a description must have a description match type."));
+    }
+
+    [Test]
+    public void CreateBudgetItemAsync_WithSameIncludedAndExcludedComponent_Throws()
+    {
+        var request = CreateBudgetItemRequest() with
+        {
+            ComponentBudgetItemIds = [5],
+            ExcludedComponentBudgetItemIds = [5]
+        };
+
+        var exception = Assert.ThrowsAsync<InvalidOperationException>(
+            () => _service.CreateBudgetItemAsync(request));
+
+        Assert.That(
+            exception!.Message,
+            Is.EqualTo("A budget item cannot include and exclude the same budget item."));
+    }
+
+    [Test]
+    public void CreateBudgetItemAsync_WhenBudgetDoesNotExist_Throws()
+    {
+        var exception = Assert.ThrowsAsync<InvalidOperationException>(
+            () => _service.CreateBudgetItemAsync(CreateBudgetItemRequest()));
+
+        Assert.That(exception!.Message, Is.EqualTo("Budget month not found."));
+    }
+
+    [Test]
+    public async Task CreateBudgetItemAsync_WhenAmountExceedsAvailableBudget_Throws()
+    {
+        var month = GetActiveSalaryMonth(PayDay);
+        var budget = CreateBudgetEntity(1, CurrentUserId, month);
+        budget.Amount = 50m;
+        _budgetsDb.Budgets.Add(budget);
+        await _budgetsDb.SaveChangesAsync();
+        var request = CreateBudgetItemRequest(budget, month) with { Amount = 100m };
+
+        var exception = Assert.ThrowsAsync<InvalidOperationException>(
+            () => _service.CreateBudgetItemAsync(request));
+
+        Assert.That(exception!.Message, Does.Contain("Only").And.Contain("is available"));
+    }
+
+    [Test]
+    public async Task CreateBudgetItemAsync_WhenBudgetIsUncommitted_Throws()
+    {
+        var month = GetActiveSalaryMonth(PayDay);
+        var budget = CreateBudgetEntity(1, CurrentUserId, month);
+        budget.IsCommitted = false;
+        _budgetsDb.Budgets.Add(budget);
+        await _budgetsDb.SaveChangesAsync();
+
+        var exception = Assert.ThrowsAsync<InvalidOperationException>(
+            () => _service.CreateBudgetItemAsync(CreateBudgetItemRequest(budget, month)));
+
+        Assert.That(
+            exception!.Message,
+            Is.EqualTo("Confirm the budget before creating budget items for it."));
+    }
+
+    [Test]
+    public async Task CreateBudgetItemAsync_WhenBudgetIsFinalized_Throws()
+    {
+        var month = GetActiveSalaryMonth(PayDay);
+        var budget = CreateBudgetEntity(1, CurrentUserId, month);
+        budget.IsFinalized = true;
+        _budgetsDb.Budgets.Add(budget);
+        await _budgetsDb.SaveChangesAsync();
+
+        var exception = Assert.ThrowsAsync<InvalidOperationException>(
+            () => _service.CreateBudgetItemAsync(CreateBudgetItemRequest(budget, month)));
+
+        Assert.That(
+            exception!.Message,
+            Is.EqualTo(
+                "This budget has been finalized. Its budget items can no longer be added, changed, or removed."));
+    }
+
+    [Test]
+    public async Task CreateBudgetItemAsync_WhenBudgetMonthIsOutsideRange_Throws()
+    {
+        var activeMonth = GetActiveSalaryMonth(PayDay);
+        var budget = CreateBudgetEntity(1, CurrentUserId, activeMonth.AddMonths(-1));
+        _budgetsDb.Budgets.Add(budget);
+        await _budgetsDb.SaveChangesAsync();
+
+        var exception = Assert.ThrowsAsync<InvalidOperationException>(
+            () => _service.CreateBudgetItemAsync(CreateBudgetItemRequest(budget, activeMonth)));
+
+        Assert.That(
+            exception!.Message,
+            Is.EqualTo("The budget item's month is outside the budget date range."));
+    }
+
+    [Test]
+    public async Task CreateBudgetItemAsync_PersistsNormalizedItemAndRule()
+    {
+        var month = GetActiveSalaryMonth(PayDay);
+        var budget = CreateBudgetEntity(1, CurrentUserId, month);
+        _budgetsDb.Budgets.Add(budget);
+        await _budgetsDb.SaveChangesAsync();
+        var request = CreateBudgetItemRequest(budget, month) with
+        {
+            Name = "  Groceries  ",
+            Icon = "  cart  ",
+            IsRecurring = true
+        };
+
+        var result = await _service.CreateBudgetItemAsync(request);
+
+        var entity = await _budgetsDb.BudgetItems
+            .Include(item => item.Rules)
+            .SingleAsync(item => !item.IsSystemGenerated);
+        Assert.Multiple(() =>
+        {
+            Assert.That(entity.Name, Is.EqualTo("Groceries"));
+            Assert.That(entity.Icon, Is.EqualTo("cart"));
+            Assert.That(entity.IsRecurring, Is.True);
+            Assert.That(entity.Rules, Has.Count.EqualTo(1));
+            Assert.That(result.Name, Is.EqualTo("Groceries"));
+        });
+    }
+
+    [Test]
+    public async Task CreateBudgetItemAsync_WhenSelectedComponentDoesNotExist_Throws()
+    {
+        var month = GetActiveSalaryMonth(PayDay);
+        var budget = CreateBudgetEntity(1, CurrentUserId, month);
+        _budgetsDb.Budgets.Add(budget);
+        await _budgetsDb.SaveChangesAsync();
+        var request = CreateBudgetItemRequest(budget, month) with
+        {
+            Rules = [],
+            ComponentBudgetItemIds = [999]
+        };
+
+        var exception = Assert.ThrowsAsync<InvalidOperationException>(
+            () => _service.CreateBudgetItemAsync(request));
+
+        Assert.That(
+            exception!.Message,
+            Is.EqualTo("One or more selected budget items could not be found."));
+    }
+
+    [Test]
+    public async Task CreateBudgetItemAsync_WhenComponentsExceedParentAmount_Throws()
+    {
+        var month = GetActiveSalaryMonth(PayDay);
+        var budget = CreateBudgetEntity(1, CurrentUserId, month);
+        var child = CreateBudgetItemEntity(1, CurrentUserId, budget, month);
+        child.Amount = 200m;
+        var period = GetBudgetPeriod(month, PayDay);
+        child.FromDate = period.Start;
+        child.ToDate = period.End;
+        budget.BudgetItems.Add(child);
+        _budgetsDb.Budgets.Add(budget);
+        await _budgetsDb.SaveChangesAsync();
+        var request = CreateBudgetItemRequest(budget, month) with
+        {
+            Amount = 100m,
+            Rules = [],
+            ComponentBudgetItemIds = [child.Id]
+        };
+
+        var exception = Assert.ThrowsAsync<InvalidOperationException>(
+            () => _service.CreateBudgetItemAsync(request));
+
+        Assert.That(
+            exception!.Message,
+            Is.EqualTo("Selected budget items cannot exceed the parent budget item amount."));
+    }
+
+    [Test]
+    public async Task CreateBudgetItemAsync_WhenTransactionIsAlreadyAllocated_ThrowsOverlapError()
+    {
+        var month = GetActiveSalaryMonth(PayDay);
+        var budget = CreateBudgetEntity(1, CurrentUserId, month);
+        var existing = CreateBudgetItemEntity(1, CurrentUserId, budget, month);
+        var period = GetBudgetPeriod(month, PayDay);
+        existing.Name = "Existing food";
+        existing.FromDate = period.Start;
+        existing.ToDate = period.End;
+        existing.Rules.Add(
+            new BudgetRuleEntity
+            {
+                UserId = CurrentUserId,
+                Provider = "Capitec",
+                Category = "Food"
+            });
+        budget.BudgetItems.Add(existing);
+        _budgetsDb.Budgets.Add(budget);
+        await _budgetsDb.SaveChangesAsync();
+        _capitecBankService
+            .GetTransactionsAsync(Arg.Any<CapitecBankTransactionFilter>(), Arg.Any<CancellationToken>())
+            .Returns(
+            [
+                CreateCapitecTransaction(
+                    1,
+                    DateTime.Today,
+                    "Corner Market",
+                    "Food",
+                    125m)
+            ]);
+        var request = CreateBudgetItemRequest(budget, month) with
+        {
+            Name = "New food",
+            Rules = [new CreateBudgetRuleRequest("Capitec", "Food", null, null, null)]
+        };
+
+        var exception = Assert.ThrowsAsync<InvalidOperationException>(
+            () => _service.CreateBudgetItemAsync(request));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(exception!.Message, Does.Contain("'New food' overlaps with 'Existing food'"));
+            Assert.That(exception.Message, Does.Contain("A transaction can only belong to one budget."));
+            Assert.That(
+                _budgetsDb.BudgetItems.Count(item => !item.IsSystemGenerated),
+                Is.EqualTo(1));
+        });
+    }
+
+    [Test]
+    public async Task UpdateBudgetItemAsync_WhenItemDoesNotExist_Throws()
+    {
+        var month = GetActiveSalaryMonth(PayDay);
+        var budget = CreateBudgetEntity(1, CurrentUserId, month);
+        _budgetsDb.Budgets.Add(budget);
+        await _budgetsDb.SaveChangesAsync();
+
+        var exception = Assert.ThrowsAsync<InvalidOperationException>(
+            () => _service.UpdateBudgetItemAsync(
+                999,
+                ToUpdateRequest(CreateBudgetItemRequest(budget, month))));
+
+        Assert.That(exception!.Message, Is.EqualTo("Budget item not found."));
+    }
+
+    [Test]
+    public async Task UpdateBudgetItemAsync_WhenItemIsSystemGenerated_Throws()
+    {
+        var month = GetActiveSalaryMonth(PayDay);
+        var budget = CreateBudgetEntity(1, CurrentUserId, month);
+        var item = CreateBudgetItemEntity(1, CurrentUserId, budget, month);
+        item.IsSystemGenerated = true;
+        budget.BudgetItems.Add(item);
+        _budgetsDb.Budgets.Add(budget);
+        await _budgetsDb.SaveChangesAsync();
+
+        var exception = Assert.ThrowsAsync<InvalidOperationException>(
+            () => _service.UpdateBudgetItemAsync(
+                item.Id,
+                ToUpdateRequest(CreateBudgetItemRequest(budget, month))));
+
+        Assert.That(
+            exception!.Message,
+            Is.EqualTo("This budget item is managed by ZakaInsights and cannot be changed."));
+    }
+
+    [Test]
+    public async Task UpdateBudgetItemAsync_WhenItemSelectsItselfAsComponent_Throws()
+    {
+        var month = GetActiveSalaryMonth(PayDay);
+        var budget = CreateBudgetEntity(1, CurrentUserId, month);
+        var item = CreateBudgetItemEntity(1, CurrentUserId, budget, month);
+        budget.BudgetItems.Add(item);
+        _budgetsDb.Budgets.Add(budget);
+        await _budgetsDb.SaveChangesAsync();
+        var request = ToUpdateRequest(CreateBudgetItemRequest(budget, month)) with
+        {
+            Rules = [],
+            ComponentBudgetItemIds = [item.Id]
+        };
+
+        var exception = Assert.ThrowsAsync<InvalidOperationException>(
+            () => _service.UpdateBudgetItemAsync(item.Id, request));
+
+        Assert.That(exception!.Message, Is.EqualTo("A budget item cannot be based on itself."));
+    }
+
+    [Test]
+    public async Task UpdateBudgetItemAsync_ReplacesEditableFieldsAndRules()
+    {
+        var month = GetActiveSalaryMonth(PayDay);
+        var budget = CreateBudgetEntity(1, CurrentUserId, month);
+        var item = CreateBudgetItemEntity(1, CurrentUserId, budget, month);
+        item.Rules.Add(
+            new BudgetRuleEntity
+            {
+                UserId = CurrentUserId,
+                Provider = "Discovery"
+            });
+        budget.BudgetItems.Add(item);
+        _budgetsDb.Budgets.Add(budget);
+        await _budgetsDb.SaveChangesAsync();
+        var request = ToUpdateRequest(CreateBudgetItemRequest(budget, month)) with
+        {
+            Name = "  Updated food  ",
+            Amount = 150m,
+            Icon = "  restaurant  ",
+            IsMinimumAmount = true
+        };
+
+        var result = await _service.UpdateBudgetItemAsync(item.Id, request);
+
+        var saved = await _budgetsDb.BudgetItems
+            .Include(budgetItem => budgetItem.Rules)
+            .SingleAsync();
+        Assert.Multiple(() =>
+        {
+            Assert.That(saved.Name, Is.EqualTo("Updated food"));
+            Assert.That(saved.Amount, Is.EqualTo(150m));
+            Assert.That(saved.Icon, Is.EqualTo("restaurant"));
+            Assert.That(saved.IsMinimumAmount, Is.True);
+            Assert.That(saved.Rules.Single().Provider, Is.EqualTo("Capitec"));
+            Assert.That(result.Name, Is.EqualTo("Updated food"));
+        });
+    }
+
+    [Test]
+    public async Task DeleteBudgetItemAsync_WhenItemDoesNotExist_IsNoOp()
+    {
+        await _service.DeleteBudgetItemAsync(999);
+
+        Assert.That(_budgetsDb.BudgetItems.Count(), Is.Zero);
+    }
+
+    [Test]
+    public async Task DeleteBudgetItemAsync_WhenItemIsSystemGenerated_Throws()
+    {
+        var item = CreateStandaloneBudgetItem(1, CurrentUserId);
+        item.IsSystemGenerated = true;
+        _budgetsDb.BudgetItems.Add(item);
+        await _budgetsDb.SaveChangesAsync();
+
+        var exception = Assert.ThrowsAsync<InvalidOperationException>(
+            () => _service.DeleteBudgetItemAsync(1));
+
+        Assert.That(
+            exception!.Message,
+            Is.EqualTo("This budget item is managed by ZakaInsights and cannot be removed."));
+    }
+
+    [Test]
+    public async Task DeleteBudgetItemAsync_WhenUsedAsComponent_Throws()
+    {
+        var child = CreateStandaloneBudgetItem(1, CurrentUserId);
+        var parent = CreateStandaloneBudgetItem(2, CurrentUserId);
+        parent.Components.Add(
+            new BudgetComponentEntity
+            {
+                UserId = CurrentUserId,
+                ChildBudgetItem = child,
+                ChildBudgetItemId = child.Id
+            });
+        _budgetsDb.BudgetItems.AddRange(child, parent);
+        await _budgetsDb.SaveChangesAsync();
+
+        var exception = Assert.ThrowsAsync<InvalidOperationException>(
+            () => _service.DeleteBudgetItemAsync(1));
+
+        Assert.That(
+            exception!.Message,
+            Is.EqualTo("This budget item is used by another budget item and cannot be removed."));
+    }
+
+    [Test]
+    public async Task DeleteBudgetItemAsync_WhenOwningBudgetIsFinalized_Throws()
+    {
+        var month = GetActiveSalaryMonth(PayDay);
+        var budget = CreateBudgetEntity(1, CurrentUserId, month);
+        budget.IsFinalized = true;
+        var item = CreateBudgetItemEntity(1, CurrentUserId, budget, month);
+        budget.BudgetItems.Add(item);
+        _budgetsDb.Budgets.Add(budget);
+        await _budgetsDb.SaveChangesAsync();
+
+        var exception = Assert.ThrowsAsync<InvalidOperationException>(
+            () => _service.DeleteBudgetItemAsync(item.Id));
+
+        Assert.That(
+            exception!.Message,
+            Is.EqualTo(
+                "This budget has been finalized. Its budget items can no longer be added, changed, or removed."));
+    }
+
+    [Test]
+    public async Task DeleteBudgetItemAsync_DeletesCurrentUsersOrdinaryItem()
+    {
+        _budgetsDb.BudgetItems.Add(CreateStandaloneBudgetItem(1, CurrentUserId));
+        await _budgetsDb.SaveChangesAsync();
+
+        await _service.DeleteBudgetItemAsync(1);
+
+        Assert.That(_budgetsDb.BudgetItems.Count(), Is.Zero);
+    }
+
+    [Test]
+    public void GetBudgetItemTransactionsAsync_WhenItemDoesNotExist_Throws()
+    {
+        var exception = Assert.ThrowsAsync<InvalidOperationException>(
+            () => _service.GetBudgetItemTransactionsAsync(999));
+
+        Assert.That(exception!.Message, Is.EqualTo("Budget item not found."));
+    }
+
+    [Test]
+    public async Task GetBudgetItemTransactionsAsync_WithNoSources_ReturnsEmpty()
+    {
+        _budgetsDb.BudgetItems.Add(CreateStandaloneBudgetItem(1, CurrentUserId));
+        await _budgetsDb.SaveChangesAsync();
+
+        var result = await _service.GetBudgetItemTransactionsAsync(1);
+
+        Assert.That(result, Is.Empty);
+    }
+
+    [Test]
+    public async Task GetBudgetItemTransactionsAsync_AppliesProviderCategoryAndDescriptionRule()
+    {
+        var item = CreateStandaloneBudgetItem(1, CurrentUserId);
+        item.FromDate = new DateTime(2026, 7, 1);
+        item.ToDate = new DateTime(2026, 7, 31);
+        item.Rules.Add(
+            new BudgetRuleEntity
+            {
+                UserId = CurrentUserId,
+                Provider = "Capitec",
+                Category = "Food",
+                DescriptionValue = "Corner Market",
+                DescriptionMatchType = EntityDescriptionMatchType.Contains
+            });
+        _budgetsDb.BudgetItems.Add(item);
+        await _budgetsDb.SaveChangesAsync();
+        _capitecBankService
+            .GetTransactionsAsync(Arg.Any<CapitecBankTransactionFilter>(), Arg.Any<CancellationToken>())
+            .Returns(
+            [
+                CreateCapitecTransaction(1, new DateTime(2026, 7, 10), "Corner MarketABC424720430", "Food", 125m)
+                    with
+                    {
+                        NameOverride = "Corner Market"
+                    },
+                CreateCapitecTransaction(2, new DateTime(2026, 7, 11), "XCorner MarketABC424720430", "Food", 80m),
+                CreateCapitecTransaction(3, new DateTime(2026, 7, 12), "Fuel Station", "Transport", 80m)
+            ]);
+
+        var result = await _service.GetBudgetItemTransactionsAsync(item.Id);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result, Has.Count.EqualTo(1));
+            Assert.That(result.Single().Description, Is.EqualTo("Corner MarketABC424720430"));
+            Assert.That(result.Single().Amount, Is.EqualTo(125m));
+            Assert.That(result.Single().Name, Is.EqualTo("Corner Market"));
+        });
+    }
+
+    [Test]
+    public async Task EnsureCategoryBudgetItemsRemainValidAsync_WhenCategoryIsUnused_IsNoOp()
+    {
+        await _service.EnsureCategoryBudgetItemsRemainValidAsync(999);
+
+        _categorizationService.DidNotReceiveWithAnyArgs();
+    }
+
+    [Test]
+    public async Task DeleteUserDataAsync_DeletesOnlySpecifiedUsersBudgetsAndItems()
+    {
+        var ownBudget = CreateBudgetEntity(1, CurrentUserId, new DateTime(2026, 1, 1));
+        ownBudget.BudgetItems.Add(CreateBudgetItemEntity(1, CurrentUserId, ownBudget, ownBudget.FromMonth));
+        var otherBudget = CreateBudgetEntity(2, "another-user", new DateTime(2026, 2, 1));
+        otherBudget.BudgetItems.Add(CreateBudgetItemEntity(2, "another-user", otherBudget, otherBudget.FromMonth));
+        _budgetsDb.Budgets.AddRange(ownBudget, otherBudget);
+        await _budgetsDb.SaveChangesAsync();
+        _budgetsDb.ChangeTracker.Clear();
+
+        await _service.DeleteUserDataAsync(CurrentUserId);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(_budgetsDb.Budgets.Select(item => item.UserId), Is.EqualTo(new[] { "another-user" }));
+            Assert.That(_budgetsDb.BudgetItems.Select(item => item.UserId), Is.EqualTo(new[] { "another-user" }));
+        });
+    }
+
+    [Test]
+    public async Task CreateStartedBudgetPeriodsAsync_IsIdempotentForActiveBudget()
+    {
+        var month = GetActiveSalaryMonth(PayDay);
+        _budgetsDb.Budgets.Add(CreateBudgetEntity(1, CurrentUserId, month));
+        await _budgetsDb.SaveChangesAsync();
+
+        var first = await _service.CreateStartedBudgetPeriodsAsync();
+        var second = await _service.CreateStartedBudgetPeriodsAsync();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(first.CreatedPeriods, Has.Count.EqualTo(1));
+            Assert.That(first.ActiveSalaryPeriodExists, Is.True);
+            Assert.That(second.CreatedPeriods, Is.Empty);
+            Assert.That(_budgetsDb.BudgetItems.Count(item => item.IsSystemGenerated), Is.EqualTo(2));
+        });
+    }
+
+    private static CreateBudgetItemRequest CreateBudgetItemRequest(
+        BudgetEntity? budget = null,
+        DateTime? budgetMonth = null)
+    {
+        var month = budgetMonth ?? GetActiveSalaryMonth(PayDay);
+        var period = GetBudgetPeriod(month, PayDay);
+        return new CreateBudgetItemRequest(
+            "Food",
+            100m,
+            budget?.Id ?? 1,
+            month,
+            period.Start,
+            period.End,
+            false,
+            false,
+            null,
+            [new CreateBudgetRuleRequest("Capitec", null, null, null, null)],
+            [],
+            []);
+    }
+
+    private static UpdateBudgetItemRequest ToUpdateRequest(CreateBudgetItemRequest request) =>
+        new(
+            request.Name,
+            request.Amount,
+            request.BudgetId,
+            request.BudgetMonth,
+            request.FromDate,
+            request.ToDate,
+            request.IsRecurring,
+            request.IsMinimumAmount,
+            request.TransactionCategoryId,
+            request.Rules,
+            request.ComponentBudgetItemIds,
+            request.ExcludedComponentBudgetItemIds,
+            request.Icon);
+
+    private static BudgetEntity CreateBudgetEntity(
+        int id,
+        string userId,
+        DateTime month) =>
+        new()
+        {
+            Id = id,
+            UserId = userId,
+            Amount = 1_000m,
+            PayDay = PayDay,
+            FromMonth = DateTime.SpecifyKind(new DateTime(month.Year, month.Month, 1), DateTimeKind.Utc),
+            ToMonth = DateTime.SpecifyKind(new DateTime(month.Year, month.Month, 1), DateTimeKind.Utc),
+            IsCommitted = true,
+            CreatedAtUtc = DateTime.UtcNow
+        };
+
+    private static BudgetItemEntity CreateBudgetItemEntity(
+        int id,
+        string userId,
+        BudgetEntity budget,
+        DateTime month) =>
+        new()
+        {
+            Id = id,
+            UserId = userId,
+            Name = "Food",
+            Icon = "budget",
+            Amount = 100m,
+            Budget = budget,
+            BudgetId = budget.Id,
+            BudgetMonth = month,
+            FromDate = month,
+            ToDate = month.AddDays(1),
+            CreatedAtUtc = DateTime.UtcNow
+        };
+
+    private static BudgetItemEntity CreateStandaloneBudgetItem(
+        int id,
+        string userId,
+        string name = "Food") =>
+        new()
+        {
+            Id = id,
+            UserId = userId,
+            Name = name,
+            Icon = "budget",
+            Amount = 100m,
+            CreatedAtUtc = DateTime.UtcNow
+        };
+
+    private static CapitecBankTransaction CreateCapitecTransaction(
+        int id,
+        DateTime date,
+        string description,
+        string classification,
+        decimal moneyOut) =>
+        new(
+            id,
+            "1234",
+            date,
+            description,
+            description,
+            null,
+            classification,
+            classification,
+            null,
+            null,
+            moneyOut,
+            null,
+            1000m);
+
+    private static PaySlip CreatePaySlip(DateTime salaryMonth, decimal nettPay) =>
+        new(
+            1,
+            "Sage",
+            salaryMonth,
+            nettPay,
+            nettPay,
+            0m,
+            nettPay,
+            DateTime.UtcNow,
+            null,
+            [],
+            [],
+            []);
+
+    private static DateTime GetActiveSalaryMonth(int payDay)
+    {
+        var today = DateTime.Today;
+        var currentMonth = new DateTime(today.Year, today.Month, 1);
+        for (var offset = -1; offset <= 2; offset++)
+        {
+            var month = currentMonth.AddMonths(offset);
+            var period = GetBudgetPeriod(month, payDay);
+            if (period.Start.Date <= today && today <= period.End.Date)
+            {
+                return DateTime.SpecifyKind(month, DateTimeKind.Utc);
+            }
+        }
+
+        throw new InvalidOperationException("Could not determine the active salary month.");
+    }
+
+    private static (DateTime Start, DateTime End) GetBudgetPeriod(DateTime salaryMonth, int payDay)
+    {
+        var nextPayDay = new DateTime(
+            salaryMonth.Year,
+            salaryMonth.Month,
+            Math.Min(payDay, DateTime.DaysInMonth(salaryMonth.Year, salaryMonth.Month)));
+        var previousMonth = salaryMonth.AddMonths(-1);
+        var start = new DateTime(
+            previousMonth.Year,
+            previousMonth.Month,
+            Math.Min(payDay, DateTime.DaysInMonth(previousMonth.Year, previousMonth.Month)));
+        return (
+            DateTime.SpecifyKind(start, DateTimeKind.Utc),
+            DateTime.SpecifyKind(nextPayDay.AddDays(-1), DateTimeKind.Utc));
+    }
+}

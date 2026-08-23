@@ -74,6 +74,11 @@
     width: min(320px, 100%);
 }
 
+.reports-period-control-placeholder {
+    min-height: 40px;
+    visibility: hidden;
+}
+
 .reports-period-control .mud-input-control {
     margin-top: 0;
 }
@@ -543,6 +548,12 @@
     background: rgba(255, 255, 255, .08);
 }
 
+.report-history-load-more {
+    display: flex;
+    justify-content: center;
+    padding-top: 4px;
+}
+
 .report-history-period-cell strong {
     display: block;
     color: var(--app-text);
@@ -815,6 +826,10 @@ body.dark-mode .report-status-under {
     .reports-period-control,
     .report-analysis-filter {
         width: 100%;
+    }
+
+    .reports-period-control-placeholder {
+        display: none;
     }
 
     .report-view-tabs {

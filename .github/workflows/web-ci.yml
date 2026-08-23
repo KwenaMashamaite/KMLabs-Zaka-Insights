@@ -7,22 +7,10 @@ on:
       - 'v*.*.*'
     paths:
       - 'KMLabs.ZakaInsights.Web/**'
-      - 'KMLabs.ZakaInsights.DataAccess/**'
-      - 'KMLabs.ZakaInsights.DataAccess.Tests/**'
-      - 'KMLabs.ZakaInsights.Domain/**'
-      - 'KMLabs.ZakaInsights.DTOs/**'
-      - 'KMLabs.ZakaInsights.slnx'
-      - 'NuGet.Config'
-      - 'global.json'
-      - '.github/workflows/web-ci.yml'
-  pull_request:
-    branches: [master]
-    paths:
-      - 'KMLabs.ZakaInsights.Web/**'
-      - 'KMLabs.ZakaInsights.DataAccess/**'
-      - 'KMLabs.ZakaInsights.DataAccess.Tests/**'
-      - 'KMLabs.ZakaInsights.Domain/**'
-      - 'KMLabs.ZakaInsights.DTOs/**'
+      - 'KMLabs.ZakaInsights.Backend/KMLabs.ZakaInsights.DataAccess/**'
+      - 'KMLabs.ZakaInsights.Backend/KMLabs.ZakaInsights.DataAccess.Tests/**'
+      - 'KMLabs.ZakaInsights.Backend/KMLabs.ZakaInsights.Domain/**'
+      - 'KMLabs.ZakaInsights.Backend/KMLabs.ZakaInsights.DTOs/**'
       - 'KMLabs.ZakaInsights.slnx'
       - 'NuGet.Config'
       - 'global.json'

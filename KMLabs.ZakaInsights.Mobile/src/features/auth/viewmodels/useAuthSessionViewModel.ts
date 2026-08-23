@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { AuthTokenResponse } from '../models/AuthApiTypes';
 import { AuthSession } from '../models/AuthSession';
 import { biometricAuthService } from '../services/BiometricAuthService';
@@ -21,59 +21,22 @@ function toSession(token: AuthTokenResponse): AuthSession {
   };
 }
 
-function isSessionValid(session: AuthSession): boolean {
-  const expiry = Date.parse(session.expiresAt);
-  return Boolean(session.accessToken) && Number.isFinite(expiry) && expiry > Date.now();
-}
-
 export function useAuthSessionViewModel(): AuthSessionViewModel {
   const [session, setSession] = useState<AuthSession | null>(null);
   const [showWelcomeAfterSignOut, setShowWelcomeAfterSignOut] = useState(false);
-  const restorePromise = useRef<Promise<AuthSession | null>>(Promise.resolve(null));
-
-  useEffect(() => {
-    restorePromise.current = (async () => {
-      let storedSession: AuthSession | null;
-
-      try {
-        storedSession = await authTokenStore.read();
-      } catch {
-        return null;
-      }
-
-      if (!storedSession || isSessionValid(storedSession)) {
-        return storedSession;
-      }
-
-      await authTokenStore.clear();
-      return null;
-    })();
-
-    return () => {
-      restorePromise.current = Promise.resolve(null);
-    };
-  }, []);
 
   const completeSplash = useCallback(async () => {
-    const storedSession = await restorePromise.current;
-
-    if (storedSession) {
-      setSession(storedSession);
-    }
-
-    return storedSession !== null;
+    await authTokenStore.clear();
+    return false;
   }, []);
 
   const authenticate = useCallback(async (token: AuthTokenResponse) => {
     const nextSession = toSession(token);
-    await authTokenStore.write(nextSession);
     setShowWelcomeAfterSignOut(false);
     setSession(nextSession);
   }, []);
 
   const signOut = useCallback(async () => {
-    restorePromise.current = Promise.resolve(null);
-
     await Promise.all([
       authTokenStore.clear(),
       biometricAuthService.clearAll(),

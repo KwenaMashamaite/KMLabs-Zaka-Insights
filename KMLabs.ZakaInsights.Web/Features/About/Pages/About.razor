@@ -46,17 +46,30 @@
                         <a href="@activeGuide.Url">Open @activeGuide.Title</a>
                     </header>
 
-                    <div class="@GetDetailListClass(activeGuide)">
+                    <div class="about-capability-list">
                         @for (var index = 0; index < activeGuide.Components.Count; index++)
                         {
                             var component = activeGuide.Components[index];
-                            <article>
-                                <span>@((index + 1).ToString("00"))</span>
-                                <div>
+                            <details class="about-capability">
+                                <summary>
+                                    <span class="about-capability-number">@((index + 1).ToString("00"))</span>
                                     <h3>@component.Title</h3>
+                                    <span class="about-capability-action">
+                                        Details
+                                        <MudIcon Icon="@Icons.Material.Rounded.ExpandMore" />
+                                    </span>
+                                </summary>
+                                <div class="about-capability-body">
                                     <p>@component.Description</p>
+                                    @if (component.ImagePath is not null)
+                                    {
+                                        <figure class="about-capability-example">
+                                            <img src="@component.ImagePath" alt="@component.ImageAlt" loading="lazy" />
+                                            <figcaption>@component.ImageCaption</figcaption>
+                                        </figure>
+                                    }
                                 </div>
-                            </article>
+                            </details>
                         }
                     </div>
                 </section>
@@ -130,31 +143,40 @@
         new(
             "chat",
             "Chat",
-            "Questions and conversations",
+            "Ask about your finances",
             "Ask",
             "Ask natural-language questions about your spending, transactions, categories and patterns. Chat uses your financial context to help you explore information conversationally.",
             "/chat",
             Icons.Material.Rounded.AutoAwesome,
             [
-                new("Conversation", "Ask a question in your own words and use follow-up questions to build on the current discussion."),
-                new("Financial context", "Imported transactions and categories provide the basis for answers that relate to your finances."),
-                new("Suggested questions", "Use available prompts as a starting point when you are unsure what to ask."),
-                new("Answer history", "Keep the question and its response together so the reasoning remains easy to follow.")
+                new(
+                    "Financial conversations",
+                    "Ask in your own words and continue with follow-up questions. The conversation can use your transactions, accounts and categories together, helping you investigate spending, balances and patterns without building a report first.",
+                    "/images/about/chat-conversation.png",
+                    "ZakaInsights financial conversation workspace",
+                    "Chat provides one place to ask questions and continue the financial conversation.")
             ]),
         new(
             "insights",
             "Insights",
-            "Overview and breakdowns",
+            "Cash flow and breakdowns",
             "Understand",
             "Turn imported activity into a visual summary of money in, money out, fees and category patterns over a selected period.",
             "/insights",
             Icons.Material.Rounded.Insights,
             [
-                new("Overview", "See headline totals and the broad movement of money across the selected accounts and period."),
-                new("Breakdown", "Drill into the accounts and categories behind the overview totals."),
-                new("Filters and sorting", "Choose providers, accounts, dates and ordering without changing the underlying source data."),
-                new("Built-in view", "Use reliable calculations created directly from imported transactions and the selected filters."),
-                new("Agent insights", "Request a dynamic view in your own words when agent-generated insights are available.")
+                new(
+                    "Cash-flow overview",
+                    "See money in, money out, net movement and transaction volume together before drilling into the underlying activity.",
+                    "/images/about/insights-overview.png",
+                    "Cash-flow summary showing money in, money out, net movement and transaction count",
+                    "The overview establishes the period's headline movement before deeper analysis."),
+                new(
+                    "Category and account breakdowns",
+                    "Compare where money moved by category or account and trace the totals back to the transactions that produced them.",
+                    "/images/about/insights-breakdown.png",
+                    "Insights breakdown chart grouped by financial category",
+                    "Breakdowns turn the selected measure into a comparable category or account view.")
             ]),
         new(
             "transactions",
@@ -165,12 +187,42 @@
             "/transactions",
             Icons.Material.Rounded.ReceiptLong,
             [
-                new("Transactions view", "Browse dates, banks, accounts, descriptions, categories, money in, money out, fees and balances. Filters narrow the current activity, while sortable columns change its order."),
-                new("Transaction categories", "Organise individual transactions using provider data and rules. Categories are also used by budgets, insights and reports; unmatched activity remains uncategorised."),
-                new("Derived categories", "Combine or subtract existing transaction categories to provide a higher-level view without changing the underlying transactions."),
-                new("Rules and matching", "Use provider, category and description conditions to include or exclude activity. Description matching can target exact values or broader text patterns."),
-                new("Overrides", "Replace a description or category when an imported value needs correction. Review history, revert a change, or create a future override for similar transactions."),
-                new("Split transactions", "Divide one source transaction into meaningful parts when a payment covers multiple purposes, while preserving the original transaction as the source record.")
+                new(
+                    "Transaction ledger",
+                    "Review the imported record of money moving through your accounts, including dates, descriptions, categories, money in, money out, fees and balances.",
+                    "/images/about/transactions-ledger.png",
+                    "Transaction ledger showing imported account activity",
+                    "The ledger keeps the financial values and the way each transaction is organised together."),
+                new(
+                    "Transaction categories",
+                    "Organise individual transactions into customer-defined groups. Those groups carry through to budgets, insights and reports, while unmatched activity remains uncategorised.",
+                    "/images/about/transactions-categories.png",
+                    "Transaction-category workspace showing categories and their matched activity",
+                    "A category connects its definition, matching rules and included transactions."),
+                new(
+                    "Derived categories",
+                    "Combine or subtract existing transaction categories to provide a higher-level view without changing the underlying transactions.",
+                    "/images/about/transactions-derived-categories.png",
+                    "Derived-category composition with categories that can be included or excluded",
+                    "Including and excluding existing groups creates a higher-level category without rewriting source transactions."),
+                new(
+                    "Automatic category rules",
+                    "Match provider categories and transaction descriptions so repeat activity is organised consistently, including conditions that deliberately exclude activity.",
+                    "/images/about/transactions-category-rules.png",
+                    "Automatic category rule using bank, category and description conditions",
+                    "Reusable conditions keep repeated activity organised consistently."),
+                new(
+                    "Corrections and override history",
+                    "Correct an imported description or category, apply the correction to similar future activity, and review or revert earlier changes.",
+                    "/images/about/transactions-overrides.png",
+                    "Transaction correction history showing original and corrected categories",
+                    "Correction history makes earlier changes visible and reversible."),
+                new(
+                    "Split transactions",
+                    "Divide one source transaction into meaningful parts when a payment covers multiple purposes, while preserving the original transaction as the source record.",
+                    "/images/about/transactions-split.png",
+                    "Transaction split showing the original payment and balanced child amounts",
+                    "The children can be organised separately while the original bank record remains intact.")
             ]),
         new(
             "budgets",
@@ -181,12 +233,30 @@
             "/budgets",
             Icons.Material.Rounded.AccountBalanceWallet,
             [
-                new("Budget periods", "Organise budgets around the related salary month so targets and activity use the same financial period."),
-                new("Budget targets", "Set the amount you intend to spend or save for an individual budget item."),
-                new("Category and rule matching", "Connect a budget to a transaction category or use rules that identify the relevant activity."),
-                new("Recurring budgets", "Carry regular planning items into future periods while keeping their purpose clear."),
-                new("Budget breakdown", "Compare target, actual spending, variance and the transactions behind the result."),
-                new("Unallocated activity", "Identify eligible transactions that are not currently connected to a budget.")
+                new(
+                    "Targets against available income",
+                    "Plan a salary-linked period by allocating available income to budget targets and keeping the unallocated amount visible.",
+                    "/images/about/budgets-allocation.png",
+                    "Budget-period summary showing available income, allocated targets and remaining amount",
+                    "The period summary keeps available income and its allocation in balance."),
+                new(
+                    "Matching actual spending",
+                    "Connect a budget to transaction categories or matching rules so actual activity is measured against the intended target.",
+                    "/images/about/budgets-matching.png",
+                    "Selected budget showing its matching rules and connected activity",
+                    "The selected budget connects its target to the transactions that count towards it."),
+                new(
+                    "Recurring planning",
+                    "Carry regular commitments into future budget periods without rebuilding the same plan each month.",
+                    "/images/about/budgets-recurring.png",
+                    "Budget list showing recurring planning items",
+                    "Recurring markers distinguish regular commitments from one-off plans."),
+                new(
+                    "Performance and breakdowns",
+                    "Compare target, actual spending, variance, unallocated activity and the transactions behind the result.",
+                    "/images/about/budgets-performance.png",
+                    "Budget performance breakdown for the selected financial period",
+                    "The breakdown shows how the period's budget allocation is distributed.")
             ]),
         new(
             "salary",
@@ -197,10 +267,18 @@
             "/salary",
             Icons.Material.Rounded.Payments,
             [
-                new("Payslips", "Select an imported payslip and inspect the information captured for that salary period."),
-                new("Earnings and deductions", "Review gross earnings, deductions, employer contributions, net pay and cost to company."),
-                new("Salary history", "Compare salary values over time and identify changes between periods."),
-                new("Provider filter", "Focus the page on payslips from a selected payroll provider.")
+                new(
+                    "Payslip breakdown",
+                    "Reconcile cost to company, gross earnings, deductions, employer contributions and net pay for an imported salary period.",
+                    "/images/about/salary-payslip.png",
+                    "Payslip detail showing salary totals and a cost-to-company breakdown",
+                    "Salary totals and their component amounts are shown together."),
+                new(
+                    "Salary history",
+                    "Compare salary values over time to see how earnings, deductions and net pay have changed between periods.",
+                    "/images/about/salary-history.png",
+                    "Salary history chart comparing values across periods",
+                    "History makes changes between salary periods visible.")
             ]),
         new(
             "savings",
@@ -211,10 +289,24 @@
             "/savings",
             Icons.Material.Rounded.Savings,
             [
-                new("Savings goals", "Define a goal name, target amount and target date, then follow its completion status."),
-                new("Linked account", "Keep the selected savings account and its financial activity connected to the goal."),
-                new("Contributions", "Review the amounts that move a goal towards its target."),
-                new("Progress", "Compare the amount saved with the target and see the current completion percentage.")
+                new(
+                    "Current savings position",
+                    "See the total held across savings accounts and how much of that position is assigned to active goals.",
+                    "/images/about/savings-overview.png",
+                    "Savings summary showing total savings, accounts, goal progress and amount still needed",
+                    "The summary establishes the current position across savings accounts and goals."),
+                new(
+                    "Savings goals",
+                    "Define a target amount and target date, link the relevant savings account, and measure progress against the goal.",
+                    "/images/about/savings-goals.png",
+                    "Savings goal workspace showing targets and progress",
+                    "Each goal keeps its target, saved amount and progress together."),
+                new(
+                    "Contributions and progress",
+                    "Review the amounts that moved a goal forward and compare the accumulated value with what is still needed.",
+                    "/images/about/savings-contributions.png",
+                    "Savings contribution history and total over the selected period",
+                    "Contribution history shows how savings progressed over time.")
             ]),
         new(
             "reports",
@@ -225,10 +317,24 @@
             "/reports",
             Icons.Material.Rounded.Assessment,
             [
-                new("Snapshot", "See target, spend, variance, budget usage and the current status mix."),
-                new("Analysis", "Focus on overspending, healthy budgets, unmet targets or underspending."),
-                new("Details", "Reconcile the underlying budget rows and totals for the selected period."),
-                new("Period selection", "Move between salary-linked budget periods without losing the meaning of the report values.")
+                new(
+                    "Budget snapshot",
+                    "See total target, actual spend, variance, budget usage and the mix of budget outcomes for one financial period.",
+                    "/images/about/reports-snapshot.png",
+                    "Budget report snapshot showing target, spend, variance, usage and outcome counts",
+                    "The snapshot brings the period's totals and budget outcomes together."),
+                new(
+                    "Budget health analysis",
+                    "Focus on overspending, healthy budgets, unmet targets and underspending to understand which plans are driving the result.",
+                    "/images/about/reports-analysis.png",
+                    "Budget health analysis showing the budgets driving the result",
+                    "The analysis separates the different budget outcomes that require attention."),
+                new(
+                    "Detailed reconciliation",
+                    "Trace the report totals through the underlying budget rows, targets, actual spending and individual variances.",
+                    "/images/about/reports-details.png",
+                    "Detailed budget report rows with targets, actual spending and variance",
+                    "Detailed rows reconcile the report totals with each budget.")
             ]),
         new(
             "accounts",
@@ -239,10 +345,24 @@
             "/accounts",
             Icons.Material.Rounded.AccountBalance,
             [
-                new("Account list", "Search accounts and filter them by provider or account type."),
-                new("Account details", "Review account identifiers, statement history and available financial values."),
-                new("Account types", "Separate transactional, credit and savings accounts so each can be interpreted appropriately."),
-                new("Credit utilisation", "Track how much of the combined credit limit is used over time.")
+                new(
+                    "Account portfolio",
+                    "See the transactional, credit and savings accounts discovered in imported statements, grouped with their provider and financial purpose.",
+                    "/images/about/accounts-portfolio.png",
+                    "Account portfolio showing account types and providers",
+                    "The portfolio keeps accounts organised by their financial purpose."),
+                new(
+                    "Account details",
+                    "Review the account identifier, provider, type, latest statement information and financial values available for the selected account.",
+                    "/images/about/accounts-detail.png",
+                    "Selected credit account showing its limit and statement information",
+                    "The detail view keeps an account's identity and financial context together."),
+                new(
+                    "Credit utilisation",
+                    "Track how much of the combined credit limit is used over time.",
+                    "/images/about/accounts-credit-utilization.png",
+                    "Combined credit utilisation totals and history chart",
+                    "Credit utilisation compares balances used with the available credit limit.")
             ]),
         new(
             "documents",
@@ -253,11 +373,10 @@
             "/documents",
             Icons.Material.Rounded.Description,
             [
-                new("Document library", "Browse the budget documents available for completed financial periods."),
-                new("Preview", "Open a document in the app before deciding whether to download or send it."),
-                new("Download", "Save the selected document to your device using the generated file name and format."),
-                new("Email delivery", "Send an available document to your registered email address."),
-                new("Document protection", "Use your configured document password when a generated PDF is protected.")
+                new(
+                    "Generated financial reports",
+                    "Browse budget reports produced from completed financial periods and preview the selected document before using it."),
+                new("Secure access and delivery", "Download a generated report or send it to your registered email address. Protected PDFs use your configured document password.")
             ]),
         new(
             "uploads",
@@ -268,12 +387,11 @@
             "/uploads",
             Icons.Material.Rounded.UploadFile,
             [
-                new("Statements", "Upload supported official bank statements so accounts and transactions can be imported."),
-                new("Transaction files", "Import supported transaction data when it is supplied separately from a full statement."),
-                new("Payslips", "Upload supported payslips so salary values and history can be prepared."),
-                new("Provider selection", "Choose the source provider so the correct document importer processes the file."),
-                new("Upload results", "Review the outcome for each selected file, including specific recognition or processing errors."),
-                new("Password-protected files", "Use your document password when an uploaded PDF requires it.")
+                new(
+                    "Bank statement imports",
+                    "Turn a supported official bank statement into accounts and transaction history that the rest of the app can use."),
+                new("Transaction-file imports", "Bring in supported transaction data supplied separately from a full statement while preserving its financial values."),
+                new("Payslip imports", "Turn supported payslips into salary totals, detailed components and history.")
             ]),
         new(
             "settings",
@@ -284,10 +402,24 @@
             "/settings",
             Icons.Material.Rounded.Settings,
             [
-                new("Appearance", "Choose whether ZakaInsights uses the light or dark interface on this device."),
-                new("Notifications", "Set reminder schedules and choose when completed budget reports are delivered."),
-                new("Financial data", "Control inter-account and cross-bank transfer matching used in calculations."),
-                new("Document security", "Set or reset the password used to protect generated documents and uploaded files.")
+                new(
+                    "Transfer matching",
+                    "Control whether inter-account and cross-bank transfer pairs are recognised, highlighted and excluded when they cancel each other out in totals.",
+                    "/images/about/settings-transfer-matching.png",
+                    "Settings for matching transfers between accounts and banks",
+                    "Transfer matching prevents cancel-out pairs from distorting totals."),
+                new(
+                    "Reminders and report delivery",
+                    "Choose when financial reminders are sent and when completed budget reports should be delivered.",
+                    "/images/about/settings-report-delivery.png",
+                    "Budget report delivery schedule and report type settings",
+                    "Delivery settings control which completed report is sent and when."),
+                new(
+                    "Document security",
+                    "Set or reset the password used to protect generated documents and supported encrypted source files.",
+                    "/images/about/settings-document-security.png",
+                    "Document password protection settings",
+                    "One configured password protects generated reports and supported encrypted source documents.")
             ])
     ];
 
@@ -303,9 +435,6 @@
     {
         activeSectionKey = key;
     }
-
-    private static string GetDetailListClass(AboutGuideSection guide) =>
-        guide.Components.Count > 4 ? "about-detail-list" : "about-detail-list compact";
 
     private static string GetApplicationVersion()
     {
@@ -332,5 +461,10 @@
         string Icon,
         IReadOnlyList<AboutGuideComponent> Components);
 
-    private sealed record AboutGuideComponent(string Title, string Description);
+    private sealed record AboutGuideComponent(
+        string Title,
+        string Description,
+        string? ImagePath = null,
+        string? ImageAlt = null,
+        string? ImageCaption = null);
 }

@@ -12,6 +12,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Reports.Pages
 {
     public partial class Reports
     {
+        private const int HistoryPageSize = 12;
         private static readonly CultureInfo CurrencyCulture = CultureInfo.GetCultureInfo("en-ZA");
         private readonly ApexCharts.ApexChartOptions<BudgetSpendingReportRow> budgetHealthChartOptions = ZakaApexChartOptions.Currency<BudgetSpendingReportRow>();
         private readonly ApexCharts.ApexChartOptions<BudgetHistoryReportRow> budgetHistoryChartOptions = CreateBudgetHistoryChartOptions();
@@ -23,17 +24,19 @@ namespace KMLabs.ZakaInsights.Web.Features.Reports.Pages
         private NavigationManager NavigationManager { get; set; } = default!;
 
         private IReadOnlyList<BudgetReportItem> budgets = [];
-        private IReadOnlyList<Budget> salaries = [];
+        private IReadOnlyList<BudgetPeriodInfo> salaries = [];
         private IReadOnlyList<BudgetHistoryReportRow> budgetHistoryRows = [];
+        private int budgetHistoryTotalCount;
         private string? selectedSalaryKey;
         private ReportView selectedReportView = ReportView.Snapshot;
         private BudgetHealthView selectedHealthView = BudgetHealthView.Overspending;
         private bool isLoading;
+        private bool isLoadingMoreHistory;
         private string? errorMessage;
         private BudgetHistorySubView budgetHistorySubView = BudgetHistorySubView.Table;
         private AnalysisSubView analysisSubView = AnalysisSubView.Analysis;
 
-        private Budget? SelectedSalary => salaries.FirstOrDefault(salary => GetSalaryKey(salary) == selectedSalaryKey);
+        private BudgetPeriodInfo? SelectedSalary => salaries.FirstOrDefault(salary => GetSalaryKey(salary) == selectedSalaryKey);
 
         private IReadOnlyList<BudgetSpendingReportRow> ReportRows => budgets;
 
@@ -45,6 +48,8 @@ namespace KMLabs.ZakaInsights.Web.Features.Reports.Pages
             .ToList();
 
         private IReadOnlyList<BudgetHistoryReportRow> BudgetHistoryRows => budgetHistoryRows;
+
+        private bool HasMoreBudgetHistory => BudgetHistoryRows.Count < budgetHistoryTotalCount;
 
         private IReadOnlyList<BudgetHistoryReportRow> BudgetHistoryChartRows => BudgetHistoryRows
             .OrderBy(row => row.PeriodStartDate)
@@ -241,7 +246,10 @@ namespace KMLabs.ZakaInsights.Web.Features.Reports.Pages
             selectedReportView = view;
             if (view == ReportView.History && budgetHistoryRows.Count == 0)
             {
-                await LoadReportsAsync(null, null, includeHistory: true);
+                await LoadReportsAsync(
+                    SelectedSalary?.Id,
+                    SelectedSalary?.Month,
+                    includeHistory: true);
             }
         }
 
@@ -258,9 +266,19 @@ namespace KMLabs.ZakaInsights.Web.Features.Reports.Pages
         private async Task LoadReportsAsync(
             int? budgetPeriodId,
             DateTime? budgetMonth,
-            bool includeHistory)
+            bool includeHistory,
+            int historyOffset = 0,
+            bool appendHistory = false)
         {
-            isLoading = true;
+            if (appendHistory)
+            {
+                isLoadingMoreHistory = true;
+            }
+            else
+            {
+                isLoading = true;
+            }
+
             errorMessage = null;
 
             try
@@ -279,6 +297,8 @@ namespace KMLabs.ZakaInsights.Web.Features.Reports.Pages
                 if (includeHistory)
                 {
                     query.Add("includeHistory=true");
+                    query.Add($"historyOffset={Math.Max(historyOffset, 0)}");
+                    query.Add($"historyLimit={HistoryPageSize}");
                 }
 
                 var endpoint = query.Count == 0
@@ -297,18 +317,52 @@ namespace KMLabs.ZakaInsights.Web.Features.Reports.Pages
 
                 if (includeHistory)
                 {
-                    budgetHistoryRows = report.History;
+                    budgetHistoryTotalCount = report.HistoryTotalCount;
+                    budgetHistoryRows = appendHistory
+                        ? budgetHistoryRows
+                            .Concat(report.History)
+                            .GroupBy(row => (row.BudgetId, row.Month.Date))
+                            .Select(group => group.First())
+                            .OrderByDescending(row => row.PeriodStartDate)
+                            .ToList()
+                        : report.History;
                 }
             }
             catch (Exception ex)
             {
-                budgets = [];
+                if (!appendHistory)
+                {
+                    budgets = [];
+                }
+
                 errorMessage = ex.Message;
             }
             finally
             {
-                isLoading = false;
+                if (appendHistory)
+                {
+                    isLoadingMoreHistory = false;
+                }
+                else
+                {
+                    isLoading = false;
+                }
             }
+        }
+
+        private async Task LoadOlderHistoryAsync()
+        {
+            if (!HasMoreBudgetHistory || isLoadingMoreHistory)
+            {
+                return;
+            }
+
+            await LoadReportsAsync(
+                SelectedSalary?.Id,
+                SelectedSalary?.Month,
+                includeHistory: true,
+                historyOffset: BudgetHistoryRows.Count,
+                appendHistory: true);
         }
 
         private async Task OnSalaryPeriodChanged(string? value)
@@ -604,7 +658,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Reports.Pages
             };
         }
 
-        private static string GetSalaryKey(Budget salary)
+        private static string GetSalaryKey(BudgetPeriodInfo salary)
         {
             return GetSalaryKey(salary.Id, salary.Month);
         }

@@ -18,9 +18,8 @@ ENV KMLABS_GITHUB_PACKAGES_TOKEN=$KMLABS_GITHUB_PACKAGES_TOKEN
 WORKDIR /src
 COPY ["NuGet.Config", "./"]
 COPY ["KMLabs.ZakaInsights.Web/KMLabs.ZakaInsights.Web.csproj", "KMLabs.ZakaInsights.Web/"]
-COPY ["KMLabs.ZakaInsights.Application/KMLabs.ZakaInsights.Application.csproj", "KMLabs.ZakaInsights.Application/"]
-COPY ["KMLabs.ZakaInsights.DataAccess/KMLabs.ZakaInsights.DataAccess.csproj", "KMLabs.ZakaInsights.DataAccess/"]
-COPY ["KMLabs.ZakaInsights.DocumentsImporter/KMLabs.ZakaInsights.DocumentsImporter.csproj", "KMLabs.ZakaInsights.DocumentsImporter/"]
+COPY ["KMLabs.ZakaInsights.Backend/KMLabs.ZakaInsights.DTOs/KMLabs.ZakaInsights.DTOs.csproj", "KMLabs.ZakaInsights.Backend/KMLabs.ZakaInsights.DTOs/"]
+COPY ["KMLabs.ZakaInsights.Backend/KMLabs.ZakaInsights.Domain/KMLabs.ZakaInsights.Domain.csproj", "KMLabs.ZakaInsights.Backend/KMLabs.ZakaInsights.Domain/"]
 RUN dotnet restore "./KMLabs.ZakaInsights.Web/KMLabs.ZakaInsights.Web.csproj"
 COPY . .
 WORKDIR "/src/KMLabs.ZakaInsights.Web"

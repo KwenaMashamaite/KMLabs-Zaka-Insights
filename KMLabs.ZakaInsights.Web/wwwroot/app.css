@@ -1586,6 +1586,11 @@ a {
     color: #ffffff !important;
 }
 
+.report-analysis-filter-popover {
+    width: 260px !important;
+    max-width: calc(100vw - 32px) !important;
+}
+
 .insights-sort-panel {
     display: grid;
     grid-template-columns: minmax(130px, 160px) minmax(130px, 160px);
@@ -4502,11 +4507,21 @@ body.dark-mode .savings-contribution-summary .overview-metric small {
 .savings-goal-progress-copy strong {
     min-width: 0;
     color: #050505;
-    font-size: 0.94rem;
     font-weight: 950;
+    white-space: nowrap;
+}
+
+.savings-goal-stats .savings-goal-stat > strong {
+    font-size: 0.82rem;
+    font-variant-numeric: tabular-nums;
+    overflow: visible;
+    text-overflow: clip;
+}
+
+.savings-goal-progress-copy strong {
+    font-size: 0.94rem;
     overflow: hidden;
     text-overflow: ellipsis;
-    white-space: nowrap;
 }
 
 .savings-goal-progress-summary {
