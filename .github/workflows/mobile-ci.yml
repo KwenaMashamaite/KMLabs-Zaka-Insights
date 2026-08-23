@@ -93,9 +93,9 @@ jobs:
           apk_path="$RUNNER_TEMP/zakainsights-android.apk"
 
           if gh release view "$release_tag" > /dev/null 2>&1; then
-            gh release upload "$release_tag" "$apk_path#ZakaInsights-${mobile_version}.apk" --clobber
+            gh release upload "$release_tag" "$apk_path#ZakaInsights-${mobile_version}-build.${GITHUB_RUN_NUMBER}.apk" --clobber
           else
-            gh release create "$release_tag" "$apk_path#ZakaInsights-${mobile_version}.apk" \
+            gh release create "$release_tag" "$apk_path#ZakaInsights-${mobile_version}-build.${GITHUB_RUN_NUMBER}.apk" \
               --target "$GITHUB_SHA" \
               --title "$release_name" \
               --latest
