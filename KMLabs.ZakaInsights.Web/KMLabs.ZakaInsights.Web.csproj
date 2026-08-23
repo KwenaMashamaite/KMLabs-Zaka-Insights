@@ -6,6 +6,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <BlazorDisableThrowNavigationException>true</BlazorDisableThrowNavigationException>
     <DockerDefaultTargetOS>Linux</DockerDefaultTargetOS>
+    <ContainerDevelopmentMode>Fast</ContainerDevelopmentMode>
     <DockerfileRunArguments>--network kmlabs-network</DockerfileRunArguments>
     <UserSecretsId>48801425-57b2-4267-84ad-7c7a87f485d5</UserSecretsId>
   </PropertyGroup>
@@ -19,8 +20,8 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\KMLabs.ZakaInsights.DTOs\KMLabs.ZakaInsights.DTOs.csproj" />
-    <ProjectReference Include="..\KMLabs.ZakaInsights.Domain\KMLabs.ZakaInsights.Domain.csproj" />
+    <ProjectReference Include="..\KMLabs.ZakaInsights.Backend\KMLabs.ZakaInsights.DTOs\KMLabs.ZakaInsights.DTOs.csproj" />
+    <ProjectReference Include="..\KMLabs.ZakaInsights.Backend\KMLabs.ZakaInsights.Domain\KMLabs.ZakaInsights.Domain.csproj" />
   </ItemGroup>
 
 </Project>

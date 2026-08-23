@@ -17,16 +17,16 @@ ENV KMLABS_GITHUB_USERNAME=$KMLABS_GITHUB_USERNAME
 ENV KMLABS_GITHUB_PACKAGES_TOKEN=$KMLABS_GITHUB_PACKAGES_TOKEN
 WORKDIR /src
 COPY ["NuGet.Config", "./"]
-COPY ["KMLabs.ZakaInsights.Api/KMLabs.ZakaInsights.Api.csproj", "KMLabs.ZakaInsights.Api/"]
-COPY ["KMLabs.ZakaInsights.Agents/KMLabs.ZakaInsights.Agents.csproj", "KMLabs.ZakaInsights.Agents/"]
-COPY ["KMLabs.ZakaInsights.Application/KMLabs.ZakaInsights.Application.csproj", "KMLabs.ZakaInsights.Application/"]
-COPY ["KMLabs.ZakaInsights.DataAccess/KMLabs.ZakaInsights.DataAccess.csproj", "KMLabs.ZakaInsights.DataAccess/"]
-COPY ["KMLabs.ZakaInsights.Domain/KMLabs.ZakaInsights.Domain.csproj", "KMLabs.ZakaInsights.Domain/"]
-COPY ["KMLabs.ZakaInsights.DTOs/KMLabs.ZakaInsights.DTOs.csproj", "KMLabs.ZakaInsights.DTOs/"]
-COPY ["KMLabs.ZakaInsights.DocumentsImporter/KMLabs.ZakaInsights.DocumentsImporter.csproj", "KMLabs.ZakaInsights.DocumentsImporter/"]
-RUN dotnet restore "./KMLabs.ZakaInsights.Api/KMLabs.ZakaInsights.Api.csproj"
+COPY ["KMLabs.ZakaInsights.Backend/KMLabs.ZakaInsights.Api/KMLabs.ZakaInsights.Api.csproj", "KMLabs.ZakaInsights.Backend/KMLabs.ZakaInsights.Api/"]
+COPY ["KMLabs.ZakaInsights.Backend/KMLabs.ZakaInsights.Agents/KMLabs.ZakaInsights.Agents.csproj", "KMLabs.ZakaInsights.Backend/KMLabs.ZakaInsights.Agents/"]
+COPY ["KMLabs.ZakaInsights.Backend/KMLabs.ZakaInsights.Application/KMLabs.ZakaInsights.Application.csproj", "KMLabs.ZakaInsights.Backend/KMLabs.ZakaInsights.Application/"]
+COPY ["KMLabs.ZakaInsights.Backend/KMLabs.ZakaInsights.DataAccess/KMLabs.ZakaInsights.DataAccess.csproj", "KMLabs.ZakaInsights.Backend/KMLabs.ZakaInsights.DataAccess/"]
+COPY ["KMLabs.ZakaInsights.Backend/KMLabs.ZakaInsights.Domain/KMLabs.ZakaInsights.Domain.csproj", "KMLabs.ZakaInsights.Backend/KMLabs.ZakaInsights.Domain/"]
+COPY ["KMLabs.ZakaInsights.Backend/KMLabs.ZakaInsights.DTOs/KMLabs.ZakaInsights.DTOs.csproj", "KMLabs.ZakaInsights.Backend/KMLabs.ZakaInsights.DTOs/"]
+COPY ["KMLabs.ZakaInsights.Backend/KMLabs.ZakaInsights.DocumentsImporter/KMLabs.ZakaInsights.DocumentsImporter.csproj", "KMLabs.ZakaInsights.Backend/KMLabs.ZakaInsights.DocumentsImporter/"]
+RUN dotnet restore "./KMLabs.ZakaInsights.Backend/KMLabs.ZakaInsights.Api/KMLabs.ZakaInsights.Api.csproj"
 COPY . .
-WORKDIR "/src/KMLabs.ZakaInsights.Api"
+WORKDIR "/src/KMLabs.ZakaInsights.Backend/KMLabs.ZakaInsights.Api"
 RUN dotnet build "./KMLabs.ZakaInsights.Api.csproj" -c $BUILD_CONFIGURATION -o /app/build -p:TreatWarningsAsErrors=false
 
 # This stage is used to publish the service project to be copied to the final stage

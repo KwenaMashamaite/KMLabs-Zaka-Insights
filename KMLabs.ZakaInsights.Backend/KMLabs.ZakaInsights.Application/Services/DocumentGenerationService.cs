@@ -21,7 +21,8 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
     private const string ContentType = "application/pdf";
     private const string BudgetsFolder = "Budgets";
     private const string IncomeSystemBudgetName = "Other Income";
-    private const string UnallocatedSystemBudgetName = "Unallocated spend";
+    private const string UnallocatedSystemBudgetName = "Unallocated transactions";
+    private const string LegacyUnallocatedSystemBudgetName = "Unallocated spend";
     private const string Purple = "#5034BE";
     private const string PurpleAccent = "#6D47FF";
     private const string PurpleLight = "#EEE9FF";
@@ -2013,7 +2014,8 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
         public IReadOnlyList<BudgetTransaction> Transactions { get; }
         public string Name => BudgetItem.Name;
         public bool IsUnallocatedSpend => BudgetItem.IsSystemGenerated &&
-            string.Equals(BudgetItem.Name, UnallocatedSystemBudgetName, StringComparison.OrdinalIgnoreCase);
+            (string.Equals(BudgetItem.Name, UnallocatedSystemBudgetName, StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(BudgetItem.Name, LegacyUnallocatedSystemBudgetName, StringComparison.OrdinalIgnoreCase));
         public decimal BudgetAmount => IsUnallocatedSpend ? 0m : BudgetItem.Amount;
         public decimal Actual => Transactions.Sum(item => item.Amount);
         public decimal Variance => Actual - BudgetAmount;

@@ -137,19 +137,19 @@ These instructions apply whenever a change modifies an Entity Framework Core mod
 Use this pattern:
 
 ```powershell
-dotnet ef migrations add <MigrationName> --context <DbContextName> --project KMLabs.ZakaInsights.DataAccess --startup-project KMLabs.ZakaInsights.Api --output-dir <MigrationsOutputDirectory>
+dotnet ef migrations add <MigrationName> --context <DbContextName> --project KMLabs.ZakaInsights.Backend/KMLabs.ZakaInsights.DataAccess --startup-project KMLabs.ZakaInsights.Backend/KMLabs.ZakaInsights.Api --output-dir <MigrationsOutputDirectory>
 ```
 
 Capitec migrations:
 
 ```powershell
-dotnet ef migrations add <MigrationName> --context CapitecBankDbContext --project KMLabs.ZakaInsights.DataAccess --startup-project KMLabs.ZakaInsights.Api --output-dir Banks/Capitec/Migrations
+dotnet ef migrations add <MigrationName> --context CapitecBankDbContext --project KMLabs.ZakaInsights.Backend/KMLabs.ZakaInsights.DataAccess --startup-project KMLabs.ZakaInsights.Backend/KMLabs.ZakaInsights.Api --output-dir Banks/Capitec/Migrations
 ```
 
 Auth migrations:
 
 ```powershell
-dotnet ef migrations add <MigrationName> --context AuthDbContext --project KMLabs.ZakaInsights.DataAccess --startup-project KMLabs.ZakaInsights.Api --output-dir Auth/Migrations
+dotnet ef migrations add <MigrationName> --context AuthDbContext --project KMLabs.ZakaInsights.Backend/KMLabs.ZakaInsights.DataAccess --startup-project KMLabs.ZakaInsights.Backend/KMLabs.ZakaInsights.Api --output-dir Auth/Migrations
 ```
 
 ## Code documentation

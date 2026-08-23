@@ -962,7 +962,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Savings.Pages
 
         private string GetContributionChartKey()
         {
-            return $"{selectedAccountNumber}:{contributionPeriod}";
+            return $"{selectedAccountNumber}:{contributionPeriod}:{GetContributionPeriodStart():yyyy-MM-dd}:{GetContributionPeriodEnd():yyyy-MM-dd}";
         }
 
         private string GetAllocationChartKey()

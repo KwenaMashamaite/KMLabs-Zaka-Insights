@@ -4,43 +4,49 @@ using KMLabs.ZakaInsights.Application.Interfaces;
 using KMLabs.ZakaInsights.Application.Providers;
 using KMLabs.ZakaInsights.Application.Security;
 using KMLabs.ZakaInsights.DTOs.Banking.Common;
-using KMLabs.ZakaInsights.DTOs.Banking.Capitec;
+using KMLabs.ZakaInsights.DTOs.Banking.Discovery;
 using KMLabs.ZakaInsights.DTOs.Financial;
+using KMLabs.ZakaInsights.DTOs.Savings;
 using KMLabs.ZakaInsights.DTOs.Statements;
-using KMLabs.ZakaInsights.DocumentsImporter.Statements.Banks.Capitec.Enums;
+using KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Context;
+using KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Enums;
+using KMLabs.ZakaInsights.DocumentsImporter.Statements.Banks.Discovery.Enums;
 using KMLabs.ZakaInsights.DocumentsImporter.Statements.Core.Exceptions;
 using KMLabs.ZakaInsights.DocumentsImporter.Statements.Core.Enums;
 using KMLabs.ZakaInsights.DocumentsImporter.Statements.Interfaces;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
-using CapitecClassificationEntity = KMLabs.ZakaInsights.DataAccess.Banks.Capitec.Entities.Classification;
-using CapitecCategoryOverrideRuleEntity = KMLabs.ZakaInsights.DataAccess.Banks.Capitec.Entities.TransactionCategoryOverrideRule;
-using CapitecNameRuleEntity = KMLabs.ZakaInsights.DataAccess.Banks.Capitec.Entities.TransactionNameRule;
-using CapitecTransactionEntity = KMLabs.ZakaInsights.DataAccess.Banks.Capitec.Entities.Transaction;
+using DiscoveryCreditCardStatement = KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Entities.DiscoveryCreditCardStatement;
+using DiscoverySavingsAccountStatement = KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Entities.DiscoverySavingsAccountStatement;
+using DiscoveryCategoryOverrideRuleEntity = KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Entities.DiscoveryTransactionCategoryOverrideRule;
+using DiscoveryNameRuleEntity = KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Entities.DiscoveryTransactionNameRule;
+using DiscoveryTransactionEntity = KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Entities.DiscoveryTransaction;
+using DiscoveryTransactionType = KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Entities.DiscoveryTransactionType;
+using ImporterStatementImportOptions = KMLabs.ZakaInsights.DocumentsImporter.Statements.Core.Models.StatementImportOptions;
 
 namespace KMLabs.ZakaInsights.Application.Services
 {
     /// <inheritdoc />
-    public class CapitecBankService : ICapitecBankService
+    public class DiscoveryBankService : IDiscoveryBankService
     {
         private readonly IStatementImportService _statementImportService;
-        private readonly CapitecBankDbContext _db;
-        private readonly ILogger<CapitecBankService> _logger;
+        private readonly DiscoveryBankDbContext _db;
+        private readonly ILogger<DiscoveryBankService> _logger;
         private readonly ICurrentUserContext _currentUser;
         private readonly IMapper _mapper;
 
         /// <summary>
-        /// Creates a new Capitec Bank service.
+        /// Creates a new Discovery Bank service.
         /// </summary>
         /// <param name="statementImportService">The statement import service.</param>
-        /// <param name="db">The Capitec Bank data context.</param>
-        /// <param name="logger">The logger used for Capitec Bank diagnostics.</param>
+        /// <param name="db">The Discovery Bank data context.</param>
+        /// <param name="logger">The logger used for Discovery Bank diagnostics.</param>
         /// <param name="currentUser">The signed-in user context.</param>
         /// <param name="mapper">The object mapper.</param>
-        public CapitecBankService(
+        public DiscoveryBankService(
             IStatementImportService statementImportService,
-            CapitecBankDbContext db,
-            ILogger<CapitecBankService> logger,
+            DiscoveryBankDbContext db,
+            ILogger<DiscoveryBankService> logger,
             ICurrentUserContext currentUser,
             IMapper mapper)
         {
@@ -56,14 +62,34 @@ namespace KMLabs.ZakaInsights.Application.Services
             Stream stream,
             CancellationToken ct = default)
         {
-            _logger.LogDebug("Importing Capitec PDF statement.");
+            _logger.LogDebug("Importing Discovery PDF statement.");
 
             await _statementImportService.ImportAsync(
-                StatementProvider.Capitec,
-                CapitecStatementImportType.Pdf,
+                StatementProvider.Discovery,
+                DiscoveryStatementImportType.Pdf,
                 stream,
                 _currentUser.UserId,
                 options: null,
+                ct);
+
+            await ApplyFutureTransactionCategoryOverridesAsync(ct);
+            await ApplyFutureTransactionNamesAsync(ct);
+        }
+
+        /// <inheritdoc />
+        public async Task ImportTransactionsCsvAsync(
+            Stream stream,
+            string fileName,
+            CancellationToken ct = default)
+        {
+            _logger.LogDebug("Importing Discovery CSV transactions from {FileName}.", fileName);
+
+            await _statementImportService.ImportAsync(
+                StatementProvider.Discovery,
+                DiscoveryStatementImportType.Csv,
+                stream,
+                _currentUser.UserId,
+                new ImporterStatementImportOptions(fileName),
                 ct);
 
             await ApplyFutureTransactionCategoryOverridesAsync(ct);
@@ -75,7 +101,7 @@ namespace KMLabs.ZakaInsights.Application.Services
             IReadOnlyCollection<StatementImportFile> files,
             CancellationToken ct = default)
         {
-            _logger.LogDebug("Importing {Count} Capitec PDF statements.", files.Count);
+            _logger.LogDebug("Importing {Count} Discovery Bank PDF statements.", files.Count);
 
             var results = new List<StatementImportFileResult>();
 
@@ -114,43 +140,55 @@ namespace KMLabs.ZakaInsights.Application.Services
         /// <inheritdoc />
         public async Task<IReadOnlyList<BankAccountInfo>> GetAccountsAsync(CancellationToken ct = default)
         {
-            _logger.LogDebug("Getting Capitec accounts.");
+            _logger.LogDebug("Getting Discovery Bank accounts.");
 
             var accounts = await _db.Accounts
                 .AsNoTracking()
-                .Include(account => account.AccountType)
                 .Include(account => account.Statements)
                 .Where(account => account.UserId == _currentUser.UserId)
-                .OrderBy(account => account.AccountType.Name)
+                .OrderBy(account => account.AccountType)
                 .ThenBy(account => account.AccountNumber)
                 .ToListAsync(ct);
 
             return accounts.Select(account =>
             {
                 var statement = account.Statements
-                    .OrderByDescending(item => item.ToDate)
+                    .OrderByDescending(item => item.PeriodTo)
+                    .ThenByDescending(item => item.Id)
+                    .FirstOrDefault();
+                var creditStatement = account.Statements
+                    .OfType<DiscoveryCreditCardStatement>()
+                    .OrderByDescending(item => item.PeriodTo)
+                    .ThenByDescending(item => item.Id)
+                    .FirstOrDefault();
+                var savingsStatement = account.Statements
+                    .OfType<DiscoverySavingsAccountStatement>()
+                    .OrderByDescending(item => item.PeriodTo)
                     .ThenByDescending(item => item.Id)
                     .FirstOrDefault();
 
                 return new BankAccountInfo(
                     account.AccountNumber,
-                    account.AccountType.Name,
+                    account.AccountType.ToString(),
                     account.Name,
                     statement?.ClosingBalance,
                     statement?.OpeningBalance,
-                    statement?.AvailableBalance,
-                    statement?.FromDate,
-                    statement?.ToDate,
-                    CreditLimit: account.AccountType.Name.Contains("credit", StringComparison.OrdinalIgnoreCase) && statement != null
-                        ? Math.Max(statement.AvailableBalance + Math.Abs(statement.ClosingBalance), 0m)
-                        : null,
+                    null,
+                    statement?.PeriodFrom,
+                    statement?.PeriodTo,
+                    creditStatement?.CreditLimit,
+                    creditStatement?.MinimumAmountDue,
+                    creditStatement?.FullPaymentDue,
+                    creditStatement?.PaymentDate,
+                    savingsStatement?.NoticePeriodDays,
+                    savingsStatement?.CreditInterestRatePercent,
                     StatementMonths: account.Statements
-                        .Select(item => new DateTime(item.ToDate.Year, item.ToDate.Month, 1))
+                        .Select(item => new DateTime(item.PeriodTo.Year, item.PeriodTo.Month, 1))
                         .Distinct()
                         .OrderByDescending(item => item)
                         .ToList(),
                     StatementHistory: account.Statements
-                        .GroupBy(item => new DateTime(item.ToDate.Year, item.ToDate.Month, 1))
+                        .GroupBy(item => new DateTime(item.PeriodTo.Year, item.PeriodTo.Month, 1))
                         .Select(group =>
                         {
                             var latest = group.OrderByDescending(item => item.CreatedAtUtc).ThenByDescending(item => item.Id).First();
@@ -170,7 +208,6 @@ namespace KMLabs.ZakaInsights.Application.Services
             var cleanAccountNumber = Clean(accountNumber) ?? throw new InvalidOperationException("Account number is required.");
             var cleanName = Clean(name) ?? throw new InvalidOperationException("Account name is required.");
             var account = await _db.Accounts
-                .Include(item => item.AccountType)
                 .SingleOrDefaultAsync(item =>
                     item.UserId == _currentUser.UserId &&
                     item.AccountNumber == cleanAccountNumber, ct)
@@ -181,7 +218,7 @@ namespace KMLabs.ZakaInsights.Application.Services
 
             return new BankAccountInfo(
                 account.AccountNumber,
-                account.AccountType.Name,
+                account.AccountType.ToString(),
                 account.Name);
         }
 
@@ -216,12 +253,10 @@ namespace KMLabs.ZakaInsights.Application.Services
             var statementIds = await _db.Statements.Where(item => item.AccountId == account.Id).Select(item => item.Id).ToListAsync(ct);
             if (statementIds.Count > 0)
             {
-                var summaryIds = await _db.StatementIssuedSummaries.Where(item => statementIds.Contains(item.StatementId)).Select(item => item.Id).ToListAsync(ct);
-                if (summaryIds.Count > 0)
-                    await _db.StatementIssuedSummaryItems.Where(item => summaryIds.Contains(item.StatementIssuedSummaryId)).ExecuteDeleteAsync(ct);
-                await _db.StatementIssuedSummaries.Where(item => statementIds.Contains(item.StatementId)).ExecuteDeleteAsync(ct);
                 await _db.Transactions.Where(item => statementIds.Contains(item.StatementId)).ExecuteDeleteAsync(ct);
-                await _db.Statements.Where(item => statementIds.Contains(item.Id)).ExecuteDeleteAsync(ct);
+                var statements = await _db.Statements.Where(item => statementIds.Contains(item.Id)).ToListAsync(ct);
+                _db.Statements.RemoveRange(statements);
+                await _db.SaveChangesAsync(ct);
             }
             _db.Accounts.Remove(account);
             await _db.SaveChangesAsync(ct);
@@ -247,8 +282,8 @@ namespace KMLabs.ZakaInsights.Application.Services
             var statementIds = await _db.Statements
                 .Where(item =>
                     item.AccountId == account.Id &&
-                    item.ToDate >= monthStart &&
-                    item.ToDate < monthEnd)
+                    item.PeriodTo >= monthStart &&
+                    item.PeriodTo < monthEnd)
                 .Select(item => item.Id)
                 .ToListAsync(ct);
 
@@ -258,27 +293,15 @@ namespace KMLabs.ZakaInsights.Application.Services
             await using var transaction = await _db.Database.BeginTransactionAsync(ct);
             try
             {
-                var summaryIds = await _db.StatementIssuedSummaries
-                    .Where(item => statementIds.Contains(item.StatementId))
-                    .Select(item => item.Id)
-                    .ToListAsync(ct);
-
-                if (summaryIds.Count > 0)
-                {
-                    await _db.StatementIssuedSummaryItems
-                        .Where(item => summaryIds.Contains(item.StatementIssuedSummaryId))
-                        .ExecuteDeleteAsync(ct);
-                }
-
-                await _db.StatementIssuedSummaries
-                    .Where(item => statementIds.Contains(item.StatementId))
-                    .ExecuteDeleteAsync(ct);
                 await _db.Transactions
                     .Where(item => statementIds.Contains(item.StatementId))
                     .ExecuteDeleteAsync(ct);
-                await _db.Statements
+
+                var statements = await _db.Statements
                     .Where(item => statementIds.Contains(item.Id))
-                    .ExecuteDeleteAsync(ct);
+                    .ToListAsync(ct);
+                _db.Statements.RemoveRange(statements);
+                await _db.SaveChangesAsync(ct);
 
                 await transaction.CommitAsync(ct);
             }
@@ -297,21 +320,32 @@ namespace KMLabs.ZakaInsights.Application.Services
             var cleanAccountNumber = Clean(accountNumber) ?? throw new InvalidOperationException("Account number is required.");
             var account = await _db.Accounts
                 .AsNoTracking()
-                .Include(item => item.AccountType)
                 .Include(item => item.Statements)
                 .ThenInclude(statement => statement.Transactions)
                 .SingleOrDefaultAsync(item =>
                     item.UserId == _currentUser.UserId && item.AccountNumber == cleanAccountNumber, ct)
                 ?? throw new InvalidOperationException("The selected account could not be found.");
-            if (!account.AccountType.Name.Contains("credit", StringComparison.OrdinalIgnoreCase))
+
+            if (account.AccountType != DiscoveryAccountType.CreditCard)
                 throw new InvalidOperationException("Credit utilization is only available for credit accounts.");
 
-            var latestStatement = account.Statements.OrderByDescending(item => item.ToDate).ThenByDescending(item => item.Id).FirstOrDefault()
-                ?? throw new InvalidOperationException("A credit statement is required to calculate utilization.");
-            var creditLimit = GetCapitecCreditLimit(latestStatement);
-            var points = BuildCapitecTransactionLedgerUtilizationPoints(account.Statements);
+            var statements = await _db.CreditCardStatements
+                .AsNoTracking()
+                .Include(statement => statement.Transactions)
+                .Where(statement => statement.AccountId == account.Id)
+                .OrderBy(statement => statement.PeriodTo)
+                .ThenBy(statement => statement.Id)
+                .ToListAsync(ct);
 
-            return new BankCreditUtilizationInfo(creditLimit, account.UtilizationTargetPercent, points);
+            var latestStatement = statements
+                .OrderByDescending(item => item.PeriodTo)
+                .ThenByDescending(item => item.Id)
+                .FirstOrDefault()
+                ?? throw new InvalidOperationException("A credit statement is required to calculate utilization.");
+
+            var points = BuildDiscoveryTransactionUtilizationPoints(statements, latestStatement.CreditLimit);
+
+            return new BankCreditUtilizationInfo(latestStatement.CreditLimit, account.UtilizationTargetPercent, points);
         }
 
         /// <inheritdoc />
@@ -320,45 +354,81 @@ namespace KMLabs.ZakaInsights.Application.Services
             decimal targetPercent,
             CancellationToken ct = default)
         {
-            if (targetPercent <= 0m || targetPercent > 100m)
-                throw new InvalidOperationException("The utilization target must be greater than 0% and no more than 100%.");
+            ValidateUtilizationTarget(targetPercent);
             var cleanAccountNumber = Clean(accountNumber) ?? throw new InvalidOperationException("Account number is required.");
-            var account = await _db.Accounts
-                .Include(item => item.AccountType)
-                .SingleOrDefaultAsync(item => item.UserId == _currentUser.UserId && item.AccountNumber == cleanAccountNumber, ct)
+            var account = await _db.Accounts.SingleOrDefaultAsync(item =>
+                item.UserId == _currentUser.UserId && item.AccountNumber == cleanAccountNumber, ct)
                 ?? throw new InvalidOperationException("The selected account could not be found.");
-            if (!account.AccountType.Name.Contains("credit", StringComparison.OrdinalIgnoreCase))
+            if (account.AccountType != DiscoveryAccountType.CreditCard)
                 throw new InvalidOperationException("Utilization targets can only be set for credit accounts.");
             account.UtilizationTargetPercent = targetPercent;
             await _db.SaveChangesAsync(ct);
         }
 
+        private static void ValidateUtilizationTarget(decimal targetPercent)
+        {
+            if (targetPercent <= 0m || targetPercent > 100m)
+                throw new InvalidOperationException("The utilization target must be greater than 0% and no more than 100%.");
+        }
+
         /// <inheritdoc />
-        public async Task<IReadOnlyList<CapitecBankTransaction>> GetTransactionsAsync(
-            CapitecBankTransactionFilter filter,
+        public async Task<IReadOnlyList<SavingsAccountInfo>> GetSavingsAccountsAsync(CancellationToken ct = default)
+        {
+            _logger.LogDebug("Getting Discovery Bank savings accounts.");
+
+            return await _db.Accounts
+                .AsNoTracking()
+                .Where(account =>
+                    account.UserId == _currentUser.UserId &&
+                    account.AccountType == DiscoveryAccountType.SavingsAccount)
+                .OrderBy(account => account.Name)
+                .ThenBy(account => account.AccountNumber)
+                .Select(account => new SavingsAccountInfo(
+                    "Discovery Bank",
+                    account.AccountNumber,
+                    account.AccountType.ToString(),
+                    account.Name,
+                    account.Name,
+                    account.Statements
+                        .OrderByDescending(statement => statement.PeriodTo)
+                        .ThenByDescending(statement => statement.Id)
+                        .Select(statement => statement.ClosingBalance)
+                        .FirstOrDefault()))
+                .ToListAsync(ct);
+        }
+
+        /// <inheritdoc />
+        public async Task<IReadOnlyList<DiscoveryBankTransaction>> GetTransactionsAsync(
+            DiscoveryBankTransactionFilter filter,
             CancellationToken ct = default)
         {
-            _logger.LogDebug("Getting Capitec transactions.");
+            _logger.LogDebug("Getting Discovery Bank transactions.");
 
-            filter ??= new CapitecBankTransactionFilter();
+            filter ??= new DiscoveryBankTransactionFilter();
+
+            var accountType = Clean(filter.AccountType);
+            if (accountType != null &&
+                !TryParseAccountType(accountType, out _))
+            {
+                return Array.Empty<DiscoveryBankTransaction>();
+            }
 
             var query = BuildQuery(filter);
             var transactions = await query
                 .Include(transaction => transaction.Statement)
                 .ThenInclude(statement => statement.Account)
-                .Include(transaction => transaction.Classification)
                 .Include(transaction => transaction.SplitTransactions)
                 .ToListAsync(ct);
 
             return ApplySort(
-                    ApplyMonetaryFilters(RemoveDuplicateTransactions(transactions), filter),
-                    filter.Sort ?? new CapitecBankTransactionSort())
-                .Select(_mapper.Map<CapitecBankTransaction>)
+                    ApplyMonetaryFilters(transactions, filter),
+                    filter.Sort ?? new DiscoveryBankTransactionSort())
+                .Select(_mapper.Map<DiscoveryBankTransaction>)
                 .ToList();
         }
 
         /// <inheritdoc />
-        public async Task<IReadOnlyList<CapitecBankTransaction>> SaveTransactionSplitAsync(
+        public async Task<IReadOnlyList<DiscoveryBankTransaction>> SaveTransactionSplitAsync(
             int transactionId,
             IReadOnlyList<SaveZInTransactionSplitChildRequest> children,
             CancellationToken ct = default)
@@ -366,7 +436,6 @@ namespace KMLabs.ZakaInsights.Application.Services
             var parent = await _db.Transactions
                 .Include(transaction => transaction.Statement)
                     .ThenInclude(statement => statement.Account)
-                .Include(transaction => transaction.Classification)
                 .Include(transaction => transaction.SplitTransactions)
                 .SingleOrDefaultAsync(transaction =>
                     transaction.Id == transactionId &&
@@ -375,48 +444,38 @@ namespace KMLabs.ZakaInsights.Application.Services
 
             TransactionSplitValidator.EnsureCanSplit(parent.ParentTransactionId);
 
-            var parentAmount = Math.Abs(parent.MoneyIn ?? parent.MoneyOut ?? parent.Fee ?? 0m);
-            var validatedChildren = TransactionSplitValidator.Validate(parentAmount, children);
+            var validatedChildren = TransactionSplitValidator.Validate(Math.Abs(parent.Amount), children);
             var categories = await ResolveSplitCategoriesAsync(validatedChildren, ct);
 
             if (parent.SplitTransactions.Count > 0)
                 _db.Transactions.RemoveRange(parent.SplitTransactions);
 
-            var hasTransactionAmount = parent.MoneyIn.HasValue || parent.MoneyOut.HasValue;
-            var created = validatedChildren.Select((child, index) =>
+            var created = validatedChildren.Select(child => new DiscoveryTransactionEntity
             {
-                var directedAmount = TransactionSplitValidator.PreserveCapitecDirection(
-                    parent.MoneyIn,
-                    parent.MoneyOut,
-                    child.Amount);
-                return new CapitecTransactionEntity
-                {
-                    StatementId = parent.StatementId,
-                    ParentTransactionId = parent.Id,
-                    Date = parent.Date,
-                    Description = child.Description,
-                    ClassificationId = categories[child.Category].Id,
-                    MoneyIn = directedAmount.MoneyIn,
-                    MoneyOut = directedAmount.MoneyOut,
-                    Fee = hasTransactionAmount && index == 0 ? parent.Fee : null,
-                    Balance = parent.Balance
-                };
+                StatementId = parent.StatementId,
+                ParentTransactionId = parent.Id,
+                Date = parent.Date,
+                CardNumberMasked = parent.CardNumberMasked,
+                TransactionTypeId = categories[child.Category].Id,
+                TransactionType = categories[child.Category],
+                Type = categories[child.Category].Name,
+                Details = child.Description,
+                ImportSource = parent.ImportSource,
+                Amount = child.Amount,
+                IsCredit = parent.IsCredit
             }).ToList();
 
             _db.Transactions.AddRange(created);
             await _db.SaveChangesAsync(ct);
 
             foreach (var child in created)
-            {
                 child.Statement = parent.Statement;
-                child.Classification = categories[validatedChildren[created.IndexOf(child)].Category];
-            }
 
-            return created.Select(_mapper.Map<CapitecBankTransaction>).ToList();
+            return created.Select(_mapper.Map<DiscoveryBankTransaction>).ToList();
         }
 
         /// <inheritdoc />
-        public async Task<CapitecBankTransaction> UpdateSplitTransactionAsync(
+        public async Task<DiscoveryBankTransaction> UpdateSplitTransactionAsync(
             int transactionId,
             UpdateZInSplitTransactionRequest request,
             CancellationToken ct = default)
@@ -425,10 +484,9 @@ namespace KMLabs.ZakaInsights.Application.Services
             var child = await _db.Transactions
                 .Include(transaction => transaction.Statement)
                     .ThenInclude(statement => statement.Account)
-                .Include(transaction => transaction.Classification)
                 .Include(transaction => transaction.ParentTransaction!)
                     .ThenInclude(parent => parent.SplitTransactions)
-                        .ThenInclude(splitTransaction => splitTransaction.Classification)
+                        .ThenInclude(splitTransaction => splitTransaction.TransactionType)
                 .SingleOrDefaultAsync(transaction =>
                     transaction.Id == transactionId &&
                     transaction.Statement.Account.UserId == _currentUser.UserId, ct)
@@ -437,47 +495,40 @@ namespace KMLabs.ZakaInsights.Application.Services
             if (child.ParentTransaction == null)
                 throw new InvalidOperationException("Only a split child transaction can be edited with this operation.");
 
+            var orderedChildren = child.ParentTransaction.SplitTransactions.OrderBy(transaction => transaction.Id).ToList();
             var validated = TransactionSplitValidator.Validate(
-                Math.Abs(child.ParentTransaction.MoneyIn ?? child.ParentTransaction.MoneyOut ?? child.ParentTransaction.Fee ?? 0m),
-                child.ParentTransaction.SplitTransactions
-                    .OrderBy(transaction => transaction.Id)
-                    .Select(transaction => transaction.Id == child.Id
-                        ? new SaveZInTransactionSplitChildRequest(request.Description, request.Amount, request.Category)
-                        : new SaveZInTransactionSplitChildRequest(
-                            transaction.DescriptionOverride ?? transaction.Description,
-                            Math.Abs(transaction.MoneyIn ?? transaction.MoneyOut ?? 0m),
-                            transaction.CategoryOverride ?? transaction.Classification.Name))
+                Math.Abs(child.ParentTransaction.Amount),
+                orderedChildren.Select(transaction => transaction.Id == child.Id
+                    ? new SaveZInTransactionSplitChildRequest(request.Description, request.Amount, request.Category)
+                    : new SaveZInTransactionSplitChildRequest(
+                        transaction.DetailsOverride ?? transaction.Details,
+                        Math.Abs(transaction.Amount),
+                        transaction.TypeOverride ?? transaction.Type))
                     .ToList());
-            var updatedValues = validated[child.ParentTransaction.SplitTransactions
-                .OrderBy(transaction => transaction.Id)
-                .Select(transaction => transaction.Id)
-                .ToList()
-                .IndexOf(child.Id)];
+            var updatedValues = validated[orderedChildren.FindIndex(transaction => transaction.Id == child.Id)];
             var categories = await ResolveSplitCategoriesAsync([updatedValues], ct);
+            var category = categories[updatedValues.Category];
 
-            child.Description = updatedValues.Description;
-            child.DescriptionOverride = null;
-            child.ClassificationId = categories[updatedValues.Category].Id;
-            child.Classification = categories[updatedValues.Category];
-            child.CategoryOverride = null;
-            if (child.MoneyIn.HasValue)
-                child.MoneyIn = updatedValues.Amount;
-            else
-                child.MoneyOut = -updatedValues.Amount;
+            child.Details = updatedValues.Description;
+            child.DetailsOverride = null;
+            child.TransactionTypeId = category.Id;
+            child.TransactionType = category;
+            child.Type = category.Name;
+            child.TypeOverride = null;
+            child.Amount = updatedValues.Amount;
 
             await _db.SaveChangesAsync(ct);
-            return _mapper.Map<CapitecBankTransaction>(child);
+            return _mapper.Map<DiscoveryBankTransaction>(child);
         }
 
         /// <inheritdoc />
-        public async Task<CapitecBankTransaction> RevertTransactionSplitAsync(
+        public async Task<DiscoveryBankTransaction> RevertTransactionSplitAsync(
             int transactionId,
             CancellationToken ct = default)
         {
             var parent = await _db.Transactions
                 .Include(transaction => transaction.Statement)
                     .ThenInclude(statement => statement.Account)
-                .Include(transaction => transaction.Classification)
                 .Include(transaction => transaction.SplitTransactions)
                 .SingleOrDefaultAsync(transaction =>
                     transaction.Id == transactionId &&
@@ -492,11 +543,11 @@ namespace KMLabs.ZakaInsights.Application.Services
             _db.Transactions.RemoveRange(parent.SplitTransactions);
             parent.SplitTransactions.Clear();
             await _db.SaveChangesAsync(ct);
-            return _mapper.Map<CapitecBankTransaction>(parent);
+            return _mapper.Map<DiscoveryBankTransaction>(parent);
         }
 
         /// <inheritdoc />
-        public async Task<CapitecBankTransaction> UpdateTransactionDescriptionOverrideAsync(
+        public async Task<DiscoveryBankTransaction> UpdateTransactionDescriptionOverrideAsync(
             int transactionId,
             string descriptionOverride,
             bool applyToMatchingTransactions = false,
@@ -507,7 +558,7 @@ namespace KMLabs.ZakaInsights.Application.Services
             var transaction = await GetEditableTransactionAsync(transactionId, ct);
 
             var descriptionOverrideValue = string.Equals(
-                transaction.Description,
+                transaction.Details,
                 cleanDescription,
                 StringComparison.Ordinal)
                     ? null
@@ -516,19 +567,19 @@ namespace KMLabs.ZakaInsights.Application.Services
             if (applyToMatchingTransactions)
             {
                 await UpdateMatchingTransactionDescriptionOverridesAsync(
-                    transaction.Description,
-                    transaction.Classification.Name,
+                    transaction.Details,
+                    transaction.Type,
                     descriptionOverrideValue,
                     ct);
             }
 
-            transaction.DescriptionOverride = descriptionOverrideValue;
+            transaction.DetailsOverride = descriptionOverrideValue;
             await _db.SaveChangesAsync(ct);
-            return _mapper.Map<CapitecBankTransaction>(transaction);
+            return _mapper.Map<DiscoveryBankTransaction>(transaction);
         }
 
         /// <inheritdoc />
-        public async Task<CapitecBankTransaction> ClearTransactionDescriptionOverrideAsync(
+        public async Task<DiscoveryBankTransaction> ClearTransactionDescriptionOverrideAsync(
             int transactionId,
             bool applyToMatchingTransactions = false,
             CancellationToken ct = default)
@@ -538,19 +589,19 @@ namespace KMLabs.ZakaInsights.Application.Services
             if (applyToMatchingTransactions)
             {
                 await UpdateMatchingTransactionDescriptionOverridesAsync(
-                    transaction.Description,
-                    transaction.Classification.Name,
+                    transaction.Details,
+                    transaction.Type,
                     null,
                     ct);
             }
 
-            transaction.DescriptionOverride = null;
+            transaction.DetailsOverride = null;
             await _db.SaveChangesAsync(ct);
-            return _mapper.Map<CapitecBankTransaction>(transaction);
+            return _mapper.Map<DiscoveryBankTransaction>(transaction);
         }
 
         /// <inheritdoc />
-        public async Task<CapitecBankTransaction> UpdateTransactionNameAsync(
+        public async Task<DiscoveryBankTransaction> UpdateTransactionNameAsync(
             int transactionId,
             string name,
             bool applyToMatchingTransactions = false,
@@ -563,20 +614,20 @@ namespace KMLabs.ZakaInsights.Application.Services
 
             if (applyToMatchingTransactions)
             {
-                await UpdateMatchingTransactionNamesAsync(transaction.Description, cleanName, ct);
+                await UpdateMatchingTransactionNamesAsync(transaction.Details, cleanName, ct);
             }
 
             transaction.NameOverride = cleanName;
             await SaveTransactionNameRuleAsync(
                 transaction.Id,
-                transaction.Description,
+                transaction.Details,
                 cleanName,
                 applyToMatchingTransactions,
                 applyToFutureTransactions,
                 ct);
 
             await _db.SaveChangesAsync(ct);
-            return _mapper.Map<CapitecBankTransaction>(transaction);
+            return _mapper.Map<DiscoveryBankTransaction>(transaction);
         }
 
         /// <inheritdoc />
@@ -586,10 +637,10 @@ namespace KMLabs.ZakaInsights.Application.Services
         {
             var cleanCategory = Clean(category)
                 ?? throw new InvalidOperationException("Category is required.");
-            var matchingCategory = await _db.Classifications
-                .Where(classification =>
-                    classification.UserId == _currentUser.UserId &&
-                    classification.Name == cleanCategory)
+            var matchingCategory = await _db.TransactionTypes
+                .Where(type =>
+                    type.UserId == _currentUser.UserId &&
+                    type.Name == cleanCategory)
                 .FirstOrDefaultAsync(ct);
 
             if (matchingCategory != null)
@@ -597,12 +648,12 @@ namespace KMLabs.ZakaInsights.Application.Services
                 return matchingCategory.Name;
             }
 
-            matchingCategory = new CapitecClassificationEntity
+            matchingCategory = new DiscoveryTransactionType
             {
                 Name = cleanCategory,
                 UserId = _currentUser.UserId
             };
-            _db.Classifications.Add(matchingCategory);
+            _db.TransactionTypes.Add(matchingCategory);
             await _db.SaveChangesAsync(ct);
 
             return matchingCategory.Name;
@@ -612,13 +663,13 @@ namespace KMLabs.ZakaInsights.Application.Services
         public async Task<IReadOnlyList<ZInProviderCategory>> GetCustomTransactionCategoriesAsync(
             CancellationToken ct = default)
         {
-            return await _db.Classifications
+            return await _db.TransactionTypes
                 .AsNoTracking()
-                .Where(classification =>
-                    classification.UserId == _currentUser.UserId &&
-                    !classification.Transactions.Any(transaction => transaction.ParentTransactionId == null))
-                .OrderBy(classification => classification.Name)
-                .Select(classification => new ZInProviderCategory(classification.Id, classification.Name))
+                .Where(type =>
+                    type.UserId == _currentUser.UserId &&
+                    !type.Transactions.Any(transaction => transaction.ParentTransactionId == null))
+                .OrderBy(type => type.Name)
+                .Select(type => new ZInProviderCategory(type.Id, type.Name))
                 .ToListAsync(ct);
         }
 
@@ -630,10 +681,10 @@ namespace KMLabs.ZakaInsights.Application.Services
         {
             var cleanCategory = Clean(category)
                 ?? throw new InvalidOperationException("Category is required.");
-            var classification = await GetCustomTransactionCategoryAsync(categoryId, ct);
-            var originalName = classification.Name;
+            var transactionType = await GetCustomTransactionCategoryAsync(categoryId, ct);
+            var originalName = transactionType.Name;
 
-            var duplicateExists = await _db.Classifications
+            var duplicateExists = await _db.TransactionTypes
                 .AnyAsync(item =>
                     item.Id != categoryId &&
                     item.UserId == _currentUser.UserId &&
@@ -649,11 +700,11 @@ namespace KMLabs.ZakaInsights.Application.Services
                 var transactions = await _db.Transactions
                     .Where(transaction =>
                         transaction.Statement.Account.UserId == _currentUser.UserId &&
-                        transaction.CategoryOverride == originalName)
+                        transaction.TypeOverride == originalName)
                     .ToListAsync(ct);
                 foreach (var transaction in transactions)
                 {
-                    transaction.CategoryOverride = cleanCategory;
+                    transaction.TypeOverride = cleanCategory;
                 }
 
                 var rules = await _db.TransactionCategoryOverrideRules
@@ -666,11 +717,11 @@ namespace KMLabs.ZakaInsights.Application.Services
                     rule.OverrideCategory = cleanCategory;
                 }
 
-                classification.Name = cleanCategory;
+                transactionType.Name = cleanCategory;
                 await _db.SaveChangesAsync(ct);
             }
 
-            return new ZInProviderCategory(classification.Id, classification.Name);
+            return new ZInProviderCategory(transactionType.Id, transactionType.Name);
         }
 
         /// <inheritdoc />
@@ -678,10 +729,10 @@ namespace KMLabs.ZakaInsights.Application.Services
             int categoryId,
             CancellationToken ct = default)
         {
-            var classification = await GetCustomTransactionCategoryAsync(categoryId, ct);
+            var transactionType = await GetCustomTransactionCategoryAsync(categoryId, ct);
             var isUsedBySplit = await _db.Transactions.AnyAsync(
                 transaction =>
-                    transaction.ClassificationId == categoryId &&
+                    transaction.TransactionTypeId == categoryId &&
                     transaction.ParentTransactionId != null &&
                     transaction.Statement.Account.UserId == _currentUser.UserId,
                 ct);
@@ -694,25 +745,25 @@ namespace KMLabs.ZakaInsights.Application.Services
             var transactions = await _db.Transactions
                 .Where(transaction =>
                     transaction.Statement.Account.UserId == _currentUser.UserId &&
-                    transaction.CategoryOverride == classification.Name)
+                    transaction.TypeOverride == transactionType.Name)
                 .ToListAsync(ct);
             foreach (var transaction in transactions)
             {
-                transaction.CategoryOverride = null;
+                transaction.TypeOverride = null;
             }
 
             var rules = await _db.TransactionCategoryOverrideRules
                 .Where(rule =>
                     rule.UserId == _currentUser.UserId &&
-                    rule.OverrideCategory == classification.Name)
+                    rule.OverrideCategory == transactionType.Name)
                 .ToListAsync(ct);
             _db.TransactionCategoryOverrideRules.RemoveRange(rules);
-            _db.Classifications.Remove(classification);
+            _db.TransactionTypes.Remove(transactionType);
             await _db.SaveChangesAsync(ct);
         }
 
         /// <inheritdoc />
-        public async Task<CapitecBankTransaction> UpdateTransactionCategoryOverrideAsync(
+        public async Task<DiscoveryBankTransaction> UpdateTransactionCategoryOverrideAsync(
             int transactionId,
             string categoryOverride,
             bool applyToMatchingTransactions = false,
@@ -722,18 +773,18 @@ namespace KMLabs.ZakaInsights.Application.Services
             var cleanCategory = Clean(categoryOverride)
                 ?? throw new InvalidOperationException("Category is required.");
             var transaction = await GetEditableTransactionAsync(transactionId, ct);
-            var matchingCategory = await _db.Classifications
+            var matchingCategory = await _db.TransactionTypes
                 .AsNoTracking()
-                .Where(classification =>
-                    classification.Name == cleanCategory &&
-                    (classification.UserId == _currentUser.UserId ||
-                     classification.Transactions.Any(transaction => transaction.Statement.Account.UserId == _currentUser.UserId)))
-                .Select(classification => classification.Name)
+                .Where(type =>
+                    type.Name == cleanCategory &&
+                    (type.UserId == _currentUser.UserId ||
+                     type.Transactions.Any(transaction => transaction.Statement.Account.UserId == _currentUser.UserId)))
+                .Select(type => type.Name)
                 .FirstOrDefaultAsync(ct)
-                ?? throw new InvalidOperationException("Choose a valid Capitec transaction category.");
+                ?? throw new InvalidOperationException("Choose a valid Discovery transaction category.");
 
             var categoryOverrideValue = string.Equals(
-                transaction.Classification.Name,
+                transaction.Type,
                 matchingCategory,
                 StringComparison.Ordinal)
                     ? null
@@ -742,29 +793,29 @@ namespace KMLabs.ZakaInsights.Application.Services
             if (applyToMatchingTransactions)
             {
                 await UpdateMatchingTransactionCategoryOverridesAsync(
-                    transaction.Description,
-                    transaction.Classification.Name,
+                    transaction.Details,
+                    transaction.Type,
                     categoryOverrideValue,
                     ct);
             }
 
-            transaction.CategoryOverride = categoryOverrideValue;
+            transaction.TypeOverride = categoryOverrideValue;
 
             if (applyToFutureTransactions)
             {
                 await SaveFutureTransactionCategoryOverrideAsync(
-                    transaction.Description,
-                    transaction.Classification.Name,
+                    transaction.Details,
+                    transaction.Type,
                     matchingCategory,
                     ct);
             }
 
             await _db.SaveChangesAsync(ct);
-            return _mapper.Map<CapitecBankTransaction>(transaction);
+            return _mapper.Map<DiscoveryBankTransaction>(transaction);
         }
 
         /// <inheritdoc />
-        public async Task<CapitecBankTransaction> ClearTransactionCategoryOverrideAsync(
+        public async Task<DiscoveryBankTransaction> ClearTransactionCategoryOverrideAsync(
             int transactionId,
             bool applyToMatchingTransactions = false,
             CancellationToken ct = default)
@@ -774,15 +825,15 @@ namespace KMLabs.ZakaInsights.Application.Services
             if (applyToMatchingTransactions)
             {
                 await UpdateMatchingTransactionCategoryOverridesAsync(
-                    transaction.Description,
-                    transaction.Classification.Name,
+                    transaction.Details,
+                    transaction.Type,
                     null,
                     ct);
             }
 
-            transaction.CategoryOverride = null;
+            transaction.TypeOverride = null;
             await _db.SaveChangesAsync(ct);
-            return _mapper.Map<CapitecBankTransaction>(transaction);
+            return _mapper.Map<DiscoveryBankTransaction>(transaction);
         }
 
         /// <inheritdoc />
@@ -934,63 +985,74 @@ namespace KMLabs.ZakaInsights.Application.Services
 
         /// <inheritdoc />
         public async Task<IReadOnlyList<TransactionSummary>> GetTransactionSummariesAsync(
-            CapitecBankTransactionFilter filter,
+            DiscoveryBankTransactionFilter filter,
             CancellationToken ct = default)
         {
-            _logger.LogDebug("Getting Capitec transaction summaries.");
+            _logger.LogDebug("Getting Discovery Bank transaction summaries.");
 
-            filter ??= new CapitecBankTransactionFilter();
+            filter ??= new DiscoveryBankTransactionFilter();
+
+            var accountType = Clean(filter.AccountType);
+            if (accountType != null &&
+                !TryParseAccountType(accountType, out _))
+            {
+                return Array.Empty<TransactionSummary>();
+            }
 
             var transactions = await BuildQuery(filter)
                 .Include(transaction => transaction.Statement)
                 .ThenInclude(statement => statement.Account)
-                .Include(transaction => transaction.Classification)
                 .ToListAsync(ct);
 
-            var summaryTransactions = ApplyMonetaryFilters(RemoveDuplicateTransactions(transactions), filter)
-                .Select(transaction => new CapitecSummaryTransaction(
+            var summaryTransactions = ApplyMonetaryFilters(transactions, filter)
+                .Select(transaction => new DiscoverySummaryTransaction(
                     transaction.Statement.Account.AccountNumber,
                     transaction.Date,
-                    transaction.DescriptionOverride ?? transaction.Description,
-                    transaction.CategoryOverride ?? transaction.Classification.Name,
-                    transaction.MoneyIn,
-                    transaction.MoneyOut,
-                    transaction.Fee))
+                    transaction.TypeOverride ?? transaction.Type,
+                    transaction.Details,
+                    transaction.Amount,
+                    transaction.IsCredit,
+                    transaction.TypeOverride ?? transaction.Type))
                 .ToList();
 
-            var matchedIndexes = CapitecInternalTransferMatcher.FindMatchedIndexes(
+            var matchedIndexes = DiscoveryInternalTransferMatcher.FindMatchedIndexes(
                 summaryTransactions
-                    .Select((transaction, index) => new CapitecInternalTransferCandidate(
+                    .Select((transaction, index) => new DiscoveryInternalTransferCandidate(
                         index,
                         transaction.AccountNumber,
                         transaction.Date,
                         transaction.Description,
-                        Math.Abs(transaction.MoneyIn ?? transaction.MoneyOut ?? 0m),
-                        transaction.MoneyIn.HasValue && transaction.MoneyIn.Value != 0m))
+                        transaction.Amount,
+                        transaction.IsCredit,
+                        transaction.Category))
                     .ToList());
             var aggregateTransactions = summaryTransactions
                 .Where((_, index) => !matchedIndexes.Contains(index))
                 .ToList();
 
-            var moneyIn = BuildMoneyInSummary(aggregateTransactions);
-            var moneyOut = BuildMoneyOutSummary(aggregateTransactions);
-            var fees = BuildFeesSummary(aggregateTransactions);
+            var moneyIn = BuildSummary(
+                aggregateTransactions,
+                "Money in",
+                isCredit: true);
+
+            var moneyOut = BuildSummary(
+                aggregateTransactions,
+                "Money out",
+                isCredit: false);
 
             var summaries = new List<TransactionSummary>();
             AddIfNotEmpty(summaries, moneyIn);
             AddIfNotEmpty(summaries, moneyOut);
-            AddIfNotEmpty(summaries, fees);
 
             if (summaries.Count > 0)
             {
                 summaries.Add(new TransactionSummary(
                     "Net movement",
-                    moneyIn.Total - moneyOut.Total - fees.Total,
+                    moneyIn.Total - moneyOut.Total,
                     new[]
                     {
                         new TransactionSummaryItem("Money in", moneyIn.Total),
-                        new TransactionSummaryItem("Money out", moneyOut.Total),
-                        new TransactionSummaryItem("Fees", fees.Total)
+                        new TransactionSummaryItem("Money out", moneyOut.Total)
                     }));
             }
 
@@ -1002,21 +1064,23 @@ namespace KMLabs.ZakaInsights.Application.Services
         {
             var userId = _currentUser.UserId;
 
-            var userCategories = await _db.Classifications
+            var userCategories = await _db.TransactionTypes
                 .AsNoTracking()
-                .Where(classification => classification.UserId == userId)
-                .Select(classification => classification.Name)
+                .Where(type => type.UserId == userId)
+                .Select(type => type.Name)
                 .ToListAsync(ct);
             var transactionCategories = await _db.Transactions
                 .AsNoTracking()
-                .Where(transaction => transaction.Statement.Account.UserId == userId)
-                .Select(transaction => transaction.Classification.Name)
+                .Where(transaction =>
+                    transaction.Statement.Account.UserId == userId &&
+                    transaction.Type != string.Empty)
+                .Select(transaction => transaction.Type)
                 .ToListAsync(ct);
 
             return userCategories
                 .Concat(transactionCategories)
                 .Distinct(StringComparer.OrdinalIgnoreCase)
-                .OrderBy(classification => classification)
+                .OrderBy(type => type)
                 .ToList();
         }
 
@@ -1028,16 +1092,16 @@ namespace KMLabs.ZakaInsights.Application.Services
             return await _db.Transactions
                 .AsNoTracking()
                 .Where(transaction => transaction.Statement.Account.UserId == userId)
-                .Select(transaction => transaction.DescriptionOverride ?? transaction.Description)
+                .Select(transaction => transaction.DetailsOverride ?? transaction.Details)
                 .Distinct()
-                .OrderBy(description => description)
+                .OrderBy(details => details)
                 .ToListAsync(ct);
         }
 
         /// <inheritdoc />
         public async Task DeleteUserDataAsync(string userId, CancellationToken ct = default)
         {
-            _logger.LogInformation("Deleting Capitec data for {UserId}.", userId);
+            _logger.LogInformation("Deleting Discovery Bank data for {UserId}.", userId);
 
             if (Transaction.Current != null)
             {
@@ -1067,8 +1131,8 @@ namespace KMLabs.ZakaInsights.Application.Services
 
             if (accountIds.Count == 0)
             {
-                await _db.Classifications
-                    .Where(classification => classification.UserId == userId)
+                await _db.TransactionTypes
+                    .Where(type => type.UserId == userId)
                     .ExecuteDeleteAsync(ct);
                 await _db.TransactionNameRules
                     .Where(rule => rule.UserId == userId)
@@ -1083,37 +1147,24 @@ namespace KMLabs.ZakaInsights.Application.Services
 
             if (statementIds.Count > 0)
             {
-                var summaryIds = await _db.StatementIssuedSummaries
-                    .Where(summary => statementIds.Contains(summary.StatementId))
-                    .Select(summary => summary.Id)
-                    .ToListAsync(ct);
-
-                if (summaryIds.Count > 0)
-                {
-                    await _db.StatementIssuedSummaryItems
-                        .Where(item => summaryIds.Contains(item.StatementIssuedSummaryId))
-                        .ExecuteDeleteAsync(ct);
-                }
-
-                await _db.StatementIssuedSummaries
-                    .Where(summary => statementIds.Contains(summary.StatementId))
-                    .ExecuteDeleteAsync(ct);
-
                 await _db.Transactions
                     .Where(transaction => statementIds.Contains(transaction.StatementId))
                     .ExecuteDeleteAsync(ct);
 
-                await _db.Statements
+                var statements = await _db.Statements
                     .Where(statement => statementIds.Contains(statement.Id))
-                    .ExecuteDeleteAsync(ct);
+                    .ToListAsync(ct);
+
+                _db.Statements.RemoveRange(statements);
+                await _db.SaveChangesAsync(ct);
             }
 
             await _db.Accounts
                 .Where(account => accountIds.Contains(account.Id))
                 .ExecuteDeleteAsync(ct);
 
-            await _db.Classifications
-                .Where(classification => classification.UserId == userId)
+            await _db.TransactionTypes
+                .Where(type => type.UserId == userId)
                 .ExecuteDeleteAsync(ct);
 
             await _db.TransactionNameRules
@@ -1121,7 +1172,7 @@ namespace KMLabs.ZakaInsights.Application.Services
                 .ExecuteDeleteAsync(ct);
         }
 
-        private IQueryable<CapitecTransactionEntity> BuildQuery(CapitecBankTransactionFilter filter)
+        private IQueryable<DiscoveryTransactionEntity> BuildQuery(DiscoveryBankTransactionFilter filter)
         {
             var userId = _currentUser.UserId;
             var query = _db.Transactions
@@ -1132,13 +1183,10 @@ namespace KMLabs.ZakaInsights.Application.Services
                 query = query.Where(transaction => !transaction.SplitTransactions.Any());
 
             var accountType = Clean(filter.AccountType);
-            if (accountType != null)
+            if (accountType != null &&
+                TryParseAccountType(accountType, out var parsedAccountType))
             {
-                query = IsTransactionAccountFilter(accountType)
-                    ? query.Where(transaction =>
-                        EF.Functions.ILike(transaction.Statement.Account.AccountType.Name, "%main%") ||
-                        EF.Functions.ILike(transaction.Statement.Account.AccountType.Name, "%transa%"))
-                    : query.Where(transaction => transaction.Statement.Account.AccountType.Name == accountType);
+                query = query.Where(transaction => transaction.Statement.Account.AccountType == parsedAccountType);
             }
 
             var accountNumber = Clean(filter.AccountNumber);
@@ -1164,187 +1212,100 @@ namespace KMLabs.ZakaInsights.Application.Services
                 query = query.Where(transaction => transaction.Date < toDateExclusive);
             }
 
-            var description = Clean(filter.Description);
-            if (description != null)
+            var type = Clean(filter.Type);
+            if (type != null)
             {
-                var descriptionSearch = description.ToLower();
-                query = query.Where(transaction =>
-                    (transaction.DescriptionOverride ?? transaction.Description).ToLower().Contains(descriptionSearch));
+                query = query.Where(transaction => (transaction.TypeOverride ?? transaction.Type) == type);
             }
 
-            var classification = Clean(filter.Classification);
-            if (classification != null)
+            var cardNumberMasked = Clean(filter.CardNumberMasked);
+            if (cardNumberMasked != null)
             {
-                query = query.Where(transaction => (transaction.CategoryOverride ?? transaction.Classification.Name) == classification);
+                query = query.Where(transaction => transaction.CardNumberMasked == cardNumberMasked);
+            }
+
+            var details = Clean(filter.Details);
+            if (details != null)
+            {
+                var detailsSearch = details.ToLower();
+                query = query.Where(transaction =>
+                    (transaction.DetailsOverride ?? transaction.Details).ToLower().Contains(detailsSearch));
+            }
+
+            if (filter.IsCredit.HasValue)
+            {
+                query = query.Where(transaction => transaction.IsCredit == filter.IsCredit.Value);
             }
 
             return query;
         }
 
-        private static IEnumerable<CapitecTransactionEntity> RemoveDuplicateTransactions(
-            IEnumerable<CapitecTransactionEntity> transactions)
+        private static IEnumerable<DiscoveryTransactionEntity> ApplyMonetaryFilters(
+            IEnumerable<DiscoveryTransactionEntity> transactions,
+            DiscoveryBankTransactionFilter filter)
         {
             return transactions
-                .GroupBy(transaction => new
-                {
-                    transaction.Statement.AccountId,
-                    transaction.Date,
-                    transaction.Description,
-                    Classification = transaction.CategoryOverride ?? transaction.Classification.Name,
-                    transaction.MoneyIn,
-                    transaction.MoneyOut,
-                    transaction.Fee,
-                    transaction.Balance
-                    , SplitChildId = transaction.ParentTransactionId.HasValue ? transaction.Id : 0
-                })
-                .Select(group => group.OrderBy(transaction => transaction.Id).First());
+                .Where(transaction => !filter.MinimumAmount.HasValue || transaction.Amount >= filter.MinimumAmount.Value)
+                .Where(transaction => !filter.MaximumAmount.HasValue || transaction.Amount <= filter.MaximumAmount.Value);
         }
 
-        private static IEnumerable<CapitecTransactionEntity> ApplyMonetaryFilters(
-            IEnumerable<CapitecTransactionEntity> transactions,
-            CapitecBankTransactionFilter filter)
-        {
-            return transactions
-                .Where(transaction => !filter.MinimumMoneyIn.HasValue || transaction.MoneyIn >= filter.MinimumMoneyIn.Value)
-                .Where(transaction => !filter.MaximumMoneyIn.HasValue || transaction.MoneyIn <= filter.MaximumMoneyIn.Value)
-                .Where(transaction => !filter.MinimumMoneyOut.HasValue || -transaction.MoneyOut >= filter.MinimumMoneyOut.Value)
-                .Where(transaction => !filter.MaximumMoneyOut.HasValue || -transaction.MoneyOut <= filter.MaximumMoneyOut.Value)
-                .Where(transaction => !filter.MinimumFee.HasValue || -transaction.Fee >= filter.MinimumFee.Value)
-                .Where(transaction => !filter.MaximumFee.HasValue || -transaction.Fee <= filter.MaximumFee.Value)
-                .Where(transaction => !filter.MinimumBalance.HasValue || transaction.Balance >= filter.MinimumBalance.Value)
-                .Where(transaction => !filter.MaximumBalance.HasValue || transaction.Balance <= filter.MaximumBalance.Value);
-        }
-
-        private static IOrderedEnumerable<CapitecTransactionEntity> ApplySort(
-            IEnumerable<CapitecTransactionEntity> query,
-            CapitecBankTransactionSort sort)
+        private static IOrderedEnumerable<DiscoveryTransactionEntity> ApplySort(
+            IEnumerable<DiscoveryTransactionEntity> query,
+            DiscoveryBankTransactionSort sort)
         {
             var ordered = sort.SortBy switch
             {
-                CapitecBankTransactionSortBy.Description => Sort(query, sort.Direction, transaction => transaction.DescriptionOverride ?? transaction.Description),
-                CapitecBankTransactionSortBy.Classification => Sort(query, sort.Direction, transaction => transaction.CategoryOverride ?? transaction.Classification.Name),
-                CapitecBankTransactionSortBy.MoneyIn => Sort(query, sort.Direction, transaction => transaction.MoneyIn),
-                CapitecBankTransactionSortBy.MoneyOut => Sort(query, sort.Direction, transaction => transaction.MoneyOut),
-                CapitecBankTransactionSortBy.Fee => Sort(query, sort.Direction, transaction => transaction.Fee),
-                CapitecBankTransactionSortBy.Balance => Sort(query, sort.Direction, transaction => transaction.Balance),
+                DiscoveryBankTransactionSortBy.Type => Sort(query, sort.Direction, transaction => transaction.TypeOverride ?? transaction.Type),
+                DiscoveryBankTransactionSortBy.CardNumberMasked => Sort(query, sort.Direction, transaction => transaction.CardNumberMasked),
+                DiscoveryBankTransactionSortBy.Details => Sort(query, sort.Direction, transaction => transaction.DetailsOverride ?? transaction.Details),
+                DiscoveryBankTransactionSortBy.Amount => Sort(query, sort.Direction, transaction => transaction.Amount),
+                DiscoveryBankTransactionSortBy.IsCredit => Sort(query, sort.Direction, transaction => transaction.IsCredit),
                 _ => Sort(query, sort.Direction, transaction => transaction.Date)
             };
 
             return ordered.ThenBy(transaction => transaction.Id);
         }
 
-        private static IOrderedEnumerable<CapitecTransactionEntity> Sort<TKey>(
-            IEnumerable<CapitecTransactionEntity> query,
+        private static IOrderedEnumerable<DiscoveryTransactionEntity> Sort<TKey>(
+            IEnumerable<DiscoveryTransactionEntity> query,
             TransactionSortDirection direction,
-            Func<CapitecTransactionEntity, TKey> keySelector)
+            Func<DiscoveryTransactionEntity, TKey> keySelector)
         {
             return direction == TransactionSortDirection.Descending
                 ? query.OrderByDescending(keySelector)
                 : query.OrderBy(keySelector);
         }
 
-        private static TransactionSummary BuildMoneyInSummary(
-            IReadOnlyList<CapitecSummaryTransaction> transactions)
-        {
-            var items = transactions
-                .Where(transaction => transaction.MoneyIn.HasValue && transaction.MoneyIn.Value != 0m)
-                .GroupBy(transaction => transaction.Classification)
-                .Select(group => new TransactionSummaryItem(
-                    group.Key,
-                    group.Sum(transaction => transaction.MoneyIn ?? 0m)))
-                .OrderByDescending(item => item.Amount)
-                .ToList();
-
-            return new TransactionSummary("Money in", items.Sum(item => item.Amount), items);
-        }
-
-        private static TransactionSummary BuildMoneyOutSummary(
-            IReadOnlyList<CapitecSummaryTransaction> transactions)
-        {
-            var items = transactions
-                .Where(transaction => transaction.MoneyOut.HasValue && transaction.MoneyOut.Value != 0m)
-                .GroupBy(transaction => transaction.Classification)
-                .Select(group => new TransactionSummaryItem(
-                    group.Key,
-                    group.Sum(transaction => -(transaction.MoneyOut ?? 0m))))
-                .OrderByDescending(item => item.Amount)
-                .ToList();
-
-            return new TransactionSummary("Money out", items.Sum(item => item.Amount), items);
-        }
-
-        private static TransactionSummary BuildFeesSummary(
-            IReadOnlyList<CapitecSummaryTransaction> transactions)
-        {
-            var items = transactions
-                .Where(transaction => transaction.Fee.HasValue && transaction.Fee.Value != 0m)
-                .GroupBy(transaction => transaction.Classification)
-                .Select(group => new TransactionSummaryItem(
-                    group.Key,
-                    group.Sum(transaction => -(transaction.Fee ?? 0m))))
-                .OrderByDescending(item => item.Amount)
-                .ToList();
-
-            return new TransactionSummary("Fees", items.Sum(item => item.Amount), items);
-        }
-
-        private static void AddIfNotEmpty(List<TransactionSummary> summaries, TransactionSummary summary)
-        {
-            if (summary.Items.Count > 0)
-            {
-                summaries.Add(summary);
-            }
-        }
-
-        private static string? Clean(string? value)
-        {
-            return string.IsNullOrWhiteSpace(value) ? null : value.Trim();
-        }
-
-        private async Task<CapitecClassificationEntity> GetCustomTransactionCategoryAsync(
-            int categoryId,
-            CancellationToken ct)
-        {
-            return await _db.Classifications
-                .Where(classification =>
-                    classification.Id == categoryId &&
-                    classification.UserId == _currentUser.UserId &&
-                    !classification.Transactions.Any(transaction => transaction.ParentTransactionId == null))
-                .FirstOrDefaultAsync(ct)
-                ?? throw new InvalidOperationException("Custom Capitec category not found.");
-        }
-
-        private async Task<CapitecTransactionEntity> GetEditableTransactionAsync(
+        private async Task<DiscoveryTransactionEntity> GetEditableTransactionAsync(
             int transactionId,
             CancellationToken ct)
         {
             return await _db.Transactions
                 .Include(transaction => transaction.Statement)
                 .ThenInclude(statement => statement.Account)
-                .Include(transaction => transaction.Classification)
                 .SingleOrDefaultAsync(transaction =>
                     transaction.Id == transactionId &&
                     transaction.Statement.Account.UserId == _currentUser.UserId, ct)
                 ?? throw new InvalidOperationException("The selected transaction could not be found.");
         }
 
-        private async Task<IReadOnlyDictionary<string, CapitecClassificationEntity>> ResolveSplitCategoriesAsync(
+        private async Task<IReadOnlyDictionary<string, DiscoveryTransactionType>> ResolveSplitCategoriesAsync(
             IReadOnlyList<ValidatedTransactionSplitChild> children,
             CancellationToken ct)
         {
             var names = children.Select(child => child.Category).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
-            var categories = await _db.Classifications
-                .Where(classification =>
-                    names.Contains(classification.Name) &&
-                    (classification.UserId == _currentUser.UserId ||
-                     classification.Transactions.Any(transaction => transaction.Statement.Account.UserId == _currentUser.UserId)))
+            var categories = await _db.TransactionTypes
+                .Where(type =>
+                    names.Contains(type.Name) &&
+                    (type.UserId == _currentUser.UserId ||
+                     type.Transactions.Any(transaction => transaction.Statement.Account.UserId == _currentUser.UserId)))
                 .ToListAsync(ct);
 
             var result = categories
                 .GroupBy(category => category.Name, StringComparer.OrdinalIgnoreCase)
                 .ToDictionary(group => group.Key, group => group.First(), StringComparer.OrdinalIgnoreCase);
             if (result.Count != names.Count)
-                throw new InvalidOperationException("Choose a valid Capitec transaction category for every split child.");
+                throw new InvalidOperationException("Choose a valid Discovery transaction category for every split child.");
 
             return result;
         }
@@ -1359,16 +1320,15 @@ namespace KMLabs.ZakaInsights.Application.Services
             var transactions = await _db.Transactions
                 .Include(transaction => transaction.Statement)
                 .ThenInclude(statement => statement.Account)
-                .Include(transaction => transaction.Classification)
                 .Where(transaction =>
                     transaction.Statement.Account.UserId == _currentUser.UserId)
                 .ToListAsync(ct);
 
             foreach (var transaction in transactions.Where(transaction =>
-                NormalizeMatchText(transaction.Description) == normalizedDescription &&
-                string.Equals(transaction.Classification.Name, category, StringComparison.OrdinalIgnoreCase)))
+                NormalizeMatchText(transaction.Details) == normalizedDescription &&
+                string.Equals(transaction.Type, category, StringComparison.OrdinalIgnoreCase)))
             {
-                transaction.CategoryOverride = categoryOverride;
+                transaction.TypeOverride = categoryOverride;
             }
         }
 
@@ -1382,16 +1342,15 @@ namespace KMLabs.ZakaInsights.Application.Services
             var transactions = await _db.Transactions
                 .Include(transaction => transaction.Statement)
                 .ThenInclude(statement => statement.Account)
-                .Include(transaction => transaction.Classification)
                 .Where(transaction =>
                     transaction.Statement.Account.UserId == _currentUser.UserId)
                 .ToListAsync(ct);
 
             foreach (var transaction in transactions.Where(transaction =>
-                NormalizeMatchText(transaction.Description) == normalizedDescription &&
-                string.Equals(transaction.Classification.Name, category, StringComparison.OrdinalIgnoreCase)))
+                NormalizeMatchText(transaction.Details) == normalizedDescription &&
+                string.Equals(transaction.Type, category, StringComparison.OrdinalIgnoreCase)))
             {
-                transaction.DescriptionOverride = descriptionOverride;
+                transaction.DetailsOverride = descriptionOverride;
             }
         }
 
@@ -1408,7 +1367,7 @@ namespace KMLabs.ZakaInsights.Application.Services
                 .ToListAsync(ct);
 
             foreach (var transaction in transactions.Where(transaction =>
-                NormalizeMatchText(transaction.Description) == normalizedDescription))
+                NormalizeMatchText(transaction.Details) == normalizedDescription))
             {
                 transaction.NameOverride = name;
             }
@@ -1427,7 +1386,7 @@ namespace KMLabs.ZakaInsights.Application.Services
                 .ToListAsync(ct);
 
             foreach (var transaction in transactions.Where(transaction =>
-                NormalizeMatchText(transaction.Description) == normalizedDescription &&
+                NormalizeMatchText(transaction.Details) == normalizedDescription &&
                 string.Equals(transaction.NameOverride, name, StringComparison.Ordinal)))
             {
                 transaction.NameOverride = null;
@@ -1453,7 +1412,7 @@ namespace KMLabs.ZakaInsights.Application.Services
 
             if (existingRule == null)
             {
-                _db.TransactionNameRules.Add(new CapitecNameRuleEntity
+                _db.TransactionNameRules.Add(new DiscoveryNameRuleEntity
                 {
                     UserId = _currentUser.UserId,
                     TransactionId = useDescriptionScope ? null : transactionId,
@@ -1496,7 +1455,7 @@ namespace KMLabs.ZakaInsights.Application.Services
 
             if (existingRule == null)
             {
-                _db.TransactionCategoryOverrideRules.Add(new CapitecCategoryOverrideRuleEntity
+                _db.TransactionCategoryOverrideRules.Add(new DiscoveryCategoryOverrideRuleEntity
                 {
                     UserId = _currentUser.UserId,
                     Description = description,
@@ -1553,6 +1512,49 @@ namespace KMLabs.ZakaInsights.Application.Services
                 .ToUpperInvariant();
         }
 
+        private static TransactionSummary BuildSummary(
+            IReadOnlyList<DiscoverySummaryTransaction> transactions,
+            string name,
+            bool isCredit)
+        {
+            var items = transactions
+                .Where(transaction => transaction.IsCredit == isCredit)
+                .GroupBy(transaction => transaction.Type)
+                .Select(group => new TransactionSummaryItem(
+                    group.Key,
+                    group.Sum(transaction => transaction.Amount)))
+                .OrderByDescending(item => item.Amount)
+                .ToList();
+
+            return new TransactionSummary(name, items.Sum(item => item.Amount), items);
+        }
+
+        private static void AddIfNotEmpty(List<TransactionSummary> summaries, TransactionSummary summary)
+        {
+            if (summary.Items.Count > 0)
+            {
+                summaries.Add(summary);
+            }
+        }
+
+        private static string? Clean(string? value)
+        {
+            return string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+        }
+
+        private async Task<DiscoveryTransactionType> GetCustomTransactionCategoryAsync(
+            int categoryId,
+            CancellationToken ct)
+        {
+            return await _db.TransactionTypes
+                .Where(type =>
+                    type.Id == categoryId &&
+                    type.UserId == _currentUser.UserId &&
+                    !type.Transactions.Any(transaction => transaction.ParentTransactionId == null))
+                .FirstOrDefaultAsync(ct)
+                ?? throw new InvalidOperationException("Custom Discovery category not found.");
+        }
+
         private static IReadOnlyList<string> Clean(IReadOnlyCollection<string>? values)
         {
             return values?
@@ -1563,75 +1565,101 @@ namespace KMLabs.ZakaInsights.Application.Services
                 .ToList() ?? [];
         }
 
-        private static bool IsTransactionAccountFilter(string value)
-        {
-            return value.Contains("transa", StringComparison.OrdinalIgnoreCase) ||
-                value.Contains("main", StringComparison.OrdinalIgnoreCase);
-        }
-
         private static DateTime AsUtcDate(DateTime value)
         {
             return DateTime.SpecifyKind(value.Date, DateTimeKind.Utc);
         }
 
-        private static decimal GetCapitecCreditLimit(DataAccess.Banks.Capitec.Entities.Statement statement)
-        {
-            return Math.Max(statement.AvailableBalance + Math.Abs(statement.ClosingBalance), 0m);
-        }
-
-        private static IReadOnlyList<BankCreditUtilizationPoint> BuildCapitecTransactionLedgerUtilizationPoints(
-            IEnumerable<DataAccess.Banks.Capitec.Entities.Statement> statements)
+        private static IReadOnlyList<BankCreditUtilizationPoint> BuildDiscoveryTransactionUtilizationPoints(
+            IEnumerable<DiscoveryCreditCardStatement> statements,
+            decimal creditLimit)
         {
             var orderedStatements = statements
-                .OrderBy(statement => statement.ToDate)
+                .OrderBy(statement => statement.PeriodTo)
                 .ThenBy(statement => statement.Id)
                 .ToList();
-            var latestStatementByMonth = orderedStatements
-                .GroupBy(statement => new DateTime(statement.ToDate.Year, statement.ToDate.Month, 1))
+            var openingStatement = orderedStatements.FirstOrDefault();
+            if (openingStatement == null)
+            {
+                return [];
+            }
+
+            var checkpointByMonth = orderedStatements
+                .GroupBy(statement => new DateTime(statement.PeriodTo.Year, statement.PeriodTo.Month, 1))
                 .ToDictionary(
                     group => group.Key,
-                    group => group.OrderByDescending(statement => statement.ToDate).ThenByDescending(statement => statement.Id).First());
-            var statementMonths = latestStatementByMonth.Keys.OrderBy(month => month).ToList();
+                    group => group.OrderByDescending(statement => statement.PeriodTo).ThenByDescending(statement => statement.Id).First());
             var transactions = orderedStatements
                 .SelectMany(statement => statement.Transactions)
                 .Where(transaction => !transaction.ParentTransactionId.HasValue)
                 .OrderBy(transaction => transaction.Date)
                 .ThenBy(transaction => transaction.Id)
                 .ToList();
-            var points = new List<BankCreditUtilizationPoint>();
-            var utilized = 0m;
-            var transactionIndex = 0;
 
-            foreach (var month in statementMonths)
+            var firstMonth = new[]
+            {
+                new DateTime(openingStatement.PeriodFrom.Year, openingStatement.PeriodFrom.Month, 1),
+                transactions.Count == 0
+                    ? new DateTime(openingStatement.PeriodTo.Year, openingStatement.PeriodTo.Month, 1)
+                    : new DateTime(transactions.Min(transaction => transaction.Date).Year, transactions.Min(transaction => transaction.Date).Month, 1)
+            }.Min();
+            var lastMonth = new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1);
+            var latestDataMonth = new[]
+            {
+                new DateTime(orderedStatements.Max(statement => statement.PeriodTo).Year, orderedStatements.Max(statement => statement.PeriodTo).Month, 1),
+                transactions.Count == 0
+                    ? new DateTime(openingStatement.PeriodTo.Year, openingStatement.PeriodTo.Month, 1)
+                    : new DateTime(transactions.Max(transaction => transaction.Date).Year, transactions.Max(transaction => transaction.Date).Month, 1)
+            }.Max();
+            if (latestDataMonth > lastMonth)
+            {
+                lastMonth = latestDataMonth;
+            }
+
+            var points = new List<BankCreditUtilizationPoint>();
+            var utilized = Math.Max(-openingStatement.OpeningBalance, 0m);
+            for (var month = firstMonth; month <= lastMonth; month = month.AddMonths(1))
             {
                 var monthEndExclusive = month.AddMonths(1);
-                while (transactionIndex < transactions.Count &&
-                    transactions[transactionIndex].Date.Date < monthEndExclusive)
+                var transactionStartExclusive = month == firstMonth
+                    ? openingStatement.PeriodFrom.Date
+                    : month.AddDays(-1);
+                if (checkpointByMonth.TryGetValue(month, out var checkpointStatement))
                 {
-                    var transaction = transactions[transactionIndex];
-                    utilized += Math.Abs(transaction.MoneyOut ?? 0m);
-                    utilized += Math.Abs(transaction.Fee ?? 0m);
-                    utilized -= Math.Abs(transaction.MoneyIn ?? 0m);
-                    utilized = Math.Max(utilized, 0m);
-                    transactionIndex++;
+                    utilized = Math.Max(-checkpointStatement.ClosingBalance, 0m);
+                    transactionStartExclusive = checkpointStatement.PeriodTo.Date;
                 }
 
-                points.Add(new BankCreditUtilizationPoint(
-                    month,
-                    utilized,
-                    GetCapitecCreditLimit(latestStatementByMonth[month])));
+                utilized += transactions
+                    .Where(transaction => transaction.Date.Date > transactionStartExclusive &&
+                        transaction.Date.Date < monthEndExclusive)
+                    .Sum(transaction => transaction.IsCredit ? -transaction.Amount : transaction.Amount);
+                utilized = Math.Max(utilized, 0m);
+
+                points.Add(new BankCreditUtilizationPoint(month, utilized, creditLimit));
             }
 
             return points;
         }
 
-        private sealed record CapitecSummaryTransaction(
+        private static bool TryParseAccountType(string accountType, out DiscoveryAccountType parsedAccountType)
+        {
+            var normalized = accountType
+                .Trim()
+                .Replace(" ", string.Empty)
+                .Replace("-", string.Empty)
+                .Replace("_", string.Empty);
+
+            return Enum.TryParse(normalized, ignoreCase: true, out parsedAccountType);
+        }
+
+        private sealed record DiscoverySummaryTransaction(
             string AccountNumber,
             DateTime Date,
+            string Type,
             string Description,
-            string Classification,
-            decimal? MoneyIn,
-            decimal? MoneyOut,
-            decimal? Fee);
+            decimal Amount,
+            bool IsCredit,
+            string Category);
     }
 }
