@@ -82,9 +82,14 @@ jobs:
         run: |
           set -euo pipefail
 
-          mobile_version="$(jq -r '.expo.version' app.json)"
-          release_tag="zakainsights-mobile-v${mobile_version}-build.${GITHUB_RUN_NUMBER}"
-          release_name="ZakaInsights Mobile ${mobile_version} (Build ${GITHUB_RUN_NUMBER})"
+          mobile_version="$(tr -d '[:space:]' < VERSION)"
+          if [[ ! "$mobile_version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z][0-9A-Za-z.-]*)?$ ]]; then
+            echo "VERSION must contain a semantic version."
+            exit 1
+          fi
+
+          release_tag="mobile-v${mobile_version}"
+          release_name="ZakaInsights Mobile ${mobile_version}"
           apk_path="$RUNNER_TEMP/zakainsights-android.apk"
 
           if gh release view "$release_tag" > /dev/null 2>&1; then
@@ -93,5 +98,6 @@ jobs:
             gh release create "$release_tag" "$apk_path#ZakaInsights-${mobile_version}.apk" \
               --target "$GITHUB_SHA" \
               --title "$release_name" \
+              --latest \
               --generate-notes
           fi
