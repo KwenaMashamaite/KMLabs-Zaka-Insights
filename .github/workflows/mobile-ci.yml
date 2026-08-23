@@ -14,7 +14,7 @@ concurrency:
   cancel-in-progress: true
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -74,11 +74,24 @@ jobs:
           curl --fail --location --retry 3 "$build_url" --output "$apk_path"
           test -s "$apk_path"
 
-      - name: Upload APK artifact
+      - name: Publish APK to GitHub Release
         if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
-        uses: actions/upload-artifact@v4
-        with:
-          name: zakainsights-android-apk
-          path: ${{ runner.temp }}/zakainsights-android.apk
-          if-no-files-found: error
-          retention-days: 14
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+
+          mobile_version="$(jq -r '.expo.version' app.json)"
+          release_tag="zakainsights-mobile-v${mobile_version}-build.${GITHUB_RUN_NUMBER}"
+          release_name="ZakaInsights Mobile ${mobile_version} (Build ${GITHUB_RUN_NUMBER})"
+          apk_path="$RUNNER_TEMP/zakainsights-android.apk"
+
+          if gh release view "$release_tag" > /dev/null 2>&1; then
+            gh release upload "$release_tag" "$apk_path#ZakaInsights-${mobile_version}.apk" --clobber
+          else
+            gh release create "$release_tag" "$apk_path#ZakaInsights-${mobile_version}.apk" \
+              --target "$GITHUB_SHA" \
+              --title "$release_name" \
+              --generate-notes
+          fi
