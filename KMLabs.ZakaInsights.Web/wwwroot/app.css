@@ -6858,6 +6858,32 @@ body.dark-mode .savings-contribution-summary .overview-metric small {
     min-width: 260px;
 }
 
+.budget-daily-spend-toolbar {
+    align-items: center;
+}
+
+.budget-daily-spend-toolbar > .daily-spend-breakdown-select {
+    width: 240px !important;
+    min-width: 240px !important;
+    max-width: 240px !important;
+    flex: 0 0 240px !important;
+    margin-left: auto !important;
+}
+
+.daily-spend-breakdown-popover {
+    width: 240px !important;
+    min-width: 240px !important;
+    max-width: 240px !important;
+    overflow: hidden !important;
+}
+
+.daily-spend-breakdown-list {
+    max-height: 240px !important;
+    overflow-y: auto !important;
+    overflow-x: hidden !important;
+    scrollbar-gutter: auto;
+}
+
 .budget-breakdown-controls .budget-view-tabs {
     display: inline-flex;
     width: auto;
@@ -6927,6 +6953,20 @@ body.dark-mode .savings-contribution-summary .overview-metric small {
     .budget-breakdown-controls > .mud-input-control {
         width: 100%;
         min-width: 0;
+    }
+
+    .budget-daily-spend-toolbar > .daily-spend-breakdown-select {
+        width: 100% !important;
+        min-width: 0 !important;
+        max-width: none !important;
+        flex-basis: auto !important;
+        margin-left: 0 !important;
+    }
+
+    .daily-spend-breakdown-popover {
+        width: auto !important;
+        min-width: 0 !important;
+        max-width: calc(100vw - 32px) !important;
     }
 }
 
