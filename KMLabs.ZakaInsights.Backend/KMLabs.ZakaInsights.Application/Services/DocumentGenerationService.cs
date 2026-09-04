@@ -959,7 +959,14 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
                 .Image(ZakaInsightsIcon)
                 .FitArea();
             row.ConstantItem(8);
-            row.RelativeItem().AlignMiddle().Text("ZakaInsights").FontSize(14).Bold();
+            row.RelativeItem()
+                .AlignMiddle()
+                .Text(text =>
+                {
+                    text.DefaultTextStyle(style => style.FontSize(14.5f));
+                    text.Span("Zaka").ExtraBold();
+                    text.Span("Insights").SemiBold().FontColor(Green);
+                });
         });
     }
 
