@@ -1419,8 +1419,8 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
 
         string[] colors =
         [
-            PurpleAccent, Ink, "#00A85A", "#2E7DB6", "#E99A19", "#7951E8",
-            "#EF5960", "#BEC3CA", "#46B88E", "#68B8C5", "#D9A129", "#8A7563"
+            PurpleAccent, Ink, "#009E73", "#0072B2", "#E69F00", "#CC79A7",
+            "#D55E00", "#9AA0A6", "#00A6A6", "#56B4E9", "#F0B323", "#8C564B"
         ];
 
         var items = BuildChartCategories(report)
