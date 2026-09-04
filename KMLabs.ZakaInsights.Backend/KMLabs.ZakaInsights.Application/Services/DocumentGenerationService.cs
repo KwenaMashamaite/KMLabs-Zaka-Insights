@@ -78,11 +78,10 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
     /// <inheritdoc />
     public async Task<IReadOnlyList<GeneratedDocumentInfo>> GetAvailableDocumentsAsync(CancellationToken ct = default)
     {
-        var currentMonth = new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1);
         var budgets = await _budgetService.GetBudgetsAsync(ct);
 
         return budgets
-            .Where(item => item.Month.Date < currentMonth)
+            .Where(item => item.IsFinalized)
             .OrderByDescending(item => item.Month)
             .Select(ToInfo)
             .ToList();
@@ -107,9 +106,8 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
         BudgetReportType reportType = BudgetReportType.Standard,
         CancellationToken ct = default)
     {
-        var currentMonth = new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1);
         return await GenerateAsync(
-            budget => GetId(budget) == documentId && budget.Month.Date < currentMonth,
+            budget => GetId(budget) == documentId && budget.IsFinalized,
             reportType,
             ct);
     }
