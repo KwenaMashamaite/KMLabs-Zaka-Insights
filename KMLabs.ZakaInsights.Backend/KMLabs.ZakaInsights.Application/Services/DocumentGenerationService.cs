@@ -36,8 +36,11 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
     private const string GreenLight = "#EAF8F1";
     private const string Blue = "#247DB3";
     private const string Orange = "#FF7F0E";
+    private const string ZakaInsightsIconResourceName =
+        "KMLabs.ZakaInsights.Application.Assets.ZakaInsightsIcon.png";
 
     private static readonly CultureInfo CurrencyCulture = CultureInfo.GetCultureInfo("en-ZA");
+    private static readonly byte[] ZakaInsightsIcon = LoadEmbeddedResource(ZakaInsightsIconResourceName);
     private readonly IBudgetService _budgetService;
     private readonly ISalaryService _salaryService;
     private readonly IUserSettingsService _userSettingsService;
@@ -952,7 +955,8 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
         {
             row.ConstantItem(28)
                 .Height(28)
-                .Svg("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'><rect width='28' height='28' rx='5' fill='#171717'/><path d='M8 7.5h12.5l-6.2 5.2h5.3L8.2 21h-2l6.4-6.2H7.4l6.4-5.2H8z' fill='#fff'/></svg>")
+                .CornerRadius(5)
+                .Image(ZakaInsightsIcon)
                 .FitArea();
             row.ConstantItem(8);
             row.RelativeItem().AlignMiddle().Text("ZakaInsights").FontSize(14).Bold();
@@ -971,6 +975,15 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
             row.ConstantItem(6);
             row.RelativeItem().AlignMiddle().Text("KMLabs").FontSize(13).Bold();
         });
+    }
+
+    private static byte[] LoadEmbeddedResource(string resourceName)
+    {
+        using var resource = typeof(DocumentGenerationService).Assembly.GetManifestResourceStream(resourceName)
+            ?? throw new InvalidOperationException($"The embedded document asset '{resourceName}' was not found.");
+        using var buffer = new MemoryStream();
+        resource.CopyTo(buffer);
+        return buffer.ToArray();
     }
 
     private static void SectionHeading(ColumnDescriptor column, string heading, string subtitle)
@@ -1473,17 +1486,53 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
                 .Where(label => Math.Cos(label.Angle * Math.PI / 180d) >= 0d == right)
                 .OrderBy(label => PolarPoint(centerX, centerY, radius, label.Angle).Y)
                 .ToList();
-            var gap = labels.Count <= 1 ? 0d : Math.Min(13d, 145d / (labels.Count - 1d));
-            var firstY = centerY - gap * (labels.Count - 1d) / 2d;
+
+            const double labelGap = 13d;
+            const double labelMargin = 10d;
+            const double leaderOffset = 9d;
+            var labelPositions = new double[labels.Count];
+
+            for (var index = 0; index < labels.Count; index++)
+            {
+                var naturalPosition = PolarPoint(
+                    centerX,
+                    centerY,
+                    radius + leaderOffset,
+                    labels[index].Angle);
+                labelPositions[index] = index == 0
+                    ? Math.Max(labelMargin, naturalPosition.Y)
+                    : Math.Max(naturalPosition.Y, labelPositions[index - 1] + labelGap);
+            }
+
+            if (labelPositions.Length > 0)
+            {
+                var overflow = labelPositions[^1] - (height - labelMargin);
+                if (overflow > 0d)
+                {
+                    for (var index = 0; index < labelPositions.Length; index++)
+                    {
+                        labelPositions[index] -= overflow;
+                    }
+                }
+            }
 
             for (var index = 0; index < labels.Count; index++)
             {
                 var label = labels[index];
                 var lineStart = PolarPoint(centerX, centerY, radius, label.Angle);
-                var elbowX = centerX + (right ? radius + 10d : -radius - 10d);
+                var lineShoulder = PolarPoint(
+                    centerX,
+                    centerY,
+                    radius + leaderOffset,
+                    label.Angle);
+                var elbowX = centerX + (right ? radius + 12d : -radius - 12d);
                 var textX = right ? 220d : 42d;
-                var y = firstY + index * gap;
-                svg.Append($"<path d='M {SvgNumber(lineStart.X)} {SvgNumber(lineStart.Y)} L {SvgNumber(elbowX)} {SvgNumber(y)} L {SvgNumber(textX)} {SvgNumber(y)}' fill='none' stroke='#777' stroke-width='.7'/>");
+                var y = labelPositions[index];
+                svg.Append(
+                    $"<path d='M {SvgNumber(lineStart.X)} {SvgNumber(lineStart.Y)} " +
+                    $"L {SvgNumber(lineShoulder.X)} {SvgNumber(lineShoulder.Y)} " +
+                    $"L {SvgNumber(elbowX)} {SvgNumber(y)} " +
+                    $"L {SvgNumber(textX)} {SvgNumber(y)}' fill='none' stroke='#777' stroke-width='.7'/>");
                 svg.Append($"<text x='{SvgNumber(textX + (right ? 2d : -2d))}' y='{SvgNumber(y + 3)}' text-anchor='{(right ? "start" : "end")}' font-size='7'>{label.Share * 100d:0.0}%</text>");
             }
         }
