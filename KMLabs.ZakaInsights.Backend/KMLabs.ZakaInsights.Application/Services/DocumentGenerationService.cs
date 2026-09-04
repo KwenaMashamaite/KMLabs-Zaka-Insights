@@ -38,9 +38,12 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
     private const string Orange = "#FF7F0E";
     private const string ZakaInsightsIconResourceName =
         "KMLabs.ZakaInsights.Application.Assets.ZakaInsightsIcon.png";
+    private const string KMLabsBrandIconResourceName =
+        "KMLabs.ZakaInsights.Application.Assets.KMLabsBrandIcon.png";
 
     private static readonly CultureInfo CurrencyCulture = CultureInfo.GetCultureInfo("en-ZA");
     private static readonly byte[] ZakaInsightsIcon = LoadEmbeddedResource(ZakaInsightsIconResourceName);
+    private static readonly byte[] KMLabsBrandIcon = LoadEmbeddedResource(KMLabsBrandIconResourceName);
     private readonly IBudgetService _budgetService;
     private readonly ISalaryService _salaryService;
     private readonly IUserSettingsService _userSettingsService;
@@ -906,10 +909,10 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
 
         page.Header().Column(column =>
         {
-            column.Item().Row(row =>
+            column.Item().Height(28).Row(row =>
             {
-                row.RelativeItem().Element(ZakaInsightsWordmark);
-                row.ConstantItem(112).Element(KMLabsWordmark);
+                row.RelativeItem().AlignMiddle().Element(ZakaInsightsWordmark);
+                row.ConstantItem(112).AlignMiddle().Element(KMLabsWordmark);
             });
             column.Item().PaddingTop(10).LineHorizontal(1).LineColor(Border);
             if (reportLabel != null) column.Item().PaddingTop(6).AlignRight().Text(reportLabel).FontSize(6).FontColor(Muted);
@@ -974,13 +977,10 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
     {
         container.AlignRight().Row(row =>
         {
-            row.ConstantItem(32)
-                .Height(24)
-                .AlignMiddle()
-                .Svg("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 24'><path d='M1 2h4v8l7-8h5l-9 10 9 10h-5l-7-8v8H1z' fill='#171717'/><path d='M17 22V2h4l5.5 8L32 2h4v20h-4V9l-5.5 8L21 9v13z' fill='#171717'/></svg>")
+            row.ConstantItem(28)
+                .Height(28)
+                .Image(KMLabsBrandIcon)
                 .FitArea();
-            row.ConstantItem(6);
-            row.RelativeItem().AlignMiddle().Text("KMLabs").FontSize(13).Bold();
         });
     }
 
