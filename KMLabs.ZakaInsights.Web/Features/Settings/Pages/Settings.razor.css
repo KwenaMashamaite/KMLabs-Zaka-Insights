@@ -422,6 +422,10 @@
     background: var(--app-surface);
 }
 
+.settings-content ::deep .settings-panel > .report-setting-panel + .report-setting-panel {
+    margin-top: 18px;
+}
+
 .report-setting-panel > .settings-row {
     border: 0 !important;
     border-radius: 0 !important;

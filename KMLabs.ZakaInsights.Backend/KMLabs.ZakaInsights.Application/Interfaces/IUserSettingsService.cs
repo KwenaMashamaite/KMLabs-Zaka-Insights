@@ -56,6 +56,13 @@ namespace KMLabs.ZakaInsights.Application.Interfaces
         Task<bool> IsCrossBankTransferMatchingEnabledAsync(CancellationToken ct = default);
 
         /// <summary>
+        /// Indicates whether transactions without money-in, money-out or fee values are displayed for the signed-in user.
+        /// </summary>
+        /// <param name="ct">A token used to cancel the request.</param>
+        /// <returns><c>true</c> when unprocessed transactions are displayed; otherwise <c>false</c>.</returns>
+        Task<bool> IsUnprocessedTransactionsEnabledAsync(CancellationToken ct = default);
+
+        /// <summary>
         /// Gets the document-password configuration state for the signed-in user.
         /// </summary>
         Task<DocumentPasswordStatus> GetDocumentPasswordStatusAsync(CancellationToken ct = default);

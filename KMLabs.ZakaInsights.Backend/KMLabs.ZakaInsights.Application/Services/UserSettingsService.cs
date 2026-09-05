@@ -63,7 +63,8 @@ namespace KMLabs.ZakaInsights.Application.Services
                 settings?.CrossBankTransferMatchingEnabled ?? true,
                 ToSpendingAnalysisPeriod(settings?.SpendingAnalysisPeriod),
                 ToBudgetReportContentSettings(settings),
-                ToSavingsContributionPeriod(settings?.SavingsContributionPeriod));
+                ToSavingsContributionPeriod(settings?.SavingsContributionPeriod),
+                settings?.UnprocessedTransactionsEnabled ?? true);
         }
 
         /// <inheritdoc />
@@ -102,6 +103,7 @@ namespace KMLabs.ZakaInsights.Application.Services
 
             entity.InternalTransferMatchingEnabled = settings.InternalTransferMatchingEnabled;
             entity.CrossBankTransferMatchingEnabled = settings.CrossBankTransferMatchingEnabled;
+            entity.UnprocessedTransactionsEnabled = settings.UnprocessedTransactionsEnabled;
             entity.SpendingAnalysisPeriod = settings.SpendingAnalysisPeriod;
             entity.SavingsContributionPeriod = settings.SavingsContributionPeriod;
             entity.BudgetReportIncomeBreakdownEnabled = reportContent.IncludeIncomeBreakdown;
@@ -116,7 +118,8 @@ namespace KMLabs.ZakaInsights.Application.Services
                 entity.CrossBankTransferMatchingEnabled,
                 entity.SpendingAnalysisPeriod,
                 ToBudgetReportContentSettings(entity),
-                entity.SavingsContributionPeriod);
+                entity.SavingsContributionPeriod,
+                entity.UnprocessedTransactionsEnabled);
         }
 
         /// <inheritdoc />
@@ -166,6 +169,13 @@ namespace KMLabs.ZakaInsights.Application.Services
         {
             var settings = await GetFinancialSettingsAsync(ct);
             return settings.CrossBankTransferMatchingEnabled;
+        }
+
+        /// <inheritdoc />
+        public async Task<bool> IsUnprocessedTransactionsEnabledAsync(CancellationToken ct = default)
+        {
+            var settings = await GetFinancialSettingsAsync(ct);
+            return settings.UnprocessedTransactionsEnabled;
         }
 
         /// <inheritdoc />

@@ -8,9 +8,11 @@ namespace KMLabs.ZakaInsights.Application.Providers
         public static ZInTransactionQueryResult Process(
             IReadOnlyList<ZInTransaction> transactions,
             ZInTransactionFilter filter,
-            Func<IReadOnlyList<ZInTransaction>, IReadOnlySet<int>>? internalTransferMatcher = null)
+            Func<IReadOnlyList<ZInTransaction>, IReadOnlySet<int>>? internalTransferMatcher = null,
+            bool includeUnprocessedTransactions = true)
         {
             var filtered = transactions
+                .Where(transaction => includeUnprocessedTransactions || HasMoneyField(transaction))
                 .Where(transaction => MatchesFlow(transaction, filter.Flow))
                 .Where(transaction => MatchesRange(GetAmount(transaction), filter.MinimumAmount, filter.MaximumAmount))
                 .Where(transaction => MatchesRange(transaction.MoneyIn, filter.MinimumMoneyIn, filter.MaximumMoneyIn))
@@ -56,6 +58,13 @@ namespace KMLabs.ZakaInsights.Application.Providers
                     (transaction.Fee.HasValue && transaction.Fee.Value != 0m),
                 _ => true
             };
+        }
+
+        private static bool HasMoneyField(ZInTransaction transaction)
+        {
+            return transaction.MoneyIn.HasValue ||
+                transaction.MoneyOut.HasValue ||
+                transaction.Fee.HasValue;
         }
 
         private static bool MatchesRange(decimal? value, decimal? minimum, decimal? maximum)

@@ -10,6 +10,9 @@ namespace KMLabs.ZakaInsights.DataAccess.Auth.Entities
 
         public bool CrossBankTransferMatchingEnabled { get; set; } = true;
 
+        /// <summary>Gets or sets a value indicating whether transactions without money-in, money-out or fee values are displayed.</summary>
+        public bool UnprocessedTransactionsEnabled { get; set; } = true;
+
         /// <summary>Gets or sets the number of completed budget periods included in spending analysis reports.</summary>
         public SpendingAnalysisPeriod SpendingAnalysisPeriod { get; set; } = SpendingAnalysisPeriod.PreviousMonth;
 

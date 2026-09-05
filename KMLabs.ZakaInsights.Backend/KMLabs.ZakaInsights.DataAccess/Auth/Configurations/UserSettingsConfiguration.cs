@@ -22,6 +22,9 @@ namespace KMLabs.ZakaInsights.DataAccess.Auth.Configurations
             builder.Property(settings => settings.CrossBankTransferMatchingEnabled)
                 .HasDefaultValue(true);
 
+            builder.Property(settings => settings.UnprocessedTransactionsEnabled)
+                .HasDefaultValue(true);
+
             builder.Property(settings => settings.SpendingAnalysisPeriod)
                 .HasConversion<string>()
                 .HasMaxLength(32)

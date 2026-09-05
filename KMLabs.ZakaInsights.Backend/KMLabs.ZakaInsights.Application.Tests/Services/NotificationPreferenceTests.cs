@@ -87,6 +87,7 @@ internal sealed class NotificationPreferenceTests
         {
             Assert.That(result.InternalTransferMatchingEnabled, Is.True);
             Assert.That(result.CrossBankTransferMatchingEnabled, Is.True);
+            Assert.That(result.UnprocessedTransactionsEnabled, Is.True);
             Assert.That(result.SpendingAnalysisPeriod, Is.EqualTo(SpendingAnalysisPeriod.PreviousMonth));
             Assert.That(result.SavingsContributionPeriod, Is.EqualTo(SavingsContributionPeriod.PreviousMonth));
             Assert.That(result.ReportContent.IncludeBudgets, Is.True);
@@ -109,7 +110,8 @@ internal sealed class NotificationPreferenceTests
                 includeIncomeBreakdown: false,
                 includeTransactionsBreakdown: false,
                 includeSavingsBreakdown: false),
-            SavingsContributionPeriod.SixMonths);
+            SavingsContributionPeriod.SixMonths,
+            unprocessedTransactionsEnabled: false);
 
         var result = await service.UpdateFinancialSettingsAsync(request);
 
@@ -120,6 +122,7 @@ internal sealed class NotificationPreferenceTests
             Assert.That(result, Is.EqualTo(request));
             Assert.That(persisted.InternalTransferMatchingEnabled, Is.False);
             Assert.That(persisted.CrossBankTransferMatchingEnabled, Is.True);
+            Assert.That(persisted.UnprocessedTransactionsEnabled, Is.False);
             Assert.That(persisted.SpendingAnalysisPeriod, Is.EqualTo(SpendingAnalysisPeriod.SixMonths));
             Assert.That(persisted.SavingsContributionPeriod, Is.EqualTo(SavingsContributionPeriod.SixMonths));
             Assert.That(persisted.BudgetReportIncomeBreakdownEnabled, Is.False);

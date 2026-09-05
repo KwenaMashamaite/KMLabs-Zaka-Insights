@@ -100,11 +100,14 @@ namespace KMLabs.ZakaInsights.Application.Providers
             var mappedTransactions = _mapper.Map<IReadOnlyList<ZInTransaction>>(transactions);
             var internalTransferMatchingEnabled = await _userSettingsService
                 .IsInternalTransferMatchingEnabledAsync(ct);
+            var unprocessedTransactionsEnabled = await _userSettingsService
+                .IsUnprocessedTransactionsEnabledAsync(ct);
 
             return FinancialTransactionQueryProcessor.Process(
                 mappedTransactions,
                 filter,
-                internalTransferMatchingEnabled ? MatchInternalTransfers : null);
+                internalTransferMatchingEnabled ? MatchInternalTransfers : null,
+                unprocessedTransactionsEnabled);
         }
 
         public async Task<IReadOnlyList<ZInTransaction>> SaveTransactionSplitAsync(

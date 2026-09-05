@@ -341,6 +341,11 @@ namespace KMLabs.ZakaInsights.DataAccess.Auth.Migrations
                         .HasColumnType("character varying(32)")
                         .HasDefaultValue("PreviousMonth");
 
+                    b.Property<bool>("UnprocessedTransactionsEnabled")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true);
+
                     b.Property<DateTime>("UpdatedAt")
                         .HasColumnType("timestamp with time zone");
 

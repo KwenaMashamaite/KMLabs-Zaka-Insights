@@ -22,18 +22,21 @@ namespace KMLabs.ZakaInsights.DTOs.Settings
         /// <param name="spendingAnalysisPeriod">The number of completed budget periods included in report comparisons.</param>
         /// <param name="reportContent">The sections included in generated budget reports.</param>
         /// <param name="savingsContributionPeriod">The number of preceding months included in savings contribution trends.</param>
+        /// <param name="unprocessedTransactionsEnabled">Whether transactions without money-in, money-out or fee values are displayed.</param>
         public FinancialSettings(
             bool internalTransferMatchingEnabled,
             bool crossBankTransferMatchingEnabled,
             SpendingAnalysisPeriod spendingAnalysisPeriod = SpendingAnalysisPeriod.PreviousMonth,
             BudgetReportContentSettings? reportContent = null,
-            SavingsContributionPeriod savingsContributionPeriod = SavingsContributionPeriod.PreviousMonth)
+            SavingsContributionPeriod savingsContributionPeriod = SavingsContributionPeriod.PreviousMonth,
+            bool unprocessedTransactionsEnabled = true)
         {
             InternalTransferMatchingEnabled = internalTransferMatchingEnabled;
             CrossBankTransferMatchingEnabled = crossBankTransferMatchingEnabled;
             SpendingAnalysisPeriod = spendingAnalysisPeriod;
             ReportContent = reportContent ?? new BudgetReportContentSettings();
             SavingsContributionPeriod = savingsContributionPeriod;
+            UnprocessedTransactionsEnabled = unprocessedTransactionsEnabled;
         }
 
         /// <summary>
@@ -45,6 +48,11 @@ namespace KMLabs.ZakaInsights.DTOs.Settings
         /// Gets a value indicating whether transfers between the user's banks are matched.
         /// </summary>
         public bool CrossBankTransferMatchingEnabled { get; init; } = true;
+
+        /// <summary>
+        /// Gets a value indicating whether transactions without money-in, money-out or fee values are displayed.
+        /// </summary>
+        public bool UnprocessedTransactionsEnabled { get; init; } = true;
 
         /// <summary>
         /// Gets the number of completed budget periods included in report comparisons.
