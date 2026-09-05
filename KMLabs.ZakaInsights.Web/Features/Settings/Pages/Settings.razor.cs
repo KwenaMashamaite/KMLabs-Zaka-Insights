@@ -28,6 +28,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Settings.Pages
         private bool internalTransferMatchingEnabled = true;
         private bool crossBankTransferMatchingEnabled = true;
         private SpendingAnalysisPeriod spendingAnalysisPeriod = SpendingAnalysisPeriod.PreviousMonth;
+        private SavingsContributionPeriod savingsContributionPeriod = SavingsContributionPeriod.PreviousMonth;
         private bool includeBudgets = true;
         private bool includeIncomeBreakdown = true;
         private bool includeTransactionsBreakdown = true;
@@ -177,8 +178,16 @@ namespace KMLabs.ZakaInsights.Web.Features.Settings.Pages
             new(
                 "Budget report generation",
                 "Financial data · Budget reports",
-                "Choose which sections and previous-period spending appear in generated budget reports.",
-                "Budget report generation sections spending analysis comparison period previous months",
+                "Choose which sections, spending comparisons and savings trends appear in generated budget reports.",
+                "Budget report generation sections spending analysis savings contribution comparison period previous months",
+                SettingsSection.FinancialData,
+                null,
+                FinancialDataSection.BudgetReports),
+            new(
+                "Savings contribution trend",
+                "Financial data · Budget reports",
+                "Choose how many previous months of savings contributions appear in generated reports.",
+                "Savings contribution trend report previous month three six months",
                 SettingsSection.FinancialData,
                 null,
                 FinancialDataSection.BudgetReports),
@@ -816,6 +825,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Settings.Pages
                 internalTransferMatchingEnabled = settings.InternalTransferMatchingEnabled;
                 crossBankTransferMatchingEnabled = settings.CrossBankTransferMatchingEnabled;
                 spendingAnalysisPeriod = settings.SpendingAnalysisPeriod;
+                savingsContributionPeriod = settings.SavingsContributionPeriod;
                 includeBudgets = settings.ReportContent.IncludeBudgets;
                 includeIncomeBreakdown = settings.ReportContent.IncludeIncomeBreakdown;
                 includeTransactionsBreakdown = settings.ReportContent.IncludeTransactionsBreakdown;
@@ -836,6 +846,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Settings.Pages
                 enabled,
                 crossBankTransferMatchingEnabled,
                 spendingAnalysisPeriod,
+                savingsContributionPeriod,
                 includeBudgets,
                 includeIncomeBreakdown,
                 includeTransactionsBreakdown);
@@ -847,6 +858,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Settings.Pages
                 internalTransferMatchingEnabled,
                 enabled,
                 spendingAnalysisPeriod,
+                savingsContributionPeriod,
                 includeBudgets,
                 includeIncomeBreakdown,
                 includeTransactionsBreakdown);
@@ -857,6 +869,19 @@ namespace KMLabs.ZakaInsights.Web.Features.Settings.Pages
             await SaveFinancialSettingsAsync(
                 internalTransferMatchingEnabled,
                 crossBankTransferMatchingEnabled,
+                period,
+                savingsContributionPeriod,
+                includeBudgets,
+                includeIncomeBreakdown,
+                includeTransactionsBreakdown);
+        }
+
+        private async Task SetSavingsContributionPeriodAsync(SavingsContributionPeriod period)
+        {
+            await SaveFinancialSettingsAsync(
+                internalTransferMatchingEnabled,
+                crossBankTransferMatchingEnabled,
+                spendingAnalysisPeriod,
                 period,
                 includeBudgets,
                 includeIncomeBreakdown,
@@ -869,6 +894,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Settings.Pages
                 internalTransferMatchingEnabled,
                 crossBankTransferMatchingEnabled,
                 spendingAnalysisPeriod,
+                savingsContributionPeriod,
                 includeBudgets,
                 enabled,
                 includeTransactionsBreakdown);
@@ -880,6 +906,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Settings.Pages
                 internalTransferMatchingEnabled,
                 crossBankTransferMatchingEnabled,
                 spendingAnalysisPeriod,
+                savingsContributionPeriod,
                 includeBudgets,
                 includeIncomeBreakdown,
                 enabled);
@@ -889,6 +916,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Settings.Pages
             bool internalTransferMatching,
             bool crossBankTransferMatching,
             SpendingAnalysisPeriod period,
+            SavingsContributionPeriod contributionPeriod,
             bool reportBudgets,
             bool reportIncomeBreakdown,
             bool reportTransactionsBreakdown)
@@ -906,10 +934,12 @@ namespace KMLabs.ZakaInsights.Web.Features.Settings.Pages
                         new BudgetReportContentSettings(
                             reportBudgets,
                             reportIncomeBreakdown,
-                            reportTransactionsBreakdown)));
+                            reportTransactionsBreakdown),
+                        contributionPeriod));
                 internalTransferMatchingEnabled = settings.InternalTransferMatchingEnabled;
                 crossBankTransferMatchingEnabled = settings.CrossBankTransferMatchingEnabled;
                 spendingAnalysisPeriod = settings.SpendingAnalysisPeriod;
+                savingsContributionPeriod = settings.SavingsContributionPeriod;
                 includeBudgets = settings.ReportContent.IncludeBudgets;
                 includeIncomeBreakdown = settings.ReportContent.IncludeIncomeBreakdown;
                 includeTransactionsBreakdown = settings.ReportContent.IncludeTransactionsBreakdown;

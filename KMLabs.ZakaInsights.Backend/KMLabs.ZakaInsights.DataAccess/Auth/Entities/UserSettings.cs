@@ -13,6 +13,9 @@ namespace KMLabs.ZakaInsights.DataAccess.Auth.Entities
         /// <summary>Gets or sets the number of completed budget periods included in spending analysis reports.</summary>
         public SpendingAnalysisPeriod SpendingAnalysisPeriod { get; set; } = SpendingAnalysisPeriod.PreviousMonth;
 
+        /// <summary>Gets or sets the number of preceding months included in savings contribution trends.</summary>
+        public SavingsContributionPeriod SavingsContributionPeriod { get; set; } = SavingsContributionPeriod.PreviousMonth;
+
         /// <summary>Gets or sets a value indicating whether the income breakdown is included in generated budget reports.</summary>
         public bool BudgetReportIncomeBreakdownEnabled { get; set; } = true;
 

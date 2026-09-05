@@ -322,6 +322,13 @@ namespace KMLabs.ZakaInsights.DataAccess.Auth.Migrations
                         .HasMaxLength(2000)
                         .HasColumnType("character varying(2000)");
 
+                    b.Property<string>("SavingsContributionPeriod")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasDefaultValue("PreviousMonth");
+
                     b.Property<string>("SpendingAnalysisPeriod")
                         .IsRequired()
                         .ValueGeneratedOnAdd()

@@ -62,7 +62,8 @@ namespace KMLabs.ZakaInsights.Application.Services
                 settings?.InternalTransferMatchingEnabled ?? true,
                 settings?.CrossBankTransferMatchingEnabled ?? true,
                 ToSpendingAnalysisPeriod(settings?.SpendingAnalysisPeriod),
-                ToBudgetReportContentSettings(settings));
+                ToBudgetReportContentSettings(settings),
+                ToSavingsContributionPeriod(settings?.SavingsContributionPeriod));
         }
 
         /// <inheritdoc />
@@ -75,6 +76,11 @@ namespace KMLabs.ZakaInsights.Application.Services
             if (!Enum.IsDefined(settings.SpendingAnalysisPeriod))
             {
                 throw new InvalidOperationException("Select a valid spending analysis period.");
+            }
+
+            if (!Enum.IsDefined(settings.SavingsContributionPeriod))
+            {
+                throw new InvalidOperationException("Select a valid savings contribution period.");
             }
 
             if (!reportContent.IncludeBudgets)
@@ -97,6 +103,7 @@ namespace KMLabs.ZakaInsights.Application.Services
             entity.InternalTransferMatchingEnabled = settings.InternalTransferMatchingEnabled;
             entity.CrossBankTransferMatchingEnabled = settings.CrossBankTransferMatchingEnabled;
             entity.SpendingAnalysisPeriod = settings.SpendingAnalysisPeriod;
+            entity.SavingsContributionPeriod = settings.SavingsContributionPeriod;
             entity.BudgetReportIncomeBreakdownEnabled = reportContent.IncludeIncomeBreakdown;
             entity.BudgetReportTransactionsBreakdownEnabled = reportContent.IncludeTransactionsBreakdown;
             entity.UpdatedAt = DateTime.UtcNow;
@@ -107,7 +114,8 @@ namespace KMLabs.ZakaInsights.Application.Services
                 entity.InternalTransferMatchingEnabled,
                 entity.CrossBankTransferMatchingEnabled,
                 entity.SpendingAnalysisPeriod,
-                ToBudgetReportContentSettings(entity));
+                ToBudgetReportContentSettings(entity),
+                entity.SavingsContributionPeriod);
         }
 
         /// <inheritdoc />
@@ -295,6 +303,13 @@ namespace KMLabs.ZakaInsights.Application.Services
             return value.HasValue && Enum.IsDefined(value.Value)
                 ? value.Value
                 : SpendingAnalysisPeriod.PreviousMonth;
+        }
+
+        private static SavingsContributionPeriod ToSavingsContributionPeriod(SavingsContributionPeriod? value)
+        {
+            return value.HasValue && Enum.IsDefined(value.Value)
+                ? value.Value
+                : SavingsContributionPeriod.PreviousMonth;
         }
 
         private static BudgetReportContentSettings ToBudgetReportContentSettings(UserSettings? settings)

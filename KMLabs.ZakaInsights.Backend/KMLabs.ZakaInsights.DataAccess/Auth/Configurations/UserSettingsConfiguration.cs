@@ -27,6 +27,11 @@ namespace KMLabs.ZakaInsights.DataAccess.Auth.Configurations
                 .HasMaxLength(32)
                 .HasDefaultValue(SpendingAnalysisPeriod.PreviousMonth);
 
+            builder.Property(settings => settings.SavingsContributionPeriod)
+                .HasConversion<string>()
+                .HasMaxLength(32)
+                .HasDefaultValue(SavingsContributionPeriod.PreviousMonth);
+
             builder.Property(settings => settings.BudgetReportIncomeBreakdownEnabled)
                 .HasDefaultValue(true);
 

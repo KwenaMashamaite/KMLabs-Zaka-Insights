@@ -21,16 +21,19 @@ namespace KMLabs.ZakaInsights.DTOs.Settings
         /// <param name="crossBankTransferMatchingEnabled">Whether transfers between the user's banks are matched.</param>
         /// <param name="spendingAnalysisPeriod">The number of completed budget periods included in report comparisons.</param>
         /// <param name="reportContent">The sections included in generated budget reports.</param>
+        /// <param name="savingsContributionPeriod">The number of preceding months included in savings contribution trends.</param>
         public FinancialSettings(
             bool internalTransferMatchingEnabled,
             bool crossBankTransferMatchingEnabled,
             SpendingAnalysisPeriod spendingAnalysisPeriod = SpendingAnalysisPeriod.PreviousMonth,
-            BudgetReportContentSettings? reportContent = null)
+            BudgetReportContentSettings? reportContent = null,
+            SavingsContributionPeriod savingsContributionPeriod = SavingsContributionPeriod.PreviousMonth)
         {
             InternalTransferMatchingEnabled = internalTransferMatchingEnabled;
             CrossBankTransferMatchingEnabled = crossBankTransferMatchingEnabled;
             SpendingAnalysisPeriod = spendingAnalysisPeriod;
             ReportContent = reportContent ?? new BudgetReportContentSettings();
+            SavingsContributionPeriod = savingsContributionPeriod;
         }
 
         /// <summary>
@@ -47,6 +50,11 @@ namespace KMLabs.ZakaInsights.DTOs.Settings
         /// Gets the number of completed budget periods included in report comparisons.
         /// </summary>
         public SpendingAnalysisPeriod SpendingAnalysisPeriod { get; init; } = SpendingAnalysisPeriod.PreviousMonth;
+
+        /// <summary>
+        /// Gets the number of preceding months included in savings contribution trends.
+        /// </summary>
+        public SavingsContributionPeriod SavingsContributionPeriod { get; init; } = SavingsContributionPeriod.PreviousMonth;
 
         /// <summary>
         /// Gets the sections included in generated budget reports.

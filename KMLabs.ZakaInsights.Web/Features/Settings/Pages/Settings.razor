@@ -478,7 +478,7 @@
                                 <div class="settings-panel-header">
                                     <div>
                                         <h2>Budget report generation</h2>
-                                        <p>Choose which sections and previous-period spending appear in generated budget reports.</p>
+                                        <p>Choose which sections, previous-period spending and savings trends appear in generated budget reports.</p>
                                     </div>
                                 </div>
 
@@ -498,6 +498,24 @@
                                             <MudSelectItem T="SpendingAnalysisPeriod" Value="SpendingAnalysisPeriod.PreviousMonth">Previous month</MudSelectItem>
                                             <MudSelectItem T="SpendingAnalysisPeriod" Value="SpendingAnalysisPeriod.ThreeMonths">3 months</MudSelectItem>
                                             <MudSelectItem T="SpendingAnalysisPeriod" Value="SpendingAnalysisPeriod.SixMonths">6 months</MudSelectItem>
+                                        </MudSelect>
+                                    </div>
+
+                                    <div class="settings-row">
+                                        <div>
+                                            <strong>Savings contribution trend</strong>
+                                            <span>Choose how many previous months of savings contributions appear in generated reports.</span>
+                                        </div>
+                                        <MudSelect T="SavingsContributionPeriod"
+                                                   Label="Contribution period"
+                                                   Variant="Variant.Outlined"
+                                                   Value="savingsContributionPeriod"
+                                                   ValueChanged="SetSavingsContributionPeriodAsync"
+                                                   Disabled="@(isLoadingFinancialSettings || isSavingFinancialSettings)"
+                                                   Style="width: 220px; max-width: 100%;">
+                                            <MudSelectItem T="SavingsContributionPeriod" Value="SavingsContributionPeriod.PreviousMonth">Previous month</MudSelectItem>
+                                            <MudSelectItem T="SavingsContributionPeriod" Value="SavingsContributionPeriod.ThreeMonths">3 months</MudSelectItem>
+                                            <MudSelectItem T="SavingsContributionPeriod" Value="SavingsContributionPeriod.SixMonths">6 months</MudSelectItem>
                                         </MudSelect>
                                     </div>
                                 </div>

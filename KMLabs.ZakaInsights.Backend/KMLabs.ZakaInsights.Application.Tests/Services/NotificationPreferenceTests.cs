@@ -88,6 +88,7 @@ internal sealed class NotificationPreferenceTests
             Assert.That(result.InternalTransferMatchingEnabled, Is.True);
             Assert.That(result.CrossBankTransferMatchingEnabled, Is.True);
             Assert.That(result.SpendingAnalysisPeriod, Is.EqualTo(SpendingAnalysisPeriod.PreviousMonth));
+            Assert.That(result.SavingsContributionPeriod, Is.EqualTo(SavingsContributionPeriod.PreviousMonth));
             Assert.That(result.ReportContent.IncludeBudgets, Is.True);
             Assert.That(result.ReportContent.IncludeIncomeBreakdown, Is.True);
             Assert.That(result.ReportContent.IncludeTransactionsBreakdown, Is.True);
@@ -105,7 +106,8 @@ internal sealed class NotificationPreferenceTests
             new BudgetReportContentSettings(
                 includeBudgets: true,
                 includeIncomeBreakdown: false,
-                includeTransactionsBreakdown: false));
+                includeTransactionsBreakdown: false),
+            SavingsContributionPeriod.SixMonths);
 
         var result = await service.UpdateFinancialSettingsAsync(request);
 
@@ -117,6 +119,7 @@ internal sealed class NotificationPreferenceTests
             Assert.That(persisted.InternalTransferMatchingEnabled, Is.False);
             Assert.That(persisted.CrossBankTransferMatchingEnabled, Is.True);
             Assert.That(persisted.SpendingAnalysisPeriod, Is.EqualTo(SpendingAnalysisPeriod.SixMonths));
+            Assert.That(persisted.SavingsContributionPeriod, Is.EqualTo(SavingsContributionPeriod.SixMonths));
             Assert.That(persisted.BudgetReportIncomeBreakdownEnabled, Is.False);
             Assert.That(persisted.BudgetReportTransactionsBreakdownEnabled, Is.False);
         });
@@ -149,6 +152,23 @@ internal sealed class NotificationPreferenceTests
             () => service.UpdateFinancialSettingsAsync(request));
 
         Assert.That(exception!.Message, Is.EqualTo("Select a valid spending analysis period."));
+        Assert.That(_db.UserSettings, Is.Empty);
+    }
+
+    [Test]
+    public void UpdateFinancialSettingsAsync_WithInvalidSavingsContributionPeriod_RejectsWithoutPersistence()
+    {
+        var service = CreateUserSettingsService();
+        var request = new FinancialSettings(
+            true,
+            true,
+            SpendingAnalysisPeriod.PreviousMonth,
+            savingsContributionPeriod: (SavingsContributionPeriod)99);
+
+        var exception = Assert.ThrowsAsync<InvalidOperationException>(
+            () => service.UpdateFinancialSettingsAsync(request));
+
+        Assert.That(exception!.Message, Is.EqualTo("Select a valid savings contribution period."));
         Assert.That(_db.UserSettings, Is.Empty);
     }
 
