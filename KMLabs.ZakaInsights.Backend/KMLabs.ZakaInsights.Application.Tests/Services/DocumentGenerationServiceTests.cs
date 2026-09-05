@@ -38,6 +38,8 @@ public sealed class DocumentGenerationServiceTests
             .Returns(Array.Empty<SavingsAccountInfo>());
         _savingsService.GetAccountMovementsAsync(Arg.Any<CancellationToken>())
             .Returns(Array.Empty<SavingsAccountMovement>());
+        _savingsService.GetGoalsAsync(Arg.Any<CancellationToken>())
+            .Returns(Array.Empty<SavingsGoal>());
         _service = new DocumentGenerationService(
             _budgetService,
             _salaryService,
@@ -82,7 +84,7 @@ public sealed class DocumentGenerationServiceTests
             .Returns("secret");
         _budgetService.GetBudgetsAsync(Arg.Any<CancellationToken>())
             .Returns([budget]);
-        var storageKey = $"budget-document:v11:{budget.Id}:{budget.Month:yyyy-MM}:Standard:spending-PreviousMonth:savings-PreviousMonth:income-True:transactions-True";
+        var storageKey = $"budget-document:v14:{budget.Id}:{budget.Month:yyyy-MM}:Standard:spending-PreviousMonth:savings-PreviousMonth:income-True:transactions-True";
         _documentService.GetByStorageKeyAsync(
                 storageKey,
                 Arg.Any<CancellationToken>())
@@ -401,6 +403,78 @@ public sealed class DocumentGenerationServiceTests
                     null,
                     2_200m)
             ]);
+        _savingsService.GetGoalsAsync(Arg.Any<CancellationToken>())
+            .Returns(
+            [
+                new SavingsGoal(
+                    1,
+                    "1001",
+                    "December Holiday Savings",
+                    "December Holiday Savings",
+                    "In progress",
+                    10_000m,
+                    1_200m,
+                    0m,
+                    null,
+                    0m,
+                    false,
+                    new DateTime(2025, 1, 1),
+                    null,
+                    new DateTime(2025, 1, 1),
+                    new DateTime(2025, 12, 1),
+                    Array.Empty<SavingsTarget>()),
+                new SavingsGoal(
+                    2,
+                    "1002",
+                    "Emergency Fund",
+                    "Emergency Fund",
+                    "In progress",
+                    5_000m,
+                    600m,
+                    0m,
+                    null,
+                    0m,
+                    false,
+                    new DateTime(2025, 1, 1),
+                    null,
+                    new DateTime(2025, 1, 1),
+                    new DateTime(2025, 12, 1),
+                    Array.Empty<SavingsTarget>()),
+                new SavingsGoal(
+                    3,
+                    "1001",
+                    "December Holiday Savings",
+                    "Future holiday goal",
+                    "In progress",
+                    20_000m,
+                    0m,
+                    0m,
+                    null,
+                    0m,
+                    false,
+                    new DateTime(2024, 1, 1),
+                    null,
+                    new DateTime(2025, 9, 1),
+                    new DateTime(2025, 12, 1),
+                    Array.Empty<SavingsTarget>()),
+                new SavingsGoal(
+                    4,
+                    "1002",
+                    "Emergency Fund",
+                    "Expired emergency goal",
+                    "In progress",
+                    3_000m,
+                    0m,
+                    0m,
+                    null,
+                    0m,
+                    false,
+                    new DateTime(2024, 1, 1),
+                    null,
+                    new DateTime(2025, 1, 1),
+                    new DateTime(2025, 6, 1),
+                    Array.Empty<SavingsTarget>())
+            ]);
 
         byte[]? generatedPdf = null;
         _documentService.ProtectGeneratedAsync(
@@ -427,22 +501,25 @@ public sealed class DocumentGenerationServiceTests
             .Select(page => page.Text.Replace('\u00A0', ' '))
             .ToList();
         var savingsPageIndex = pages.FindIndex(page => page.Contains("Savings account health"));
+        var progressPageIndex = pages.FindIndex(page => page.Contains("Savings progress"));
         var appendixPageIndex = pages.FindIndex(page => page.Contains("Transaction appendix"));
         var currencyCulture = System.Globalization.CultureInfo.GetCultureInfo("en-ZA");
         Assert.Multiple(() =>
         {
             Assert.That(savingsPageIndex, Is.GreaterThanOrEqualTo(0));
+            Assert.That(progressPageIndex, Is.GreaterThan(savingsPageIndex));
             Assert.That(appendixPageIndex, Is.GreaterThan(savingsPageIndex));
+            Assert.That(appendixPageIndex, Is.GreaterThan(progressPageIndex));
             Assert.That(pages[savingsPageIndex], Does.Contain("Overall savings movement"));
             Assert.That(pages[savingsPageIndex], Does.Contain("Account health trend"));
-            Assert.That(pages[savingsPageIndex], Does.Contain("Feb 2025"));
-            Assert.That(pages[savingsPageIndex], Does.Contain("Jul 2025"));
+            Assert.That(pages[savingsPageIndex], Does.Contain("Mar 2025"));
+            Assert.That(pages[savingsPageIndex], Does.Contain("Aug 2025"));
             Assert.That(pages[savingsPageIndex], Does.Contain("Savings position"));
             Assert.That(
                 pages[savingsPageIndex].Split("Emergency Fund", StringSplitOptions.None).Length - 1,
                 Is.GreaterThanOrEqualTo(2),
                 "Savings accounts must remain in both the health trend and savings-position chart.");
-            var reportBalance = 3_600m.ToString("C", currencyCulture).Replace('\u00A0', ' ');
+            var reportBalance = 4_000m.ToString("C", currencyCulture).Replace('\u00A0', ' ');
             Assert.That(
                 pages[savingsPageIndex].Split(reportBalance, StringSplitOptions.None).Length - 1,
                 Is.GreaterThanOrEqualTo(2),
@@ -450,9 +527,23 @@ public sealed class DocumentGenerationServiceTests
             Assert.That(pages[savingsPageIndex], Does.Not.Contain(
                 16_550m.ToString("C", currencyCulture).Replace('\u00A0', ' ')),
                 "Current balances must not leak into a historical report.");
+            Assert.That(pages[progressPageIndex], Does.Contain("Goal progress"));
+            Assert.That(pages[progressPageIndex], Does.Contain("Savings target"));
+            Assert.That(pages[progressPageIndex], Does.Contain("Actual saved/invested"));
+            Assert.That(pages[progressPageIndex], Does.Contain("Shortfall"));
+            Assert.That(pages[progressPageIndex], Does.Contain("Goal achievement"));
+            Assert.That(pages[progressPageIndex], Does.Contain("as at August 2025"));
+            Assert.That(pages[progressPageIndex], Does.Contain("Savings allocation"));
+            Assert.That(pages[progressPageIndex], Does.Contain("December Holiday Savings"));
+            Assert.That(pages[progressPageIndex], Does.Contain("Emergency Fund"));
+            Assert.That(pages[progressPageIndex], Does.Not.Contain("Future holiday goal"));
+            Assert.That(pages[progressPageIndex], Does.Not.Contain("Expired emergency goal"));
+            Assert.That(pages[progressPageIndex], Does.Contain(
+                1_800m.ToString("C", currencyCulture).Replace('\u00A0', ' ')));
         });
         await _savingsService.Received(1).GetSavingsAccountsAsync(Arg.Any<CancellationToken>());
         await _savingsService.Received(1).GetAccountMovementsAsync(Arg.Any<CancellationToken>());
+        await _savingsService.Received(1).GetGoalsAsync(Arg.Any<CancellationToken>());
     }
 
     [Test]
