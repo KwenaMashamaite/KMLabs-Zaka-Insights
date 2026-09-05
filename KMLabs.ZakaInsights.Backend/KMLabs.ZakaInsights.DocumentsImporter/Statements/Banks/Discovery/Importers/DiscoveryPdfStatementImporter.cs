@@ -42,8 +42,8 @@ namespace KMLabs.ZakaInsights.DocumentsImporter.Statements.Banks.Discovery.Impor
             EnsureDiscoveryStatement(stream);
             ResetStream(stream);
 
-            var lines = _reader.ReadLines(stream);
-            var parsed = _parser.Parse(lines);
+            var extract = _reader.Read(stream);
+            var parsed = _parser.Parse(extract);
             var accountType = ResolveAccountType(parsed.IsCredit, parsed.IsSavingsAccount);
 
             var account = await _db.Accounts
@@ -184,7 +184,7 @@ namespace KMLabs.ZakaInsights.DocumentsImporter.Statements.Banks.Discovery.Impor
         {
             try
             {
-                var lines = _reader.ReadLines(stream);
+                var lines = _reader.Read(stream).Lines;
                 var text = string.Join(" ", lines);
 
                 var isStandardDiscoveryStatement =
