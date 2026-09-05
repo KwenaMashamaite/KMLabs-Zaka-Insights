@@ -10,6 +10,7 @@ using KMLabs.ZakaInsights.DataAccess.Auth.Entities;
 using KMLabs.ZakaInsights.DTOs.Budgets;
 using KMLabs.ZakaInsights.DTOs.Documents;
 using KMLabs.ZakaInsights.DTOs.Settings;
+using KMLabs.ZakaInsights.Domain.Settings;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
@@ -73,6 +74,53 @@ internal sealed class NotificationPreferenceTests
             Assert.That(result.BudgetFinalizationUpdatesEnabled, Is.True);
             Assert.That(result.GeneratedReportEmailsEnabled, Is.True);
         });
+    }
+
+    [Test]
+    public async Task GetFinancialSettingsAsync_WhenNoSettingsExist_ReturnsPreviousMonthComparison()
+    {
+        var service = CreateUserSettingsService();
+
+        var result = await service.GetFinancialSettingsAsync();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.InternalTransferMatchingEnabled, Is.True);
+            Assert.That(result.CrossBankTransferMatchingEnabled, Is.True);
+            Assert.That(result.SpendingAnalysisPeriod, Is.EqualTo(SpendingAnalysisPeriod.PreviousMonth));
+        });
+    }
+
+    [Test]
+    public async Task UpdateFinancialSettingsAsync_WithSixMonthComparison_PersistsEverySetting()
+    {
+        var service = CreateUserSettingsService();
+        var request = new FinancialSettings(false, true, SpendingAnalysisPeriod.SixMonths);
+
+        var result = await service.UpdateFinancialSettingsAsync(request);
+
+        _db.ChangeTracker.Clear();
+        var persisted = await _db.UserSettings.SingleAsync();
+        Assert.Multiple(() =>
+        {
+            Assert.That(result, Is.EqualTo(request));
+            Assert.That(persisted.InternalTransferMatchingEnabled, Is.False);
+            Assert.That(persisted.CrossBankTransferMatchingEnabled, Is.True);
+            Assert.That(persisted.SpendingAnalysisPeriod, Is.EqualTo(SpendingAnalysisPeriod.SixMonths));
+        });
+    }
+
+    [Test]
+    public void UpdateFinancialSettingsAsync_WithInvalidComparison_RejectsWithoutPersistence()
+    {
+        var service = CreateUserSettingsService();
+        var request = new FinancialSettings(true, true, (SpendingAnalysisPeriod)99);
+
+        var exception = Assert.ThrowsAsync<InvalidOperationException>(
+            () => service.UpdateFinancialSettingsAsync(request));
+
+        Assert.That(exception!.Message, Is.EqualTo("Select a valid spending analysis period."));
+        Assert.That(_db.UserSettings, Is.Empty);
     }
 
     [Test]

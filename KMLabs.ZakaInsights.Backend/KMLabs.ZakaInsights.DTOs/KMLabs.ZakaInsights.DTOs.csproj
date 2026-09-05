@@ -6,4 +6,8 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
 
+  <ItemGroup>
+    <ProjectReference Include="..\KMLabs.ZakaInsights.Domain\KMLabs.ZakaInsights.Domain.csproj" />
+  </ItemGroup>
+
 </Project>

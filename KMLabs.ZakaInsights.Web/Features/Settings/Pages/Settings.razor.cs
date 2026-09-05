@@ -1,4 +1,5 @@
 using KMLabs.ZakaInsights.DTOs.Settings;
+using KMLabs.ZakaInsights.Domain.Settings;
 using KMLabs.ZakaInsights.Web.Clients;
 using KMLabs.ZakaInsights.Web.Features.Settings.Services;
 using Microsoft.AspNetCore.Components;
@@ -26,8 +27,10 @@ namespace KMLabs.ZakaInsights.Web.Features.Settings.Pages
         private bool isDarkMode;
         private bool internalTransferMatchingEnabled = true;
         private bool crossBankTransferMatchingEnabled = true;
+        private SpendingAnalysisPeriod spendingAnalysisPeriod = SpendingAnalysisPeriod.PreviousMonth;
         private string? errorMessage;
         private bool isLoadingFinancialSettings;
+        private bool isSavingFinancialSettings;
         private bool isDocumentPasswordSet;
         private bool isDocumentPasswordDialogOpen;
         private bool isLoadingDeliverySettings;
@@ -754,6 +757,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Settings.Pages
                     .GetAsync<FinancialSettings>("api/settings/financial");
                 internalTransferMatchingEnabled = settings.InternalTransferMatchingEnabled;
                 crossBankTransferMatchingEnabled = settings.CrossBankTransferMatchingEnabled;
+                spendingAnalysisPeriod = settings.SpendingAnalysisPeriod;
             }
             catch (Exception ex)
             {
@@ -767,35 +771,51 @@ namespace KMLabs.ZakaInsights.Web.Features.Settings.Pages
 
         private async Task SetInternalTransferMatchingAsync(bool enabled)
         {
-            try
-            {
-                errorMessage = null;
-                var settings = await ZakaInsightsClient.PutAsync<FinancialSettings, FinancialSettings>(
-                    "api/settings/financial",
-                    new FinancialSettings(enabled, crossBankTransferMatchingEnabled));
-                internalTransferMatchingEnabled = settings.InternalTransferMatchingEnabled;
-                crossBankTransferMatchingEnabled = settings.CrossBankTransferMatchingEnabled;
-            }
-            catch (Exception ex)
-            {
-                errorMessage = ex.Message;
-            }
+            await SaveFinancialSettingsAsync(
+                enabled,
+                crossBankTransferMatchingEnabled,
+                spendingAnalysisPeriod);
         }
 
         private async Task SetCrossBankTransferMatchingAsync(bool enabled)
         {
+            await SaveFinancialSettingsAsync(
+                internalTransferMatchingEnabled,
+                enabled,
+                spendingAnalysisPeriod);
+        }
+
+        private async Task SetSpendingAnalysisPeriodAsync(SpendingAnalysisPeriod period)
+        {
+            await SaveFinancialSettingsAsync(
+                internalTransferMatchingEnabled,
+                crossBankTransferMatchingEnabled,
+                period);
+        }
+
+        private async Task SaveFinancialSettingsAsync(
+            bool internalTransferMatching,
+            bool crossBankTransferMatching,
+            SpendingAnalysisPeriod period)
+        {
             try
             {
+                isSavingFinancialSettings = true;
                 errorMessage = null;
                 var settings = await ZakaInsightsClient.PutAsync<FinancialSettings, FinancialSettings>(
                     "api/settings/financial",
-                    new FinancialSettings(internalTransferMatchingEnabled, enabled));
+                    new FinancialSettings(internalTransferMatching, crossBankTransferMatching, period));
                 internalTransferMatchingEnabled = settings.InternalTransferMatchingEnabled;
                 crossBankTransferMatchingEnabled = settings.CrossBankTransferMatchingEnabled;
+                spendingAnalysisPeriod = settings.SpendingAnalysisPeriod;
             }
             catch (Exception ex)
             {
                 errorMessage = ex.Message;
+            }
+            finally
+            {
+                isSavingFinancialSettings = false;
             }
         }
 

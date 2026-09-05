@@ -6,6 +6,8 @@ using KMLabs.ZakaInsights.DTOs.Budgets;
 using KMLabs.ZakaInsights.DTOs.Documents;
 using KMLabs.ZakaInsights.DTOs.Features;
 using KMLabs.ZakaInsights.DTOs.Salary;
+using KMLabs.ZakaInsights.DTOs.Settings;
+using KMLabs.ZakaInsights.Domain.Settings;
 using KMLabs.ZakaInsights.DataAccess.Documents.Enums;
 using QuestPDF.Fluent;
 using QuestPDF.Helpers;
@@ -20,7 +22,7 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
 {
     private const string ContentType = "application/pdf";
     private const string BudgetsFolder = "Budgets";
-    private const int BudgetDocumentStorageVersion = 2;
+    private const int BudgetDocumentStorageVersion = 3;
     private const string IncomeSystemBudgetName = "Other Income";
     private const string UnallocatedSystemBudgetName = "Unallocated transactions";
     private const string LegacyUnallocatedSystemBudgetName = "Unallocated spend";
@@ -162,7 +164,10 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
         var budgets = await _budgetService.GetBudgetsAsync(ct);
         var selectedBudget = budgets.FirstOrDefault(selectBudget)
             ?? throw new KeyNotFoundException("The requested document was not found.");
-        var storageKey = GetStorageKey(selectedBudget, reportType);
+        var financialSettings = await _userSettingsService.GetFinancialSettingsAsync(ct);
+        var spendingAnalysisPeriod = financialSettings?.SpendingAnalysisPeriod
+            ?? SpendingAnalysisPeriod.PreviousMonth;
+        var storageKey = GetStorageKey(selectedBudget, reportType, spendingAnalysisPeriod);
         if (selectedBudget.IsFinalized)
         {
             var storedDocument = await _documentService.GetByStorageKeyAsync(storageKey, ct);
@@ -209,8 +214,13 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
             categories.Add(new BudgetReportCategory(budgetItem, expenses));
         }
 
-        var previousPeriod = await BuildPreviousPeriodAsync(selectedBudget, budgets, allBudgetItems, ct);
-        var report = new BudgetReportData(selectedBudget, categories, incomeSources, salaryBreakdown, previousPeriod);
+        var previousPeriods = await BuildPreviousPeriodsAsync(
+            selectedBudget,
+            budgets,
+            allBudgetItems,
+            GetSpendingAnalysisPeriodCount(spendingAnalysisPeriod),
+            ct);
+        var report = new BudgetReportData(selectedBudget, categories, incomeSources, salaryBreakdown, previousPeriods);
         BudgetAnalysisInsight? analysis = null;
         if (reportType == BudgetReportType.Advanced)
             analysis = await _budgetAnalysisAgent.AnalyzeAsync(report.ToAnalysisInput(), ct);
@@ -250,40 +260,48 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
             savedDocument.Content);
     }
 
-    private async Task<BudgetPreviousPeriod?> BuildPreviousPeriodAsync(
+    private async Task<IReadOnlyList<BudgetPreviousPeriod>> BuildPreviousPeriodsAsync(
         Budget currentBudget,
         IReadOnlyList<Budget> budgets,
         IReadOnlyList<BudgetItem> allBudgets,
+        int periodCount,
         CancellationToken ct)
     {
-        var previousBudget = budgets
+        var previousBudgets = budgets
             .Where(item => item.PeriodEndDate < currentBudget.PeriodStartDate)
             .OrderByDescending(item => item.PeriodEndDate)
-            .FirstOrDefault();
-        if (previousBudget == null)
-            return null;
-
-        var previousBudgets = allBudgets
-            .Where(item => item.BudgetId == previousBudget.Id &&
-                item.BudgetMonth == previousBudget.Month &&
-                !item.IsComponent &&
-                !IsIncomeSystemBudget(item))
+            .Take(periodCount)
             .ToList();
-        var totalSpend = 0m;
-        foreach (var budgetItem in previousBudgets)
+        var periods = new List<BudgetPreviousPeriod>(previousBudgets.Count);
+
+        foreach (var previousBudget in previousBudgets)
         {
             ct.ThrowIfCancellationRequested();
-            totalSpend += (await _budgetService.GetBudgetItemTransactionsAsync(budgetItem.Id, ct))
-                .Where(item => !item.IsMoneyIn)
-                .Sum(item => item.Amount);
+            var previousBudgetItems = allBudgets
+                .Where(item => item.BudgetId == previousBudget.Id &&
+                    item.BudgetMonth == previousBudget.Month &&
+                    !item.IsComponent &&
+                    !IsIncomeSystemBudget(item))
+                .ToList();
+            var totalSpend = 0m;
+            foreach (var budgetItem in previousBudgetItems)
+            {
+                ct.ThrowIfCancellationRequested();
+                totalSpend += (await _budgetService.GetBudgetItemTransactionsAsync(budgetItem.Id, ct))
+                    .Where(item => !item.IsMoneyIn)
+                    .Sum(item => item.Amount);
+            }
+
+            var totalBudget = previousBudgetItems.Sum(item => item.Amount);
+            periods.Add(new BudgetPreviousPeriod(
+                previousBudget.Month,
+                totalBudget,
+                totalSpend,
+                totalSpend - totalBudget));
         }
 
-        var totalBudget = previousBudgets.Sum(item => item.Amount);
-        return new BudgetPreviousPeriod(
-            previousBudget.Month,
-            totalBudget,
-            totalSpend,
-            totalSpend - totalBudget);
+        periods.Reverse();
+        return periods;
     }
 
     private static IReadOnlyList<BudgetIncomeSource> BuildIncomeSources(
@@ -750,7 +768,7 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
             page.Content().Column(column =>
             {
                 ct.ThrowIfCancellationRequested();
-                SectionHeading(column, "Spending analysis", "Current budget performance compared with the previous month.");
+                SectionHeading(column, "Spending analysis", report.SpendingAnalysisDescription);
                 column.Item().AspectRatio(700f / 310f).Svg(BuildPeriodComparisonChart(report)).FitArea();
                 column.Item().PaddingTop(12).Element(container => PeriodComparisonTable(container, report));
                 if (analysis != null)
@@ -849,12 +867,12 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
         {
             table.ColumnsDefinition(columns => { columns.RelativeColumn(); columns.RelativeColumn(); columns.RelativeColumn(); columns.RelativeColumn(1.2f); });
             table.Header(header => { DarkHeader(header.Cell(), "Month"); DarkHeader(header.Cell(), "Budget"); DarkHeader(header.Cell(), "Actual spend"); DarkHeader(header.Cell(), "Budget result"); });
-            if (report.PreviousPeriod != null)
+            foreach (var period in report.PreviousPeriods)
             {
-                DataCell(table.Cell(), report.PreviousPeriod.Month.ToString("MMMM yyyy"), "#FFFFFF");
-                DataCell(table.Cell(), Money(report.PreviousPeriod.TotalBudget), "#FFFFFF");
-                DataCell(table.Cell(), Money(report.PreviousPeriod.TotalSpend), "#FFFFFF");
-                DataCell(table.Cell(), VarianceLabel(report.PreviousPeriod.Variance), "#FFFFFF");
+                DataCell(table.Cell(), period.Month.ToString("MMMM yyyy"), "#FFFFFF");
+                DataCell(table.Cell(), Money(period.TotalBudget), "#FFFFFF");
+                DataCell(table.Cell(), Money(period.TotalSpend), "#FFFFFF");
+                DataCell(table.Cell(), VarianceLabel(period.Variance), "#FFFFFF");
             }
             DataCell(table.Cell(), report.Budget.Month.ToString("MMMM yyyy"), PurpleLight);
             DataCell(table.Cell(), Money(report.TotalBudget), PurpleLight);
@@ -865,9 +883,10 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
 
     private static string BuildPeriodComparisonChart(BudgetReportData report)
     {
-        var values = report.PreviousPeriod == null
-            ? new[] { (report.Budget.Month.ToString("MMM yyyy"), report.TotalBudget, report.TotalSpend) }
-            : new[] { (report.PreviousPeriod.Month.ToString("MMM yyyy"), report.PreviousPeriod.TotalBudget, report.PreviousPeriod.TotalSpend), (report.Budget.Month.ToString("MMM yyyy"), report.TotalBudget, report.TotalSpend) };
+        var values = report.PreviousPeriods
+            .Select(period => (period.Month.ToString("MMM yyyy"), period.TotalBudget, period.TotalSpend))
+            .Append((report.Budget.Month.ToString("MMM yyyy"), report.TotalBudget, report.TotalSpend))
+            .ToArray();
         var max = NiceAxisMaximum(values.SelectMany(item => new[] { item.Item2, item.Item3 }).Max(), 5);
         var svg = SvgStart(700, 310);
 
@@ -1736,8 +1755,22 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
     private static string GetId(Budget budget) =>
         $"budget-{budget.Id}-{budget.Month:yyyy-MM}";
 
-    private static string GetStorageKey(Budget budget, BudgetReportType reportType) =>
-        $"budget-document:v{BudgetDocumentStorageVersion}:{budget.Id}:{budget.Month:yyyy-MM}:{reportType}";
+    private static string GetStorageKey(
+        Budget budget,
+        BudgetReportType reportType,
+        SpendingAnalysisPeriod spendingAnalysisPeriod) =>
+        $"budget-document:v{BudgetDocumentStorageVersion}:{budget.Id}:{budget.Month:yyyy-MM}:{reportType}:spending-{spendingAnalysisPeriod}";
+
+    private static int GetSpendingAnalysisPeriodCount(SpendingAnalysisPeriod period)
+    {
+        return period switch
+        {
+            SpendingAnalysisPeriod.PreviousMonth => 1,
+            SpendingAnalysisPeriod.ThreeMonths => 3,
+            SpendingAnalysisPeriod.SixMonths => 6,
+            _ => throw new InvalidOperationException("Select a valid spending analysis period.")
+        };
+    }
 
     private static GeneratedDocumentInfo ToInfo(Budget budget) =>
         new(
@@ -1756,13 +1789,13 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
             IReadOnlyList<BudgetReportCategory> categories,
             IReadOnlyList<BudgetIncomeSource> incomeSources,
             BudgetSalaryBreakdown? salaryBreakdown,
-            BudgetPreviousPeriod? previousPeriod)
+            IReadOnlyList<BudgetPreviousPeriod> previousPeriods)
         {
             Budget = budget;
             Categories = categories;
             IncomeSources = incomeSources;
             SalaryBreakdown = salaryBreakdown;
-            PreviousPeriod = previousPeriod;
+            PreviousPeriods = previousPeriods;
             DailySpend = BuildDailySpend(budget, categories);
             DailySpendRows = DailySpend.Where(item => item.Amount != 0m).ToList();
         }
@@ -1771,7 +1804,7 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
         public IReadOnlyList<BudgetReportCategory> Categories { get; }
         public IReadOnlyList<DailySpend> DailySpend { get; }
         public IReadOnlyList<DailySpend> DailySpendRows { get; }
-        public BudgetPreviousPeriod? PreviousPeriod { get; }
+        public IReadOnlyList<BudgetPreviousPeriod> PreviousPeriods { get; }
         public IReadOnlyList<BudgetIncomeSource> IncomeSources { get; }
         public BudgetSalaryBreakdown? SalaryBreakdown { get; }
         public decimal Income => IncomeSources.Sum(source => source.Amount);
@@ -1782,6 +1815,12 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
         public decimal TotalSpend => Categories.Sum(item => item.Actual);
         public decimal CashRemaining => Income - TotalSpend;
         public decimal Variance => TotalSpend - TotalBudget;
+        public string SpendingAnalysisDescription => PreviousPeriods.Count switch
+        {
+            0 => "Current budget performance.",
+            1 => "Current budget performance compared with the previous month.",
+            _ => $"Current budget performance compared with the previous {PreviousPeriods.Count} months."
+        };
 
         public IReadOnlyList<BudgetReportCategory> Overspent => Categories
             .Where(item => item.Status == BudgetStatus.Overspent)
@@ -1895,17 +1934,18 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
         public BudgetAnalysisInput ToAnalysisInput()
         {
             var transactions = Categories.SelectMany(category => category.Transactions).ToList();
-            var previous = PreviousPeriod == null
+            var previousPeriod = PreviousPeriods.LastOrDefault();
+            var previous = previousPeriod == null
                 ? null
                 : new BudgetAnalysisPreviousPeriod(
-                    PreviousPeriod.Month.ToString("MMMM yyyy"),
-                    Money(PreviousPeriod.TotalBudget),
-                    Money(PreviousPeriod.TotalSpend),
-                    VarianceLabel(PreviousPeriod.Variance),
-                    SignedMoney(TotalSpend - PreviousPeriod.TotalSpend),
-                    PercentageMovement(TotalSpend, PreviousPeriod.TotalSpend),
-                    SignedMoney(Variance - PreviousPeriod.Variance),
-                    OverspendMovement(Variance, PreviousPeriod.Variance));
+                    previousPeriod.Month.ToString("MMMM yyyy"),
+                    Money(previousPeriod.TotalBudget),
+                    Money(previousPeriod.TotalSpend),
+                    VarianceLabel(previousPeriod.Variance),
+                    SignedMoney(TotalSpend - previousPeriod.TotalSpend),
+                    PercentageMovement(TotalSpend, previousPeriod.TotalSpend),
+                    SignedMoney(Variance - previousPeriod.Variance),
+                    OverspendMovement(Variance, previousPeriod.Variance));
 
             return new BudgetAnalysisInput(
                 $"{Budget.PeriodStartDate:dd MMMM yyyy} - {Budget.PeriodEndDate:dd MMMM yyyy}",

@@ -2,6 +2,7 @@ using System.Net;
 using KMLabs.ZakaInsights.Api.IntegrationTests.Support;
 using KMLabs.ZakaInsights.DTOs.Savings;
 using KMLabs.ZakaInsights.DTOs.Settings;
+using KMLabs.ZakaInsights.Domain.Settings;
 using NSubstitute;
 
 namespace KMLabs.ZakaInsights.Api.IntegrationTests.Controllers;
@@ -372,7 +373,10 @@ internal sealed class SavingsControllerIntegrationTests : AuthenticatedIntegrati
 [NonParallelizable]
 internal sealed class SettingsControllerIntegrationTests : AuthenticatedIntegrationTestBase
 {
-    private static readonly FinancialSettings Financial = new(true, false);
+    private static readonly FinancialSettings Financial = new(
+        true,
+        false,
+        SpendingAnalysisPeriod.ThreeMonths);
     private static readonly NotificationSettings Notifications = new(
         true,
         false,
@@ -462,19 +466,38 @@ internal sealed class SettingsControllerIntegrationTests : AuthenticatedIntegrat
     }
 
     [Test]
-    public async Task FinancialSettings_GetAndUpdate_PreserveBothTransferFlags()
+    public async Task FinancialSettings_GetAndUpdate_PreserveAllFinancialPreferences()
     {
         using var getRequest = AuthorizedRequest(HttpMethod.Get, "/api/settings/financial");
         var getResponse = await Client.SendAsync(getRequest);
         Assert.That((await ReadAsync<FinancialSettings>(getResponse)).Data, Is.EqualTo(Financial));
 
-        var update = new FinancialSettings(false, true);
+        var update = new FinancialSettings(false, true, SpendingAnalysisPeriod.SixMonths);
         using var updateRequest = AuthorizedRequest(HttpMethod.Put, "/api/settings/financial", update);
         var updateResponse = await Client.SendAsync(updateRequest);
         Assert.That((await ReadAsync<FinancialSettings>(updateResponse)).Data, Is.EqualTo(update));
         await Factory.UserSettingsService.Received(1).UpdateFinancialSettingsAsync(
             update,
             Arg.Any<CancellationToken>());
+    }
+
+    [Test]
+    public async Task FinancialSettings_UpdateWithInvalidSpendingAnalysisPeriod_ReturnsBadRequest()
+    {
+        var update = new FinancialSettings(false, true, (SpendingAnalysisPeriod)99);
+        Factory.UserSettingsService.UpdateFinancialSettingsAsync(
+                update,
+                Arg.Any<CancellationToken>())
+            .Returns<FinancialSettings>(_ => throw new InvalidOperationException(
+                "Select a valid spending analysis period."));
+
+        using var request = AuthorizedRequest(HttpMethod.Put, "/api/settings/financial", update);
+        var response = await Client.SendAsync(request);
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+        Assert.That(
+            (await ReadAsync<object>(response)).Message,
+            Is.EqualTo("Select a valid spending analysis period."));
     }
 
     [Test]

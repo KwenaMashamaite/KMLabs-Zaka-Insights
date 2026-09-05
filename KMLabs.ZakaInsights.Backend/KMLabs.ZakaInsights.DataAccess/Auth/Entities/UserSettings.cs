@@ -1,3 +1,5 @@
+using KMLabs.ZakaInsights.Domain.Settings;
+
 namespace KMLabs.ZakaInsights.DataAccess.Auth.Entities
 {
     public sealed class UserSettings
@@ -7,6 +9,9 @@ namespace KMLabs.ZakaInsights.DataAccess.Auth.Entities
         public bool InternalTransferMatchingEnabled { get; set; } = true;
 
         public bool CrossBankTransferMatchingEnabled { get; set; } = true;
+
+        /// <summary>Gets or sets the number of completed budget periods included in spending analysis reports.</summary>
+        public SpendingAnalysisPeriod SpendingAnalysisPeriod { get; set; } = SpendingAnalysisPeriod.PreviousMonth;
 
         public string? ProtectedDocumentPassword { get; set; }
 

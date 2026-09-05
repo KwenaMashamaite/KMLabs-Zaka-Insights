@@ -5,6 +5,8 @@ using KMLabs.ZakaInsights.DTOs.Budgets;
 using KMLabs.ZakaInsights.DTOs.Documents;
 using KMLabs.ZakaInsights.DTOs.Features;
 using KMLabs.ZakaInsights.DTOs.Salary;
+using KMLabs.ZakaInsights.DTOs.Settings;
+using KMLabs.ZakaInsights.Domain.Settings;
 using NSubstitute;
 using UglyToad.PdfPig;
 
@@ -27,6 +29,8 @@ public sealed class DocumentGenerationServiceTests
         _userSettingsService = Substitute.For<IUserSettingsService>();
         _documentService = Substitute.For<IDocumentService>();
         _featureAvailability = Substitute.For<IFeatureAvailabilityService>();
+        _userSettingsService.GetFinancialSettingsAsync(Arg.Any<CancellationToken>())
+            .Returns(new FinancialSettings(true, true, SpendingAnalysisPeriod.PreviousMonth));
         _service = new DocumentGenerationService(
             _budgetService,
             _salaryService,
@@ -70,7 +74,7 @@ public sealed class DocumentGenerationServiceTests
             .Returns("secret");
         _budgetService.GetBudgetsAsync(Arg.Any<CancellationToken>())
             .Returns([budget]);
-        var storageKey = $"budget-document:v2:{budget.Id}:{budget.Month:yyyy-MM}:Standard";
+        var storageKey = $"budget-document:v3:{budget.Id}:{budget.Month:yyyy-MM}:Standard:spending-PreviousMonth";
         _documentService.GetByStorageKeyAsync(
                 storageKey,
                 Arg.Any<CancellationToken>())
@@ -217,6 +221,84 @@ public sealed class DocumentGenerationServiceTests
             Assert.That(reportText, Does.Contain(
                 30_000m.ToString("C", currencyCulture).Replace('\u00A0', ' ')));
             Assert.That(reportText, Does.Contain(734.26m.ToString("C", currencyCulture)));
+        });
+    }
+
+    [Test]
+    public async Task GenerateDeliverableAsync_WithThreeMonthComparison_IncludesThreePreviousPeriods()
+    {
+        var currentMonth = new DateTime(2025, 9, 1);
+        var budgets = Enumerable.Range(0, 5)
+            .Select(index => CreateBudget(index + 1, currentMonth.AddMonths(index - 4)))
+            .ToList();
+        var currentBudget = budgets[^1];
+        var budgetItems = budgets
+            .Take(4)
+            .Select((budget, index) => CreateIncomeBudgetItem(budget) with
+            {
+                Id = 100 + index,
+                Name = "Household",
+                IsSystemGenerated = false,
+                Amount = 1_000m + index * 100m,
+                SpentAmount = 800m + index * 100m
+            })
+            .ToList();
+        _userSettingsService.GetDocumentPasswordAsync(Arg.Any<CancellationToken>())
+            .Returns("secret");
+        _userSettingsService.GetFinancialSettingsAsync(Arg.Any<CancellationToken>())
+            .Returns(new FinancialSettings(true, true, SpendingAnalysisPeriod.ThreeMonths));
+        _budgetService.GetBudgetsAsync(Arg.Any<CancellationToken>())
+            .Returns(budgets);
+        _budgetService.GetBudgetItemsAsync(Arg.Any<CancellationToken>())
+            .Returns(budgetItems);
+        foreach (var budgetItem in budgetItems)
+        {
+            _budgetService.GetBudgetItemTransactionsAsync(
+                    budgetItem.Id,
+                    Arg.Any<CancellationToken>())
+                .Returns(
+                [
+                    new BudgetTransaction(
+                        "Discovery",
+                        budgetItem.BudgetMonth!.Value.AddDays(10),
+                        "Purchase",
+                        "Household",
+                        budgetItem.SpentAmount,
+                        IsMoneyIn: false)
+                ]);
+        }
+
+        byte[]? generatedPdf = null;
+        _documentService.ProtectGeneratedAsync(
+                Arg.Any<Stream>(),
+                Arg.Any<string>(),
+                Arg.Any<string?>(),
+                Arg.Any<CancellationToken>())
+            .Returns(callInfo =>
+            {
+                var stream = callInfo.ArgAt<Stream>(0);
+                using var content = new MemoryStream();
+                stream.CopyTo(content);
+                generatedPdf = content.ToArray();
+                return new KMLabs.ZakaInsights.Application.Models.DocumentDownload(
+                    generatedPdf,
+                    "application/pdf",
+                    "report.pdf");
+            });
+
+        await _service.GenerateDeliverableAsync(
+            $"budget-{currentBudget.Id}-{currentBudget.Month:yyyy-MM}");
+
+        using var document = PdfDocument.Open(generatedPdf!);
+        var reportText = string.Join('\n', document.GetPages().Select(page => page.Text));
+        Assert.Multiple(() =>
+        {
+            Assert.That(reportText, Does.Contain("June 2025"));
+            Assert.That(reportText, Does.Contain("July 2025"));
+            Assert.That(reportText, Does.Contain("August 2025"));
+            Assert.That(reportText, Does.Contain("September 2025"));
+            Assert.That(reportText, Does.Not.Contain("May 2025"));
+            Assert.That(reportText, Does.Contain("previous 3 months"));
         });
     }
 
