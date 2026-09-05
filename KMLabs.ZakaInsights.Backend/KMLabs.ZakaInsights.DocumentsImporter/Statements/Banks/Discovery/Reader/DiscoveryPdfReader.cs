@@ -9,7 +9,7 @@ namespace KMLabs.ZakaInsights.DocumentsImporter.Statements.Banks.Discovery.Reade
     public class DiscoveryPdfReader : IDiscoveryPdfReader
     {
         private static readonly Regex DateRegex = new(@"^\d{1,2} \w{3,9} \d{4}\b", RegexOptions.Compiled);
-        private static readonly Regex AmountRegex = new(@"-?\s*R\s*\d[\d\s]*\.\d{2}", RegexOptions.Compiled);
+        private static readonly Regex AmountRegex = new(@"-?\s*R\s*\d[\d,\s]*\.\d{2}", RegexOptions.Compiled);
 
         /// <inheritdoc />
         public DiscoveryPdfExtract Read(Stream stream)

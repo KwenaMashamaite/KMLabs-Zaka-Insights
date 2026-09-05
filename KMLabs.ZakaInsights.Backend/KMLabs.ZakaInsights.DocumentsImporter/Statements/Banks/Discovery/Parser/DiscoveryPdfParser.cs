@@ -8,7 +8,7 @@ namespace KMLabs.ZakaInsights.DocumentsImporter.Statements.Banks.Discovery.Parse
     public class DiscoveryPdfParser : IDiscoveryPdfParser
     {
         private static readonly Regex DateRegex = new(@"^\d{1,2} \w{3,9} \d{4}\b", RegexOptions.Compiled);
-        private static readonly Regex AmountRegex = new(@"(?<sign>-)?\s?R\s?\d[\d\s]*\.\d{2}", RegexOptions.Compiled);
+        private static readonly Regex AmountRegex = new(@"(?<sign>-)?\s?R\s?\d[\d,\s]*\.\d{2}", RegexOptions.Compiled);
         private static readonly Regex AccountSummaryRegex = new(@"^Discovery .+ (?<account>\d{10,})$", RegexOptions.Compiled);
         private static readonly Regex SavingsAccountSummaryRegex = new(@"^Discovery .+ (?<account>\d{8,})$", RegexOptions.Compiled);
         /// <inheritdoc />
@@ -226,6 +226,10 @@ namespace KMLabs.ZakaInsights.DocumentsImporter.Statements.Banks.Discovery.Parse
         private static DateTime ParseDiscoveryDate(string value)
         {
             value = Regex.Replace(value, @"\bSept\b", "Sep", RegexOptions.IgnoreCase);
+
+            // Discovery statement formatting may concatenate the masked card number
+            // directly onto the transaction date, e.g. "05 Aug 2026***4382" - Aug 2026 month end statements.
+            value = Regex.Replace(value, @"\*{3}\d+$", string.Empty).Trim();
 
             return DateTime.ParseExact(
                 value,
