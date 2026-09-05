@@ -76,6 +76,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Settings.Pages
             BudgetDocumentDeliveryReportSelection.Standard;
         private SettingsSection activeSettingsSection = SettingsSection.Appearance;
         private NotificationSettingsSection activeNotificationSection = NotificationSettingsSection.EmailPreferences;
+        private FinancialDataSection activeFinancialSection = FinancialDataSection.TransferMatching;
         private string settingsSearch = string.Empty;
         private List<PersonalAccessToken> personalAccessTokens = [];
         private bool isLoadingPersonalAccessTokens;
@@ -156,16 +157,28 @@ namespace KMLabs.ZakaInsights.Web.Features.Settings.Pages
                 NotificationSettingsSection.ReportDelivery),
             new(
                 "Inter-account transfer matching",
-                "Financial data",
+                "Financial data · Inter-account transfers",
                 "Match transfers between your own accounts and exclude cancel-out pairs from totals.",
                 "Internal transfers matching insights totals unallocated budgets",
-                SettingsSection.FinancialData),
+                SettingsSection.FinancialData,
+                null,
+                FinancialDataSection.TransferMatching),
             new(
                 "Cross-bank transfer matching",
-                "Financial data",
+                "Financial data · Cross-bank transfers",
                 "Match transfers between your banks and exclude cancel-out pairs from totals.",
                 "Transfers between banks matching insights totals",
-                SettingsSection.FinancialData),
+                SettingsSection.FinancialData,
+                null,
+                FinancialDataSection.TransferMatching),
+            new(
+                "Budget report generation",
+                "Financial data · Budget reports",
+                "Choose how much previous-period spending appears in generated budget reports.",
+                "Budget report generation spending analysis comparison period previous months",
+                SettingsSection.FinancialData,
+                null,
+                FinancialDataSection.BudgetReports),
             new(
                 "Personal access tokens",
                 "API access",
@@ -196,13 +209,20 @@ namespace KMLabs.ZakaInsights.Web.Features.Settings.Pages
             ReportDelivery
         }
 
+        private enum FinancialDataSection
+        {
+            TransferMatching,
+            BudgetReports
+        }
+
         private sealed record SettingSearchItem(
             string Label,
             string Location,
             string Description,
             string SearchTerms,
             SettingsSection Section,
-            NotificationSettingsSection? NotificationSection = null);
+            NotificationSettingsSection? NotificationSection = null,
+            FinancialDataSection? FinancialSection = null);
 
         private bool HasSettingsSearch => !string.IsNullOrWhiteSpace(settingsSearch);
 
@@ -245,6 +265,11 @@ namespace KMLabs.ZakaInsights.Web.Features.Settings.Pages
                 activeNotificationSection = result.NotificationSection.Value;
             }
 
+            if (result.FinancialSection.HasValue)
+            {
+                activeFinancialSection = result.FinancialSection.Value;
+            }
+
             settingsSearch = string.Empty;
         }
 
@@ -258,6 +283,12 @@ namespace KMLabs.ZakaInsights.Web.Features.Settings.Pages
 
         private string GetNotificationNavigationClass(NotificationSettingsSection section) =>
             activeNotificationSection == section ? "settings-subnavigation-item active" : "settings-subnavigation-item";
+
+        private void SelectFinancialSection(FinancialDataSection section) =>
+            activeFinancialSection = section;
+
+        private string GetFinancialNavigationClass(FinancialDataSection section) =>
+            activeFinancialSection == section ? "settings-subnavigation-item active" : "settings-subnavigation-item";
 
         private bool HasDeliveryScheduleChanges =>
             usesDefaultDeliverySchedule != savedUsesDefaultDeliverySchedule ||

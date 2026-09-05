@@ -420,56 +420,89 @@
             }
             else if (activeSettingsSection == SettingsSection.FinancialData)
             {
-                <MudPaper Class="settings-panel" Elevation="0">
-                    <div class="settings-panel-header">
-                        <div>
-                            <h2>Financial data</h2>
-                            <p>Control how transactions are interpreted across your accounts.</p>
-                        </div>
-                    </div>
+                <div class="grouped-settings-layout">
+                    <nav class="settings-subnavigation" aria-label="Financial data settings">
+                        <button type="button"
+                                class="@GetFinancialNavigationClass(FinancialDataSection.TransferMatching)"
+                                aria-current="@(activeFinancialSection == FinancialDataSection.TransferMatching ? "page" : null)"
+                                @onclick="() => SelectFinancialSection(FinancialDataSection.TransferMatching)">
+                            <strong>Transfer matching</strong>
+                        </button>
+                        <button type="button"
+                                class="@GetFinancialNavigationClass(FinancialDataSection.BudgetReports)"
+                                aria-current="@(activeFinancialSection == FinancialDataSection.BudgetReports ? "page" : null)"
+                                @onclick="() => SelectFinancialSection(FinancialDataSection.BudgetReports)">
+                            <strong>Budget report generation</strong>
+                        </button>
+                    </nav>
 
-                    <div class="settings-row">
-                        <div>
-                            <strong>Inter-account transfer matching</strong>
-                            <span>Highlight matched transfers and exclude cancel-out pairs from Insights totals and unallocated budgets.</span>
-                        </div>
-                        <MudSwitch T="bool"
-                                   Value="internalTransferMatchingEnabled"
-                                   ValueChanged="SetInternalTransferMatchingAsync"
-                                   Disabled="@(isLoadingFinancialSettings || isSavingFinancialSettings)"
-                                   Color="Color.Primary" />
-                    </div>
+                    <div class="grouped-settings-content">
+                        @if (activeFinancialSection == FinancialDataSection.TransferMatching)
+                        {
+                            <MudPaper Class="settings-panel" Elevation="0">
+                                <div class="settings-panel-header">
+                                    <div>
+                                        <h2>Transfer matching</h2>
+                                        <p>Control how transfers within and between your banks are interpreted.</p>
+                                    </div>
+                                </div>
 
-                    <div class="settings-row">
-                        <div>
-                            <strong>Cross-bank transfer matching</strong>
-                            <span>Highlight matched transfers between your banks and exclude cancel-out pairs from Insights totals and unallocated budgets.</span>
-                        </div>
-                        <MudSwitch T="bool"
-                                   Value="crossBankTransferMatchingEnabled"
-                                   ValueChanged="SetCrossBankTransferMatchingAsync"
-                                   Disabled="@(isLoadingFinancialSettings || isSavingFinancialSettings)"
-                                   Color="Color.Primary" />
-                    </div>
+                                <div class="settings-row">
+                                    <div>
+                                        <strong>Inter-account transfer matching</strong>
+                                        <span>Highlight matched transfers and exclude cancel-out pairs from Insights totals and unallocated budgets.</span>
+                                    </div>
+                                    <MudSwitch T="bool"
+                                               Value="internalTransferMatchingEnabled"
+                                               ValueChanged="SetInternalTransferMatchingAsync"
+                                               Disabled="@(isLoadingFinancialSettings || isSavingFinancialSettings)"
+                                               Color="Color.Primary" />
+                                </div>
 
-                    <div class="settings-row">
-                        <div>
-                            <strong>Report spending comparison</strong>
-                            <span>Choose how many completed budget periods appear alongside the current period in generated report spending analysis.</span>
-                        </div>
-                        <MudSelect T="SpendingAnalysisPeriod"
-                                   Label="Comparison period"
-                                   Variant="Variant.Outlined"
-                                   Value="spendingAnalysisPeriod"
-                                   ValueChanged="SetSpendingAnalysisPeriodAsync"
-                                   Disabled="@(isLoadingFinancialSettings || isSavingFinancialSettings)"
-                                   Style="width: 220px; max-width: 100%;">
-                            <MudSelectItem T="SpendingAnalysisPeriod" Value="SpendingAnalysisPeriod.PreviousMonth">Previous month</MudSelectItem>
-                            <MudSelectItem T="SpendingAnalysisPeriod" Value="SpendingAnalysisPeriod.ThreeMonths">3 months</MudSelectItem>
-                            <MudSelectItem T="SpendingAnalysisPeriod" Value="SpendingAnalysisPeriod.SixMonths">6 months</MudSelectItem>
-                        </MudSelect>
+                                <div class="settings-row">
+                                    <div>
+                                        <strong>Cross-bank transfer matching</strong>
+                                        <span>Highlight matched transfers between your banks and exclude cancel-out pairs from Insights totals and unallocated budgets.</span>
+                                    </div>
+                                    <MudSwitch T="bool"
+                                               Value="crossBankTransferMatchingEnabled"
+                                               ValueChanged="SetCrossBankTransferMatchingAsync"
+                                               Disabled="@(isLoadingFinancialSettings || isSavingFinancialSettings)"
+                                               Color="Color.Primary" />
+                                </div>
+                            </MudPaper>
+                        }
+                        else
+                        {
+                            <MudPaper Class="settings-panel" Elevation="0">
+                                <div class="settings-panel-header">
+                                    <div>
+                                        <h2>Budget report generation</h2>
+                                        <p>Choose how much previous-period spending appears in generated budget reports.</p>
+                                    </div>
+                                </div>
+
+                                <div class="settings-row">
+                                    <div>
+                                        <strong>Report spending comparison</strong>
+                                        <span>Choose how many completed budget periods appear alongside the current period in generated report spending analysis.</span>
+                                    </div>
+                                    <MudSelect T="SpendingAnalysisPeriod"
+                                               Label="Comparison period"
+                                               Variant="Variant.Outlined"
+                                               Value="spendingAnalysisPeriod"
+                                               ValueChanged="SetSpendingAnalysisPeriodAsync"
+                                               Disabled="@(isLoadingFinancialSettings || isSavingFinancialSettings)"
+                                               Style="width: 220px; max-width: 100%;">
+                                        <MudSelectItem T="SpendingAnalysisPeriod" Value="SpendingAnalysisPeriod.PreviousMonth">Previous month</MudSelectItem>
+                                        <MudSelectItem T="SpendingAnalysisPeriod" Value="SpendingAnalysisPeriod.ThreeMonths">3 months</MudSelectItem>
+                                        <MudSelectItem T="SpendingAnalysisPeriod" Value="SpendingAnalysisPeriod.SixMonths">6 months</MudSelectItem>
+                                    </MudSelect>
+                                </div>
+                            </MudPaper>
+                        }
                     </div>
-                </MudPaper>
+                </div>
             }
             else if (activeSettingsSection == SettingsSection.ApiAccess)
             {
