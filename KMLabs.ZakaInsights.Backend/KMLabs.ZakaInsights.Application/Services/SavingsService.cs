@@ -5,6 +5,7 @@ using KMLabs.ZakaInsights.Application.Mapping;
 using KMLabs.ZakaInsights.Application.Providers;
 using KMLabs.ZakaInsights.Application.Security;
 using KMLabs.ZakaInsights.DataAccess.Savings.Context;
+using KMLabs.ZakaInsights.DTOs.Banking.Common;
 using KMLabs.ZakaInsights.DTOs.Financial;
 using KMLabs.ZakaInsights.DTOs.Savings;
 using Microsoft.EntityFrameworkCore;
@@ -116,6 +117,63 @@ namespace KMLabs.ZakaInsights.Application.Services
             return contributions
                 .OrderBy(contribution => contribution.Date)
                 .ThenBy(contribution => contribution.AccountName)
+                .ToList();
+        }
+
+        /// <inheritdoc />
+        public async Task<IReadOnlyList<SavingsAccountMovement>> GetAccountMovementsAsync(
+            CancellationToken ct = default)
+        {
+            var savingsAccounts = await GetSavingsAccountRecordsAsync(ct);
+            if (savingsAccounts.Count == 0)
+            {
+                return [];
+            }
+
+            var movements = new List<SavingsAccountMovement>();
+            foreach (var providerAccounts in savingsAccounts.GroupBy(
+                         account => account.Provider,
+                         StringComparer.OrdinalIgnoreCase))
+            {
+                if (!_providers.TryGetValue(providerAccounts.Key, out var provider))
+                {
+                    continue;
+                }
+
+                var accountLookup = providerAccounts.ToDictionary(
+                    account => account.AccountNumber,
+                    StringComparer.OrdinalIgnoreCase);
+                var result = await provider.QueryTransactionsAsync(
+                    new ZInTransactionFilter
+                    {
+                        AccountNumbers = accountLookup.Keys.ToList(),
+                        Sort = new ZInTransactionSort(
+                            ZInTransactionSortBy.Date,
+                            TransactionSortDirection.Ascending)
+                    },
+                    ct);
+
+                movements.AddRange(result.Transactions
+                    .Where(transaction =>
+                        transaction.IsReportable &&
+                        accountLookup.ContainsKey(transaction.AccountNumber) &&
+                        (transaction.MoneyIn.HasValue ||
+                         transaction.MoneyOut.HasValue ||
+                         transaction.Fee.HasValue ||
+                         transaction.Balance.HasValue))
+                    .Select(transaction => new SavingsAccountMovement(
+                        transaction.AccountNumber,
+                        accountLookup[transaction.AccountNumber].Name,
+                        transaction.Date,
+                        transaction.MoneyIn,
+                        transaction.MoneyOut,
+                        transaction.Fee,
+                        transaction.Balance)));
+            }
+
+            return movements
+                .OrderBy(movement => movement.Date)
+                .ThenBy(movement => movement.AccountName)
                 .ToList();
         }
 

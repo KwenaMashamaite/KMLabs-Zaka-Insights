@@ -4,6 +4,7 @@ using KMLabs.ZakaInsights.Application.Providers;
 using KMLabs.ZakaInsights.Application.Security;
 using KMLabs.ZakaInsights.Application.Services;
 using KMLabs.ZakaInsights.DataAccess.Savings.Context;
+using KMLabs.ZakaInsights.DTOs.Banking.Common;
 using KMLabs.ZakaInsights.DTOs.Financial;
 using KMLabs.ZakaInsights.DTOs.Savings;
 using KMLabs.ZakaInsights.Domain.Providers;
@@ -62,6 +63,48 @@ public sealed class SavingsServiceTests
     {
         await _db.DisposeAsync();
         await _connection.DisposeAsync();
+    }
+
+    [Test]
+    public async Task GetAccountMovementsAsync_WithCreditsDebitsAndFees_ReturnsCompleteBalanceHistory()
+    {
+        _provider.QueryTransactionsAsync(
+                Arg.Any<ZInTransactionFilter>(),
+                Arg.Any<CancellationToken>())
+            .Returns(new ZInTransactionQueryResult(
+            [
+                CreateTransaction(1, new DateTime(2026, 5, 3), 500m, null, null, 10_500m),
+                CreateTransaction(2, new DateTime(2026, 6, 4), null, 200m, 5m, 10_295m),
+                CreateTransaction(3, new DateTime(2026, 6, 4), null, 50m, null, 10_245m) with
+                {
+                    IsSplitParent = true
+                }
+            ],
+            []));
+
+        var movements = await _service.GetAccountMovementsAsync();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(movements, Has.Count.EqualTo(2));
+            Assert.That(movements[0].AccountNumber, Is.EqualTo(AccountNumber));
+            Assert.That(movements[0].AccountName, Is.EqualTo("Rainy day"));
+            Assert.That(movements[0].MoneyIn, Is.EqualTo(500m));
+            Assert.That(movements[0].NetAmount, Is.EqualTo(500m));
+            Assert.That(movements[0].Balance, Is.EqualTo(10_500m));
+            Assert.That(movements[1].MoneyOut, Is.EqualTo(200m));
+            Assert.That(movements[1].Fee, Is.EqualTo(5m));
+            Assert.That(movements[1].NetAmount, Is.EqualTo(-205m));
+            Assert.That(movements[1].Balance, Is.EqualTo(10_295m));
+        });
+        await _provider.Received(1).QueryTransactionsAsync(
+            Arg.Is<ZInTransactionFilter>(filter =>
+                filter.Flow == null &&
+                filter.AccountNumbers != null &&
+                filter.AccountNumbers.SequenceEqual(new[] { AccountNumber }) &&
+                filter.Sort.SortBy == ZInTransactionSortBy.Date &&
+                filter.Sort.Direction == TransactionSortDirection.Ascending),
+            Arg.Any<CancellationToken>());
     }
 
     [Test]
@@ -424,5 +467,32 @@ public sealed class SavingsServiceTests
             null,
             [],
             []);
+    }
+
+    private static ZInTransaction CreateTransaction(
+        int id,
+        DateTime date,
+        decimal? moneyIn,
+        decimal? moneyOut,
+        decimal? fee,
+        decimal? balance)
+    {
+        return new ZInTransaction(
+            FinancialProviders.DiscoveryKey,
+            id,
+            AccountNumber,
+            date,
+            "Savings movement",
+            "Savings movement",
+            null,
+            "Transfer",
+            "Transfer",
+            null,
+            moneyIn,
+            moneyOut,
+            fee,
+            balance,
+            null,
+            "Statement");
     }
 }

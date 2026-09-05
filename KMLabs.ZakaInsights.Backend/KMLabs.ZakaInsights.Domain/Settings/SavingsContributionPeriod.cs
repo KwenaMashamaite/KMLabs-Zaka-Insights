@@ -1,7 +1,7 @@
 namespace KMLabs.ZakaInsights.Domain.Settings;
 
 /// <summary>
-/// Specifies how many months of savings contributions are shown in generated reports.
+/// Specifies how many months of savings account balance history are shown in generated reports.
 /// </summary>
 public enum SavingsContributionPeriod
 {

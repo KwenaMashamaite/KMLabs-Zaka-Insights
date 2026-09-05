@@ -36,8 +36,8 @@ public sealed class DocumentGenerationServiceTests
             .Returns(new FinancialSettings(true, true, SpendingAnalysisPeriod.PreviousMonth));
         _savingsService.GetSavingsAccountsAsync(Arg.Any<CancellationToken>())
             .Returns(Array.Empty<SavingsAccountInfo>());
-        _savingsService.GetContributionsAsync(Arg.Any<CancellationToken>())
-            .Returns(Array.Empty<SavingsContribution>());
+        _savingsService.GetAccountMovementsAsync(Arg.Any<CancellationToken>())
+            .Returns(Array.Empty<SavingsAccountMovement>());
         _service = new DocumentGenerationService(
             _budgetService,
             _salaryService,
@@ -82,7 +82,7 @@ public sealed class DocumentGenerationServiceTests
             .Returns("secret");
         _budgetService.GetBudgetsAsync(Arg.Any<CancellationToken>())
             .Returns([budget]);
-        var storageKey = $"budget-document:v6:{budget.Id}:{budget.Month:yyyy-MM}:Standard:spending-PreviousMonth:savings-PreviousMonth:income-True:transactions-True";
+        var storageKey = $"budget-document:v11:{budget.Id}:{budget.Month:yyyy-MM}:Standard:spending-PreviousMonth:savings-PreviousMonth:income-True:transactions-True";
         _documentService.GetByStorageKeyAsync(
                 storageKey,
                 Arg.Any<CancellationToken>())
@@ -308,7 +308,7 @@ public sealed class DocumentGenerationServiceTests
     }
 
     [Test]
-    public async Task GenerateDeliverableAsync_WithSavingsAccounts_AddsSavingsPageBeforeTransactionAppendix()
+    public async Task GenerateDeliverableAsync_WithSavingsAccountMovements_AddsAccountHealthPageBeforeTransactionAppendix()
     {
         var month = new DateTime(2025, 8, 1);
         var budget = CreateBudget(12, month) with
@@ -365,13 +365,41 @@ public sealed class DocumentGenerationServiceTests
                     "Emergency Fund",
                     2_200m)
             ]);
-        _savingsService.GetContributionsAsync(Arg.Any<CancellationToken>())
+        _savingsService.GetAccountMovementsAsync(Arg.Any<CancellationToken>())
             .Returns(
             [
-                new SavingsContribution("1001", "December Holiday Savings", new DateTime(2025, 2, 5), 900m),
-                new SavingsContribution("1001", "December Holiday Savings", new DateTime(2025, 7, 5), 1_200m),
-                new SavingsContribution("1001", "December Holiday Savings", new DateTime(2025, 8, 5), 700m),
-                new SavingsContribution("1002", "Emergency Fund", new DateTime(2025, 8, 8), 400m)
+                new SavingsAccountMovement(
+                    "1001",
+                    "December Holiday Savings",
+                    new DateTime(2025, 2, 5),
+                    900m,
+                    null,
+                    null,
+                    900m),
+                new SavingsAccountMovement(
+                    "1001",
+                    "December Holiday Savings",
+                    new DateTime(2025, 3, 5),
+                    null,
+                    300m,
+                    null,
+                    600m),
+                new SavingsAccountMovement(
+                    "1001",
+                    "December Holiday Savings",
+                    new DateTime(2025, 7, 5),
+                    1_200m,
+                    null,
+                    null,
+                    1_800m),
+                new SavingsAccountMovement(
+                    "1002",
+                    "Emergency Fund",
+                    new DateTime(2025, 8, 8),
+                    400m,
+                    null,
+                    null,
+                    2_200m)
             ]);
 
         byte[]? generatedPdf = null;
@@ -398,25 +426,33 @@ public sealed class DocumentGenerationServiceTests
         var pages = document.GetPages()
             .Select(page => page.Text.Replace('\u00A0', ' '))
             .ToList();
-        var savingsPageIndex = pages.FindIndex(page => page.Contains("Savings contributions"));
+        var savingsPageIndex = pages.FindIndex(page => page.Contains("Savings account health"));
         var appendixPageIndex = pages.FindIndex(page => page.Contains("Transaction appendix"));
         var currencyCulture = System.Globalization.CultureInfo.GetCultureInfo("en-ZA");
         Assert.Multiple(() =>
         {
             Assert.That(savingsPageIndex, Is.GreaterThanOrEqualTo(0));
             Assert.That(appendixPageIndex, Is.GreaterThan(savingsPageIndex));
-            Assert.That(pages[savingsPageIndex], Does.Contain("Contribution trend"));
-            Assert.That(pages[savingsPageIndex], Does.Contain("previous 6 months"));
-            Assert.That(pages[savingsPageIndex], Does.Contain("Current savings"));
+            Assert.That(pages[savingsPageIndex], Does.Contain("Overall savings movement"));
+            Assert.That(pages[savingsPageIndex], Does.Contain("Account health trend"));
+            Assert.That(pages[savingsPageIndex], Does.Contain("Feb 2025"));
+            Assert.That(pages[savingsPageIndex], Does.Contain("Jul 2025"));
+            Assert.That(pages[savingsPageIndex], Does.Contain("Savings position"));
             Assert.That(
                 pages[savingsPageIndex].Split("Emergency Fund", StringSplitOptions.None).Length - 1,
                 Is.GreaterThanOrEqualTo(2),
-                "Savings accounts with zero contributions in the selected period must remain in both charts.");
-            Assert.That(pages[savingsPageIndex], Does.Contain(
-                16_550m.ToString("C", currencyCulture).Replace('\u00A0', ' ')));
+                "Savings accounts must remain in both the health trend and savings-position chart.");
+            var reportBalance = 3_600m.ToString("C", currencyCulture).Replace('\u00A0', ' ');
+            Assert.That(
+                pages[savingsPageIndex].Split(reportBalance, StringSplitOptions.None).Length - 1,
+                Is.GreaterThanOrEqualTo(2),
+                "The total card and final overall-health point must use the same report-period balance.");
+            Assert.That(pages[savingsPageIndex], Does.Not.Contain(
+                16_550m.ToString("C", currencyCulture).Replace('\u00A0', ' ')),
+                "Current balances must not leak into a historical report.");
         });
         await _savingsService.Received(1).GetSavingsAccountsAsync(Arg.Any<CancellationToken>());
-        await _savingsService.Received(1).GetContributionsAsync(Arg.Any<CancellationToken>());
+        await _savingsService.Received(1).GetAccountMovementsAsync(Arg.Any<CancellationToken>());
     }
 
     [Test]

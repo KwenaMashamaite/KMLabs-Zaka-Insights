@@ -23,7 +23,7 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
 {
     private const string ContentType = "application/pdf";
     private const string BudgetsFolder = "Budgets";
-    private const int BudgetDocumentStorageVersion = 6;
+    private const int BudgetDocumentStorageVersion = 11;
     private const string IncomeSystemBudgetName = "Other Income";
     private const string UnallocatedSystemBudgetName = "Unallocated transactions";
     private const string LegacyUnallocatedSystemBudgetName = "Unallocated spend";
@@ -71,7 +71,7 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
     /// </summary>
     /// <param name="budgetService">The service that provides budget and salary information.</param>
     /// <param name="salaryService">The service that provides imported payslip information.</param>
-    /// <param name="savingsService">The service that provides savings accounts and contributions.</param>
+    /// <param name="savingsService">The service that provides savings accounts and their balance movements.</param>
     /// <param name="userSettingsService">The service that provides document protection settings.</param>
     /// <param name="documentService">The service that persists and retrieves finalized budget documents.</param>
     /// <param name="budgetAnalysisAgent">The focused agent that produces Advanced report narratives.</param>
@@ -239,11 +239,11 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
             GetSpendingAnalysisPeriodCount(spendingAnalysisPeriod),
             ct);
         var savingsAccounts = await _savingsService.GetSavingsAccountsAsync(ct);
-        var savingsContributions = await _savingsService.GetContributionsAsync(ct);
+        var savingsMovements = await _savingsService.GetAccountMovementsAsync(ct);
         var savings = BuildSavingsReport(
             selectedBudget,
             savingsAccounts,
-            savingsContributions,
+            savingsMovements,
             GetSavingsContributionPeriodCount(savingsContributionPeriod));
         var report = new BudgetReportData(
             selectedBudget,
@@ -339,7 +339,7 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
     private static SavingsReportData BuildSavingsReport(
         Budget budget,
         IReadOnlyList<SavingsAccountInfo> accounts,
-        IReadOnlyList<SavingsContribution> contributions,
+        IReadOnlyList<SavingsAccountMovement> movements,
         int periodCount)
     {
         var reportMonth = new DateTime(budget.Month.Year, budget.Month.Month, 1);
@@ -347,14 +347,11 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
         var months = Enumerable.Range(0, periodCount)
             .Select(index => finalMonth.AddMonths(index - periodCount + 1))
             .ToList();
-        var periodStart = months[0];
-        var periodEnd = finalMonth.AddMonths(1);
-        var contributionsByAccount = contributions
-            .Where(contribution => contribution.Date >= periodStart && contribution.Date < periodEnd)
-            .GroupBy(contribution => contribution.AccountNumber, StringComparer.OrdinalIgnoreCase)
+        var movementsByAccount = movements
+            .GroupBy(movement => movement.AccountNumber, StringComparer.OrdinalIgnoreCase)
             .ToDictionary(
                 group => group.Key,
-                group => group.ToList(),
+                group => group.OrderBy(movement => movement.Date).ToList(),
                 StringComparer.OrdinalIgnoreCase);
         var duplicateNames = accounts
             .GroupBy(
@@ -380,34 +377,47 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
                 displayName = $"{displayName} (...{accountSuffix})";
             }
 
-            contributionsByAccount.TryGetValue(account.AccountNumber, out var accountContributions);
-            accountContributions ??= [];
-            var cumulativeContributions = new List<decimal>(months.Count);
-            var runningTotal = 0m;
-
-            foreach (var month in months)
-            {
-                runningTotal += accountContributions
-                    .Where(contribution =>
-                        contribution.Date.Year == month.Year &&
-                        contribution.Date.Month == month.Month)
-                    .Sum(contribution => contribution.Amount);
-                cumulativeContributions.Add(runningTotal);
-            }
+            movementsByAccount.TryGetValue(account.AccountNumber, out var accountMovements);
+            accountMovements ??= [];
+            var monthEndBalances = months
+                .Select(month => GetSavingsBalanceAt(
+                    account.CurrentBalance,
+                    accountMovements,
+                    month.AddMonths(1)))
+                .ToList();
 
             reportAccounts.Add(new SavingsReportAccount(
                 account.AccountNumber,
                 displayName,
-                account.CurrentBalance,
-                cumulativeContributions));
+                monthEndBalances[^1],
+                monthEndBalances));
         }
 
         return new SavingsReportData(
             months,
             reportAccounts
-                .OrderByDescending(account => account.CurrentBalance)
+                .OrderByDescending(account => account.ReportBalance)
                 .ThenBy(account => account.Name, StringComparer.OrdinalIgnoreCase)
                 .ToList());
+    }
+
+    private static decimal GetSavingsBalanceAt(
+        decimal currentBalance,
+        IReadOnlyList<SavingsAccountMovement> movements,
+        DateTime exclusiveEnd)
+    {
+        var reportedBalance = movements
+            .Where(movement => movement.Date < exclusiveEnd && movement.Balance.HasValue)
+            .LastOrDefault();
+        if (reportedBalance != null)
+        {
+            return reportedBalance.Balance!.Value;
+        }
+
+        var laterNetMovement = movements
+            .Where(movement => movement.Date >= exclusiveEnd)
+            .Sum(movement => movement.NetAmount);
+        return currentBalance - laterNetMovement;
     }
 
     private static IReadOnlyList<BudgetIncomeSource> BuildIncomeSources(
@@ -492,7 +502,7 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
         CategoryPage(document, report, ct);
         SpendingAnalysisPage(document, report, analysis, ct);
         DailySpendPages(document, report, analysis, ct);
-        SavingsContributionsPage(document, report, ct);
+        SavingsAccountHealthPage(document, report, ct);
         if (report.ReportContent.IncludeTransactionsBreakdown)
         {
             TransactionPages(document, report, ct);
@@ -793,7 +803,7 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
         });
     }
 
-    private static void SavingsContributionsPage(
+    private static void SavingsAccountHealthPage(
         IDocumentContainer document,
         BudgetReportData report,
         CancellationToken ct)
@@ -807,8 +817,8 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
                 ct.ThrowIfCancellationRequested();
                 SectionHeading(
                     column,
-                    "Savings contributions",
-                    $"Monthly savings contribution trends and current balances across {report.Savings.Accounts.Count} savings {AccountLabel(report.Savings.Accounts.Count)}.");
+                    "Savings account health",
+                    $"Savings trends and balances across {report.Savings.Accounts.Count} savings {AccountLabel(report.Savings.Accounts.Count)}.");
 
                 column.Item()
                     .PaddingTop(10)
@@ -821,28 +831,41 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
                     .PaddingVertical(11)
                     .Column(card =>
                     {
-                        card.Item().Text("Total savings").FontSize(9).FontColor(Muted);
+                        card.Item().Text($"Total savings · {report.Savings.AsOfMonth:MMMM yyyy}").FontSize(9).FontColor(Muted);
                         card.Item().PaddingTop(5).Text(Money(report.Savings.TotalBalance)).FontSize(22).ExtraBold();
                     });
 
-                column.Item().PaddingTop(16).Text("Contribution trend").FontSize(14).Bold();
+                column.Item().PaddingTop(20).Text("Overall savings movement").FontSize(14).Bold();
                 column.Item().PaddingTop(3)
-                    .Text($"Cumulative contributions by savings account over {report.Savings.PeriodDescription}.")
+                    .Text("Total savings balance across all accounts over time.")
                     .FontSize(8)
                     .FontColor(Muted);
                 column.Item()
-                    .AspectRatio(700f / 260f)
-                    .Svg(BuildSavingsContributionChart(report.Savings))
+                    .PaddingTop(6)
+                    .AspectRatio(700f / 135f)
+                    .Svg(BuildOverallSavingsMovementChart(report.Savings))
                     .FitArea();
 
-                column.Item().PaddingTop(10).Text("Current savings").FontSize(14).Bold();
+                column.Item().PaddingTop(8).Text("Account health trend").FontSize(14).Bold();
                 column.Item().PaddingTop(3)
-                    .Text("Current balance for each savings account.")
+                    .Text("Savings balance for each account over time.")
                     .FontSize(8)
                     .FontColor(Muted);
                 column.Item()
-                    .AspectRatio(700f / 225f)
-                    .Svg(BuildCurrentSavingsChart(report.Savings))
+                    .PaddingTop(6)
+                    .AspectRatio(700f / 230f)
+                    .Svg(BuildSavingsAccountHealthChart(report.Savings))
+                    .FitArea();
+
+                column.Item().PaddingTop(10).Text("Savings position").FontSize(14).Bold();
+                column.Item().PaddingTop(3)
+                    .Text($"Savings balance by account for {report.Savings.AsOfMonth:MMMM yyyy}.")
+                    .FontSize(8)
+                    .FontColor(Muted);
+                column.Item()
+                    .PaddingTop(6)
+                    .AspectRatio(700f / 200f)
+                    .Svg(BuildSavingsPositionChart(report.Savings))
                     .FitArea();
             });
         });
@@ -1772,14 +1795,14 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
         return (centerX + radius * Math.Cos(radians), centerY + radius * Math.Sin(radians));
     }
 
-    private static string BuildSavingsContributionChart(SavingsReportData savings)
+    private static string BuildSavingsAccountHealthChart(SavingsReportData savings)
     {
         const int width = 700;
-        const int height = 260;
+        const int height = 230;
         const double plotLeft = 60d;
         const double plotTop = 15d;
         const double plotRight = 685d;
-        const double plotBottom = 170d;
+        const double plotBottom = 148d;
         const int tickCount = 5;
 
         var accounts = savings.Accounts
@@ -1789,15 +1812,20 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
 
         if (accounts.Count == 0)
         {
-            svg.Append("<text x='350' y='125' text-anchor='middle' font-size='10' fill='#6B6B76'>No savings contributions were recorded for this period.</text></svg>");
+            svg.Append("<text x='350' y='125' text-anchor='middle' font-size='10' fill='#6B6B76'>No savings account history was available for this period.</text></svg>");
             return FinalizeSvg(svg);
         }
 
-        var maximum = accounts
-            .SelectMany(item => item.Account.CumulativeContributions)
-            .DefaultIfEmpty(1m)
-            .Max();
-        var axisMaximum = NiceAxisMaximum(maximum, tickCount);
+        var balances = accounts
+            .SelectMany(item => item.Account.MonthEndBalances)
+            .ToList();
+        var observedMaximum = balances.DefaultIfEmpty(0m).Max();
+        var observedMinimum = balances.DefaultIfEmpty(0m).Min();
+        var axisMaximum = NiceAxisMaximum(Math.Max(1m, observedMaximum), tickCount);
+        var axisMinimum = observedMinimum < 0m
+            ? -NiceAxisMaximum(Math.Abs(observedMinimum), tickCount)
+            : 0m;
+        var axisRange = axisMaximum - axisMinimum;
         var plotWidth = plotRight - plotLeft;
         var plotHeight = plotBottom - plotTop;
         var pointSpacing = savings.Months.Count > 1
@@ -1806,7 +1834,7 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
 
         for (var tick = 0; tick <= tickCount; tick++)
         {
-            var value = axisMaximum * tick / tickCount;
+            var value = axisMinimum + axisRange * tick / tickCount;
             var y = plotBottom - plotHeight * tick / tickCount;
             svg.Append($"<line x1='{SvgNumber(plotLeft)}' y1='{SvgNumber(y)}' x2='{SvgNumber(plotRight)}' y2='{SvgNumber(y)}' stroke='#E5E7EB' stroke-width='1'/>");
             svg.Append($"<text x='{SvgNumber(plotLeft - 8d)}' y='{SvgNumber(y + 3d)}' text-anchor='end' font-size='7' fill='#555'>{Escape(AxisValue(value))}</text>");
@@ -1825,13 +1853,13 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
         {
             var account = accounts[accountIndex].Account;
             var color = SavingsChartPalette[accounts[accountIndex].ColorIndex % SavingsChartPalette.Length];
-            var points = account.CumulativeContributions
-                .Select((amount, monthIndex) =>
+            var points = account.MonthEndBalances
+                .Select((balance, monthIndex) =>
                 {
                     var x = savings.Months.Count == 1
                         ? (plotLeft + plotRight) / 2d
                         : plotLeft + monthIndex * pointSpacing;
-                    var y = plotBottom - (double)(amount / axisMaximum) * plotHeight;
+                    var y = plotBottom - (double)((balance - axisMinimum) / axisRange) * plotHeight;
                     return (X: x, Y: y);
                 })
                 .ToList();
@@ -1846,7 +1874,7 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
 
         svg.Append($"<line x1='{SvgNumber(plotLeft)}' y1='{SvgNumber(plotTop)}' x2='{SvgNumber(plotLeft)}' y2='{SvgNumber(plotBottom)}' stroke='#555'/>");
         svg.Append($"<line x1='{SvgNumber(plotLeft)}' y1='{SvgNumber(plotBottom)}' x2='{SvgNumber(plotRight)}' y2='{SvgNumber(plotBottom)}' stroke='#555'/>");
-        svg.Append("<text x='16' y='95' text-anchor='middle' font-size='8' transform='rotate(-90 16 95)'>Contributions (R)</text>");
+        svg.Append("<text x='16' y='95' text-anchor='middle' font-size='8' transform='rotate(-90 16 95)'>Balance (R)</text>");
 
         var legendColumns = Math.Min(accounts.Count > 8 ? 6 : 4, accounts.Count);
         var legendColumnWidth = plotWidth / legendColumns;
@@ -1860,7 +1888,7 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
             var column = index % legendColumns;
             var row = index / legendColumns;
             var x = plotLeft + column * legendColumnWidth;
-            var y = 210d + row * legendRowHeight;
+            var y = 188d + row * legendRowHeight;
             var color = SavingsChartPalette[accounts[index].ColorIndex % SavingsChartPalette.Length];
             svg.Append($"<circle cx='{SvgNumber(x + 5d)}' cy='{SvgNumber(y - 3d)}' r='4.5' fill='{color}'/>");
             svg.Append($"<text x='{SvgNumber(x + 14d)}' y='{SvgNumber(y)}' font-size='7'>{Escape(CompactChartLabel(accounts[index].Account.Name, legendLabelLength))}</text>");
@@ -1870,14 +1898,94 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
         return FinalizeSvg(svg);
     }
 
-    private static string BuildCurrentSavingsChart(SavingsReportData savings)
+    private static string BuildOverallSavingsMovementChart(SavingsReportData savings)
     {
         const int width = 700;
-        const int height = 225;
+        const int height = 135;
         const double plotLeft = 60d;
-        const double plotTop = 22d;
+        const double plotTop = 14d;
         const double plotRight = 685d;
-        const double plotBottom = 150d;
+        const double plotBottom = 92d;
+        const int tickCount = 3;
+
+        var svg = SvgStart(width, height);
+        if (savings.Accounts.Count == 0)
+        {
+            svg.Append("<text x='350' y='70' text-anchor='middle' font-size='10' fill='#6B6B76'>No savings account history was available for this period.</text></svg>");
+            return FinalizeSvg(svg);
+        }
+
+        var balances = Enumerable.Range(0, savings.Months.Count)
+            .Select(monthIndex => savings.Accounts.Sum(account => account.MonthEndBalances[monthIndex]))
+            .ToList();
+        var observedMaximum = balances.DefaultIfEmpty(0m).Max();
+        var observedMinimum = balances.DefaultIfEmpty(0m).Min();
+        var axisMaximum = NiceAxisMaximum(Math.Max(1m, observedMaximum), tickCount);
+        var axisMinimum = observedMinimum < 0m
+            ? -NiceAxisMaximum(Math.Abs(observedMinimum), tickCount)
+            : 0m;
+        var axisRange = axisMaximum - axisMinimum;
+        var plotWidth = plotRight - plotLeft;
+        var plotHeight = plotBottom - plotTop;
+        var pointSpacing = savings.Months.Count > 1
+            ? plotWidth / (savings.Months.Count - 1)
+            : 0d;
+
+        for (var tick = 0; tick <= tickCount; tick++)
+        {
+            var value = axisMinimum + axisRange * tick / tickCount;
+            var y = plotBottom - plotHeight * tick / tickCount;
+            svg.Append($"<line x1='{SvgNumber(plotLeft)}' y1='{SvgNumber(y)}' x2='{SvgNumber(plotRight)}' y2='{SvgNumber(y)}' stroke='#E5E7EB' stroke-width='1'/>");
+            svg.Append($"<text x='{SvgNumber(plotLeft - 8d)}' y='{SvgNumber(y + 3d)}' text-anchor='end' font-size='7' fill='#555'>{Escape(AxisValue(value))}</text>");
+        }
+
+        var points = balances
+            .Select((balance, monthIndex) =>
+            {
+                var x = savings.Months.Count == 1
+                    ? (plotLeft + plotRight) / 2d
+                    : plotLeft + monthIndex * pointSpacing;
+                var y = plotBottom - (double)((balance - axisMinimum) / axisRange) * plotHeight;
+                return (X: x, Y: y, Balance: balance);
+            })
+            .ToList();
+        var linePoints = string.Join(" ", points.Select(point => $"{SvgNumber(point.X)},{SvgNumber(point.Y)}"));
+        svg.Append($"<polyline points='{linePoints}' fill='none' stroke='{PurpleAccent}' stroke-width='2.8'/>");
+
+        for (var index = 0; index < points.Count; index++)
+        {
+            var point = points[index];
+            var monthLabel = savings.Months[index].ToString("MMM yyyy", CultureInfo.InvariantCulture);
+            var valueAnchor = index == 0
+                ? "start"
+                : index == points.Count - 1
+                    ? "end"
+                    : "middle";
+            var valueX = index == 0
+                ? point.X + 6d
+                : index == points.Count - 1
+                    ? point.X - 6d
+                    : point.X;
+            svg.Append($"<circle cx='{SvgNumber(point.X)}' cy='{SvgNumber(point.Y)}' r='3.8' fill='{PurpleAccent}' stroke='white' stroke-width='1'/>");
+            svg.Append($"<text x='{SvgNumber(valueX)}' y='{SvgNumber(Math.Max(9d, point.Y - 8d))}' text-anchor='{valueAnchor}' font-size='7' font-weight='bold'>{Escape(Money(point.Balance))}</text>");
+            svg.Append($"<text x='{SvgNumber(point.X)}' y='{SvgNumber(plotBottom + 18d)}' text-anchor='middle' font-size='7'>{Escape(monthLabel)}</text>");
+        }
+
+        svg.Append($"<line x1='{SvgNumber(plotLeft)}' y1='{SvgNumber(plotTop)}' x2='{SvgNumber(plotLeft)}' y2='{SvgNumber(plotBottom)}' stroke='#555'/>");
+        svg.Append($"<line x1='{SvgNumber(plotLeft)}' y1='{SvgNumber(plotBottom)}' x2='{SvgNumber(plotRight)}' y2='{SvgNumber(plotBottom)}' stroke='#555'/>");
+        svg.Append("<text x='16' y='56' text-anchor='middle' font-size='8' transform='rotate(-90 16 56)'>Balance (R)</text>");
+        svg.Append("</svg>");
+        return FinalizeSvg(svg);
+    }
+
+    private static string BuildSavingsPositionChart(SavingsReportData savings)
+    {
+        const int width = 700;
+        const int height = 200;
+        const double plotLeft = 60d;
+        const double plotTop = 18d;
+        const double plotRight = 685d;
+        const double plotBottom = 128d;
         const int tickCount = 4;
 
         var accounts = savings.Accounts.ToList();
@@ -1888,7 +1996,7 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
             return FinalizeSvg(svg);
         }
 
-        var maximum = accounts.Select(account => Math.Max(0m, account.CurrentBalance)).DefaultIfEmpty(1m).Max();
+        var maximum = accounts.Select(account => Math.Max(0m, account.ReportBalance)).DefaultIfEmpty(1m).Max();
         var axisMaximum = NiceAxisMaximum(maximum, tickCount);
         var plotWidth = plotRight - plotLeft;
         var plotHeight = plotBottom - plotTop;
@@ -1907,12 +2015,12 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
         for (var index = 0; index < accounts.Count; index++)
         {
             var account = accounts[index];
-            var balance = Math.Max(0m, account.CurrentBalance);
+            var balance = Math.Max(0m, account.ReportBalance);
             var centerX = plotLeft + groupWidth * index + groupWidth / 2d;
             var barHeight = (double)(balance / axisMaximum) * plotHeight;
             var color = SavingsChartPalette[index % SavingsChartPalette.Length];
             svg.Append($"<rect x='{SvgNumber(centerX - barWidth / 2d)}' y='{SvgNumber(plotBottom - barHeight)}' width='{SvgNumber(barWidth)}' height='{SvgNumber(barHeight)}' fill='{color}'/>");
-            svg.Append($"<text x='{SvgNumber(centerX)}' y='{SvgNumber(plotBottom - barHeight - 5d)}' text-anchor='middle' font-size='7' font-weight='bold'>{Escape(WholeMoney(account.CurrentBalance))}</text>");
+            svg.Append($"<text x='{SvgNumber(centerX)}' y='{SvgNumber(plotBottom - barHeight - 5d)}' text-anchor='middle' font-size='7' font-weight='bold'>{Escape(Money(account.ReportBalance))}</text>");
 
             var labelLines = SplitChartLabel(account.Name);
             for (var lineIndex = 0; lineIndex < labelLines.Count; lineIndex++)
@@ -1923,7 +2031,7 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
 
         svg.Append($"<line x1='{SvgNumber(plotLeft)}' y1='{SvgNumber(plotTop)}' x2='{SvgNumber(plotLeft)}' y2='{SvgNumber(plotBottom)}' stroke='#555'/>");
         svg.Append($"<line x1='{SvgNumber(plotLeft)}' y1='{SvgNumber(plotBottom)}' x2='{SvgNumber(plotRight)}' y2='{SvgNumber(plotBottom)}' stroke='#555'/>");
-        svg.Append("<text x='16' y='90' text-anchor='middle' font-size='8' transform='rotate(-90 16 90)'>Balance (R)</text>");
+        svg.Append("<text x='16' y='74' text-anchor='middle' font-size='8' transform='rotate(-90 16 74)'>Balance (R)</text>");
         svg.Append("</svg>");
         return FinalizeSvg(svg);
     }
@@ -2459,7 +2567,9 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
         IReadOnlyList<DateTime> Months,
         IReadOnlyList<SavingsReportAccount> Accounts)
     {
-        public decimal TotalBalance => Accounts.Sum(account => account.CurrentBalance);
+        public DateTime AsOfMonth => Months[^1];
+
+        public decimal TotalBalance => Accounts.Sum(account => account.ReportBalance);
 
         public string PeriodDescription => Months.Count == 1
             ? "the previous month"
@@ -2469,8 +2579,8 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
     private sealed record SavingsReportAccount(
         string AccountNumber,
         string Name,
-        decimal CurrentBalance,
-        IReadOnlyList<decimal> CumulativeContributions);
+        decimal ReportBalance,
+        IReadOnlyList<decimal> MonthEndBalances);
 
     private sealed record BudgetIncomeSource(string Name, decimal Amount);
 
