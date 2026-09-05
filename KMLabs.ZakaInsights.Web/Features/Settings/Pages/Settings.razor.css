@@ -413,6 +413,30 @@
     padding-left: 24px;
 }
 
+.report-options-group {
+    display: grid;
+    gap: 0;
+    overflow: hidden;
+    border: 1px solid var(--app-border);
+    border-radius: 10px;
+    background: var(--app-surface);
+}
+
+.report-options-group .settings-row {
+    border: 0 !important;
+    border-radius: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+}
+
+.report-options-group .settings-row + .settings-row {
+    border-top: 1px solid var(--app-border) !important;
+}
+
+.report-options-group .settings-row:hover {
+    background: var(--app-surface-soft) !important;
+}
+
 .delivery-schedule-editor {
     display: grid;
     grid-template-columns: minmax(180px, 240px) minmax(180px, 240px);

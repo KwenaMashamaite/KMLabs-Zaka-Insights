@@ -482,57 +482,59 @@
                                     </div>
                                 </div>
 
-                                <div class="settings-row">
-                                    <div>
-                                        <strong>Report spending comparison</strong>
-                                        <span>Choose how many completed budget periods appear alongside the current period in generated report spending analysis.</span>
+                                <div class="report-options-group">
+                                    <div class="settings-row">
+                                        <div>
+                                            <strong>Report spending comparison</strong>
+                                            <span>Choose how many completed budget periods appear alongside the current period in generated report spending analysis.</span>
+                                        </div>
+                                        <MudSelect T="SpendingAnalysisPeriod"
+                                                   Label="Comparison period"
+                                                   Variant="Variant.Outlined"
+                                                   Value="spendingAnalysisPeriod"
+                                                   ValueChanged="SetSpendingAnalysisPeriodAsync"
+                                                   Disabled="@(isLoadingFinancialSettings || isSavingFinancialSettings)"
+                                                   Style="width: 220px; max-width: 100%;">
+                                            <MudSelectItem T="SpendingAnalysisPeriod" Value="SpendingAnalysisPeriod.PreviousMonth">Previous month</MudSelectItem>
+                                            <MudSelectItem T="SpendingAnalysisPeriod" Value="SpendingAnalysisPeriod.ThreeMonths">3 months</MudSelectItem>
+                                            <MudSelectItem T="SpendingAnalysisPeriod" Value="SpendingAnalysisPeriod.SixMonths">6 months</MudSelectItem>
+                                        </MudSelect>
                                     </div>
-                                    <MudSelect T="SpendingAnalysisPeriod"
-                                               Label="Comparison period"
-                                               Variant="Variant.Outlined"
-                                               Value="spendingAnalysisPeriod"
-                                               ValueChanged="SetSpendingAnalysisPeriodAsync"
-                                               Disabled="@(isLoadingFinancialSettings || isSavingFinancialSettings)"
-                                               Style="width: 220px; max-width: 100%;">
-                                        <MudSelectItem T="SpendingAnalysisPeriod" Value="SpendingAnalysisPeriod.PreviousMonth">Previous month</MudSelectItem>
-                                        <MudSelectItem T="SpendingAnalysisPeriod" Value="SpendingAnalysisPeriod.ThreeMonths">3 months</MudSelectItem>
-                                        <MudSelectItem T="SpendingAnalysisPeriod" Value="SpendingAnalysisPeriod.SixMonths">6 months</MudSelectItem>
-                                    </MudSelect>
-                                </div>
 
-                                <div class="settings-row">
-                                    <div>
-                                        <strong>Budgets</strong>
-                                        <span>Budget performance is always included in generated reports.</span>
+                                    <div class="settings-row">
+                                        <div>
+                                            <strong>Budgets</strong>
+                                            <span>Budget performance is always included in generated reports.</span>
+                                        </div>
+                                        <MudCheckBox T="bool"
+                                                     Value="includeBudgets"
+                                                     Disabled="true"
+                                                     Color="Color.Primary" />
                                     </div>
-                                    <MudCheckBox T="bool"
-                                                 Value="includeBudgets"
-                                                 Disabled="true"
-                                                 Color="Color.Primary" />
-                                </div>
 
-                                <div class="settings-row">
-                                    <div>
-                                        <strong>Income breakdown</strong>
-                                        <span>Include income sources and salary details in generated reports.</span>
+                                    <div class="settings-row">
+                                        <div>
+                                            <strong>Income breakdown</strong>
+                                            <span>Include income sources and salary details in generated reports.</span>
+                                        </div>
+                                        <MudCheckBox T="bool"
+                                                     Value="includeIncomeBreakdown"
+                                                     ValueChanged="SetIncomeBreakdownAsync"
+                                                     Disabled="@(isLoadingFinancialSettings || isSavingFinancialSettings)"
+                                                     Color="Color.Primary" />
                                     </div>
-                                    <MudCheckBox T="bool"
-                                                 Value="includeIncomeBreakdown"
-                                                 ValueChanged="SetIncomeBreakdownAsync"
-                                                 Disabled="@(isLoadingFinancialSettings || isSavingFinancialSettings)"
-                                                 Color="Color.Primary" />
-                                </div>
 
-                                <div class="settings-row">
-                                    <div>
-                                        <strong>Transactions breakdown</strong>
-                                        <span>Include the transaction appendix grouped by budget category.</span>
+                                    <div class="settings-row">
+                                        <div>
+                                            <strong>Transactions breakdown</strong>
+                                            <span>Include the transaction appendix grouped by budget category.</span>
+                                        </div>
+                                        <MudCheckBox T="bool"
+                                                     Value="includeTransactionsBreakdown"
+                                                     ValueChanged="SetTransactionsBreakdownAsync"
+                                                     Disabled="@(isLoadingFinancialSettings || isSavingFinancialSettings)"
+                                                     Color="Color.Primary" />
                                     </div>
-                                    <MudCheckBox T="bool"
-                                                 Value="includeTransactionsBreakdown"
-                                                 ValueChanged="SetTransactionsBreakdownAsync"
-                                                 Disabled="@(isLoadingFinancialSettings || isSavingFinancialSettings)"
-                                                 Color="Color.Primary" />
                                 </div>
                             </MudPaper>
                         }
