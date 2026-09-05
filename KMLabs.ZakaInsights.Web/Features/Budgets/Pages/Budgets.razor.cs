@@ -178,6 +178,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
         private BudgetBreakdownChartView budgetBreakdownChartView = BudgetBreakdownChartView.BudgetedSpend;
         private BudgetItemBreakdownChartView selectedBudgetBreakdownChartView = BudgetItemBreakdownChartView.Pie;
         private DailySpendChartView dailySpendChartView = DailySpendChartView.Bar;
+        private string dailySpendBreakdown = EmptyValue;
         private RecurringHistoryView recurringHistoryView = RecurringHistoryView.Table;
         private int budgetChartRenderVersion;
 
@@ -420,9 +421,12 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
             _ => "Contributing transactions"
         };
 
-        private int BudgetDetailViewCount => budgetDetailView == BudgetDetailView.SpendingHistory
-            ? SelectedRecurringBudgetHistory.Count
-            : budgetTransactions.Count;
+        private int BudgetDetailViewCount => budgetDetailView switch
+        {
+            BudgetDetailView.DailySpend => DailySpendTransactions.Count,
+            BudgetDetailView.SpendingHistory => SelectedRecurringBudgetHistory.Count,
+            _ => budgetTransactions.Count
+        };
 
         private bool CanViewRecurringBudgetHistory =>
             SelectedBudget?.IsRecurring == true;
@@ -437,7 +441,20 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
                 ? $"{GetBudgetPeriodLabel(SelectedBudget)} - child of {SelectedBudget.ParentBudgetItemName} - {GetBudgetBasisLabel(SelectedBudget)}"
                 : $"{GetBudgetPeriodLabel(SelectedBudget)} - {GetBudgetBasisLabel(SelectedBudget)}";
 
-        private IReadOnlyList<DailySpendPoint> DailySpendPoints => budgetTransactions
+        private IReadOnlyList<string> DailySpendBreakdownOptions => SelectedBudgetBreakdownItems
+            .Select(item => item.Name)
+            .ToList();
+
+        private IReadOnlyList<BudgetTransaction> DailySpendTransactions => string.IsNullOrWhiteSpace(dailySpendBreakdown)
+            ? budgetTransactions
+            : budgetTransactions
+                .Where(transaction => string.Equals(
+                    GetBudgetTransactionBreakdownName(transaction),
+                    dailySpendBreakdown,
+                    StringComparison.OrdinalIgnoreCase))
+                .ToList();
+
+        private IReadOnlyList<DailySpendPoint> DailySpendPoints => DailySpendTransactions
             .GroupBy(transaction => transaction.Date.Date)
             .Select(group => new DailySpendPoint(
                 group.Key,
@@ -934,6 +951,8 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
 
         private async Task LoadBudgetTransactionsAsync()
         {
+            dailySpendBreakdown = EmptyValue;
+
             if (SelectedBudget == null)
             {
                 budgetTransactions = [];
@@ -1079,7 +1098,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
 
         private string SelectedBudgetBarChartKey => $"{selectedSalaryKey}:{selectedBudgetItemId}:budget-bar:{selectedBudgetBreakdownChartView}:{budgetChartRenderVersion}";
 
-        private string DailySpendChartKey => $"{selectedSalaryKey}:{selectedBudgetItemId}:daily:{dailySpendChartView}:{budgetChartRenderVersion}";
+        private string DailySpendChartKey => $"{selectedSalaryKey}:{selectedBudgetItemId}:daily:{dailySpendChartView}:{dailySpendBreakdown}:{budgetChartRenderVersion}";
 
         private string RecurringHistoryChartKey => $"{selectedSalaryKey}:{selectedBudgetItemId}:recurring-history:{recurringHistoryView}:{budgetChartRenderVersion}";
 
@@ -1106,6 +1125,11 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
         private void SetDailySpendChartView(DailySpendChartView view)
         {
             dailySpendChartView = view;
+        }
+
+        private void SetDailySpendBreakdown(string value)
+        {
+            dailySpendBreakdown = value;
         }
 
         private void SetRecurringHistoryView(RecurringHistoryView view)

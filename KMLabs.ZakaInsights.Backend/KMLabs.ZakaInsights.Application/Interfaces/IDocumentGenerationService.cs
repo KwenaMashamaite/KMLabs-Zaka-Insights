@@ -9,20 +9,19 @@ namespace KMLabs.ZakaInsights.Application.Interfaces;
 public interface IDocumentGenerationService
 {
     /// <summary>
-    /// Gets the documents available to the signed-in user.
+    /// Gets finalized-budget documents available to the signed-in user.
     /// </summary>
     /// <param name="ct">A token used to cancel the request.</param>
     /// <returns>Metadata describing the available documents.</returns>
     Task<IReadOnlyList<GeneratedDocumentInfo>> GetAvailableDocumentsAsync(CancellationToken ct = default);
 
     /// <summary>
-    /// Gets a budget document for the signed-in user.
+    /// Gets a finalized-budget document for the signed-in user.
     /// </summary>
     /// <param name="documentId">The identifier of the document to generate.</param>
     /// <param name="ct">A token used to cancel the request.</param>
     /// <returns>
-    /// The stored or newly generated document content and file metadata. Finalized-budget documents are persisted;
-    /// other eligible documents are generated for immediate delivery only.
+    /// The stored or newly generated document content and file metadata. Generated documents are persisted.
     /// </returns>
     Task<GeneratedDocument> GenerateAsync(
         string documentId,
@@ -43,7 +42,7 @@ public interface IDocumentGenerationService
         CancellationToken ct = default);
 
     /// <summary>
-    /// Gets and persists a report for a finalized budget, irrespective of calendar-month document visibility.
+    /// Gets and persists a report for a finalized budget.
     /// </summary>
     /// <param name="budgetId">The finalized budget identifier.</param>
     /// <param name="reportType">The report template to generate.</param>

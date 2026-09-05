@@ -2609,13 +2609,6 @@ namespace KMLabs.ZakaInsights.Application.Services
             EnsureBudgetPeriodCanBeModified(budget);
 
             var period = GetBudgetPeriod(month, budget.PayDay);
-            var today = GetCurrentBudgetDate();
-            if (today.Date < period.Start.Date || today.Date > period.End.Date)
-            {
-                throw new InvalidOperationException(
-                    $"Budgets can only be created for the active budget period ({period.Start:dd MMM yyyy} - {period.End:dd MMM yyyy}).");
-            }
-
             if (fromDate!.Value.Date < period.Start.Date || toDate!.Value.Date > period.End.Date)
             {
                 throw new InvalidOperationException(

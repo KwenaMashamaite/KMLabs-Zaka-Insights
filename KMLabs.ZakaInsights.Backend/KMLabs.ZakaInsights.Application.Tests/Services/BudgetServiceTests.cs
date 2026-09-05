@@ -705,6 +705,23 @@ public sealed class BudgetServiceTests
     }
 
     [Test]
+    public async Task CreateBudgetItemAsync_WhenBudgetPeriodIsClosedButNotFinalized_PersistsItem()
+    {
+        var month = GetActiveSalaryMonth(PayDay).AddMonths(-1);
+        var budget = CreateBudgetEntity(1, CurrentUserId, month);
+        _budgetsDb.Budgets.Add(budget);
+        await _budgetsDb.SaveChangesAsync();
+
+        var result = await _service.CreateBudgetItemAsync(CreateBudgetItemRequest(budget, month));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.Name, Is.EqualTo("Food"));
+            Assert.That(_budgetsDb.BudgetItems.Count(item => !item.IsSystemGenerated), Is.EqualTo(1));
+        });
+    }
+
+    [Test]
     public async Task CreateBudgetItemAsync_PersistsNormalizedItemAndRule()
     {
         var month = GetActiveSalaryMonth(PayDay);
@@ -888,6 +905,57 @@ public sealed class BudgetServiceTests
             () => _service.UpdateBudgetItemAsync(item.Id, request));
 
         Assert.That(exception!.Message, Is.EqualTo("A budget item cannot be based on itself."));
+    }
+
+    [Test]
+    public async Task UpdateBudgetItemAsync_WhenBudgetPeriodIsClosedButNotFinalized_UpdatesItem()
+    {
+        var month = GetActiveSalaryMonth(PayDay).AddMonths(-1);
+        var budget = CreateBudgetEntity(1, CurrentUserId, month);
+        var item = CreateBudgetItemEntity(1, CurrentUserId, budget, month);
+        budget.BudgetItems.Add(item);
+        _budgetsDb.Budgets.Add(budget);
+        await _budgetsDb.SaveChangesAsync();
+        var request = ToUpdateRequest(CreateBudgetItemRequest(budget, month)) with
+        {
+            Name = "Updated historical item"
+        };
+
+        var result = await _service.UpdateBudgetItemAsync(item.Id, request);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.Name, Is.EqualTo("Updated historical item"));
+            Assert.That(_budgetsDb.BudgetItems.Single().Name, Is.EqualTo("Updated historical item"));
+        });
+    }
+
+    [Test]
+    public async Task UpdateBudgetItemAsync_WhenBudgetIsFinalized_ThrowsWithoutChangingItem()
+    {
+        var month = GetActiveSalaryMonth(PayDay).AddMonths(-1);
+        var budget = CreateBudgetEntity(1, CurrentUserId, month);
+        budget.IsFinalized = true;
+        var item = CreateBudgetItemEntity(1, CurrentUserId, budget, month);
+        budget.BudgetItems.Add(item);
+        _budgetsDb.Budgets.Add(budget);
+        await _budgetsDb.SaveChangesAsync();
+        var request = ToUpdateRequest(CreateBudgetItemRequest(budget, month)) with
+        {
+            Name = "Updated historical item"
+        };
+
+        var exception = Assert.ThrowsAsync<InvalidOperationException>(
+            () => _service.UpdateBudgetItemAsync(item.Id, request));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                exception!.Message,
+                Is.EqualTo(
+                    "This budget has been finalized. Its budget items can no longer be added, changed, or removed."));
+            Assert.That(_budgetsDb.BudgetItems.Single().Name, Is.EqualTo("Food"));
+        });
     }
 
     [Test]

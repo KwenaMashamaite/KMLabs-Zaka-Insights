@@ -750,23 +750,45 @@
                             }
                             else if (budgetDetailView == BudgetDetailView.DailySpend)
                             {
-                                <div class="budget-view-tabs">
-                                    <MudButtonGroup Color="Color.Primary" Variant="Variant.Outlined" Size="Size.Small">
-                                        <MudButton Class="@GetDailySpendChartButtonClass(DailySpendChartView.Bar)"
-                                                   OnClick="() => SetDailySpendChartView(DailySpendChartView.Bar)">
-                                            Bar graph
-                                        </MudButton>
-                                        <MudButton Class="@GetDailySpendChartButtonClass(DailySpendChartView.Movement)"
-                                                   OnClick="() => SetDailySpendChartView(DailySpendChartView.Movement)">
-                                            Movement
-                                        </MudButton>
-                                    </MudButtonGroup>
+                                <div class="budget-breakdown-toolbar budget-daily-spend-toolbar">
+                                    <div class="budget-view-tabs">
+                                        <MudButtonGroup Color="Color.Primary" Variant="Variant.Outlined" Size="Size.Small">
+                                            <MudButton Class="@GetDailySpendChartButtonClass(DailySpendChartView.Bar)"
+                                                       OnClick="() => SetDailySpendChartView(DailySpendChartView.Bar)">
+                                                Bar graph
+                                            </MudButton>
+                                            <MudButton Class="@GetDailySpendChartButtonClass(DailySpendChartView.Movement)"
+                                                       OnClick="() => SetDailySpendChartView(DailySpendChartView.Movement)">
+                                                Movement
+                                            </MudButton>
+                                        </MudButtonGroup>
+                                    </div>
+                                    <MudSelect T="string"
+                                               Label="Breakdown composition"
+                                               Variant="Variant.Outlined"
+                                               Margin="Margin.Dense"
+                                               Dense="true"
+                                               MaxHeight="240"
+                                               OuterClass="daily-spend-breakdown-select"
+                                               PopoverClass="daily-spend-breakdown-popover"
+                                               ListClass="daily-spend-breakdown-list"
+                                               AnchorOrigin="Origin.BottomRight"
+                                               TransformOrigin="Origin.TopRight"
+                                               Value="dailySpendBreakdown"
+                                               ValueChanged="SetDailySpendBreakdown"
+                                               Disabled="DailySpendBreakdownOptions.Count == 0">
+                                        <MudSelectItem T="string" Value="@EmptyValue">All breakdowns</MudSelectItem>
+                                        @foreach (var breakdown in DailySpendBreakdownOptions)
+                                        {
+                                            <MudSelectItem T="string" Value="@breakdown">@breakdown</MudSelectItem>
+                                        }
+                                    </MudSelect>
                                 </div>
-                                @if (budgetTransactions.Count == 0)
+                                @if (DailySpendTransactions.Count == 0)
                                 {
                                     <div class="budget-empty-state">
                                         <strong>No matching transactions</strong>
-                                        <span>Adjust the budget rules or date range to include spending.</span>
+                                        <span>Select another breakdown composition or adjust the budget rules and date range.</span>
                                     </div>
                                 }
                                 else

@@ -33,15 +33,16 @@ public sealed class DocumentGenerationServiceTests
     }
 
     [Test]
-    public async Task GetAvailableDocumentsAsync_ReturnsOnlyPastMonthsNewestFirst()
+    public async Task GetAvailableDocumentsAsync_ReturnsOnlyFinalizedBudgetsNewestFirst()
     {
         var currentMonth = new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1);
         _budgetService.GetBudgetsAsync(Arg.Any<CancellationToken>())
             .Returns(
             [
-                CreateBudget(1, currentMonth.AddMonths(-2)),
-                CreateBudget(2, currentMonth),
-                CreateBudget(3, currentMonth.AddMonths(-1))
+                CreateBudget(1, currentMonth.AddMonths(-2)) with { IsFinalized = true },
+                CreateBudget(2, currentMonth) with { IsFinalized = true },
+                CreateBudget(3, currentMonth.AddMonths(-1)),
+                CreateBudget(4, currentMonth.AddMonths(1)) with { IsFinalized = true }
             ]);
 
         var result = await _service.GetAvailableDocumentsAsync();
@@ -50,9 +51,36 @@ public sealed class DocumentGenerationServiceTests
             result.Select(document => document.Name),
             Is.EqualTo(new[]
             {
-                $"Budget | {currentMonth.AddMonths(-1):MMMM yyyy}",
+                $"Budget | {currentMonth.AddMonths(1):MMMM yyyy}",
+                $"Budget | {currentMonth:MMMM yyyy}",
                 $"Budget | {currentMonth.AddMonths(-2):MMMM yyyy}"
             }));
+    }
+
+    [Test]
+    public async Task GenerateAsync_FinalizedCurrentMonth_ReturnsPreviouslyStoredDocument()
+    {
+        var currentMonth = new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1);
+        var budget = CreateBudget(8, currentMonth) with { IsFinalized = true };
+        _userSettingsService.GetDocumentPasswordAsync(Arg.Any<CancellationToken>())
+            .Returns("secret");
+        _budgetService.GetBudgetsAsync(Arg.Any<CancellationToken>())
+            .Returns([budget]);
+        _documentService.GetByStorageKeyAsync(
+                Arg.Any<string>(),
+                Arg.Any<CancellationToken>())
+            .Returns(new KMLabs.ZakaInsights.Application.Models.DocumentDownload(
+                [4, 5, 6],
+                "application/pdf",
+                "current-month.pdf"));
+
+        var result = await _service.GenerateAsync($"budget-{budget.Id}-{budget.Month:yyyy-MM}");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.FileName, Is.EqualTo("current-month.pdf"));
+            Assert.That(result.Content, Is.EqualTo(new byte[] { 4, 5, 6 }));
+        });
     }
 
     [Test]

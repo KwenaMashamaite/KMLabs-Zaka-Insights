@@ -26,6 +26,14 @@
   </ItemGroup>
 
   <ItemGroup>
+    <EmbeddedResource Include="..\..\KMLabs.ZakaInsights.Mobile\assets\icon.png"
+                      Link="Assets\ZakaInsightsIcon.png"
+                      LogicalName="KMLabs.ZakaInsights.Application.Assets.ZakaInsightsIcon.png" />
+    <EmbeddedResource Include="Assets\KMLabsBrandIcon.png"
+                      LogicalName="KMLabs.ZakaInsights.Application.Assets.KMLabsBrandIcon.png" />
+  </ItemGroup>
+
+  <ItemGroup>
     <InternalsVisibleTo Include="DynamicProxyGenAssembly2" />
     <InternalsVisibleTo Include="KMLabs.ZakaInsights.Application.Tests" />
   </ItemGroup>
