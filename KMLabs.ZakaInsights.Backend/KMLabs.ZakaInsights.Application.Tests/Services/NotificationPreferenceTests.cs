@@ -92,6 +92,7 @@ internal sealed class NotificationPreferenceTests
             Assert.That(result.ReportContent.IncludeBudgets, Is.True);
             Assert.That(result.ReportContent.IncludeIncomeBreakdown, Is.True);
             Assert.That(result.ReportContent.IncludeTransactionsBreakdown, Is.True);
+            Assert.That(result.ReportContent.IncludeSavingsBreakdown, Is.True);
         });
     }
 
@@ -106,7 +107,8 @@ internal sealed class NotificationPreferenceTests
             new BudgetReportContentSettings(
                 includeBudgets: true,
                 includeIncomeBreakdown: false,
-                includeTransactionsBreakdown: false),
+                includeTransactionsBreakdown: false,
+                includeSavingsBreakdown: false),
             SavingsContributionPeriod.SixMonths);
 
         var result = await service.UpdateFinancialSettingsAsync(request);
@@ -122,6 +124,7 @@ internal sealed class NotificationPreferenceTests
             Assert.That(persisted.SavingsContributionPeriod, Is.EqualTo(SavingsContributionPeriod.SixMonths));
             Assert.That(persisted.BudgetReportIncomeBreakdownEnabled, Is.False);
             Assert.That(persisted.BudgetReportTransactionsBreakdownEnabled, Is.False);
+            Assert.That(persisted.BudgetReportSavingsBreakdownEnabled, Is.False);
         });
     }
 

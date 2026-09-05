@@ -22,6 +22,9 @@ namespace KMLabs.ZakaInsights.DataAccess.Auth.Entities
         /// <summary>Gets or sets a value indicating whether transaction details are included in generated budget reports.</summary>
         public bool BudgetReportTransactionsBreakdownEnabled { get; set; } = true;
 
+        /// <summary>Gets or sets a value indicating whether savings details are included in generated budget reports.</summary>
+        public bool BudgetReportSavingsBreakdownEnabled { get; set; } = true;
+
         public string? ProtectedDocumentPassword { get; set; }
 
         public string? DocumentPasswordResetCodeHash { get; set; }

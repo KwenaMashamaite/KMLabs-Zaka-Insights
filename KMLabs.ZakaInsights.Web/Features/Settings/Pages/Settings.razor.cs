@@ -32,6 +32,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Settings.Pages
         private bool includeBudgets = true;
         private bool includeIncomeBreakdown = true;
         private bool includeTransactionsBreakdown = true;
+        private bool includeSavingsBreakdown = true;
         private string? errorMessage;
         private bool isLoadingFinancialSettings;
         private bool isSavingFinancialSettings;
@@ -212,6 +213,14 @@ namespace KMLabs.ZakaInsights.Web.Features.Settings.Pages
                 "Financial data · Budget reports",
                 "Include transaction details in generated budget reports.",
                 "Transactions appendix budget category details",
+                SettingsSection.FinancialData,
+                null,
+                FinancialDataSection.BudgetReports),
+            new(
+                "Savings breakdown",
+                "Financial data · Budget reports",
+                "Include savings account health and goal progress in generated budget reports.",
+                "Savings account health savings progress goals breakdown",
                 SettingsSection.FinancialData,
                 null,
                 FinancialDataSection.BudgetReports),
@@ -829,6 +838,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Settings.Pages
                 includeBudgets = settings.ReportContent.IncludeBudgets;
                 includeIncomeBreakdown = settings.ReportContent.IncludeIncomeBreakdown;
                 includeTransactionsBreakdown = settings.ReportContent.IncludeTransactionsBreakdown;
+                includeSavingsBreakdown = settings.ReportContent.IncludeSavingsBreakdown;
             }
             catch (Exception ex)
             {
@@ -849,7 +859,8 @@ namespace KMLabs.ZakaInsights.Web.Features.Settings.Pages
                 savingsContributionPeriod,
                 includeBudgets,
                 includeIncomeBreakdown,
-                includeTransactionsBreakdown);
+                includeTransactionsBreakdown,
+                includeSavingsBreakdown);
         }
 
         private async Task SetCrossBankTransferMatchingAsync(bool enabled)
@@ -861,7 +872,8 @@ namespace KMLabs.ZakaInsights.Web.Features.Settings.Pages
                 savingsContributionPeriod,
                 includeBudgets,
                 includeIncomeBreakdown,
-                includeTransactionsBreakdown);
+                includeTransactionsBreakdown,
+                includeSavingsBreakdown);
         }
 
         private async Task SetSpendingAnalysisPeriodAsync(SpendingAnalysisPeriod period)
@@ -873,7 +885,8 @@ namespace KMLabs.ZakaInsights.Web.Features.Settings.Pages
                 savingsContributionPeriod,
                 includeBudgets,
                 includeIncomeBreakdown,
-                includeTransactionsBreakdown);
+                includeTransactionsBreakdown,
+                includeSavingsBreakdown);
         }
 
         private async Task SetSavingsContributionPeriodAsync(SavingsContributionPeriod period)
@@ -885,7 +898,8 @@ namespace KMLabs.ZakaInsights.Web.Features.Settings.Pages
                 period,
                 includeBudgets,
                 includeIncomeBreakdown,
-                includeTransactionsBreakdown);
+                includeTransactionsBreakdown,
+                includeSavingsBreakdown);
         }
 
         private async Task SetIncomeBreakdownAsync(bool enabled)
@@ -897,7 +911,8 @@ namespace KMLabs.ZakaInsights.Web.Features.Settings.Pages
                 savingsContributionPeriod,
                 includeBudgets,
                 enabled,
-                includeTransactionsBreakdown);
+                includeTransactionsBreakdown,
+                includeSavingsBreakdown);
         }
 
         private async Task SetTransactionsBreakdownAsync(bool enabled)
@@ -909,6 +924,20 @@ namespace KMLabs.ZakaInsights.Web.Features.Settings.Pages
                 savingsContributionPeriod,
                 includeBudgets,
                 includeIncomeBreakdown,
+                enabled,
+                includeSavingsBreakdown);
+        }
+
+        private async Task SetSavingsBreakdownAsync(bool enabled)
+        {
+            await SaveFinancialSettingsAsync(
+                internalTransferMatchingEnabled,
+                crossBankTransferMatchingEnabled,
+                spendingAnalysisPeriod,
+                savingsContributionPeriod,
+                includeBudgets,
+                includeIncomeBreakdown,
+                includeTransactionsBreakdown,
                 enabled);
         }
 
@@ -919,7 +948,8 @@ namespace KMLabs.ZakaInsights.Web.Features.Settings.Pages
             SavingsContributionPeriod contributionPeriod,
             bool reportBudgets,
             bool reportIncomeBreakdown,
-            bool reportTransactionsBreakdown)
+            bool reportTransactionsBreakdown,
+            bool reportSavingsBreakdown)
         {
             try
             {
@@ -934,7 +964,8 @@ namespace KMLabs.ZakaInsights.Web.Features.Settings.Pages
                         new BudgetReportContentSettings(
                             reportBudgets,
                             reportIncomeBreakdown,
-                            reportTransactionsBreakdown),
+                            reportTransactionsBreakdown,
+                            reportSavingsBreakdown),
                         contributionPeriod));
                 internalTransferMatchingEnabled = settings.InternalTransferMatchingEnabled;
                 crossBankTransferMatchingEnabled = settings.CrossBankTransferMatchingEnabled;
@@ -943,6 +974,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Settings.Pages
                 includeBudgets = settings.ReportContent.IncludeBudgets;
                 includeIncomeBreakdown = settings.ReportContent.IncludeIncomeBreakdown;
                 includeTransactionsBreakdown = settings.ReportContent.IncludeTransactionsBreakdown;
+                includeSavingsBreakdown = settings.ReportContent.IncludeSavingsBreakdown;
             }
             catch (Exception ex)
             {

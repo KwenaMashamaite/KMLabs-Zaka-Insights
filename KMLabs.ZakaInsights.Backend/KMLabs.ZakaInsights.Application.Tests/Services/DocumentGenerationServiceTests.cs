@@ -84,7 +84,7 @@ public sealed class DocumentGenerationServiceTests
             .Returns("secret");
         _budgetService.GetBudgetsAsync(Arg.Any<CancellationToken>())
             .Returns([budget]);
-        var storageKey = $"budget-document:v14:{budget.Id}:{budget.Month:yyyy-MM}:Standard:spending-PreviousMonth:savings-PreviousMonth:income-True:transactions-True";
+        var storageKey = $"budget-document:v15:{budget.Id}:{budget.Month:yyyy-MM}:Standard:spending-PreviousMonth:savings-PreviousMonth:income-True:transactions-True:savings-content-True";
         _documentService.GetByStorageKeyAsync(
                 storageKey,
                 Arg.Any<CancellationToken>())
@@ -235,7 +235,7 @@ public sealed class DocumentGenerationServiceTests
     }
 
     [Test]
-    public async Task GenerateDeliverableAsync_WithOptionalReportSectionsDisabled_OmitsIncomeAndTransactionPages()
+    public async Task GenerateDeliverableAsync_WithOptionalReportSectionsDisabled_OmitsIncomeTransactionAndSavingsPages()
     {
         var month = new DateTime(2020, 1, 1);
         var budget = CreateBudget(9, month) with
@@ -260,7 +260,8 @@ public sealed class DocumentGenerationServiceTests
                 new BudgetReportContentSettings(
                     includeBudgets: true,
                     includeIncomeBreakdown: false,
-                    includeTransactionsBreakdown: false)));
+                    includeTransactionsBreakdown: false,
+                    includeSavingsBreakdown: false)));
         _budgetService.GetBudgetsAsync(Arg.Any<CancellationToken>())
             .Returns([budget]);
         _budgetService.GetBudgetItemsAsync(Arg.Any<CancellationToken>())
@@ -306,7 +307,12 @@ public sealed class DocumentGenerationServiceTests
             Assert.That(reportText, Does.Contain("Budget performance overview"));
             Assert.That(reportText, Does.Not.Contain("Income breakdown"));
             Assert.That(reportText, Does.Not.Contain("Transaction appendix"));
+            Assert.That(reportText, Does.Not.Contain("Savings account health"));
+            Assert.That(reportText, Does.Not.Contain("Savings progress"));
         });
+        await _savingsService.DidNotReceive().GetSavingsAccountsAsync(Arg.Any<CancellationToken>());
+        await _savingsService.DidNotReceive().GetAccountMovementsAsync(Arg.Any<CancellationToken>());
+        await _savingsService.DidNotReceive().GetGoalsAsync(Arg.Any<CancellationToken>());
     }
 
     [Test]

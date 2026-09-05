@@ -23,7 +23,7 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
 {
     private const string ContentType = "application/pdf";
     private const string BudgetsFolder = "Budgets";
-    private const int BudgetDocumentStorageVersion = 14;
+    private const int BudgetDocumentStorageVersion = 15;
     private const string IncomeSystemBudgetName = "Other Income";
     private const string UnallocatedSystemBudgetName = "Unallocated transactions";
     private const string LegacyUnallocatedSystemBudgetName = "Unallocated spend";
@@ -238,15 +238,20 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
             allBudgetItems,
             GetSpendingAnalysisPeriodCount(spendingAnalysisPeriod),
             ct);
-        var savingsAccounts = await _savingsService.GetSavingsAccountsAsync(ct);
-        var savingsMovements = await _savingsService.GetAccountMovementsAsync(ct);
-        var savingsGoals = await _savingsService.GetGoalsAsync(ct);
-        var savings = BuildSavingsReport(
-            selectedBudget,
-            savingsAccounts,
-            savingsMovements,
-            GetSavingsContributionPeriodCount(savingsContributionPeriod));
-        var savingsProgress = BuildSavingsProgressReport(selectedBudget, savingsGoals);
+        var savings = new SavingsReportData([], []);
+        var savingsProgress = new SavingsProgressReportData(selectedBudget.Month, []);
+        if (reportContent.IncludeSavingsBreakdown)
+        {
+            var savingsAccounts = await _savingsService.GetSavingsAccountsAsync(ct);
+            var savingsMovements = await _savingsService.GetAccountMovementsAsync(ct);
+            var savingsGoals = await _savingsService.GetGoalsAsync(ct);
+            savings = BuildSavingsReport(
+                selectedBudget,
+                savingsAccounts,
+                savingsMovements,
+                GetSavingsContributionPeriodCount(savingsContributionPeriod));
+            savingsProgress = BuildSavingsProgressReport(selectedBudget, savingsGoals);
+        }
         var report = new BudgetReportData(
             selectedBudget,
             categories,
@@ -527,8 +532,11 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
         CategoryPage(document, report, ct);
         SpendingAnalysisPage(document, report, analysis, ct);
         DailySpendPages(document, report, analysis, ct);
-        SavingsAccountHealthPage(document, report, ct);
-        SavingsProgressPage(document, report, ct);
+        if (report.ReportContent.IncludeSavingsBreakdown)
+        {
+            SavingsAccountHealthPage(document, report, ct);
+            SavingsProgressPage(document, report, ct);
+        }
         if (report.ReportContent.IncludeTransactionsBreakdown)
         {
             TransactionPages(document, report, ct);
@@ -2068,7 +2076,7 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
             .ToList();
         var observedMaximum = balances.DefaultIfEmpty(0m).Max();
         var observedMinimum = balances.DefaultIfEmpty(0m).Min();
-        var axisMaximum = NiceAxisMaximum(Math.Max(1m, observedMaximum), tickCount);
+        var axisMaximum = NiceAxisMaximum(Math.Max(1m, observedMaximum) * 1.15m, tickCount);
         var axisMinimum = observedMinimum < 0m
             ? -NiceAxisMaximum(Math.Abs(observedMinimum), tickCount)
             : 0m;
@@ -2167,7 +2175,7 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
             .ToList();
         var observedMaximum = balances.DefaultIfEmpty(0m).Max();
         var observedMinimum = balances.DefaultIfEmpty(0m).Min();
-        var axisMaximum = NiceAxisMaximum(Math.Max(1m, observedMaximum), tickCount);
+        var axisMaximum = NiceAxisMaximum(Math.Max(1m, observedMaximum) * 1.15m, tickCount);
         var axisMinimum = observedMinimum < 0m
             ? -NiceAxisMaximum(Math.Abs(observedMinimum), tickCount)
             : 0m;
@@ -2539,7 +2547,7 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
         SpendingAnalysisPeriod spendingAnalysisPeriod,
         SavingsContributionPeriod savingsContributionPeriod,
         BudgetReportContentSettings reportContent) =>
-        $"budget-document:v{BudgetDocumentStorageVersion}:{budget.Id}:{budget.Month:yyyy-MM}:{reportType}:spending-{spendingAnalysisPeriod}:savings-{savingsContributionPeriod}:income-{reportContent.IncludeIncomeBreakdown}:transactions-{reportContent.IncludeTransactionsBreakdown}";
+        $"budget-document:v{BudgetDocumentStorageVersion}:{budget.Id}:{budget.Month:yyyy-MM}:{reportType}:spending-{spendingAnalysisPeriod}:savings-{savingsContributionPeriod}:income-{reportContent.IncludeIncomeBreakdown}:transactions-{reportContent.IncludeTransactionsBreakdown}:savings-content-{reportContent.IncludeSavingsBreakdown}";
 
     private static int GetSpendingAnalysisPeriodCount(SpendingAnalysisPeriod period)
     {

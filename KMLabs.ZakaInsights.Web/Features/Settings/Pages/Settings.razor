@@ -561,6 +561,18 @@
                                                          Disabled="@(isLoadingFinancialSettings || isSavingFinancialSettings)"
                                                          Color="Color.Primary" />
                                         </div>
+
+                                        <div class="settings-row">
+                                            <div>
+                                                <strong>Savings breakdown</strong>
+                                                <span>Include savings account health and goal progress in generated reports.</span>
+                                            </div>
+                                            <MudCheckBox T="bool"
+                                                         Value="includeSavingsBreakdown"
+                                                         ValueChanged="SetSavingsBreakdownAsync"
+                                                         Disabled="@(isLoadingFinancialSettings || isSavingFinancialSettings)"
+                                                         Color="Color.Primary" />
+                                        </div>
                                     </div>
                                 </div>
                             </MudPaper>

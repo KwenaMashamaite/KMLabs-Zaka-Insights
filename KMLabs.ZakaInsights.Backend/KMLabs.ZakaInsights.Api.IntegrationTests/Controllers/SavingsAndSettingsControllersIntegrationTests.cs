@@ -519,7 +519,8 @@ internal sealed class SettingsControllerIntegrationTests : AuthenticatedIntegrat
             new BudgetReportContentSettings(
                 includeBudgets: true,
                 includeIncomeBreakdown: true,
-                includeTransactionsBreakdown: false),
+                includeTransactionsBreakdown: false,
+                includeSavingsBreakdown: false),
             SavingsContributionPeriod.SixMonths);
         using var updateRequest = AuthorizedRequest(HttpMethod.Put, "/api/settings/financial", update);
         var updateResponse = await Client.SendAsync(updateRequest);

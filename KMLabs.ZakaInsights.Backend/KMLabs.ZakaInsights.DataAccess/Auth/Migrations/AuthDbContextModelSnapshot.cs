@@ -260,6 +260,11 @@ namespace KMLabs.ZakaInsights.DataAccess.Auth.Migrations
                         .HasColumnType("boolean")
                         .HasDefaultValue(true);
 
+                    b.Property<bool>("BudgetReportSavingsBreakdownEnabled")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true);
+
                     b.Property<bool>("BudgetReportTransactionsBreakdownEnabled")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("boolean")
