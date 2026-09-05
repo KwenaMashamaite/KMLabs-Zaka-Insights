@@ -37,6 +37,18 @@ namespace KMLabs.ZakaInsights.Application.Interfaces
         Task<SavingsGoal> CreateGoalAsync(CreateSavingsGoalRequest request, CancellationToken ct = default);
 
         /// <summary>
+        /// Updates an in-progress savings goal while preserving its account and accumulated balances.
+        /// </summary>
+        /// <param name="goalId">The savings goal identifier.</param>
+        /// <param name="request">The updated goal details.</param>
+        /// <param name="ct">A token used to cancel the request.</param>
+        /// <returns>The updated savings goal.</returns>
+        Task<SavingsGoal> UpdateGoalAsync(
+            int goalId,
+            UpdateSavingsGoalRequest request,
+            CancellationToken ct = default);
+
+        /// <summary>
         /// Gets savings targets created by the user.
         /// </summary>
         /// <param name="ct">A token used to cancel the request.</param>

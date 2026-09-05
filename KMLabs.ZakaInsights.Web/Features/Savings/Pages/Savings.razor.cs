@@ -31,7 +31,9 @@ namespace KMLabs.ZakaInsights.Web.Features.Savings.Pages
         private string? goalListSearch;
         private string? goalName;
         private decimal? goalTargetAmount;
-        private DateTime? goalTargetDate = DateTime.Today.AddMonths(6);
+        private int? goalStartMonth = DateTime.Today.Month;
+        private int? goalEndMonth = Math.Min(DateTime.Today.Month + 5, 12);
+        private int? editingGoalId;
         private int? selectedGoalId;
         private int? editingTargetId;
         private string? targetAccountNumber;
@@ -170,6 +172,10 @@ namespace KMLabs.ZakaInsights.Web.Features.Savings.Pages
 
         private bool CanManageTargets => SelectedGoal?.Status == "In progress";
 
+        private bool CanEditGoal =>
+            SelectedGoal?.Status == "In progress" &&
+            !SelectedGoal.CompletedAtUtc.HasValue;
+
         private bool CanCloseGoalEarly => SelectedGoal?.Status == "In progress" &&
             SelectedGoal.TargetAmount > 0m &&
             SelectedGoal.SavedAmount >= SelectedGoal.TargetAmount;
@@ -177,15 +183,53 @@ namespace KMLabs.ZakaInsights.Web.Features.Savings.Pages
         private bool ShouldShowGoalPanel =>
             false;
 
-        private bool IsCreateGoalDisabled =>
+        private bool IsGoalSaveDisabled =>
             isLoading ||
             isSavingAction ||
-            ActiveGoal != null ||
-            string.IsNullOrWhiteSpace(selectedAccountNumber) ||
-            string.IsNullOrWhiteSpace(goalName) ||
-            goalTargetAmount is null or <= 0m ||
-            goalTargetDate is null ||
-            goalTargetDate.Value.Date < DateTime.Today;
+            GoalValidationMessage != null;
+
+        private string? GoalValidationMessage
+        {
+            get
+            {
+                if (isLoading)
+                {
+                    return "Savings data is still loading.";
+                }
+
+                if (string.IsNullOrWhiteSpace(selectedAccountNumber))
+                {
+                    return "Select a savings account before creating a goal.";
+                }
+
+                if (string.IsNullOrWhiteSpace(goalName))
+                {
+                    return "Enter a name for this savings goal.";
+                }
+
+                if (goalTargetAmount is null or <= 0m)
+                {
+                    return "Enter a goal amount greater than zero.";
+                }
+
+                if (goalStartMonth is null || goalEndMonth is null)
+                {
+                    return "Select both a start month and a due month.";
+                }
+
+                if (goalStartMonth.Value > goalEndMonth.Value)
+                {
+                    return "The start month cannot be after the due month.";
+                }
+
+                if (GoalDueDate.Date < DateTime.Today)
+                {
+                    return "The due month cannot be in the past.";
+                }
+
+                return null;
+            }
+        }
 
         private IReadOnlyList<SavingsMetric> SavingsMetrics =>
         [
@@ -246,6 +290,21 @@ namespace KMLabs.ZakaInsights.Web.Features.Savings.Pages
         private DateTime MinimumDate => DateTime.Today;
 
         private DateTime? MaximumTargetDate => SelectedGoal?.TargetDate.Date;
+
+        private static int CurrentGoalYear => DateTime.Today.Year;
+
+        private DateTime GoalStartDate => new(CurrentGoalYear, goalStartMonth ?? 1, 1);
+
+        private DateTime GoalDueDate => new(
+            CurrentGoalYear,
+            goalEndMonth ?? 1,
+            DateTime.DaysInMonth(CurrentGoalYear, goalEndMonth ?? 1));
+
+        private static IEnumerable<int> GoalMonths => Enumerable.Range(1, 12);
+
+        private string GoalDialogTitle => editingGoalId.HasValue ? "Edit goal" : "New goal";
+
+        private string GoalSaveButtonText => editingGoalId.HasValue ? "Save changes" : "Create goal";
 
         private string SelectedAccountLabel => savingsAccounts
             .FirstOrDefault(account => string.Equals(account.AccountNumber, selectedAccountNumber, StringComparison.OrdinalIgnoreCase)) is { } account
@@ -372,14 +431,32 @@ namespace KMLabs.ZakaInsights.Web.Features.Savings.Pages
 
         private void OpenGoalDialog()
         {
-            if (string.IsNullOrWhiteSpace(selectedAccountNumber) || ActiveGoal != null)
+            if (string.IsNullOrWhiteSpace(selectedAccountNumber))
             {
                 return;
             }
 
             goalName = null;
             goalTargetAmount = null;
-            goalTargetDate = DateTime.Today.AddMonths(6);
+            editingGoalId = null;
+            goalStartMonth = DateTime.Today.Month;
+            goalEndMonth = Math.Min(DateTime.Today.Month + 5, 12);
+            actionErrorMessage = null;
+            isGoalDialogOpen = true;
+        }
+
+        private void OpenEditGoalDialog()
+        {
+            if (!CanEditGoal || SelectedGoal == null)
+            {
+                return;
+            }
+
+            editingGoalId = SelectedGoal.Id;
+            goalName = SelectedGoal.Name;
+            goalTargetAmount = SelectedGoal.TargetAmount;
+            goalStartMonth = SelectedGoal.StartDate.Month;
+            goalEndMonth = SelectedGoal.TargetDate.Month;
             actionErrorMessage = null;
             isGoalDialogOpen = true;
         }
@@ -387,9 +464,11 @@ namespace KMLabs.ZakaInsights.Web.Features.Savings.Pages
         private void CloseGoalDialog()
         {
             isGoalDialogOpen = false;
+            editingGoalId = null;
             goalName = null;
             goalTargetAmount = null;
-            goalTargetDate = DateTime.Today.AddMonths(6);
+            goalStartMonth = DateTime.Today.Month;
+            goalEndMonth = Math.Min(DateTime.Today.Month + 5, 12);
         }
 
         private void OpenAllocationDialog()
@@ -473,28 +552,46 @@ namespace KMLabs.ZakaInsights.Web.Features.Savings.Pages
             isTargetDialogOpen = true;
         }
 
-        private async Task AddGoal()
+        private async Task SaveGoal()
         {
-            if (IsCreateGoalDisabled)
+            if (IsGoalSaveDisabled)
             {
                 return;
             }
 
             await ExecuteSavingsActionAsync(async () =>
             {
-                var request = new CreateSavingsGoalRequest(
-                    selectedAccountNumber,
-                    goalName!.Trim(),
-                    goalTargetAmount!.Value,
-                    goalTargetDate!.Value);
+                if (editingGoalId.HasValue)
+                {
+                    var request = new UpdateSavingsGoalRequest(
+                        goalName!.Trim(),
+                        goalTargetAmount!.Value,
+                        GoalStartDate,
+                        GoalDueDate);
 
-                await ZakaInsightsClient.PostAsync<CreateSavingsGoalRequest, SavingsGoal>(
-                    "api/savings/goals",
-                    request);
+                    await ZakaInsightsClient.PutAsync<UpdateSavingsGoalRequest, SavingsGoal>(
+                        $"api/savings/goals/{editingGoalId.Value}",
+                        request);
+                }
+                else
+                {
+                    var request = new CreateSavingsGoalRequest(
+                        selectedAccountNumber,
+                        goalName!.Trim(),
+                        goalTargetAmount!.Value,
+                        GoalStartDate,
+                        GoalDueDate);
 
+                    await ZakaInsightsClient.PostAsync<CreateSavingsGoalRequest, SavingsGoal>(
+                        "api/savings/goals",
+                        request);
+                }
+
+                editingGoalId = null;
                 goalName = null;
                 goalTargetAmount = null;
-                goalTargetDate = DateTime.Today.AddMonths(6);
+                goalStartMonth = DateTime.Today.Month;
+                goalEndMonth = Math.Min(DateTime.Today.Month + 5, 12);
                 isGoalDialogOpen = false;
                 await LoadSavingsAsync();
             });
@@ -511,6 +608,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Savings.Pages
             {
                 var request = new CreateSavingsTargetRequest(
                     SelectedGoal!.AccountNumber,
+                    SelectedGoal.Id,
                     targetName!.Trim(),
                     targetAmount!.Value,
                     targetDate!.Value);
@@ -974,7 +1072,12 @@ namespace KMLabs.ZakaInsights.Web.Features.Savings.Pages
         {
             return goal.CompletedAtUtc.HasValue
                 ? $"Completed {FormatDate(goal.CompletedAtUtc.Value)}"
-                : $"Due {FormatDate(goal.TargetDate)}";
+                : $"From {FormatDate(goal.StartDate)} to {FormatDate(goal.TargetDate)}";
+        }
+
+        private static string GetGoalMonthName(int month)
+        {
+            return CultureInfo.CurrentCulture.DateTimeFormat.GetMonthName(month);
         }
 
         private enum SavingsView

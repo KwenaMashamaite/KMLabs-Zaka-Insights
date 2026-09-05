@@ -49,6 +49,9 @@ namespace KMLabs.ZakaInsights.DataAccess.Savings.Configurations
 
             builder.Property(x => x.CompletedAtUtc);
 
+            builder.Property(x => x.StartDate)
+                .IsRequired();
+
             builder.Property(x => x.TargetDate)
                 .IsRequired();
 

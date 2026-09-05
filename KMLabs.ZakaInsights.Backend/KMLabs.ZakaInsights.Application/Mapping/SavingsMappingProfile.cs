@@ -24,6 +24,7 @@ namespace KMLabs.ZakaInsights.Application.Mapping
                 .ForCtorParam(nameof(SavingsGoal.AutoCommitAllocations), options => options.MapFrom(source => source.Goal.AutoCommitAllocations))
                 .ForCtorParam(nameof(SavingsGoal.CreatedAtUtc), options => options.MapFrom(source => source.Goal.CreatedAtUtc))
                 .ForCtorParam(nameof(SavingsGoal.CompletedAtUtc), options => options.MapFrom(source => source.Goal.CompletedAtUtc))
+                .ForCtorParam(nameof(SavingsGoal.StartDate), options => options.MapFrom(source => source.Goal.StartDate))
                 .ForCtorParam(nameof(SavingsGoal.TargetDate), options => options.MapFrom(source => source.Goal.TargetDate))
                 .ForCtorParam(nameof(SavingsGoal.Targets), options => options.MapFrom(source => source.Targets));
 

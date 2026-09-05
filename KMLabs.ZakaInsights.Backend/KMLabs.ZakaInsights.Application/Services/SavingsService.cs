@@ -156,10 +156,7 @@ namespace KMLabs.ZakaInsights.Application.Services
                 throw new InvalidOperationException("Savings goal amount must be greater than zero.");
             }
 
-            if (request.TargetDate.Date < DateTime.UtcNow.Date)
-            {
-                throw new InvalidOperationException("Savings goal date cannot be in the past.");
-            }
+            var (startDate, targetDate) = NormalizeGoalPeriod(request.StartDate, request.TargetDate);
 
             var goals = await _savingsDb.Goals
                 .Include(goal => goal.Targets)
@@ -173,9 +170,12 @@ namespace KMLabs.ZakaInsights.Application.Services
 
             await RefreshGoalStatusesAsync(goals, savingsAccounts, ct);
 
-            if (goals.Any(goal => goal.Status == GoalInProgress))
+            if (goals.Any(goal =>
+                    goal.Status == GoalInProgress &&
+                    goal.StartDate.Date <= targetDate.Date &&
+                    goal.TargetDate.Date >= startDate.Date))
             {
-                throw new InvalidOperationException("You can only have one active savings goal per account. Create a new goal once the current goal for this account is met or failed.");
+                throw new InvalidOperationException("Savings goal period overlaps an existing active goal for this account. Choose a different start or due month.");
             }
 
             var goal = new SavingsGoalEntity
@@ -187,11 +187,93 @@ namespace KMLabs.ZakaInsights.Application.Services
                 TargetAmount = request.TargetAmount,
                 OpeningBalance = savingsAccounts[accountNumber].CurrentBalance,
                 AutoCommitAllocations = false,
-                TargetDate = AsUtcDate(request.TargetDate),
+                StartDate = startDate,
+                TargetDate = targetDate,
                 CreatedAtUtc = DateTime.UtcNow
             };
 
             _savingsDb.Goals.Add(goal);
+            await _savingsDb.SaveChangesAsync(ct);
+
+            return MapGoal(goal, savingsAccounts);
+        }
+
+        /// <inheritdoc />
+        public async Task<SavingsGoal> UpdateGoalAsync(
+            int goalId,
+            UpdateSavingsGoalRequest request,
+            CancellationToken ct = default)
+        {
+            var savingsAccounts = await GetSavingsAccountLookupAsync(ct);
+            var goal = await _savingsDb.Goals
+                .Include(goal => goal.Targets)
+                .ThenInclude(target => target.Allocations)
+                .Include(goal => goal.AllocationCommits)
+                .ThenInclude(commit => commit.Allocations)
+                .FirstOrDefaultAsync(goal =>
+                    goal.UserId == _currentUser.UserId &&
+                    goal.Id == goalId,
+                    ct);
+
+            if (goal == null)
+            {
+                throw new InvalidOperationException("Savings goal not found.");
+            }
+
+            var goals = await _savingsDb.Goals
+                .Include(item => item.Targets)
+                .ThenInclude(target => target.Allocations)
+                .Include(item => item.AllocationCommits)
+                .ThenInclude(commit => commit.Allocations)
+                .Where(item =>
+                    item.UserId == _currentUser.UserId &&
+                    item.AccountNumber == goal.AccountNumber)
+                .ToListAsync(ct);
+
+            await RefreshGoalStatusesAsync(goals, savingsAccounts, ct);
+
+            if (goal.Status != GoalInProgress)
+            {
+                throw new InvalidOperationException("Only an in-progress savings goal can be edited.");
+            }
+
+            if (string.IsNullOrWhiteSpace(request.Name))
+            {
+                throw new InvalidOperationException("Savings goal name is required.");
+            }
+
+            if (request.TargetAmount <= 0m)
+            {
+                throw new InvalidOperationException("Savings goal amount must be greater than zero.");
+            }
+
+            var savedAmount = GetGoalSavedAmount(goal, savingsAccounts);
+            if (request.TargetAmount < savedAmount)
+            {
+                throw new InvalidOperationException("Savings goal amount cannot be less than the amount already saved.");
+            }
+
+            var targetAmount = goal.Targets.Sum(target => target.TargetAmount);
+            if (request.TargetAmount < targetAmount)
+            {
+                throw new InvalidOperationException("Savings goal amount cannot be less than its existing target amounts.");
+            }
+
+            var (startDate, targetDate) = NormalizeGoalPeriod(request.StartDate, request.TargetDate);
+            if (goals.Any(item =>
+                    item.Id != goalId &&
+                    item.Status == GoalInProgress &&
+                    item.StartDate.Date <= targetDate.Date &&
+                    item.TargetDate.Date >= startDate.Date))
+            {
+                throw new InvalidOperationException("Savings goal period overlaps an existing active goal for this account. Choose a different start or due month.");
+            }
+
+            goal.Name = request.Name.Trim();
+            goal.TargetAmount = request.TargetAmount;
+            goal.StartDate = startDate;
+            goal.TargetDate = targetDate;
+
             await _savingsDb.SaveChangesAsync(ct);
 
             return MapGoal(goal, savingsAccounts);
@@ -223,7 +305,7 @@ namespace KMLabs.ZakaInsights.Application.Services
         {
             var savingsAccounts = await GetSavingsAccountLookupAsync(ct);
             var accountNumber = ValidateAccountNumber(request.AccountNumber, savingsAccounts);
-            var activeGoal = await GetActiveGoalEntityAsync(accountNumber, savingsAccounts, ct);
+            var activeGoal = await GetGoalEntityAsync(request.GoalId, accountNumber, savingsAccounts, ct);
 
             if (activeGoal == null)
             {
@@ -472,7 +554,8 @@ namespace KMLabs.ZakaInsights.Application.Services
             return goal ?? throw new InvalidOperationException("Savings goal not found.");
         }
 
-        private async Task<SavingsGoalEntity?> GetActiveGoalEntityAsync(
+        private async Task<SavingsGoalEntity?> GetGoalEntityAsync(
+            int goalId,
             string accountNumber,
             IReadOnlyDictionary<string, SavingsAccountInfo> savingsAccounts,
             CancellationToken ct)
@@ -484,7 +567,8 @@ namespace KMLabs.ZakaInsights.Application.Services
                 .ThenInclude(commit => commit.Allocations)
                 .Where(goal =>
                     goal.UserId == _currentUser.UserId &&
-                    goal.AccountNumber == accountNumber)
+                    goal.AccountNumber == accountNumber &&
+                    goal.Id == goalId)
                 .ToListAsync(ct);
 
             await RefreshGoalStatusesAsync(goals, savingsAccounts, ct);
@@ -572,6 +656,46 @@ namespace KMLabs.ZakaInsights.Application.Services
             }
         }
 
+        private static (DateTime StartDate, DateTime TargetDate) NormalizeGoalPeriod(
+            DateTime startDate,
+            DateTime targetDate)
+        {
+            var currentYear = DateTime.UtcNow.Year;
+            if (startDate.Year != currentYear || targetDate.Year != currentYear)
+            {
+                throw new InvalidOperationException("Savings goal start and due months must be in the current year.");
+            }
+
+            var normalizedStartDate = new DateTime(
+                startDate.Year,
+                startDate.Month,
+                1,
+                0,
+                0,
+                0,
+                DateTimeKind.Utc);
+            var normalizedTargetDate = new DateTime(
+                targetDate.Year,
+                targetDate.Month,
+                DateTime.DaysInMonth(targetDate.Year, targetDate.Month),
+                0,
+                0,
+                0,
+                DateTimeKind.Utc);
+
+            if (normalizedStartDate > normalizedTargetDate)
+            {
+                throw new InvalidOperationException("Savings goal start month cannot be after the due month.");
+            }
+
+            if (normalizedTargetDate.Date < DateTime.UtcNow.Date)
+            {
+                throw new InvalidOperationException("Savings goal due month cannot be in the past.");
+            }
+
+            return (normalizedStartDate, normalizedTargetDate);
+        }
+
         private SavingsGoal MapGoal(
             SavingsGoalEntity goal,
             IReadOnlyDictionary<string, SavingsAccountInfo> savingsAccounts)
@@ -657,7 +781,7 @@ namespace KMLabs.ZakaInsights.Application.Services
         {
             var savedAmount = GetGoalSavedAmount(goal, savingsAccounts);
 
-            if (goal.TargetDate.Date > DateTime.UtcNow.Date)
+            if (goal.TargetDate.Date >= DateTime.UtcNow.Date)
             {
                 return GoalInProgress;
             }
@@ -875,7 +999,7 @@ namespace KMLabs.ZakaInsights.Application.Services
             IReadOnlyDictionary<string, SavingsAccountInfo> savingsAccounts)
         {
             if (goal.ClosingBalance.HasValue ||
-                goal.TargetDate.Date > DateTime.UtcNow.Date)
+                goal.TargetDate.Date >= DateTime.UtcNow.Date)
             {
                 return false;
             }

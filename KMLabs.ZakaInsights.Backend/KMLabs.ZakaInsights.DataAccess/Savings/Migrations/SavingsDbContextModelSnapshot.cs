@@ -143,6 +143,9 @@ namespace KMLabs.ZakaInsights.DataAccess.Savings.Migrations
                         .HasPrecision(18, 2)
                         .HasColumnType("text");
 
+                    b.Property<DateTime>("StartDate")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasMaxLength(32)

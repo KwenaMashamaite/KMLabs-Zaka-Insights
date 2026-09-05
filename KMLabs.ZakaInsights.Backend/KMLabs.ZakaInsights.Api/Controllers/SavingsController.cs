@@ -97,6 +97,33 @@ namespace KMLabs.ZakaInsights.Api.Controllers
         }
 
         /// <summary>
+        /// Updates an in-progress savings goal.
+        /// </summary>
+        /// <param name="id">The savings goal identifier.</param>
+        /// <param name="request">The updated savings goal details.</param>
+        /// <param name="ct">Stops the request when the client disconnects.</param>
+        /// <returns>The updated savings goal.</returns>
+        [HttpPut("goals/{id:int}")]
+        public async Task<IActionResult> UpdateGoal(
+            int id,
+            [FromBody] UpdateSavingsGoalRequest request,
+            CancellationToken ct)
+        {
+            try
+            {
+                var goal = await _savingsService.UpdateGoalAsync(id, request, ct);
+                var result = ApiResponse<SavingsGoal>.SuccessResponse("Savings goal updated successfully.", goal);
+
+                return Ok(result);
+            }
+            catch (InvalidOperationException ex)
+            {
+                var result = ApiResponse<object>.ErrorResponse(ex.Message);
+                return BadRequest(result);
+            }
+        }
+
+        /// <summary>
         /// Gets savings targets.
         /// </summary>
         /// <param name="ct">Stops the request when the client disconnects.</param>

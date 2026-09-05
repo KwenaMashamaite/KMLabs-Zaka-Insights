@@ -36,6 +36,7 @@ internal sealed class SavingsControllerIntegrationTests : AuthenticatedIntegrati
         true,
         new DateTime(2026, 1, 1, 9, 0, 0, DateTimeKind.Utc),
         null,
+        new DateTime(2026, 1, 1),
         new DateTime(2026, 12, 31),
         [Target]);
 
@@ -68,6 +69,11 @@ internal sealed class SavingsControllerIntegrationTests : AuthenticatedIntegrati
                 Arg.Any<CreateSavingsGoalRequest>(),
                 Arg.Any<CancellationToken>())
             .Returns(Goal);
+        Factory.SavingsService.UpdateGoalAsync(
+                Arg.Any<int>(),
+                Arg.Any<UpdateSavingsGoalRequest>(),
+                Arg.Any<CancellationToken>())
+            .Returns(Goal);
         Factory.SavingsService.CreateTargetAsync(
                 Arg.Any<CreateSavingsTargetRequest>(),
                 Arg.Any<CancellationToken>())
@@ -97,6 +103,7 @@ internal sealed class SavingsControllerIntegrationTests : AuthenticatedIntegrati
     [TestCase("GET", "/api/savings/contributions")]
     [TestCase("GET", "/api/savings/goals")]
     [TestCase("POST", "/api/savings/goals")]
+    [TestCase("PUT", "/api/savings/goals/7")]
     [TestCase("GET", "/api/savings/targets")]
     [TestCase("POST", "/api/savings/targets")]
     [TestCase("PUT", "/api/savings/targets/12")]
@@ -167,6 +174,7 @@ internal sealed class SavingsControllerIntegrationTests : AuthenticatedIntegrati
             "SAVE-001",
             "Financial buffer",
             50_000m,
+            new DateTime(2026, 1, 1),
             new DateTime(2026, 12, 31));
         using var request = AuthorizedRequest(HttpMethod.Post, "/api/savings/goals", input);
 
@@ -180,23 +188,48 @@ internal sealed class SavingsControllerIntegrationTests : AuthenticatedIntegrati
     }
 
     [Test]
-    public async Task CreateGoal_WhenAccountHasActiveGoal_ReturnsBadRequest()
+    public async Task CreateGoal_WhenServiceRejectsOverlappingPeriod_ReturnsBadRequest()
     {
         Factory.SavingsService.CreateGoalAsync(
                 Arg.Any<CreateSavingsGoalRequest>(),
                 Arg.Any<CancellationToken>())
-            .Returns<SavingsGoal>(_ => throw new InvalidOperationException("The account already has an active goal."));
+            .Returns<SavingsGoal>(_ => throw new InvalidOperationException("Savings goal period overlaps an existing active goal for this account. Choose a different start or due month."));
         using var request = AuthorizedRequest(
             HttpMethod.Post,
             "/api/savings/goals",
-            new CreateSavingsGoalRequest("SAVE-001", "Other", 10_000m, new DateTime(2027, 1, 1)));
+            new CreateSavingsGoalRequest(
+                "SAVE-001",
+                "Other",
+                10_000m,
+                new DateTime(2026, 4, 1),
+                new DateTime(2026, 9, 30)));
 
         var response = await Client.SendAsync(request);
 
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
         Assert.That(
             (await ReadAsync<object>(response)).Message,
-            Is.EqualTo("The account already has an active goal."));
+            Is.EqualTo("Savings goal period overlaps an existing active goal for this account. Choose a different start or due month."));
+    }
+
+    [Test]
+    public async Task UpdateGoal_ForwardsAllFieldsAndReturnsGoal()
+    {
+        var input = new UpdateSavingsGoalRequest(
+            "Updated reserve",
+            60_000m,
+            new DateTime(2026, 3, 14),
+            new DateTime(2026, 11, 6));
+        using var request = AuthorizedRequest(HttpMethod.Put, "/api/savings/goals/7", input);
+
+        var response = await Client.SendAsync(request);
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        Assert.That((await ReadAsync<SavingsGoal>(response)).Data!.Id, Is.EqualTo(7));
+        await Factory.SavingsService.Received(1).UpdateGoalAsync(
+            7,
+            Arg.Is<UpdateSavingsGoalRequest>(value => value == input),
+            Arg.Any<CancellationToken>());
     }
 
     [Test]
@@ -220,6 +253,7 @@ internal sealed class SavingsControllerIntegrationTests : AuthenticatedIntegrati
     {
         var create = new CreateSavingsTargetRequest(
             "SAVE-001",
+            7,
             "Emergency fund",
             30_000m,
             new DateTime(2026, 12, 31));
@@ -254,7 +288,7 @@ internal sealed class SavingsControllerIntegrationTests : AuthenticatedIntegrati
         using var createRequest = AuthorizedRequest(
             HttpMethod.Post,
             "/api/savings/targets",
-            new CreateSavingsTargetRequest("SAVE-001", "Too much", 99_000m, new DateTime(2027, 1, 1)));
+            new CreateSavingsTargetRequest("SAVE-001", 7, "Too much", 99_000m, new DateTime(2027, 1, 1)));
         var createResponse = await Client.SendAsync(createRequest);
         Assert.That(createResponse.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
         Assert.That(
