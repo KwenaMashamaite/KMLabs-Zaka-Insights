@@ -61,7 +61,8 @@ namespace KMLabs.ZakaInsights.Application.Services
             return new FinancialSettings(
                 settings?.InternalTransferMatchingEnabled ?? true,
                 settings?.CrossBankTransferMatchingEnabled ?? true,
-                ToSpendingAnalysisPeriod(settings?.SpendingAnalysisPeriod));
+                ToSpendingAnalysisPeriod(settings?.SpendingAnalysisPeriod),
+                ToBudgetReportContentSettings(settings));
         }
 
         /// <inheritdoc />
@@ -69,9 +70,16 @@ namespace KMLabs.ZakaInsights.Application.Services
             FinancialSettings settings,
             CancellationToken ct = default)
         {
+            var reportContent = settings.ReportContent ?? new BudgetReportContentSettings();
+
             if (!Enum.IsDefined(settings.SpendingAnalysisPeriod))
             {
                 throw new InvalidOperationException("Select a valid spending analysis period.");
+            }
+
+            if (!reportContent.IncludeBudgets)
+            {
+                throw new InvalidOperationException("Budgets must be included in generated reports.");
             }
 
             var entity = await _authDb.UserSettings
@@ -89,6 +97,8 @@ namespace KMLabs.ZakaInsights.Application.Services
             entity.InternalTransferMatchingEnabled = settings.InternalTransferMatchingEnabled;
             entity.CrossBankTransferMatchingEnabled = settings.CrossBankTransferMatchingEnabled;
             entity.SpendingAnalysisPeriod = settings.SpendingAnalysisPeriod;
+            entity.BudgetReportIncomeBreakdownEnabled = reportContent.IncludeIncomeBreakdown;
+            entity.BudgetReportTransactionsBreakdownEnabled = reportContent.IncludeTransactionsBreakdown;
             entity.UpdatedAt = DateTime.UtcNow;
 
             await _authDb.SaveChangesAsync(ct);
@@ -96,7 +106,8 @@ namespace KMLabs.ZakaInsights.Application.Services
             return new FinancialSettings(
                 entity.InternalTransferMatchingEnabled,
                 entity.CrossBankTransferMatchingEnabled,
-                entity.SpendingAnalysisPeriod);
+                entity.SpendingAnalysisPeriod,
+                ToBudgetReportContentSettings(entity));
         }
 
         /// <inheritdoc />
@@ -284,6 +295,14 @@ namespace KMLabs.ZakaInsights.Application.Services
             return value.HasValue && Enum.IsDefined(value.Value)
                 ? value.Value
                 : SpendingAnalysisPeriod.PreviousMonth;
+        }
+
+        private static BudgetReportContentSettings ToBudgetReportContentSettings(UserSettings? settings)
+        {
+            return new BudgetReportContentSettings(
+                includeBudgets: true,
+                includeIncomeBreakdown: settings?.BudgetReportIncomeBreakdownEnabled ?? true,
+                includeTransactionsBreakdown: settings?.BudgetReportTransactionsBreakdownEnabled ?? true);
         }
     }
 }

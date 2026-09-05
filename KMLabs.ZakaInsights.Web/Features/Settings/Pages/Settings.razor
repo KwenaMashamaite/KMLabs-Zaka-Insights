@@ -478,7 +478,7 @@
                                 <div class="settings-panel-header">
                                     <div>
                                         <h2>Budget report generation</h2>
-                                        <p>Choose how much previous-period spending appears in generated budget reports.</p>
+                                        <p>Choose which sections and previous-period spending appear in generated budget reports.</p>
                                     </div>
                                 </div>
 
@@ -498,6 +498,41 @@
                                         <MudSelectItem T="SpendingAnalysisPeriod" Value="SpendingAnalysisPeriod.ThreeMonths">3 months</MudSelectItem>
                                         <MudSelectItem T="SpendingAnalysisPeriod" Value="SpendingAnalysisPeriod.SixMonths">6 months</MudSelectItem>
                                     </MudSelect>
+                                </div>
+
+                                <div class="settings-row">
+                                    <div>
+                                        <strong>Budgets</strong>
+                                        <span>Budget performance is always included in generated reports.</span>
+                                    </div>
+                                    <MudCheckBox T="bool"
+                                                 Value="includeBudgets"
+                                                 Disabled="true"
+                                                 Color="Color.Primary" />
+                                </div>
+
+                                <div class="settings-row">
+                                    <div>
+                                        <strong>Income breakdown</strong>
+                                        <span>Include income sources and salary details in generated reports.</span>
+                                    </div>
+                                    <MudCheckBox T="bool"
+                                                 Value="includeIncomeBreakdown"
+                                                 ValueChanged="SetIncomeBreakdownAsync"
+                                                 Disabled="@(isLoadingFinancialSettings || isSavingFinancialSettings)"
+                                                 Color="Color.Primary" />
+                                </div>
+
+                                <div class="settings-row">
+                                    <div>
+                                        <strong>Transactions breakdown</strong>
+                                        <span>Include the transaction appendix grouped by budget category.</span>
+                                    </div>
+                                    <MudCheckBox T="bool"
+                                                 Value="includeTransactionsBreakdown"
+                                                 ValueChanged="SetTransactionsBreakdownAsync"
+                                                 Disabled="@(isLoadingFinancialSettings || isSavingFinancialSettings)"
+                                                 Color="Color.Primary" />
                                 </div>
                             </MudPaper>
                         }

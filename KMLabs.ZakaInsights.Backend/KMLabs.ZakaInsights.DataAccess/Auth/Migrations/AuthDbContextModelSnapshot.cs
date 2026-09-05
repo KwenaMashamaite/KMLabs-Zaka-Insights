@@ -255,6 +255,16 @@ namespace KMLabs.ZakaInsights.DataAccess.Auth.Migrations
                         .HasColumnType("boolean")
                         .HasDefaultValue(true);
 
+                    b.Property<bool>("BudgetReportIncomeBreakdownEnabled")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true);
+
+                    b.Property<bool>("BudgetReportTransactionsBreakdownEnabled")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true);
+
                     b.Property<bool>("CrossBankTransferMatchingEnabled")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("boolean")

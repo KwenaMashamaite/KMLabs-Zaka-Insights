@@ -88,6 +88,9 @@ internal sealed class NotificationPreferenceTests
             Assert.That(result.InternalTransferMatchingEnabled, Is.True);
             Assert.That(result.CrossBankTransferMatchingEnabled, Is.True);
             Assert.That(result.SpendingAnalysisPeriod, Is.EqualTo(SpendingAnalysisPeriod.PreviousMonth));
+            Assert.That(result.ReportContent.IncludeBudgets, Is.True);
+            Assert.That(result.ReportContent.IncludeIncomeBreakdown, Is.True);
+            Assert.That(result.ReportContent.IncludeTransactionsBreakdown, Is.True);
         });
     }
 
@@ -95,7 +98,14 @@ internal sealed class NotificationPreferenceTests
     public async Task UpdateFinancialSettingsAsync_WithSixMonthComparison_PersistsEverySetting()
     {
         var service = CreateUserSettingsService();
-        var request = new FinancialSettings(false, true, SpendingAnalysisPeriod.SixMonths);
+        var request = new FinancialSettings(
+            false,
+            true,
+            SpendingAnalysisPeriod.SixMonths,
+            new BudgetReportContentSettings(
+                includeBudgets: true,
+                includeIncomeBreakdown: false,
+                includeTransactionsBreakdown: false));
 
         var result = await service.UpdateFinancialSettingsAsync(request);
 
@@ -107,7 +117,26 @@ internal sealed class NotificationPreferenceTests
             Assert.That(persisted.InternalTransferMatchingEnabled, Is.False);
             Assert.That(persisted.CrossBankTransferMatchingEnabled, Is.True);
             Assert.That(persisted.SpendingAnalysisPeriod, Is.EqualTo(SpendingAnalysisPeriod.SixMonths));
+            Assert.That(persisted.BudgetReportIncomeBreakdownEnabled, Is.False);
+            Assert.That(persisted.BudgetReportTransactionsBreakdownEnabled, Is.False);
         });
+    }
+
+    [Test]
+    public void UpdateFinancialSettingsAsync_WhenBudgetsAreDisabled_RejectsWithoutPersistence()
+    {
+        var service = CreateUserSettingsService();
+        var request = new FinancialSettings(
+            true,
+            true,
+            SpendingAnalysisPeriod.PreviousMonth,
+            new BudgetReportContentSettings(includeBudgets: false));
+
+        var exception = Assert.ThrowsAsync<InvalidOperationException>(
+            () => service.UpdateFinancialSettingsAsync(request));
+
+        Assert.That(exception!.Message, Is.EqualTo("Budgets must be included in generated reports."));
+        Assert.That(_db.UserSettings, Is.Empty);
     }
 
     [Test]

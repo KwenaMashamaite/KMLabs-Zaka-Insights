@@ -28,6 +28,9 @@ namespace KMLabs.ZakaInsights.Web.Features.Settings.Pages
         private bool internalTransferMatchingEnabled = true;
         private bool crossBankTransferMatchingEnabled = true;
         private SpendingAnalysisPeriod spendingAnalysisPeriod = SpendingAnalysisPeriod.PreviousMonth;
+        private bool includeBudgets = true;
+        private bool includeIncomeBreakdown = true;
+        private bool includeTransactionsBreakdown = true;
         private string? errorMessage;
         private bool isLoadingFinancialSettings;
         private bool isSavingFinancialSettings;
@@ -174,8 +177,32 @@ namespace KMLabs.ZakaInsights.Web.Features.Settings.Pages
             new(
                 "Budget report generation",
                 "Financial data · Budget reports",
-                "Choose how much previous-period spending appears in generated budget reports.",
-                "Budget report generation spending analysis comparison period previous months",
+                "Choose which sections and previous-period spending appear in generated budget reports.",
+                "Budget report generation sections spending analysis comparison period previous months",
+                SettingsSection.FinancialData,
+                null,
+                FinancialDataSection.BudgetReports),
+            new(
+                "Budget report sections",
+                "Financial data · Budget reports",
+                "Choose which optional sections appear in generated budget reports.",
+                "Budget reports sections budgets salary transactions breakdown",
+                SettingsSection.FinancialData,
+                null,
+                FinancialDataSection.BudgetReports),
+            new(
+                "Income breakdown",
+                "Financial data · Budget reports",
+                "Include income sources and salary details in generated budget reports.",
+                "Income salary payslip earnings deductions cost to company",
+                SettingsSection.FinancialData,
+                null,
+                FinancialDataSection.BudgetReports),
+            new(
+                "Transactions breakdown",
+                "Financial data · Budget reports",
+                "Include transaction details in generated budget reports.",
+                "Transactions appendix budget category details",
                 SettingsSection.FinancialData,
                 null,
                 FinancialDataSection.BudgetReports),
@@ -789,6 +816,9 @@ namespace KMLabs.ZakaInsights.Web.Features.Settings.Pages
                 internalTransferMatchingEnabled = settings.InternalTransferMatchingEnabled;
                 crossBankTransferMatchingEnabled = settings.CrossBankTransferMatchingEnabled;
                 spendingAnalysisPeriod = settings.SpendingAnalysisPeriod;
+                includeBudgets = settings.ReportContent.IncludeBudgets;
+                includeIncomeBreakdown = settings.ReportContent.IncludeIncomeBreakdown;
+                includeTransactionsBreakdown = settings.ReportContent.IncludeTransactionsBreakdown;
             }
             catch (Exception ex)
             {
@@ -805,7 +835,10 @@ namespace KMLabs.ZakaInsights.Web.Features.Settings.Pages
             await SaveFinancialSettingsAsync(
                 enabled,
                 crossBankTransferMatchingEnabled,
-                spendingAnalysisPeriod);
+                spendingAnalysisPeriod,
+                includeBudgets,
+                includeIncomeBreakdown,
+                includeTransactionsBreakdown);
         }
 
         private async Task SetCrossBankTransferMatchingAsync(bool enabled)
@@ -813,7 +846,10 @@ namespace KMLabs.ZakaInsights.Web.Features.Settings.Pages
             await SaveFinancialSettingsAsync(
                 internalTransferMatchingEnabled,
                 enabled,
-                spendingAnalysisPeriod);
+                spendingAnalysisPeriod,
+                includeBudgets,
+                includeIncomeBreakdown,
+                includeTransactionsBreakdown);
         }
 
         private async Task SetSpendingAnalysisPeriodAsync(SpendingAnalysisPeriod period)
@@ -821,13 +857,41 @@ namespace KMLabs.ZakaInsights.Web.Features.Settings.Pages
             await SaveFinancialSettingsAsync(
                 internalTransferMatchingEnabled,
                 crossBankTransferMatchingEnabled,
-                period);
+                period,
+                includeBudgets,
+                includeIncomeBreakdown,
+                includeTransactionsBreakdown);
+        }
+
+        private async Task SetIncomeBreakdownAsync(bool enabled)
+        {
+            await SaveFinancialSettingsAsync(
+                internalTransferMatchingEnabled,
+                crossBankTransferMatchingEnabled,
+                spendingAnalysisPeriod,
+                includeBudgets,
+                enabled,
+                includeTransactionsBreakdown);
+        }
+
+        private async Task SetTransactionsBreakdownAsync(bool enabled)
+        {
+            await SaveFinancialSettingsAsync(
+                internalTransferMatchingEnabled,
+                crossBankTransferMatchingEnabled,
+                spendingAnalysisPeriod,
+                includeBudgets,
+                includeIncomeBreakdown,
+                enabled);
         }
 
         private async Task SaveFinancialSettingsAsync(
             bool internalTransferMatching,
             bool crossBankTransferMatching,
-            SpendingAnalysisPeriod period)
+            SpendingAnalysisPeriod period,
+            bool reportBudgets,
+            bool reportIncomeBreakdown,
+            bool reportTransactionsBreakdown)
         {
             try
             {
@@ -835,10 +899,20 @@ namespace KMLabs.ZakaInsights.Web.Features.Settings.Pages
                 errorMessage = null;
                 var settings = await ZakaInsightsClient.PutAsync<FinancialSettings, FinancialSettings>(
                     "api/settings/financial",
-                    new FinancialSettings(internalTransferMatching, crossBankTransferMatching, period));
+                    new FinancialSettings(
+                        internalTransferMatching,
+                        crossBankTransferMatching,
+                        period,
+                        new BudgetReportContentSettings(
+                            reportBudgets,
+                            reportIncomeBreakdown,
+                            reportTransactionsBreakdown)));
                 internalTransferMatchingEnabled = settings.InternalTransferMatchingEnabled;
                 crossBankTransferMatchingEnabled = settings.CrossBankTransferMatchingEnabled;
                 spendingAnalysisPeriod = settings.SpendingAnalysisPeriod;
+                includeBudgets = settings.ReportContent.IncludeBudgets;
+                includeIncomeBreakdown = settings.ReportContent.IncludeIncomeBreakdown;
+                includeTransactionsBreakdown = settings.ReportContent.IncludeTransactionsBreakdown;
             }
             catch (Exception ex)
             {

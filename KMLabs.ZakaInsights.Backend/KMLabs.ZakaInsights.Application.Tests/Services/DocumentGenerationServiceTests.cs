@@ -74,7 +74,7 @@ public sealed class DocumentGenerationServiceTests
             .Returns("secret");
         _budgetService.GetBudgetsAsync(Arg.Any<CancellationToken>())
             .Returns([budget]);
-        var storageKey = $"budget-document:v3:{budget.Id}:{budget.Month:yyyy-MM}:Standard:spending-PreviousMonth";
+        var storageKey = $"budget-document:v4:{budget.Id}:{budget.Month:yyyy-MM}:Standard:spending-PreviousMonth:income-True:transactions-True";
         _documentService.GetByStorageKeyAsync(
                 storageKey,
                 Arg.Any<CancellationToken>())
@@ -221,6 +221,81 @@ public sealed class DocumentGenerationServiceTests
             Assert.That(reportText, Does.Contain(
                 30_000m.ToString("C", currencyCulture).Replace('\u00A0', ' ')));
             Assert.That(reportText, Does.Contain(734.26m.ToString("C", currencyCulture)));
+        });
+    }
+
+    [Test]
+    public async Task GenerateDeliverableAsync_WithOptionalReportSectionsDisabled_OmitsIncomeAndTransactionPages()
+    {
+        var month = new DateTime(2020, 1, 1);
+        var budget = CreateBudget(9, month) with
+        {
+            PeriodEndDate = month.AddMonths(1).AddDays(-1)
+        };
+        var budgetItem = CreateIncomeBudgetItem(budget) with
+        {
+            Id = 11,
+            Name = "Household",
+            IsSystemGenerated = false,
+            Amount = 1_000m,
+            SpentAmount = 800m
+        };
+        _userSettingsService.GetDocumentPasswordAsync(Arg.Any<CancellationToken>())
+            .Returns("secret");
+        _userSettingsService.GetFinancialSettingsAsync(Arg.Any<CancellationToken>())
+            .Returns(new FinancialSettings(
+                true,
+                true,
+                SpendingAnalysisPeriod.PreviousMonth,
+                new BudgetReportContentSettings(
+                    includeBudgets: true,
+                    includeIncomeBreakdown: false,
+                    includeTransactionsBreakdown: false)));
+        _budgetService.GetBudgetsAsync(Arg.Any<CancellationToken>())
+            .Returns([budget]);
+        _budgetService.GetBudgetItemsAsync(Arg.Any<CancellationToken>())
+            .Returns([budgetItem]);
+        _budgetService.GetBudgetItemTransactionsAsync(
+                budgetItem.Id,
+                Arg.Any<CancellationToken>())
+            .Returns(
+            [
+                new BudgetTransaction(
+                    "Discovery",
+                    new DateTime(2020, 1, 15),
+                    "Household purchase",
+                    "Household",
+                    800m)
+            ]);
+
+        byte[]? generatedPdf = null;
+        _documentService.ProtectGeneratedAsync(
+                Arg.Any<Stream>(),
+                Arg.Any<string>(),
+                Arg.Any<string?>(),
+                Arg.Any<CancellationToken>())
+            .Returns(callInfo =>
+            {
+                var stream = callInfo.ArgAt<Stream>(0);
+                using var content = new MemoryStream();
+                stream.CopyTo(content);
+                generatedPdf = content.ToArray();
+                return new KMLabs.ZakaInsights.Application.Models.DocumentDownload(
+                    generatedPdf,
+                    "application/pdf",
+                    "report.pdf");
+            });
+
+        await _service.GenerateDeliverableAsync($"budget-{budget.Id}-{budget.Month:yyyy-MM}");
+
+        Assert.That(generatedPdf, Is.Not.Null.And.Not.Empty);
+        using var document = PdfDocument.Open(generatedPdf!);
+        var reportText = string.Join('\n', document.GetPages().Select(page => page.Text));
+        Assert.Multiple(() =>
+        {
+            Assert.That(reportText, Does.Contain("Budget performance overview"));
+            Assert.That(reportText, Does.Not.Contain("Income breakdown"));
+            Assert.That(reportText, Does.Not.Contain("Transaction appendix"));
         });
     }
 

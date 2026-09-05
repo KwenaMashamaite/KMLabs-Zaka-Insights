@@ -22,7 +22,7 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
 {
     private const string ContentType = "application/pdf";
     private const string BudgetsFolder = "Budgets";
-    private const int BudgetDocumentStorageVersion = 3;
+    private const int BudgetDocumentStorageVersion = 4;
     private const string IncomeSystemBudgetName = "Other Income";
     private const string UnallocatedSystemBudgetName = "Unallocated transactions";
     private const string LegacyUnallocatedSystemBudgetName = "Unallocated spend";
@@ -167,7 +167,8 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
         var financialSettings = await _userSettingsService.GetFinancialSettingsAsync(ct);
         var spendingAnalysisPeriod = financialSettings?.SpendingAnalysisPeriod
             ?? SpendingAnalysisPeriod.PreviousMonth;
-        var storageKey = GetStorageKey(selectedBudget, reportType, spendingAnalysisPeriod);
+        var reportContent = financialSettings?.ReportContent ?? new BudgetReportContentSettings();
+        var storageKey = GetStorageKey(selectedBudget, reportType, spendingAnalysisPeriod, reportContent);
         if (selectedBudget.IsFinalized)
         {
             var storedDocument = await _documentService.GetByStorageKeyAsync(storageKey, ct);
@@ -220,7 +221,13 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
             allBudgetItems,
             GetSpendingAnalysisPeriodCount(spendingAnalysisPeriod),
             ct);
-        var report = new BudgetReportData(selectedBudget, categories, incomeSources, salaryBreakdown, previousPeriods);
+        var report = new BudgetReportData(
+            selectedBudget,
+            categories,
+            incomeSources,
+            salaryBreakdown,
+            previousPeriods,
+            reportContent);
         BudgetAnalysisInsight? analysis = null;
         if (reportType == BudgetReportType.Advanced)
             analysis = await _budgetAnalysisAgent.AnalyzeAsync(report.ToAnalysisInput(), ct);
@@ -379,11 +386,17 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
             KeyInsightsPage(document, report, analysis!, ct);
         }
         OverviewPage(document, report, analysis, ct);
-        IncomePage(document, report, ct);
+        if (report.ReportContent.IncludeIncomeBreakdown)
+        {
+            IncomePage(document, report, ct);
+        }
         CategoryPage(document, report, ct);
         SpendingAnalysisPage(document, report, analysis, ct);
         DailySpendPages(document, report, analysis, ct);
-        TransactionPages(document, report, ct);
+        if (report.ReportContent.IncludeTransactionsBreakdown)
+        {
+            TransactionPages(document, report, ct);
+        }
         if (reportType == BudgetReportType.Advanced)
             RecommendationsPage(document, report, analysis!, ct);
     }
@@ -1758,8 +1771,9 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
     private static string GetStorageKey(
         Budget budget,
         BudgetReportType reportType,
-        SpendingAnalysisPeriod spendingAnalysisPeriod) =>
-        $"budget-document:v{BudgetDocumentStorageVersion}:{budget.Id}:{budget.Month:yyyy-MM}:{reportType}:spending-{spendingAnalysisPeriod}";
+        SpendingAnalysisPeriod spendingAnalysisPeriod,
+        BudgetReportContentSettings reportContent) =>
+        $"budget-document:v{BudgetDocumentStorageVersion}:{budget.Id}:{budget.Month:yyyy-MM}:{reportType}:spending-{spendingAnalysisPeriod}:income-{reportContent.IncludeIncomeBreakdown}:transactions-{reportContent.IncludeTransactionsBreakdown}";
 
     private static int GetSpendingAnalysisPeriodCount(SpendingAnalysisPeriod period)
     {
@@ -1789,13 +1803,15 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
             IReadOnlyList<BudgetReportCategory> categories,
             IReadOnlyList<BudgetIncomeSource> incomeSources,
             BudgetSalaryBreakdown? salaryBreakdown,
-            IReadOnlyList<BudgetPreviousPeriod> previousPeriods)
+            IReadOnlyList<BudgetPreviousPeriod> previousPeriods,
+            BudgetReportContentSettings reportContent)
         {
             Budget = budget;
             Categories = categories;
             IncomeSources = incomeSources;
             SalaryBreakdown = salaryBreakdown;
             PreviousPeriods = previousPeriods;
+            ReportContent = reportContent;
             DailySpend = BuildDailySpend(budget, categories);
             DailySpendRows = DailySpend.Where(item => item.Amount != 0m).ToList();
         }
@@ -1807,6 +1823,7 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
         public IReadOnlyList<BudgetPreviousPeriod> PreviousPeriods { get; }
         public IReadOnlyList<BudgetIncomeSource> IncomeSources { get; }
         public BudgetSalaryBreakdown? SalaryBreakdown { get; }
+        public BudgetReportContentSettings ReportContent { get; }
         public decimal Income => IncomeSources.Sum(source => source.Amount);
         public decimal LargestIncomeSourceAmount => IncomeSources.Count == 0
             ? 0m

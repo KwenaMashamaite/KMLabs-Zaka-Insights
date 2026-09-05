@@ -376,7 +376,11 @@ internal sealed class SettingsControllerIntegrationTests : AuthenticatedIntegrat
     private static readonly FinancialSettings Financial = new(
         true,
         false,
-        SpendingAnalysisPeriod.ThreeMonths);
+        SpendingAnalysisPeriod.ThreeMonths,
+        new BudgetReportContentSettings(
+            includeBudgets: true,
+            includeIncomeBreakdown: false,
+            includeTransactionsBreakdown: true));
     private static readonly NotificationSettings Notifications = new(
         true,
         false,
@@ -472,7 +476,14 @@ internal sealed class SettingsControllerIntegrationTests : AuthenticatedIntegrat
         var getResponse = await Client.SendAsync(getRequest);
         Assert.That((await ReadAsync<FinancialSettings>(getResponse)).Data, Is.EqualTo(Financial));
 
-        var update = new FinancialSettings(false, true, SpendingAnalysisPeriod.SixMonths);
+        var update = new FinancialSettings(
+            false,
+            true,
+            SpendingAnalysisPeriod.SixMonths,
+            new BudgetReportContentSettings(
+                includeBudgets: true,
+                includeIncomeBreakdown: true,
+                includeTransactionsBreakdown: false));
         using var updateRequest = AuthorizedRequest(HttpMethod.Put, "/api/settings/financial", update);
         var updateResponse = await Client.SendAsync(updateRequest);
         Assert.That((await ReadAsync<FinancialSettings>(updateResponse)).Data, Is.EqualTo(update));
@@ -498,6 +509,29 @@ internal sealed class SettingsControllerIntegrationTests : AuthenticatedIntegrat
         Assert.That(
             (await ReadAsync<object>(response)).Message,
             Is.EqualTo("Select a valid spending analysis period."));
+    }
+
+    [Test]
+    public async Task FinancialSettings_UpdateWithBudgetsDisabled_ReturnsBadRequest()
+    {
+        var update = new FinancialSettings(
+            true,
+            true,
+            SpendingAnalysisPeriod.PreviousMonth,
+            new BudgetReportContentSettings(includeBudgets: false));
+        Factory.UserSettingsService.UpdateFinancialSettingsAsync(
+                update,
+                Arg.Any<CancellationToken>())
+            .Returns<FinancialSettings>(_ => throw new InvalidOperationException(
+                "Budgets must be included in generated reports."));
+
+        using var request = AuthorizedRequest(HttpMethod.Put, "/api/settings/financial", update);
+        var response = await Client.SendAsync(request);
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+        Assert.That(
+            (await ReadAsync<object>(response)).Message,
+            Is.EqualTo("Budgets must be included in generated reports."));
     }
 
     [Test]
