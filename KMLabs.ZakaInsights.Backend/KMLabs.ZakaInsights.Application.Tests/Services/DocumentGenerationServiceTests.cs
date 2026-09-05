@@ -4,13 +4,16 @@ using KMLabs.ZakaInsights.Application.Services;
 using KMLabs.ZakaInsights.DTOs.Budgets;
 using KMLabs.ZakaInsights.DTOs.Documents;
 using KMLabs.ZakaInsights.DTOs.Features;
+using KMLabs.ZakaInsights.DTOs.Salary;
 using NSubstitute;
+using UglyToad.PdfPig;
 
 namespace KMLabs.ZakaInsights.Application.Tests.Services;
 
 public sealed class DocumentGenerationServiceTests
 {
     private IBudgetService _budgetService = null!;
+    private ISalaryService _salaryService = null!;
     private IUserSettingsService _userSettingsService = null!;
     private IDocumentService _documentService = null!;
     private IFeatureAvailabilityService _featureAvailability = null!;
@@ -20,12 +23,13 @@ public sealed class DocumentGenerationServiceTests
     public void SetUp()
     {
         _budgetService = Substitute.For<IBudgetService>();
+        _salaryService = Substitute.For<ISalaryService>();
         _userSettingsService = Substitute.For<IUserSettingsService>();
         _documentService = Substitute.For<IDocumentService>();
         _featureAvailability = Substitute.For<IFeatureAvailabilityService>();
         _service = new DocumentGenerationService(
             _budgetService,
-            Substitute.For<ISalaryService>(),
+            _salaryService,
             _userSettingsService,
             _documentService,
             Substitute.For<IBudgetAnalysisAgent>(),
@@ -66,8 +70,9 @@ public sealed class DocumentGenerationServiceTests
             .Returns("secret");
         _budgetService.GetBudgetsAsync(Arg.Any<CancellationToken>())
             .Returns([budget]);
+        var storageKey = $"budget-document:v2:{budget.Id}:{budget.Month:yyyy-MM}:Standard";
         _documentService.GetByStorageKeyAsync(
-                Arg.Any<string>(),
+                storageKey,
                 Arg.Any<CancellationToken>())
             .Returns(new KMLabs.ZakaInsights.Application.Models.DocumentDownload(
                 [4, 5, 6],
@@ -81,6 +86,9 @@ public sealed class DocumentGenerationServiceTests
             Assert.That(result.FileName, Is.EqualTo("current-month.pdf"));
             Assert.That(result.Content, Is.EqualTo(new byte[] { 4, 5, 6 }));
         });
+        await _documentService.Received(1).GetByStorageKeyAsync(
+            storageKey,
+            Arg.Any<CancellationToken>());
     }
 
     [Test]
@@ -144,6 +152,75 @@ public sealed class DocumentGenerationServiceTests
     }
 
     [Test]
+    public async Task GenerateDeliverableAsync_WithSalaryAndAdditionalIncome_IncludesBothInIncome()
+    {
+        var month = new DateTime(2020, 1, 1);
+        var budget = CreateBudget(6, month) with
+        {
+            PeriodEndDate = month.AddMonths(1).AddDays(-1)
+        };
+        var incomeBudget = CreateIncomeBudgetItem(budget);
+        _userSettingsService.GetDocumentPasswordAsync(Arg.Any<CancellationToken>())
+            .Returns("secret");
+        _budgetService.GetBudgetsAsync(Arg.Any<CancellationToken>())
+            .Returns([budget]);
+        _budgetService.GetBudgetItemsAsync(Arg.Any<CancellationToken>())
+            .Returns([incomeBudget]);
+        _budgetService.GetBudgetItemTransactionsAsync(
+                incomeBudget.Id,
+                Arg.Any<CancellationToken>())
+            .Returns(
+            [
+                new BudgetTransaction(
+                    "Discovery",
+                    new DateTime(2020, 1, 15),
+                    "Additional income",
+                    "Other Income",
+                    734.26m,
+                    IsMoneyIn: true)
+            ]);
+        _salaryService.GetPaySlipAsync(
+                month.AddMonths(-1),
+                Arg.Any<CancellationToken>())
+            .Returns(CreatePaySlip(month.AddMonths(-1), 30_000m));
+
+        byte[]? generatedPdf = null;
+        _documentService.ProtectGeneratedAsync(
+                Arg.Any<Stream>(),
+                Arg.Any<string>(),
+                Arg.Any<string?>(),
+                Arg.Any<CancellationToken>())
+            .Returns(callInfo =>
+            {
+                var stream = callInfo.ArgAt<Stream>(0);
+                using var content = new MemoryStream();
+                stream.CopyTo(content);
+                generatedPdf = content.ToArray();
+                return new KMLabs.ZakaInsights.Application.Models.DocumentDownload(
+                    generatedPdf,
+                    "application/pdf",
+                    "report.pdf");
+            });
+
+        await _service.GenerateDeliverableAsync($"budget-{budget.Id}-{budget.Month:yyyy-MM}");
+
+        Assert.That(generatedPdf, Is.Not.Null.And.Not.Empty);
+        using var document = PdfDocument.Open(generatedPdf!);
+        var reportText = string.Join('\n', document.GetPages().Select(page => page.Text))
+            .Replace('\u00A0', ' ');
+        var currencyCulture = System.Globalization.CultureInfo.GetCultureInfo("en-ZA");
+        Assert.Multiple(() =>
+        {
+            Assert.That(reportText, Does.Contain(
+                30_734.26m.ToString("C", currencyCulture).Replace('\u00A0', ' ')));
+            Assert.That(reportText, Does.Contain("Salary"));
+            Assert.That(reportText, Does.Contain(
+                30_000m.ToString("C", currencyCulture).Replace('\u00A0', ' ')));
+            Assert.That(reportText, Does.Contain(734.26m.ToString("C", currencyCulture)));
+        });
+    }
+
+    [Test]
     public async Task GenerateFinalizedAsync_ReturnsPreviouslyStoredDocument()
     {
         var budget = CreateBudget(7, DateTime.Today.AddMonths(-1)) with { IsFinalized = true };
@@ -189,4 +266,49 @@ public sealed class DocumentGenerationServiceTests
             800m,
             200m,
             3);
+
+    private static BudgetItem CreateIncomeBudgetItem(Budget budget) =>
+        new(
+            10,
+            "Other Income",
+            "income",
+            0m,
+            true,
+            false,
+            false,
+            false,
+            null,
+            null,
+            null,
+            null,
+            budget.Id,
+            budget.Month,
+            budget.Amount,
+            budget.AllocatedAmount,
+            budget.AvailableAmount,
+            budget.PeriodStartDate,
+            budget.PeriodEndDate,
+            734.26m,
+            0m,
+            1,
+            new DateTime(2020, 1, 1),
+            null,
+            null,
+            [],
+            []);
+
+    private static PaySlip CreatePaySlip(DateTime salaryMonth, decimal nettPay) =>
+        new(
+            1,
+            "Sage",
+            salaryMonth,
+            35_000m,
+            32_000m,
+            2_000m,
+            nettPay,
+            new DateTime(2020, 1, 1),
+            null,
+            [],
+            [],
+            []);
 }

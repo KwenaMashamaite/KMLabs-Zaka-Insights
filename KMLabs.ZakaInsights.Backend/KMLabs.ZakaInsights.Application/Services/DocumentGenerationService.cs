@@ -20,6 +20,7 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
 {
     private const string ContentType = "application/pdf";
     private const string BudgetsFolder = "Budgets";
+    private const int BudgetDocumentStorageVersion = 2;
     private const string IncomeSystemBudgetName = "Other Income";
     private const string UnallocatedSystemBudgetName = "Unallocated transactions";
     private const string LegacyUnallocatedSystemBudgetName = "Unallocated spend";
@@ -182,9 +183,12 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
             .Where(item => item.BudgetId == selectedBudget.Id && item.BudgetMonth == selectedBudget.Month && !item.IsComponent)
             .ToList();
         var incomeBudgetItem = periodBudgetItems.FirstOrDefault(IsIncomeSystemBudget);
-        var incomeSources = incomeBudgetItem == null
-            ? Array.Empty<BudgetIncomeSource>()
-            : BuildIncomeSources(await _budgetService.GetBudgetItemTransactionsAsync(incomeBudgetItem.Id, ct));
+        var incomeTransactions = incomeBudgetItem == null
+            ? Array.Empty<BudgetTransaction>()
+            : await _budgetService.GetBudgetItemTransactionsAsync(incomeBudgetItem.Id, ct);
+        var incomeSources = BuildIncomeSources(
+            incomeTransactions,
+            salaryBreakdown?.NettPay ?? 0m);
         var budgetItems = periodBudgetItems
             .Where(item => !IsIncomeSystemBudget(item))
             .OrderByDescending(item => item.Amount)
@@ -283,9 +287,10 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
     }
 
     private static IReadOnlyList<BudgetIncomeSource> BuildIncomeSources(
-        IReadOnlyList<BudgetTransaction> transactions)
+        IReadOnlyList<BudgetTransaction> transactions,
+        decimal salaryIncome)
     {
-        return transactions
+        var incomeSources = transactions
             .Where(transaction => transaction.IsMoneyIn && transaction.Amount > 0m)
             .Select(transaction => new
             {
@@ -298,6 +303,14 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
             .Select(group => new BudgetIncomeSource(
                 group.Key,
                 group.Sum(transaction => transaction.Amount)))
+            .ToList();
+
+        if (salaryIncome > 0m)
+        {
+            incomeSources.Add(new BudgetIncomeSource("Salary", salaryIncome));
+        }
+
+        return incomeSources
             .OrderByDescending(source => source.Amount)
             .ThenBy(source => source.Name, StringComparer.OrdinalIgnoreCase)
             .ToList();
@@ -1724,7 +1737,7 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
         $"budget-{budget.Id}-{budget.Month:yyyy-MM}";
 
     private static string GetStorageKey(Budget budget, BudgetReportType reportType) =>
-        $"budget-document:{budget.Id}:{budget.Month:yyyy-MM}:{reportType}";
+        $"budget-document:v{BudgetDocumentStorageVersion}:{budget.Id}:{budget.Month:yyyy-MM}:{reportType}";
 
     private static GeneratedDocumentInfo ToInfo(Budget budget) =>
         new(
