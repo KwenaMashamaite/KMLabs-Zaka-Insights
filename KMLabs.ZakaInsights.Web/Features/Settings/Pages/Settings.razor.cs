@@ -1,4 +1,5 @@
 using KMLabs.ZakaInsights.DTOs.Settings;
+using KMLabs.ZakaInsights.Domain.Settings;
 using KMLabs.ZakaInsights.Web.Clients;
 using KMLabs.ZakaInsights.Web.Features.Settings.Services;
 using Microsoft.AspNetCore.Components;
@@ -26,8 +27,16 @@ namespace KMLabs.ZakaInsights.Web.Features.Settings.Pages
         private bool isDarkMode;
         private bool internalTransferMatchingEnabled = true;
         private bool crossBankTransferMatchingEnabled = true;
+        private bool unprocessedTransactionsEnabled = true;
+        private SpendingAnalysisPeriod spendingAnalysisPeriod = SpendingAnalysisPeriod.PreviousMonth;
+        private SavingsContributionPeriod savingsContributionPeriod = SavingsContributionPeriod.PreviousMonth;
+        private bool includeBudgets = true;
+        private bool includeIncomeBreakdown = true;
+        private bool includeTransactionsBreakdown = true;
+        private bool includeSavingsBreakdown = true;
         private string? errorMessage;
         private bool isLoadingFinancialSettings;
+        private bool isSavingFinancialSettings;
         private bool isDocumentPasswordSet;
         private bool isDocumentPasswordDialogOpen;
         private bool isLoadingDeliverySettings;
@@ -73,6 +82,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Settings.Pages
             BudgetDocumentDeliveryReportSelection.Standard;
         private SettingsSection activeSettingsSection = SettingsSection.Appearance;
         private NotificationSettingsSection activeNotificationSection = NotificationSettingsSection.EmailPreferences;
+        private FinancialDataSection activeFinancialSection = FinancialDataSection.Transactions;
         private string settingsSearch = string.Empty;
         private List<PersonalAccessToken> personalAccessTokens = [];
         private bool isLoadingPersonalAccessTokens;
@@ -153,16 +163,76 @@ namespace KMLabs.ZakaInsights.Web.Features.Settings.Pages
                 NotificationSettingsSection.ReportDelivery),
             new(
                 "Inter-account transfer matching",
-                "Financial data",
+                "Financial data · Transactions",
                 "Match transfers between your own accounts and exclude cancel-out pairs from totals.",
                 "Internal transfers matching insights totals unallocated budgets",
-                SettingsSection.FinancialData),
+                SettingsSection.FinancialData,
+                null,
+                FinancialDataSection.Transactions),
             new(
                 "Cross-bank transfer matching",
-                "Financial data",
+                "Financial data · Transactions",
                 "Match transfers between your banks and exclude cancel-out pairs from totals.",
                 "Transfers between banks matching insights totals",
-                SettingsSection.FinancialData),
+                SettingsSection.FinancialData,
+                null,
+                FinancialDataSection.Transactions),
+            new(
+                "Unprocessed transactions",
+                "Financial data · Transactions",
+                "Choose whether transactions without money-in, money-out or fee values are displayed.",
+                "Unprocessed transactions display empty money fields no amount money in money out fees",
+                SettingsSection.FinancialData,
+                null,
+                FinancialDataSection.Transactions),
+            new(
+                "Budget report generation",
+                "Financial data · Budget reports",
+                "Choose which sections, spending comparisons and savings trends appear in generated budget reports.",
+                "Budget report generation sections spending analysis savings account health comparison period previous months",
+                SettingsSection.FinancialData,
+                null,
+                FinancialDataSection.BudgetReports),
+            new(
+                "Savings account health",
+                "Financial data · Budget reports",
+                "Choose how many previous months of savings balance history appear in generated reports.",
+                "Savings account health balance trend report previous month three six months",
+                SettingsSection.FinancialData,
+                null,
+                FinancialDataSection.BudgetReports),
+            new(
+                "Budget report sections",
+                "Financial data · Budget reports",
+                "Choose which optional sections appear in generated budget reports.",
+                "Budget reports sections budgets salary transactions breakdown",
+                SettingsSection.FinancialData,
+                null,
+                FinancialDataSection.BudgetReports),
+            new(
+                "Income breakdown",
+                "Financial data · Budget reports",
+                "Include income sources and salary details in generated budget reports.",
+                "Income salary payslip earnings deductions cost to company",
+                SettingsSection.FinancialData,
+                null,
+                FinancialDataSection.BudgetReports),
+            new(
+                "Transactions breakdown",
+                "Financial data · Budget reports",
+                "Include transaction details in generated budget reports.",
+                "Transactions appendix budget category details",
+                SettingsSection.FinancialData,
+                null,
+                FinancialDataSection.BudgetReports),
+            new(
+                "Savings breakdown",
+                "Financial data · Budget reports",
+                "Include savings account health and goal progress in generated budget reports.",
+                "Savings account health savings progress goals breakdown",
+                SettingsSection.FinancialData,
+                null,
+                FinancialDataSection.BudgetReports),
             new(
                 "Personal access tokens",
                 "API access",
@@ -193,13 +263,20 @@ namespace KMLabs.ZakaInsights.Web.Features.Settings.Pages
             ReportDelivery
         }
 
+        private enum FinancialDataSection
+        {
+            Transactions,
+            BudgetReports
+        }
+
         private sealed record SettingSearchItem(
             string Label,
             string Location,
             string Description,
             string SearchTerms,
             SettingsSection Section,
-            NotificationSettingsSection? NotificationSection = null);
+            NotificationSettingsSection? NotificationSection = null,
+            FinancialDataSection? FinancialSection = null);
 
         private bool HasSettingsSearch => !string.IsNullOrWhiteSpace(settingsSearch);
 
@@ -242,6 +319,11 @@ namespace KMLabs.ZakaInsights.Web.Features.Settings.Pages
                 activeNotificationSection = result.NotificationSection.Value;
             }
 
+            if (result.FinancialSection.HasValue)
+            {
+                activeFinancialSection = result.FinancialSection.Value;
+            }
+
             settingsSearch = string.Empty;
         }
 
@@ -255,6 +337,12 @@ namespace KMLabs.ZakaInsights.Web.Features.Settings.Pages
 
         private string GetNotificationNavigationClass(NotificationSettingsSection section) =>
             activeNotificationSection == section ? "settings-subnavigation-item active" : "settings-subnavigation-item";
+
+        private void SelectFinancialSection(FinancialDataSection section) =>
+            activeFinancialSection = section;
+
+        private string GetFinancialNavigationClass(FinancialDataSection section) =>
+            activeFinancialSection == section ? "settings-subnavigation-item active" : "settings-subnavigation-item";
 
         private bool HasDeliveryScheduleChanges =>
             usesDefaultDeliverySchedule != savedUsesDefaultDeliverySchedule ||
@@ -754,6 +842,13 @@ namespace KMLabs.ZakaInsights.Web.Features.Settings.Pages
                     .GetAsync<FinancialSettings>("api/settings/financial");
                 internalTransferMatchingEnabled = settings.InternalTransferMatchingEnabled;
                 crossBankTransferMatchingEnabled = settings.CrossBankTransferMatchingEnabled;
+                unprocessedTransactionsEnabled = settings.UnprocessedTransactionsEnabled;
+                spendingAnalysisPeriod = settings.SpendingAnalysisPeriod;
+                savingsContributionPeriod = settings.SavingsContributionPeriod;
+                includeBudgets = settings.ReportContent.IncludeBudgets;
+                includeIncomeBreakdown = settings.ReportContent.IncludeIncomeBreakdown;
+                includeTransactionsBreakdown = settings.ReportContent.IncludeTransactionsBreakdown;
+                includeSavingsBreakdown = settings.ReportContent.IncludeSavingsBreakdown;
             }
             catch (Exception ex)
             {
@@ -767,35 +862,161 @@ namespace KMLabs.ZakaInsights.Web.Features.Settings.Pages
 
         private async Task SetInternalTransferMatchingAsync(bool enabled)
         {
-            try
-            {
-                errorMessage = null;
-                var settings = await ZakaInsightsClient.PutAsync<FinancialSettings, FinancialSettings>(
-                    "api/settings/financial",
-                    new FinancialSettings(enabled, crossBankTransferMatchingEnabled));
-                internalTransferMatchingEnabled = settings.InternalTransferMatchingEnabled;
-                crossBankTransferMatchingEnabled = settings.CrossBankTransferMatchingEnabled;
-            }
-            catch (Exception ex)
-            {
-                errorMessage = ex.Message;
-            }
+            await SaveFinancialSettingsAsync(
+                enabled,
+                crossBankTransferMatchingEnabled,
+                spendingAnalysisPeriod,
+                savingsContributionPeriod,
+                includeBudgets,
+                includeIncomeBreakdown,
+                includeTransactionsBreakdown,
+                includeSavingsBreakdown,
+                unprocessedTransactionsEnabled);
         }
 
         private async Task SetCrossBankTransferMatchingAsync(bool enabled)
         {
+            await SaveFinancialSettingsAsync(
+                internalTransferMatchingEnabled,
+                enabled,
+                spendingAnalysisPeriod,
+                savingsContributionPeriod,
+                includeBudgets,
+                includeIncomeBreakdown,
+                includeTransactionsBreakdown,
+                includeSavingsBreakdown,
+                unprocessedTransactionsEnabled);
+        }
+
+        private async Task SetUnprocessedTransactionsAsync(bool enabled)
+        {
+            await SaveFinancialSettingsAsync(
+                internalTransferMatchingEnabled,
+                crossBankTransferMatchingEnabled,
+                spendingAnalysisPeriod,
+                savingsContributionPeriod,
+                includeBudgets,
+                includeIncomeBreakdown,
+                includeTransactionsBreakdown,
+                includeSavingsBreakdown,
+                enabled);
+        }
+
+        private async Task SetSpendingAnalysisPeriodAsync(SpendingAnalysisPeriod period)
+        {
+            await SaveFinancialSettingsAsync(
+                internalTransferMatchingEnabled,
+                crossBankTransferMatchingEnabled,
+                period,
+                savingsContributionPeriod,
+                includeBudgets,
+                includeIncomeBreakdown,
+                includeTransactionsBreakdown,
+                includeSavingsBreakdown,
+                unprocessedTransactionsEnabled);
+        }
+
+        private async Task SetSavingsContributionPeriodAsync(SavingsContributionPeriod period)
+        {
+            await SaveFinancialSettingsAsync(
+                internalTransferMatchingEnabled,
+                crossBankTransferMatchingEnabled,
+                spendingAnalysisPeriod,
+                period,
+                includeBudgets,
+                includeIncomeBreakdown,
+                includeTransactionsBreakdown,
+                includeSavingsBreakdown,
+                unprocessedTransactionsEnabled);
+        }
+
+        private async Task SetIncomeBreakdownAsync(bool enabled)
+        {
+            await SaveFinancialSettingsAsync(
+                internalTransferMatchingEnabled,
+                crossBankTransferMatchingEnabled,
+                spendingAnalysisPeriod,
+                savingsContributionPeriod,
+                includeBudgets,
+                enabled,
+                includeTransactionsBreakdown,
+                includeSavingsBreakdown,
+                unprocessedTransactionsEnabled);
+        }
+
+        private async Task SetTransactionsBreakdownAsync(bool enabled)
+        {
+            await SaveFinancialSettingsAsync(
+                internalTransferMatchingEnabled,
+                crossBankTransferMatchingEnabled,
+                spendingAnalysisPeriod,
+                savingsContributionPeriod,
+                includeBudgets,
+                includeIncomeBreakdown,
+                enabled,
+                includeSavingsBreakdown,
+                unprocessedTransactionsEnabled);
+        }
+
+        private async Task SetSavingsBreakdownAsync(bool enabled)
+        {
+            await SaveFinancialSettingsAsync(
+                internalTransferMatchingEnabled,
+                crossBankTransferMatchingEnabled,
+                spendingAnalysisPeriod,
+                savingsContributionPeriod,
+                includeBudgets,
+                includeIncomeBreakdown,
+                includeTransactionsBreakdown,
+                enabled,
+                unprocessedTransactionsEnabled);
+        }
+
+        private async Task SaveFinancialSettingsAsync(
+            bool internalTransferMatching,
+            bool crossBankTransferMatching,
+            SpendingAnalysisPeriod period,
+            SavingsContributionPeriod contributionPeriod,
+            bool reportBudgets,
+            bool reportIncomeBreakdown,
+            bool reportTransactionsBreakdown,
+            bool reportSavingsBreakdown,
+            bool unprocessedTransactions)
+        {
             try
             {
+                isSavingFinancialSettings = true;
                 errorMessage = null;
                 var settings = await ZakaInsightsClient.PutAsync<FinancialSettings, FinancialSettings>(
                     "api/settings/financial",
-                    new FinancialSettings(internalTransferMatchingEnabled, enabled));
+                    new FinancialSettings(
+                        internalTransferMatching,
+                        crossBankTransferMatching,
+                        period,
+                        new BudgetReportContentSettings(
+                            reportBudgets,
+                            reportIncomeBreakdown,
+                            reportTransactionsBreakdown,
+                            reportSavingsBreakdown),
+                        contributionPeriod,
+                        unprocessedTransactions));
                 internalTransferMatchingEnabled = settings.InternalTransferMatchingEnabled;
                 crossBankTransferMatchingEnabled = settings.CrossBankTransferMatchingEnabled;
+                unprocessedTransactionsEnabled = settings.UnprocessedTransactionsEnabled;
+                spendingAnalysisPeriod = settings.SpendingAnalysisPeriod;
+                savingsContributionPeriod = settings.SavingsContributionPeriod;
+                includeBudgets = settings.ReportContent.IncludeBudgets;
+                includeIncomeBreakdown = settings.ReportContent.IncludeIncomeBreakdown;
+                includeTransactionsBreakdown = settings.ReportContent.IncludeTransactionsBreakdown;
+                includeSavingsBreakdown = settings.ReportContent.IncludeSavingsBreakdown;
             }
             catch (Exception ex)
             {
                 errorMessage = ex.Message;
+            }
+            finally
+            {
+                isSavingFinancialSettings = false;
             }
         }
 

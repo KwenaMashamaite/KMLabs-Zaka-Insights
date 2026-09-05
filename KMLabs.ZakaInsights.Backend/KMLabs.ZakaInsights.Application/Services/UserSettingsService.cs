@@ -3,6 +3,7 @@ using KMLabs.ZakaInsights.Application.Security;
 using KMLabs.ZakaInsights.DataAccess.Auth.Context;
 using KMLabs.ZakaInsights.DataAccess.Auth.Entities;
 using KMLabs.ZakaInsights.DTOs.Settings;
+using KMLabs.ZakaInsights.Domain.Settings;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.DataProtection;
 using KMLabs.ZakaInsights.Application.Options;
@@ -59,7 +60,11 @@ namespace KMLabs.ZakaInsights.Application.Services
 
             return new FinancialSettings(
                 settings?.InternalTransferMatchingEnabled ?? true,
-                settings?.CrossBankTransferMatchingEnabled ?? true);
+                settings?.CrossBankTransferMatchingEnabled ?? true,
+                ToSpendingAnalysisPeriod(settings?.SpendingAnalysisPeriod),
+                ToBudgetReportContentSettings(settings),
+                ToSavingsContributionPeriod(settings?.SavingsContributionPeriod),
+                settings?.UnprocessedTransactionsEnabled ?? true);
         }
 
         /// <inheritdoc />
@@ -67,6 +72,23 @@ namespace KMLabs.ZakaInsights.Application.Services
             FinancialSettings settings,
             CancellationToken ct = default)
         {
+            var reportContent = settings.ReportContent ?? new BudgetReportContentSettings();
+
+            if (!Enum.IsDefined(settings.SpendingAnalysisPeriod))
+            {
+                throw new InvalidOperationException("Select a valid spending analysis period.");
+            }
+
+            if (!Enum.IsDefined(settings.SavingsContributionPeriod))
+            {
+                throw new InvalidOperationException("Select a valid savings contribution period.");
+            }
+
+            if (!reportContent.IncludeBudgets)
+            {
+                throw new InvalidOperationException("Budgets must be included in generated reports.");
+            }
+
             var entity = await _authDb.UserSettings
                 .FirstOrDefaultAsync(settings => settings.UserId == _currentUser.UserId, ct);
 
@@ -81,13 +103,23 @@ namespace KMLabs.ZakaInsights.Application.Services
 
             entity.InternalTransferMatchingEnabled = settings.InternalTransferMatchingEnabled;
             entity.CrossBankTransferMatchingEnabled = settings.CrossBankTransferMatchingEnabled;
+            entity.UnprocessedTransactionsEnabled = settings.UnprocessedTransactionsEnabled;
+            entity.SpendingAnalysisPeriod = settings.SpendingAnalysisPeriod;
+            entity.SavingsContributionPeriod = settings.SavingsContributionPeriod;
+            entity.BudgetReportIncomeBreakdownEnabled = reportContent.IncludeIncomeBreakdown;
+            entity.BudgetReportTransactionsBreakdownEnabled = reportContent.IncludeTransactionsBreakdown;
+            entity.BudgetReportSavingsBreakdownEnabled = reportContent.IncludeSavingsBreakdown;
             entity.UpdatedAt = DateTime.UtcNow;
 
             await _authDb.SaveChangesAsync(ct);
 
             return new FinancialSettings(
                 entity.InternalTransferMatchingEnabled,
-                entity.CrossBankTransferMatchingEnabled);
+                entity.CrossBankTransferMatchingEnabled,
+                entity.SpendingAnalysisPeriod,
+                ToBudgetReportContentSettings(entity),
+                entity.SavingsContributionPeriod,
+                entity.UnprocessedTransactionsEnabled);
         }
 
         /// <inheritdoc />
@@ -137,6 +169,13 @@ namespace KMLabs.ZakaInsights.Application.Services
         {
             var settings = await GetFinancialSettingsAsync(ct);
             return settings.CrossBankTransferMatchingEnabled;
+        }
+
+        /// <inheritdoc />
+        public async Task<bool> IsUnprocessedTransactionsEnabledAsync(CancellationToken ct = default)
+        {
+            var settings = await GetFinancialSettingsAsync(ct);
+            return settings.UnprocessedTransactionsEnabled;
         }
 
         /// <inheritdoc />
@@ -268,6 +307,29 @@ namespace KMLabs.ZakaInsights.Application.Services
                 settings.BudgetPeriodUpdatesEnabled,
                 settings.BudgetFinalizationUpdatesEnabled,
                 settings.GeneratedReportEmailsEnabled);
+        }
+
+        private static SpendingAnalysisPeriod ToSpendingAnalysisPeriod(SpendingAnalysisPeriod? value)
+        {
+            return value.HasValue && Enum.IsDefined(value.Value)
+                ? value.Value
+                : SpendingAnalysisPeriod.PreviousMonth;
+        }
+
+        private static SavingsContributionPeriod ToSavingsContributionPeriod(SavingsContributionPeriod? value)
+        {
+            return value.HasValue && Enum.IsDefined(value.Value)
+                ? value.Value
+                : SavingsContributionPeriod.PreviousMonth;
+        }
+
+        private static BudgetReportContentSettings ToBudgetReportContentSettings(UserSettings? settings)
+        {
+            return new BudgetReportContentSettings(
+                includeBudgets: true,
+                includeIncomeBreakdown: settings?.BudgetReportIncomeBreakdownEnabled ?? true,
+                includeTransactionsBreakdown: settings?.BudgetReportTransactionsBreakdownEnabled ?? true,
+                includeSavingsBreakdown: settings?.BudgetReportSavingsBreakdownEnabled ?? true);
         }
     }
 }

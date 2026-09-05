@@ -35,6 +35,20 @@ public partial class Documents
     private string? emailErrorMessage;
     private string? emailSuccessMessage;
 
+    private string DocumentListHeading => selectedDocumentKind switch
+    {
+        DocumentKind.Statement => "Statements",
+        DocumentKind.PaySlip => "Payslips",
+        _ => "Budgets"
+    };
+
+    private string GetPreviewTitle(GeneratedDocumentInfo document)
+    {
+        return document.IsStored
+            ? document.FileName
+            : $"ZakaInsights_Budget_Insight_{reportType}_{document.PeriodEnd:MMMM_yyyy}.pdf";
+    }
+
     private string ReportTypeDescription => reportType == BudgetReportType.Standard
         ? "A clear breakdown of your budget performance, spending and transactions."
         : "A deeper review with tailored insights, interpretations and recommendations.";
@@ -57,6 +71,7 @@ public partial class Documents
             document.Kind == selectedDocumentKind &&
             (string.IsNullOrWhiteSpace(documentSearch) ||
              document.Name.Contains(documentSearch.Trim(), StringComparison.OrdinalIgnoreCase) ||
+             document.FileName.Contains(documentSearch.Trim(), StringComparison.OrdinalIgnoreCase) ||
              document.Description.Contains(documentSearch.Trim(), StringComparison.OrdinalIgnoreCase)))
         .ToList();
 
@@ -128,9 +143,7 @@ public partial class Documents
         {
             var content = selectedContent ?? await Client.GetBytesAsync(
                 GetDocumentUrl(selectedDocument, download: true));
-            var fileName = selectedDocument.IsStored
-                ? selectedDocument.FileName
-                : $"ZakaInsights_Budget_Insight_{reportType}_{selectedDocument.PeriodEnd:MMMM_yyyy}.pdf";
+            var fileName = GetPreviewTitle(selectedDocument);
             await Js.InvokeVoidAsync("zakaDocuments.download", content, selectedDocument.ContentType, fileName);
         }
         catch (Exception ex) { errorMessage = ex.Message; }
@@ -241,10 +254,24 @@ public partial class Documents
     private static string GetDocumentKindClass(DocumentKind kind) =>
         $"document-icon-{kind.ToString().ToLowerInvariant()}";
 
-    private static string GetDocumentDateLabel(GeneratedDocumentInfo document) =>
-        document.Kind == DocumentKind.Budget
-            ? $"{document.PeriodStart:dd MMM yyyy} - {document.PeriodEnd:dd MMM yyyy}"
-            : document.Description;
+    private static string GetDocumentDateLabel(GeneratedDocumentInfo document)
+    {
+        if (document.Kind == DocumentKind.Budget)
+        {
+            return $"{document.PeriodStart:dd MMM yyyy} - {document.PeriodEnd:dd MMM yyyy}";
+        }
+
+        if (document.Kind == DocumentKind.PaySlip)
+        {
+            var separator = document.Description.LastIndexOf(" \u00B7 ", StringComparison.Ordinal);
+            if (separator >= 0)
+            {
+                return document.Description[..separator];
+            }
+        }
+
+        return document.Description;
+    }
 
     private string GetDocumentClass(GeneratedDocumentInfo document) =>
         selectedDocument is { } selected &&

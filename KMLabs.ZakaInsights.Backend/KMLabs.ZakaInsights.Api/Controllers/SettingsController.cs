@@ -61,12 +61,19 @@ namespace KMLabs.ZakaInsights.Api.Controllers
             [FromBody] FinancialSettings request,
             CancellationToken ct)
         {
-            var settings = await _userSettingsService.UpdateFinancialSettingsAsync(request, ct);
-            var result = ApiResponse<FinancialSettings>.SuccessResponse(
-                "Financial settings updated successfully.",
-                settings);
+            try
+            {
+                var settings = await _userSettingsService.UpdateFinancialSettingsAsync(request, ct);
+                var result = ApiResponse<FinancialSettings>.SuccessResponse(
+                    "Financial settings updated successfully.",
+                    settings);
 
-            return Ok(result);
+                return Ok(result);
+            }
+            catch (InvalidOperationException ex)
+            {
+                return BadRequest(ApiResponse<object>.ErrorResponse(ex.Message));
+            }
         }
 
         /// <summary>

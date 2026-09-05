@@ -14,6 +14,7 @@ namespace KMLabs.ZakaInsights.DTOs.Savings
         bool AutoCommitAllocations,
         DateTime CreatedAtUtc,
         DateTime? CompletedAtUtc,
+        DateTime StartDate,
         DateTime TargetDate,
         IReadOnlyList<SavingsTarget> Targets);
 }

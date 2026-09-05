@@ -1,4 +1,5 @@
 using KMLabs.ZakaInsights.DataAccess.Auth.Entities;
+using KMLabs.ZakaInsights.Domain.Settings;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -19,6 +20,28 @@ namespace KMLabs.ZakaInsights.DataAccess.Auth.Configurations
                 .HasDefaultValue(true);
 
             builder.Property(settings => settings.CrossBankTransferMatchingEnabled)
+                .HasDefaultValue(true);
+
+            builder.Property(settings => settings.UnprocessedTransactionsEnabled)
+                .HasDefaultValue(true);
+
+            builder.Property(settings => settings.SpendingAnalysisPeriod)
+                .HasConversion<string>()
+                .HasMaxLength(32)
+                .HasDefaultValue(SpendingAnalysisPeriod.PreviousMonth);
+
+            builder.Property(settings => settings.SavingsContributionPeriod)
+                .HasConversion<string>()
+                .HasMaxLength(32)
+                .HasDefaultValue(SavingsContributionPeriod.PreviousMonth);
+
+            builder.Property(settings => settings.BudgetReportIncomeBreakdownEnabled)
+                .HasDefaultValue(true);
+
+            builder.Property(settings => settings.BudgetReportTransactionsBreakdownEnabled)
+                .HasDefaultValue(true);
+
+            builder.Property(settings => settings.BudgetReportSavingsBreakdownEnabled)
                 .HasDefaultValue(true);
 
             builder.Property(settings => settings.ProtectedDocumentPassword)

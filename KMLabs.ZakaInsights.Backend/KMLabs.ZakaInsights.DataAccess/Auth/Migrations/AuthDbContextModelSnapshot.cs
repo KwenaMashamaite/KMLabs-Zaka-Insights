@@ -255,6 +255,21 @@ namespace KMLabs.ZakaInsights.DataAccess.Auth.Migrations
                         .HasColumnType("boolean")
                         .HasDefaultValue(true);
 
+                    b.Property<bool>("BudgetReportIncomeBreakdownEnabled")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true);
+
+                    b.Property<bool>("BudgetReportSavingsBreakdownEnabled")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true);
+
+                    b.Property<bool>("BudgetReportTransactionsBreakdownEnabled")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true);
+
                     b.Property<bool>("CrossBankTransferMatchingEnabled")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("boolean")
@@ -311,6 +326,25 @@ namespace KMLabs.ZakaInsights.DataAccess.Auth.Migrations
                     b.Property<string>("ProtectedDocumentPassword")
                         .HasMaxLength(2000)
                         .HasColumnType("character varying(2000)");
+
+                    b.Property<string>("SavingsContributionPeriod")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasDefaultValue("PreviousMonth");
+
+                    b.Property<string>("SpendingAnalysisPeriod")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasDefaultValue("PreviousMonth");
+
+                    b.Property<bool>("UnprocessedTransactionsEnabled")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true);
 
                     b.Property<DateTime>("UpdatedAt")
                         .HasColumnType("timestamp with time zone");

@@ -16,9 +16,17 @@
             <MudPaper Class="savings-panel savings-goal-panel savings-target-form-standalone" Elevation="0">
                 @if (ActiveGoal == null)
                 {
-                    <div class="panel-subheading">
-                        <span>Goal</span>
-                        <strong>Start here</strong>
+                    <div class="savings-goal-form-header">
+                        <div class="panel-subheading">
+                            <span>Goal</span>
+                            <strong>Start here</strong>
+                        </div>
+                        @if (!string.IsNullOrWhiteSpace(GoalValidationMessage))
+                        {
+                            <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true">
+                                @GoalValidationMessage
+                            </MudAlert>
+                        }
                     </div>
 
                     <div class="savings-target-fields">
@@ -33,21 +41,41 @@
                                          Margin="Margin.Dense"
                                          Min="0"
                                          @bind-Value="goalTargetAmount" />
-                        <MudDatePicker Label="Goal date"
+                        <div class="savings-goal-period-fields">
+                            <MudSelect T="int?"
+                                       Label="From month"
                                        Variant="Variant.Outlined"
                                        Margin="Margin.Dense"
-                                       MinDate="MinimumDate"
-                                       Date="goalTargetDate"
-                                       DateChanged="value => goalTargetDate = value" />
+                                       @bind-Value="goalStartMonth">
+                                @foreach (var month in GoalMonths)
+                                {
+                                    <MudSelectItem T="int?"
+                                                   Value="@((int?)month)"
+                                                   Disabled="@IsGoalStartMonthInPast(month)">@GetGoalMonthName(month)</MudSelectItem>
+                                }
+                            </MudSelect>
+                            <MudSelect T="int?"
+                                       Label="Due month"
+                                       Variant="Variant.Outlined"
+                                       Margin="Margin.Dense"
+                                       @bind-Value="goalEndMonth">
+                                @foreach (var month in GoalMonths)
+                                {
+                                    <MudSelectItem T="int?"
+                                                   Value="@((int?)month)"
+                                                   Disabled="@IsGoalDueMonthInPast(month)">@GetGoalMonthName(month)</MudSelectItem>
+                                }
+                            </MudSelect>
+                        </div>
                     </div>
 
                     <BusyButton Variant="Variant.Filled"
                                 Color="Color.Primary"
                                 Size="Size.Medium"
-                                Disabled="@IsCreateGoalDisabled"
+                                Disabled="@IsGoalSaveDisabled"
                                 IsBusy="@isSavingAction"
                                 BusyText="Creating..."
-                                OnClick="AddGoal">
+                                OnClick="SaveGoal">
                         Create goal
                     </BusyButton>
                 }
@@ -212,18 +240,15 @@
                         </label>
 
                         <div class="savings-goal-list-actions">
-                            @if (ActiveGoal == null)
-                            {
-                                <MudButton Variant="Variant.Filled"
-                                           Color="Color.Primary"
-                                           Size="Size.Small"
-                                           Class="savings-create-goal-button"
-                                           StartIcon="@Icons.Material.Rounded.Add"
-                                           Disabled="@string.IsNullOrWhiteSpace(selectedAccountNumber)"
-                                           OnClick="OpenGoalDialog">
-                                    Add goal
-                                </MudButton>
-                            }
+                            <MudButton Variant="Variant.Filled"
+                                       Color="Color.Primary"
+                                       Size="Size.Small"
+                                       Class="savings-create-goal-button"
+                                       StartIcon="@Icons.Material.Rounded.Add"
+                                       Disabled="@string.IsNullOrWhiteSpace(selectedAccountNumber)"
+                                       OnClick="OpenGoalDialog">
+                                Add goal
+                            </MudButton>
                         </div>
 
                         @if (VisibleAccountGoals.Count == 0)
@@ -306,13 +331,20 @@
                                                      Class="savings-goal-more-menu"
                                                      PopoverClass="savings-target-actions-popover"
                                                      ListClass="savings-target-actions-list">
-                                                <MudMenuItem Icon="@Icons.Material.Rounded.AccountBalanceWallet"
-                                                             Disabled="@(!NeedsAllocation)"
-                                                             OnClick="OpenAllocationDialog">
-                                                    Allocate
+                                            <MudMenuItem Icon="@Icons.Material.Rounded.AccountBalanceWallet"
+                                                         Disabled="@(!NeedsAllocation)"
+                                                         OnClick="OpenAllocationDialog">
+                                                Allocate
+                                            </MudMenuItem>
+                                            @if (CanEditGoal)
+                                            {
+                                                <MudMenuItem Icon="@Icons.Material.Rounded.Edit"
+                                                             OnClick="OpenEditGoalDialog">
+                                                    Edit goal
                                                 </MudMenuItem>
-                                                <MudMenuItem Icon="@Icons.Material.Rounded.Add"
-                                                             OnClick="OpenTargetDialog">
+                                            }
+                                            <MudMenuItem Icon="@Icons.Material.Rounded.Add"
+                                                         OnClick="OpenTargetDialog">
                                                     Add target
                                                 </MudMenuItem>
                                                 <MudMenuItem Icon="@Icons.Material.Rounded.Close"
@@ -601,14 +633,29 @@
     {
         <div class="savings-modal-backdrop">
             <section class="savings-target-modal" @onclick:stopPropagation="true">
-                <div class="panel-subheading">
-                    <span>@TargetFormTitle</span>
-                    <strong>@SelectedGoal.Name</strong>
-                </div>
+                <div class="savings-goal-form-header">
+                    <div class="panel-subheading">
+                        <span>@TargetFormTitle</span>
+                        <strong>@SelectedGoal.Name</strong>
+                    </div>
 
-                <div class="savings-selected-account">
-                    <span>Savings account</span>
-                    <strong>@SelectedGoal.AccountNumber - @SelectedGoal.AccountName</strong>
+                    <div class="savings-selected-account">
+                        <span>Savings account</span>
+                        <strong>@SelectedGoal.AccountNumber - @SelectedGoal.AccountName</strong>
+                    </div>
+
+                    @if (!string.IsNullOrWhiteSpace(TargetValidationMessage))
+                    {
+                        <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true">
+                            @TargetValidationMessage
+                        </MudAlert>
+                    }
+                    @if (!string.IsNullOrWhiteSpace(actionErrorMessage))
+                    {
+                        <MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Dense="true">
+                            @actionErrorMessage
+                        </MudAlert>
+                    }
                 </div>
 
                 <div class="savings-target-dialog-fields">
@@ -620,24 +667,29 @@
                     <MudNumericField T="decimal?"
                                      Label="Target amount"
                                      Variant="Variant.Outlined"
-                                     Margin="Margin.Dense"
-                                     Min="0"
-                                     @bind-Value="targetAmount" />
-                    <MudDatePicker Label="Target date"
-                                   Variant="Variant.Outlined"
-                                   Margin="Margin.Dense"
-                                   MinDate="MinimumDate"
-                                   MaxDate="MaximumTargetDate"
-                                   Date="targetDate"
-                                   DateChanged="value => targetDate = value" />
+                                         Margin="Margin.Dense"
+                                         Min="0"
+                                         @bind-Value="targetAmount" />
+                    <MudSelect T="int?"
+                               Label="Target month"
+                               Variant="Variant.Outlined"
+                               Margin="Margin.Dense"
+                               @bind-Value="targetMonth">
+                        @foreach (var month in TargetMonths)
+                        {
+                            <MudSelectItem T="int?"
+                                           Value="@((int?)month)"
+                                           Disabled="@IsTargetMonthDisabled(month)">@GetGoalMonthName(month)</MudSelectItem>
+                        }
+                    </MudSelect>
+                    @if (!editingTargetId.HasValue)
+                    {
+                        <MudCheckBox T="bool"
+                                     Label="Duplicate for every month in the goal period"
+                                     @bind-Value="duplicateTargetForRemainingMonths"
+                                     Color="Color.Primary" />
+                    }
                 </div>
-
-                @if (!string.IsNullOrWhiteSpace(actionErrorMessage))
-                {
-                    <MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Dense="true">
-                        @actionErrorMessage
-                    </MudAlert>
-                }
 
                 <div class="savings-target-modal-actions">
                     <MudButton Variant="Variant.Outlined"
@@ -664,9 +716,23 @@
     {
         <div class="savings-modal-backdrop">
             <section class="savings-target-modal" @onclick:stopPropagation="true">
-                <div class="panel-subheading">
-                    <span>New goal</span>
-                    <strong>@SelectedAccountLabel</strong>
+                <div class="savings-goal-form-header">
+                    <div class="panel-subheading">
+                    <span>@GoalDialogTitle</span>
+                        <strong>@SelectedAccountLabel</strong>
+                    </div>
+                    @if (!string.IsNullOrWhiteSpace(GoalValidationMessage))
+                    {
+                        <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true">
+                            @GoalValidationMessage
+                        </MudAlert>
+                    }
+                    @if (!string.IsNullOrWhiteSpace(actionErrorMessage))
+                    {
+                        <MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Dense="true">
+                            @actionErrorMessage
+                        </MudAlert>
+                    }
                 </div>
 
                 <div class="savings-target-dialog-fields">
@@ -681,20 +747,33 @@
                                      Margin="Margin.Dense"
                                      Min="0"
                                      @bind-Value="goalTargetAmount" />
-                    <MudDatePicker Label="Goal date"
+                    <div class="savings-goal-period-fields">
+                        <MudSelect T="int?"
+                                   Label="From month"
                                    Variant="Variant.Outlined"
                                    Margin="Margin.Dense"
-                                   MinDate="MinimumDate"
-                                   Date="goalTargetDate"
-                                   DateChanged="value => goalTargetDate = value" />
+                                   @bind-Value="goalStartMonth">
+                            @foreach (var month in GoalMonths)
+                            {
+                                <MudSelectItem T="int?"
+                                               Value="@((int?)month)"
+                                               Disabled="@IsGoalStartMonthInPast(month)">@GetGoalMonthName(month)</MudSelectItem>
+                            }
+                        </MudSelect>
+                        <MudSelect T="int?"
+                                   Label="Due month"
+                                   Variant="Variant.Outlined"
+                                   Margin="Margin.Dense"
+                                   @bind-Value="goalEndMonth">
+                            @foreach (var month in GoalMonths)
+                            {
+                                <MudSelectItem T="int?"
+                                               Value="@((int?)month)"
+                                               Disabled="@IsGoalDueMonthInPast(month)">@GetGoalMonthName(month)</MudSelectItem>
+                            }
+                        </MudSelect>
+                    </div>
                 </div>
-
-                @if (!string.IsNullOrWhiteSpace(actionErrorMessage))
-                {
-                    <MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Dense="true">
-                        @actionErrorMessage
-                    </MudAlert>
-                }
 
                 <div class="savings-target-modal-actions">
                     <MudButton Variant="Variant.Outlined"
@@ -706,11 +785,11 @@
                     <BusyButton Variant="Variant.Filled"
                                 Color="Color.Primary"
                                 Size="Size.Medium"
-                                Disabled="@IsCreateGoalDisabled"
+                                Disabled="@IsGoalSaveDisabled"
                                 IsBusy="@isSavingAction"
                                 BusyText="Creating..."
-                                OnClick="AddGoal">
-                        Create goal
+                                OnClick="SaveGoal">
+                        @GoalSaveButtonText
                     </BusyButton>
                 </div>
             </section>

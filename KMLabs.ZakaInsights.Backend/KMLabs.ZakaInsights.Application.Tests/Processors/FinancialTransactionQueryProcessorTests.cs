@@ -105,6 +105,38 @@ public sealed class FinancialTransactionQueryProcessorTests
     }
 
     [Test]
+    public void Process_WhenUnprocessedTransactionsAreDisabled_ExcludesRowsWithoutMoneyFields()
+    {
+        var unprocessed = CreateTransaction(1, "Unprocessed", "General", 0m) with
+        {
+            MoneyOut = null,
+            Balance = 1_000m
+        };
+        var moneyIn = CreateTransaction(2, "Income", "Income", 0m) with
+        {
+            MoneyIn = 100m,
+            MoneyOut = null
+        };
+        var fee = CreateTransaction(3, "Fee", "Fees", 0m) with
+        {
+            MoneyOut = null,
+            Fee = 2m
+        };
+
+        var result = FinancialTransactionQueryProcessor.Process(
+            [unprocessed, moneyIn, fee],
+            new ZInTransactionFilter(),
+            includeUnprocessedTransactions: false);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.Transactions.Select(transaction => transaction.Id), Is.EqualTo(new[] { 2, 3 }));
+            Assert.That(result.Summaries.Single(summary => summary.Name == "Money in").Total, Is.EqualTo(100m));
+            Assert.That(result.Summaries.Single(summary => summary.Name == "Fees").Total, Is.EqualTo(2m));
+        });
+    }
+
+    [Test]
     public void Process_AppliesAllAmountRangesInclusivelyUsingAbsoluteValues()
     {
         var matching = CreateTransaction(1, "Matching", "General", -100m) with

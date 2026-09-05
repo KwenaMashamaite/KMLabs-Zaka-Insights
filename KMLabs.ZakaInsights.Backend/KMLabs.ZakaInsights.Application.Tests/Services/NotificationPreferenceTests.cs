@@ -10,6 +10,7 @@ using KMLabs.ZakaInsights.DataAccess.Auth.Entities;
 using KMLabs.ZakaInsights.DTOs.Budgets;
 using KMLabs.ZakaInsights.DTOs.Documents;
 using KMLabs.ZakaInsights.DTOs.Settings;
+using KMLabs.ZakaInsights.Domain.Settings;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
@@ -73,6 +74,108 @@ internal sealed class NotificationPreferenceTests
             Assert.That(result.BudgetFinalizationUpdatesEnabled, Is.True);
             Assert.That(result.GeneratedReportEmailsEnabled, Is.True);
         });
+    }
+
+    [Test]
+    public async Task GetFinancialSettingsAsync_WhenNoSettingsExist_ReturnsPreviousMonthComparison()
+    {
+        var service = CreateUserSettingsService();
+
+        var result = await service.GetFinancialSettingsAsync();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.InternalTransferMatchingEnabled, Is.True);
+            Assert.That(result.CrossBankTransferMatchingEnabled, Is.True);
+            Assert.That(result.UnprocessedTransactionsEnabled, Is.True);
+            Assert.That(result.SpendingAnalysisPeriod, Is.EqualTo(SpendingAnalysisPeriod.PreviousMonth));
+            Assert.That(result.SavingsContributionPeriod, Is.EqualTo(SavingsContributionPeriod.PreviousMonth));
+            Assert.That(result.ReportContent.IncludeBudgets, Is.True);
+            Assert.That(result.ReportContent.IncludeIncomeBreakdown, Is.True);
+            Assert.That(result.ReportContent.IncludeTransactionsBreakdown, Is.True);
+            Assert.That(result.ReportContent.IncludeSavingsBreakdown, Is.True);
+        });
+    }
+
+    [Test]
+    public async Task UpdateFinancialSettingsAsync_WithSixMonthComparison_PersistsEverySetting()
+    {
+        var service = CreateUserSettingsService();
+        var request = new FinancialSettings(
+            false,
+            true,
+            SpendingAnalysisPeriod.SixMonths,
+            new BudgetReportContentSettings(
+                includeBudgets: true,
+                includeIncomeBreakdown: false,
+                includeTransactionsBreakdown: false,
+                includeSavingsBreakdown: false),
+            SavingsContributionPeriod.SixMonths,
+            unprocessedTransactionsEnabled: false);
+
+        var result = await service.UpdateFinancialSettingsAsync(request);
+
+        _db.ChangeTracker.Clear();
+        var persisted = await _db.UserSettings.SingleAsync();
+        Assert.Multiple(() =>
+        {
+            Assert.That(result, Is.EqualTo(request));
+            Assert.That(persisted.InternalTransferMatchingEnabled, Is.False);
+            Assert.That(persisted.CrossBankTransferMatchingEnabled, Is.True);
+            Assert.That(persisted.UnprocessedTransactionsEnabled, Is.False);
+            Assert.That(persisted.SpendingAnalysisPeriod, Is.EqualTo(SpendingAnalysisPeriod.SixMonths));
+            Assert.That(persisted.SavingsContributionPeriod, Is.EqualTo(SavingsContributionPeriod.SixMonths));
+            Assert.That(persisted.BudgetReportIncomeBreakdownEnabled, Is.False);
+            Assert.That(persisted.BudgetReportTransactionsBreakdownEnabled, Is.False);
+            Assert.That(persisted.BudgetReportSavingsBreakdownEnabled, Is.False);
+        });
+    }
+
+    [Test]
+    public void UpdateFinancialSettingsAsync_WhenBudgetsAreDisabled_RejectsWithoutPersistence()
+    {
+        var service = CreateUserSettingsService();
+        var request = new FinancialSettings(
+            true,
+            true,
+            SpendingAnalysisPeriod.PreviousMonth,
+            new BudgetReportContentSettings(includeBudgets: false));
+
+        var exception = Assert.ThrowsAsync<InvalidOperationException>(
+            () => service.UpdateFinancialSettingsAsync(request));
+
+        Assert.That(exception!.Message, Is.EqualTo("Budgets must be included in generated reports."));
+        Assert.That(_db.UserSettings, Is.Empty);
+    }
+
+    [Test]
+    public void UpdateFinancialSettingsAsync_WithInvalidComparison_RejectsWithoutPersistence()
+    {
+        var service = CreateUserSettingsService();
+        var request = new FinancialSettings(true, true, (SpendingAnalysisPeriod)99);
+
+        var exception = Assert.ThrowsAsync<InvalidOperationException>(
+            () => service.UpdateFinancialSettingsAsync(request));
+
+        Assert.That(exception!.Message, Is.EqualTo("Select a valid spending analysis period."));
+        Assert.That(_db.UserSettings, Is.Empty);
+    }
+
+    [Test]
+    public void UpdateFinancialSettingsAsync_WithInvalidSavingsContributionPeriod_RejectsWithoutPersistence()
+    {
+        var service = CreateUserSettingsService();
+        var request = new FinancialSettings(
+            true,
+            true,
+            SpendingAnalysisPeriod.PreviousMonth,
+            savingsContributionPeriod: (SavingsContributionPeriod)99);
+
+        var exception = Assert.ThrowsAsync<InvalidOperationException>(
+            () => service.UpdateFinancialSettingsAsync(request));
+
+        Assert.That(exception!.Message, Is.EqualTo("Select a valid savings contribution period."));
+        Assert.That(_db.UserSettings, Is.Empty);
     }
 
     [Test]

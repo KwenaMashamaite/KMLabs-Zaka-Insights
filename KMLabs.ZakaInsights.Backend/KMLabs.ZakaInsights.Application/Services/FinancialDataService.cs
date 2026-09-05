@@ -194,13 +194,16 @@ namespace KMLabs.ZakaInsights.Application.Services
 
             var crossBankTransferMatchingEnabled = await _userSettingsService
                 .IsCrossBankTransferMatchingEnabledAsync(ct);
+            var unprocessedTransactionsEnabled = await _userSettingsService
+                .IsUnprocessedTransactionsEnabledAsync(ct);
 
             return FinancialTransactionQueryProcessor.Process(
                 transactions,
                 new ZInTransactionFilter(),
                 crossBankTransferMatchingEnabled
                     ? CrossBankTransferMatcher.FindMatchedIndexes
-                    : null);
+                    : null,
+                unprocessedTransactionsEnabled);
         }
 
         /// <inheritdoc />

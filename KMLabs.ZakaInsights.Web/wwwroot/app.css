@@ -4733,6 +4733,22 @@ body.dark-mode .savings-contribution-summary .overview-metric small {
     gap: 12px;
 }
 
+.savings-goal-period-fields {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+}
+
+.savings-goal-form-header {
+    display: grid;
+    gap: 10px;
+    margin-bottom: 18px;
+}
+
+.savings-goal-form-header .panel-subheading {
+    margin-bottom: 0;
+}
+
 .savings-target-modal-actions {
     position: sticky;
     bottom: -22px;
@@ -5448,7 +5464,8 @@ body.dark-mode .savings-contribution-summary .overview-metric small {
     }
 
     .savings-target-inline-form.compact .savings-target-fields,
-    .savings-goal-stats {
+    .savings-goal-stats,
+    .savings-goal-period-fields {
         grid-template-columns: 1fr;
     }
 

@@ -12,6 +12,8 @@ namespace KMLabs.ZakaInsights.Application.Models;
 /// <param name="Provider">The provider associated with the document.</param>
 /// <param name="DocumentMonth">The month represented by the retained document.</param>
 /// <param name="CreatedAtUtc">The UTC time at which the document was retained.</param>
+/// <param name="PeriodStart">The imported statement start date, when linked statement metadata is available.</param>
+/// <param name="PeriodEnd">The imported statement end date, when linked statement metadata is available.</param>
 public sealed record StoredDocumentInfo(
     int Id,
     DocumentType DocumentType,
@@ -19,4 +21,6 @@ public sealed record StoredDocumentInfo(
     string ContentType,
     string Provider,
     DateTime DocumentMonth,
-    DateTime CreatedAtUtc);
+    DateTime CreatedAtUtc,
+    DateTime? PeriodStart = null,
+    DateTime? PeriodEnd = null);

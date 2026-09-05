@@ -1,3 +1,5 @@
+using KMLabs.ZakaInsights.Domain.Settings;
+
 namespace KMLabs.ZakaInsights.DataAccess.Auth.Entities
 {
     public sealed class UserSettings
@@ -7,6 +9,24 @@ namespace KMLabs.ZakaInsights.DataAccess.Auth.Entities
         public bool InternalTransferMatchingEnabled { get; set; } = true;
 
         public bool CrossBankTransferMatchingEnabled { get; set; } = true;
+
+        /// <summary>Gets or sets a value indicating whether transactions without money-in, money-out or fee values are displayed.</summary>
+        public bool UnprocessedTransactionsEnabled { get; set; } = true;
+
+        /// <summary>Gets or sets the number of completed budget periods included in spending analysis reports.</summary>
+        public SpendingAnalysisPeriod SpendingAnalysisPeriod { get; set; } = SpendingAnalysisPeriod.PreviousMonth;
+
+        /// <summary>Gets or sets the number of preceding months included in savings contribution trends.</summary>
+        public SavingsContributionPeriod SavingsContributionPeriod { get; set; } = SavingsContributionPeriod.PreviousMonth;
+
+        /// <summary>Gets or sets a value indicating whether the income breakdown is included in generated budget reports.</summary>
+        public bool BudgetReportIncomeBreakdownEnabled { get; set; } = true;
+
+        /// <summary>Gets or sets a value indicating whether transaction details are included in generated budget reports.</summary>
+        public bool BudgetReportTransactionsBreakdownEnabled { get; set; } = true;
+
+        /// <summary>Gets or sets a value indicating whether savings details are included in generated budget reports.</summary>
+        public bool BudgetReportSavingsBreakdownEnabled { get; set; } = true;
 
         public string? ProtectedDocumentPassword { get; set; }
 

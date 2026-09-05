@@ -22,6 +22,13 @@ namespace KMLabs.ZakaInsights.Application.Interfaces
         Task<IReadOnlyList<SavingsContribution>> GetContributionsAsync(CancellationToken ct = default);
 
         /// <summary>
+        /// Gets imported transactions that changed the user's savings account balances.
+        /// </summary>
+        /// <param name="ct">A token used to cancel the request.</param>
+        /// <returns>The user's recorded savings account movements, including credits, debits, and fees.</returns>
+        Task<IReadOnlyList<SavingsAccountMovement>> GetAccountMovementsAsync(CancellationToken ct = default);
+
+        /// <summary>
         /// Gets savings goals created by the user.
         /// </summary>
         /// <param name="ct">A token used to cancel the request.</param>
@@ -35,6 +42,18 @@ namespace KMLabs.ZakaInsights.Application.Interfaces
         /// <param name="ct">A token used to cancel the request.</param>
         /// <returns>The created savings goal.</returns>
         Task<SavingsGoal> CreateGoalAsync(CreateSavingsGoalRequest request, CancellationToken ct = default);
+
+        /// <summary>
+        /// Updates an in-progress savings goal while preserving its account and accumulated balances.
+        /// </summary>
+        /// <param name="goalId">The savings goal identifier.</param>
+        /// <param name="request">The updated goal details.</param>
+        /// <param name="ct">A token used to cancel the request.</param>
+        /// <returns>The updated savings goal.</returns>
+        Task<SavingsGoal> UpdateGoalAsync(
+            int goalId,
+            UpdateSavingsGoalRequest request,
+            CancellationToken ct = default);
 
         /// <summary>
         /// Gets savings targets created by the user.

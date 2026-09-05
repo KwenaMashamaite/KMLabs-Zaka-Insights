@@ -3,6 +3,11 @@ using KMLabs.ZakaInsights.Application.Interfaces;
 using KMLabs.ZakaInsights.Application.Options;
 using KMLabs.ZakaInsights.Application.Security;
 using KMLabs.ZakaInsights.Application.Services;
+using CapitecAccount = KMLabs.ZakaInsights.DataAccess.Banks.Capitec.Entities.Account;
+using CapitecAccountType = KMLabs.ZakaInsights.DataAccess.Banks.Capitec.Entities.AccountType;
+using CapitecStatement = KMLabs.ZakaInsights.DataAccess.Banks.Capitec.Entities.Statement;
+using KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Entities;
+using KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Context;
 using KMLabs.ZakaInsights.DataAccess.Documents.Context;
 using KMLabs.ZakaInsights.DataAccess.Documents.Entities;
 using KMLabs.ZakaInsights.DataAccess.Documents.Enums;
@@ -19,7 +24,11 @@ public sealed class DocumentServiceTests
     private const string CurrentUserId = "current-user";
 
     private SqliteConnection _connection = null!;
+    private SqliteConnection _capitecConnection = null!;
+    private SqliteConnection _discoveryConnection = null!;
     private DocumentsDbContext _db = null!;
+    private CapitecBankDbContext _capitecDb = null!;
+    private DiscoveryBankDbContext _discoveryDb = null!;
     private IUserSettingsService _settings = null!;
     private IStoredDocumentProtector _protector = null!;
     private IStoredDocumentPasswordProtector _passwordProtector = null!;
@@ -36,6 +45,22 @@ public sealed class DocumentServiceTests
                 .UseSqlite(_connection)
                 .Options);
         await _db.Database.EnsureCreatedAsync();
+        _capitecConnection = new SqliteConnection("Data Source=:memory:");
+        await _capitecConnection.OpenAsync();
+        _capitecDb = new CapitecBankDbContext(
+            new DbContextOptionsBuilder<CapitecBankDbContext>()
+                .UseSqlite(_capitecConnection)
+                .Options,
+            new TestDataEncryptor());
+        await _capitecDb.Database.EnsureCreatedAsync();
+        _discoveryConnection = new SqliteConnection("Data Source=:memory:");
+        await _discoveryConnection.OpenAsync();
+        _discoveryDb = new DiscoveryBankDbContext(
+            new DbContextOptionsBuilder<DiscoveryBankDbContext>()
+                .UseSqlite(_discoveryConnection)
+                .Options,
+            new TestDataEncryptor());
+        await _discoveryDb.Database.EnsureCreatedAsync();
 
         _rootPath = Path.Combine(
             TestContext.CurrentContext.WorkDirectory,
@@ -67,6 +92,8 @@ public sealed class DocumentServiceTests
         currentUser.UserId.Returns(CurrentUserId);
         _service = new DocumentService(
             _db,
+            _capitecDb,
+            _discoveryDb,
             currentUser,
             _settings,
             _protector,
@@ -81,6 +108,10 @@ public sealed class DocumentServiceTests
     {
         await _db.DisposeAsync();
         await _connection.DisposeAsync();
+        await _capitecDb.DisposeAsync();
+        await _capitecConnection.DisposeAsync();
+        await _discoveryDb.DisposeAsync();
+        await _discoveryConnection.DisposeAsync();
         if (Directory.Exists(_rootPath))
         {
             Directory.Delete(_rootPath, recursive: true);
@@ -298,6 +329,81 @@ public sealed class DocumentServiceTests
                 new DateTime(2026, 7, 1, 0, 0, 0, DateTimeKind.Utc)));
             Assert.That(result[0].CreatedAtUtc, Is.EqualTo(newerPaySlipForSameMonth.CreatedAtUtc));
             Assert.That(result[1].Provider, Is.EqualTo("Capitec Bank"));
+        });
+    }
+
+    [Test]
+    public async Task GetStoredDocumentsAsync_UsesImportedStatementPeriods()
+    {
+        var capitecDocument = CreateDocument(40, CurrentUserId, "capitec.pdf");
+        capitecDocument.DocumentType = DocumentType.Statement;
+        capitecDocument.RelativePath = "Statements/CapitecBank/2026/August/capitec.pdf";
+        var discoveryDocument = CreateDocument(41, CurrentUserId, "discovery.pdf");
+        discoveryDocument.DocumentType = DocumentType.Statement;
+        discoveryDocument.RelativePath = "Statements/DiscoveryBank/2026/September/discovery.pdf";
+        _db.Documents.AddRange(capitecDocument, discoveryDocument);
+        await _db.SaveChangesAsync();
+        foreach (var document in new[] { capitecDocument, discoveryDocument })
+        {
+            var path = Path.Combine(_rootPath, document.RelativePath.Replace('/', Path.DirectorySeparatorChar));
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            await File.WriteAllBytesAsync(path, [1]);
+        }
+
+        var capitecType = new CapitecAccountType { Id = 1, Name = "Current" };
+        var capitecAccount = new CapitecAccount
+        {
+            Id = 1,
+            AccountNumber = "1234567890",
+            Name = "Current account",
+            UserId = CurrentUserId,
+            AccountTypeId = capitecType.Id,
+            AccountType = capitecType
+        };
+        _capitecDb.AccountTypes.Add(capitecType);
+        _capitecDb.Accounts.Add(capitecAccount);
+        _capitecDb.Statements.Add(new CapitecStatement
+        {
+            Id = 1,
+            Account = capitecAccount,
+            DocumentId = capitecDocument.Id,
+            FromDate = new DateTime(2026, 7, 4),
+            ToDate = new DateTime(2026, 8, 3),
+            PrintDate = new DateTime(2026, 8, 4),
+            CreatedAtUtc = DateTime.UtcNow
+        });
+        await _capitecDb.SaveChangesAsync();
+
+        var discoveryAccount = new DiscoveryAccount
+        {
+            Id = 1,
+            AccountNumber = "9876543210",
+            Name = "Savings account",
+            UserId = CurrentUserId
+        };
+        _discoveryDb.Accounts.Add(discoveryAccount);
+        _discoveryDb.TransactionAccountStatements.Add(new DiscoveryTransactionAccountStatement
+        {
+            Id = 1,
+            Account = discoveryAccount,
+            Name = "Discovery statement",
+            DocumentId = discoveryDocument.Id,
+            PeriodFrom = new DateTime(2026, 8, 4),
+            PeriodTo = new DateTime(2026, 9, 3),
+            StatementDate = new DateTime(2026, 9, 4),
+            CreatedAtUtc = DateTime.UtcNow
+        });
+        await _discoveryDb.SaveChangesAsync();
+
+        var result = await _service.GetStoredDocumentsAsync();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.Select(document => document.Id), Is.EqualTo(new[] { 41, 40 }));
+            Assert.That(result[0].PeriodStart, Is.EqualTo(new DateTime(2026, 8, 4)));
+            Assert.That(result[0].PeriodEnd, Is.EqualTo(new DateTime(2026, 9, 3)));
+            Assert.That(result[1].PeriodStart, Is.EqualTo(new DateTime(2026, 7, 4)));
+            Assert.That(result[1].PeriodEnd, Is.EqualTo(new DateTime(2026, 8, 3)));
         });
     }
 

@@ -4,5 +4,6 @@ namespace KMLabs.ZakaInsights.DTOs.Savings
         string AccountNumber,
         string Name,
         decimal TargetAmount,
+        DateTime StartDate,
         DateTime TargetDate);
 }

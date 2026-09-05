@@ -29,6 +29,8 @@ namespace KMLabs.ZakaInsights.DataAccess.Savings.Entities
 
         public DateTime? CompletedAtUtc { get; set; }
 
+        public DateTime StartDate { get; set; }
+
         public DateTime TargetDate { get; set; }
 
         public ICollection<SavingsTarget> Targets { get; set; } = new List<SavingsTarget>();
