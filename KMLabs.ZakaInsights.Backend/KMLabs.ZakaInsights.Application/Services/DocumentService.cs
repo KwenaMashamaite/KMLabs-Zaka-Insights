@@ -6,6 +6,7 @@ using KMLabs.ZakaInsights.Application.Exceptions;
 using KMLabs.ZakaInsights.Application.Models;
 using KMLabs.ZakaInsights.Application.Options;
 using KMLabs.ZakaInsights.Application.Security;
+using KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Context;
 using KMLabs.ZakaInsights.DataAccess.Documents.Context;
 using KMLabs.ZakaInsights.DataAccess.Documents.Entities;
 using KMLabs.ZakaInsights.DataAccess.Documents.Enums;
@@ -23,6 +24,8 @@ namespace KMLabs.ZakaInsights.Application.Services
         private static readonly ConcurrentDictionary<string, SemaphoreSlim> GeneratedDocumentLocks = new();
 
         private readonly DocumentsDbContext _db;
+        private readonly CapitecBankDbContext _capitecDb;
+        private readonly DiscoveryBankDbContext _discoveryDb;
         private readonly ICurrentUserContext _currentUser;
         private readonly IUserSettingsService _userSettingsService;
         private readonly IStoredDocumentProtector _protector;
@@ -34,6 +37,8 @@ namespace KMLabs.ZakaInsights.Application.Services
         /// Initializes a new instance of the <see cref="DocumentService"/> class.
         /// </summary>
         /// <param name="db">The document metadata context.</param>
+        /// <param name="capitecDb">The context containing imported Capitec statement periods.</param>
+        /// <param name="discoveryDb">The context containing imported Discovery statement periods.</param>
         /// <param name="currentUser">The current user context.</param>
         /// <param name="userSettingsService">The service that provides the customer's document password.</param>
         /// <param name="protector">The service that protects retained document content.</param>
@@ -42,6 +47,8 @@ namespace KMLabs.ZakaInsights.Application.Services
         /// <param name="logger">The logger used for document diagnostics.</param>
         public DocumentService(
             DocumentsDbContext db,
+            CapitecBankDbContext capitecDb,
+            DiscoveryBankDbContext discoveryDb,
             ICurrentUserContext currentUser,
             IUserSettingsService userSettingsService,
             IStoredDocumentProtector protector,
@@ -50,6 +57,8 @@ namespace KMLabs.ZakaInsights.Application.Services
             ILogger<DocumentService> logger)
         {
             _db = db;
+            _capitecDb = capitecDb;
+            _discoveryDb = discoveryDb;
             _currentUser = currentUser;
             _userSettingsService = userSettingsService;
             _protector = protector;
@@ -252,6 +261,11 @@ namespace KMLabs.ZakaInsights.Application.Services
                      document.DocumentType == DocumentType.PaySlip))
                 .OrderByDescending(document => document.CreatedAtUtc)
                 .ToListAsync(ct);
+            var statementIds = documents
+                .Where(document => document.DocumentType == DocumentType.Statement)
+                .Select(document => document.Id)
+                .ToArray();
+            var statementPeriods = await GetStatementPeriodsAsync(statementIds, ct);
             var availableDocuments = new List<StoredDocumentInfo>(documents.Count);
 
             foreach (var document in documents)
@@ -270,6 +284,7 @@ namespace KMLabs.ZakaInsights.Application.Services
                         : "Unknown provider";
                     var documentMonth = GetDocumentMonth(pathSegments, document.CreatedAtUtc);
 
+                    var hasPeriod = statementPeriods.TryGetValue(document.Id, out var period);
                     availableDocuments.Add(new StoredDocumentInfo(
                         document.Id,
                         document.DocumentType,
@@ -277,7 +292,9 @@ namespace KMLabs.ZakaInsights.Application.Services
                         document.ContentType,
                         provider,
                         documentMonth,
-                        document.CreatedAtUtc));
+                        document.CreatedAtUtc,
+                        hasPeriod ? period.From : null,
+                        hasPeriod ? period.To : null));
                 }
                 catch (InvalidOperationException ex)
                 {
@@ -308,6 +325,50 @@ namespace KMLabs.ZakaInsights.Application.Services
                 .OrderByDescending(document => document.DocumentMonth)
                 .ThenByDescending(document => document.CreatedAtUtc)
                 .ToList();
+        }
+
+        private async Task<Dictionary<int, (DateTime From, DateTime To)>> GetStatementPeriodsAsync(
+            int[] documentIds,
+            CancellationToken ct)
+        {
+            if (documentIds.Length == 0)
+            {
+                return [];
+            }
+
+            var capitecPeriods = await _capitecDb.Statements
+                .AsNoTracking()
+                .Where(statement =>
+                    statement.Account.UserId == _currentUser.UserId &&
+                    statement.DocumentId.HasValue &&
+                    documentIds.Contains(statement.DocumentId.Value))
+                .Select(statement => new
+                {
+                    Id = statement.DocumentId!.Value,
+                    From = statement.FromDate,
+                    To = statement.ToDate
+                })
+                .ToListAsync(ct);
+            var discoveryPeriods = await _discoveryDb.Statements
+                .AsNoTracking()
+                .Where(statement =>
+                    statement.Account.UserId == _currentUser.UserId &&
+                    statement.DocumentId.HasValue &&
+                    documentIds.Contains(statement.DocumentId.Value))
+                .Select(statement => new
+                {
+                    Id = statement.DocumentId!.Value,
+                    From = statement.PeriodFrom,
+                    To = statement.PeriodTo
+                })
+                .ToListAsync(ct);
+
+            return capitecPeriods
+                .Concat(discoveryPeriods)
+                .GroupBy(period => period.Id)
+                .ToDictionary(
+                    group => group.Key,
+                    group => (group.Min(period => period.From), group.Max(period => period.To)));
         }
 
         /// <inheritdoc />

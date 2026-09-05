@@ -222,7 +222,9 @@ internal sealed class DocumentsControllerIntegrationTests : AuthenticatedIntegra
                     "application/pdf",
                     "Capitec Bank",
                     new DateTime(2026, 8, 1),
-                    new DateTime(2026, 8, 25, 10, 0, 0, DateTimeKind.Utc))
+                    new DateTime(2026, 8, 25, 10, 0, 0, DateTimeKind.Utc),
+                    new DateTime(2026, 8, 4),
+                    new DateTime(2026, 9, 3))
             ]);
         using var request = AuthorizedRequest(HttpMethod.Get, "/api/documents");
 
@@ -239,13 +241,16 @@ internal sealed class DocumentsControllerIntegrationTests : AuthenticatedIntegra
                 DocumentKind.Budget
             }));
             Assert.That(documents[0].Id, Is.EqualTo("18"));
-            Assert.That(documents[0].Name, Is.EqualTo("capitec-august"));
-            Assert.That(documents[0].Description, Is.EqualTo("Capitec Bank · August 2026"));
+            Assert.That(documents[0].Name, Is.EqualTo("Statement | August 2026"));
+            Assert.That(documents[0].Description, Is.EqualTo("Capitec Bank · 04 Aug 2026 - 03 Sep 2026"));
             Assert.That(documents[0].FileName, Is.EqualTo("capitec-august.pdf"));
             Assert.That(documents[0].ContentType, Is.EqualTo("application/pdf"));
-            Assert.That(documents[0].PeriodStart, Is.EqualTo(new DateTime(2026, 8, 1)));
-            Assert.That(documents[0].PeriodEnd, Is.EqualTo(new DateTime(2026, 8, 31)));
+            Assert.That(documents[0].PeriodStart, Is.EqualTo(new DateTime(2026, 8, 4)));
+            Assert.That(documents[0].PeriodEnd, Is.EqualTo(new DateTime(2026, 9, 3)));
             Assert.That(documents[0].IsStored, Is.True);
+            Assert.That(documents[1].Name, Is.EqualTo("Payslip | July 2026"));
+            Assert.That(documents[1].FileName, Is.EqualTo("sage-july.pdf"));
+            Assert.That(documents[1].Description, Is.EqualTo("Sage \u00B7 July 2026"));
         });
     }
 

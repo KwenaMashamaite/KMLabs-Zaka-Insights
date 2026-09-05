@@ -60,23 +60,55 @@ namespace KMLabs.ZakaInsights.Api.Controllers
             var kind = document.DocumentType == DocumentType.PaySlip
                 ? DocumentKind.PaySlip
                 : DocumentKind.Statement;
-            var name = Path.GetFileNameWithoutExtension(document.FileName);
-            var periodStart = new DateTime(
+            var label = kind == DocumentKind.PaySlip ? "Payslip" : "Statement";
+            var month = document.DocumentMonth.ToString("MMMM yyyy", System.Globalization.CultureInfo.InvariantCulture);
+            var name = $"{label} | {month}";
+            var periodStart = document.PeriodStart ?? new DateTime(
                 document.DocumentMonth.Year,
                 document.DocumentMonth.Month,
                 1);
-            var periodEnd = periodStart.AddMonths(1).AddDays(-1);
+            var periodEnd = document.PeriodEnd ?? periodStart.AddMonths(1).AddDays(-1);
+            var description = kind == DocumentKind.Statement
+                ? FormatStatementDescription(
+                    document.Provider,
+                    document.PeriodStart,
+                    document.PeriodEnd,
+                    periodStart)
+                : $"{document.Provider} · {document.DocumentMonth:MMMM yyyy}";
 
             return new GeneratedDocumentInfo(
                 document.Id.ToString(System.Globalization.CultureInfo.InvariantCulture),
                 name,
-                $"{document.Provider} · {document.DocumentMonth:MMMM yyyy}",
+                description,
                 document.FileName,
                 document.ContentType,
                 periodStart,
                 periodEnd,
                 kind,
                 IsStored: true);
+        }
+
+        private static string FormatStatementDescription(
+            string provider,
+            DateTime? periodStart,
+            DateTime? periodEnd,
+            DateTime fallbackStart)
+        {
+            if (!periodStart.HasValue || !periodEnd.HasValue)
+            {
+                var month = fallbackStart.ToString(
+                    "MMMM yyyy",
+                    System.Globalization.CultureInfo.InvariantCulture);
+                return $"{provider} · {month}";
+            }
+
+            var from = periodStart.Value.ToString(
+                "dd MMM yyyy",
+                System.Globalization.CultureInfo.InvariantCulture);
+            var to = periodEnd.Value.ToString(
+                "dd MMM yyyy",
+                System.Globalization.CultureInfo.InvariantCulture);
+            return $"{provider} · {from} - {to}";
         }
 
         /// <summary>

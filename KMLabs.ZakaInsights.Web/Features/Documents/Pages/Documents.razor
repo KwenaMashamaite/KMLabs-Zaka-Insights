@@ -45,7 +45,7 @@
             }
             <div class="documents-layout">
                 <aside class="budgets-list-panel documents-list-panel" aria-label="Available documents">
-                    <div class="panel-subheading"><span>Documents</span><strong>@VisibleDocuments.Count</strong></div>
+                    <div class="panel-subheading"><span>@DocumentListHeading</span><strong>@VisibleDocuments.Count</strong></div>
                     <label class="list-search-box">
                         <MudIcon Icon="@Icons.Material.Rounded.Search" Size="Size.Small" />
                         <input type="search"
@@ -66,7 +66,7 @@
                         <button type="button" class="@GetDocumentClass(document)" @onclick="() => ViewAsync(document)">
                             <span class="budget-card-icon document-icon @GetDocumentKindClass(document.Kind)" aria-hidden="true"><MudIcon Icon="@GetDocumentIcon(document.Kind)" Size="Size.Small" /></span>
                             <span class="budget-card-copy">
-                                <strong class="budget-card-title">@document.Name</strong>
+                                <strong class="budget-card-title">@document.PeriodEnd.ToString("MMMM yyyy")</strong>
                                 <em>@GetDocumentDateLabel(document)</em>
                             </span>
                         </button>
@@ -81,7 +81,7 @@
                     else
                     {
                         <div class="document-toolbar">
-                            <div class="document-toolbar-summary"><strong>@selectedDocument.Name</strong><span>@selectedDocument.Description</span></div>
+                            <div class="document-toolbar-summary"><strong title="@GetPreviewTitle(selectedDocument)">@GetPreviewTitle(selectedDocument)</strong><span>@selectedDocument.Description</span></div>
                             <div class="document-toolbar-actions">
                                 @if (selectedDocument.Kind == DocumentKind.Budget)
                                 {
