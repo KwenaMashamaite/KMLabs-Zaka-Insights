@@ -193,7 +193,7 @@ internal sealed class SavingsControllerIntegrationTests : AuthenticatedIntegrati
         Factory.SavingsService.CreateGoalAsync(
                 Arg.Any<CreateSavingsGoalRequest>(),
                 Arg.Any<CancellationToken>())
-            .Returns<SavingsGoal>(_ => throw new InvalidOperationException("Savings goal period overlaps an existing active goal for this account. Choose a different start or due month."));
+            .Returns<SavingsGoal>(_ => throw new InvalidOperationException("Savings goal period overlaps existing active goal \"Financial buffer\" for this account. Choose a different start or due month."));
         using var request = AuthorizedRequest(
             HttpMethod.Post,
             "/api/savings/goals",
@@ -209,7 +209,7 @@ internal sealed class SavingsControllerIntegrationTests : AuthenticatedIntegrati
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
         Assert.That(
             (await ReadAsync<object>(response)).Message,
-            Is.EqualTo("Savings goal period overlaps an existing active goal for this account. Choose a different start or due month."));
+            Is.EqualTo("Savings goal period overlaps existing active goal \"Financial buffer\" for this account. Choose a different start or due month."));
     }
 
     [Test]
@@ -256,7 +256,8 @@ internal sealed class SavingsControllerIntegrationTests : AuthenticatedIntegrati
             7,
             "Emergency fund",
             30_000m,
-            new DateTime(2026, 12, 31));
+            new DateTime(2026, 12, 31),
+            true);
         using var createRequest = AuthorizedRequest(HttpMethod.Post, "/api/savings/targets", create);
         var createResponse = await Client.SendAsync(createRequest);
         Assert.That(createResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));

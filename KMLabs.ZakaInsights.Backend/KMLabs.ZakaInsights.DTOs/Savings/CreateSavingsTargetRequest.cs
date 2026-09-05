@@ -5,5 +5,6 @@ namespace KMLabs.ZakaInsights.DTOs.Savings
         int GoalId,
         string Name,
         decimal TargetAmount,
-        DateTime TargetDate);
+        DateTime TargetDate,
+        bool DuplicateForRemainingMonths = false);
 }

@@ -49,7 +49,9 @@
                                        @bind-Value="goalStartMonth">
                                 @foreach (var month in GoalMonths)
                                 {
-                                    <MudSelectItem T="int?" Value="@((int?)month)">@GetGoalMonthName(month)</MudSelectItem>
+                                    <MudSelectItem T="int?"
+                                                   Value="@((int?)month)"
+                                                   Disabled="@IsGoalStartMonthInPast(month)">@GetGoalMonthName(month)</MudSelectItem>
                                 }
                             </MudSelect>
                             <MudSelect T="int?"
@@ -59,7 +61,9 @@
                                        @bind-Value="goalEndMonth">
                                 @foreach (var month in GoalMonths)
                                 {
-                                    <MudSelectItem T="int?" Value="@((int?)month)">@GetGoalMonthName(month)</MudSelectItem>
+                                    <MudSelectItem T="int?"
+                                                   Value="@((int?)month)"
+                                                   Disabled="@IsGoalDueMonthInPast(month)">@GetGoalMonthName(month)</MudSelectItem>
                                 }
                             </MudSelect>
                         </div>
@@ -629,14 +633,29 @@
     {
         <div class="savings-modal-backdrop">
             <section class="savings-target-modal" @onclick:stopPropagation="true">
-                <div class="panel-subheading">
-                    <span>@TargetFormTitle</span>
-                    <strong>@SelectedGoal.Name</strong>
-                </div>
+                <div class="savings-goal-form-header">
+                    <div class="panel-subheading">
+                        <span>@TargetFormTitle</span>
+                        <strong>@SelectedGoal.Name</strong>
+                    </div>
 
-                <div class="savings-selected-account">
-                    <span>Savings account</span>
-                    <strong>@SelectedGoal.AccountNumber - @SelectedGoal.AccountName</strong>
+                    <div class="savings-selected-account">
+                        <span>Savings account</span>
+                        <strong>@SelectedGoal.AccountNumber - @SelectedGoal.AccountName</strong>
+                    </div>
+
+                    @if (!string.IsNullOrWhiteSpace(TargetValidationMessage))
+                    {
+                        <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true">
+                            @TargetValidationMessage
+                        </MudAlert>
+                    }
+                    @if (!string.IsNullOrWhiteSpace(actionErrorMessage))
+                    {
+                        <MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Dense="true">
+                            @actionErrorMessage
+                        </MudAlert>
+                    }
                 </div>
 
                 <div class="savings-target-dialog-fields">
@@ -648,24 +667,29 @@
                     <MudNumericField T="decimal?"
                                      Label="Target amount"
                                      Variant="Variant.Outlined"
-                                     Margin="Margin.Dense"
-                                     Min="0"
-                                     @bind-Value="targetAmount" />
-                    <MudDatePicker Label="Target date"
-                                   Variant="Variant.Outlined"
-                                   Margin="Margin.Dense"
-                                   MinDate="MinimumDate"
-                                   MaxDate="MaximumTargetDate"
-                                   Date="targetDate"
-                                   DateChanged="value => targetDate = value" />
+                                         Margin="Margin.Dense"
+                                         Min="0"
+                                         @bind-Value="targetAmount" />
+                    <MudSelect T="int?"
+                               Label="Target month"
+                               Variant="Variant.Outlined"
+                               Margin="Margin.Dense"
+                               @bind-Value="targetMonth">
+                        @foreach (var month in TargetMonths)
+                        {
+                            <MudSelectItem T="int?"
+                                           Value="@((int?)month)"
+                                           Disabled="@IsTargetMonthDisabled(month)">@GetGoalMonthName(month)</MudSelectItem>
+                        }
+                    </MudSelect>
+                    @if (!editingTargetId.HasValue)
+                    {
+                        <MudCheckBox T="bool"
+                                     Label="Duplicate for every month in the goal period"
+                                     @bind-Value="duplicateTargetForRemainingMonths"
+                                     Color="Color.Primary" />
+                    }
                 </div>
-
-                @if (!string.IsNullOrWhiteSpace(actionErrorMessage))
-                {
-                    <MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Dense="true">
-                        @actionErrorMessage
-                    </MudAlert>
-                }
 
                 <div class="savings-target-modal-actions">
                     <MudButton Variant="Variant.Outlined"
@@ -731,7 +755,9 @@
                                    @bind-Value="goalStartMonth">
                             @foreach (var month in GoalMonths)
                             {
-                                <MudSelectItem T="int?" Value="@((int?)month)">@GetGoalMonthName(month)</MudSelectItem>
+                                <MudSelectItem T="int?"
+                                               Value="@((int?)month)"
+                                               Disabled="@IsGoalStartMonthInPast(month)">@GetGoalMonthName(month)</MudSelectItem>
                             }
                         </MudSelect>
                         <MudSelect T="int?"
@@ -741,7 +767,9 @@
                                    @bind-Value="goalEndMonth">
                             @foreach (var month in GoalMonths)
                             {
-                                <MudSelectItem T="int?" Value="@((int?)month)">@GetGoalMonthName(month)</MudSelectItem>
+                                <MudSelectItem T="int?"
+                                               Value="@((int?)month)"
+                                               Disabled="@IsGoalDueMonthInPast(month)">@GetGoalMonthName(month)</MudSelectItem>
                             }
                         </MudSelect>
                     </div>

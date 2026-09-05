@@ -31,15 +31,16 @@ namespace KMLabs.ZakaInsights.Web.Features.Savings.Pages
         private string? goalListSearch;
         private string? goalName;
         private decimal? goalTargetAmount;
-        private int? goalStartMonth = DateTime.Today.Month;
-        private int? goalEndMonth = Math.Min(DateTime.Today.Month + 5, 12);
+        private int? goalStartMonth = GetDefaultGoalStartMonth();
+        private int? goalEndMonth = GetDefaultGoalEndMonth();
         private int? editingGoalId;
         private int? selectedGoalId;
         private int? editingTargetId;
         private string? targetAccountNumber;
         private string? targetName;
         private decimal? targetAmount;
-        private DateTime? targetDate = DateTime.Today.AddMonths(6);
+        private int? targetMonth;
+        private bool duplicateTargetForRemainingMonths;
         private bool isTargetDialogOpen;
         private bool wasTargetDialogOpen;
         private bool isGoalDialogOpen;
@@ -222,6 +223,11 @@ namespace KMLabs.ZakaInsights.Web.Features.Savings.Pages
                     return "The start month cannot be after the due month.";
                 }
 
+                if (GoalStartDate.Date < DateTime.Today)
+                {
+                    return "The start month cannot be in the past.";
+                }
+
                 if (GoalDueDate.Date < DateTime.Today)
                 {
                     return "The due month cannot be in the past.";
@@ -265,14 +271,85 @@ namespace KMLabs.ZakaInsights.Web.Features.Savings.Pages
         private bool IsSaveTargetDisabled =>
             isLoading ||
             isSavingAction ||
-            SelectedGoal == null ||
-            SelectedGoal?.Status != "In progress" ||
-            string.IsNullOrWhiteSpace(targetAccountNumber) ||
-            string.IsNullOrWhiteSpace(targetName) ||
-            targetAmount is null or <= 0m ||
-            targetDate is null ||
-            targetDate.Value.Date < DateTime.Today ||
-            (MaximumTargetDate.HasValue && targetDate.Value.Date > MaximumTargetDate.Value.Date);
+            TargetValidationMessage != null;
+
+        private string? TargetValidationMessage
+        {
+            get
+            {
+                if (isLoading)
+                {
+                    return "Savings data is still loading.";
+                }
+
+                if (SelectedGoal == null)
+                {
+                    return "Select an in-progress savings goal before adding a target.";
+                }
+
+                if (SelectedGoal.Status != "In progress")
+                {
+                    return "Targets can only be added while the savings goal is in progress.";
+                }
+
+                if (string.IsNullOrWhiteSpace(targetAccountNumber))
+                {
+                    return "Select a savings account before adding a target.";
+                }
+
+                if (string.IsNullOrWhiteSpace(targetName))
+                {
+                    return "Enter a name for this savings target.";
+                }
+
+                if (targetAmount is null or <= 0m)
+                {
+                    return "Enter a target amount greater than zero.";
+                }
+
+                if (targetMonth is null)
+                {
+                    return "Select a target month.";
+                }
+
+                var targetDate = TargetDate;
+                if (!targetDate.HasValue)
+                {
+                    return "Select a target month.";
+                }
+
+                if (targetDate.Value.Date < DateTime.Today)
+                {
+                    return "The target month cannot be in the past.";
+                }
+
+                if (targetDate.Value.Date < SelectedGoal.StartDate.Date)
+                {
+                    return "The target month must be within the goal period.";
+                }
+
+                if (targetDate.Value.Date > SelectedGoal.TargetDate.Date)
+                {
+                    return "The target month must be within the goal period.";
+                }
+
+                var targetMonths = GetTargetMonthsToSave();
+                if (targetMonths.Any(IsTargetMonthOccupied))
+                {
+                    return "A target already exists in one of the selected months. Choose a different target month.";
+                }
+
+                var existingTargetsAmount = SelectedGoal.Targets
+                    .Where(target => !editingTargetId.HasValue || target.Id != editingTargetId.Value)
+                    .Sum(target => target.TargetAmount);
+                if (existingTargetsAmount + (targetAmount.Value * targetMonths.Count) > SelectedGoal.TargetAmount)
+                {
+                    return "The selected target months exceed the goal amount.";
+                }
+
+                return null;
+            }
+        }
 
         private bool IsCommitAllocationDisabled =>
             isLoading ||
@@ -287,9 +364,63 @@ namespace KMLabs.ZakaInsights.Web.Features.Savings.Pages
 
         private string TargetSaveButtonText => editingTargetId.HasValue ? "Update target" : "Add target";
 
-        private DateTime MinimumDate => DateTime.Today;
+        private DateTime? TargetDate => SelectedGoal == null || targetMonth is null
+            ? null
+            : new DateTime(
+                SelectedGoal.TargetDate.Year,
+                targetMonth.Value,
+                DateTime.DaysInMonth(SelectedGoal.TargetDate.Year, targetMonth.Value));
 
-        private DateTime? MaximumTargetDate => SelectedGoal?.TargetDate.Date;
+        private IEnumerable<int> TargetMonths => SelectedGoal == null
+            ? []
+            : Enumerable.Range(
+                SelectedGoal.StartDate.Month,
+                SelectedGoal.TargetDate.Month - SelectedGoal.StartDate.Month + 1);
+
+        private IReadOnlyList<int> GetTargetMonthsToSave()
+        {
+            if (targetMonth is null || SelectedGoal == null)
+            {
+                return [];
+            }
+
+            if (editingTargetId.HasValue || !duplicateTargetForRemainingMonths)
+            {
+                return [targetMonth.Value];
+            }
+
+            return Enumerable
+                .Range(SelectedGoal.StartDate.Month, SelectedGoal.TargetDate.Month - SelectedGoal.StartDate.Month + 1)
+                .ToList();
+        }
+
+        private bool IsTargetMonthInPast(int month)
+        {
+            return GetTargetDateForMonth(month) is { } date && date.Date < DateTime.Today;
+        }
+
+        private bool IsTargetMonthDisabled(int month)
+        {
+            return IsTargetMonthInPast(month) || IsTargetMonthOccupied(month);
+        }
+
+        private bool IsTargetMonthOccupied(int month)
+        {
+            return SelectedGoal?.Targets.Any(target =>
+                (!editingTargetId.HasValue || target.Id != editingTargetId.Value) &&
+                target.TargetDate.Year == SelectedGoal.TargetDate.Year &&
+                target.TargetDate.Month == month) == true;
+        }
+
+        private DateTime? GetTargetDateForMonth(int month)
+        {
+            return SelectedGoal == null
+                ? null
+                : new DateTime(
+                    SelectedGoal.TargetDate.Year,
+                    month,
+                    DateTime.DaysInMonth(SelectedGoal.TargetDate.Year, month));
+        }
 
         private static int CurrentGoalYear => DateTime.Today.Year;
 
@@ -301,6 +432,39 @@ namespace KMLabs.ZakaInsights.Web.Features.Savings.Pages
             DateTime.DaysInMonth(CurrentGoalYear, goalEndMonth ?? 1));
 
         private static IEnumerable<int> GoalMonths => Enumerable.Range(1, 12);
+
+        private static int? GetDefaultGoalStartMonth()
+        {
+            var today = DateTime.Today;
+            var currentMonthStart = new DateTime(today.Year, today.Month, 1);
+
+            if (currentMonthStart.Date >= today)
+            {
+                return today.Month;
+            }
+
+            return today.Month < 12 ? today.Month + 1 : null;
+        }
+
+        private static int? GetDefaultGoalEndMonth()
+        {
+            var startMonth = GetDefaultGoalStartMonth();
+            return startMonth.HasValue ? Math.Min(startMonth.Value + 5, 12) : null;
+        }
+
+        private static bool IsGoalStartMonthInPast(int month)
+        {
+            return new DateTime(CurrentGoalYear, month, 1).Date < DateTime.Today;
+        }
+
+        private static bool IsGoalDueMonthInPast(int month)
+        {
+            return new DateTime(
+                    CurrentGoalYear,
+                    month,
+                    DateTime.DaysInMonth(CurrentGoalYear, month))
+                .Date < DateTime.Today;
+        }
 
         private string GoalDialogTitle => editingGoalId.HasValue ? "Edit goal" : "New goal";
 
@@ -439,8 +603,8 @@ namespace KMLabs.ZakaInsights.Web.Features.Savings.Pages
             goalName = null;
             goalTargetAmount = null;
             editingGoalId = null;
-            goalStartMonth = DateTime.Today.Month;
-            goalEndMonth = Math.Min(DateTime.Today.Month + 5, 12);
+            goalStartMonth = GetDefaultGoalStartMonth();
+            goalEndMonth = GetDefaultGoalEndMonth();
             actionErrorMessage = null;
             isGoalDialogOpen = true;
         }
@@ -467,8 +631,8 @@ namespace KMLabs.ZakaInsights.Web.Features.Savings.Pages
             editingGoalId = null;
             goalName = null;
             goalTargetAmount = null;
-            goalStartMonth = DateTime.Today.Month;
-            goalEndMonth = Math.Min(DateTime.Today.Month + 5, 12);
+            goalStartMonth = GetDefaultGoalStartMonth();
+            goalEndMonth = GetDefaultGoalEndMonth();
         }
 
         private void OpenAllocationDialog()
@@ -590,8 +754,8 @@ namespace KMLabs.ZakaInsights.Web.Features.Savings.Pages
                 editingGoalId = null;
                 goalName = null;
                 goalTargetAmount = null;
-                goalStartMonth = DateTime.Today.Month;
-                goalEndMonth = Math.Min(DateTime.Today.Month + 5, 12);
+                goalStartMonth = GetDefaultGoalStartMonth();
+                goalEndMonth = GetDefaultGoalEndMonth();
                 isGoalDialogOpen = false;
                 await LoadSavingsAsync();
             });
@@ -606,12 +770,14 @@ namespace KMLabs.ZakaInsights.Web.Features.Savings.Pages
 
             await ExecuteSavingsActionAsync(async () =>
             {
+                var targetDate = TargetDate!.Value;
                 var request = new CreateSavingsTargetRequest(
                     SelectedGoal!.AccountNumber,
                     SelectedGoal.Id,
                     targetName!.Trim(),
                     targetAmount!.Value,
-                    targetDate!.Value);
+                    targetDate,
+                    duplicateTargetForRemainingMonths);
 
                 if (editingTargetId.HasValue)
                 {
@@ -619,7 +785,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Savings.Pages
                         request.AccountNumber,
                         request.Name,
                         request.TargetAmount,
-                        request.TargetDate);
+                        targetDate);
 
                     await ZakaInsightsClient.PutAsync<UpdateSavingsTargetRequest, SavingsTarget>(
                         $"api/savings/targets/{editingTargetId.Value}",
@@ -688,7 +854,9 @@ namespace KMLabs.ZakaInsights.Web.Features.Savings.Pages
             targetAccountNumber = target.AccountNumber;
             targetName = target.Name;
             targetAmount = target.TargetAmount;
-            targetDate = target.TargetDate;
+            targetMonth = target.TargetDate.Month;
+            duplicateTargetForRemainingMonths = false;
+            actionErrorMessage = null;
             isTargetDialogOpen = true;
         }
 
@@ -753,7 +921,8 @@ namespace KMLabs.ZakaInsights.Web.Features.Savings.Pages
             targetAccountNumber = SelectedGoal?.AccountNumber ?? selectedAccountNumber;
             targetName = null;
             targetAmount = null;
-            targetDate = SelectedGoal?.TargetDate.Date ?? DateTime.Today.AddMonths(6);
+            targetMonth = SelectedGoal?.TargetDate.Month;
+            duplicateTargetForRemainingMonths = false;
         }
 
         private void CloseTargetDialog()
