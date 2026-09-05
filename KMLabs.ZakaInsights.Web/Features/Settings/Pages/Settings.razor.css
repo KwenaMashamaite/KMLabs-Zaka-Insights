@@ -413,13 +413,43 @@
     padding-left: 24px;
 }
 
-.report-options-group {
+.report-setting-panel {
     display: grid;
     gap: 0;
     overflow: hidden;
     border: 1px solid var(--app-border);
     border-radius: 10px;
     background: var(--app-surface);
+}
+
+.report-setting-panel > .settings-row {
+    border: 0 !important;
+    border-radius: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+}
+
+.report-setting-panel-header {
+    display: grid;
+    gap: 4px;
+    padding: 18px;
+    border-bottom: 1px solid var(--app-border);
+}
+
+.report-setting-panel-header strong {
+    color: var(--app-text);
+    font-weight: 950;
+}
+
+.report-setting-panel-header span {
+    color: var(--app-muted);
+    font-size: .9rem;
+}
+
+.report-content-panel .report-options-group {
+    border: 0;
+    border-radius: 0;
+    background: transparent;
 }
 
 .report-options-group .settings-row {
