@@ -87,7 +87,7 @@ public sealed class DocumentGenerationServiceTests
             .Returns("secret");
         _budgetService.GetBudgetsAsync(Arg.Any<CancellationToken>())
             .Returns([budget]);
-        var storageKey = $"budget-document:v16:{budget.Id}:{budget.Month:yyyy-MM}:spending-PreviousMonth:savings-PreviousMonth:income-True:transactions-True:savings-content-True:ai-insights-False";
+        var storageKey = $"budget-document:v20:{budget.Id}:{budget.Month:yyyy-MM}:spending-PreviousMonth:savings-PreviousMonth:income-True:transactions-True:savings-content-True:ai-insights-False";
         _documentService.GetByStorageKeyAsync(
                 storageKey,
                 Arg.Any<CancellationToken>())
@@ -348,8 +348,9 @@ public sealed class DocumentGenerationServiceTests
                 budgetItem.Id,
                 Arg.Any<CancellationToken>())
             .Returns(Array.Empty<BudgetTransaction>());
+        BudgetAnalysisInput? analysisInput = null;
         _budgetAnalysisAgent.AnalyzeAsync(
-                Arg.Any<BudgetAnalysisInput>(),
+                Arg.Do<BudgetAnalysisInput>(input => analysisInput = input),
                 Arg.Any<CancellationToken>())
             .Returns(new BudgetAnalysisInsight(
                 [new BudgetAnalysisNarrative("Executive insight", "Executive detail")],
@@ -389,6 +390,10 @@ public sealed class DocumentGenerationServiceTests
             Assert.That(reportText, Does.Contain("Key insights"));
             Assert.That(reportText, Does.Contain("Recommendations"));
             Assert.That(reportText, Does.Contain("Next period focus"));
+            Assert.That(analysisInput, Is.Not.Null);
+            Assert.That(analysisInput!.PreviousPeriods, Is.Empty);
+            Assert.That(analysisInput.SavingsDataAvailable, Is.False);
+            Assert.That(analysisInput.SavingsGoals, Is.Empty);
         });
         await _budgetAnalysisAgent.Received(1).AnalyzeAsync(
             Arg.Any<BudgetAnalysisInput>(),

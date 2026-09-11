@@ -23,7 +23,7 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
 {
     private const string ContentType = "application/pdf";
     private const string BudgetsFolder = "Budgets";
-    private const int BudgetDocumentStorageVersion = 16;
+    private const int BudgetDocumentStorageVersion = 20;
     private const string IncomeSystemBudgetName = "Other Income";
     private const string UnallocatedSystemBudgetName = "Unallocated transactions";
     private const string LegacyUnallocatedSystemBudgetName = "Unallocated spend";
@@ -593,10 +593,12 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
                     .Svg(BuildBudgetBreakdownChart(report))
                     .FitArea();
 
-                if (analysis != null)
+                if (analysis != null && !string.IsNullOrWhiteSpace(analysis.PerformanceInterpretation))
+                {
                     column.Item().PaddingTop(4).Element(container => InterpretationBox(
                         container,
                         analysis.PerformanceInterpretation));
+                }
 
                 column.Item().PaddingTop(12).Table(table =>
                 {
@@ -808,8 +810,10 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
                     }
                 });
 
-                if (analysis != null)
+                if (analysis != null && !string.IsNullOrWhiteSpace(analysis.DailyPatternInterpretation))
+                {
                     column.Item().PaddingTop(12).Element(container => InsightBox(container, "What the daily pattern shows", analysis.DailyPatternInterpretation, Soft, Border));
+                }
             });
         });
     }
@@ -1175,8 +1179,11 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
                     var (background, border) = ToneColors(item.Tone);
                     column.Item().PaddingTop(5).Element(container => InsightBox(container, item.Title, item.Content, background, border));
                 }
-                column.Item().PaddingTop(12).Text("Spending highlights").FontSize(16).Bold();
-                column.Item().PaddingTop(8).Element(container => NarrativeTable(container, analysis.SpendingHighlights));
+                if (analysis.SpendingHighlights.Count > 0)
+                {
+                    column.Item().PaddingTop(12).Text("Spending highlights").FontSize(16).Bold();
+                    column.Item().PaddingTop(8).Element(container => NarrativeTable(container, analysis.SpendingHighlights));
+                }
             });
         });
     }
@@ -1196,8 +1203,10 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
                 SectionHeading(column, "Spending analysis", report.SpendingAnalysisDescription);
                 column.Item().AspectRatio(700f / 310f).Svg(BuildPeriodComparisonChart(report)).FitArea();
                 column.Item().PaddingTop(12).Element(container => PeriodComparisonTable(container, report));
-                if (analysis != null)
+                if (analysis != null && !string.IsNullOrWhiteSpace(analysis.ComparisonSummary))
+                {
                     column.Item().PaddingTop(14).Element(container => InsightBox(container, "Comparison summary", analysis.ComparisonSummary, Soft, Border));
+                }
             });
         });
     }
@@ -2718,10 +2727,8 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
         public BudgetAnalysisInput ToAnalysisInput()
         {
             var transactions = Categories.SelectMany(category => category.Transactions).ToList();
-            var previousPeriod = PreviousPeriods.LastOrDefault();
-            var previous = previousPeriod == null
-                ? null
-                : new BudgetAnalysisPreviousPeriod(
+            var previousPeriods = PreviousPeriods
+                .Select(previousPeriod => new BudgetAnalysisPreviousPeriod(
                     previousPeriod.Month.ToString("MMMM yyyy"),
                     Money(previousPeriod.TotalBudget),
                     Money(previousPeriod.TotalSpend),
@@ -2729,7 +2736,34 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
                     SignedMoney(TotalSpend - previousPeriod.TotalSpend),
                     PercentageMovement(TotalSpend, previousPeriod.TotalSpend),
                     SignedMoney(Variance - previousPeriod.Variance),
-                    OverspendMovement(Variance, previousPeriod.Variance));
+                    OverspendMovement(Variance, previousPeriod.Variance)))
+                .ToList();
+            var periodSegments = BuildPeriodSegments(transactions);
+            var allRepeatedSpendingGroups = transactions
+                .Where(item => !string.IsNullOrWhiteSpace(item.Description))
+                .GroupBy(item => new { item.Description, item.Category })
+                .Where(group => group.Count() >= 2)
+                .OrderByDescending(group => group.Sum(item => item.Amount))
+                .ToList();
+            var repeatedSpendingGroups = allRepeatedSpendingGroups
+                .Take(12)
+                .Select(group => new BudgetAnalysisSpendingGroup(
+                    group.Key.Description,
+                    group.Key.Category,
+                    Money(group.Sum(item => item.Amount)),
+                    Percent(group.Sum(item => item.Amount), TotalSpend),
+                    group.Count(),
+                    Money(group.Average(item => item.Amount)),
+                    Money(group.Max(item => item.Amount))))
+                .ToList();
+            var savingsGoals = SavingsProgress.Goals
+                .Select(goal => new BudgetAnalysisSavingsGoal(
+                    goal.Name,
+                    Money(goal.TargetAmount),
+                    Money(goal.SavedAmount),
+                    Money(Math.Max(goal.TargetAmount - goal.SavedAmount, 0m)),
+                    $"{goal.ProgressPercentage:0.0}%"))
+                .ToList();
 
             return new BudgetAnalysisInput(
                 $"{Budget.PeriodStartDate:dd MMMM yyyy} - {Budget.PeriodEndDate:dd MMMM yyyy}",
@@ -2739,7 +2773,7 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
                 VarianceLabel(Variance),
                 Money(CashRemaining),
                 Percent(CashRemaining, Income),
-                previous,
+                previousPeriods,
                 Categories.Select(category => new BudgetAnalysisCategory(
                     category.Name,
                     Money(category.BudgetAmount),
@@ -2774,22 +2808,10 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
                         item.Date.ToString("dd MMMM yyyy"),
                         Money(item.Amount),
                         Percent(item.Amount, TotalSpend))).ToList(),
-                BuildPeriodSegments(transactions),
-                transactions
-                    .Where(item => !string.IsNullOrWhiteSpace(item.Description))
-                    .GroupBy(item => new { item.Description, item.Category })
-                    .Where(group => group.Count() >= 2)
-                    .OrderByDescending(group => group.Sum(item => item.Amount))
-                    .Take(12)
-                    .Select(group => new BudgetAnalysisSpendingGroup(
-                        group.Key.Description,
-                        group.Key.Category,
-                        Money(group.Sum(item => item.Amount)),
-                        Percent(group.Sum(item => item.Amount), TotalSpend),
-                        group.Count(),
-                        Money(group.Average(item => item.Amount)),
-                        Money(group.Max(item => item.Amount))))
-                    .ToList(),
+                periodSegments,
+                repeatedSpendingGroups,
+                savingsGoals,
+                ReportContent.IncludeSavingsBreakdown,
                 TransactionCount);
         }
 

@@ -1,5 +1,4 @@
 using System.Text.Json;
-using System.Text.Json.Serialization;
 using KMLabs.ZakaInsights.Agents.Agents;
 using KMLabs.ZakaInsights.Application.Interfaces;
 using KMLabs.ZakaInsights.Application.Models;
@@ -9,7 +8,7 @@ namespace KMLabs.ZakaInsights.Agents.Services
     /// <inheritdoc />
     public sealed class BudgetAnalysisAgentService : IBudgetAnalysisAgent
     {
-        private static readonly JsonSerializerOptions JsonOptions = CreateJsonOptions();
+        private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
         private readonly BudgetAnalysisAgentFactory _factory;
 
         public BudgetAnalysisAgentService(BudgetAnalysisAgentFactory factory)
@@ -22,28 +21,89 @@ namespace KMLabs.ZakaInsights.Agents.Services
             BudgetAnalysisInput input,
             CancellationToken ct = default)
         {
-            var prompt = "Prepare the optional AI-insight sections of a budget report. Use your judgement to determine what the supplied evidence means for each section.\n" +
-                "Section requirements:\n" +
-                "- executiveSummary: orient the customer to the period's financial outcome and the context needed to understand it.\n" +
-                "- keyInsights: reveal the most useful implications or patterns that a customer may not recognise by reading the calculated tables alone.\n" +
-                "- spendingHighlights: provide concise supporting observations that deserve attention.\n" +
-                "- performanceInterpretation: help the customer understand the overall budget-performance picture shown by the chart and findings table.\n" +
-                "- comparisonSummary: explain the significance of the current period relative to the supplied previous period.\n" +
-                "- dailyPatternInterpretation: help the customer understand the shape of spending across the period.\n" +
-                "- recommendations: provide evidence-based actions relevant to this specific period.\n" +
-                "- nextPeriodFocus: identify the most valuable focus for the next budget period.\n" +
-                "Respect each category's targetType and status. Spending above a Minimum target is positive and must not be described as overspending; spending below it means the target was not met.\n" +
-                "Return only one JSON object with this exact shape. Every array item must be an object with title, content and tone string properties. Tone must be Positive, Warning, Focus or Neutral.\n" +
-                "{\"executiveSummary\":[{\"title\":\"\",\"content\":\"\",\"tone\":\"Neutral\"}],\"keyInsights\":[{\"title\":\"\",\"content\":\"\",\"tone\":\"Neutral\"}],\"spendingHighlights\":[{\"title\":\"\",\"content\":\"\",\"tone\":\"Neutral\"}],\"performanceInterpretation\":\"\",\"comparisonSummary\":\"\",\"dailyPatternInterpretation\":\"\",\"recommendations\":[{\"title\":\"\",\"content\":\"\",\"tone\":\"Neutral\"}],\"nextPeriodFocus\":\"\"}\n" +
-                "Use no more than 5 executiveSummary items, 6 keyInsights, 5 spendingHighlights and 4 recommendations so the content fits the report. " +
-                "All values are already calculated and display-formatted; reproduce them exactly and perform no arithmetic. Calculated evidence:\n" +
-                JsonSerializer.Serialize(input, JsonOptions);
-            var response = await _factory.Create().RunAsync(prompt, cancellationToken: ct);
+            var executiveTask = GenerateSectionAsync<ExecutiveSection>(
+                input,
+                "Executive summary",
+                "Return 2-3 prioritised points explaining how well the budget held up, where it may be vulnerable and which decision matters most. Keep each point to no more than two short sentences. Do not repeat the headline totals.",
+                "{\"items\":[{\"title\":\"\",\"content\":\"\",\"tone\":\"Neutral\"}]}",
+                ct);
+            var insightsTask = GenerateSectionAsync<KeyInsightsSection>(
+                input,
+                "Key insights and spending highlights",
+                "Return 3-5 key insights that connect relevant facts and explain why they matter, plus 2-4 concise highlights only where a pattern warrants a decision, investigation or protection. Keep each item to one or two short sentences and one clear idea. Do not describe charts or list visible results.",
+                "{\"keyInsights\":[{\"title\":\"\",\"content\":\"\",\"tone\":\"Neutral\"}],\"spendingHighlights\":[{\"title\":\"\",\"content\":\"\",\"tone\":\"Neutral\"}]}",
+                ct);
+            var performanceTask = GenerateSectionAsync<PerformanceSection>(
+                input,
+                "Budget performance interpretation",
+                "In no more than two short sentences, explain what the mix of category outcomes means for whether the budget is realistic and where control is strong or fragile. Do not list category results.",
+                "{\"content\":\"\"}",
+                ct);
+            var comparisonTask = GenerateSectionAsync<ComparisonSection>(
+                input,
+                "Period comparison",
+                "In no more than two short sentences, explain whether the available history gives you more or less room in your budget, whether it is a one-period change or a pattern, and the single most useful response. Return an empty content string when no comparison history is available.",
+                "{\"content\":\"\"}",
+                ct);
+            var dailyPatternTask = GenerateSectionAsync<DailyPatternSection>(
+                input,
+                "Daily spending pattern",
+                "In no more than two short sentences, explain the practical meaning of spending timing and suggest one relevant control. Do not list high-spend dates. Return an empty content string when there is no meaningful timing evidence.",
+                "{\"content\":\"\"}",
+                ct);
+            var recommendationsTask = GenerateSectionAsync<RecommendationsSection>(
+                input,
+                "Recommendations and next-period focus",
+                "Return 3-4 prioritised actions. Keep each action to no more than two short sentences covering what to do, why it matters and what to watch next period. Also return one highest-value focus in no more than two short sentences with a clear checkpoint. Avoid generic advice.",
+                "{\"recommendations\":[{\"title\":\"\",\"content\":\"\",\"tone\":\"Neutral\"}],\"nextPeriodFocus\":\"\"}",
+                ct);
+
+            await Task.WhenAll(
+                executiveTask,
+                insightsTask,
+                performanceTask,
+                comparisonTask,
+                dailyPatternTask,
+                recommendationsTask);
+
+            var executive = await executiveTask;
+            var insights = await insightsTask;
+            var performance = await performanceTask;
+            var comparison = await comparisonTask;
+            var dailyPattern = await dailyPatternTask;
+            var recommendations = await recommendationsTask;
+            var result = new BudgetAnalysisInsight(
+                executive.Items,
+                insights.KeyInsights,
+                insights.SpendingHighlights,
+                performance.Content,
+                comparison.Content,
+                dailyPattern.Content,
+                recommendations.Recommendations,
+                recommendations.NextPeriodFocus);
+
+            return Normalize(result);
+        }
+
+        private async Task<T> GenerateSectionAsync<T>(
+            BudgetAnalysisInput input,
+            string sectionName,
+            string sectionInstructions,
+            string responseShape,
+            CancellationToken ct)
+        {
+            var prompt = $"Prepare only the {sectionName} section of the {input.PeriodLabel} budget report. " +
+                "Call the report data skills that provide the context needed for this section. Decide for yourself which facts matter and how they connect. " +
+                "Speak directly to the person reading their own report using 'you' and 'your'. Use plain, natural language and no internal field names or analyst jargon. " +
+                "Do not restate visible amounts, statuses, dates or trends without explaining why they matter and what the reader can do. " +
+                "Every content value must end with a complete sentence. Never use an ellipsis or leave a sentence unfinished. Remove secondary detail instead of trailing off. " +
+                sectionInstructions + " Values returned by the skills are already calculated; reproduce any value exactly and perform no arithmetic. " +
+                "Return JSON only, using this exact shape: " + responseShape;
+            var response = await _factory.Create(input).RunAsync(prompt, cancellationToken: ct);
             var json = ExtractJson(response.Text);
 
-            var result = JsonSerializer.Deserialize<BudgetAnalysisInsight>(json, JsonOptions)
-                ?? throw new InvalidOperationException("The budget analysis agent returned no structured insight content.");
-            return Normalize(result);
+            return JsonSerializer.Deserialize<T>(json, JsonOptions)
+                ?? throw new InvalidOperationException($"The budget analysis agent returned no structured content for {sectionName}.");
         }
 
         private static string ExtractJson(string value)
@@ -56,88 +116,75 @@ namespace KMLabs.ZakaInsights.Agents.Services
         }
 
         private static BudgetAnalysisInsight Normalize(BudgetAnalysisInsight value) => new(
-            Normalize(value.ExecutiveSummary, 5, 420),
-            Normalize(value.KeyInsights, 6, 360),
-            Normalize(value.SpendingHighlights, 5, 220),
-            Limit(value.PerformanceInterpretation, 500),
-            Limit(value.ComparisonSummary, 500),
-            Limit(value.DailyPatternInterpretation, 500),
-            Normalize(value.Recommendations, 4, 520),
-            Limit(value.NextPeriodFocus, 420));
+            Normalize(value.ExecutiveSummary, 3, 320),
+            Normalize(value.KeyInsights, 5, 300),
+            Normalize(value.SpendingHighlights, 4, 180),
+            LimitCompleteSentence(value.PerformanceInterpretation, 360),
+            LimitCompleteSentence(value.ComparisonSummary, 360),
+            LimitCompleteSentence(value.DailyPatternInterpretation, 360),
+            Normalize(value.Recommendations, 4, 360),
+            LimitCompleteSentence(value.NextPeriodFocus, 300));
 
         private static IReadOnlyList<BudgetAnalysisNarrative> Normalize(
             IReadOnlyList<BudgetAnalysisNarrative>? values,
             int count,
             int contentLength) => (values ?? [])
+                .Where(item => !string.IsNullOrWhiteSpace(item.Title) && !string.IsNullOrWhiteSpace(item.Content))
                 .Take(count)
                 .Select(item => new BudgetAnalysisNarrative(
                     Limit(item.Title, 100),
-                    Limit(item.Content, contentLength),
+                    LimitCompleteSentence(item.Content, contentLength),
                     Limit(item.Tone, 20)))
                 .ToList();
 
+        private static string LimitCompleteSentence(string? value, int length)
+        {
+            var clean = Clean(value);
+            if (clean.Length <= length)
+            {
+                return clean;
+            }
+
+            var candidate = clean[..length];
+            var sentenceEnd = candidate.LastIndexOfAny(['.', '!', '?']);
+            if (sentenceEnd >= length / 2)
+            {
+                return candidate[..(sentenceEnd + 1)].Trim();
+            }
+
+            var nextSentenceEnd = clean.IndexOfAny(['.', '!', '?'], length);
+            return nextSentenceEnd >= 0
+                ? clean[..(nextSentenceEnd + 1)].Trim()
+                : clean;
+        }
+
         private static string Limit(string? value, int length)
         {
-            var clean = string.Join(' ', (value ?? string.Empty).Split(
-                ['\r', '\n', '\t'],
-                StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
+            var clean = Clean(value);
             return clean.Length <= length ? clean : $"{clean[..(length - 3)]}...";
         }
 
-        private static JsonSerializerOptions CreateJsonOptions()
+        private static string Clean(string? value)
         {
-            var options = new JsonSerializerOptions(JsonSerializerDefaults.Web);
-            options.Converters.Add(new BudgetAnalysisNarrativeConverter());
-            return options;
+            return string.Join(' ', (value ?? string.Empty).Split(
+                ['\r', '\n', '\t'],
+                StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
         }
 
-        /// <summary>
-        /// Converts narrowly supported narrative shapes into the report's strongly typed contract.
-        /// </summary>
-        private sealed class BudgetAnalysisNarrativeConverter : JsonConverter<BudgetAnalysisNarrative>
-        {
-            public override BudgetAnalysisNarrative Read(
-                ref Utf8JsonReader reader,
-                Type typeToConvert,
-                JsonSerializerOptions options)
-            {
-                if (reader.TokenType == JsonTokenType.String)
-                    return new BudgetAnalysisNarrative("Insight", reader.GetString() ?? string.Empty);
+        private sealed record ExecutiveSection(IReadOnlyList<BudgetAnalysisNarrative> Items);
 
-                if (reader.TokenType != JsonTokenType.StartObject)
-                    throw new JsonException("A budget analysis narrative must be a string or an object.");
+        private sealed record KeyInsightsSection(
+            IReadOnlyList<BudgetAnalysisNarrative> KeyInsights,
+            IReadOnlyList<BudgetAnalysisNarrative> SpendingHighlights);
 
-                using var document = JsonDocument.ParseValue(ref reader);
-                var root = document.RootElement;
-                var title = ReadString(root, "title", "heading", "label") ?? "Insight";
-                var content = ReadString(root, "content", "summary", "description", "text", "insight") ?? string.Empty;
-                var tone = ReadString(root, "tone", "status") ?? "Neutral";
-                return new BudgetAnalysisNarrative(title, content, tone);
-            }
+        private sealed record PerformanceSection(string Content);
 
-            public override void Write(
-                Utf8JsonWriter writer,
-                BudgetAnalysisNarrative value,
-                JsonSerializerOptions options)
-            {
-                writer.WriteStartObject();
-                writer.WriteString("title", value.Title);
-                writer.WriteString("content", value.Content);
-                writer.WriteString("tone", value.Tone);
-                writer.WriteEndObject();
-            }
+        private sealed record ComparisonSection(string Content);
 
-            private static string? ReadString(JsonElement element, params string[] names)
-            {
-                foreach (var property in element.EnumerateObject())
-                {
-                    if (names.Any(name => string.Equals(name, property.Name, StringComparison.OrdinalIgnoreCase)) &&
-                        property.Value.ValueKind == JsonValueKind.String)
-                        return property.Value.GetString();
-                }
+        private sealed record DailyPatternSection(string Content);
 
-                return null;
-            }
-        }
+        private sealed record RecommendationsSection(
+            IReadOnlyList<BudgetAnalysisNarrative> Recommendations,
+            string NextPeriodFocus);
     }
 }

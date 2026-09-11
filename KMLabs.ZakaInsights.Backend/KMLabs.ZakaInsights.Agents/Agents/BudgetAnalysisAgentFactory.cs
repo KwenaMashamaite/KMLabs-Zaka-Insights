@@ -1,4 +1,6 @@
 using KMLabs.ZakaInsights.Agents.Options;
+using KMLabs.ZakaInsights.Agents.Skills;
+using KMLabs.ZakaInsights.Application.Models;
 using Microsoft.Agents.AI;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Options;
@@ -7,7 +9,7 @@ using System.ClientModel;
 
 namespace KMLabs.ZakaInsights.Agents.Agents
 {
-    /// <summary>Creates the dedicated budget analysis agent without tools or chat history.</summary>
+    /// <summary>Creates the dedicated budget analysis agent with report-scoped data skills and no chat history.</summary>
     public sealed class BudgetAnalysisAgentFactory
     {
         private static readonly string Instructions = LoadInstructions();
@@ -18,12 +20,17 @@ namespace KMLabs.ZakaInsights.Agents.Agents
             _options = options.Value;
         }
 
-        public AIAgent Create()
+        public AIAgent Create(BudgetAnalysisInput input)
         {
+            var reportDataSkill = new BudgetReportDataSkill(input);
             return BuildChatClient().AsAIAgent(new ChatClientAgentOptions
             {
                 Name = "BudgetAnalysisAgent",
-                ChatOptions = new ChatOptions { Instructions = Instructions, Tools = [] }
+                ChatOptions = new ChatOptions
+                {
+                    Instructions = Instructions,
+                    Tools = reportDataSkill.GetTools().Cast<AITool>().ToList()
+                }
             });
         }
 

@@ -9,11 +9,13 @@ namespace KMLabs.ZakaInsights.Application.Models
         string Variance,
         string CashRemaining,
         string CashRetentionPercentage,
-        BudgetAnalysisPreviousPeriod? PreviousPeriod,
+        IReadOnlyList<BudgetAnalysisPreviousPeriod> PreviousPeriods,
         IReadOnlyList<BudgetAnalysisCategory> Categories,
         IReadOnlyList<BudgetAnalysisDailySpend> HighestSpendDays,
         IReadOnlyList<BudgetAnalysisPeriodSegment> PeriodSegments,
         IReadOnlyList<BudgetAnalysisSpendingGroup> RepeatedSpendingGroups,
+        IReadOnlyList<BudgetAnalysisSavingsGoal> SavingsGoals,
+        bool SavingsDataAvailable,
         int TransactionCount);
 
     public sealed record BudgetAnalysisPreviousPeriod(
