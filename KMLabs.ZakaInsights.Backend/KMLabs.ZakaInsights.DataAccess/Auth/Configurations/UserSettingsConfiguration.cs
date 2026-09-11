@@ -44,6 +44,9 @@ namespace KMLabs.ZakaInsights.DataAccess.Auth.Configurations
             builder.Property(settings => settings.BudgetReportSavingsBreakdownEnabled)
                 .HasDefaultValue(true);
 
+            builder.Property(settings => settings.BudgetReportAiInsightsEnabled)
+                .HasDefaultValue(false);
+
             builder.Property(settings => settings.ProtectedDocumentPassword)
                 .HasMaxLength(2000);
 
@@ -53,9 +56,6 @@ namespace KMLabs.ZakaInsights.DataAccess.Auth.Configurations
             builder.Property(settings => settings.BudgetDocumentDeliveryDayOfMonth);
 
             builder.Property(settings => settings.BudgetDocumentDeliveryTime);
-
-            builder.Property(settings => settings.BudgetDocumentDeliveryReportSelection)
-                .HasDefaultValue(0);
 
             builder.Property(settings => settings.LastBudgetDocumentDeliveredPeriodEnd);
 

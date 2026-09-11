@@ -1,10 +1,8 @@
 using KMLabs.ZakaInsights.DTOs.Documents;
+using KMLabs.ZakaInsights.DTOs.Settings;
 using KMLabs.ZakaInsights.Web.Clients;
 using Microsoft.AspNetCore.Components;
 using Microsoft.JSInterop;
-using KMLabs.ZakaInsights.DTOs.Settings;
-using KMLabs.ZakaInsights.DTOs.Features;
-using KMLabs.ZakaInsights.Web.Features.FeatureManagement.Services;
 using MudBlazor;
 
 namespace KMLabs.ZakaInsights.Web.Features.Documents.Pages;
@@ -14,7 +12,6 @@ public partial class Documents
     private const string ViewerId = "document-pdf-viewer";
     [Inject] private IZakaInsightsClient Client { get; set; } = default!;
     [Inject] private IJSRuntime Js { get; set; } = default!;
-    [Inject] private IClientFeatureService ClientFeatureService { get; set; } = default!;
     private IReadOnlyList<GeneratedDocumentInfo> documents = [];
     private GeneratedDocumentInfo? selectedDocument;
     private byte[]? selectedContent;
@@ -26,11 +23,7 @@ public partial class Documents
     private bool isGenerating;
     private bool isEmailDialogOpen;
     private bool isSendingEmail;
-    private bool isAdvancedReportsEnabled;
     private bool isInteractive;
-    private BudgetReportType reportType = BudgetReportType.Standard;
-    private BudgetDocumentDeliveryReportSelection emailReportSelection =
-        BudgetDocumentDeliveryReportSelection.Standard;
     private string? errorMessage;
     private string? emailErrorMessage;
     private string? emailSuccessMessage;
@@ -46,25 +39,8 @@ public partial class Documents
     {
         return document.IsStored
             ? document.FileName
-            : $"ZakaInsights_Budget_Insight_{reportType}_{document.PeriodEnd:MMMM_yyyy}.pdf";
+            : $"ZakaInsights_Budget_Report_{document.PeriodEnd:MMMM_yyyy}.pdf";
     }
-
-    private string ReportTypeDescription => reportType == BudgetReportType.Standard
-        ? "A clear breakdown of your budget performance, spending and transactions."
-        : "A deeper review with tailored insights, interpretations and recommendations.";
-
-    private string EmailReportDescription => emailReportSelection switch
-    {
-        BudgetDocumentDeliveryReportSelection.Advanced =>
-            "The Advanced report includes tailored insights, interpretations and recommendations.",
-        BudgetDocumentDeliveryReportSelection.Both =>
-            "Both the calculation-based Standard report and the insight-rich Advanced report will be attached.",
-        _ => "The Standard report provides a calculation-based breakdown without AI-generated analysis."
-    };
-
-    private string EmailReportLabel => emailReportSelection == BudgetDocumentDeliveryReportSelection.Both
-        ? "Standard and Advanced versions"
-        : $"{emailReportSelection} version";
 
     private IReadOnlyList<GeneratedDocumentInfo> VisibleDocuments => documents
         .Where(document =>
@@ -79,8 +55,6 @@ public partial class Documents
     {
         try
         {
-            isAdvancedReportsEnabled = await ClientFeatureService.IsEnabledAsync(
-                FeatureNames.AdvancedBudgetReports);
             var status = await Client.GetAsync<DocumentPasswordStatus>("api/settings/document-password");
             isPasswordRequired = !status.IsSet;
             if (!isPasswordRequired)
@@ -128,13 +102,6 @@ public partial class Documents
         }
     }
 
-    private async Task SetReportTypeAsync(BudgetReportType value)
-    {
-        if (reportType == value) return;
-        reportType = value;
-        if (selectedDocument != null) await ViewAsync(selectedDocument);
-    }
-
     private async Task DownloadAsync()
     {
         if (selectedDocument == null) return;
@@ -154,9 +121,6 @@ public partial class Documents
     {
         emailErrorMessage = null;
         emailSuccessMessage = null;
-        emailReportSelection = reportType == BudgetReportType.Advanced
-            ? BudgetDocumentDeliveryReportSelection.Advanced
-            : BudgetDocumentDeliveryReportSelection.Standard;
         isEmailDialogOpen = true;
     }
 
@@ -180,12 +144,10 @@ public partial class Documents
         try
         {
             await Client.PostAsync<object, bool>(
-                $"api/documents/{Uri.EscapeDataString(selectedDocument.Id)}/email?reportSelection={emailReportSelection}",
+                $"api/documents/{Uri.EscapeDataString(selectedDocument.Id)}/email",
                 new { });
             isEmailDialogOpen = false;
-            emailSuccessMessage = emailReportSelection == BudgetDocumentDeliveryReportSelection.Both
-                ? "Both documents were sent to your registered email address."
-                : "The document was sent to your registered email address.";
+            emailSuccessMessage = "The document was sent to your registered email address.";
         }
         catch (Exception ex)
         {
@@ -241,7 +203,7 @@ public partial class Documents
         var escapedId = Uri.EscapeDataString(document.Id);
         return document.IsStored
             ? $"api/documents/stored/{escapedId}?download={download.ToString().ToLowerInvariant()}"
-            : $"api/documents/{escapedId}?download={download.ToString().ToLowerInvariant()}&reportType={reportType}";
+            : $"api/documents/{escapedId}?download={download.ToString().ToLowerInvariant()}";
     }
 
     private static string GetDocumentIcon(DocumentKind kind) => kind switch

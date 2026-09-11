@@ -346,33 +346,6 @@
                                        Color="Color.Primary" />
                         </div>
 
-                        <div class="delivery-report-selection">
-                            <div>
-                                <strong>Report type</strong>
-                                <span>Choose which budget report is attached to the automated email.</span>
-                            </div>
-                            <MudSelect T="BudgetDocumentDeliveryReportSelection"
-                                       Label="Document type"
-                                       Variant="Variant.Outlined"
-                                       Value="deliveryReportSelection"
-                                       ValueChanged="SetDeliveryReportSelection">
-                                <MudSelectItem T="BudgetDocumentDeliveryReportSelection" Value="BudgetDocumentDeliveryReportSelection.Standard">Standard</MudSelectItem>
-                                <MudSelectItem T="BudgetDocumentDeliveryReportSelection"
-                                               Value="BudgetDocumentDeliveryReportSelection.Advanced"
-                                               Disabled="@(!isAdvancedReportsEnabled)">Advanced</MudSelectItem>
-                                <MudSelectItem T="BudgetDocumentDeliveryReportSelection"
-                                               Value="BudgetDocumentDeliveryReportSelection.Both"
-                                               Disabled="@(!isAdvancedReportsEnabled)">Standard and Advanced</MudSelectItem>
-                            </MudSelect>
-                            <p>@DeliveryReportDescription</p>
-                            @if (!isAdvancedReportsEnabled)
-                            {
-                                <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true">
-                                    Advanced reports are not currently available. Existing Advanced delivery preferences will use the Standard report until the feature is enabled.
-                                </MudAlert>
-                            }
-                        </div>
-
                         @if (!usesDefaultDeliverySchedule)
                         {
                             <div class="delivery-schedule-editor">
@@ -397,7 +370,7 @@
                         <div class="delivery-schedule-actions">
                             <MudButton Variant="Variant.Filled"
                                        Color="Color.Primary"
-                                       Disabled="@(isSavingDeliverySettings || !HasDeliveryScheduleChanges || HasUnavailableDeliveryReportSelection)"
+                                       Disabled="@(isSavingDeliverySettings || !HasDeliveryScheduleChanges)"
                                        OnClick="SaveDeliverySettingsAsync">
                                 @(isSavingDeliverySettings ? "Saving..." : "Save delivery schedule")
                             </MudButton>
@@ -599,6 +572,24 @@
                                                          Disabled="@(isLoadingFinancialSettings || isSavingFinancialSettings)"
                                                          Color="Color.Primary" />
                                         </div>
+
+                                        <div class="settings-row">
+                                            <div>
+                                                <strong>AI insights</strong>
+                                                <span>Include tailored interpretations, key insights and recommendations in generated reports.</span>
+                                            </div>
+                                            <MudCheckBox T="bool"
+                                                         Value="includeAiInsights"
+                                                         ValueChanged="SetAiInsightsAsync"
+                                                         Disabled="@(isLoadingFinancialSettings || isSavingFinancialSettings || !isAiInsightsEnabled)"
+                                                         Color="Color.Primary" />
+                                        </div>
+                                        @if (!isAiInsightsEnabled)
+                                        {
+                                            <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true">
+                                                AI insights are not currently available.
+                                            </MudAlert>
+                                        }
                                     </div>
                                 </div>
                             </MudPaper>

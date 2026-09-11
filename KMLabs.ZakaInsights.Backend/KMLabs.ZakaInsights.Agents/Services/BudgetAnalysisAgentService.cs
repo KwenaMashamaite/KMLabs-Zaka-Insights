@@ -22,7 +22,7 @@ namespace KMLabs.ZakaInsights.Agents.Services
             BudgetAnalysisInput input,
             CancellationToken ct = default)
         {
-            var prompt = "Prepare the reasoning-based sections of an Advanced budget report. Use your judgement to determine what the supplied evidence means for each section.\n" +
+            var prompt = "Prepare the optional AI-insight sections of a budget report. Use your judgement to determine what the supplied evidence means for each section.\n" +
                 "Section requirements:\n" +
                 "- executiveSummary: orient the customer to the period's financial outcome and the context needed to understand it.\n" +
                 "- keyInsights: reveal the most useful implications or patterns that a customer may not recognise by reading the calculated tables alone.\n" +

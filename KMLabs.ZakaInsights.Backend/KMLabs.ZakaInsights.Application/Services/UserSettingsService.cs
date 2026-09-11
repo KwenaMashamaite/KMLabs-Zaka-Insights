@@ -109,6 +109,7 @@ namespace KMLabs.ZakaInsights.Application.Services
             entity.BudgetReportIncomeBreakdownEnabled = reportContent.IncludeIncomeBreakdown;
             entity.BudgetReportTransactionsBreakdownEnabled = reportContent.IncludeTransactionsBreakdown;
             entity.BudgetReportSavingsBreakdownEnabled = reportContent.IncludeSavingsBreakdown;
+            entity.BudgetReportAiInsightsEnabled = reportContent.IncludeAiInsights;
             entity.UpdatedAt = DateTime.UtcNow;
 
             await _authDb.SaveChangesAsync(ct);
@@ -329,7 +330,8 @@ namespace KMLabs.ZakaInsights.Application.Services
                 includeBudgets: true,
                 includeIncomeBreakdown: settings?.BudgetReportIncomeBreakdownEnabled ?? true,
                 includeTransactionsBreakdown: settings?.BudgetReportTransactionsBreakdownEnabled ?? true,
-                includeSavingsBreakdown: settings?.BudgetReportSavingsBreakdownEnabled ?? true);
+                includeSavingsBreakdown: settings?.BudgetReportSavingsBreakdownEnabled ?? true,
+                includeAiInsights: settings?.BudgetReportAiInsightsEnabled ?? false);
         }
     }
 }

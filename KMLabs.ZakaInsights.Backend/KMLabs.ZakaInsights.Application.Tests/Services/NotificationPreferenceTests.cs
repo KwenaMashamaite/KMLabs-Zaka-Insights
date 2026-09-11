@@ -94,6 +94,7 @@ internal sealed class NotificationPreferenceTests
             Assert.That(result.ReportContent.IncludeIncomeBreakdown, Is.True);
             Assert.That(result.ReportContent.IncludeTransactionsBreakdown, Is.True);
             Assert.That(result.ReportContent.IncludeSavingsBreakdown, Is.True);
+            Assert.That(result.ReportContent.IncludeAiInsights, Is.False);
         });
     }
 
@@ -109,7 +110,8 @@ internal sealed class NotificationPreferenceTests
                 includeBudgets: true,
                 includeIncomeBreakdown: false,
                 includeTransactionsBreakdown: false,
-                includeSavingsBreakdown: false),
+                includeSavingsBreakdown: false,
+                includeAiInsights: true),
             SavingsContributionPeriod.SixMonths,
             unprocessedTransactionsEnabled: false);
 
@@ -128,6 +130,7 @@ internal sealed class NotificationPreferenceTests
             Assert.That(persisted.BudgetReportIncomeBreakdownEnabled, Is.False);
             Assert.That(persisted.BudgetReportTransactionsBreakdownEnabled, Is.False);
             Assert.That(persisted.BudgetReportSavingsBreakdownEnabled, Is.False);
+            Assert.That(persisted.BudgetReportAiInsightsEnabled, Is.True);
         });
     }
 
@@ -283,7 +286,6 @@ internal sealed class NotificationPreferenceTests
             ]);
         documentGenerationService.GenerateFinalizedAsync(
                 42,
-                Arg.Any<BudgetReportType>(),
                 Arg.Any<CancellationToken>())
             .Returns(new GeneratedDocument("budget.pdf", "application/pdf", [1, 2, 3]));
         var emailSender = Substitute.For<IBudgetDocumentEmailSender>();
@@ -302,8 +304,7 @@ internal sealed class NotificationPreferenceTests
                 TimeZoneInfo.Utc),
             emailSender,
             renderer,
-            NullLogger<BudgetDocumentDeliveryService>.Instance,
-            Substitute.For<IFeatureAvailabilityService>());
+            NullLogger<BudgetDocumentDeliveryService>.Instance);
 
         await service.DeliverFinalizedAsync(42);
 

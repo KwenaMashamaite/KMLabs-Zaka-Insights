@@ -150,7 +150,6 @@ internal sealed class DocumentsControllerIntegrationTests : AuthenticatedIntegra
         Factory.DocumentGenerationService
             .GenerateAsync(
                 Arg.Any<string>(),
-                Arg.Any<BudgetReportType>(),
                 Arg.Any<CancellationToken>())
             .Returns(new GeneratedDocument("budget-july.pdf", "application/pdf", GeneratedBytes));
         Factory.DocumentService
@@ -162,7 +161,6 @@ internal sealed class DocumentsControllerIntegrationTests : AuthenticatedIntegra
         Factory.BudgetDocumentDeliveryService
             .DeliverAsync(
                 Arg.Any<string>(),
-                Arg.Any<BudgetDocumentDeliveryReportSelection>(),
                 Arg.Any<CancellationToken>())
             .Returns(Task.CompletedTask);
     }
@@ -256,13 +254,13 @@ internal sealed class DocumentsControllerIntegrationTests : AuthenticatedIntegra
 
     [TestCase(false, "inline")]
     [TestCase(true, "attachment")]
-    public async Task Generate_ReturnsExactBytesDispositionAndSelectedReport(
+    public async Task Generate_ReturnsExactBytesAndDisposition(
         bool download,
         string disposition)
     {
         using var request = AuthorizedRequest(
             HttpMethod.Get,
-            $"/api/documents/budget-41?download={download}&reportType=Advanced");
+            $"/api/documents/budget-41?download={download}");
 
         var response = await Client.SendAsync(request);
         var content = await response.Content.ReadAsByteArrayAsync();
@@ -277,7 +275,6 @@ internal sealed class DocumentsControllerIntegrationTests : AuthenticatedIntegra
         });
         await Factory.DocumentGenerationService.Received(1).GenerateAsync(
             "budget-41",
-            BudgetReportType.Advanced,
             Arg.Any<CancellationToken>());
     }
 
@@ -285,7 +282,7 @@ internal sealed class DocumentsControllerIntegrationTests : AuthenticatedIntegra
     public async Task Generate_WhenDocumentDoesNotExist_ReturnsNotFound()
     {
         Factory.DocumentGenerationService
-            .GenerateAsync("missing", Arg.Any<BudgetReportType>(), Arg.Any<CancellationToken>())
+            .GenerateAsync("missing", Arg.Any<CancellationToken>())
             .Returns<GeneratedDocument>(_ => throw new KeyNotFoundException());
         using var request = AuthorizedRequest(HttpMethod.Get, "/api/documents/missing");
 
@@ -298,7 +295,7 @@ internal sealed class DocumentsControllerIntegrationTests : AuthenticatedIntegra
     public async Task Generate_WhenDocumentCannotBeProduced_ReturnsErrorEnvelope()
     {
         Factory.DocumentGenerationService
-            .GenerateAsync("locked", Arg.Any<BudgetReportType>(), Arg.Any<CancellationToken>())
+            .GenerateAsync("locked", Arg.Any<CancellationToken>())
             .Returns<GeneratedDocument>(_ => throw new InvalidOperationException("Finalize the budget first."));
         using var request = AuthorizedRequest(HttpMethod.Get, "/api/documents/locked");
 
@@ -344,11 +341,11 @@ internal sealed class DocumentsControllerIntegrationTests : AuthenticatedIntegra
     }
 
     [Test]
-    public async Task Email_ForwardsReportSelectionAndReturnsSuccess()
+    public async Task Email_ForwardsDocumentAndReturnsSuccess()
     {
         using var request = AuthorizedRequest(
             HttpMethod.Post,
-            "/api/documents/budget-41/email?reportSelection=Both");
+            "/api/documents/budget-41/email");
 
         var response = await Client.SendAsync(request);
 
@@ -361,7 +358,6 @@ internal sealed class DocumentsControllerIntegrationTests : AuthenticatedIntegra
         });
         await Factory.BudgetDocumentDeliveryService.Received(1).DeliverAsync(
             "budget-41",
-            BudgetDocumentDeliveryReportSelection.Both,
             Arg.Any<CancellationToken>());
     }
 
@@ -371,7 +367,6 @@ internal sealed class DocumentsControllerIntegrationTests : AuthenticatedIntegra
         Factory.BudgetDocumentDeliveryService
             .DeliverAsync(
                 "budget-41",
-                Arg.Any<BudgetDocumentDeliveryReportSelection>(),
                 Arg.Any<CancellationToken>())
             .Returns(_ => throw new InvalidOperationException("Document password is required."));
         using var request = AuthorizedRequest(

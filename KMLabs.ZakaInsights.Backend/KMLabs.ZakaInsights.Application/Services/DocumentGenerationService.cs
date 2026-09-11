@@ -23,7 +23,7 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
 {
     private const string ContentType = "application/pdf";
     private const string BudgetsFolder = "Budgets";
-    private const int BudgetDocumentStorageVersion = 15;
+    private const int BudgetDocumentStorageVersion = 16;
     private const string IncomeSystemBudgetName = "Other Income";
     private const string UnallocatedSystemBudgetName = "Unallocated transactions";
     private const string LegacyUnallocatedSystemBudgetName = "Unallocated spend";
@@ -74,7 +74,7 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
     /// <param name="savingsService">The service that provides savings accounts and their balance movements.</param>
     /// <param name="userSettingsService">The service that provides document protection settings.</param>
     /// <param name="documentService">The service that persists and retrieves finalized budget documents.</param>
-    /// <param name="budgetAnalysisAgent">The focused agent that produces Advanced report narratives.</param>
+    /// <param name="budgetAnalysisAgent">The focused agent that produces optional report narratives.</param>
     /// <param name="featureAvailability">The service that controls optional report capabilities.</param>
     public DocumentGenerationService(
         IBudgetService budgetService,
@@ -122,50 +122,37 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
     /// <inheritdoc />
     public async Task<GeneratedDocument> GenerateAsync(
         string documentId,
-        BudgetReportType reportType = BudgetReportType.Standard,
         CancellationToken ct = default)
     {
         return await GenerateAsync(
             budget => GetId(budget) == documentId && budget.IsFinalized,
-            reportType,
             ct);
     }
 
     /// <inheritdoc />
     public Task<GeneratedDocument> GenerateDeliverableAsync(
         string documentId,
-        BudgetReportType reportType = BudgetReportType.Standard,
         CancellationToken ct = default)
     {
         return GenerateAsync(
             budget => GetId(budget) == documentId && budget.PeriodEndDate.Date < DateTime.Today,
-            reportType,
             ct);
     }
 
     /// <inheritdoc />
     public Task<GeneratedDocument> GenerateFinalizedAsync(
         int budgetId,
-        BudgetReportType reportType = BudgetReportType.Standard,
         CancellationToken ct = default)
     {
         return GenerateAsync(
             budget => budget.Id == budgetId && budget.IsFinalized,
-            reportType,
             ct);
     }
 
     private async Task<GeneratedDocument> GenerateAsync(
         Func<Budget, bool> selectBudget,
-        BudgetReportType reportType,
         CancellationToken ct)
     {
-        if (reportType == BudgetReportType.Advanced &&
-            !await _featureAvailability.IsEnabledAsync(FeatureNames.AdvancedBudgetReports, ct))
-        {
-            throw new InvalidOperationException("Advanced budget reports are not currently available.");
-        }
-
         if (await _userSettingsService.GetDocumentPasswordAsync(ct) == null)
         {
             throw new InvalidOperationException(
@@ -179,10 +166,15 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
             ?? SpendingAnalysisPeriod.PreviousMonth;
         var savingsContributionPeriod = financialSettings?.SavingsContributionPeriod
             ?? SavingsContributionPeriod.PreviousMonth;
-        var reportContent = financialSettings?.ReportContent ?? new BudgetReportContentSettings();
+        var configuredReportContent = financialSettings?.ReportContent ?? new BudgetReportContentSettings();
+        var includeAiInsights = configuredReportContent.IncludeAiInsights &&
+            await _featureAvailability.IsEnabledAsync(FeatureNames.AdvancedBudgetReports, ct);
+        var reportContent = configuredReportContent with
+        {
+            IncludeAiInsights = includeAiInsights
+        };
         var storageKey = GetStorageKey(
             selectedBudget,
-            reportType,
             spendingAnalysisPeriod,
             savingsContributionPeriod,
             reportContent);
@@ -262,13 +254,15 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
             savingsProgress,
             reportContent);
         BudgetAnalysisInsight? analysis = null;
-        if (reportType == BudgetReportType.Advanced)
+        if (reportContent.IncludeAiInsights)
+        {
             analysis = await _budgetAnalysisAgent.AnalyzeAsync(report.ToAnalysisInput(), ct);
+        }
         ct.ThrowIfCancellationRequested();
-        var unprotectedContent = Document.Create(container => Compose(container, report, reportType, analysis, ct)).GeneratePdf();
+        var unprotectedContent = Document.Create(container => Compose(container, report, analysis, ct)).GeneratePdf();
         ct.ThrowIfCancellationRequested();
 
-        var fileName = $"ZakaInsights_Budget_Insight_{reportType}_{selectedBudget.Month:MMMM_yyyy}.pdf";
+        var fileName = $"ZakaInsights_Budget_Report_{selectedBudget.Month:MMMM_yyyy}.pdf";
         await using var contentStream = new MemoryStream(unprotectedContent, writable: false);
         if (!selectedBudget.IsFinalized)
         {
@@ -289,7 +283,7 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
             ContentType,
             DocumentType.BudgetDocument,
             BudgetsFolder,
-            reportType.ToString(),
+            "Report",
             selectedBudget.Month,
             storageKey,
             ct);
@@ -513,16 +507,13 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
     private static void Compose(
         IDocumentContainer document,
         BudgetReportData report,
-        BudgetReportType reportType,
         BudgetAnalysisInsight? analysis,
         CancellationToken ct)
     {
-        if (reportType == BudgetReportType.Standard)
-            StandardCoverPage(document, report, ct);
-        else
+        CoverPage(document, report, analysis, ct);
+        if (analysis != null)
         {
-            AdvancedCoverPage(document, report, analysis!, ct);
-            KeyInsightsPage(document, report, analysis!, ct);
+            KeyInsightsPage(document, report, analysis, ct);
         }
         OverviewPage(document, report, analysis, ct);
         if (report.ReportContent.IncludeIncomeBreakdown)
@@ -541,46 +532,32 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
         {
             TransactionPages(document, report, ct);
         }
-        if (reportType == BudgetReportType.Advanced)
-            RecommendationsPage(document, report, analysis!, ct);
+        if (analysis != null)
+        {
+            RecommendationsPage(document, report, analysis, ct);
+        }
     }
 
-    private static void StandardCoverPage(
+    private static void CoverPage(
         IDocumentContainer document,
         BudgetReportData report,
+        BudgetAnalysisInsight? analysis,
         CancellationToken ct)
     {
         document.Page(page =>
         {
-            PageDefaults(page, report, "STANDARD REPORT");
+            PageDefaults(page, report, "BUDGET REPORT");
             page.Content().Column(column =>
             {
                 ct.ThrowIfCancellationRequested();
                 ReportHero(column, report);
                 column.Item().PaddingTop(14).Element(container => MetricCards(container, report));
-            });
-        });
-    }
 
-    private static void AdvancedCoverPage(
-        IDocumentContainer document,
-        BudgetReportData report,
-        BudgetAnalysisInsight analysis,
-        CancellationToken ct)
-    {
-        document.Page(page =>
-        {
-            PageDefaults(page, report, "ADVANCED REPORT");
-
-            page.Content().Column(column =>
-            {
-                ct.ThrowIfCancellationRequested();
-
-                ReportHero(column, report);
-                column.Item().PaddingTop(14).Element(container => MetricCards(container, report));
-
-                column.Item().PaddingTop(18).Text("Executive summary").FontSize(20).Bold();
-                column.Item().PaddingTop(10).Element(container => NarrativeTable(container, analysis.ExecutiveSummary));
+                if (analysis != null)
+                {
+                    column.Item().PaddingTop(18).Text("Executive summary").FontSize(20).Bold();
+                    column.Item().PaddingTop(10).Element(container => NarrativeTable(container, analysis.ExecutiveSummary));
+                }
             });
         });
     }
@@ -1416,7 +1393,7 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
             column.Item().PaddingTop(8).Row(row =>
             {
                 row.RelativeItem()
-                    .Text($"Budget Insight Report - {report.Budget.Month:MMMM yyyy}")
+                    .Text($"Budget Report - {report.Budget.Month:MMMM yyyy}")
                     .FontSize(7)
                     .FontColor(Colors.Grey.Darken1);
 
@@ -2543,11 +2520,10 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
 
     private static string GetStorageKey(
         Budget budget,
-        BudgetReportType reportType,
         SpendingAnalysisPeriod spendingAnalysisPeriod,
         SavingsContributionPeriod savingsContributionPeriod,
         BudgetReportContentSettings reportContent) =>
-        $"budget-document:v{BudgetDocumentStorageVersion}:{budget.Id}:{budget.Month:yyyy-MM}:{reportType}:spending-{spendingAnalysisPeriod}:savings-{savingsContributionPeriod}:income-{reportContent.IncludeIncomeBreakdown}:transactions-{reportContent.IncludeTransactionsBreakdown}:savings-content-{reportContent.IncludeSavingsBreakdown}";
+        $"budget-document:v{BudgetDocumentStorageVersion}:{budget.Id}:{budget.Month:yyyy-MM}:spending-{spendingAnalysisPeriod}:savings-{savingsContributionPeriod}:income-{reportContent.IncludeIncomeBreakdown}:transactions-{reportContent.IncludeTransactionsBreakdown}:savings-content-{reportContent.IncludeSavingsBreakdown}:ai-insights-{reportContent.IncludeAiInsights}";
 
     private static int GetSpendingAnalysisPeriodCount(SpendingAnalysisPeriod period)
     {

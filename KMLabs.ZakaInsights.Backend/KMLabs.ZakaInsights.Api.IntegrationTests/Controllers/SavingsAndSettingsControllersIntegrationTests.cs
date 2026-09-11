@@ -415,7 +415,8 @@ internal sealed class SettingsControllerIntegrationTests : AuthenticatedIntegrat
         new BudgetReportContentSettings(
             includeBudgets: true,
             includeIncomeBreakdown: false,
-            includeTransactionsBreakdown: true),
+            includeTransactionsBreakdown: true,
+            includeAiInsights: true),
         SavingsContributionPeriod.ThreeMonths);
     private static readonly NotificationSettings Notifications = new(
         true,
@@ -429,7 +430,6 @@ internal sealed class SettingsControllerIntegrationTests : AuthenticatedIntegrat
         25,
         new TimeOnly(8, 0),
         "Africa/Johannesburg",
-        BudgetDocumentDeliveryReportSelection.Both,
         true);
     private static readonly PaySlipUploadReminderSettings Reminders = new(
         true,
@@ -635,8 +635,7 @@ internal sealed class SettingsControllerIntegrationTests : AuthenticatedIntegrat
         var update = new UpdateBudgetDocumentDeliverySettings(
             false,
             26,
-            new TimeOnly(8, 30),
-            BudgetDocumentDeliveryReportSelection.Both);
+            new TimeOnly(8, 30));
         using var updateRequest = AuthorizedRequest(
             HttpMethod.Put,
             "/api/settings/budget-document-delivery",
@@ -648,7 +647,6 @@ internal sealed class SettingsControllerIntegrationTests : AuthenticatedIntegrat
             Assert.That(saved.DayOfMonth, Is.EqualTo(26));
             Assert.That(saved.RunAt, Is.EqualTo(new TimeOnly(8, 30)));
             Assert.That(saved.TimeZoneId, Is.EqualTo("Africa/Johannesburg"));
-            Assert.That(saved.ReportSelection, Is.EqualTo(BudgetDocumentDeliveryReportSelection.Both));
             Assert.That(saved.CurrentReportWillBeResent, Is.True);
         });
         await Factory.BudgetDocumentDeliverySettingsService.Received(1).UpdateAsync(
@@ -670,8 +668,7 @@ internal sealed class SettingsControllerIntegrationTests : AuthenticatedIntegrat
             new UpdateBudgetDocumentDeliverySettings(
                 false,
                 31,
-                new TimeOnly(8, 0),
-                BudgetDocumentDeliveryReportSelection.Standard));
+                new TimeOnly(8, 0)));
 
         var response = await Client.SendAsync(request);
 

@@ -4,7 +4,6 @@ using KMLabs.ZakaInsights.Application.Security;
 using KMLabs.ZakaInsights.DataAccess.Auth.Context;
 using KMLabs.ZakaInsights.DataAccess.Auth.Entities;
 using KMLabs.ZakaInsights.DTOs.Settings;
-using KMLabs.ZakaInsights.DTOs.Features;
 using Microsoft.EntityFrameworkCore;
 
 namespace KMLabs.ZakaInsights.Application.Services
@@ -18,7 +17,6 @@ namespace KMLabs.ZakaInsights.Application.Services
         private readonly IBudgetService _budgetService;
         private readonly ICurrentUserContext _currentUser;
         private readonly BudgetDocumentDeliveryDefaults _defaults;
-        private readonly IFeatureAvailabilityService _featureAvailability;
 
         /// <summary>
         /// Creates a service that manages user-specific automated budget report delivery settings.
@@ -27,19 +25,16 @@ namespace KMLabs.ZakaInsights.Application.Services
         /// <param name="budgetService">The service that provides budget-period boundaries for validation.</param>
         /// <param name="currentUser">The signed-in user context.</param>
         /// <param name="defaults">The application-configured fallback delivery schedule.</param>
-        /// <param name="featureAvailability">The service that controls optional report capabilities.</param>
         public BudgetDocumentDeliverySettingsService(
             AuthDbContext authDb,
             IBudgetService budgetService,
             ICurrentUserContext currentUser,
-            BudgetDocumentDeliveryDefaults defaults,
-            IFeatureAvailabilityService featureAvailability)
+            BudgetDocumentDeliveryDefaults defaults)
         {
             _authDb = authDb;
             _budgetService = budgetService;
             _currentUser = currentUser;
             _defaults = defaults;
-            _featureAvailability = featureAvailability;
         }
 
         /// <summary>
@@ -65,17 +60,6 @@ namespace KMLabs.ZakaInsights.Application.Services
             UpdateBudgetDocumentDeliverySettings request,
             CancellationToken ct = default)
         {
-            if (!Enum.IsDefined(request.ReportSelection))
-            {
-                throw new InvalidOperationException("Select a valid budget report type.");
-            }
-
-            if (request.ReportSelection != BudgetDocumentDeliveryReportSelection.Standard &&
-                !await _featureAvailability.IsEnabledAsync(FeatureNames.AdvancedBudgetReports, ct))
-            {
-                throw new InvalidOperationException("Advanced budget reports are not currently available.");
-            }
-
             int? dayOfMonth = null;
             TimeOnly? runAt = null;
 
@@ -115,7 +99,6 @@ namespace KMLabs.ZakaInsights.Application.Services
 
             entity.BudgetDocumentDeliveryDayOfMonth = dayOfMonth;
             entity.BudgetDocumentDeliveryTime = runAt;
-            entity.BudgetDocumentDeliveryReportSelection = (int)request.ReportSelection;
             if (currentReportWillBeResent)
             {
                 entity.LastBudgetDocumentDeliveredPeriodEnd = null;
@@ -187,10 +170,6 @@ namespace KMLabs.ZakaInsights.Application.Services
             bool currentReportWillBeResent = false)
         {
             var usesDefault = settings?.BudgetDocumentDeliveryDayOfMonth is null;
-            var reportSelection = settings != null &&
-                Enum.IsDefined(typeof(BudgetDocumentDeliveryReportSelection), settings.BudgetDocumentDeliveryReportSelection)
-                    ? (BudgetDocumentDeliveryReportSelection)settings.BudgetDocumentDeliveryReportSelection
-                    : BudgetDocumentDeliveryReportSelection.Standard;
             return new BudgetDocumentDeliverySettings(
                 usesDefault,
                 settings?.BudgetDocumentDeliveryDayOfMonth ?? _defaults.DayOfMonth,
@@ -198,7 +177,6 @@ namespace KMLabs.ZakaInsights.Application.Services
                 _defaults.DayOfMonth,
                 _defaults.RunAt,
                 _defaults.TimeZone.Id,
-                reportSelection,
                 currentReportWillBeResent);
         }
     }

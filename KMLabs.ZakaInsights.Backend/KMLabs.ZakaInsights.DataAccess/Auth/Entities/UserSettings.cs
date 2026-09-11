@@ -28,6 +28,9 @@ namespace KMLabs.ZakaInsights.DataAccess.Auth.Entities
         /// <summary>Gets or sets a value indicating whether savings details are included in generated budget reports.</summary>
         public bool BudgetReportSavingsBreakdownEnabled { get; set; } = true;
 
+        /// <summary>Gets or sets a value indicating whether AI-generated insights are included in budget reports.</summary>
+        public bool BudgetReportAiInsightsEnabled { get; set; }
+
         public string? ProtectedDocumentPassword { get; set; }
 
         public string? DocumentPasswordResetCodeHash { get; set; }
@@ -41,8 +44,6 @@ namespace KMLabs.ZakaInsights.DataAccess.Auth.Entities
         public TimeOnly? BudgetDocumentDeliveryTime { get; set; }
 
         /// <summary>Gets or sets the selected automated budget report attachment option.</summary>
-        public int BudgetDocumentDeliveryReportSelection { get; set; }
-
         /// <summary>Gets or sets the closing timestamp of the last automatically delivered budget period.</summary>
         public DateTime? LastBudgetDocumentDeliveredPeriodEnd { get; set; }
 

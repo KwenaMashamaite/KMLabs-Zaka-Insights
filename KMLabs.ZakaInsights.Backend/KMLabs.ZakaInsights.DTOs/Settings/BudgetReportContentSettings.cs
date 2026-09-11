@@ -6,7 +6,7 @@ namespace KMLabs.ZakaInsights.DTOs.Settings
     public sealed record BudgetReportContentSettings
     {
         /// <summary>
-        /// Creates report content settings with every available section enabled.
+        /// Creates report content settings with the established application defaults.
         /// </summary>
         public BudgetReportContentSettings()
         {
@@ -19,16 +19,19 @@ namespace KMLabs.ZakaInsights.DTOs.Settings
         /// <param name="includeIncomeBreakdown">Whether the income breakdown is included.</param>
         /// <param name="includeTransactionsBreakdown">Whether the transactions breakdown is included.</param>
         /// <param name="includeSavingsBreakdown">Whether the savings account health and progress sections are included.</param>
+        /// <param name="includeAiInsights">Whether AI-generated insights, interpretations and recommendations are included.</param>
         public BudgetReportContentSettings(
             bool includeBudgets = true,
             bool includeIncomeBreakdown = true,
             bool includeTransactionsBreakdown = true,
-            bool includeSavingsBreakdown = true)
+            bool includeSavingsBreakdown = true,
+            bool includeAiInsights = false)
         {
             IncludeBudgets = includeBudgets;
             IncludeIncomeBreakdown = includeIncomeBreakdown;
             IncludeTransactionsBreakdown = includeTransactionsBreakdown;
             IncludeSavingsBreakdown = includeSavingsBreakdown;
+            IncludeAiInsights = includeAiInsights;
         }
 
         /// <summary>
@@ -50,5 +53,10 @@ namespace KMLabs.ZakaInsights.DTOs.Settings
         /// Gets a value indicating whether the savings account health and progress sections are included.
         /// </summary>
         public bool IncludeSavingsBreakdown { get; init; } = true;
+
+        /// <summary>
+        /// Gets a value indicating whether AI-generated insights, interpretations and recommendations are included.
+        /// </summary>
+        public bool IncludeAiInsights { get; init; }
     }
 }
