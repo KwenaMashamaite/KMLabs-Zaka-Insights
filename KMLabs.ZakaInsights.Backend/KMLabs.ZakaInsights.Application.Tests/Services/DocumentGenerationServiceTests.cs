@@ -43,6 +43,10 @@ public sealed class DocumentGenerationServiceTests
             .Returns(Array.Empty<SavingsAccountMovement>());
         _savingsService.GetGoalsAsync(Arg.Any<CancellationToken>())
             .Returns(Array.Empty<SavingsGoal>());
+        _savingsService.GetGoalsAsOfAsync(
+                Arg.Any<DateTime>(),
+                Arg.Any<CancellationToken>())
+            .Returns(Array.Empty<SavingsGoal>());
         _service = new DocumentGenerationService(
             _budgetService,
             _salaryService,
@@ -304,6 +308,9 @@ public sealed class DocumentGenerationServiceTests
         await _savingsService.DidNotReceive().GetSavingsAccountsAsync(Arg.Any<CancellationToken>());
         await _savingsService.DidNotReceive().GetAccountMovementsAsync(Arg.Any<CancellationToken>());
         await _savingsService.DidNotReceive().GetGoalsAsync(Arg.Any<CancellationToken>());
+        await _savingsService.DidNotReceive().GetGoalsAsOfAsync(
+            Arg.Any<DateTime>(),
+            Arg.Any<CancellationToken>());
         await _budgetAnalysisAgent.DidNotReceive().AnalyzeAsync(
             Arg.Any<BudgetAnalysisInput>(),
             Arg.Any<CancellationToken>());
@@ -494,7 +501,9 @@ public sealed class DocumentGenerationServiceTests
                     null,
                     2_200m)
             ]);
-        _savingsService.GetGoalsAsync(Arg.Any<CancellationToken>())
+        _savingsService.GetGoalsAsOfAsync(
+                Arg.Any<DateTime>(),
+                Arg.Any<CancellationToken>())
             .Returns(
             [
                 new SavingsGoal(
@@ -634,7 +643,9 @@ public sealed class DocumentGenerationServiceTests
         });
         await _savingsService.Received(1).GetSavingsAccountsAsync(Arg.Any<CancellationToken>());
         await _savingsService.Received(1).GetAccountMovementsAsync(Arg.Any<CancellationToken>());
-        await _savingsService.Received(1).GetGoalsAsync(Arg.Any<CancellationToken>());
+        await _savingsService.Received(1).GetGoalsAsOfAsync(
+            new DateTime(2025, 8, 31),
+            Arg.Any<CancellationToken>());
     }
 
     [Test]

@@ -236,7 +236,8 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
         {
             var savingsAccounts = await _savingsService.GetSavingsAccountsAsync(ct);
             var savingsMovements = await _savingsService.GetAccountMovementsAsync(ct);
-            var savingsGoals = await _savingsService.GetGoalsAsync(ct);
+            var savingsProgressAsOfDate = GetReportMonthEnd(selectedBudget.Month);
+            var savingsGoals = await _savingsService.GetGoalsAsOfAsync(savingsProgressAsOfDate, ct);
             savings = BuildSavingsReport(
                 selectedBudget,
                 savingsAccounts,
@@ -427,10 +428,11 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
         IReadOnlyList<SavingsGoal> goals)
     {
         var reportMonthStart = new DateTime(budget.Month.Year, budget.Month.Month, 1);
-        var reportMonthEnd = reportMonthStart.AddMonths(1).AddDays(-1);
+        var reportMonthEnd = GetReportMonthEnd(budget.Month);
 
         var progressGoals = goals
             .Where(goal =>
+                goal.CreatedAtUtc.Date <= reportMonthEnd &&
                 goal.StartDate.Date <= reportMonthEnd &&
                 goal.TargetDate.Date >= reportMonthStart)
             .Select(goal => new SavingsProgressGoal(
@@ -442,6 +444,12 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
             .ToList();
 
         return new SavingsProgressReportData(reportMonthStart, progressGoals);
+    }
+
+    private static DateTime GetReportMonthEnd(DateTime month)
+    {
+        var reportMonthStart = new DateTime(month.Year, month.Month, 1);
+        return reportMonthStart.AddMonths(1).AddDays(-1);
     }
 
     private static IReadOnlyList<BudgetIncomeSource> BuildIncomeSources(
