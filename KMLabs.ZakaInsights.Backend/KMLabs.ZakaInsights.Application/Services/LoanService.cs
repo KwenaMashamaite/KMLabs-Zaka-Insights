@@ -1,10 +1,12 @@
 using AutoMapper;
 using KMLabs.ZakaInsights.Application.Interfaces;
+using KMLabs.ZakaInsights.Application.Models.Loans;
 using KMLabs.ZakaInsights.Application.Models.Loans.CreditCards;
 using KMLabs.ZakaInsights.Application.Security;
 using KMLabs.ZakaInsights.DataAccess.Loans.CreditCards.Context;
 using KMLabs.ZakaInsights.Contracts.Events;
 using KMLabs.ZakaInsights.Domain.Providers;
+using KMLabs.ZakaInsights.DTOs.Loans;
 using KMLabs.ZakaInsights.DTOs.Loans.CreditCards;
 using Microsoft.EntityFrameworkCore;
 using CreditCardAccountEntity = KMLabs.ZakaInsights.DataAccess.Loans.CreditCards.Entities.CreditCardAccount;
@@ -18,6 +20,9 @@ namespace KMLabs.ZakaInsights.Application.Services
         ILoanService,
         IIntegrationEventHandler<CreditCardStatementImportedEvent>
     {
+        private const string CreditCardsCategory = "credit-cards";
+        private const string CreditCardsDisplayName = "Credit cards";
+
         private readonly CreditCardsDbContext _db;
         private readonly ICurrentUserContext _currentUser;
         private readonly IMapper _mapper;
@@ -36,6 +41,33 @@ namespace KMLabs.ZakaInsights.Application.Services
             _db = db;
             _currentUser = currentUser;
             _mapper = mapper;
+        }
+
+        /// <inheritdoc />
+        public async Task<ZInLoanOverview> GetOverviewAsync(CancellationToken ct = default)
+        {
+            var creditCardOverview = await GetCreditCardOverviewAsync(ct);
+
+            var categoryAmounts = new List<(string Category, string DisplayName, decimal AmountOwed)>();
+            if (creditCardOverview.TotalOwed > 0m)
+            {
+                categoryAmounts.Add((
+                    CreditCardsCategory,
+                    CreditCardsDisplayName,
+                    creditCardOverview.TotalOwed));
+            }
+
+            var totalDebt = categoryAmounts.Sum(item => item.AmountOwed);
+            var categories = categoryAmounts
+                .Select(item => new LoanCategoryBreakdownMappingSource(
+                    item.Category,
+                    item.DisplayName,
+                    item.AmountOwed,
+                    totalDebt <= 0m ? 0m : item.AmountOwed / totalDebt * 100m))
+                .ToList();
+            var overview = new LoanOverviewMappingSource(totalDebt, categories);
+
+            return _mapper.Map<ZInLoanOverview>(overview);
         }
 
         /// <inheritdoc />

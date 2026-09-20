@@ -35,9 +35,85 @@ public sealed class LoanServiceTests
         var currentUser = Substitute.For<ICurrentUserContext>();
         currentUser.UserId.Returns(CurrentUserId);
         var mapperConfiguration = new MapperConfiguration(
-            configuration => configuration.AddProfile<CreditCardMappingProfile>(),
+            configuration =>
+            {
+                configuration.AddProfile<CreditCardMappingProfile>();
+                configuration.AddProfile<LoanMappingProfile>();
+            },
             NullLoggerFactory.Instance);
         _service = new LoanService(_db, currentUser, mapperConfiguration.CreateMapper());
+    }
+
+    [Test]
+    public async Task GetOverviewAsync_MultipleUsers_ReturnsCurrentUserDebtByCategory()
+    {
+        await _service.HandleAsync(CreateEvent(
+            FinancialProviders.CapitecKey,
+            "CAP-8467",
+            "Global One Credit",
+            new DateTime(2026, 5, 31),
+            -6_250m,
+            null,
+            18_750m));
+        await _service.HandleAsync(CreateEvent(
+            FinancialProviders.DiscoveryKey,
+            "DIS-2914",
+            "Gold Credit Card",
+            new DateTime(2026, 4, 30),
+            -12_170.50m,
+            40_000m,
+            null));
+        await _service.HandleAsync(CreateEvent(
+            FinancialProviders.DiscoveryKey,
+            "OTHER-9999",
+            "Other user card",
+            new DateTime(2026, 6, 30),
+            -9_000m,
+            10_000m,
+            null) with { UserId = "other-user" });
+
+        var result = await _service.GetOverviewAsync();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.TotalDebt, Is.EqualTo(18_420.50m));
+            Assert.That(result.Categories, Has.Count.EqualTo(1));
+            Assert.That(result.Categories[0].Category, Is.EqualTo("credit-cards"));
+            Assert.That(result.Categories[0].DisplayName, Is.EqualTo("Credit cards"));
+            Assert.That(result.Categories[0].AmountOwed, Is.EqualTo(18_420.50m));
+            Assert.That(result.Categories[0].Percentage, Is.EqualTo(100m));
+        });
+    }
+
+    [Test]
+    public async Task GetOverviewAsync_NoPositiveDebt_ReturnsEmptyOverview()
+    {
+        await _service.HandleAsync(CreateEvent(
+            FinancialProviders.DiscoveryKey,
+            "DIS-2914",
+            "Gold Credit Card",
+            new DateTime(2026, 4, 30),
+            500m,
+            40_000m,
+            null));
+
+        var result = await _service.GetOverviewAsync();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.TotalDebt, Is.Zero);
+            Assert.That(result.Categories, Is.Empty);
+        });
+    }
+
+    [Test]
+    public void GetOverviewAsync_CancelledToken_PropagatesCancellation()
+    {
+        using var cancellationSource = new CancellationTokenSource();
+        cancellationSource.Cancel();
+
+        Assert.ThrowsAsync<OperationCanceledException>(() =>
+            _service.GetOverviewAsync(cancellationSource.Token));
     }
 
     [TearDown]

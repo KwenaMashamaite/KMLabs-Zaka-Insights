@@ -1,5 +1,6 @@
 @page "/loans"
 @using KMLabs.ZakaInsights.Web.Features.Loans.CreditCards.Components
+@using KMLabs.ZakaInsights.Web.Features.Loans.Overview.Components
 
 <PageTitle>ZakaInsights | Loans</PageTitle>
 
@@ -14,6 +15,10 @@
         <div class="panel-heading transactions-heading loans-heading">
             <h2>Loans &amp; credit</h2>
             <MudButtonGroup Color="Color.Primary" Variant="Variant.Outlined" Size="Size.Medium">
+                <MudButton Class="@(activeView == LoanView.Overview ? "active-view-button" : null)"
+                           OnClick="() => SetView(LoanView.Overview)">
+                    Overview
+                </MudButton>
                 <MudButton Class="@(activeView == LoanView.CreditCards ? "active-view-button" : null)"
                            OnClick="() => SetView(LoanView.CreditCards)">
                     Credit cards
@@ -25,7 +30,11 @@
             </MudButtonGroup>
         </div>
 
-        @if (activeView == LoanView.CarFinance)
+        @if (activeView == LoanView.Overview)
+        {
+            <LoanOverviewView />
+        }
+        else if (activeView == LoanView.CarFinance)
         {
             <div class="budget-empty-state loans-empty-state">
                 <strong>Car finance is not implemented yet</strong>

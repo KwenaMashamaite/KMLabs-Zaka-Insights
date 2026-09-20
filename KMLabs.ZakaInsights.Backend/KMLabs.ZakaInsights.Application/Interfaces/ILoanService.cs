@@ -1,3 +1,4 @@
+using KMLabs.ZakaInsights.DTOs.Loans;
 using KMLabs.ZakaInsights.DTOs.Loans.CreditCards;
 
 namespace KMLabs.ZakaInsights.Application.Interfaces
@@ -7,6 +8,13 @@ namespace KMLabs.ZakaInsights.Application.Interfaces
     /// </summary>
     public interface ILoanService
     {
+        /// <summary>
+        /// Gets the customer's debt overview across every implemented loan category.
+        /// </summary>
+        /// <param name="ct">A token used to cancel the query.</param>
+        /// <returns>The total debt and its category breakdown.</returns>
+        Task<ZInLoanOverview> GetOverviewAsync(CancellationToken ct = default);
+
         /// <summary>
         /// Gets the latest credit-card positions for the current user.
         /// </summary>

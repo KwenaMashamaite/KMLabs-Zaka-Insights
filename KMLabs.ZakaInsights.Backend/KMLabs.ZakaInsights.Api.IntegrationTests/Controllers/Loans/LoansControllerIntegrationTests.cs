@@ -1,5 +1,6 @@
 using System.Net;
 using KMLabs.ZakaInsights.Api.IntegrationTests.Support;
+using KMLabs.ZakaInsights.DTOs.Loans;
 using KMLabs.ZakaInsights.DTOs.Loans.CreditCards;
 using NSubstitute;
 
@@ -9,6 +10,16 @@ namespace KMLabs.ZakaInsights.Api.IntegrationTests.Controllers;
 [NonParallelizable]
 internal sealed class LoansControllerIntegrationTests : AuthenticatedIntegrationTestBase
 {
+    private static readonly ZInLoanOverview LoanOverview = new(
+        18_420.50m,
+        [
+            new ZInLoanCategoryBreakdown(
+                "credit-cards",
+                "Credit cards",
+                18_420.50m,
+                100m)
+        ]);
+
     private static readonly ZInCreditCardOverview Overview = new(
         65_000m,
         18_420.50m,
@@ -41,8 +52,43 @@ internal sealed class LoansControllerIntegrationTests : AuthenticatedIntegration
     public void ConfigureLoans()
     {
         Factory.LoanService
+            .GetOverviewAsync(Arg.Any<CancellationToken>())
+            .Returns(LoanOverview);
+        Factory.LoanService
             .GetCreditCardOverviewAsync(Arg.Any<CancellationToken>())
             .Returns(Overview);
+    }
+
+    [Test]
+    public async Task GetOverview_Authenticated_ReturnsCompleteOverviewEnvelope()
+    {
+        using var request = AuthorizedRequest(HttpMethod.Get, "/api/loans");
+
+        using var response = await Client.SendAsync(request);
+        var body = await ReadAsync<ZInLoanOverview>(response);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+            Assert.That(body.Success, Is.True);
+            Assert.That(body.Message, Is.EqualTo("Loan overview retrieved successfully."));
+            Assert.That(body.Data, Is.Not.Null);
+            Assert.That(body.Data!.TotalDebt, Is.EqualTo(18_420.50m));
+            Assert.That(body.Data.Categories, Has.Count.EqualTo(1));
+            Assert.That(body.Data.Categories[0], Is.EqualTo(LoanOverview.Categories[0]));
+        });
+        await Factory.LoanService.Received(1)
+            .GetOverviewAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Test]
+    public async Task GetOverview_Unauthenticated_ReturnsUnauthorizedWithoutCallingService()
+    {
+        using var response = await Client.GetAsync("/api/loans");
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
+        await Factory.LoanService.DidNotReceive()
+            .GetOverviewAsync(Arg.Any<CancellationToken>());
     }
 
     [Test]

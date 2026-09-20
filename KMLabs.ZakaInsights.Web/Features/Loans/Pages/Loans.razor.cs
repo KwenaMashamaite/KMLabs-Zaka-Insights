@@ -7,6 +7,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Loans.Pages
     {
         private enum LoanView
         {
+            Overview,
             CreditCards,
             CarFinance
         }

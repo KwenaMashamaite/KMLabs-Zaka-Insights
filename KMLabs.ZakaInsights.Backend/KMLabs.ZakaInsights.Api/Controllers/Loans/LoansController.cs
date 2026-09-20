@@ -1,5 +1,6 @@
 using KMLabs.ZakaInsights.Api.Models;
 using KMLabs.ZakaInsights.Application.Interfaces;
+using KMLabs.ZakaInsights.DTOs.Loans;
 using KMLabs.ZakaInsights.DTOs.Loans.CreditCards;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -23,6 +24,22 @@ namespace KMLabs.ZakaInsights.Api.Controllers.Loans
         public LoansController(ILoanService loanService)
         {
             _loanService = loanService;
+        }
+
+        /// <summary>
+        /// Gets the current user's debt total and category breakdown.
+        /// </summary>
+        /// <param name="ct">Stops the request when the client disconnects.</param>
+        /// <returns>The debt overview across all implemented loan categories.</returns>
+        [HttpGet]
+        public async Task<IActionResult> GetOverview(CancellationToken ct)
+        {
+            var overview = await _loanService.GetOverviewAsync(ct);
+            var response = ApiResponse<ZInLoanOverview>.SuccessResponse(
+                "Loan overview retrieved successfully.",
+                overview);
+
+            return Ok(response);
         }
 
         /// <summary>
