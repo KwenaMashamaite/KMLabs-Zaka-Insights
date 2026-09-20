@@ -9,6 +9,8 @@
     <div class="insights-header">
         <div class="reference-copy insights-copy">
             <p class="section-kicker">Insights</p>
+            <h1>Overview</h1>
+            <p>Your finances at a glance.</p>
         </div>
     </div>
 
@@ -29,7 +31,9 @@
             </MudAlert>
         }
 
-        <section class="insights-workspace-grid">
+        <section class="insights-workspace-grid @(activeView == InsightView.Overview ? "financial-overview-workspace" : string.Empty)">
+            @if (activeView != InsightView.Overview)
+            {
             <div class="insights-mode-bar">
                 <div class="insight-mode-picker">
                     <MudSelect T="InsightMode"
@@ -62,8 +66,11 @@
                     </MudSelect>
                 </div>
             </div>
+            }
 
             <MudPaper Class="@WorkspacePanelClass" Elevation="0">
+                @if (activeView != InsightView.Overview)
+                {
                 <div class="panel-heading transactions-heading">
                     <div>
                         <h2>@ActiveViewTitle</h2>
@@ -96,8 +103,9 @@
                         }
                     </div>
                 </div>
+                }
 
-                @if (sortExpanded && insightMode == InsightMode.BuiltIn)
+                @if (sortExpanded && insightMode == InsightMode.BuiltIn && activeView != InsightView.Overview)
                 {
                     <div class="insights-sort-panel">
                         <MudSelect T="string"
@@ -125,7 +133,7 @@
                     </div>
                 }
 
-                @if (filtersExpanded && insightMode == InsightMode.BuiltIn)
+                @if (filtersExpanded && insightMode == InsightMode.BuiltIn && activeView != InsightView.Overview)
                 {
                     <div class="insights-filter-panel inline-filters">
                         @if (activeView == InsightView.Categories)
@@ -309,198 +317,85 @@
                 }
                 else if (activeView == InsightView.Overview)
                 {
-                    <div class="overview-grid">
-                        <div class="overview-summary-strip">
-                            @foreach (var metric in Metrics)
-                            {
-                                <div class="overview-metric">
-                                    <span>@metric.Label</span>
-                                    <strong>@metric.Value</strong>
-                                </div>
-                            }
+                    <div class="financial-overview">
+                        <div class="overview-key-metrics">
+                            <article>
+                                <span>Available cash</span>
+                                <strong>@FormatCurrency(OverviewCashTotal)</strong>
+                                <small>In transactional accounts</small>
+                            </article>
+                            <article>
+                                <span>Savings</span>
+                                <strong>@FormatCurrency(OverviewSavingsTotal)</strong>
+                                <small>Current savings balance</small>
+                            </article>
+                            <article>
+                                <span>Debt</span>
+                                <strong>@FormatCurrency(OverviewDebtTotal)</strong>
+                                <small>Total outstanding</small>
+                            </article>
+                            <article class="net-worth-metric @OverviewNetPositionClass">
+                                <span>Net worth</span>
+                                <strong>@FormatCurrency(OverviewNetPosition)</strong>
+                                <small>Cash and savings, less debt</small>
+                            </article>
                         </div>
 
-                        <div class="cashflow-panel">
-                            <div class="panel-subheading">
-                                <span>@SelectedGraphTitle</span>
-                                <MudSelect T="InsightGraphType"
-                                           Label="Graph"
-                                           Variant="Variant.Outlined"
-                                           Margin="Margin.Dense"
-                                           Dense="true"
-                                           Value="selectedGraphType"
-                                           ValueChanged="OnGraphTypeChanged"
-                                           Class="graph-select">
-                                    <MudSelectItem T="InsightGraphType" Value="@InsightGraphType.Cashflow">Cashflow</MudSelectItem>
-                                    <MudSelectItem T="InsightGraphType" Value="@InsightGraphType.MoneyOutCategories">Money out categories</MudSelectItem>
-                                    <MudSelectItem T="InsightGraphType" Value="@InsightGraphType.MoneyInCategories">Money in categories</MudSelectItem>
-                                    <MudSelectItem T="InsightGraphType" Value="@InsightGraphType.FeeCategories">Fees by category</MudSelectItem>
-                                    <MudSelectItem T="InsightGraphType" Value="@InsightGraphType.NetMovement">Net movement</MudSelectItem>
-                                    <MudSelectItem T="InsightGraphType" Value="@InsightGraphType.DailySpend">Daily spend</MudSelectItem>
-                                    <MudSelectItem T="InsightGraphType" Value="@InsightGraphType.TransactionVolume">Transaction volume</MudSelectItem>
-                                    <MudSelectItem T="InsightGraphType" Value="@InsightGraphType.AverageTransaction">Average transaction</MudSelectItem>
-                                    <MudSelectItem T="InsightGraphType" Value="@InsightGraphType.BalanceTrend">Balance trend</MudSelectItem>
-                                </MudSelect>
-                                @if (selectedGraphType == InsightGraphType.DailySpend)
-                                {
-                                    <MudButtonGroup Color="Color.Primary" Variant="Variant.Outlined" Size="Size.Small">
-                                        <MudButton Class="@GetDailySpendGraphButtonClass(DailySpendGraphView.Bar)"
-                                                   OnClick="() => SetDailySpendGraphView(DailySpendGraphView.Bar)">
-                                            Bar graph
-                                        </MudButton>
-                                        <MudButton Class="@GetDailySpendGraphButtonClass(DailySpendGraphView.Movement)"
-                                                   OnClick="() => SetDailySpendGraphView(DailySpendGraphView.Movement)">
-                                            Movement
-                                        </MudButton>
-                                    </MudButtonGroup>
-                                }
+                        <section class="monthly-cashflow-card">
+                            <div class="overview-card-heading">
+                                <div>
+                                    <h2>This month</h2>
+                                    <p>@OverviewPeriodLabel activity</p>
+                                </div>
+                                <strong class="cashflow-result @OverviewCashflowClass">@FormatCurrency(OverviewRemaining)</strong>
                             </div>
-
-                            @if (selectedGraphType == InsightGraphType.Cashflow)
-                            {
-                                <div class="apex-chart-scroll" style="--apex-min-width: @GetInsightGraphMinWidth()">
-                                    <div class="apex-chart-panel">
-                                        <ApexCharts.ApexChart TItem="CashflowPoint" Height="300" Options="cashflowChartOptions">
-                                            <ApexCharts.ApexPointSeries TItem="CashflowPoint"
-                                                             Items="CashflowPoints"
-                                                             Name="Money in"
-                                                             SeriesType="ApexCharts.SeriesType.Bar"
-                                                             XValue="point => point.Label"
-                                                             YValue="point => point.MoneyIn" />
-                                            <ApexCharts.ApexPointSeries TItem="CashflowPoint"
-                                                             Items="CashflowPoints"
-                                                             Name="Money out"
-                                                             SeriesType="ApexCharts.SeriesType.Bar"
-                                                             XValue="point => point.Label"
-                                                             YValue="point => point.MoneyOut" />
-                                        </ApexCharts.ApexChart>
-                                    </div>
+                            <div class="monthly-cashflow-values">
+                                <div>
+                                    <span>Money in</span>
+                                    <strong>@FormatCurrency(OverviewMoneyIn)</strong>
                                 </div>
-                            }
-                            else if (IsCategoryGraph)
-                            {
-                                <div class="apex-chart-scroll" style="--apex-min-width: @GetInsightGraphMinWidth()">
-                                    <div class="apex-chart-panel">
-                                        <ApexCharts.ApexChart TItem="TransactionSummaryItem" Height="300" Options="categoryChartOptions">
-                                            <ApexCharts.ApexPointSeries TItem="TransactionSummaryItem"
-                                                             Items="CategoryGraphItems"
-                                                             Name="@SelectedGraphTitle"
-                                                             SeriesType="ApexCharts.SeriesType.Bar"
-                                                             XValue="item => item.Name"
-                                                             YValue="item => item.Amount" />
-                                        </ApexCharts.ApexChart>
-                                    </div>
+                                <div>
+                                    <span>Money out</span>
+                                    <strong>@FormatCurrency(OverviewMoneyOut)</strong>
                                 </div>
-                            }
-                            else if (selectedGraphType == InsightGraphType.NetMovement)
-                            {
-                                <div class="apex-chart-scroll" style="--apex-min-width: @GetInsightGraphMinWidth()">
-                                    <div class="apex-chart-panel">
-                                        <ApexCharts.ApexChart TItem="CashflowPoint" Height="300" Options="cashflowChartOptions">
-                                            <ApexCharts.ApexPointSeries TItem="CashflowPoint"
-                                                             Items="CashflowPoints"
-                                                             Name="Net movement"
-                                                             SeriesType="ApexCharts.SeriesType.Bar"
-                                                             XValue="point => point.Label"
-                                                             YValue="point => point.NetMovement" />
-                                        </ApexCharts.ApexChart>
-                                    </div>
+                                <div>
+                                    <span>Net cash flow</span>
+                                    <strong class="@OverviewCashflowClass">@FormatCurrency(OverviewRemaining)</strong>
                                 </div>
-                            }
-                            else if (selectedGraphType == InsightGraphType.DailySpend)
-                            {
-                                <div class="apex-chart-scroll" style="--apex-min-width: @GetInsightGraphMinWidth()">
-                                    <div class="apex-chart-panel">
-                                        <ApexCharts.ApexChart TItem="MonthlyMetricPoint" Height="300" Options="dailySpendChartOptions">
-                                            <ApexCharts.ApexPointSeries TItem="MonthlyMetricPoint"
-                                                             Items="DailySpendPoints"
-                                                             Name="@(dailySpendGraphView == DailySpendGraphView.Bar ? "Daily spend" : "Daily spend movement")"
-                                                             SeriesType="@(dailySpendGraphView == DailySpendGraphView.Bar ? ApexCharts.SeriesType.Bar : ApexCharts.SeriesType.Line)"
-                                                             XValue="point => point.Label"
-                                                             YValue="point => point.Value" />
-                                        </ApexCharts.ApexChart>
-                                    </div>
-                                </div>
-                            }
-                            else if (selectedGraphType == InsightGraphType.TransactionVolume)
-                            {
-                                <div class="apex-chart-scroll" style="--apex-min-width: @GetInsightGraphMinWidth()">
-                                    <div class="apex-chart-panel">
-                                        <ApexCharts.ApexChart TItem="MonthlyMetricPoint" Height="300">
-                                            <ApexCharts.ApexPointSeries TItem="MonthlyMetricPoint"
-                                                             Items="MonthlyMetricPoints"
-                                                             Name="Transactions"
-                                                             SeriesType="ApexCharts.SeriesType.Bar"
-                                                             XValue="point => point.Label"
-                                                             YValue="point => point.Value" />
-                                            <ApexCharts.ApexPointSeries TItem="MonthlyMetricPoint"
-                                                             Items="MonthlyMetricPoints"
-                                                             Name="Movement"
-                                                             SeriesType="ApexCharts.SeriesType.Line"
-                                                             XValue="point => point.Label"
-                                                             YValue="point => point.Value" />
-                                        </ApexCharts.ApexChart>
-                                    </div>
-                                </div>
-                            }
-                            else if (selectedGraphType == InsightGraphType.AverageTransaction)
-                            {
-                                <div class="apex-chart-scroll" style="--apex-min-width: @GetInsightGraphMinWidth()">
-                                    <div class="apex-chart-panel">
-                                        <ApexCharts.ApexChart TItem="MonthlyMetricPoint" Height="300" Options="averageTransactionChartOptions">
-                                            <ApexCharts.ApexPointSeries TItem="MonthlyMetricPoint"
-                                                             Items="MonthlyMetricPoints"
-                                                             Name="@SelectedGraphTitle"
-                                                             SeriesType="ApexCharts.SeriesType.Bar"
-                                                             XValue="point => point.Label"
-                                                             YValue="point => point.Value" />
-                                        </ApexCharts.ApexChart>
-                                    </div>
-                                </div>
-                            }
-                            else
-                            {
-                                <div class="apex-chart-scroll" style="--apex-min-width: @GetInsightGraphMinWidth()">
-                                    <div class="apex-chart-panel">
-                                        <ApexCharts.ApexChart TItem="BalancePoint" Height="300" Options="balanceChartOptions">
-                                            <ApexCharts.ApexPointSeries TItem="BalancePoint"
-                                                             Items="BalancePoints"
-                                                             Name="Balance"
-                                                             SeriesType="ApexCharts.SeriesType.Line"
-                                                             XValue="point => point.Label"
-                                                             YValue="point => point.Balance" />
-                                        </ApexCharts.ApexChart>
-                                    </div>
-                                </div>
-                            }
-                        </div>
-
-                        <div class="category-panel">
-                            <div class="panel-subheading">
-                                <span>Top categories</span>
-                                <strong>@SelectedSummaryName</strong>
                             </div>
-                            @if (TopSummaryChartItems.Count == 0)
-                            {
-                                <div class="empty-state compact-empty-state">
-                                    <strong>No categories yet</strong>
-                                    <span>Import statements or adjust your filters to see top categories.</span>
+                            <p class="cashflow-summary @OverviewCashflowClass">@OverviewCashflowSummary</p>
+                        </section>
+
+                        <section class="financial-health-card">
+                            <div class="overview-card-heading">
+                                <div>
+                                    <h2>Current status</h2>
+                                    <p>The areas that shape your position</p>
                                 </div>
-                            }
-                            else
-                            {
-                                <div class="apex-chart-panel">
-                                    <ApexCharts.ApexChart TItem="TransactionSummaryItem" Height="300" Options="topCategoriesChartOptions">
-                                        <ApexCharts.ApexPointSeries TItem="TransactionSummaryItem"
-                                                         Items="TopSummaryChartItems"
-                                                         Name="@SelectedSummaryName"
-                                                         SeriesType="ApexCharts.SeriesType.Bar"
-                                                         XValue="item => item.Name"
-                                                         YValue="item => item.Amount" />
-                                    </ApexCharts.ApexChart>
+                            </div>
+                            <div class="financial-health-list">
+                                <div>
+                                    <span class="financial-health-dot @OverviewBudgetStatusClass"></span>
+                                    <span>Budget plan</span>
+                                    <strong>@OverviewBudgetStatus</strong>
                                 </div>
-                            }
-                        </div>
+                                <div>
+                                    <span class="financial-health-dot @OverviewSavingsStatusClass"></span>
+                                    <span>Savings plan</span>
+                                    <strong>@OverviewSavingsStatus</strong>
+                                </div>
+                                <div>
+                                    <span class="financial-health-dot @OverviewDebtStatusClass"></span>
+                                    <span>Debt</span>
+                                    <strong>@OverviewDebtStatus</strong>
+                                </div>
+                                <div>
+                                    <span class="financial-health-dot @OverviewSpendingStatusClass"></span>
+                                    <span>Cash flow</span>
+                                    <strong>@OverviewSpendingStatus</strong>
+                                </div>
+                            </div>
+                        </section>
                     </div>
                 }
                 else if (activeView is InsightView.Transactions or InsightView.Categories)

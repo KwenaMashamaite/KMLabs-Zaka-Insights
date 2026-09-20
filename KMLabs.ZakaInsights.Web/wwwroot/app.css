@@ -1677,6 +1677,214 @@ a {
     font-weight: 900;
 }
 
+.financial-overview-workspace {
+    padding-top: 0;
+}
+
+.insights-overview-shell {
+    min-width: 0;
+    background: transparent;
+}
+
+.insights-page:has(.financial-overview) {
+    gap: 14px;
+}
+
+.insights-page:has(.financial-overview) .section-kicker {
+    margin-bottom: 8px;
+}
+
+.insights-page:has(.financial-overview) .insights-copy h1 {
+    font-size: clamp(1.65rem, 2.2vw, 2.15rem);
+}
+
+.insights-page:has(.financial-overview) .insights-copy p:last-child {
+    margin-top: 6px;
+}
+
+.financial-overview {
+    display: grid;
+    grid-template-columns: minmax(0, 1.45fr) minmax(280px, 0.75fr);
+    gap: 14px;
+}
+
+.overview-key-metrics {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+}
+
+.overview-key-metrics article,
+.financial-overview > section {
+    min-width: 0;
+    background: #ffffff;
+    border: 1px solid #d8d8d8;
+    border-radius: 10px;
+}
+
+.overview-key-metrics article {
+    display: grid;
+    align-content: center;
+    gap: 4px;
+    min-height: 92px;
+    padding: 14px 16px;
+}
+
+.overview-key-metrics span,
+.financial-overview span {
+    color: #666666;
+    font-size: 0.76rem;
+    font-weight: 760;
+}
+
+.overview-key-metrics strong,
+.financial-overview strong {
+    color: #050505;
+    font-variant-numeric: tabular-nums;
+}
+
+.overview-key-metrics strong {
+    font-size: clamp(1.15rem, 1.65vw, 1.55rem);
+    font-weight: 920;
+}
+
+.overview-key-metrics small {
+    color: #777777;
+    font-size: 0.69rem;
+    line-height: 1.3;
+}
+
+.overview-key-metrics .net-worth-metric.positive {
+    border-color: #80b89d;
+}
+
+.overview-key-metrics .net-worth-metric.negative {
+    border-color: #d89aa0;
+}
+
+.overview-key-metrics .net-worth-metric.positive strong,
+.financial-overview strong.positive,
+.cashflow-summary.positive {
+    color: #18794e;
+}
+
+.overview-key-metrics .net-worth-metric.negative strong,
+.financial-overview strong.negative,
+.cashflow-summary.negative {
+    color: #b42332;
+}
+
+.financial-overview > section {
+    padding: 18px 20px;
+}
+
+.financial-overview h2 {
+    margin: 0;
+    color: #050505;
+    font-size: 0.98rem;
+    font-weight: 900;
+}
+
+.overview-card-heading {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 18px;
+}
+
+.overview-card-heading p {
+    margin: 4px 0 0;
+    color: #777777;
+    font-size: 0.74rem;
+    line-height: 1.35;
+}
+
+.cashflow-result {
+    font-size: 1.25rem;
+    font-weight: 920;
+    white-space: nowrap;
+}
+
+.monthly-cashflow-values {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    margin: 22px 0 16px;
+}
+
+.monthly-cashflow-values > div {
+    display: grid;
+    gap: 4px;
+    min-width: 0;
+    padding: 2px 16px;
+    border-left: 1px solid #e2e2e2;
+}
+
+.monthly-cashflow-values > div:first-child {
+    padding-left: 0;
+    border-left: 0;
+}
+
+.monthly-cashflow-values > div:last-child {
+    padding-right: 0;
+}
+
+.monthly-cashflow-values strong {
+    font-size: clamp(1rem, 1.4vw, 1.3rem);
+    font-weight: 900;
+    overflow-wrap: anywhere;
+}
+
+.cashflow-summary {
+    margin: 0;
+    font-size: 0.76rem;
+    font-weight: 760;
+    line-height: 1.4;
+}
+
+.financial-health-list {
+    display: grid;
+    margin-top: 12px;
+}
+
+.financial-health-list > div {
+    display: grid;
+    grid-template-columns: 10px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 10px;
+    min-height: 36px;
+    border-top: 1px solid #e5e5e5;
+}
+
+.financial-health-list > div:first-child {
+    border-top: 0;
+}
+
+.financial-health-list strong {
+    font-size: 0.78rem;
+    font-weight: 850;
+    text-align: right;
+}
+
+.financial-health-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #777777;
+}
+
+.financial-health-dot.healthy {
+    background: #18794e;
+}
+
+.financial-health-dot.caution {
+    background: #b26a00;
+}
+
+.financial-health-dot.neutral {
+    background: #777777;
+}
+
 .list-search-box {
     box-sizing: border-box;
     display: flex;
@@ -5364,11 +5572,16 @@ body.dark-mode .savings-contribution-summary .overview-metric small {
 
     .overview-grid,
     .overview-summary-strip,
+    .financial-overview,
     .savings-overview-grid,
     .savings-target-grid,
     .savings-target-page-grid,
     .savings-targets-shell {
         grid-template-columns: 1fr 1fr;
+    }
+
+    .overview-key-metrics {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 
     .auth-page {
@@ -5429,6 +5642,7 @@ body.dark-mode .savings-contribution-summary .overview-metric small {
 
     .overview-grid,
     .overview-summary-strip,
+    .financial-overview,
     .savings-overview-grid,
     .savings-target-grid,
     .savings-target-page-grid,
@@ -5436,6 +5650,31 @@ body.dark-mode .savings-contribution-summary .overview-metric small {
     .insights-sort-panel {
         grid-template-columns: 1fr;
         width: 100%;
+    }
+
+    .overview-key-metrics,
+    .monthly-cashflow-values {
+        grid-template-columns: 1fr;
+    }
+
+    .monthly-cashflow-values > div {
+        padding: 10px 0;
+        border-top: 1px solid #e2e2e2;
+        border-left: 0;
+    }
+
+    .monthly-cashflow-values > div:first-child {
+        border-top: 0;
+    }
+
+    .monthly-cashflow-values {
+        margin: 14px 0;
+    }
+
+    .overview-card-heading {
+        align-items: flex-start;
+        flex-direction: column;
+        gap: 8px;
     }
 
     .savings-target-page-grid .savings-workspace-panel,
@@ -7897,6 +8136,8 @@ body.dark-mode .insights-sort-panel,
 body.dark-mode .overview-metric,
 body.dark-mode .cashflow-panel,
 body.dark-mode .category-panel,
+body.dark-mode .overview-key-metrics article,
+body.dark-mode .financial-overview > section,
 body.dark-mode .savings-panel,
 body.dark-mode .savings-goal-summary-card,
 body.dark-mode .savings-target-card,
@@ -7918,6 +8159,43 @@ body.dark-mode .statement-drop-zone {
     background: #171717 !important;
     color: #f4f4f4 !important;
     border-color: #3a3a3a !important;
+}
+
+body.dark-mode .insights-overview-shell {
+    background: transparent !important;
+    border-color: transparent !important;
+}
+
+body.dark-mode .financial-overview h2,
+body.dark-mode .financial-overview strong {
+    color: #f4f4f4;
+}
+
+body.dark-mode .overview-key-metrics span,
+body.dark-mode .financial-overview span {
+    color: #bcbcbc;
+}
+
+body.dark-mode .overview-key-metrics small,
+body.dark-mode .overview-card-heading p {
+    color: #9e9e9e;
+}
+
+body.dark-mode .overview-key-metrics .net-worth-metric.positive strong,
+body.dark-mode .financial-overview strong.positive,
+body.dark-mode .cashflow-summary.positive {
+    color: #54d39a;
+}
+
+body.dark-mode .overview-key-metrics .net-worth-metric.negative strong,
+body.dark-mode .financial-overview strong.negative,
+body.dark-mode .cashflow-summary.negative {
+    color: #ff7a86;
+}
+
+body.dark-mode .monthly-cashflow-values > div,
+body.dark-mode .financial-health-list > div {
+    border-color: #3a3a3a;
 }
 
 body.dark-mode .transaction-filters-heading {

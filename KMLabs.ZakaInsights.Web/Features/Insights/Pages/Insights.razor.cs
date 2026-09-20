@@ -1,6 +1,9 @@
 using KMLabs.ZakaInsights.DTOs.Banking.Common;
 using KMLabs.ZakaInsights.DTOs.Categorization;
+using KMLabs.ZakaInsights.DTOs.Budgets;
 using KMLabs.ZakaInsights.DTOs.Financial;
+using KMLabs.ZakaInsights.DTOs.Loans;
+using KMLabs.ZakaInsights.DTOs.Savings;
 using KMLabs.ZakaInsights.Domain.Providers;
 using KMLabs.ZakaInsights.DTOs.Rules;
 using KMLabs.ZakaInsights.Web.Clients;
@@ -105,8 +108,13 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
         private readonly ApexCharts.ApexChartOptions<CategoryBreakdownItem> categoryBreakdownPieOptions = CreateCategoryBreakdownPieOptions();
 
         private IReadOnlyList<ZInAccount> accountOptions = Array.Empty<ZInAccount>();
+        private IReadOnlyList<ZInAccount> overviewAccounts = Array.Empty<ZInAccount>();
         private IReadOnlyList<TransactionSummary> summaries = Array.Empty<TransactionSummary>();
         private IReadOnlyList<InsightTransactionRow> transactions = Array.Empty<InsightTransactionRow>();
+        private IReadOnlyList<Budget> overviewBudgets = Array.Empty<Budget>();
+        private IReadOnlyList<BudgetItem> overviewBudgetItems = Array.Empty<BudgetItem>();
+        private IReadOnlyList<SavingsGoal> overviewSavingsGoals = Array.Empty<SavingsGoal>();
+        private ZInLoanOverview? overviewLoans;
 
         private IEnumerable<InsightTransactionRow> AggregateTransactions =>
             transactions.Where(transaction => transaction.IsReportable && !transaction.IsMatchedInternalTransfer);
@@ -190,6 +198,77 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
         private decimal TransactionMoneyOutTotal => AggregateTransactions.Sum(transaction => transaction.MoneyOut ?? 0m);
 
         private decimal TransactionFeeTotal => AggregateTransactions.Sum(transaction => transaction.Fee ?? 0m);
+
+        private decimal OverviewCashTotal => overviewAccounts
+            .Where(account => account.Kind == ZInAccountKind.Transactional)
+            .Sum(account => account.CurrentBalance ?? account.AvailableBalance ?? 0m);
+
+        private decimal OverviewSavingsTotal => overviewAccounts
+            .Where(account => account.Kind == ZInAccountKind.Savings)
+            .Sum(account => account.CurrentBalance ?? account.AvailableBalance ?? 0m);
+
+        private decimal OverviewDebtTotal => overviewLoans?.TotalDebt ?? 0m;
+
+        private decimal OverviewNetPosition => OverviewCashTotal + OverviewSavingsTotal - OverviewDebtTotal;
+
+        private decimal OverviewMoneyIn => GetSummaryTotal("Money in");
+
+        private decimal OverviewMoneyOut => GetSummaryTotal("Money out");
+
+        private decimal OverviewRemaining => GetSummaryTotal("Net movement");
+
+        private string OverviewPeriodLabel => DateTime.Today.ToString("MMMM yyyy", CultureInfo.CurrentCulture);
+
+        private string OverviewNetPositionClass => OverviewNetPosition < 0m ? "negative" : "positive";
+
+        private string OverviewCashflowClass => OverviewRemaining < 0m ? "negative" : "positive";
+
+        private string OverviewCashflowSummary => OverviewMoneyIn <= 0m && OverviewMoneyOut <= 0m
+            ? "No cash-flow activity has been recorded this month."
+            : OverviewRemaining < 0m
+                ? "Money out is higher than money in this month."
+                : "Money in is covering this month's outgoings.";
+
+        private Budget? CurrentOverviewBudget => overviewBudgets
+            .Where(budget => budget.PeriodStartDate.Date <= DateTime.Today &&
+                budget.PeriodEndDate.Date >= DateTime.Today)
+            .OrderByDescending(budget => budget.Month)
+            .FirstOrDefault();
+
+        private int ActiveOverviewSavingsGoalCount => overviewSavingsGoals
+            .Count(goal => string.Equals(goal.Status, "In progress", StringComparison.OrdinalIgnoreCase));
+
+        private string OverviewBudgetStatus => CurrentOverviewBudget == null
+            ? "No active budget"
+            : overviewBudgetItems.Any(item => !item.IsComponent && item.RemainingAmount < 0m)
+                ? "Needs attention"
+                : "On track";
+
+        private string OverviewBudgetStatusClass => CurrentOverviewBudget == null
+            ? "neutral"
+            : overviewBudgetItems.Any(item => !item.IsComponent && item.RemainingAmount < 0m)
+                ? "caution"
+                : "healthy";
+
+        private string OverviewSavingsStatus => ActiveOverviewSavingsGoalCount > 0
+            ? "In progress"
+            : OverviewSavingsTotal > 0m ? "Available" : "No active goals";
+
+        private string OverviewSavingsStatusClass => ActiveOverviewSavingsGoalCount > 0 || OverviewSavingsTotal > 0m
+            ? "healthy"
+            : "neutral";
+
+        private string OverviewDebtStatus => OverviewDebtTotal > 0m ? "Outstanding" : "Clear";
+
+        private string OverviewDebtStatusClass => OverviewDebtTotal > 0m ? "caution" : "healthy";
+
+        private string OverviewSpendingStatus => OverviewMoneyIn <= 0m
+            ? "No activity"
+            : OverviewMoneyOut <= OverviewMoneyIn ? "Within income" : "Above income";
+
+        private string OverviewSpendingStatusClass => OverviewMoneyIn <= 0m
+            ? "neutral"
+            : OverviewMoneyOut <= OverviewMoneyIn ? "healthy" : "caution";
 
         private IReadOnlyList<CashflowPoint> CashflowPoints => BuildCashflowPoints();
 
@@ -486,8 +565,24 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
             }
 
             RestoreFilterState();
+
+            if (activeView == InsightView.Overview)
+            {
+                selectedProviderKeys = AvailableProviderKeys.ToHashSet(StringComparer.OrdinalIgnoreCase);
+                selectedAccountKeys.Clear();
+                accountType = null;
+                fromDate = CurrentMonthStart;
+                toDate = DateTime.Today;
+                transactionDateRangeKey = CurrentMonthKey;
+                insightMode = InsightMode.BuiltIn;
+            }
+
             await LoadInsightsAsync();
-            await LoadCategorizationAsync();
+
+            if (activeView != InsightView.Overview)
+            {
+                await LoadCategorizationAsync();
+            }
         }
 
         private async Task OnProvidersChanged(IEnumerable<string> providers)
@@ -665,10 +760,21 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
                     summaries = Array.Empty<TransactionSummary>();
                     transactions = Array.Empty<InsightTransactionRow>();
                     selectedSummaryName = null;
+
+                    if (activeView == InsightView.Overview)
+                    {
+                        await LoadOverviewDataAsync();
+                    }
+
                     return;
                 }
 
                 await LoadFinancialInsightsAsync();
+
+                if (activeView == InsightView.Overview)
+                {
+                    await LoadOverviewDataAsync();
+                }
 
                 selectedSummaryName = summaries.FirstOrDefault()?.Name;
             }
@@ -727,6 +833,25 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
                 .ThenBy(transaction => transaction.Description)
                 .ToList();
             summaries = result.Summaries;
+        }
+
+        private async Task LoadOverviewDataAsync()
+        {
+            var budgetsTask = ZakaInsightsClient.GetAsync<IReadOnlyList<Budget>>("api/budgets");
+            var savingsGoalsTask = ZakaInsightsClient.GetAsync<IReadOnlyList<SavingsGoal>>("api/savings/goals");
+            var loansTask = ZakaInsightsClient.GetAsync<ZInLoanOverview>("api/loans");
+
+            await Task.WhenAll(budgetsTask, savingsGoalsTask, loansTask);
+
+            overviewBudgets = await budgetsTask;
+            overviewSavingsGoals = await savingsGoalsTask;
+            overviewLoans = await loansTask;
+
+            var currentBudget = CurrentOverviewBudget;
+            overviewBudgetItems = currentBudget == null
+                ? Array.Empty<BudgetItem>()
+                : await ZakaInsightsClient.GetAsync<IReadOnlyList<BudgetItem>>(
+                    $"api/budgets/items?budgetMonth={currentBudget.Month:yyyy-MM-dd}");
         }
 
         private bool IsEditingDescription(InsightTransactionRow transaction) =>
@@ -871,11 +996,11 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
 
         private async Task LoadAccountsAsync()
         {
-            accountOptions = await ZakaInsightsClient.GetAsync<IReadOnlyList<ZInAccount>>(
+            overviewAccounts = await ZakaInsightsClient.GetAsync<IReadOnlyList<ZInAccount>>(
                 "api/financial-data/accounts");
 
             hasLoadedAccounts = true;
-            accountOptions = accountOptions
+            accountOptions = overviewAccounts
                 .Where(account => selectedProviderKeys.Contains(account.Provider))
                 .OrderBy(account => account.Provider)
                 .ThenBy(account => account.AccountNumber)
@@ -1092,9 +1217,12 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
         }
 
         private string WorkspacePanelClass =>
-            activeView == InsightView.Categories
-                ? "insight-panel insights-workspace-panel category-workspace-panel"
-                : "insight-panel insights-workspace-panel";
+            activeView switch
+            {
+                InsightView.Overview => "insights-overview-shell",
+                InsightView.Categories => "insight-panel insights-workspace-panel category-workspace-panel",
+                _ => "insight-panel insights-workspace-panel"
+            };
 
         private string GetDailySpendGraphButtonClass(DailySpendGraphView view)
         {
