@@ -11,7 +11,13 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\KMLabs.ZakaInsights.Contracts\KMLabs.ZakaInsights.Contracts.csproj" />
     <ProjectReference Include="..\KMLabs.ZakaInsights.DataAccess\KMLabs.ZakaInsights.DataAccess.csproj" />
+    <ProjectReference Include="..\KMLabs.ZakaInsights.Domain\KMLabs.ZakaInsights.Domain.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="KMLabs.ZakaInsights.Application.Tests" />
   </ItemGroup>
 
 </Project>

@@ -36,6 +36,7 @@ internal sealed class TestApplicationFactory : WebApplicationFactory<Program>
         Substitute.For<IFinancialDataService>();
     internal ISalaryService SalaryService { get; } = Substitute.For<ISalaryService>();
     internal ISavingsService SavingsService { get; } = Substitute.For<ISavingsService>();
+    internal ILoanService LoanService { get; } = Substitute.For<ILoanService>();
     internal IUserSettingsService UserSettingsService { get; } =
         Substitute.For<IUserSettingsService>();
     internal IBudgetDocumentDeliverySettingsService BudgetDocumentDeliverySettingsService { get; } =
@@ -85,6 +86,7 @@ internal sealed class TestApplicationFactory : WebApplicationFactory<Program>
             services.RemoveAll<IFinancialDataService>();
             services.RemoveAll<ISalaryService>();
             services.RemoveAll<ISavingsService>();
+            services.RemoveAll<ILoanService>();
             services.RemoveAll<IUserSettingsService>();
             services.RemoveAll<IBudgetDocumentDeliverySettingsService>();
             services.RemoveAll<IPaySlipUploadReminderSettingsService>();
@@ -116,6 +118,7 @@ internal sealed class TestApplicationFactory : WebApplicationFactory<Program>
             services.AddSingleton(FinancialDataService);
             services.AddSingleton(SalaryService);
             services.AddSingleton(SavingsService);
+            services.AddSingleton(LoanService);
             services.AddSingleton(UserSettingsService);
             services.AddSingleton(BudgetDocumentDeliverySettingsService);
             services.AddSingleton(PaySlipUploadReminderSettingsService);
@@ -147,6 +150,7 @@ internal sealed class TestApplicationFactory : WebApplicationFactory<Program>
         FinancialDataService.ClearReceivedCalls();
         SalaryService.ClearReceivedCalls();
         SavingsService.ClearReceivedCalls();
+        LoanService.ClearReceivedCalls();
         UserSettingsService.ClearReceivedCalls();
         BudgetDocumentDeliverySettingsService.ClearReceivedCalls();
         PaySlipUploadReminderSettingsService.ClearReceivedCalls();

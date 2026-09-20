@@ -19,6 +19,7 @@ public sealed class DataDeletionServiceTests
     private ICapitecBankService _capitec = null!;
     private IDiscoveryBankService _discovery = null!;
     private ISavingsService _savings = null!;
+    private ILoanService _loans = null!;
     private IBudgetService _budget = null!;
     private ITransactionCategorizationService _categorization = null!;
     private DataDeletionService _service = null!;
@@ -39,12 +40,14 @@ public sealed class DataDeletionServiceTests
         _capitec = Substitute.For<ICapitecBankService>();
         _discovery = Substitute.For<IDiscoveryBankService>();
         _savings = Substitute.For<ISavingsService>();
+        _loans = Substitute.For<ILoanService>();
         _budget = Substitute.For<IBudgetService>();
         _categorization = Substitute.For<ITransactionCategorizationService>();
         _service = new DataDeletionService(
             _capitec,
             _discovery,
             _savings,
+            _loans,
             _budget,
             _categorization,
             _db,
@@ -65,6 +68,7 @@ public sealed class DataDeletionServiceTests
         ConfigureSuccessfulDeletion(_capitec, "capitec", calls);
         ConfigureSuccessfulDeletion(_discovery, "discovery", calls);
         ConfigureSuccessfulDeletion(_savings, "savings", calls);
+        ConfigureSuccessfulDeletion(_loans, "loans", calls);
         ConfigureSuccessfulDeletion(_budget, "budget", calls);
         ConfigureSuccessfulDeletion(_categorization, "categorization", calls);
         await SeedUserAsync(UserId, tokenCount: 2, includeSettings: true);
@@ -79,7 +83,7 @@ public sealed class DataDeletionServiceTests
         {
             Assert.That(
                 calls,
-                Is.EqualTo(new[] { "capitec", "discovery", "savings", "budget", "categorization" }));
+                Is.EqualTo(new[] { "capitec", "discovery", "savings", "loans", "budget", "categorization" }));
             Assert.That(_db.Users.AsNoTracking().Select(user => user.Id), Is.EqualTo(new[] { "other-user" }));
             Assert.That(
                 _db.AccessTokens.AsNoTracking().Select(token => token.UserId),
@@ -98,6 +102,7 @@ public sealed class DataDeletionServiceTests
         ConfigureSuccessfulDeletion(_capitec, "capitec", calls);
         ConfigureSuccessfulDeletion(_discovery, "discovery", calls);
         ConfigureSuccessfulDeletion(_savings, "savings", calls);
+        ConfigureSuccessfulDeletion(_loans, "loans", calls);
         ConfigureSuccessfulDeletion(_budget, "budget", calls);
         ConfigureSuccessfulDeletion(_categorization, "categorization", calls);
 
@@ -105,14 +110,15 @@ public sealed class DataDeletionServiceTests
 
         Assert.That(
             calls,
-            Is.EqualTo(new[] { "capitec", "discovery", "savings", "budget", "categorization" }));
+            Is.EqualTo(new[] { "capitec", "discovery", "savings", "loans", "budget", "categorization" }));
     }
 
     [TestCase("capitec", 0)]
     [TestCase("discovery", 1)]
     [TestCase("savings", 2)]
-    [TestCase("budget", 3)]
-    [TestCase("categorization", 4)]
+    [TestCase("loans", 3)]
+    [TestCase("budget", 4)]
+    [TestCase("categorization", 5)]
     public async Task DeleteUserDataAsync_WhenDomainDeletionFails_StopsImmediatelyAndKeepsAuthenticationData(
         string failingDomain,
         int failingIndex)
@@ -122,6 +128,7 @@ public sealed class DataDeletionServiceTests
         ConfigureDeletion(_capitec, "capitec", failingDomain, failure, calls);
         ConfigureDeletion(_discovery, "discovery", failingDomain, failure, calls);
         ConfigureDeletion(_savings, "savings", failingDomain, failure, calls);
+        ConfigureDeletion(_loans, "loans", failingDomain, failure, calls);
         ConfigureDeletion(_budget, "budget", failingDomain, failure, calls);
         ConfigureDeletion(_categorization, "categorization", failingDomain, failure, calls);
         await SeedUserAsync(UserId, tokenCount: 1, includeSettings: true);
@@ -131,7 +138,7 @@ public sealed class DataDeletionServiceTests
             () => _service.DeleteUserDataAsync(UserId));
 
         _db.ChangeTracker.Clear();
-        var orderedDomains = new[] { "capitec", "discovery", "savings", "budget", "categorization" };
+        var orderedDomains = new[] { "capitec", "discovery", "savings", "loans", "budget", "categorization" };
         Assert.Multiple(() =>
         {
             Assert.That(actual, Is.SameAs(failure));
@@ -164,6 +171,9 @@ public sealed class DataDeletionServiceTests
             Arg.Any<string>(),
             Arg.Any<CancellationToken>());
         await _savings.DidNotReceive().DeleteUserDataAsync(
+            Arg.Any<string>(),
+            Arg.Any<CancellationToken>());
+        await _loans.DidNotReceive().DeleteUserDataAsync(
             Arg.Any<string>(),
             Arg.Any<CancellationToken>());
         await _budget.DidNotReceive().DeleteUserDataAsync(
@@ -237,6 +247,7 @@ public sealed class DataDeletionServiceTests
         ConfigureSuccessfulDeletion(_capitec, "capitec", calls);
         ConfigureSuccessfulDeletion(_discovery, "discovery", calls);
         ConfigureSuccessfulDeletion(_savings, "savings", calls);
+        ConfigureSuccessfulDeletion(_loans, "loans", calls);
         ConfigureSuccessfulDeletion(_budget, "budget", calls);
         ConfigureSuccessfulDeletion(_categorization, "categorization", calls);
     }
@@ -259,6 +270,10 @@ public sealed class DataDeletionServiceTests
                 break;
             case ISavingsService savings:
                 savings.DeleteUserDataAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+                    .Returns(call => Complete(call, name, calls));
+                break;
+            case ILoanService loans:
+                loans.DeleteUserDataAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
                     .Returns(call => Complete(call, name, calls));
                 break;
             case IBudgetService budget:
@@ -312,6 +327,9 @@ public sealed class DataDeletionServiceTests
             case ISavingsService savings:
                 savings.DeleteUserDataAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(Delete);
                 break;
+            case ILoanService loans:
+                loans.DeleteUserDataAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(Delete);
+                break;
             case IBudgetService budget:
                 budget.DeleteUserDataAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(Delete);
                 break;
@@ -328,6 +346,7 @@ public sealed class DataDeletionServiceTests
         await _capitec.Received(1).DeleteUserDataAsync(userId, ct);
         await _discovery.Received(1).DeleteUserDataAsync(userId, ct);
         await _savings.Received(1).DeleteUserDataAsync(userId, ct);
+        await _loans.Received(1).DeleteUserDataAsync(userId, ct);
         await _budget.Received(1).DeleteUserDataAsync(userId, ct);
         await _categorization.Received(1).DeleteUserDataAsync(userId, ct);
     }

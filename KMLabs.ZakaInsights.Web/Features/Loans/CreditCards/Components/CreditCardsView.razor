@@ -1,0 +1,56 @@
+@if (isLoading)
+{
+    <AppLoading Message="Loading credit-card information..." />
+}
+else if (!string.IsNullOrWhiteSpace(errorMessage))
+{
+    <MudAlert Severity="Severity.Error" Variant="Variant.Outlined">@errorMessage</MudAlert>
+}
+else if (overview == null || overview.CreditCards.Count == 0)
+{
+    <div class="budget-empty-state loans-empty-state">
+        <strong>No credit-card information yet</strong>
+        <span>Import a credit-card statement to create your credit-card overview.</span>
+    </div>
+}
+else
+{
+    <section class="loan-credit-content">
+        <h3 class="loan-section-label">Credit card overview</h3>
+        <div class="loan-metric-cards">
+            <div><span>Combined credit limit</span><strong>@FormatMoney(overview.CombinedCreditLimit)</strong></div>
+            <div><span>Total owed</span><strong>@FormatMoney(overview.TotalOwed)</strong></div>
+            <div><span>Available credit</span><strong>@FormatMoney(overview.AvailableCredit)</strong></div>
+        </div>
+        <div class="loan-detail-layout">
+            <section class="loan-card-list-panel">
+                <div class="loan-panel-heading"><span>Credit cards</span><strong>@overview.CreditCards.Count total</strong></div>
+                <div class="loan-card-list">
+                    @foreach (var card in overview.CreditCards)
+                    {
+                        <article class="loan-card-row">
+                                <div class="loan-card-identity"><i class="provider-pill">@card.ProviderName</i><span>@card.MaskedAccountNumber</span></div>
+                            <div class="loan-card-value"><span>Credit limit</span><strong>@FormatMoney(card.CreditLimit)</strong></div>
+                            <div class="loan-card-value"><span>Owed</span><strong>@FormatMoney(card.AmountOwed)</strong></div>
+                            <div class="loan-card-value loan-card-utilization"><span>Utilization</span><strong>@FormatPercent(card.UtilizationPercent)</strong><div class="loan-progress-track @GetUtilizationClass(card.UtilizationPercent)" aria-hidden="true"><i style="width: @GetProgressWidth(card.UtilizationPercent)"></i></div></div>
+                            <div class="loan-card-value"><span>Available</span><strong>@FormatMoney(card.AvailableCredit)</strong></div>
+                            <div class="loan-card-value"><span>Data through</span><strong>@FormatMonth(card.DataThrough)</strong></div>
+                        </article>
+                    }
+                </div>
+            </section>
+            <aside class="loan-health-panel">
+                <div class="loan-panel-heading"><span>Credit health</span><strong>@HealthLabel</strong></div>
+                <strong class="loan-health-value">@FormatPercent(overview.OverallUtilizationPercent)</strong>
+                <div class="loan-health-progress @GetUtilizationClass(overview.OverallUtilizationPercent)" aria-hidden="true"><i style="width: @GetProgressWidth(overview.OverallUtilizationPercent)"></i><b></b></div>
+                <span class="loan-health-threshold">30%</span>
+                <p>@HealthGuidance</p>
+                <div class="loan-health-bands">
+                    <div><span>Under 30%</span><strong>Healthy</strong></div>
+                    <div><span>30%–50%</span><strong>Watch</strong></div>
+                    <div><span>Above 50%</span><strong>High</strong></div>
+                </div>
+            </aside>
+        </div>
+    </section>
+}

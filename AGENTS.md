@@ -9,12 +9,13 @@ These instructions describe the conventions already used in the ZakaInsights cod
 - Keep namespaces aligned with the project and folder path, for example `KMLabs.ZakaInsights.Application.Services`, `KMLabs.ZakaInsights.DataAccess.Budgets.Entities` and `KMLabs.ZakaInsights.DTOs.Financial`.
 - Keep feature code grouped by business area. Existing areas include `Auth`, `Budgets`, `Categorization`, `Documents`, `Financial`, `Salary`, `Savings`, `Settings`, provider banking areas and statement importer areas.
 - Do not create generic dumping folders for new code. Place new classes under the matching feature folder and architectural role, such as `Services`, `Interfaces`, `Options`, `Jobs`, `Models`, `Entities`, `Configurations`, `Context`, `Migrations`, `Mapping` or `Controllers`.
+- Cross-module event contracts and their messaging abstractions live in `KMLabs.ZakaInsights.Contracts`. Keep the project dependency-free and place integration events directly under its `Events` folder; implementations and business logic remain in their owning projects.
 
 ### DTOs and request models
 
 - DTOs live in `KMLabs.ZakaInsights.DTOs` and are grouped by feature folder.
 - Do not add a `Dto` suffix unless the surrounding feature already uses it. Existing DTOs are named for the thing they represent, such as `Budget`, `BudgetItem`, `TransactionCategory`, `PaySlip`, `FinancialSettings` and `GeneratedDocumentInfo`.
-- Preserve established feature prefixes. Financial DTOs use the `ZIn` prefix, such as `ZInTransaction`, `ZInAccount`, `ZInStatementHistory`, `ZInTransactionFilter` and `ZInTransactionQueryResult`.
+- Application-owned domain DTOs use the `ZIn` prefix to distinguish them from provider and third-party contracts, such as `ZInTransaction`, `ZInAccount`, `ZInStatementHistory`, `ZInCreditCard` and `ZInCreditCardOverview`.
 - Provider-specific banking DTOs include the provider name, such as `CapitecBankTransaction`, `CapitecBankTransactionFilter`, `DiscoveryBankTransaction` and `DiscoveryBankTransactionSort`.
 - Command-style DTOs use `Create...Request`, `Update...Request`, `Save...Request`, `Verify...Request`, `Reset...Request` or `...Response` according to the existing action and feature.
 - Options/result-style DTOs use names such as `...Options`, `...Result`, `...Info`, `...State`, `...Filter`, `...Sort` and `...SortBy` when that is the established shape in the feature.
@@ -48,6 +49,7 @@ These instructions describe the conventions already used in the ZakaInsights cod
 - Mapping code lives under `KMLabs.ZakaInsights.Application.Mapping`.
 - AutoMapper profiles use the feature name plus `MappingProfile`, such as `BudgetMappingProfile`, `CategorizationMappingProfile`, `FinancialMappingProfile`, `SalaryMappingProfile` and `SavingsMappingProfile`.
 - Use mapping profiles for entity-to-DTO projection and conversion. Do not reintroduce ad hoc `ToDto` or `ToDTO` methods.
+- Use AutoMapper for all cross-model mapping, including entity-to-contract, calculated-model-to-contract and application-model-to-entity conversions. Do not manually construct or property-map destination models in services when an AutoMapper profile can perform the conversion.
 
 ## C# readability and file organization
 
@@ -204,6 +206,7 @@ These instructions apply to every frontend change in the application. ZakaInsigh
 - Use existing icon patterns and the configured icon library. Prefer icons for compact actions, category and budget markers, and familiar controls.
 - Icons must support the content without taking centre stage. They should be visible, consistently sized and aligned, especially in list cards.
 - Keep labels, badges and pills small when they are metadata. Recurring, system budget, override and similar markers must not dominate the row.
+- Do not show the same data multiple times across a screen. Give each metric or fact one clear primary location, and repeat it only when the repetition is necessary for a distinct action, comparison or decision.
 - Use customer-facing wording only. Do not expose implementation terms, agent context, developer-only explanations or backend concepts unless they are already product language.
 
 ### Layout and responsiveness

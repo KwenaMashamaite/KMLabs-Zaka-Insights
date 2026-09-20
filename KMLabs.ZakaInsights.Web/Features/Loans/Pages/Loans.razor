@@ -1,0 +1,40 @@
+@page "/loans"
+@using KMLabs.ZakaInsights.Web.Features.Loans.CreditCards.Components
+
+<PageTitle>ZakaInsights | Loans</PageTitle>
+
+<section class="insights-page loans-page">
+    <div class="insights-header">
+        <div class="reference-copy insights-copy">
+            <p class="section-kicker">Loans</p>
+        </div>
+    </div>
+
+    <MudPaper Class="insight-panel loans-workspace" Elevation="0">
+        <div class="panel-heading transactions-heading loans-heading">
+            <h2>Loans &amp; credit</h2>
+            <MudButtonGroup Color="Color.Primary" Variant="Variant.Outlined" Size="Size.Medium">
+                <MudButton Class="@(activeView == LoanView.CreditCards ? "active-view-button" : null)"
+                           OnClick="() => SetView(LoanView.CreditCards)">
+                    Credit cards
+                </MudButton>
+                <MudButton Class="@(activeView == LoanView.CarFinance ? "active-view-button" : null)"
+                           OnClick="() => SetView(LoanView.CarFinance)">
+                    Car finance
+                </MudButton>
+            </MudButtonGroup>
+        </div>
+
+        @if (activeView == LoanView.CarFinance)
+        {
+            <div class="budget-empty-state loans-empty-state">
+                <strong>Car finance is not implemented yet</strong>
+                <span>Your car-finance information will appear here when this option becomes available.</span>
+            </div>
+        }
+        else
+        {
+            <CreditCardsView />
+        }
+    </MudPaper>
+</section>

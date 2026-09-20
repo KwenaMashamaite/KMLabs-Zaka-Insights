@@ -8,6 +8,8 @@ using KMLabs.ZakaInsights.DocumentsImporter.Statements.Banks.Discovery.Enums;
 using KMLabs.ZakaInsights.DocumentsImporter.Statements.Core.Enums;
 using KMLabs.ZakaInsights.DocumentsImporter.Statements.Core.Exceptions;
 using KMLabs.ZakaInsights.DocumentsImporter.Statements.Interfaces;
+using KMLabs.ZakaInsights.Contracts.Events;
+using KMLabs.ZakaInsights.Domain.Providers;
 using Microsoft.EntityFrameworkCore;
 using PdfTransaction = KMLabs.ZakaInsights.DocumentsImporter.Statements.Banks.Discovery.Models.Pdf.Models.Transaction;
 
@@ -18,15 +20,18 @@ namespace KMLabs.ZakaInsights.DocumentsImporter.Statements.Banks.Discovery.Impor
         private readonly IDiscoveryPdfReader _reader;
         private readonly IDiscoveryPdfParser _parser;
         private readonly DiscoveryBankDbContext _db;
+        private readonly IIntegrationEventPublisher _eventPublisher;
 
         public DiscoveryPdfStatementImporter(
             IDiscoveryPdfReader reader,
             IDiscoveryPdfParser parser,
-            DiscoveryBankDbContext db)
+            DiscoveryBankDbContext db,
+            IIntegrationEventPublisher eventPublisher)
         {
             _reader = reader;
             _parser = parser;
             _db = db;
+            _eventPublisher = eventPublisher;
         }
 
         public StatementProvider Provider => StatementProvider.Discovery;
@@ -178,6 +183,21 @@ namespace KMLabs.ZakaInsights.DocumentsImporter.Statements.Banks.Discovery.Impor
             }
 
             await _db.SaveChangesAsync(ct);
+
+            if (accountType == DiscoveryAccountType.CreditCard)
+            {
+                await _eventPublisher.PublishAsync(
+                    new CreditCardStatementImportedEvent(
+                        userId,
+                        FinancialProviders.DiscoveryKey,
+                        account.AccountNumber,
+                        account.Name,
+                        periodTo,
+                        parsed.ClosingBalance,
+                        parsed.CreditLimit,
+                        null),
+                    ct);
+            }
         }
 
         private void EnsureDiscoveryStatement(Stream stream)

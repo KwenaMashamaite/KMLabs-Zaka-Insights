@@ -1,5 +1,7 @@
 using KMLabs.ZakaInsights.DocumentsImporter.Statements.Core.Models;
 using KMLabs.ZakaInsights.DataAccess.Banks.Capitec.Entities;
+using KMLabs.ZakaInsights.Contracts.Events;
+using KMLabs.ZakaInsights.Domain.Providers;
 using Microsoft.EntityFrameworkCore;
 using CapitecStatement = KMLabs.ZakaInsights.DocumentsImporter.Statements.Banks.Capitec.Models.Pdf.Statement;
 using StatementEntity = KMLabs.ZakaInsights.DataAccess.Banks.Capitec.Entities.Statement;
@@ -10,10 +12,14 @@ namespace KMLabs.ZakaInsights.DocumentsImporter.Statements.Banks.Capitec.Persist
     public class CapitecStatementHandler : ICapitecStatementHandler
     {
         private readonly CapitecBankDbContext _db;
+        private readonly IIntegrationEventPublisher _eventPublisher;
 
-        public CapitecStatementHandler(CapitecBankDbContext db)
+        public CapitecStatementHandler(
+            CapitecBankDbContext db,
+            IIntegrationEventPublisher eventPublisher)
         {
             _db = db;
+            _eventPublisher = eventPublisher;
         }
 
         public async Task HandleAsync(
@@ -128,6 +134,21 @@ namespace KMLabs.ZakaInsights.DocumentsImporter.Statements.Banks.Capitec.Persist
             _db.Statements.Add(statement);
 
             await _db.SaveChangesAsync(ct);
+
+            if (accountType.Name.Contains("credit", StringComparison.OrdinalIgnoreCase))
+            {
+                await _eventPublisher.PublishAsync(
+                    new CreditCardStatementImportedEvent(
+                        userId,
+                        FinancialProviders.CapitecKey,
+                        account.AccountNumber,
+                        account.Name,
+                        statement.ToDate,
+                        statement.ClosingBalance,
+                        null,
+                        statement.AvailableBalance),
+                    ct);
+            }
         }
 
         private async Task<Dictionary<TransactionImportKey, int>> GetExistingTransactionCountsAsync(
