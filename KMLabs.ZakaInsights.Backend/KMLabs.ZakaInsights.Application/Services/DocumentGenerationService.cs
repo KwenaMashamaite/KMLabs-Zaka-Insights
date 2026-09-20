@@ -23,7 +23,7 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
 {
     private const string ContentType = "application/pdf";
     private const string BudgetsFolder = "Budgets";
-    private const int BudgetDocumentStorageVersion = 20;
+    private const int BudgetDocumentStorageVersion = 21;
     private const string IncomeSystemBudgetName = "Other Income";
     private const string UnallocatedSystemBudgetName = "Unallocated transactions";
     private const string LegacyUnallocatedSystemBudgetName = "Unallocated spend";

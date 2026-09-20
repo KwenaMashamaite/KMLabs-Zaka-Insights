@@ -197,6 +197,37 @@ public sealed class DocumentServiceTests
     }
 
     [Test]
+    public async Task SaveGeneratedAsync_WithBudgetDocument_StoresInAnnualFolder()
+    {
+        await using var content = new MemoryStream([1, 2, 3]);
+
+        var id = await _service.SaveGeneratedAsync(
+            content,
+            "ZakaInsights_Budget_Report_June_2026.pdf",
+            "application/pdf",
+            DocumentType.BudgetDocument,
+            "Budgets",
+            "Report",
+            new DateTime(2026, 6, 1),
+            "budget-2026-06");
+
+        var document = await _db.Documents.SingleAsync(item => item.Id == id);
+        var storedPath = Path.Combine(
+            _rootPath,
+            document.RelativePath.Replace('/', Path.DirectorySeparatorChar));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                document.RelativePath,
+                Is.EqualTo("Budgets/2026/ZakaInsights_Budget_Report_June_2026.pdf"));
+            Assert.That(document.DocumentType, Is.EqualTo(DocumentType.BudgetDocument));
+            Assert.That(document.StorageKey, Is.EqualTo("budget-2026-06"));
+            Assert.That(File.ReadAllBytes(storedPath), Is.EqualTo(new byte[] { 1, 2, 3, 99 }));
+        });
+    }
+
+    [Test]
     public void SaveGeneratedAsync_WithBlankStorageKey_Throws()
     {
         using var content = new MemoryStream();

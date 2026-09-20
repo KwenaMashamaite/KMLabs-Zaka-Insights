@@ -87,7 +87,7 @@ public sealed class DocumentGenerationServiceTests
             .Returns("secret");
         _budgetService.GetBudgetsAsync(Arg.Any<CancellationToken>())
             .Returns([budget]);
-        var storageKey = $"budget-document:v20:{budget.Id}:{budget.Month:yyyy-MM}:spending-PreviousMonth:savings-PreviousMonth:income-True:transactions-True:savings-content-True:ai-insights-False";
+        var storageKey = $"budget-document:v21:{budget.Id}:{budget.Month:yyyy-MM}:spending-PreviousMonth:savings-PreviousMonth:income-True:transactions-True:savings-content-True:ai-insights-False";
         _documentService.GetByStorageKeyAsync(
                 storageKey,
                 Arg.Any<CancellationToken>())

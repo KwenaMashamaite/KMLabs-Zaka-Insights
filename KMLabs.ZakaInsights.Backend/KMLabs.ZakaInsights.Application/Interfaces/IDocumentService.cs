@@ -38,8 +38,8 @@ namespace KMLabs.ZakaInsights.Application.Interfaces
         /// <param name="contentType">The file content type.</param>
         /// <param name="documentType">The generated document type.</param>
         /// <param name="documentFolder">The document type folder.</param>
-        /// <param name="provider">The report variant folder segment.</param>
-        /// <param name="documentMonth">The budget month used for storage layout.</param>
+        /// <param name="provider">The provider folder segment for document types that retain provider-specific storage.</param>
+        /// <param name="documentMonth">The document month used to select its storage hierarchy.</param>
         /// <param name="storageKey">The stable key identifying this generated document.</param>
         /// <param name="ct">A token used to cancel the save operation.</param>
         /// <returns>The existing or newly stored document identifier.</returns>
