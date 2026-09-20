@@ -34,7 +34,7 @@ else
                             <div class="loan-card-value"><span>Owed</span><strong>@FormatMoney(card.AmountOwed)</strong></div>
                             <div class="loan-card-value loan-card-utilization"><span>Utilization</span><strong>@FormatPercent(card.UtilizationPercent)</strong><div class="loan-progress-track @GetUtilizationClass(card.UtilizationPercent)" aria-hidden="true"><i style="width: @GetProgressWidth(card.UtilizationPercent)"></i></div></div>
                             <div class="loan-card-value"><span>Available</span><strong>@FormatMoney(card.AvailableCredit)</strong></div>
-                            <div class="loan-card-value"><span>Data through</span><strong>@FormatMonth(card.DataThrough)</strong></div>
+                            <div class="loan-card-value"><span>Data through</span><strong>@FormatDate(card.DataThrough)</strong></div>
                         </article>
                     }
                 </div>

@@ -1,6 +1,8 @@
 using KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Context;
 using KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Entities;
 using KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Enums;
+using KMLabs.ZakaInsights.Contracts.Events;
+using KMLabs.ZakaInsights.Domain.Providers;
 using KMLabs.ZakaInsights.DocumentsImporter.Statements.Banks.Discovery.Enums;
 using KMLabs.ZakaInsights.DocumentsImporter.Statements.Banks.Discovery.Models.Csv;
 using KMLabs.ZakaInsights.DocumentsImporter.Statements.Banks.Discovery.Parser;
@@ -16,13 +18,16 @@ namespace KMLabs.ZakaInsights.DocumentsImporter.Statements.Banks.Discovery.Impor
     {
         private readonly IDiscoveryCsvTransactionParser _parser;
         private readonly DiscoveryBankDbContext _db;
+        private readonly IIntegrationEventPublisher _eventPublisher;
 
         public DiscoveryCsvTransactionImporter(
             IDiscoveryCsvTransactionParser parser,
-            DiscoveryBankDbContext db)
+            DiscoveryBankDbContext db,
+            IIntegrationEventPublisher eventPublisher)
         {
             _parser = parser;
             _db = db;
+            _eventPublisher = eventPublisher;
         }
 
         public StatementProvider Provider => StatementProvider.Discovery;
@@ -98,6 +103,12 @@ namespace KMLabs.ZakaInsights.DocumentsImporter.Statements.Banks.Discovery.Impor
 
             if (transactions.Count == 0)
             {
+                await PublishCreditCardTransactionsImportedAsync(
+                    account,
+                    userId,
+                    periodTo,
+                    transactions,
+                    ct);
                 return;
             }
 
@@ -122,6 +133,43 @@ namespace KMLabs.ZakaInsights.DocumentsImporter.Statements.Banks.Discovery.Impor
             _db.Transactions.AddRange(transactions);
 
             await _db.SaveChangesAsync(ct);
+
+            await PublishCreditCardTransactionsImportedAsync(
+                account,
+                userId,
+                periodTo,
+                transactions,
+                ct);
+        }
+
+        private async Task PublishCreditCardTransactionsImportedAsync(
+            DiscoveryAccount account,
+            string userId,
+            DateTime dataThrough,
+            IReadOnlyCollection<DiscoveryTransaction> transactions,
+            CancellationToken ct)
+        {
+            if (account.AccountType != DiscoveryAccountType.CreditCard)
+            {
+                return;
+            }
+
+            var debitAmount = transactions
+                .Where(transaction => !transaction.IsCredit)
+                .Sum(transaction => transaction.Amount);
+            var creditAmount = transactions
+                .Where(transaction => transaction.IsCredit)
+                .Sum(transaction => transaction.Amount);
+
+            await _eventPublisher.PublishAsync(
+                new CreditCardTransactionsImportedEvent(
+                    userId,
+                    FinancialProviders.DiscoveryKey,
+                    account.AccountNumber,
+                    dataThrough,
+                    debitAmount,
+                    creditAmount),
+                ct);
         }
 
         private async Task<int?> FindOrCreateTransactionTypeIdAsync(

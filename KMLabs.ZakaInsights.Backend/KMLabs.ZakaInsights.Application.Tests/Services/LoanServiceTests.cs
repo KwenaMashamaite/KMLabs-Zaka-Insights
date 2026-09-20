@@ -181,6 +181,90 @@ public sealed class LoanServiceTests
     }
 
     [Test]
+    public async Task HandleAsync_CreditCardTransactions_UpdatesPositionFromRawActivity()
+    {
+        await _service.HandleAsync(CreateEvent(
+            FinancialProviders.DiscoveryKey,
+            "DIS-2914",
+            "Gold Credit Card",
+            new DateTime(2026, 4, 30),
+            -12_170.50m,
+            40_000m,
+            null));
+
+        await _service.HandleAsync(new CreditCardTransactionsImportedEvent(
+            CurrentUserId,
+            FinancialProviders.DiscoveryKey,
+            "DIS-2914",
+            new DateTime(2026, 5, 16),
+            DebitAmount: 1_000m,
+            CreditAmount: 300m));
+
+        _db.ChangeTracker.Clear();
+        var saved = await _db.Accounts.SingleAsync();
+        Assert.Multiple(() =>
+        {
+            Assert.That(saved.AmountOwed, Is.EqualTo(12_870.50m));
+            Assert.That(saved.AvailableCredit, Is.EqualTo(27_129.50m));
+            Assert.That(saved.UtilizationPercent, Is.EqualTo(12_870.50m / 40_000m * 100m));
+            Assert.That(saved.DataThrough, Is.EqualTo(new DateTime(2026, 5, 16, 0, 0, 0, DateTimeKind.Utc)));
+            Assert.That(saved.UpdatedAtUtc, Is.Not.EqualTo(default(DateTime)));
+        });
+    }
+
+    [Test]
+    public async Task HandleAsync_OlderCreditCardTransactions_AppliesActivityWithoutRollingBackDataThrough()
+    {
+        await _service.HandleAsync(CreateEvent(
+            FinancialProviders.DiscoveryKey,
+            "DIS-2914",
+            "Gold Credit Card",
+            new DateTime(2026, 5, 31),
+            -2_000m,
+            10_000m,
+            null));
+
+        await _service.HandleAsync(new CreditCardTransactionsImportedEvent(
+            CurrentUserId,
+            FinancialProviders.DiscoveryKey,
+            "DIS-2914",
+            new DateTime(2026, 5, 15),
+            DebitAmount: 250m,
+            CreditAmount: 0m));
+
+        _db.ChangeTracker.Clear();
+        var saved = await _db.Accounts.SingleAsync();
+        Assert.Multiple(() =>
+        {
+            Assert.That(saved.AmountOwed, Is.EqualTo(2_250m));
+            Assert.That(saved.AvailableCredit, Is.EqualTo(7_750m));
+            Assert.That(saved.UtilizationPercent, Is.EqualTo(22.5m));
+            Assert.That(saved.DataThrough, Is.EqualTo(new DateTime(2026, 5, 31, 0, 0, 0, DateTimeKind.Utc)));
+        });
+    }
+
+    [Test]
+    public void HandleAsync_CreditCardTransactionsWithoutPosition_ThrowsWithoutPersistence()
+    {
+        var exception = Assert.ThrowsAsync<InvalidOperationException>(() =>
+            _service.HandleAsync(new CreditCardTransactionsImportedEvent(
+                CurrentUserId,
+                FinancialProviders.DiscoveryKey,
+                "DIS-2914",
+                new DateTime(2026, 5, 16),
+                DebitAmount: 100m,
+                CreditAmount: 0m)));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                exception!.Message,
+                Is.EqualTo("Credit-card position for account 'DIS-2914' was not found."));
+            Assert.That(_db.Accounts, Is.Empty);
+        });
+    }
+
+    [Test]
     public async Task HandleAsync_OlderStatement_DoesNotReplaceLatestPosition()
     {
         await _service.HandleAsync(CreateEvent(

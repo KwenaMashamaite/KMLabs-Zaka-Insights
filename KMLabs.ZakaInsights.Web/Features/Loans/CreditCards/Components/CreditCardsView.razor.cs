@@ -52,7 +52,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Loans.CreditCards.Components
 
         private static string FormatMoney(decimal value) => $"R{value:N2}";
         private static string FormatPercent(decimal value) => $"{value:N1}%";
-        private static string FormatMonth(DateTime value) => value.ToString("MMMM yyyy", CultureInfo.InvariantCulture);
+        private static string FormatDate(DateTime value) => value.ToString("d MMMM yyyy", CultureInfo.InvariantCulture);
         private static string GetProgressWidth(decimal value) => $"{Math.Clamp(value, 0m, 100m).ToString("0.####", CultureInfo.InvariantCulture)}%";
 
         private static string GetUtilizationClass(decimal value)

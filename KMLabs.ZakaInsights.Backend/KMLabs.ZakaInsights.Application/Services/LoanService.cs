@@ -18,7 +18,8 @@ namespace KMLabs.ZakaInsights.Application.Services
     /// </summary>
     public sealed class LoanService :
         ILoanService,
-        IIntegrationEventHandler<CreditCardStatementImportedEvent>
+        IIntegrationEventHandler<CreditCardStatementImportedEvent>,
+        IIntegrationEventHandler<CreditCardTransactionsImportedEvent>
     {
         private const string CreditCardsCategory = "credit-cards";
         private const string CreditCardsDisplayName = "Credit cards";
@@ -161,6 +162,45 @@ namespace KMLabs.ZakaInsights.Application.Services
             {
                 _mapper.Map(projection, existing);
             }
+
+            await _db.SaveChangesAsync(ct);
+        }
+
+        /// <inheritdoc />
+        public async Task HandleAsync(
+            CreditCardTransactionsImportedEvent integrationEvent,
+            CancellationToken ct = default)
+        {
+            ArgumentNullException.ThrowIfNull(integrationEvent);
+
+            var provider = FinancialProviders.Resolve(integrationEvent.Provider)
+                ?? throw new InvalidOperationException(
+                    $"Credit-card computation does not support provider '{integrationEvent.Provider}'.");
+            var accountNumber = Require(integrationEvent.AccountNumber, "Account number");
+            var userId = Require(integrationEvent.UserId, "User identifier");
+            var dataThrough = AsUtcDate(integrationEvent.DataThrough);
+            var position = await _db.Accounts.SingleOrDefaultAsync(item =>
+                item.UserId == userId &&
+                item.Provider == provider.Key &&
+                item.AccountNumber == accountNumber,
+                ct);
+
+            if (position == null)
+            {
+                throw new InvalidOperationException(
+                    $"Credit-card position for account '{accountNumber}' was not found.");
+            }
+
+            var amountOwedChange = integrationEvent.DebitAmount - integrationEvent.CreditAmount;
+            position.AmountOwed = Math.Max(position.AmountOwed + amountOwedChange, 0m);
+            position.AvailableCredit = Math.Max(position.CreditLimit - position.AmountOwed, 0m);
+            position.UtilizationPercent = position.CreditLimit <= 0m
+                ? 0m
+                : position.AmountOwed / position.CreditLimit * 100m;
+            position.DataThrough = position.DataThrough >= dataThrough
+                ? position.DataThrough
+                : dataThrough;
+            position.UpdatedAtUtc = DateTime.UtcNow;
 
             await _db.SaveChangesAsync(ct);
         }
