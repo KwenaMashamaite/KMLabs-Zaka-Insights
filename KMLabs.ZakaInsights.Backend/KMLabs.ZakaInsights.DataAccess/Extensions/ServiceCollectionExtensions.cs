@@ -1,5 +1,6 @@
 using KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Context;
 using KMLabs.ZakaInsights.DataAccess.Auth.Context;
+using KMLabs.ZakaInsights.DataAccess.Benefits.PetrolCard.StandardBank.Context;
 using KMLabs.ZakaInsights.DataAccess.Budgets.Context;
 using KMLabs.ZakaInsights.DataAccess.Categorization.Context;
 using KMLabs.ZakaInsights.DataAccess.Documents.Context;
@@ -75,6 +76,12 @@ public static class ServiceCollectionExtensions
                 b.MigrationsHistoryTable("__EFMigrationsHistory", "budgets"));
         });
 
+        services.AddDbContext<StandardBankPetrolCardDbContext>(options =>
+        {
+            options.UseNpgsql(connectionString, b =>
+                b.MigrationsHistoryTable("__EFMigrationsHistory", "benefits"));
+        });
+
         services.AddDbContext<CategorizationDbContext>(options =>
         {
             options.UseNpgsql(connectionString, b =>
@@ -128,6 +135,9 @@ public static class ServiceCollectionExtensions
 
         var budgetsDb = scope.ServiceProvider.GetRequiredService<BudgetsDbContext>();
         await budgetsDb.Database.MigrateAsync();
+
+        var standardBankPetrolCardDb = scope.ServiceProvider.GetRequiredService<StandardBankPetrolCardDbContext>();
+        await standardBankPetrolCardDb.Database.MigrateAsync();
 
         var categorizationDb = scope.ServiceProvider.GetRequiredService<CategorizationDbContext>();
         await categorizationDb.Database.MigrateAsync();

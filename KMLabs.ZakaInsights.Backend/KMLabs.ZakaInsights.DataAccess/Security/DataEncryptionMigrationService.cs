@@ -2,6 +2,7 @@ using System.Reflection;
 using KMLabs.ZakaInsights.DataAccess.Auth.Context;
 using KMLabs.ZakaInsights.DataAccess.Auth.Entities;
 using KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Context;
+using KMLabs.ZakaInsights.DataAccess.Benefits.PetrolCard.StandardBank.Context;
 using KMLabs.ZakaInsights.DataAccess.Budgets.Context;
 using KMLabs.ZakaInsights.DataAccess.Interfaces;
 using KMLabs.ZakaInsights.DataAccess.Salary.Context;
@@ -17,11 +18,12 @@ namespace KMLabs.ZakaInsights.DataAccess.Security;
 public sealed class DataEncryptionMigrationService : IDataEncryptionMigrationService
 {
     private const int StateId = 1;
-    private const int CurrentSchemaVersion = 2;
+    private const int CurrentSchemaVersion = 3;
     private const string EmailLookupPurpose = "KMLabs.ZakaInsights.DataAccess.Auth.Entities.AuthUser.NormalizedEmail";
     private readonly AuthDbContext _authDb;
     private readonly CapitecBankDbContext _capitecDb;
     private readonly DiscoveryBankDbContext _discoveryDb;
+    private readonly StandardBankPetrolCardDbContext _standardBankPetrolCardDb;
     private readonly BudgetsDbContext _budgetsDb;
     private readonly SavingsDbContext _savingsDb;
     private readonly SalaryDbContext _salaryDb;
@@ -35,6 +37,7 @@ public sealed class DataEncryptionMigrationService : IDataEncryptionMigrationSer
     /// <param name="authDb">The authentication context containing identity data and encryption state.</param>
     /// <param name="capitecDb">The Capitec context containing protected statement and transaction values.</param>
     /// <param name="discoveryDb">The Discovery context containing protected statement and transaction values.</param>
+    /// <param name="standardBankPetrolCardDb">The Standard Bank petrol-card context containing protected configuration and imported values.</param>
     /// <param name="budgetsDb">The budget context containing protected budget amounts.</param>
     /// <param name="savingsDb">The savings context containing protected goal, target and allocation amounts.</param>
     /// <param name="salaryDb">The salary context containing protected payslip data.</param>
@@ -45,6 +48,7 @@ public sealed class DataEncryptionMigrationService : IDataEncryptionMigrationSer
         AuthDbContext authDb,
         CapitecBankDbContext capitecDb,
         DiscoveryBankDbContext discoveryDb,
+        StandardBankPetrolCardDbContext standardBankPetrolCardDb,
         BudgetsDbContext budgetsDb,
         SavingsDbContext savingsDb,
         SalaryDbContext salaryDb,
@@ -55,6 +59,7 @@ public sealed class DataEncryptionMigrationService : IDataEncryptionMigrationSer
         _authDb = authDb;
         _capitecDb = capitecDb;
         _discoveryDb = discoveryDb;
+        _standardBankPetrolCardDb = standardBankPetrolCardDb;
         _budgetsDb = budgetsDb;
         _savingsDb = savingsDb;
         _salaryDb = salaryDb;
@@ -102,6 +107,10 @@ public sealed class DataEncryptionMigrationService : IDataEncryptionMigrationSer
 
         await RewriteAsync(_discoveryDb, _discoveryDb.Statements, cancellationToken);
         await RewriteAsync(_discoveryDb, _discoveryDb.Transactions, cancellationToken);
+
+        await RewriteAsync(_standardBankPetrolCardDb, _standardBankPetrolCardDb.PetrolCards, cancellationToken);
+        await RewriteAsync(_standardBankPetrolCardDb, _standardBankPetrolCardDb.Statements, cancellationToken);
+        await RewriteAsync(_standardBankPetrolCardDb, _standardBankPetrolCardDb.Transactions, cancellationToken);
 
         await RewriteAsync(_budgetsDb, _budgetsDb.BudgetItems, cancellationToken);
         await RewriteAsync(_budgetsDb, _budgetsDb.Budgets, cancellationToken);
