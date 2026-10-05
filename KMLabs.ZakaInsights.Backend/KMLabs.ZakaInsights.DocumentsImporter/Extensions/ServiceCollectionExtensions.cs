@@ -1,3 +1,9 @@
+using KMLabs.ZakaInsights.DocumentsImporter.Benefits.Interfaces;
+using KMLabs.ZakaInsights.DocumentsImporter.Benefits.PetrolCard.Providers.StandardBank.Importers;
+using KMLabs.ZakaInsights.DocumentsImporter.Benefits.PetrolCard.Providers.StandardBank.Mapping;
+using KMLabs.ZakaInsights.DocumentsImporter.Benefits.PetrolCard.Providers.StandardBank.Parser;
+using KMLabs.ZakaInsights.DocumentsImporter.Benefits.PetrolCard.Providers.StandardBank.Reader;
+using KMLabs.ZakaInsights.DocumentsImporter.Benefits.Services;
 using KMLabs.ZakaInsights.DocumentsImporter.Statements.Banks.Capitec.Importers;
 using KMLabs.ZakaInsights.DocumentsImporter.Statements.Banks.Capitec.Parser;
 using KMLabs.ZakaInsights.DocumentsImporter.Statements.Banks.Capitec.Persistance;
@@ -28,8 +34,27 @@ namespace KMLabs.ZakaInsights.DocumentsImporter.Extensions
         /// <returns>The service collection.</returns>
         public static IServiceCollection AddDocumentsImporter(this IServiceCollection services)
         {
+            services.AddBenefitImporter();
             services.AddStatementImporter();
             services.AddPaySlipImporter();
+
+            return services;
+        }
+
+        /// <summary>
+        /// Adds benefit document import services.
+        /// </summary>
+        /// <param name="services">The service collection.</param>
+        /// <returns>The service collection.</returns>
+        public static IServiceCollection AddBenefitImporter(this IServiceCollection services)
+        {
+            services.AddAutoMapper(_ => { }, typeof(StandardBankPetrolCardMappingProfile).Assembly);
+
+            services.AddScoped<IStandardBankPetrolCardPdfReader, StandardBankPetrolCardPdfReader>();
+            services.AddScoped<IStandardBankPetrolCardPdfParser, StandardBankPetrolCardPdfParser>();
+            services.AddScoped<IBenefitImporter, StandardBankPetrolCardPdfImporter>();
+            services.AddScoped<IBenefitImportService>(serviceProvider =>
+                new BenefitImportService(serviceProvider.GetRequiredService<IEnumerable<IBenefitImporter>>()));
 
             return services;
         }
