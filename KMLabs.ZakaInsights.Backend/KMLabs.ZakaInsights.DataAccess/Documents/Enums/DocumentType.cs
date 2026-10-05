@@ -23,6 +23,11 @@ namespace KMLabs.ZakaInsights.DataAccess.Documents.Enums
         /// <summary>
         /// A generated report for a finalized budget period.
         /// </summary>
-        BudgetDocument = 4
+        BudgetDocument = 4,
+
+        /// <summary>
+        /// An employer-provided benefit statement.
+        /// </summary>
+        BenefitStatement = 5
     }
 }

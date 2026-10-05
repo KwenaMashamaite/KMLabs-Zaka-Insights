@@ -37,7 +37,33 @@
                             @onclick="() => SetUploadModeAsync(UploadMode.PaySlips)">
                         Payslips
                     </button>
+                    <button type="button"
+                            class="upload-tab @(activeUploadMode == UploadMode.Benefits ? "active-view-button" : null)"
+                            role="tab"
+                            aria-selected="@(activeUploadMode == UploadMode.Benefits)"
+                            @onclick="() => SetUploadModeAsync(UploadMode.Benefits)">
+                        Benefits
+                    </button>
                 </div>
+
+                @if (activeUploadMode == UploadMode.Benefits)
+                {
+                    <MudSelect T="string"
+                               Label="Benefit"
+                               Variant="Variant.Outlined"
+                               Value="selectedBenefitId"
+                               ValueChanged="OnBenefitChanged"
+                               AnchorOrigin="Origin.BottomLeft"
+                               TransformOrigin="Origin.TopLeft"
+                               RelativeWidth="DropdownWidth.Relative"
+                               PopoverClass="upload-provider-popover"
+                               ListClass="upload-provider-list">
+                        @foreach (var benefit in StatementUploadService.Benefits)
+                        {
+                            <MudSelectItem T="string" Value="@benefit.Id">@benefit.Name</MudSelectItem>
+                        }
+                    </MudSelect>
+                }
 
                 <MudSelect T="string"
                            @key="activeUploadMode"

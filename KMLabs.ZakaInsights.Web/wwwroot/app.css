@@ -474,7 +474,7 @@ a {
 
 .upload-tabs {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 0;
     padding: 0;
     background: #ffffff;
@@ -503,6 +503,20 @@ a {
 .upload-tab.active-view-button {
     color: #ffffff;
     background: #050505;
+}
+
+@media (max-width: 640px) {
+    .upload-tabs {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .upload-tab:nth-child(2) {
+        border-right: 0;
+    }
+
+    .upload-tab:nth-child(-n + 2) {
+        border-bottom: 1px solid #d8d8d8;
+    }
 }
 
 .upload-savings-option {

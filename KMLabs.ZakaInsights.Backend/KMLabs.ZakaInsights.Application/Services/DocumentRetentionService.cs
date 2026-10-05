@@ -14,10 +14,12 @@ namespace KMLabs.ZakaInsights.Application.Services
         private const string StatementsFolder = "Statements";
         private const string TransactionsFolder = "Transactions";
         private const string PaySlipsFolder = "PaySlips";
+        private const string BenefitsFolder = "Benefits";
 
         private readonly ICapitecBankService _capitecBankService;
         private readonly IDiscoveryBankService _discoveryBankService;
         private readonly ISalaryService _salaryService;
+        private readonly IBenefitsService _benefitsService;
         private readonly IDocumentService _documentService;
         private readonly IUserSettingsService _userSettingsService;
         private readonly CapitecBankDbContext _capitecDb;
@@ -31,6 +33,7 @@ namespace KMLabs.ZakaInsights.Application.Services
         /// <param name="capitecBankService">The existing Capitec import service.</param>
         /// <param name="discoveryBankService">The existing Discovery import service.</param>
         /// <param name="salaryService">The existing salary import service.</param>
+        /// <param name="benefitsService">The provider-neutral benefits service.</param>
         /// <param name="documentService">The document storage service.</param>
         /// <param name="userSettingsService">The service that verifies document protection is configured.</param>
         /// <param name="capitecDb">The Capitec data context.</param>
@@ -41,6 +44,7 @@ namespace KMLabs.ZakaInsights.Application.Services
             ICapitecBankService capitecBankService,
             IDiscoveryBankService discoveryBankService,
             ISalaryService salaryService,
+            IBenefitsService benefitsService,
             IDocumentService documentService,
             IUserSettingsService userSettingsService,
             CapitecBankDbContext capitecDb,
@@ -51,6 +55,7 @@ namespace KMLabs.ZakaInsights.Application.Services
             _capitecBankService = capitecBankService;
             _discoveryBankService = discoveryBankService;
             _salaryService = salaryService;
+            _benefitsService = benefitsService;
             _documentService = documentService;
             _userSettingsService = userSettingsService;
             _capitecDb = capitecDb;
@@ -214,6 +219,42 @@ namespace KMLabs.ZakaInsights.Application.Services
                 importedPaySlip.SalaryMonth,
                 ct);
             await _salaryDb.SaveChangesAsync(ct);
+        }
+
+        /// <inheritdoc />
+        public async Task ImportBenefitAsync(
+            Stream content,
+            string benefit,
+            string provider,
+            string fileName,
+            string? contentType,
+            CancellationToken ct = default)
+        {
+            await EnsureDocumentPasswordIsSetAsync(ct);
+            await using var retainedContent = await CopyToMemoryStreamAsync(content, ct);
+
+            var importResult = await _benefitsService.ImportAsync(
+                retainedContent,
+                benefit,
+                provider,
+                ct);
+
+            retainedContent.Position = 0;
+            var documentId = await _documentService.SaveAsync(
+                retainedContent,
+                fileName,
+                contentType,
+                DocumentType.BenefitStatement,
+                BenefitsFolder,
+                provider,
+                importResult.StatementMonth,
+                ct);
+            await _benefitsService.LinkDocumentAsync(
+                benefit,
+                provider,
+                importResult.StatementId,
+                documentId,
+                ct);
         }
 
         private static async Task<MemoryStream> CopyToMemoryStreamAsync(Stream content, CancellationToken ct)

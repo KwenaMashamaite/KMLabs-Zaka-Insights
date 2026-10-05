@@ -45,6 +45,15 @@ internal sealed class RecordingDocumentRetentionService : IDocumentRetentionServ
         CancellationToken ct = default) =>
         RecordAsync($"payslip:{provider}", content, fileName, contentType, ct);
 
+    public Task ImportBenefitAsync(
+        Stream content,
+        string benefit,
+        string provider,
+        string fileName,
+        string? contentType,
+        CancellationToken ct = default) =>
+        RecordAsync($"benefit:{benefit}:{provider}", content, fileName, contentType, ct);
+
     private async Task RecordAsync(
         string operation,
         Stream content,

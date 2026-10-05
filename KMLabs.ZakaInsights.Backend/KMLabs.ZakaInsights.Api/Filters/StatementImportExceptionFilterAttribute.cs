@@ -1,6 +1,7 @@
 using KMLabs.ZakaInsights.Api.Models;
 using KMLabs.ZakaInsights.Application.Exceptions;
 using KMLabs.ZakaInsights.DocumentsImporter.Statements.Core.Exceptions;
+using KMLabs.ZakaInsights.DocumentsImporter.Benefits.Core.Exceptions;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
 
@@ -18,6 +19,11 @@ namespace KMLabs.ZakaInsights.Api.Filters
                     break;
 
                 case StatementImportValidationException ex:
+                    context.Result = new BadRequestObjectResult(ApiResponse<object>.ErrorResponse(ex.Message));
+                    context.ExceptionHandled = true;
+                    break;
+
+                case BenefitImportValidationException ex:
                     context.Result = new BadRequestObjectResult(ApiResponse<object>.ErrorResponse(ex.Message));
                     context.ExceptionHandled = true;
                     break;
