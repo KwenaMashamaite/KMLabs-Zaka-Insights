@@ -1,4 +1,5 @@
 using KMLabs.ZakaInsights.Application.Models;
+using KMLabs.ZakaInsights.DTOs.Benefits;
 
 namespace KMLabs.ZakaInsights.Application.Interfaces;
 
@@ -7,6 +8,27 @@ namespace KMLabs.ZakaInsights.Application.Interfaces;
 /// </summary>
 public interface IBenefitsService
 {
+    /// <summary>
+    /// Gets the current user's petrol cards with their complete imported statement history.
+    /// </summary>
+    /// <param name="ct">A token used to cancel the query.</param>
+    /// <returns>The petrol cards supplied by all currently supported providers.</returns>
+    Task<IReadOnlyList<PetrolCardBenefit>> GetPetrolCardsAsync(CancellationToken ct = default);
+
+    /// <summary>
+    /// Updates the recurring monthly amount funded by the employer.
+    /// </summary>
+    /// <param name="provider">The provider that owns the petrol-card record.</param>
+    /// <param name="petrolCardId">The petrol-card identifier.</param>
+    /// <param name="companyLimit">The non-negative monthly company contribution.</param>
+    /// <param name="ct">A token used to cancel the update.</param>
+    /// <returns>A task that represents the asynchronous operation.</returns>
+    Task UpdatePetrolCardLimitAsync(
+        string provider,
+        int petrolCardId,
+        decimal companyLimit,
+        CancellationToken ct = default);
+
     /// <summary>
     /// Imports a benefit document for the current user.
     /// </summary>

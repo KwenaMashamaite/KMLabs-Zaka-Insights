@@ -35,6 +35,7 @@ internal sealed class TestApplicationFactory : WebApplicationFactory<Program>
     internal IFinancialDataService FinancialDataService { get; } =
         Substitute.For<IFinancialDataService>();
     internal ISalaryService SalaryService { get; } = Substitute.For<ISalaryService>();
+    internal IBenefitsService BenefitsService { get; } = Substitute.For<IBenefitsService>();
     internal ISavingsService SavingsService { get; } = Substitute.For<ISavingsService>();
     internal ILoanService LoanService { get; } = Substitute.For<ILoanService>();
     internal IUserSettingsService UserSettingsService { get; } =
@@ -85,6 +86,7 @@ internal sealed class TestApplicationFactory : WebApplicationFactory<Program>
             services.RemoveAll<IFeatureAvailabilityService>();
             services.RemoveAll<IFinancialDataService>();
             services.RemoveAll<ISalaryService>();
+            services.RemoveAll<IBenefitsService>();
             services.RemoveAll<ISavingsService>();
             services.RemoveAll<ILoanService>();
             services.RemoveAll<IUserSettingsService>();
@@ -117,6 +119,7 @@ internal sealed class TestApplicationFactory : WebApplicationFactory<Program>
             services.AddSingleton(FeatureAvailabilityService);
             services.AddSingleton(FinancialDataService);
             services.AddSingleton(SalaryService);
+            services.AddSingleton(BenefitsService);
             services.AddSingleton(SavingsService);
             services.AddSingleton(LoanService);
             services.AddSingleton(UserSettingsService);
@@ -149,6 +152,7 @@ internal sealed class TestApplicationFactory : WebApplicationFactory<Program>
         FeatureAvailabilityService.ClearReceivedCalls();
         FinancialDataService.ClearReceivedCalls();
         SalaryService.ClearReceivedCalls();
+        BenefitsService.ClearReceivedCalls();
         SavingsService.ClearReceivedCalls();
         LoanService.ClearReceivedCalls();
         UserSettingsService.ClearReceivedCalls();

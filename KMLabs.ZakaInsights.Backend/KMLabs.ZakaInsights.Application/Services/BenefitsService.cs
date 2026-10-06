@@ -1,11 +1,10 @@
 using KMLabs.ZakaInsights.Application.Interfaces;
 using KMLabs.ZakaInsights.Application.Models;
+using KMLabs.ZakaInsights.Application.Providers;
 using KMLabs.ZakaInsights.Application.Security;
-using KMLabs.ZakaInsights.DataAccess.Benefits.PetrolCard.StandardBank.Context;
 using KMLabs.ZakaInsights.DocumentsImporter.Benefits.Core.Enums;
 using KMLabs.ZakaInsights.DocumentsImporter.Benefits.Interfaces;
-using KMLabs.ZakaInsights.DocumentsImporter.Benefits.PetrolCard.Providers.StandardBank.Enums;
-using Microsoft.EntityFrameworkCore;
+using KMLabs.ZakaInsights.DTOs.Benefits;
 
 namespace KMLabs.ZakaInsights.Application.Services;
 
@@ -14,22 +13,53 @@ public sealed class BenefitsService : IBenefitsService
 {
     private readonly IBenefitImportService _benefitImportService;
     private readonly ICurrentUserContext _currentUserContext;
-    private readonly StandardBankPetrolCardDbContext _standardBankPetrolCardDb;
+    private readonly IReadOnlyDictionary<BenefitProvider, IPetrolCardProviderAdapter> _petrolCardProviders;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="BenefitsService"/> class.
     /// </summary>
     /// <param name="benefitImportService">The provider-neutral benefit import service.</param>
     /// <param name="currentUserContext">The current user context.</param>
-    /// <param name="standardBankPetrolCardDb">The Standard Bank petrol-card data context.</param>
+    /// <param name="petrolCardProviders">The registered provider-owned petrol-card adapters.</param>
     public BenefitsService(
         IBenefitImportService benefitImportService,
         ICurrentUserContext currentUserContext,
-        StandardBankPetrolCardDbContext standardBankPetrolCardDb)
+        IEnumerable<IPetrolCardProviderAdapter> petrolCardProviders)
     {
         _benefitImportService = benefitImportService;
         _currentUserContext = currentUserContext;
-        _standardBankPetrolCardDb = standardBankPetrolCardDb;
+        _petrolCardProviders = petrolCardProviders.ToDictionary(provider => provider.Provider);
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<PetrolCardBenefit>> GetPetrolCardsAsync(CancellationToken ct = default)
+    {
+        var cards = new List<PetrolCardBenefit>();
+        foreach (var provider in _petrolCardProviders.Values)
+        {
+            cards.AddRange(await provider.GetPetrolCardsAsync(ct));
+        }
+
+        return cards
+            .OrderBy(card => card.Provider)
+            .ThenBy(card => card.Id)
+            .ToList();
+    }
+
+    /// <inheritdoc />
+    public async Task UpdatePetrolCardLimitAsync(
+        string provider,
+        int petrolCardId,
+        decimal companyLimit,
+        CancellationToken ct = default)
+    {
+        if (companyLimit < 0m)
+        {
+            throw new InvalidOperationException("Company limit cannot be negative.");
+        }
+
+        var adapter = GetPetrolCardProvider(ParseProvider(provider));
+        await adapter.UpdateLimitAsync(petrolCardId, companyLimit, ct);
     }
 
     /// <inheritdoc />
@@ -40,20 +70,21 @@ public sealed class BenefitsService : IBenefitsService
         CancellationToken ct = default)
     {
         var (benefitType, benefitProvider) = ParseSelection(benefit, provider);
-        var importType = GetImportType(benefitType, benefitProvider);
+        if (benefitType != BenefitType.PetrolCard)
+        {
+            throw new InvalidOperationException("The selected benefit type is not supported.");
+        }
+
+        var adapter = GetPetrolCardProvider(benefitProvider);
         var statementId = await _benefitImportService.ImportAsync(
             benefitType,
             benefitProvider,
-            importType,
+            adapter.ImportType,
             content,
             _currentUserContext.UserId,
             ct);
 
-        var statementMonth = await GetStatementMonthAsync(
-            benefitType,
-            benefitProvider,
-            statementId,
-            ct);
+        var statementMonth = await adapter.GetStatementMonthAsync(statementId, ct);
 
         return new BenefitImportResult(statementId, statementMonth);
     }
@@ -67,47 +98,36 @@ public sealed class BenefitsService : IBenefitsService
         CancellationToken ct = default)
     {
         var (benefitType, benefitProvider) = ParseSelection(benefit, provider);
-        if (benefitType != BenefitType.PetrolCard || benefitProvider != BenefitProvider.StandardBank)
+        if (benefitType != BenefitType.PetrolCard)
         {
             throw new InvalidOperationException("The selected benefit provider is not supported for this benefit.");
         }
 
-        var statement = await _standardBankPetrolCardDb.Statements
-            .Include(item => item.PetrolCard)
-            .Where(item => item.PetrolCard.UserId == _currentUserContext.UserId)
-            .SingleAsync(item => item.Id == statementId, ct);
-
-        statement.DocumentId = documentId;
-        await _standardBankPetrolCardDb.SaveChangesAsync(ct);
+        await GetPetrolCardProvider(benefitProvider)
+            .LinkDocumentAsync(statementId, documentId, ct);
     }
 
-    private static Enum GetImportType(BenefitType benefitType, BenefitProvider provider)
+    private IPetrolCardProviderAdapter GetPetrolCardProvider(BenefitProvider provider)
     {
-        if (benefitType == BenefitType.PetrolCard && provider == BenefitProvider.StandardBank)
+        if (_petrolCardProviders.TryGetValue(provider, out var adapter))
         {
-            return StandardBankPetrolCardImportType.Pdf;
+            return adapter;
         }
 
         throw new InvalidOperationException("The selected benefit provider is not supported for this benefit.");
     }
 
-    private async Task<DateTime> GetStatementMonthAsync(
-        BenefitType benefitType,
-        BenefitProvider provider,
-        int statementId,
-        CancellationToken ct)
+    private static BenefitProvider ParseProvider(string provider)
     {
-        if (benefitType != BenefitType.PetrolCard || provider != BenefitProvider.StandardBank)
+        var normalizedProvider = new string(provider
+            .Where(char.IsLetterOrDigit)
+            .ToArray());
+        if (!Enum.TryParse<BenefitProvider>(normalizedProvider, true, out var benefitProvider))
         {
-            throw new InvalidOperationException("The selected benefit provider is not supported for this benefit.");
+            throw new InvalidOperationException("Benefit provider is not supported.");
         }
 
-        return await _standardBankPetrolCardDb.Statements
-            .Include(statement => statement.PetrolCard)
-            .Where(statement => statement.PetrolCard.UserId == _currentUserContext.UserId)
-            .Where(statement => statement.Id == statementId)
-            .Select(statement => statement.StatementMonth)
-            .SingleAsync(ct);
+        return benefitProvider;
     }
 
     private static (BenefitType BenefitType, BenefitProvider Provider) ParseSelection(
@@ -119,10 +139,7 @@ public sealed class BenefitsService : IBenefitsService
             throw new InvalidOperationException("Benefit type is not supported.");
         }
 
-        if (!Enum.TryParse<BenefitProvider>(provider, true, out var benefitProvider))
-        {
-            throw new InvalidOperationException("Benefit provider is not supported.");
-        }
+        var benefitProvider = ParseProvider(provider);
 
         return (benefitType, benefitProvider);
     }

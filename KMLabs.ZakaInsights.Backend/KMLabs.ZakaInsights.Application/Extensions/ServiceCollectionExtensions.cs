@@ -68,6 +68,7 @@ namespace KMLabs.ZakaInsights.Application.Extensions
             services.AddScoped<IIntegrationEventHandler<CreditCardTransactionsImportedEvent>>(
                 provider => provider.GetRequiredService<LoanService>());
             services.AddScoped<ISalaryService, SalaryService>();
+            services.AddScoped<IPetrolCardProviderAdapter, StandardBankPetrolCardProviderAdapter>();
             services.AddScoped<IBenefitsService, BenefitsService>();
             services.AddSingleton<IStoredDocumentProtector, StoredDocumentProtector>();
             services.AddSingleton<IStoredDocumentPasswordProtector, StoredDocumentPasswordProtector>();

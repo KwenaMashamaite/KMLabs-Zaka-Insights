@@ -1,4 +1,5 @@
 @page "/salary"
+@using KMLabs.ZakaInsights.Web.Features.Benefits.Components
 
 <PageTitle>ZakaInsights | Salary</PageTitle>
 
@@ -13,17 +14,20 @@
         <div class="panel-heading salary-heading">
             <div><h2>@ActiveViewTitle</h2></div>
             <div class="salary-heading-actions">
-                <div class="salary-provider-filter">
-                    <MudSelect T="string"
-                               Label="Provider"
-                               Variant="Variant.Outlined"
-                               Margin="Margin.Dense"
-                               Value="selectedProvider"
-                               ValueChanged="OnProviderChanged">
-                        <MudSelectItem T="string" Value="@AllProviders">All providers</MudSelectItem>
-                        <MudSelectItem T="string" Value="@SageProvider">Sage</MudSelectItem>
-                    </MudSelect>
-                </div>
+                @if (activeView != SalaryView.Benefits)
+                {
+                    <div class="salary-provider-filter">
+                        <MudSelect T="string"
+                                   Label="Provider"
+                                   Variant="Variant.Outlined"
+                                   Margin="Margin.Dense"
+                                   Value="selectedProvider"
+                                   ValueChanged="OnProviderChanged">
+                            <MudSelectItem T="string" Value="@AllProviders">All providers</MudSelectItem>
+                            <MudSelectItem T="string" Value="@SageProvider">Sage</MudSelectItem>
+                        </MudSelect>
+                    </div>
+                }
                 <MudButtonGroup Color="Color.Primary" Variant="Variant.Outlined" Size="Size.Medium">
                     <MudButton Class="@GetViewButtonClass(SalaryView.PaySlips)"
                                OnClick="() => SetActiveView(SalaryView.PaySlips)">
@@ -32,6 +36,10 @@
                     <MudButton Class="@GetViewButtonClass(SalaryView.History)"
                                OnClick="() => SetActiveView(SalaryView.History)">
                         Salary history
+                    </MudButton>
+                    <MudButton Class="@GetViewButtonClass(SalaryView.Benefits)"
+                               OnClick="() => SetActiveView(SalaryView.Benefits)">
+                        Benefits
                     </MudButton>
                 </MudButtonGroup>
             </div>
@@ -221,7 +229,7 @@
                 </section>
             </div>
             }
-            else
+            else if (activeView == SalaryView.History)
             {
                 <div class="salary-history-view">
                     <div class="salary-history-tabs" aria-label="Salary history views">
@@ -611,6 +619,10 @@
                         </div>
                     }
                 </div>
+            }
+            else
+            {
+                <BenefitsWorkspace />
             }
         }
     </MudPaper>
