@@ -49,7 +49,12 @@ namespace KMLabs.ZakaInsights.Application.Mapping
                 .ForCtorParam(nameof(ZInTransaction.OriginalCategory), options => options.MapFrom(source => source.OriginalClassification))
                 .ForCtorParam(nameof(ZInTransaction.CategoryOverride), options => options.MapFrom(source => source.ClassificationOverride))
                 .ForCtorParam(nameof(ZInTransaction.MoneyOut), options => options.MapFrom(source => Absolute(source.MoneyOut)))
-                .ForCtorParam(nameof(ZInTransaction.Fee), options => options.MapFrom(source => Absolute(source.Fee)))
+                .ForCtorParam(
+                    nameof(ZInTransaction.Fee),
+                    options => options.MapFrom(source =>
+                        source.ParentTransactionId.HasValue
+                            ? (decimal?)null
+                            : Absolute(source.Fee)))
                 .ForCtorParam(nameof(ZInTransaction.Balance), options => options.MapFrom(source => source.ParentTransactionId.HasValue ? (decimal?)null : source.Balance))
                 .ForCtorParam(nameof(ZInTransaction.CardReference), options => options.MapFrom(_ => (string?)null))
                 .ForCtorParam(nameof(ZInTransaction.ImportSource), options => options.MapFrom(_ => (string?)null));

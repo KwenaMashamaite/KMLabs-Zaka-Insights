@@ -169,8 +169,16 @@ public sealed class CapitecFinancialProviderAdapterTests
     [Test]
     public async Task QueryTransactionsAsync_MapsAbsoluteValuesAndMarksSplitParentNonReportable()
     {
-        var parent = CreateTransaction(1, "Parent", "Food", -100m) with { IsSplitParent = true };
-        var child = CreateTransaction(2, "Child", "Food", -100m) with { ParentTransactionId = 1 };
+        var parent = CreateTransaction(1, "Parent", "Food", -100m) with
+        {
+            Fee = -5m,
+            IsSplitParent = true
+        };
+        var child = CreateTransaction(2, "Child", "Food", -100m) with
+        {
+            Fee = -5m,
+            ParentTransactionId = 1
+        };
         _bankService.GetTransactionsAsync(
                 Arg.Any<CapitecBankTransactionFilter>(),
                 Arg.Any<CancellationToken>())
@@ -185,11 +193,19 @@ public sealed class CapitecFinancialProviderAdapterTests
             Assert.That(result.Transactions.Select(transaction => transaction.Id), Is.EqualTo(new[] { 1, 2 }));
             Assert.That(result.Transactions.All(transaction => transaction.Provider == "capitec"), Is.True);
             Assert.That(result.Transactions.Single(transaction => transaction.Id == 1).IsReportable, Is.False);
+            Assert.That(result.Transactions.Single(transaction => transaction.Id == 1).Fee, Is.EqualTo(5m));
             Assert.That(result.Transactions.Single(transaction => transaction.Id == 2).MoneyOut, Is.EqualTo(100m));
+            Assert.That(result.Transactions.Single(transaction => transaction.Id == 2).Fee, Is.Null);
             Assert.That(result.Transactions.Single(transaction => transaction.Id == 2).Balance, Is.Null);
             Assert.That(
                 result.Summaries.Single(summary => summary.Name == "Money out").Total,
                 Is.EqualTo(100m));
+            Assert.That(
+                result.Summaries.Single(summary => summary.Name == "Fees").Total,
+                Is.EqualTo(5m));
+            Assert.That(
+                result.Summaries.Single(summary => summary.Name == "Net movement").Total,
+                Is.EqualTo(-105m));
         });
         await _settingsService.Received(1)
             .IsInternalTransferMatchingEnabledAsync(CancellationToken.None);

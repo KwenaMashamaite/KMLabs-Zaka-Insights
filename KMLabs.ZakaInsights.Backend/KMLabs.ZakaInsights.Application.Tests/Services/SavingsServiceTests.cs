@@ -80,7 +80,12 @@ public sealed class SavingsServiceTests
                 CreateTransaction(2, new DateTime(2026, 6, 4), null, 200m, 5m, 10_295m),
                 CreateTransaction(3, new DateTime(2026, 6, 4), null, 50m, null, 10_245m) with
                 {
+                    Fee = 3m,
                     IsSplitParent = true
+                },
+                CreateTransaction(4, new DateTime(2026, 6, 4), null, 50m, null, null) with
+                {
+                    ParentTransactionId = 3
                 }
             ],
             []));
@@ -89,7 +94,7 @@ public sealed class SavingsServiceTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(movements, Has.Count.EqualTo(2));
+            Assert.That(movements, Has.Count.EqualTo(4));
             Assert.That(movements[0].AccountNumber, Is.EqualTo(AccountNumber));
             Assert.That(movements[0].AccountName, Is.EqualTo("Rainy day"));
             Assert.That(movements[0].MoneyIn, Is.EqualTo(500m));
@@ -99,6 +104,11 @@ public sealed class SavingsServiceTests
             Assert.That(movements[1].Fee, Is.EqualTo(5m));
             Assert.That(movements[1].NetAmount, Is.EqualTo(-205m));
             Assert.That(movements[1].Balance, Is.EqualTo(10_295m));
+            Assert.That(movements[2].MoneyOut, Is.Null);
+            Assert.That(movements[2].Fee, Is.EqualTo(3m));
+            Assert.That(movements[2].NetAmount, Is.EqualTo(-3m));
+            Assert.That(movements[3].MoneyOut, Is.EqualTo(50m));
+            Assert.That(movements[3].Fee, Is.Null);
         });
         await _provider.Received(1).QueryTransactionsAsync(
             Arg.Is<ZInTransactionFilter>(filter =>

@@ -105,6 +105,35 @@ public sealed class FinancialTransactionQueryProcessorTests
     }
 
     [Test]
+    public void Process_WithSplitTransaction_UsesParentFeeAndChildAmountOnce()
+    {
+        var parent = CreateTransaction(1, "Parent", "Food", 100m) with
+        {
+            Fee = 5m,
+            IsSplitParent = true
+        };
+        var firstChild = CreateTransaction(2, "Child one", "Food", 40m) with
+        {
+            ParentTransactionId = 1
+        };
+        var secondChild = CreateTransaction(3, "Child two", "Home", 60m) with
+        {
+            ParentTransactionId = 1
+        };
+
+        var result = FinancialTransactionQueryProcessor.Process(
+            [parent, firstChild, secondChild],
+            new ZInTransactionFilter());
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.Summaries.Single(summary => summary.Name == "Money out").Total, Is.EqualTo(100m));
+            Assert.That(result.Summaries.Single(summary => summary.Name == "Fees").Total, Is.EqualTo(5m));
+            Assert.That(result.Summaries.Single(summary => summary.Name == "Net movement").Total, Is.EqualTo(-105m));
+        });
+    }
+
+    [Test]
     public void Process_WhenUnprocessedTransactionsAreDisabled_ExcludesRowsWithoutMoneyFields()
     {
         var unprocessed = CreateTransaction(1, "Unprocessed", "General", 0m) with

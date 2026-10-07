@@ -155,20 +155,20 @@ namespace KMLabs.ZakaInsights.Application.Services
 
                 movements.AddRange(result.Transactions
                     .Where(transaction =>
-                        transaction.IsReportable &&
                         accountLookup.ContainsKey(transaction.AccountNumber) &&
-                        (transaction.MoneyIn.HasValue ||
-                         transaction.MoneyOut.HasValue ||
-                         transaction.Fee.HasValue ||
-                         transaction.Balance.HasValue))
+                        ((transaction.IsReportable &&
+                          (transaction.MoneyIn.HasValue ||
+                           transaction.MoneyOut.HasValue ||
+                           transaction.Balance.HasValue)) ||
+                         (!transaction.ParentTransactionId.HasValue && transaction.Fee.HasValue)))
                     .Select(transaction => new SavingsAccountMovement(
                         transaction.AccountNumber,
                         accountLookup[transaction.AccountNumber].Name,
                         transaction.Date,
-                        transaction.MoneyIn,
-                        transaction.MoneyOut,
+                        transaction.IsSplitParent ? null : transaction.MoneyIn,
+                        transaction.IsSplitParent ? null : transaction.MoneyOut,
                         transaction.Fee,
-                        transaction.Balance)));
+                        transaction.IsSplitParent ? null : transaction.Balance)));
             }
 
             return movements

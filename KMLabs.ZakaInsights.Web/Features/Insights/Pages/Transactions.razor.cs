@@ -189,6 +189,23 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
 
         private IEnumerable<InsightTransactionRow> AggregateTransactions =>
             transactions.Where(transaction => transaction.IsReportable && !transaction.IsMatchedInternalTransfer);
+        private IEnumerable<InsightTransactionRow> AggregateFeeTransactions
+        {
+            get
+            {
+                var matchedSplitParentIds = transactions
+                    .Where(transaction =>
+                        transaction.IsMatchedInternalTransfer &&
+                        transaction.ParentTransactionId.HasValue)
+                    .Select(transaction => transaction.ParentTransactionId!.Value)
+                    .ToHashSet();
+
+                return transactions.Where(transaction =>
+                    !transaction.ParentTransactionId.HasValue &&
+                    !transaction.IsMatchedInternalTransfer &&
+                    !matchedSplitParentIds.Contains(transaction.Id));
+            }
+        }
         private IReadOnlyList<InsightTransactionRow> selectedCategoryTransactions = Array.Empty<InsightTransactionRow>();
         private InsightTransactionRow? editingDescriptionTransaction;
         private string editingDescriptionValue = string.Empty;
@@ -399,7 +416,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
 
         private decimal TransactionMoneyOutTotal => AggregateTransactions.Sum(transaction => transaction.MoneyOut ?? 0m);
 
-        private decimal TransactionFeeTotal => AggregateTransactions.Sum(transaction => transaction.Fee ?? 0m);
+        private decimal TransactionFeeTotal => AggregateFeeTransactions.Sum(transaction => transaction.Fee ?? 0m);
 
         private decimal? TransactionBalanceTotal => transactions
             .Where(transaction => transaction.Balance.HasValue)
@@ -2470,9 +2487,12 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
                 return 0m;
             }
 
-            return (transaction.MoneyIn ?? 0m) +
-                (transaction.MoneyOut ?? 0m) +
-                (transaction.Fee ?? 0m);
+            var transactionAmount = transaction.IsSplitParent
+                ? 0m
+                : (transaction.MoneyIn ?? 0m) + (transaction.MoneyOut ?? 0m);
+            var fee = transaction.ParentTransactionId.HasValue ? 0m : transaction.Fee ?? 0m;
+
+            return transactionAmount + fee;
         }
 
         private async Task SelectParentTransactionCategory(int parentCategoryId)
@@ -3435,19 +3455,22 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
 
         private IReadOnlyList<MonthlyMetricPoint> BuildMonthlyMetricPoints()
         {
-            var metricTransactions = AggregateTransactions;
+            var metricTransactions = AggregateTransactions.ToList();
+            var monthlyFees = AggregateFeeTransactions
+                .GroupBy(transaction => new DateTime(transaction.Date.Year, transaction.Date.Month, 1))
+                .ToDictionary(
+                    group => group.Key,
+                    group => group.Sum(transaction => Math.Abs(transaction.Fee ?? 0m)));
             var monthlyValues = metricTransactions
                 .GroupBy(transaction => new DateTime(transaction.Date.Year, transaction.Date.Month, 1))
                 .ToDictionary(
                     group => group.Key,
                     group => selectedGraphType == InsightGraphType.TransactionVolume
                         ? group.Count()
-                        : group.Select(transaction =>
-                                Math.Abs(transaction.MoneyIn ?? 0m) +
-                                Math.Abs(transaction.MoneyOut ?? 0m) +
-                                Math.Abs(transaction.Fee ?? 0m))
-                            .DefaultIfEmpty(0m)
-                            .Average());
+                        : (group.Sum(transaction =>
+                               Math.Abs(transaction.MoneyIn ?? 0m) +
+                               Math.Abs(transaction.MoneyOut ?? 0m)) +
+                           monthlyFees.GetValueOrDefault(group.Key)) / group.Count());
 
             var monthly = GetGraphMonths()
                 .Select(month => new
@@ -3489,9 +3512,12 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
                 .GroupBy(transaction => transaction.Date.Date)
                 .ToDictionary(
                     group => group.Key,
-                    group => group.Sum(transaction =>
-                        Math.Abs(transaction.MoneyOut ?? 0m) +
-                        Math.Abs(transaction.Fee ?? 0m)));
+                    group => group.Sum(transaction => Math.Abs(transaction.MoneyOut ?? 0m)));
+            foreach (var feeGroup in AggregateFeeTransactions.GroupBy(transaction => transaction.Date.Date))
+            {
+                dailyValues[feeGroup.Key] = dailyValues.GetValueOrDefault(feeGroup.Key) +
+                    feeGroup.Sum(transaction => Math.Abs(transaction.Fee ?? 0m));
+            }
 
             var daily = GetGraphDays()
                 .Select(day => new
@@ -3956,15 +3982,17 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
             List<InsightTransactionRow> Transactions)
         {
             public decimal MoneyInTotal => Transactions
-                .Where(transaction => !transaction.IsMatchedInternalTransfer)
+                .Where(transaction => transaction.IsReportable && !transaction.IsMatchedInternalTransfer)
                 .Sum(transaction => transaction.MoneyIn ?? 0m);
 
             public decimal MoneyOutTotal => Transactions
-                .Where(transaction => !transaction.IsMatchedInternalTransfer)
+                .Where(transaction => transaction.IsReportable && !transaction.IsMatchedInternalTransfer)
                 .Sum(transaction => transaction.MoneyOut ?? 0m);
 
             public decimal FeeTotal => Transactions
-                .Where(transaction => !transaction.IsMatchedInternalTransfer)
+                .Where(transaction =>
+                    !transaction.ParentTransactionId.HasValue &&
+                    !transaction.IsMatchedInternalTransfer)
                 .Sum(transaction => transaction.Fee ?? 0m);
         }
 
