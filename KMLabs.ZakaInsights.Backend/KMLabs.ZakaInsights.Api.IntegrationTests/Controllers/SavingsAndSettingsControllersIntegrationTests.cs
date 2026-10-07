@@ -520,7 +520,8 @@ internal sealed class SettingsControllerIntegrationTests : AuthenticatedIntegrat
                 includeBudgets: true,
                 includeIncomeBreakdown: true,
                 includeTransactionsBreakdown: false,
-                includeSavingsBreakdown: false),
+                includeSavingsBreakdown: false,
+                includeBenefits: false),
             SavingsContributionPeriod.SixMonths);
         using var updateRequest = AuthorizedRequest(HttpMethod.Put, "/api/settings/financial", update);
         var updateResponse = await Client.SendAsync(updateRequest);

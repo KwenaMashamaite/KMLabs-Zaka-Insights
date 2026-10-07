@@ -47,6 +47,9 @@ namespace KMLabs.ZakaInsights.DataAccess.Auth.Configurations
             builder.Property(settings => settings.BudgetReportAiInsightsEnabled)
                 .HasDefaultValue(false);
 
+            builder.Property(settings => settings.BudgetReportBenefitsEnabled)
+                .HasDefaultValue(true);
+
             builder.Property(settings => settings.ProtectedDocumentPassword)
                 .HasMaxLength(2000);
 

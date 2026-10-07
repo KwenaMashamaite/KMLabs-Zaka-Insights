@@ -20,18 +20,21 @@ namespace KMLabs.ZakaInsights.DTOs.Settings
         /// <param name="includeTransactionsBreakdown">Whether the transactions breakdown is included.</param>
         /// <param name="includeSavingsBreakdown">Whether the savings account health and progress sections are included.</param>
         /// <param name="includeAiInsights">Whether AI-generated insights, interpretations and recommendations are included.</param>
+        /// <param name="includeBenefits">Whether employer-funded benefits are included.</param>
         public BudgetReportContentSettings(
             bool includeBudgets = true,
             bool includeIncomeBreakdown = true,
             bool includeTransactionsBreakdown = true,
             bool includeSavingsBreakdown = true,
-            bool includeAiInsights = false)
+            bool includeAiInsights = false,
+            bool includeBenefits = true)
         {
             IncludeBudgets = includeBudgets;
             IncludeIncomeBreakdown = includeIncomeBreakdown;
             IncludeTransactionsBreakdown = includeTransactionsBreakdown;
             IncludeSavingsBreakdown = includeSavingsBreakdown;
             IncludeAiInsights = includeAiInsights;
+            IncludeBenefits = includeBenefits;
         }
 
         /// <summary>
@@ -58,5 +61,10 @@ namespace KMLabs.ZakaInsights.DTOs.Settings
         /// Gets a value indicating whether AI-generated insights, interpretations and recommendations are included.
         /// </summary>
         public bool IncludeAiInsights { get; init; }
+
+        /// <summary>
+        /// Gets a value indicating whether employer-funded benefits are included.
+        /// </summary>
+        public bool IncludeBenefits { get; init; } = true;
     }
 }

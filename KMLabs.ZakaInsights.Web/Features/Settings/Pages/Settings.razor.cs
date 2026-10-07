@@ -34,6 +34,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Settings.Pages
         private bool includeIncomeBreakdown = true;
         private bool includeTransactionsBreakdown = true;
         private bool includeSavingsBreakdown = true;
+        private bool includeBenefits = true;
         private bool includeAiInsights;
         private string? errorMessage;
         private bool isLoadingFinancialSettings;
@@ -831,6 +832,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Settings.Pages
                 includeIncomeBreakdown = settings.ReportContent.IncludeIncomeBreakdown;
                 includeTransactionsBreakdown = settings.ReportContent.IncludeTransactionsBreakdown;
                 includeSavingsBreakdown = settings.ReportContent.IncludeSavingsBreakdown;
+                includeBenefits = settings.ReportContent.IncludeBenefits;
                 includeAiInsights = settings.ReportContent.IncludeAiInsights;
             }
             catch (Exception ex)
@@ -854,6 +856,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Settings.Pages
                 includeIncomeBreakdown,
                 includeTransactionsBreakdown,
                 includeSavingsBreakdown,
+                includeBenefits,
                 includeAiInsights,
                 unprocessedTransactionsEnabled);
         }
@@ -869,6 +872,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Settings.Pages
                 includeIncomeBreakdown,
                 includeTransactionsBreakdown,
                 includeSavingsBreakdown,
+                includeBenefits,
                 includeAiInsights,
                 unprocessedTransactionsEnabled);
         }
@@ -884,6 +888,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Settings.Pages
                 includeIncomeBreakdown,
                 includeTransactionsBreakdown,
                 includeSavingsBreakdown,
+                includeBenefits,
                 includeAiInsights,
                 enabled);
         }
@@ -899,6 +904,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Settings.Pages
                 includeIncomeBreakdown,
                 includeTransactionsBreakdown,
                 includeSavingsBreakdown,
+                includeBenefits,
                 includeAiInsights,
                 unprocessedTransactionsEnabled);
         }
@@ -914,6 +920,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Settings.Pages
                 includeIncomeBreakdown,
                 includeTransactionsBreakdown,
                 includeSavingsBreakdown,
+                includeBenefits,
                 includeAiInsights,
                 unprocessedTransactionsEnabled);
         }
@@ -929,6 +936,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Settings.Pages
                 enabled,
                 includeTransactionsBreakdown,
                 includeSavingsBreakdown,
+                includeBenefits,
                 includeAiInsights,
                 unprocessedTransactionsEnabled);
         }
@@ -944,6 +952,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Settings.Pages
                 includeIncomeBreakdown,
                 enabled,
                 includeSavingsBreakdown,
+                includeBenefits,
                 includeAiInsights,
                 unprocessedTransactionsEnabled);
         }
@@ -958,6 +967,23 @@ namespace KMLabs.ZakaInsights.Web.Features.Settings.Pages
                 includeBudgets,
                 includeIncomeBreakdown,
                 includeTransactionsBreakdown,
+                enabled,
+                includeBenefits,
+                includeAiInsights,
+                unprocessedTransactionsEnabled);
+        }
+
+        private async Task SetBenefitsAsync(bool enabled)
+        {
+            await SaveFinancialSettingsAsync(
+                internalTransferMatchingEnabled,
+                crossBankTransferMatchingEnabled,
+                spendingAnalysisPeriod,
+                savingsContributionPeriod,
+                includeBudgets,
+                includeIncomeBreakdown,
+                includeTransactionsBreakdown,
+                includeSavingsBreakdown,
                 enabled,
                 includeAiInsights,
                 unprocessedTransactionsEnabled);
@@ -974,6 +1000,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Settings.Pages
                 includeIncomeBreakdown,
                 includeTransactionsBreakdown,
                 includeSavingsBreakdown,
+                includeBenefits,
                 enabled,
                 unprocessedTransactionsEnabled);
         }
@@ -987,6 +1014,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Settings.Pages
             bool reportIncomeBreakdown,
             bool reportTransactionsBreakdown,
             bool reportSavingsBreakdown,
+            bool reportBenefits,
             bool reportAiInsights,
             bool unprocessedTransactions)
         {
@@ -1005,7 +1033,8 @@ namespace KMLabs.ZakaInsights.Web.Features.Settings.Pages
                             reportIncomeBreakdown,
                             reportTransactionsBreakdown,
                             reportSavingsBreakdown,
-                            reportAiInsights),
+                            reportAiInsights,
+                            reportBenefits),
                         contributionPeriod,
                         unprocessedTransactions));
                 internalTransferMatchingEnabled = settings.InternalTransferMatchingEnabled;
@@ -1017,6 +1046,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Settings.Pages
                 includeIncomeBreakdown = settings.ReportContent.IncludeIncomeBreakdown;
                 includeTransactionsBreakdown = settings.ReportContent.IncludeTransactionsBreakdown;
                 includeSavingsBreakdown = settings.ReportContent.IncludeSavingsBreakdown;
+                includeBenefits = settings.ReportContent.IncludeBenefits;
                 includeAiInsights = settings.ReportContent.IncludeAiInsights;
             }
             catch (Exception ex)

@@ -575,6 +575,18 @@
 
                                         <div class="settings-row">
                                             <div>
+                                                <strong>Benefits</strong>
+                                                <span>Include employer-funded petrol-card usage and vehicle activity in generated reports.</span>
+                                            </div>
+                                            <MudCheckBox T="bool"
+                                                         Value="includeBenefits"
+                                                         ValueChanged="SetBenefitsAsync"
+                                                         Disabled="@(isLoadingFinancialSettings || isSavingFinancialSettings)"
+                                                         Color="Color.Primary" />
+                                        </div>
+
+                                        <div class="settings-row">
+                                            <div>
                                                 <strong>AI insights</strong>
                                                 <span>Include tailored interpretations, key insights and recommendations in generated reports.</span>
                                             </div>

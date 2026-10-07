@@ -31,6 +31,9 @@ namespace KMLabs.ZakaInsights.DataAccess.Auth.Entities
         /// <summary>Gets or sets a value indicating whether AI-generated insights are included in budget reports.</summary>
         public bool BudgetReportAiInsightsEnabled { get; set; }
 
+        /// <summary>Gets or sets a value indicating whether employer-funded benefits are included in budget reports.</summary>
+        public bool BudgetReportBenefitsEnabled { get; set; } = true;
+
         public string? ProtectedDocumentPassword { get; set; }
 
         public string? DocumentPasswordResetCodeHash { get; set; }

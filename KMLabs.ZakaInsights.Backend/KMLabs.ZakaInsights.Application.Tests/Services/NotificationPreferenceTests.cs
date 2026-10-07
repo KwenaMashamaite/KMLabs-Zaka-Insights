@@ -94,6 +94,7 @@ internal sealed class NotificationPreferenceTests
             Assert.That(result.ReportContent.IncludeIncomeBreakdown, Is.True);
             Assert.That(result.ReportContent.IncludeTransactionsBreakdown, Is.True);
             Assert.That(result.ReportContent.IncludeSavingsBreakdown, Is.True);
+            Assert.That(result.ReportContent.IncludeBenefits, Is.True);
             Assert.That(result.ReportContent.IncludeAiInsights, Is.False);
         });
     }
@@ -111,7 +112,8 @@ internal sealed class NotificationPreferenceTests
                 includeIncomeBreakdown: false,
                 includeTransactionsBreakdown: false,
                 includeSavingsBreakdown: false,
-                includeAiInsights: true),
+                includeAiInsights: true,
+                includeBenefits: false),
             SavingsContributionPeriod.SixMonths,
             unprocessedTransactionsEnabled: false);
 
@@ -130,6 +132,7 @@ internal sealed class NotificationPreferenceTests
             Assert.That(persisted.BudgetReportIncomeBreakdownEnabled, Is.False);
             Assert.That(persisted.BudgetReportTransactionsBreakdownEnabled, Is.False);
             Assert.That(persisted.BudgetReportSavingsBreakdownEnabled, Is.False);
+            Assert.That(persisted.BudgetReportBenefitsEnabled, Is.False);
             Assert.That(persisted.BudgetReportAiInsightsEnabled, Is.True);
         });
     }
