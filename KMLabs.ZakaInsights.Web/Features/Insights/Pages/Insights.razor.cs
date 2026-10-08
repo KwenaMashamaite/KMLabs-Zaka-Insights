@@ -2672,8 +2672,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
         {
             var provider = FinancialProviders.Resolve(transaction.Provider)?.Name ?? transaction.Provider;
             var providerKey = FinancialProviders.Resolve(transaction.Provider)?.Key ?? transaction.Provider;
-            var isMatchedCrossBankTransfer = transaction.IsMatchedInternalTransfer &&
-                IsCrossBankTransferRow(providerKey, transaction);
+            var isMatchedCrossBankTransfer = transaction.IsMatchedCrossBankTransfer;
 
             return new InsightTransactionRow(
                 provider,
@@ -2694,14 +2693,6 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
                 isMatchedCrossBankTransfer,
                 transaction.ParentTransactionId,
                 transaction.IsSplitParent);
-        }
-
-        private static bool IsCrossBankTransferRow(string providerKey, ZInTransaction transaction)
-        {
-            return (string.Equals(providerKey, FinancialProviders.Capitec.Key, StringComparison.OrdinalIgnoreCase) &&
-                    transaction.Description.Contains("Discovery Bank Acc", StringComparison.OrdinalIgnoreCase)) ||
-                (string.Equals(providerKey, FinancialProviders.Discovery.Key, StringComparison.OrdinalIgnoreCase) &&
-                    string.Equals(transaction.Category.Trim(), "RPP PayShap", StringComparison.OrdinalIgnoreCase));
         }
 
         private static void AddColumn(RenderTreeBuilder builder, int sequence, string width)

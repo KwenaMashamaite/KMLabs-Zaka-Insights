@@ -2745,6 +2745,240 @@ body.dark-mode .apexcharts-menu-item:hover {
     gap: 10px;
 }
 
+.transfer-rules-workspace {
+    display: grid;
+    gap: 16px;
+    min-width: 0;
+}
+
+.transfer-rules-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+}
+
+.transfer-rules-heading {
+    display: grid;
+    gap: 4px;
+}
+
+.transfer-rules-heading h3 {
+    margin: 0;
+    font-size: 1.05rem;
+}
+
+.transfer-rules-heading span,
+.transfer-rule-pattern span,
+.transfer-rule-helper,
+.transfer-transaction-selector-heading span {
+    color: #626262;
+    font-size: 0.82rem;
+}
+
+.transfer-rules-table {
+    table-layout: fixed;
+}
+
+.transfer-rules-table th,
+.transfer-rules-table td {
+    padding: 14px 16px;
+    overflow-wrap: anywhere;
+}
+
+.user-transfer-rules-table th:nth-child(1) { width: 13%; }
+.user-transfer-rules-table th:nth-child(2) { width: 11%; }
+.user-transfer-rules-table th:nth-child(3),
+.user-transfer-rules-table th:nth-child(4) { width: 25%; }
+.user-transfer-rules-table th:nth-child(5) { width: 14%; }
+.user-transfer-rules-table th:nth-child(6) { width: 12%; }
+
+.transfer-rule-pattern {
+    display: grid;
+    gap: 4px;
+}
+
+.transfer-rule-pattern strong {
+    font-size: 0.9rem;
+}
+
+.transfer-rule-status {
+    display: inline-flex;
+    padding: 3px 9px;
+    border: 1px solid #a8a8a8;
+    border-radius: 999px;
+    color: #6b6b6b;
+    font-size: 0.75rem;
+    font-weight: 800;
+}
+
+.transfer-rule-status.enabled {
+    border-color: #2f8f62;
+    color: #217349;
+}
+
+.transfer-rule-dialog {
+    width: min(1100px, calc(100vw - 40px));
+    max-height: calc(100vh - 40px);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+.transfer-rule-dialog .modal-header,
+.transfer-rule-dialog .modal-actions {
+    flex: 0 0 auto;
+}
+
+.transfer-rule-dialog-body {
+    display: grid;
+    gap: 14px;
+    min-height: 0;
+    overflow-y: auto;
+}
+
+.transfer-rule-field {
+    display: grid;
+    gap: 7px;
+}
+
+.transfer-rule-field > span {
+    font-size: 0.82rem;
+    font-weight: 800;
+}
+
+.transfer-rule-account-summary {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    padding: 8px 12px;
+    border: 1px solid #d3d3d3;
+    border-radius: 8px;
+    font-size: 0.85rem;
+    font-weight: 800;
+}
+
+.transfer-transaction-selectors {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 16px;
+    min-height: 0;
+    overflow: hidden;
+}
+
+.transfer-transaction-selectors > section {
+    display: grid;
+    grid-template-rows: auto auto minmax(0, 1fr);
+    gap: 10px;
+    min-width: 0;
+    min-height: 0;
+}
+
+.transfer-transaction-selector-heading {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.transfer-transaction-list {
+    min-height: 180px;
+    max-height: min(310px, 38vh);
+    overflow-y: auto;
+    border: 1px solid #d3d3d3;
+    border-radius: 8px;
+}
+
+.transfer-transaction-option {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 10px;
+    align-items: start;
+    padding: 11px 12px;
+    border-bottom: 1px solid #dedede;
+    cursor: pointer;
+}
+
+.transfer-transaction-option:last-child {
+    border-bottom: 0;
+}
+
+.transfer-transaction-option.selected {
+    background: #eef4ff;
+    box-shadow: inset 3px 0 0 #1f61d1;
+}
+
+.transfer-transaction-option > span {
+    display: grid;
+    gap: 3px;
+    min-width: 0;
+}
+
+.transfer-transaction-option strong,
+.transfer-transaction-option em {
+    overflow-wrap: anywhere;
+}
+
+.transfer-transaction-option small,
+.transfer-transaction-option em {
+    color: #666666;
+    font-size: 0.78rem;
+    font-style: normal;
+}
+
+.transfer-transaction-empty {
+    padding: 22px 16px;
+    color: #666666;
+    text-align: center;
+}
+
+.transfer-rule-scope-options {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+body.dark-mode .transfer-rules-heading span,
+body.dark-mode .transfer-rule-pattern span,
+body.dark-mode .transfer-rule-helper,
+body.dark-mode .transfer-transaction-selector-heading span,
+body.dark-mode .transfer-transaction-option small,
+body.dark-mode .transfer-transaction-option em,
+body.dark-mode .transfer-transaction-empty {
+    color: #bdbdbd;
+}
+
+body.dark-mode .transfer-rule-account-summary,
+body.dark-mode .transfer-transaction-list,
+body.dark-mode .transfer-transaction-option {
+    border-color: #3a3a3a;
+}
+
+body.dark-mode .transfer-transaction-option.selected {
+    background: #202a38;
+    box-shadow: inset 3px 0 0 #78a9ff;
+}
+
+body.dark-mode .transfer-rule-status.enabled {
+    border-color: #68d39b;
+    color: #8be0b2;
+}
+
+@media (max-width: 820px) {
+    .transfer-rules-toolbar {
+        align-items: stretch;
+        flex-direction: column;
+    }
+
+    .transfer-transaction-selectors,
+    .transfer-rule-scope-options {
+        grid-template-columns: 1fr;
+    }
+
+    .transfer-rule-dialog {
+        width: calc(100vw - 24px);
+    }
+}
+
 .custom-transaction-category-delete-message {
     margin: 2px 0 8px;
     line-height: 1.5;

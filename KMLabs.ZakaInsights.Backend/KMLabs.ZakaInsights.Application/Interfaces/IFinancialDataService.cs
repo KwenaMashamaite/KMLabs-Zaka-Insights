@@ -274,5 +274,33 @@ namespace KMLabs.ZakaInsights.Application.Interfaces
             string provider,
             int ruleId,
             CancellationToken ct = default);
+
+        /// <summary>Gets customer-defined transfer matching rules for the signed-in user.</summary>
+        /// <param name="ct">Stops the operation when cancellation is requested.</param>
+        /// <returns>The user's transfer rules.</returns>
+        Task<IReadOnlyList<ZInTransferRule>> GetTransferRulesAsync(CancellationToken ct = default);
+
+        /// <summary>Creates a customer-defined transfer rule from selected transactions.</summary>
+        /// <param name="request">The selected accounts, transactions, type, and application scope.</param>
+        /// <param name="ct">Stops the operation when cancellation is requested.</param>
+        /// <returns>The created rule.</returns>
+        Task<ZInTransferRule> CreateTransferRuleAsync(
+            SaveZInTransferRuleRequest request,
+            CancellationToken ct = default);
+
+        /// <summary>Updates a customer-defined transfer rule.</summary>
+        /// <param name="ruleId">The rule identifier.</param>
+        /// <param name="request">The replacement rule definition.</param>
+        /// <param name="ct">Stops the operation when cancellation is requested.</param>
+        /// <returns>The updated rule.</returns>
+        Task<ZInTransferRule> UpdateTransferRuleAsync(
+            int ruleId,
+            SaveZInTransferRuleRequest request,
+            CancellationToken ct = default);
+
+        /// <summary>Deletes a customer-defined transfer rule.</summary>
+        /// <param name="ruleId">The rule identifier.</param>
+        /// <param name="ct">Stops the operation when cancellation is requested.</param>
+        Task DeleteTransferRuleAsync(int ruleId, CancellationToken ct = default);
     }
 }

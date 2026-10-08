@@ -15,6 +15,7 @@ public sealed class FinancialDataServiceTests
     private ISavingsService _savingsService = null!;
     private IUserSettingsService _settingsService = null!;
     private ICustomTransactionCategoryService _categoryService = null!;
+    private ITransferRuleService _transferRuleService = null!;
     private FinancialDataService _service = null!;
 
     [SetUp]
@@ -25,6 +26,9 @@ public sealed class FinancialDataServiceTests
         _savingsService = Substitute.For<ISavingsService>();
         _settingsService = Substitute.For<IUserSettingsService>();
         _categoryService = Substitute.For<ICustomTransactionCategoryService>();
+        _transferRuleService = Substitute.For<ITransferRuleService>();
+        _transferRuleService.GetAsync(Arg.Any<CancellationToken>())
+            .Returns(Array.Empty<ZInTransferRule>());
 
         ConfigureEmptyResults(_capitec);
         ConfigureEmptyResults(_discovery);
@@ -32,7 +36,8 @@ public sealed class FinancialDataServiceTests
             [_capitec, _discovery],
             _savingsService,
             _settingsService,
-            _categoryService);
+            _categoryService,
+            _transferRuleService);
     }
 
     [Test]
@@ -45,7 +50,8 @@ public sealed class FinancialDataServiceTests
                 [_capitec, duplicate],
                 _savingsService,
                 _settingsService,
-                _categoryService));
+                _categoryService,
+                _transferRuleService));
     }
 
     [TestCase("")]

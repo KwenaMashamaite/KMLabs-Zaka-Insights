@@ -234,6 +234,28 @@ public sealed class FinancialTransactionQueryProcessorTests
     }
 
     [Test]
+    public void Process_WithCrossBankMatcher_MarksTransferTypeWithoutFrontendInference()
+    {
+        var outgoing = CreateTransaction(1, "Customer-defined source", "Transfer", 250m);
+        var incoming = CreateTransaction(2, "Customer-defined destination", "Transfer", 0m) with
+        {
+            MoneyIn = 250m,
+            MoneyOut = null
+        };
+
+        var result = FinancialTransactionQueryProcessor.Process(
+            [outgoing, incoming],
+            new ZInTransactionFilter(),
+            crossBankTransferMatcher: _ => new HashSet<int> { 0, 1 });
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.Transactions, Has.All.Property("IsMatchedInternalTransfer").True);
+            Assert.That(result.Transactions, Has.All.Property("IsMatchedCrossBankTransfer").True);
+        });
+    }
+
+    [Test]
     public void Process_IgnoresMatcherIndexesOutsideReportableInput()
     {
         var first = CreateTransaction(1, "First", "Food", 40m);

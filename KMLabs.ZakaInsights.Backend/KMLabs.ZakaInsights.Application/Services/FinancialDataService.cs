@@ -13,6 +13,7 @@ namespace KMLabs.ZakaInsights.Application.Services
         private readonly ISavingsService _savingsService;
         private readonly IUserSettingsService _userSettingsService;
         private readonly ICustomTransactionCategoryService _customTransactionCategoryService;
+        private readonly ITransferRuleService _transferRuleService;
 
         /// <summary>
         /// Creates a new financial data service.
@@ -21,11 +22,13 @@ namespace KMLabs.ZakaInsights.Application.Services
         /// <param name="savingsService">The savings data service.</param>
         /// <param name="userSettingsService">The user settings service.</param>
         /// <param name="customTransactionCategoryService">The shared custom transaction category service.</param>
+        /// <param name="transferRuleService">The service that manages customer-defined transfer rules.</param>
         public FinancialDataService(
             IEnumerable<IFinancialProviderAdapter> providers,
             ISavingsService savingsService,
             IUserSettingsService userSettingsService,
-            ICustomTransactionCategoryService customTransactionCategoryService)
+            ICustomTransactionCategoryService customTransactionCategoryService,
+            ITransferRuleService transferRuleService)
         {
             _providers = providers.ToDictionary(
                 provider => provider.Provider.Key,
@@ -33,6 +36,7 @@ namespace KMLabs.ZakaInsights.Application.Services
             _savingsService = savingsService;
             _userSettingsService = userSettingsService;
             _customTransactionCategoryService = customTransactionCategoryService;
+            _transferRuleService = transferRuleService;
         }
 
         /// <inheritdoc />
@@ -163,13 +167,27 @@ namespace KMLabs.ZakaInsights.Application.Services
         }
 
         /// <inheritdoc />
-        public Task<ZInTransactionQueryResult> QueryTransactionsAsync(
+        public async Task<ZInTransactionQueryResult> QueryTransactionsAsync(
             string provider,
             ZInTransactionFilter filter,
             CancellationToken ct = default)
         {
             ArgumentNullException.ThrowIfNull(filter);
-            return GetProvider(provider).QueryTransactionsAsync(filter, ct);
+            var result = await GetProvider(provider).QueryTransactionsAsync(filter, ct);
+            var rules = (await _transferRuleService.GetAsync(ct))
+                .Where(rule => rule.Type == Domain.Financial.TransferRuleType.InterAccount &&
+                    string.Equals(rule.SourceProvider, provider, StringComparison.OrdinalIgnoreCase))
+                .ToList();
+
+            if (rules.Count == 0)
+            {
+                return result;
+            }
+
+            return FinancialTransactionQueryProcessor.Process(
+                result.Transactions,
+                new ZInTransactionFilter(),
+                transactions => UserTransferRuleMatcher.FindMatchedIndexes(transactions, rules));
         }
 
         /// <inheritdoc />
@@ -196,14 +214,63 @@ namespace KMLabs.ZakaInsights.Application.Services
                 .IsCrossBankTransferMatchingEnabledAsync(ct);
             var unprocessedTransactionsEnabled = await _userSettingsService
                 .IsUnprocessedTransactionsEnabledAsync(ct);
+            var transferRules = await _transferRuleService.GetAsync(ct);
+
+            var interAccountRules = transferRules
+                .Where(rule => rule.Type == Domain.Financial.TransferRuleType.InterAccount)
+                .ToList();
+            var crossBankRules = transferRules
+                .Where(rule => rule.Type == Domain.Financial.TransferRuleType.CrossBank)
+                .ToList();
 
             return FinancialTransactionQueryProcessor.Process(
                 transactions,
                 new ZInTransactionFilter(),
-                crossBankTransferMatchingEnabled
-                    ? CrossBankTransferMatcher.FindMatchedIndexes
-                    : null,
-                unprocessedTransactionsEnabled);
+                interAccountRules.Count == 0
+                    ? null
+                    : candidateTransactions => UserTransferRuleMatcher.FindMatchedIndexes(
+                        candidateTransactions,
+                        interAccountRules),
+                unprocessedTransactionsEnabled,
+                candidateTransactions =>
+                {
+                    var matchedIndexes = crossBankTransferMatchingEnabled
+                        ? CrossBankTransferMatcher.FindMatchedIndexes(candidateTransactions).ToHashSet()
+                        : [];
+                    matchedIndexes.UnionWith(UserTransferRuleMatcher.FindMatchedIndexes(
+                        candidateTransactions,
+                        crossBankRules));
+                    return matchedIndexes;
+                });
+        }
+
+        /// <inheritdoc />
+        public Task<IReadOnlyList<ZInTransferRule>> GetTransferRulesAsync(CancellationToken ct = default)
+        {
+            return _transferRuleService.GetAsync(ct);
+        }
+
+        /// <inheritdoc />
+        public Task<ZInTransferRule> CreateTransferRuleAsync(
+            SaveZInTransferRuleRequest request,
+            CancellationToken ct = default)
+        {
+            return _transferRuleService.CreateAsync(request, ct);
+        }
+
+        /// <inheritdoc />
+        public Task<ZInTransferRule> UpdateTransferRuleAsync(
+            int ruleId,
+            SaveZInTransferRuleRequest request,
+            CancellationToken ct = default)
+        {
+            return _transferRuleService.UpdateAsync(ruleId, request, ct);
+        }
+
+        /// <inheritdoc />
+        public Task DeleteTransferRuleAsync(int ruleId, CancellationToken ct = default)
+        {
+            return _transferRuleService.DeleteAsync(ruleId, ct);
         }
 
         /// <inheritdoc />

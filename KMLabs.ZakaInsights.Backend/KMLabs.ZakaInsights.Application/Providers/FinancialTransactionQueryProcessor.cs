@@ -9,7 +9,8 @@ namespace KMLabs.ZakaInsights.Application.Providers
             IReadOnlyList<ZInTransaction> transactions,
             ZInTransactionFilter filter,
             Func<IReadOnlyList<ZInTransaction>, IReadOnlySet<int>>? internalTransferMatcher = null,
-            bool includeUnprocessedTransactions = true)
+            bool includeUnprocessedTransactions = true,
+            Func<IReadOnlyList<ZInTransaction>, IReadOnlySet<int>>? crossBankTransferMatcher = null)
         {
             var filtered = transactions
                 .Where(transaction => includeUnprocessedTransactions || HasMoneyField(transaction))
@@ -21,25 +22,8 @@ namespace KMLabs.ZakaInsights.Application.Providers
                 .Where(transaction => MatchesRange(transaction.Balance, filter.MinimumBalance, filter.MaximumBalance))
                 .ToList();
 
-            if (internalTransferMatcher != null)
-            {
-                var reportableTransactions = filtered
-                    .Select((transaction, index) => new { transaction, index })
-                    .Where(item => item.transaction.IsReportable)
-                    .ToList();
-                var matchedIndexes = internalTransferMatcher(reportableTransactions.Select(item => item.transaction).ToList());
-                foreach (var matchedIndex in matchedIndexes)
-                {
-                    if (matchedIndex >= 0 && matchedIndex < reportableTransactions.Count)
-                    {
-                        var filteredIndex = reportableTransactions[matchedIndex].index;
-                        filtered[filteredIndex] = filtered[filteredIndex] with
-                        {
-                            IsMatchedInternalTransfer = true
-                        };
-                    }
-                }
-            }
+            ApplyTransferMatches(filtered, internalTransferMatcher, false);
+            ApplyTransferMatches(filtered, crossBankTransferMatcher, true);
 
             var aggregateTransactions = filtered
                 .Where(transaction => transaction.IsReportable && !transaction.IsMatchedInternalTransfer)
@@ -72,6 +56,38 @@ namespace KMLabs.ZakaInsights.Application.Providers
                     (transaction.Fee.HasValue && transaction.Fee.Value != 0m),
                 _ => true
             };
+        }
+
+        private static void ApplyTransferMatches(
+            IList<ZInTransaction> transactions,
+            Func<IReadOnlyList<ZInTransaction>, IReadOnlySet<int>>? matcher,
+            bool isCrossBank)
+        {
+            if (matcher == null)
+            {
+                return;
+            }
+
+            var candidates = transactions
+                .Select((transaction, index) => new { transaction, index })
+                .Where(item => item.transaction.IsReportable && !item.transaction.IsMatchedInternalTransfer)
+                .ToList();
+            var matchedIndexes = matcher(candidates.Select(item => item.transaction).ToList());
+
+            foreach (var matchedIndex in matchedIndexes)
+            {
+                if (matchedIndex < 0 || matchedIndex >= candidates.Count)
+                {
+                    continue;
+                }
+
+                var transactionIndex = candidates[matchedIndex].index;
+                transactions[transactionIndex] = transactions[transactionIndex] with
+                {
+                    IsMatchedInternalTransfer = true,
+                    IsMatchedCrossBankTransfer = isCrossBank
+                };
+            }
         }
 
         private static bool HasMoneyField(ZInTransaction transaction)

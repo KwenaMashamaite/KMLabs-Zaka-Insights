@@ -7,6 +7,7 @@ using KMLabs.ZakaInsights.DataAccess.Documents.Context;
 using KMLabs.ZakaInsights.DataAccess.Loans.CreditCards.Context;
 using KMLabs.ZakaInsights.DataAccess.Salary.Context;
 using KMLabs.ZakaInsights.DataAccess.Savings.Context;
+using KMLabs.ZakaInsights.DataAccess.Transfers.Context;
 using KMLabs.ZakaInsights.DataAccess.Interfaces;
 using KMLabs.ZakaInsights.DataAccess.Security;
 using Microsoft.EntityFrameworkCore;
@@ -106,6 +107,12 @@ public static class ServiceCollectionExtensions
                 b.MigrationsHistoryTable("__EFMigrationsHistory", "loans_credit_cards"));
         });
 
+        services.AddDbContext<TransfersDbContext>(options =>
+        {
+            options.UseNpgsql(connectionString, b =>
+                b.MigrationsHistoryTable("__EFMigrationsHistory", "transfers"));
+        });
+
         return services;
     }
 
@@ -150,6 +157,9 @@ public static class ServiceCollectionExtensions
 
         var creditCardsDb = scope.ServiceProvider.GetRequiredService<CreditCardsDbContext>();
         await creditCardsDb.Database.MigrateAsync();
+
+        var transfersDb = scope.ServiceProvider.GetRequiredService<TransfersDbContext>();
+        await transfersDb.Database.MigrateAsync();
 
         var encryptionMigration = scope.ServiceProvider.GetRequiredService<IDataEncryptionMigrationService>();
         await encryptionMigration.ApplyAsync();

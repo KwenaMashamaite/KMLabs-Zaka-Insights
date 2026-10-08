@@ -12,6 +12,7 @@ using CapitecCategoryOverrideRuleEntity = KMLabs.ZakaInsights.DataAccess.Banks.C
 using DiscoveryCategoryOverrideRuleEntity = KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Entities.DiscoveryTransactionCategoryOverrideRule;
 using CapitecNameRuleEntity = KMLabs.ZakaInsights.DataAccess.Banks.Capitec.Entities.TransactionNameRule;
 using DiscoveryNameRuleEntity = KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Entities.DiscoveryTransactionNameRule;
+using TransferRuleEntity = KMLabs.ZakaInsights.DataAccess.Transfers.Entities.TransferRule;
 
 namespace KMLabs.ZakaInsights.Application.Mapping
 {
@@ -108,6 +109,8 @@ namespace KMLabs.ZakaInsights.Application.Mapping
                 .ForCtorParam(nameof(ZInTransactionNameRule.Provider), options => options.MapFrom(_ => FinancialProviders.Capitec.Key));
             CreateMap<DiscoveryNameRuleEntity, ZInTransactionNameRule>()
                 .ForCtorParam(nameof(ZInTransactionNameRule.Provider), options => options.MapFrom(_ => FinancialProviders.Discovery.Key));
+
+            CreateMap<TransferRuleEntity, ZInTransferRule>();
 
             CreateMap<BankCreditUtilizationInfo, ZInCreditUtilization>()
                 .ConvertUsing(MapCreditUtilization);

@@ -90,6 +90,7 @@ namespace KMLabs.ZakaInsights.Application.Extensions
             services.AddScoped<ITransactionCategorizationService, TransactionCategorizationService>();
             services.AddScoped<ICustomTransactionCategoryService, CustomTransactionCategoryService>();
             services.AddScoped<IUserSettingsService, UserSettingsService>();
+            services.AddScoped<ITransferRuleService, TransferRuleService>();
             services.AddAutoMapper(_ => { }, typeof(FinancialMappingProfile).Assembly);
             services.AddScoped<IFinancialProviderAdapter, CapitecFinancialProviderAdapter>();
             services.AddScoped<IFinancialProviderAdapter, DiscoveryFinancialProviderAdapter>();
