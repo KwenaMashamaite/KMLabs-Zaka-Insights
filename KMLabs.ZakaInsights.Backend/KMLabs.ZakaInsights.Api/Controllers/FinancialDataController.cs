@@ -590,6 +590,18 @@ namespace KMLabs.ZakaInsights.Api.Controllers
                 rules));
         }
 
+        /// <summary>Gets the built-in transfer matching rules and their enabled state.</summary>
+        /// <param name="ct">Stops the request when the client disconnects.</param>
+        /// <returns>The transfer rules implemented by the application.</returns>
+        [HttpGet("system-transfer-rules")]
+        public async Task<IActionResult> GetSystemTransferRules(CancellationToken ct)
+        {
+            var rules = await _financialDataService.GetSystemTransferRulesAsync(ct);
+            return Ok(ApiResponse<IReadOnlyList<ZInSystemTransferRule>>.SuccessResponse(
+                "System transfer rules retrieved successfully.",
+                rules));
+        }
+
         /// <summary>Creates a transfer rule from selected source and destination transactions.</summary>
         /// <param name="request">The selected accounts, transactions, type, and application scope.</param>
         /// <param name="ct">Stops the request when the client disconnects.</param>

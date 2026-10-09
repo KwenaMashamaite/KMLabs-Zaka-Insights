@@ -203,6 +203,48 @@ public sealed class DiscoveryFinancialProviderAdapterTests
     }
 
     [Test]
+    public async Task QueryTransactionsAsync_WithCreditCardOverduePayment_MarksActualMoneyDirections()
+    {
+        var transactionDate = new DateTime(2026, 9, 29);
+        var overduePayment = CreateTransaction(1, 100m, true) with
+        {
+            AccountNumber = "12190923806",
+            Date = transactionDate,
+            Type = "Re-direct",
+            OriginalType = "Re-direct",
+            Details = "Payment of overdue amount",
+            OriginalDetails = "Payment of overdue amount"
+        };
+        var availableBalanceTransfer = CreateTransaction(2, 100m, false) with
+        {
+            AccountNumber = "11038572320",
+            Date = transactionDate,
+            Type = "Re-direct",
+            OriginalType = "Re-direct",
+            Details = "Transfer from available balance to account...3806",
+            OriginalDetails = "Transfer from available balance to account...3806"
+        };
+        _bankService.GetTransactionsAsync(
+                Arg.Any<DiscoveryBankTransactionFilter>(),
+                Arg.Any<CancellationToken>())
+            .Returns([overduePayment, availableBalanceTransfer]);
+        _settingsService.IsInternalTransferMatchingEnabledAsync(Arg.Any<CancellationToken>())
+            .Returns(true);
+
+        var result = await _adapter.QueryTransactionsAsync(
+            new ZInTransactionFilter(),
+            CancellationToken.None);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.Transactions, Has.All.Property("IsMatchedInternalTransfer").True);
+            Assert.That(result.Transactions.Single(transaction => transaction.Id == 1).MoneyIn, Is.EqualTo(100m));
+            Assert.That(result.Transactions.Single(transaction => transaction.Id == 2).MoneyOut, Is.EqualTo(100m));
+            Assert.That(result.Summaries, Has.All.Property("Total").EqualTo(0m));
+        });
+    }
+
+    [Test]
     public async Task QueryTransactionsAsync_WhenInterAccountMatchingIsDisabled_DoesNotMarkEligiblePair()
     {
         var outgoing = CreateTransaction(1, 125m, false) with

@@ -291,6 +291,56 @@ public sealed class FinancialDataServiceTests
     }
 
     [Test]
+    public async Task GetSystemTransferRulesAsync_ReadsSharedContextSettingsSequentially()
+    {
+        var activeSettingReads = 0;
+
+        async Task<bool> ReadSettingAsync(bool value)
+        {
+            var concurrentReads = Interlocked.Increment(ref activeSettingReads);
+            try
+            {
+                if (concurrentReads > 1)
+                {
+                    throw new InvalidOperationException("Concurrent settings query detected.");
+                }
+
+                await Task.Yield();
+                return value;
+            }
+            finally
+            {
+                Interlocked.Decrement(ref activeSettingReads);
+            }
+        }
+
+        var expected = new[]
+        {
+            new ZInSystemTransferRule(
+                "discovery-credit-card-overdue-payment",
+                "Credit-card overdue payment",
+                "Discovery",
+                Domain.Financial.TransferRuleType.InterAccount,
+                "Source",
+                "Destination",
+                "Requirements",
+                true)
+        };
+        _settingsService.IsInternalTransferMatchingEnabledAsync(Arg.Any<CancellationToken>())
+            .Returns(_ => ReadSettingAsync(true));
+        _settingsService.IsCrossBankTransferMatchingEnabledAsync(Arg.Any<CancellationToken>())
+            .Returns(_ => ReadSettingAsync(false));
+        _transferRuleService.GetSystemAsync(true, false, Arg.Any<CancellationToken>())
+            .Returns(expected);
+
+        var result = await _service.GetSystemTransferRulesAsync();
+
+        Assert.That(result, Is.SameAs(expected));
+        await _transferRuleService.Received(1)
+            .GetSystemAsync(true, false, Arg.Any<CancellationToken>());
+    }
+
+    [Test]
     public async Task QueryTransactionsAsync_DelegatesEachCompleteProviderRequestAndToken()
     {
         using var cancellationSource = new CancellationTokenSource();

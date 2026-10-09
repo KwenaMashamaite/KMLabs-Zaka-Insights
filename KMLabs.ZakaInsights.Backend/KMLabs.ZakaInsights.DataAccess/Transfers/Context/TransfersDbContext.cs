@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace KMLabs.ZakaInsights.DataAccess.Transfers.Context
 {
-    /// <summary>Provides persistence for customer-defined transfer matching rules.</summary>
+    /// <summary>Provides persistence for system and customer-defined transfer matching rules.</summary>
     public sealed class TransfersDbContext : DbContext
     {
         private readonly IDataEncryptor _dataEncryptor;
@@ -23,6 +23,9 @@ namespace KMLabs.ZakaInsights.DataAccess.Transfers.Context
 
         /// <summary>Gets customer-defined transfer rules.</summary>
         public DbSet<TransferRule> TransferRules => Set<TransferRule>();
+
+        /// <summary>Gets the built-in transfer rule definitions.</summary>
+        public DbSet<SystemTransferRule> SystemTransferRules => Set<SystemTransferRule>();
 
         /// <inheritdoc />
         protected override void OnModelCreating(ModelBuilder modelBuilder)

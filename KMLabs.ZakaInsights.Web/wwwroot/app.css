@@ -2793,6 +2793,13 @@ body.dark-mode .apexcharts-menu-item:hover {
 .user-transfer-rules-table th:nth-child(5) { width: 14%; }
 .user-transfer-rules-table th:nth-child(6) { width: 12%; }
 
+.transfer-rules-table:not(.user-transfer-rules-table) th:nth-child(1) { width: 15%; }
+.transfer-rules-table:not(.user-transfer-rules-table) th:nth-child(2) { width: 9%; }
+.transfer-rules-table:not(.user-transfer-rules-table) th:nth-child(3),
+.transfer-rules-table:not(.user-transfer-rules-table) th:nth-child(4) { width: 21%; }
+.transfer-rules-table:not(.user-transfer-rules-table) th:nth-child(5) { width: 25%; }
+.transfer-rules-table:not(.user-transfer-rules-table) th:nth-child(6) { width: 9%; }
+
 .transfer-rule-pattern {
     display: grid;
     gap: 4px;

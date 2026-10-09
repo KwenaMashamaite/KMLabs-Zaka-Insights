@@ -111,26 +111,26 @@ namespace KMLabs.ZakaInsights.Application.Providers
                 usedInterestAdjustmentIncomingIndexes.Add(match.Index);
             }
 
-            var availableBalanceIncoming = parsed
+            var overduePaymentIncoming = parsed
                 .Where(transfer =>
                     transfer.IsMoneyIn &&
                     transfer.Kind == TransferKind.CreditCardOverduePayment)
                 .ToList();
-            var usedAvailableBalanceIncomingIndexes = new HashSet<int>();
+            var usedOverduePaymentIncomingIndexes = new HashSet<int>();
 
             foreach (var outgoing in parsed.Where(transfer =>
                          !transfer.IsMoneyIn &&
                          transfer.Kind == TransferKind.CreditCardOverduePayment))
             {
-                var match = availableBalanceIncoming.FirstOrDefault(candidate =>
-                    !usedAvailableBalanceIncomingIndexes.Contains(candidate.Index) &&
+                var match = overduePaymentIncoming.FirstOrDefault(candidate =>
+                    !usedOverduePaymentIncomingIndexes.Contains(candidate.Index) &&
                     candidate.Date.Date == outgoing.Date.Date &&
                     candidate.Amount == outgoing.Amount &&
                     !string.Equals(
                         candidate.AccountNumber,
                         outgoing.AccountNumber,
                         StringComparison.OrdinalIgnoreCase) &&
-                    candidate.ReferencedAccountSuffix == outgoing.AccountSuffix);
+                    outgoing.ReferencedAccountSuffix == candidate.AccountSuffix);
 
                 if (match == null)
                 {
@@ -139,7 +139,7 @@ namespace KMLabs.ZakaInsights.Application.Providers
 
                 matchedIndexes.Add(outgoing.Index);
                 matchedIndexes.Add(match.Index);
-                usedAvailableBalanceIncomingIndexes.Add(match.Index);
+                usedOverduePaymentIncomingIndexes.Add(match.Index);
             }
 
             return matchedIndexes;
@@ -254,7 +254,7 @@ namespace KMLabs.ZakaInsights.Application.Providers
                 return null;
             }
 
-            if (!transaction.IsMoneyIn && string.Equals(
+            if (transaction.IsMoneyIn && string.Equals(
                     transaction.Description.Trim(),
                     "Payment of overdue amount",
                     StringComparison.OrdinalIgnoreCase))
@@ -266,7 +266,7 @@ namespace KMLabs.ZakaInsights.Application.Providers
                     null,
                     transaction.Date,
                     Math.Abs(transaction.Amount),
-                    false,
+                    true,
                     TransferKind.CreditCardOverduePayment,
                     TransferDirection.To);
             }
@@ -275,7 +275,7 @@ namespace KMLabs.ZakaInsights.Application.Providers
             var referencedAccountSuffix = match.Success
                 ? LastFourDigits(match.Groups["reference"].Value)
                 : null;
-            if (!transaction.IsMoneyIn || referencedAccountSuffix == null)
+            if (transaction.IsMoneyIn || referencedAccountSuffix == null)
             {
                 return null;
             }
@@ -287,7 +287,7 @@ namespace KMLabs.ZakaInsights.Application.Providers
                 referencedAccountSuffix,
                 transaction.Date,
                 Math.Abs(transaction.Amount),
-                true,
+                false,
                 TransferKind.CreditCardOverduePayment,
                 TransferDirection.From);
         }

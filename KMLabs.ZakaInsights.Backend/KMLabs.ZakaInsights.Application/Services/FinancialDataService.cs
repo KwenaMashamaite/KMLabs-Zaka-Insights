@@ -251,6 +251,21 @@ namespace KMLabs.ZakaInsights.Application.Services
         }
 
         /// <inheritdoc />
+        public async Task<IReadOnlyList<ZInSystemTransferRule>> GetSystemTransferRulesAsync(
+            CancellationToken ct = default)
+        {
+            var internalTransferMatchingEnabled = await _userSettingsService
+                .IsInternalTransferMatchingEnabledAsync(ct);
+            var crossBankTransferMatchingEnabled = await _userSettingsService
+                .IsCrossBankTransferMatchingEnabledAsync(ct);
+
+            return await _transferRuleService.GetSystemAsync(
+                internalTransferMatchingEnabled,
+                crossBankTransferMatchingEnabled,
+                ct);
+        }
+
+        /// <inheritdoc />
         public Task<ZInTransferRule> CreateTransferRuleAsync(
             SaveZInTransferRuleRequest request,
             CancellationToken ct = default)

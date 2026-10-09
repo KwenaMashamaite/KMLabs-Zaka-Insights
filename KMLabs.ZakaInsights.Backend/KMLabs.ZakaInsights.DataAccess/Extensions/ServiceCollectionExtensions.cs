@@ -8,6 +8,7 @@ using KMLabs.ZakaInsights.DataAccess.Loans.CreditCards.Context;
 using KMLabs.ZakaInsights.DataAccess.Salary.Context;
 using KMLabs.ZakaInsights.DataAccess.Savings.Context;
 using KMLabs.ZakaInsights.DataAccess.Transfers.Context;
+using KMLabs.ZakaInsights.DataAccess.Transfers.Seeding;
 using KMLabs.ZakaInsights.DataAccess.Interfaces;
 using KMLabs.ZakaInsights.DataAccess.Security;
 using Microsoft.EntityFrameworkCore;
@@ -110,7 +111,9 @@ public static class ServiceCollectionExtensions
         services.AddDbContext<TransfersDbContext>(options =>
         {
             options.UseNpgsql(connectionString, b =>
-                b.MigrationsHistoryTable("__EFMigrationsHistory", "transfers"));
+                    b.MigrationsHistoryTable("__EFMigrationsHistory", "transfers"))
+                .UseSeeding(SystemTransferRuleSeeder.Seed)
+                .UseAsyncSeeding(SystemTransferRuleSeeder.SeedAsync);
         });
 
         return services;

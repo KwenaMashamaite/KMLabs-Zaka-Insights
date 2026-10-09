@@ -280,6 +280,12 @@ namespace KMLabs.ZakaInsights.Application.Interfaces
         /// <returns>The user's transfer rules.</returns>
         Task<IReadOnlyList<ZInTransferRule>> GetTransferRulesAsync(CancellationToken ct = default);
 
+        /// <summary>Gets the built-in transfer matching rules and their current enabled state.</summary>
+        /// <param name="ct">Stops the operation when cancellation is requested.</param>
+        /// <returns>The system-defined transfer rules.</returns>
+        Task<IReadOnlyList<ZInSystemTransferRule>> GetSystemTransferRulesAsync(
+            CancellationToken ct = default);
+
         /// <summary>Creates a customer-defined transfer rule from selected transactions.</summary>
         /// <param name="request">The selected accounts, transactions, type, and application scope.</param>
         /// <param name="ct">Stops the operation when cancellation is requested.</param>

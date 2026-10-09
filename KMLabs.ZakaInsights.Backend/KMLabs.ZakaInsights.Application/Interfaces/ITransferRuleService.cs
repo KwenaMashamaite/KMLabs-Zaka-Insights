@@ -10,6 +10,16 @@ namespace KMLabs.ZakaInsights.Application.Interfaces
         /// <returns>The user's transfer rules ordered by most recently updated.</returns>
         Task<IReadOnlyList<ZInTransferRule>> GetAsync(CancellationToken ct = default);
 
+        /// <summary>Gets persisted system transfer rules with the signed-in user's enabled state.</summary>
+        /// <param name="internalTransferMatchingEnabled">Whether inter-account system matching is enabled.</param>
+        /// <param name="crossBankTransferMatchingEnabled">Whether cross-bank system matching is enabled.</param>
+        /// <param name="ct">Stops the operation when cancellation is requested.</param>
+        /// <returns>The system transfer rules ordered by identifier.</returns>
+        Task<IReadOnlyList<ZInSystemTransferRule>> GetSystemAsync(
+            bool internalTransferMatchingEnabled,
+            bool crossBankTransferMatchingEnabled,
+            CancellationToken ct = default);
+
         /// <summary>Creates a rule from the selected source and destination transactions.</summary>
         /// <param name="request">The selected accounts, transactions, type, and application scope.</param>
         /// <param name="ct">Stops the operation when cancellation is requested.</param>

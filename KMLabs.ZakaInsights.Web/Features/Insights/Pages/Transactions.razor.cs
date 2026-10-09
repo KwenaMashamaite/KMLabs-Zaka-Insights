@@ -1,7 +1,6 @@
 using KMLabs.ZakaInsights.DTOs.Banking.Common;
 using KMLabs.ZakaInsights.DTOs.Categorization;
 using KMLabs.ZakaInsights.DTOs.Financial;
-using KMLabs.ZakaInsights.DTOs.Settings;
 using KMLabs.ZakaInsights.Domain.Financial;
 using KMLabs.ZakaInsights.Domain.Providers;
 using KMLabs.ZakaInsights.DTOs.Rules;
@@ -265,11 +264,11 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
         private string? transactionNameRulesErrorMessage;
         private string? transactionNameRuleSearch;
         private IReadOnlyList<ZInTransferRule> transferRules = Array.Empty<ZInTransferRule>();
+        private IReadOnlyList<ZInSystemTransferRule> systemTransferRules = Array.Empty<ZInSystemTransferRule>();
         private IReadOnlyList<ZInAccount> transferAccountOptions = Array.Empty<ZInAccount>();
         private IReadOnlyList<ZInTransaction> sourceTransferTransactions = Array.Empty<ZInTransaction>();
         private IReadOnlyList<ZInTransaction> destinationTransferTransactions = Array.Empty<ZInTransaction>();
         private TransferWorkspaceView transferWorkspaceView = TransferWorkspaceView.System;
-        private FinancialSettings? transferFinancialSettings;
         private ZInTransferRule? editingTransferRule;
         private ZInTransferRule? transferRulePendingDeletion;
         private bool isTransferRuleDialogOpen;
@@ -2234,25 +2233,25 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
             {
                 var rulesTask = ZakaInsightsClient.GetAsync<IReadOnlyList<ZInTransferRule>>(
                     "api/financial-data/transfer-rules");
+                var systemRulesTask = ZakaInsightsClient.GetAsync<IReadOnlyList<ZInSystemTransferRule>>(
+                    "api/financial-data/system-transfer-rules");
                 var accountsTask = ZakaInsightsClient.GetAsync<IReadOnlyList<ZInAccount>>(
                     "api/financial-data/accounts");
-                var settingsTask = ZakaInsightsClient.GetAsync<FinancialSettings>(
-                    "api/settings/financial");
 
-                await Task.WhenAll(rulesTask, accountsTask, settingsTask);
+                await Task.WhenAll(rulesTask, systemRulesTask, accountsTask);
                 transferRules = await rulesTask;
+                systemTransferRules = await systemRulesTask;
                 transferAccountOptions = (await accountsTask)
                     .OrderBy(account => FormatProviderName(account.Provider))
                     .ThenBy(account => account.AccountType)
                     .ThenBy(account => account.AccountNumber)
                     .ToList();
-                transferFinancialSettings = await settingsTask;
             }
             catch (Exception ex)
             {
                 transferRules = [];
+                systemTransferRules = [];
                 transferAccountOptions = [];
-                transferFinancialSettings = null;
                 transferRulesErrorMessage = ex.Message;
             }
             finally

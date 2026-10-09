@@ -974,31 +974,33 @@
                                             <tr>
                                                 <th>Rule</th>
                                                 <th>Type</th>
-                                                <th>How it matches</th>
+                                                <th>Source transaction</th>
+                                                <th>Destination transaction</th>
+                                                <th>Match requirements</th>
                                                 <th>Status</th>
                                             </tr>
                                         </thead>
                                         <tbody>
-                                            <tr>
-                                                <td><strong>Same-bank account transfers</strong></td>
-                                                <td>Inter-account</td>
-                                                <td>Recognised bank transaction patterns between accounts at the same provider.</td>
-                                                <td>
-                                                    <span class="transfer-rule-status @(transferFinancialSettings?.InternalTransferMatchingEnabled == true ? "enabled" : string.Empty)">
-                                                        @(transferFinancialSettings?.InternalTransferMatchingEnabled == true ? "Enabled" : "Disabled")
-                                                    </span>
-                                                </td>
-                                            </tr>
-                                            <tr>
-                                                <td><strong>Transfers between banks</strong></td>
-                                                <td>Cross-bank</td>
-                                                <td>Recognised transfers between accounts at different providers.</td>
-                                                <td>
-                                                    <span class="transfer-rule-status @(transferFinancialSettings?.CrossBankTransferMatchingEnabled == true ? "enabled" : string.Empty)">
-                                                        @(transferFinancialSettings?.CrossBankTransferMatchingEnabled == true ? "Enabled" : "Disabled")
-                                                    </span>
-                                                </td>
-                                            </tr>
+                                            @foreach (var rule in systemTransferRules)
+                                            {
+                                                <tr>
+                                                    <td>
+                                                        <div class="transfer-rule-pattern">
+                                                            <strong>@rule.Name</strong>
+                                                            <span>@rule.Provider</span>
+                                                        </div>
+                                                    </td>
+                                                    <td>@FormatTransferRuleType(rule.Type)</td>
+                                                    <td>@rule.SourcePattern</td>
+                                                    <td>@rule.DestinationPattern</td>
+                                                    <td>@rule.MatchRequirements</td>
+                                                    <td>
+                                                        <span class="transfer-rule-status @(rule.IsEnabled ? "enabled" : string.Empty)">
+                                                            @(rule.IsEnabled ? "Enabled" : "Disabled")
+                                                        </span>
+                                                    </td>
+                                                </tr>
+                                            }
                                         </tbody>
                                     </table>
                                 </div>
