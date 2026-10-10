@@ -1,7 +1,7 @@
+using KMLabs.ZakaInsights.DTOs.Agent;
 using KMLabs.ZakaInsights.Web.Clients;
 using Markdig;
 using Microsoft.AspNetCore.Components;
-using Microsoft.AspNetCore.Components.Web;
 using Microsoft.JSInterop;
 using System.Text.Json;
 
@@ -9,13 +9,12 @@ namespace KMLabs.ZakaInsights.Web.Features.Chat.Pages
 {
     public partial class Chat : IAsyncDisposable
     {
-        private const string SessionIdPrefix = "[SESSION:";
-        private const string SessionIdSuffix = "]";
         private const string StorageKeyMessages = "chat_messages";
         private const string StorageKeySessionId = "chat_session_id";
 
         private static readonly MarkdownPipeline MarkdownPipeline = new MarkdownPipelineBuilder()
             .UseAdvancedExtensions()
+            .DisableHtml()
             .Build();
 
         [Inject] private IAgentClient AgentClient { get; set; } = default!;
@@ -24,10 +23,10 @@ namespace KMLabs.ZakaInsights.Web.Features.Chat.Pages
         private readonly List<ChatMessage> _messages = [];
         private string? _draftMessage;
         private string? _sessionId;
-        private bool _isStreaming;
+        private bool _isResponding;
         private string? _errorMessage;
         private ElementReference _messagesContainer;
-        private CancellationTokenSource? _streamCts;
+        private CancellationTokenSource? _responseCts;
 
         protected override void OnInitialized()
         {
@@ -36,13 +35,13 @@ namespace KMLabs.ZakaInsights.Web.Features.Chat.Pages
 
         protected override async Task OnAfterRenderAsync(bool firstRender)
         {
-            if (!firstRender)
+            if (firstRender)
             {
-                return;
+                await RestoreFromStorageAsync();
+                StateHasChanged();
             }
 
-            await RestoreFromStorageAsync();
-            StateHasChanged();
+            await JS.InvokeVoidAsync("chatComposer.attach", "chat-message-input");
         }
 
         private async Task RestoreFromStorageAsync()
@@ -63,7 +62,8 @@ namespace KMLabs.ZakaInsights.Web.Features.Chat.Pages
                         {
                             _messages.Add(new ChatMessage(
                                 m.IsUser ? Role.User : Role.Assistant,
-                                m.Text));
+                                m.Text,
+                                m.Response));
                         }
                         return;
                     }
@@ -71,19 +71,17 @@ namespace KMLabs.ZakaInsights.Web.Features.Chat.Pages
             }
             catch
             {
-                // Storage unavailable — fall through to default greeting
+                // Storage unavailable — keep the conversation empty
             }
-
-            _messages.Add(new ChatMessage(
-                Role.Assistant,
-                "Hi, I'm your ZakaInsights assistant. Ask me anything about your finances — spending patterns, account balances, transaction history, and more."));
         }
 
         private async Task PersistToStorageAsync()
         {
             try
             {
-                var stored = _messages.Select(m => new StoredMessage(m.IsUser, m.Text)).ToList();
+                var stored = _messages
+                    .Select(message => new StoredMessage(message.IsUser, message.Text, message.Response))
+                    .ToList();
                 var json = JsonSerializer.Serialize(stored);
                 await JS.InvokeVoidAsync("chatStorage.save", StorageKeyMessages, json);
 
@@ -99,7 +97,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Chat.Pages
         {
             var text = _draftMessage?.Trim();
 
-            if (string.IsNullOrWhiteSpace(text) || _isStreaming)
+            if (string.IsNullOrWhiteSpace(text) || _isResponding)
             {
                 return;
             }
@@ -111,32 +109,22 @@ namespace KMLabs.ZakaInsights.Web.Features.Chat.Pages
             var assistantMessage = new ChatMessage(Role.Assistant, string.Empty);
             _messages.Add(assistantMessage);
 
-            _streamCts = new CancellationTokenSource();
-            _isStreaming = true;
+            _responseCts = new CancellationTokenSource();
+            _isResponding = true;
             StateHasChanged();
             await ScrollToBottomAsync();
 
             try
             {
-                await foreach (var chunk in AgentClient.StreamAsync(text, _sessionId, _streamCts.Token))
-                {
-                    if (chunk.StartsWith(SessionIdPrefix, StringComparison.Ordinal) &&
-                        chunk.EndsWith(SessionIdSuffix, StringComparison.Ordinal))
-                    {
-                        _sessionId = chunk[SessionIdPrefix.Length..^SessionIdSuffix.Length];
-                        continue;
-                    }
-
-                    assistantMessage.AppendChunk(chunk);
-                    StateHasChanged();
-                    await ScrollToBottomAsync();
-                }
+                var result = await AgentClient.SendAsync(text, _sessionId, _responseCts.Token);
+                _sessionId = result.SessionId;
+                assistantMessage.SetResponse(result.Response);
 
                 await PersistToStorageAsync();
             }
             catch (OperationCanceledException)
             {
-                // Partial response left as-is; persist what we have
+                _messages.Remove(assistantMessage);
                 await PersistToStorageAsync();
             }
             catch (Exception ex)
@@ -146,25 +134,25 @@ namespace KMLabs.ZakaInsights.Web.Features.Chat.Pages
             }
             finally
             {
-                _isStreaming = false;
-                _streamCts?.Dispose();
-                _streamCts = null;
+                _isResponding = false;
+                _responseCts?.Dispose();
+                _responseCts = null;
                 StateHasChanged();
                 await ScrollToBottomAsync();
             }
         }
 
-        private void CancelStream() => _streamCts?.Cancel();
+        private void CancelResponse()
+        {
+            _responseCts?.Cancel();
+        }
 
         private async Task ClearConversationAsync()
         {
-            _streamCts?.Cancel();
+            _responseCts?.Cancel();
             _messages.Clear();
             _sessionId = null;
             _errorMessage = null;
-            _messages.Add(new ChatMessage(
-                Role.Assistant,
-                "Conversation cleared. Ask me anything about your finances."));
 
             try
             {
@@ -172,14 +160,8 @@ namespace KMLabs.ZakaInsights.Web.Features.Chat.Pages
                 await JS.InvokeVoidAsync("chatStorage.remove", StorageKeySessionId);
             }
             catch { }
-        }
 
-        private async Task HandleKeyDownAsync(KeyboardEventArgs args)
-        {
-            if (args.Key == "Enter" && !args.ShiftKey)
-            {
-                await SendMessageAsync();
-            }
+            StateHasChanged();
         }
 
         private async Task ScrollToBottomAsync()
@@ -197,22 +179,32 @@ namespace KMLabs.ZakaInsights.Web.Features.Chat.Pages
 
         public async ValueTask DisposeAsync()
         {
-            _streamCts?.Cancel();
-            _streamCts?.Dispose();
+            _responseCts?.Cancel();
+            _responseCts?.Dispose();
             await ValueTask.CompletedTask;
         }
 
         private enum Role { User, Assistant }
 
-        private sealed class ChatMessage(Role role, string text)
+        private sealed class ChatMessage(
+            Role role,
+            string text,
+            FinancialChatResponse? response = null)
         {
             public Role Role { get; } = role;
             public bool IsUser => Role == Role.User;
-            public string Text { get; private set; } = text;
+            public string Text { get; } = text;
+            public FinancialChatResponse? Response { get; private set; } = response;
 
-            public void AppendChunk(string chunk) => Text += chunk;
+            public void SetResponse(FinancialChatResponse response)
+            {
+                Response = response;
+            }
         }
 
-        private sealed record StoredMessage(bool IsUser, string Text);
+        private sealed record StoredMessage(
+            bool IsUser,
+            string Text,
+            FinancialChatResponse? Response = null);
     }
 }

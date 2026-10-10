@@ -11,9 +11,9 @@ using System.ClientModel;
 namespace KMLabs.ZakaInsights.Agents.Agents
 {
     /// <summary>
-    /// Builds a configured <see cref="ChatClientAgent"/> with all registered bank tools and
-    /// chat history wired up. Adding a new bank integration only requires registering a new
-    /// <see cref="IBankToolProvider"/> — this factory picks it up automatically.
+    /// Builds a configured <see cref="ChatClientAgent"/> with all registered financial-data tools
+    /// and chat history wired up. Registered <see cref="IAgentToolProvider"/> implementations are
+    /// discovered automatically.
     /// </summary>
     public sealed class FinancialInsightsAgentFactory
     {
@@ -32,39 +32,42 @@ namespace KMLabs.ZakaInsights.Agents.Agents
 
 
         private readonly AgentOptions _options;
-        private readonly IEnumerable<IBankToolProvider> _bankToolProviders;
+        private readonly IEnumerable<IAgentToolProvider> _toolProviders;
         private readonly SessionChatHistoryProvider _historyProvider;
         private readonly ILogger<FinancialInsightsAgentFactory> _logger;
 
         public FinancialInsightsAgentFactory(
             IOptions<AgentOptions> options,
-            IEnumerable<IBankToolProvider> bankToolProviders,
+            IEnumerable<IAgentToolProvider> toolProviders,
             SessionChatHistoryProvider historyProvider,
             ILogger<FinancialInsightsAgentFactory> logger)
         {
             _options = options.Value;
-            _bankToolProviders = bankToolProviders;
+            _toolProviders = toolProviders;
             _historyProvider = historyProvider;
             _logger = logger;
         }
 
         public ChatClientAgent Create()
         {
-            var providerList = _bankToolProviders.ToList();
-            var bankNames = providerList.Select(p => p.BankName).ToList();
+            var providerList = _toolProviders.ToList();
+            var providerNames = providerList.Select(provider => provider.ProviderName).ToList();
 
             _logger.LogDebug(
-                "Creating agent with provider={Provider}, model={Model}, banks=[{Banks}]",
+                "Creating agent with provider={Provider}, model={Model}, data providers=[{DataProviders}]",
                 _options.Provider,
                 _options.Model,
-                string.Join(", ", bankNames));
+                string.Join(", ", providerNames));
 
             var tools = providerList
                 .SelectMany(provider => provider.GetTools())
                 .Cast<AITool>()
                 .ToList();
 
-            _logger.LogDebug("Registered {ToolCount} tools across {BankCount} bank(s).", tools.Count, providerList.Count);
+            _logger.LogDebug(
+                "Registered {ToolCount} tools across {ProviderCount} data provider(s).",
+                tools.Count,
+                providerList.Count);
 
             return BuildChatClient().AsAIAgent(new ChatClientAgentOptions
             {

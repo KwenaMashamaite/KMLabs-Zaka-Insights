@@ -1,7 +1,6 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
-using System.Runtime.CompilerServices;
 using System.Text;
 using KMLabs.ZakaInsights.Api.IntegrationTests.Support;
 using KMLabs.ZakaInsights.Application.Models;
@@ -24,8 +23,13 @@ internal sealed class AgentControllerIntegrationTests : AuthenticatedIntegration
     public void ConfigureAgent()
     {
         Factory.FinancialInsightsAgent
-            .StreamAsync(Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<CancellationToken>())
-            .Returns(Stream("Your spending ", "is on track.", "[SESSION:session-42]"));
+            .RunAsync(Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<CancellationToken>())
+            .Returns(new AgentChatResponse(
+                "session-42",
+                new FinancialChatResponse
+                {
+                    Summary = "Your spending is on track."
+                }));
     }
 
     [Test]
@@ -37,15 +41,63 @@ internal sealed class AgentControllerIntegrationTests : AuthenticatedIntegration
 
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
         _ = Factory.FinancialInsightsAgent.DidNotReceiveWithAnyArgs()
-            .StreamAsync(default!, default, default);
+            .RunAsync(default!, default, default);
     }
 
     [Test]
-    public async Task Chat_StreamsEscapedChunksSessionAndDoneSentinel()
+    public async Task Chat_WithValidMessage_ReturnsCompleteStructuredResponse()
     {
+        var structuredResponse = new AgentChatResponse(
+            "session-42",
+            new FinancialChatResponse
+            {
+                Summary = "You spent R1,490.00 across the selected dates.",
+                Metrics =
+                [
+                    new FinancialChatMetric
+                    {
+                        Label = "Money out",
+                        Value = "R1,490.00",
+                        Context = "Across 3 days",
+                        Tone = FinancialChatTone.Warning
+                    },
+                    new FinancialChatMetric
+                    {
+                        Label = "Money in",
+                        Value = "R31,835.26",
+                        Tone = FinancialChatTone.Positive
+                    }
+                ],
+                Table = new FinancialChatTable
+                {
+                    Title = "Daily movement",
+                    Columns = ["Date", "Money out", "Fees"],
+                    Rows =
+                    [
+                        new FinancialChatTableRow { Values = ["25 May 2026", "R1,002.19", "R2.00"] },
+                        new FinancialChatTableRow { Values = ["26 May 2026", "R351.93", "R0.00"] }
+                    ]
+                },
+                Details = ["Most spending was family support."],
+                Highlights =
+                [
+                    new FinancialChatHighlight
+                    {
+                        Title = "Largest outgoing",
+                        Detail = "Family Support was R1,000.00.",
+                        Tone = FinancialChatTone.Neutral
+                    }
+                ],
+                RelatedPage = new FinancialChatRelatedPage
+                {
+                    Label = "View transactions",
+                    Page = FinancialChatPage.Transactions
+                }
+            });
+
         Factory.FinancialInsightsAgent
-            .StreamAsync("Show progress", "existing-session", Arg.Any<CancellationToken>())
-            .Returns(Stream("Line one\nLine two", "[SESSION:session-42]"));
+            .RunAsync("Show progress", "existing-session", Arg.Any<CancellationToken>())
+            .Returns(structuredResponse);
         using var request = AuthorizedRequest(
             HttpMethod.Post,
             "/api/agent/chat",
@@ -56,25 +108,34 @@ internal sealed class AgentControllerIntegrationTests : AuthenticatedIntegration
             });
 
         var response = await Client.SendAsync(request);
+        var result = await response.Content.ReadFromJsonAsync<AgentChatResponse>();
 
-        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
-        Assert.That(response.Content.Headers.ContentType!.MediaType, Is.EqualTo("text/event-stream"));
-        Assert.That(
-            await response.Content.ReadAsStringAsync(),
-            Is.EqualTo(
-                "data: Line one Line two\n\n" +
-                "data: [SESSION:session-42]\n\n" +
-                "data: [DONE]\n\n"));
+        Assert.Multiple(() =>
+        {
+            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+            Assert.That(response.Content.Headers.ContentType!.MediaType, Is.EqualTo("application/json"));
+            Assert.That(result, Is.Not.Null);
+            Assert.That(result!.SessionId, Is.EqualTo("session-42"));
+            Assert.That(result.Response.Summary, Is.EqualTo(structuredResponse.Response.Summary));
+            Assert.That(result.Response.Metrics.Select(metric => metric.Value), Is.EqualTo(new[] { "R1,490.00", "R31,835.26" }));
+            Assert.That(result.Response.Metrics[0].Tone, Is.EqualTo(FinancialChatTone.Warning));
+            Assert.That(result.Response.Table!.Title, Is.EqualTo("Daily movement"));
+            Assert.That(result.Response.Table.Columns, Is.EqualTo(new[] { "Date", "Money out", "Fees" }));
+            Assert.That(result.Response.Table.Rows[1].Values, Is.EqualTo(new[] { "26 May 2026", "R351.93", "R0.00" }));
+            Assert.That(result.Response.Details, Is.EqualTo(new[] { "Most spending was family support." }));
+            Assert.That(result.Response.Highlights.Single().Detail, Is.EqualTo("Family Support was R1,000.00."));
+            Assert.That(result.Response.RelatedPage!.Page, Is.EqualTo(FinancialChatPage.Transactions));
+        });
         _ = Factory.FinancialInsightsAgent.Received(1)
-            .StreamAsync("Show progress", "existing-session", Arg.Any<CancellationToken>());
+            .RunAsync("Show progress", "existing-session", Arg.Any<CancellationToken>());
     }
 
     [Test]
-    public async Task Chat_WhenAgentFails_StreamsSafeErrorEventWithoutDoneSentinel()
+    public async Task Chat_WhenAgentFails_ReturnsInternalServerErrorEnvelope()
     {
         Factory.FinancialInsightsAgent
-            .StreamAsync("fail", null, Arg.Any<CancellationToken>())
-            .Returns(FailingStream());
+            .RunAsync("fail", null, Arg.Any<CancellationToken>())
+            .Returns<AgentChatResponse>(_ => throw new InvalidOperationException("Agent failed safely."));
         using var request = AuthorizedRequest(
             HttpMethod.Post,
             "/api/agent/chat",
@@ -82,14 +143,14 @@ internal sealed class AgentControllerIntegrationTests : AuthenticatedIntegration
 
         var response = await Client.SendAsync(request);
 
-        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.InternalServerError));
         Assert.That(
-            await response.Content.ReadAsStringAsync(),
-            Is.EqualTo("data: [ERROR] Agent failed safely.\n\n"));
+            (await ReadAsync<object>(response)).Message,
+            Is.EqualTo("An unexpected error occurred."));
     }
 
     [Test]
-    public async Task Chat_WithMissingMessage_ReturnsNotAcceptableBeforeAgentRuns()
+    public async Task Chat_WithMissingMessage_ReturnsBadRequestBeforeAgentRuns()
     {
         using var request = AuthorizedRequest(
             HttpMethod.Post,
@@ -98,29 +159,9 @@ internal sealed class AgentControllerIntegrationTests : AuthenticatedIntegration
 
         var response = await Client.SendAsync(request);
 
-        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.NotAcceptable));
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
         _ = Factory.FinancialInsightsAgent.DidNotReceiveWithAnyArgs()
-            .StreamAsync(default!, default, default);
-    }
-
-    private static async IAsyncEnumerable<string> Stream(params string[] chunks)
-    {
-        foreach (var chunk in chunks)
-        {
-            yield return chunk;
-            await Task.Yield();
-        }
-    }
-
-    private static async IAsyncEnumerable<string> FailingStream(
-        [EnumeratorCancellation] CancellationToken ct = default)
-    {
-        await Task.Yield();
-        ct.ThrowIfCancellationRequested();
-        throw new InvalidOperationException("Agent failed\nsafely.");
-#pragma warning disable CS0162
-        yield break;
-#pragma warning restore CS0162
+            .RunAsync(default!, default, default);
     }
 }
 

@@ -1,13 +1,10 @@
-namespace KMLabs.ZakaInsights.DTOs.Agent
-{
-    public sealed record AgentChatResponse(
-        /// <summary>
-        /// The session identifier to pass on the next request to continue the conversation.
-        /// </summary>
-        string SessionId,
+namespace KMLabs.ZakaInsights.DTOs.Agent;
 
-        /// <summary>
-        /// The full agent response text (used for non-streaming responses).
-        /// </summary>
-        string? Message = null);
-}
+/// <summary>
+/// Contains a structured financial assistant response and the session used to continue the conversation.
+/// </summary>
+/// <param name="SessionId">The opaque session identifier for the next conversation turn.</param>
+/// <param name="Response">The semantic response blocks to render.</param>
+public sealed record AgentChatResponse(
+    string SessionId,
+    FinancialChatResponse Response);

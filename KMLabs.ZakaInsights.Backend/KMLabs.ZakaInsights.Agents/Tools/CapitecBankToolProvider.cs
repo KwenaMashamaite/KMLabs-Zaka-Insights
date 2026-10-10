@@ -12,7 +12,7 @@ namespace KMLabs.ZakaInsights.Agents.Tools
     /// <summary>
     /// Exposes Capitec Bank operations as AI-callable tools.
     /// </summary>
-    public sealed class CapitecBankToolProvider : IBankToolProvider
+    public sealed class CapitecBankToolProvider : IAgentToolProvider
     {
         private readonly ICapitecBankService _service;
         private readonly ILogger<CapitecBankToolProvider> _logger;
@@ -25,7 +25,7 @@ namespace KMLabs.ZakaInsights.Agents.Tools
             _logger = logger;
         }
 
-        public string BankName => FinancialProviders.CapitecName;
+        public string ProviderName => FinancialProviders.CapitecName;
 
         public IReadOnlyList<AIFunction> GetTools() =>
         [

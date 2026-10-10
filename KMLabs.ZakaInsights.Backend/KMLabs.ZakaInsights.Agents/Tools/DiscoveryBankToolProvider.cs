@@ -12,7 +12,7 @@ namespace KMLabs.ZakaInsights.Agents.Tools
     /// <summary>
     /// Exposes Discovery Bank operations as AI-callable tools.
     /// </summary>
-    public sealed class DiscoveryBankToolProvider : IBankToolProvider
+    public sealed class DiscoveryBankToolProvider : IAgentToolProvider
     {
         private readonly IDiscoveryBankService _service;
         private readonly ILogger<DiscoveryBankToolProvider> _logger;
@@ -25,7 +25,7 @@ namespace KMLabs.ZakaInsights.Agents.Tools
             _logger = logger;
         }
 
-        public string BankName => FinancialProviders.DiscoveryName;
+        public string ProviderName => FinancialProviders.DiscoveryName;
 
         public IReadOnlyList<AIFunction> GetTools() =>
         [

@@ -1,6 +1,6 @@
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
-using System.Runtime.CompilerServices;
+using System.Text.Json;
 using KMLabs.ZakaInsights.DTOs.Agent;
 using Microsoft.AspNetCore.Components.Authorization;
 using KMLabs.ZakaInsights.Web.Auth;
@@ -23,10 +23,11 @@ namespace KMLabs.ZakaInsights.Web.Clients
             _sessionExpiryHandler = sessionExpiryHandler;
         }
 
-        public async IAsyncEnumerable<string> StreamAsync(
+        /// <inheritdoc />
+        public async Task<AgentChatResponse> SendAsync(
             string message,
             string? sessionId,
-            [EnumeratorCancellation] CancellationToken ct = default)
+            CancellationToken ct = default)
         {
             await AddBearerTokenAsync(ct);
 
@@ -36,17 +37,7 @@ namespace KMLabs.ZakaInsights.Web.Clients
                 SessionId = sessionId
             };
 
-            using var httpRequest = new HttpRequestMessage(HttpMethod.Post, "api/agent/chat")
-            {
-                Content = JsonContent.Create(request)
-            };
-
-            httpRequest.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("text/event-stream"));
-
-            using var response = await _httpClient.SendAsync(
-                httpRequest,
-                HttpCompletionOption.ResponseHeadersRead,
-                ct);
+            using var response = await _httpClient.PostAsJsonAsync("api/agent/chat", request, ct);
 
             if (response.StatusCode == System.Net.HttpStatusCode.Unauthorized)
             {
@@ -54,40 +45,10 @@ namespace KMLabs.ZakaInsights.Web.Clients
                 throw new InvalidOperationException("Your session expired. Sign in again to continue.");
             }
 
-            response.EnsureSuccessStatusCode();
+            await EnsureSuccessAsync(response, ct);
 
-            using var stream = await response.Content.ReadAsStreamAsync(ct);
-            using var reader = new StreamReader(stream);
-
-            while (!ct.IsCancellationRequested)
-            {
-                var line = await reader.ReadLineAsync(ct);
-
-                if (line is null)
-                {
-                    break;
-                }
-
-                // SSE lines are prefixed with "data: "
-                if (!line.StartsWith("data: ", StringComparison.Ordinal))
-                {
-                    continue;
-                }
-
-                var data = line["data: ".Length..];
-
-                if (data == "[DONE]")
-                {
-                    break;
-                }
-
-                if (data.StartsWith("[ERROR]", StringComparison.Ordinal))
-                {
-                    throw new InvalidOperationException(data["[ERROR] ".Length..]);
-                }
-
-                yield return data;
-            }
+            return await response.Content.ReadFromJsonAsync<AgentChatResponse>(cancellationToken: ct)
+                ?? throw new InvalidOperationException("ZakaInsights returned an invalid response. Please try again.");
         }
 
         private async Task AddBearerTokenAsync(CancellationToken ct)
@@ -98,6 +59,35 @@ namespace KMLabs.ZakaInsights.Web.Clients
             _httpClient.DefaultRequestHeaders.Authorization = string.IsNullOrWhiteSpace(token)
                 ? null
                 : new AuthenticationHeaderValue("Bearer", token);
+        }
+
+        private static async Task EnsureSuccessAsync(
+            HttpResponseMessage response,
+            CancellationToken ct)
+        {
+            if (response.IsSuccessStatusCode)
+            {
+                return;
+            }
+
+            try
+            {
+                using var document = await JsonDocument.ParseAsync(
+                    await response.Content.ReadAsStreamAsync(ct),
+                    cancellationToken: ct);
+
+                if (document.RootElement.TryGetProperty("message", out var message) &&
+                    !string.IsNullOrWhiteSpace(message.GetString()))
+                {
+                    throw new InvalidOperationException(message.GetString());
+                }
+            }
+            catch (JsonException)
+            {
+                // The fallback below provides a stable customer-facing message.
+            }
+
+            throw new InvalidOperationException("ZakaInsights could not complete that request. Please try again.");
         }
     }
 }

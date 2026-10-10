@@ -1,15 +1,20 @@
+using KMLabs.ZakaInsights.DTOs.Agent;
+
 namespace KMLabs.ZakaInsights.Web.Clients
 {
     /// <summary>
-    /// Streams responses from the financial insights agent via Server-Sent Events.
+    /// Exchanges messages with the financial insights agent.
     /// </summary>
     public interface IAgentClient
     {
         /// <summary>
-        /// Sends a message and streams back text chunks.
-        /// The final chunk contains the session ID in the format [SESSION:&lt;id&gt;].
+        /// Sends a message and returns semantic financial response blocks.
         /// </summary>
-        IAsyncEnumerable<string> StreamAsync(
+        /// <param name="message">The customer's message.</param>
+        /// <param name="sessionId">The optional session identifier used to continue a conversation.</param>
+        /// <param name="ct">A token used to cancel the request.</param>
+        /// <returns>The structured response and session identifier.</returns>
+        Task<AgentChatResponse> SendAsync(
             string message,
             string? sessionId,
             CancellationToken ct = default);

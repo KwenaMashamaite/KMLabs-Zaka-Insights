@@ -1,23 +1,17 @@
 using KMLabs.ZakaInsights.Agents.Agents;
 using KMLabs.ZakaInsights.Agents.History;
 using KMLabs.ZakaInsights.Agents.Interfaces;
+using KMLabs.ZakaInsights.DTOs.Agent;
 using Microsoft.Extensions.Logging;
-using System.Runtime.CompilerServices;
+using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace KMLabs.ZakaInsights.Agents.Services
 {
     /// <inheritdoc />
     public sealed class AgentRunnerService : IFinancialInsightsAgent
     {
-        /// <summary>
-        /// Prefix used to identify a streamed session identifier.
-        /// </summary>
-        public const string SessionIdPrefix = "[SESSION:";
-
-        /// <summary>
-        /// Suffix used to identify a streamed session identifier.
-        /// </summary>
-        public const string SessionIdSuffix = "]";
+        private static readonly JsonSerializerOptions ResponseSerializerOptions = CreateSerializerOptions();
 
         private readonly FinancialInsightsAgentFactory _agentFactory;
         private readonly SessionChatHistoryProvider _historyProvider;
@@ -40,10 +34,10 @@ namespace KMLabs.ZakaInsights.Agents.Services
         }
 
         /// <inheritdoc />
-        public async IAsyncEnumerable<string> StreamAsync(
+        public async Task<AgentChatResponse> RunAsync(
             string message,
             string? sessionId,
-            [EnumeratorCancellation] CancellationToken ct = default)
+            CancellationToken ct = default)
         {
             var isNewSession = string.IsNullOrWhiteSpace(sessionId);
 
@@ -61,28 +55,149 @@ namespace KMLabs.ZakaInsights.Agents.Services
                 _historyProvider.RestoreSession(session, sessionId!);
             }
 
-            var chunkCount = 0;
-
             _logger.LogDebug("Sending message to agent. MessageLength={Length}", message.Length);
 
-            await foreach (var update in agent.RunStreamingAsync(message, session, cancellationToken: ct))
-            {
-                var text = update.Text;
-                if (!string.IsNullOrEmpty(text))
-                {
-                    chunkCount++;
-                    yield return text;
-                }
-            }
+            var result = await agent.RunAsync<FinancialChatResponse>(
+                message,
+                session,
+                ResponseSerializerOptions,
+                cancellationToken: ct);
 
             var resolvedSessionId = _historyProvider.GetSessionId(session);
 
             _logger.LogInformation(
-                "Agent run completed. SessionId={SessionId} ChunksEmitted={ChunkCount}",
-                resolvedSessionId,
-                chunkCount);
+                "Agent run completed. SessionId={SessionId}",
+                resolvedSessionId);
 
-            yield return $"{SessionIdPrefix}{resolvedSessionId}{SessionIdSuffix}";
+            return new AgentChatResponse(
+                resolvedSessionId,
+                Normalize(result.Result));
         }
+
+        private static JsonSerializerOptions CreateSerializerOptions()
+        {
+            var options = new JsonSerializerOptions(JsonSerializerDefaults.Web);
+            options.Converters.Add(new JsonStringEnumConverter());
+            return options;
+        }
+
+        private static FinancialChatResponse Normalize(FinancialChatResponse response)
+        {
+            var metrics = response.Metrics
+                .Where(metric => !string.IsNullOrWhiteSpace(metric.Value) && !string.IsNullOrWhiteSpace(metric.Label))
+                .Take(3)
+                .Select(metric => new FinancialChatMetric
+                {
+                    Value = NormalizeText(metric.Value, 80),
+                    Label = NormalizeText(metric.Label, 50),
+                    Context = NormalizeText(metric.Context, 100),
+                    Tone = metric.Tone
+                })
+                .ToArray();
+
+            var highlights = response.Highlights
+                .Where(highlight => !string.IsNullOrWhiteSpace(highlight.Title))
+                .Take(3)
+                .Select(highlight => new FinancialChatHighlight
+                {
+                    Title = NormalizeText(highlight.Title, 80),
+                    Detail = NormalizeText(highlight.Detail, 220),
+                    Tone = highlight.Tone
+                })
+                .ToArray();
+
+            var details = response.Details
+                .Where(detail => !string.IsNullOrWhiteSpace(detail))
+                .Take(4)
+                .Select(detail => NormalizeText(detail, 260))
+                .ToArray();
+
+            var relatedPage = response.RelatedPage is null
+                ? null
+                : new FinancialChatRelatedPage
+                {
+                    Label = GetRelatedPageLabel(response.RelatedPage.Page),
+                    Page = response.RelatedPage.Page
+                };
+
+            return new FinancialChatResponse
+            {
+                Summary = NormalizeText(response.Summary, 360),
+                Metrics = metrics,
+                Table = NormalizeTable(response.Table),
+                Highlights = highlights,
+                Details = details,
+                RelatedPage = relatedPage
+            };
+        }
+
+        private static FinancialChatTable? NormalizeTable(FinancialChatTable? table)
+        {
+            if (table is null)
+            {
+                return null;
+            }
+
+            var columns = table.Columns
+                .Where(column => !string.IsNullOrWhiteSpace(column))
+                .Take(5)
+                .Select(column => NormalizeText(column, 50))
+                .ToArray();
+
+            if (columns.Length < 2)
+            {
+                return null;
+            }
+
+            var rows = table.Rows
+                .Where(row => row.Values.Count == columns.Length)
+                .Take(8)
+                .Select(row => new FinancialChatTableRow
+                {
+                    Values = row.Values
+                        .Select(value => NormalizeText(value, 120))
+                        .ToArray()
+                })
+                .ToArray();
+
+            if (rows.Length == 0)
+            {
+                return null;
+            }
+
+            return new FinancialChatTable
+            {
+                Title = NormalizeText(table.Title, 80),
+                Columns = columns,
+                Rows = rows
+            };
+        }
+
+        private static string NormalizeText(string? value, int maximumLength)
+        {
+            if (string.IsNullOrWhiteSpace(value))
+            {
+                return string.Empty;
+            }
+
+            var normalized = string.Join(
+                ' ',
+                value.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+
+            return normalized.Length <= maximumLength
+                ? normalized
+                : $"{normalized[..(maximumLength - 1)].TrimEnd()}…";
+        }
+
+        private static string GetRelatedPageLabel(FinancialChatPage page) => page switch
+        {
+            FinancialChatPage.Transactions => "View transactions",
+            FinancialChatPage.Budgets => "Open budgets",
+            FinancialChatPage.Savings => "Open savings",
+            FinancialChatPage.Accounts => "View accounts",
+            FinancialChatPage.Loans => "Open loans",
+            FinancialChatPage.Reports => "Open reports",
+            _ => "Open page"
+        };
     }
 }

@@ -1,5 +1,6 @@
 @page "/chat"
 @rendermode InteractiveServer
+@using KMLabs.ZakaInsights.Web.Features.Chat.Components
 
 <HeadContent>
     <script src="chat.js"></script>
@@ -7,93 +8,109 @@
 
 <PageTitle>ZakaInsights | Chat</PageTitle>
 
-<section class="reference-page">
-    <div class="reference-copy">
-        <p class="section-kicker">Chat</p>
-        <h1>Ask better money questions.</h1>
-        <p>
-            Ask about your spending, transactions, categories, and patterns to gain valuable insights.
-            
-            Note - Your financial data stays private — We do not have access to it and do not share it with third parties, only you can see it.
-        </p>
-    </div>
+@{
+    var isConversationEmpty = _messages.Count == 0;
+}
 
-    <div class="reference-visual chat-visual">
-        <MudPaper Class="chat-window" Elevation="0">
+<section class="chat-page" aria-label="ZakaInsights financial assistant">
+    <div class="chat-workspace @(isConversationEmpty ? "empty" : "active")">
+        <div class="chat-toolbar">
+            <span class="chat-status" aria-live="polite">
+                @if (_isResponding)
+                {
+                    <span class="chat-status-dot streaming"></span>
+                    <span>Thinking…</span>
+                }
+                else
+                {
+                    <span class="chat-status-dot ready"></span>
+                    <span>Ready</span>
+                }
+            </span>
 
-            <div class="chat-toolbar">
-                <span class="chat-status">
-                    @if (_isStreaming)
-                    {
-                        <span class="chat-status-dot streaming"></span>
-                        <span>Thinking…</span>
-                    }
-                    else if (_sessionId is not null)
-                    {
-                        <span class="chat-status-dot active"></span>
-                        <span>Active session</span>
-                    }
-                    else
-                    {
-                        <span class="chat-status-dot idle"></span>
-                        <span>Ready</span>
-                    }
-                </span>
+            <MudTooltip Text="Clear conversation">
+                <MudIconButton Icon="@Icons.Material.Rounded.RestartAlt"
+                               Size="Size.Small"
+                               OnClick="ClearConversationAsync"
+                               Disabled="@(_isResponding || isConversationEmpty)"
+                               aria-label="Clear conversation" />
+            </MudTooltip>
+        </div>
 
-                <MudTooltip Text="Clear conversation">
-                    <MudIconButton Icon="@Icons.Material.Rounded.RestartAlt"
-                                   Size="Size.Small"
-                                   OnClick="ClearConversationAsync"
-                                   Disabled="_isStreaming" />
-                </MudTooltip>
+        @if (isConversationEmpty)
+        {
+            <div class="chat-empty-state">
+                <span class="chat-assistant-mark large" aria-hidden="true">Z</span>
+                <h1>What would you like to know?</h1>
+                <p>Ask about your accounts, spending, transactions, or financial patterns.</p>
             </div>
-
-            <div class="chat-messages" @ref="_messagesContainer">
+        }
+        else
+        {
+            <div class="chat-messages" @ref="_messagesContainer" aria-live="polite">
                 @foreach (var message in _messages)
                 {
-                    <div class="chat-bubble @(message.IsUser ? "user" : "assistant")">
-                        @if (!message.IsUser && string.IsNullOrEmpty(message.Text))
+                    <div class="chat-message-row @(message.IsUser ? "user" : "assistant")">
+                        @if (!message.IsUser)
                         {
-                            <span class="chat-typing">
-                                <i></i><i></i><i></i>
-                            </span>
+                            <span class="chat-assistant-mark" aria-hidden="true">Z</span>
                         }
-                        else if (message.IsUser)
-                        {
-                            @message.Text
-                        }
-                        else
-                        {
-                            @((MarkupString)Chat.ToHtml(message.Text))
-                        }
+
+                        <div class="chat-bubble @(message.IsUser ? "user" : "assistant")">
+                            @if (!message.IsUser && message.Response is null && string.IsNullOrEmpty(message.Text))
+                            {
+                                <span class="chat-typing" aria-label="ZakaInsights is responding">
+                                    <i></i><i></i><i></i>
+                                </span>
+                            }
+                            else if (message.IsUser)
+                            {
+                                @message.Text
+                            }
+                            else if (message.Response is not null)
+                            {
+                                <FinancialChatResponseView Response="message.Response" />
+                            }
+                            else
+                            {
+                                <div class="legacy-markdown">
+                                    @((MarkupString)Chat.ToHtml(message.Text))
+                                </div>
+                            }
+                        </div>
                     </div>
                 }
             </div>
+        }
 
-            @if (_errorMessage is not null)
-            {
-                <div class="chat-error">
-                    <MudIcon Icon="@Icons.Material.Rounded.ErrorOutline" Size="Size.Small" />
-                    @_errorMessage
-                </div>
-            }
+        @if (_errorMessage is not null)
+        {
+            <div class="chat-error" role="alert">
+                <MudIcon Icon="@Icons.Material.Rounded.ErrorOutline" Size="Size.Small" />
+                <span>@_errorMessage</span>
+            </div>
+        }
 
+        <div class="chat-composer-panel">
             <div class="chat-compose">
                 <MudTextField T="string"
                               @bind-Value="_draftMessage"
-                              Placeholder="Ask ZakaInsights a question…"
+                              InputId="chat-message-input"
+                              Placeholder="@(isConversationEmpty ? "Ask ZakaInsights a question…" : "Ask a follow-up…")"
                               Variant="Variant.Outlined"
                               Margin="Margin.Dense"
                               Lines="1"
                               Sizing="InputSizing.Auto"
                               MaxLines="6"
-                              Disabled="_isStreaming"
-                              Class="chat-textarea"
-                              OnKeyDown="HandleKeyDownAsync" />
+                              Disabled="_isResponding"
+                              Class="chat-textarea" />
 
-                @if (_isStreaming)
+                @if (_isResponding)
                 {
-                    <button class="chat-send-btn stop" type="button" @onclick="CancelStream">
+                    <button class="chat-send-btn stop"
+                            type="button"
+                            aria-label="Stop response"
+                            @onclick="CancelResponse">
                         <MudIcon Icon="@Icons.Material.Rounded.Stop" Size="Size.Small" />
                     </button>
                 }
@@ -101,6 +118,7 @@
                 {
                     <button class="chat-send-btn"
                             type="button"
+                            aria-label="Send message"
                             disabled="@(string.IsNullOrWhiteSpace(_draftMessage))"
                             @onclick="SendMessageAsync">
                         <MudIcon Icon="@Icons.Material.Rounded.ArrowUpward" Size="Size.Small" />
@@ -108,6 +126,10 @@
                 }
             </div>
 
-        </MudPaper>
+            <p class="chat-privacy-note">
+                <MudIcon Icon="@Icons.Material.Rounded.Lock" Size="Size.Small" />
+                <span>Your financial information is private and only visible to you.</span>
+            </p>
+        </div>
     </div>
 </section>
