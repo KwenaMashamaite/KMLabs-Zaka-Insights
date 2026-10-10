@@ -1,5 +1,6 @@
 @using KMLabs.ZakaInsights.DTOs.Agent
 @using Microsoft.JSInterop
+@implements IAsyncDisposable
 @inject NavigationManager Navigation
 @inject IJSRuntime JS
 
@@ -112,6 +113,8 @@
 </article>
 
 @code {
+    private IJSObjectReference? _chatModule;
+
     /// <summary>
     /// Gets or sets the semantic financial response to render.
     /// </summary>
@@ -176,7 +179,8 @@
 
     private async Task CopyAsync()
     {
-        await JS.InvokeVoidAsync("chatClipboard.copy", BuildPlainText());
+        _chatModule ??= await JS.InvokeAsync<IJSObjectReference>("import", "./chat.js");
+        await _chatModule.InvokeVoidAsync("copyToClipboard", BuildPlainText());
     }
 
     private string BuildPlainText()
@@ -204,5 +208,23 @@
         lines.AddRange(Response.Highlights.Select(highlight => $"{highlight.Title}: {highlight.Detail}"));
 
         return string.Join(Environment.NewLine, lines);
+    }
+
+    /// <inheritdoc />
+    public async ValueTask DisposeAsync()
+    {
+        if (_chatModule is null)
+        {
+            return;
+        }
+
+        try
+        {
+            await _chatModule.DisposeAsync();
+        }
+        catch (JSDisconnectedException)
+        {
+            // The browser circuit has already disconnected.
+        }
     }
 }

@@ -27,6 +27,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Chat.Pages
         private string? _errorMessage;
         private ElementReference _messagesContainer;
         private CancellationTokenSource? _responseCts;
+        private IJSObjectReference? _chatModule;
 
         protected override void OnInitialized()
         {
@@ -35,22 +36,25 @@ namespace KMLabs.ZakaInsights.Web.Features.Chat.Pages
 
         protected override async Task OnAfterRenderAsync(bool firstRender)
         {
+            var chatModule = await GetChatModuleAsync();
+
             if (firstRender)
             {
                 await RestoreFromStorageAsync();
                 StateHasChanged();
             }
 
-            await JS.InvokeVoidAsync("chatComposer.attach", "chat-message-input");
+            await chatModule.InvokeVoidAsync("attachComposer", "chat-message-input");
         }
 
         private async Task RestoreFromStorageAsync()
         {
             try
             {
-                _sessionId = await JS.InvokeAsync<string?>("chatStorage.load", StorageKeySessionId);
+                var chatModule = await GetChatModuleAsync();
+                _sessionId = await chatModule.InvokeAsync<string?>("loadFromStorage", StorageKeySessionId);
 
-                var json = await JS.InvokeAsync<string?>("chatStorage.load", StorageKeyMessages);
+                var json = await chatModule.InvokeAsync<string?>("loadFromStorage", StorageKeyMessages);
 
                 if (!string.IsNullOrWhiteSpace(json))
                 {
@@ -83,11 +87,12 @@ namespace KMLabs.ZakaInsights.Web.Features.Chat.Pages
                     .Select(message => new StoredMessage(message.IsUser, message.Text, message.Response))
                     .ToList();
                 var json = JsonSerializer.Serialize(stored);
-                await JS.InvokeVoidAsync("chatStorage.save", StorageKeyMessages, json);
+                var chatModule = await GetChatModuleAsync();
+                await chatModule.InvokeVoidAsync("saveToStorage", StorageKeyMessages, json);
 
                 if (_sessionId is not null)
                 {
-                    await JS.InvokeVoidAsync("chatStorage.save", StorageKeySessionId, _sessionId);
+                    await chatModule.InvokeVoidAsync("saveToStorage", StorageKeySessionId, _sessionId);
                 }
             }
             catch { }
@@ -156,8 +161,9 @@ namespace KMLabs.ZakaInsights.Web.Features.Chat.Pages
 
             try
             {
-                await JS.InvokeVoidAsync("chatStorage.remove", StorageKeyMessages);
-                await JS.InvokeVoidAsync("chatStorage.remove", StorageKeySessionId);
+                var chatModule = await GetChatModuleAsync();
+                await chatModule.InvokeVoidAsync("removeFromStorage", StorageKeyMessages);
+                await chatModule.InvokeVoidAsync("removeFromStorage", StorageKeySessionId);
             }
             catch { }
 
@@ -168,9 +174,16 @@ namespace KMLabs.ZakaInsights.Web.Features.Chat.Pages
         {
             try
             {
-                await JS.InvokeVoidAsync("scrollToBottom", _messagesContainer);
+                var chatModule = await GetChatModuleAsync();
+                await chatModule.InvokeVoidAsync("scrollToBottom", _messagesContainer);
             }
             catch { }
+        }
+
+        private async Task<IJSObjectReference> GetChatModuleAsync()
+        {
+            _chatModule ??= await JS.InvokeAsync<IJSObjectReference>("import", "./chat.js");
+            return _chatModule;
         }
 
         /// <summary>Converts markdown text to sanitised HTML for rendering.</summary>
@@ -181,7 +194,18 @@ namespace KMLabs.ZakaInsights.Web.Features.Chat.Pages
         {
             _responseCts?.Cancel();
             _responseCts?.Dispose();
-            await ValueTask.CompletedTask;
+
+            if (_chatModule is not null)
+            {
+                try
+                {
+                    await _chatModule.DisposeAsync();
+                }
+                catch (JSDisconnectedException)
+                {
+                    // The browser circuit has already disconnected.
+                }
+            }
         }
 
         private enum Role { User, Assistant }
