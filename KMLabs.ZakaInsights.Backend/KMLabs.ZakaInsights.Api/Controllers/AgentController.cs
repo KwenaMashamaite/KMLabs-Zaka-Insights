@@ -36,7 +36,7 @@ namespace KMLabs.ZakaInsights.Api.Controllers
         /// Persist the returned session identifier and pass it as <c>sessionId</c> on the
         /// next request to continue the conversation.
         /// </remarks>
-        /// <param name="request">The user message and optional session identifier.</param>
+        /// <param name="request">The user message, optional image, and optional session identifier.</param>
         /// <param name="ct">Stops the request when the client disconnects.</param>
         /// <returns>The structured financial answer and conversation session identifier.</returns>
         [HttpPost("chat")]
@@ -49,7 +49,7 @@ namespace KMLabs.ZakaInsights.Api.Controllers
                 "Agent chat requested. SessionId: {SessionId}",
                 request.SessionId ?? "(new)");
 
-            var response = await _agent.RunAsync(request.Message, request.SessionId, ct);
+            var response = await _agent.RunAsync(request.Message, request.Images, request.SessionId, ct);
             return Ok(response);
         }
     }

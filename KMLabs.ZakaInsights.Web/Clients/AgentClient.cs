@@ -26,6 +26,7 @@ namespace KMLabs.ZakaInsights.Web.Clients
         /// <inheritdoc />
         public async Task<AgentChatResponse> SendAsync(
             string message,
+            IReadOnlyList<AgentChatImage> images,
             string? sessionId,
             CancellationToken ct = default)
         {
@@ -34,6 +35,7 @@ namespace KMLabs.ZakaInsights.Web.Clients
             var request = new AgentChatRequest
             {
                 Message = message,
+                Images = images,
                 SessionId = sessionId
             };
 

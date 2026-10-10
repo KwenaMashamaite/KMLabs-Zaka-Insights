@@ -19,4 +19,10 @@ public sealed class FinancialChatRelatedPage
     /// </summary>
     [Description("The related application page.")]
     public FinancialChatPage Page { get; init; }
+
+    /// <summary>
+    /// Gets the exact imported transactions to display when opening the transactions page.
+    /// </summary>
+    [Description("For the transactions page, include every exact imported transaction used in the answer. Leave empty for other pages.")]
+    public IReadOnlyList<FinancialChatTransactionReference> TransactionReferences { get; init; } = [];
 }

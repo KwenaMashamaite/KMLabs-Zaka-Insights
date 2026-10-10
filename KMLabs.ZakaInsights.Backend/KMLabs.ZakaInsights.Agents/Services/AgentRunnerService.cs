@@ -2,6 +2,7 @@ using KMLabs.ZakaInsights.Agents.Agents;
 using KMLabs.ZakaInsights.Agents.History;
 using KMLabs.ZakaInsights.Agents.Interfaces;
 using KMLabs.ZakaInsights.DTOs.Agent;
+using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Logging;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -36,6 +37,7 @@ namespace KMLabs.ZakaInsights.Agents.Services
         /// <inheritdoc />
         public async Task<AgentChatResponse> RunAsync(
             string message,
+            IReadOnlyList<AgentChatImage> images,
             string? sessionId,
             CancellationToken ct = default)
         {
@@ -55,10 +57,35 @@ namespace KMLabs.ZakaInsights.Agents.Services
                 _historyProvider.RestoreSession(session, sessionId!);
             }
 
-            _logger.LogDebug("Sending message to agent. MessageLength={Length}", message.Length);
+            _logger.LogDebug(
+                "Sending message to agent. MessageLength={Length} ImageCount={ImageCount}",
+                message.Length,
+                images.Count);
+
+            var contents = new List<AIContent>();
+
+            if (!string.IsNullOrWhiteSpace(message))
+            {
+                contents.Add(new TextContent(message));
+            }
+            else
+            {
+                contents.Add(new TextContent(
+                    "Analyse the attached images and explain the relevant financial information clearly."));
+            }
+
+            foreach (var image in images)
+            {
+                contents.Add(new DataContent(image.Data, image.MediaType)
+                {
+                    Name = image.FileName
+                });
+            }
+
+            var userMessage = new ChatMessage(ChatRole.User, contents);
 
             var result = await agent.RunAsync<FinancialChatResponse>(
-                message,
+                userMessage,
                 session,
                 ResponseSerializerOptions,
                 cancellationToken: ct);
@@ -117,8 +144,27 @@ namespace KMLabs.ZakaInsights.Agents.Services
                 : new FinancialChatRelatedPage
                 {
                     Label = GetRelatedPageLabel(response.RelatedPage.Page),
-                    Page = response.RelatedPage.Page
+                    Page = response.RelatedPage.Page,
+                    TransactionReferences = response.RelatedPage.TransactionReferences
+                        .Where(reference =>
+                            reference.TransactionId > 0 &&
+                            !string.IsNullOrWhiteSpace(reference.Provider))
+                        .DistinctBy(reference => $"{reference.Provider}:{reference.TransactionId}", StringComparer.OrdinalIgnoreCase)
+                        .Take(100)
+                        .Select(reference => new FinancialChatTransactionReference
+                        {
+                            Provider = NormalizeText(reference.Provider, 40),
+                            TransactionId = reference.TransactionId,
+                            Date = reference.Date.Date
+                        })
+                        .ToArray()
                 };
+
+            if (relatedPage?.Page == FinancialChatPage.Transactions &&
+                relatedPage.TransactionReferences.Count == 0)
+            {
+                relatedPage = null;
+            }
 
             return new FinancialChatResponse
             {

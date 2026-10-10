@@ -11,6 +11,7 @@ namespace KMLabs.ZakaInsights.Agents.Interfaces
         /// Produces a structured financial response for the supplied message.
         /// </summary>
         /// <param name="message">The user's message.</param>
+        /// <param name="images">The images supplied for financial analysis.</param>
         /// <param name="sessionId">
         /// An opaque session identifier from a previous response.
         /// Pass null to start a new conversation.
@@ -19,6 +20,7 @@ namespace KMLabs.ZakaInsights.Agents.Interfaces
         /// <returns>The structured response and session identifier used to continue the conversation.</returns>
         Task<AgentChatResponse> RunAsync(
             string message,
+            IReadOnlyList<AgentChatImage> images,
             string? sessionId,
             CancellationToken ct = default);
     }

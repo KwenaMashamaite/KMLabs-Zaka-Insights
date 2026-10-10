@@ -47,11 +47,16 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
         [SupplyParameterFromQuery(Name = "to")]
         public string? InitialToDate { get; set; }
 
+        [Parameter]
+        [SupplyParameterFromQuery(Name = "refs")]
+        public string? InitialTransactionReferences { get; set; }
+
         private HashSet<string> selectedProviderKeys = new(StringComparer.OrdinalIgnoreCase)
         {
             FinancialProviders.Capitec.Key
         };
         private HashSet<string> selectedAccountKeys = new(StringComparer.OrdinalIgnoreCase);
+        private HashSet<string> transactionReferenceKeys = new(StringComparer.OrdinalIgnoreCase);
         private string? accountType;
         private DateTime? fromDate = CurrentMonthStart;
         private DateTime? toDate = DateTime.Today;
@@ -799,6 +804,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
 
         private async Task OnProvidersChanged(IEnumerable<string> providers)
         {
+            transactionReferenceKeys.Clear();
             selectedProviderKeys = providers
                 .Select(Clean)
                 .Where(provider => provider != null)
@@ -828,12 +834,14 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
 
         private async Task OnAccountsChanged(IEnumerable<string> selectedAccounts)
         {
+            transactionReferenceKeys.Clear();
             SetSelectedAccounts(selectedAccounts);
             await LoadInsightsAsync();
         }
 
         private Task OnFromDateChanged(DateTime? value)
         {
+            transactionReferenceKeys.Clear();
             fromDate = value;
             transactionDateRangeKey = CustomDateRangeKey;
             return Task.CompletedTask;
@@ -841,6 +849,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
 
         private Task OnToDateChanged(DateTime? value)
         {
+            transactionReferenceKeys.Clear();
             toDate = value;
             transactionDateRangeKey = CustomDateRangeKey;
             return Task.CompletedTask;
@@ -862,6 +871,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
 
         private Task OnTransactionDateRangeChanged(string value)
         {
+            transactionReferenceKeys.Clear();
             transactionDateRangeKey = Clean(value) ?? CurrentMonthKey;
             ApplyDateRangeKey(transactionDateRangeKey, (from, to) =>
             {
@@ -901,6 +911,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
 
         private Task OnClassificationChanged(string? value)
         {
+            transactionReferenceKeys.Clear();
             classification = Clean(value);
             return Task.CompletedTask;
         }
@@ -1039,6 +1050,12 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
             }
         }
 
+        private async Task ApplyFiltersAsync()
+        {
+            transactionReferenceKeys.Clear();
+            await LoadInsightsAsync();
+        }
+
         private async Task LoadFinancialInsightsAsync()
         {
             var queries = new List<ZInProviderTransactionQuery>();
@@ -1078,8 +1095,22 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
             var transactionRows = result.Transactions
                 .Select(ToInsightTransactionRow)
                 .ToList();
+
+            if (transactionReferenceKeys.Count > 0)
+            {
+                transactionRows = transactionRows
+                    .Where(transaction =>
+                        transactionReferenceKeys.Contains(GetTransactionKey(transaction)) ||
+                        (transaction.ParentTransactionId.HasValue &&
+                            transactionReferenceKeys.Contains(
+                                $"{transaction.ProviderKey}:{transaction.ParentTransactionId.Value}")))
+                    .ToList();
+            }
+
             transactions = SortTransactionRows(transactionRows).ToList();
-            summaries = result.Summaries;
+            summaries = transactionReferenceKeys.Count > 0
+                ? BuildTransactionSummaries(transactions)
+                : result.Summaries;
         }
 
         private IEnumerable<InsightTransactionRow> SortTransactionRows(IEnumerable<InsightTransactionRow> rows)
@@ -1912,6 +1943,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
 
         private async Task ClearFiltersAsync()
         {
+            transactionReferenceKeys.Clear();
             var currentAccountKeys = selectedAccountKeys.ToList();
             fromDate = CurrentMonthStart;
             toDate = DateTime.Today;
@@ -2004,9 +2036,11 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
 
         private void ApplyInitialTransactionQuery()
         {
+            var transactionReferences = ParseTransactionReferences(InitialTransactionReferences);
             var provider = Clean(InitialProvider);
             var accountNumber = Clean(InitialAccountNumber);
             var hasTransactionQuery =
+                transactionReferences.Count > 0 ||
                 !string.IsNullOrWhiteSpace(provider) ||
                 !string.IsNullOrWhiteSpace(accountNumber) ||
                 !string.IsNullOrWhiteSpace(InitialFromDate) ||
@@ -2018,6 +2052,18 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
             }
 
             activeView = InsightView.Transactions;
+
+            if (transactionReferences.Count > 0)
+            {
+                transactionReferenceKeys = transactionReferences
+                    .Select(reference => $"{reference.Provider}:{reference.TransactionId}")
+                    .ToHashSet(StringComparer.OrdinalIgnoreCase);
+                selectedProviderKeys = transactionReferences
+                    .Select(reference => reference.Provider)
+                    .ToHashSet(StringComparer.OrdinalIgnoreCase);
+                fromDate = transactionReferences.Min(reference => reference.Date).Date;
+                toDate = transactionReferences.Max(reference => reference.Date).Date;
+            }
 
             if (!string.IsNullOrWhiteSpace(provider) &&
                 AvailableProviderKeys.Contains(provider, StringComparer.OrdinalIgnoreCase))
@@ -2044,6 +2090,44 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
 
             transactionDateRangeKey = InferDateRangeKey(fromDate, toDate);
             filtersExpanded = true;
+        }
+
+        private static IReadOnlyList<TransactionReference> ParseTransactionReferences(string? value)
+        {
+            if (string.IsNullOrWhiteSpace(value))
+            {
+                return [];
+            }
+
+            var references = new List<TransactionReference>();
+
+            foreach (var part in value.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            {
+                var components = part.Split(':', StringSplitOptions.TrimEntries);
+                if (components.Length != 3 ||
+                    !int.TryParse(components[1], out var transactionId) ||
+                    transactionId <= 0 ||
+                    !DateTime.TryParseExact(
+                        components[2],
+                        "yyyy-MM-dd",
+                        CultureInfo.InvariantCulture,
+                        DateTimeStyles.None,
+                        out var date))
+                {
+                    continue;
+                }
+
+                var provider = AvailableProviderKeys.FirstOrDefault(candidate =>
+                    string.Equals(candidate, components[0], StringComparison.OrdinalIgnoreCase));
+                if (provider is not null)
+                {
+                    references.Add(new TransactionReference(provider, transactionId, date));
+                }
+            }
+
+            return references
+                .DistinctBy(reference => $"{reference.Provider}:{reference.TransactionId}", StringComparer.OrdinalIgnoreCase)
+                .ToList();
         }
 
         private void CaptureFilterState()
@@ -4311,6 +4395,81 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
                 .ToList();
         }
 
+        private static IReadOnlyList<TransactionSummary> BuildTransactionSummaries(
+            IReadOnlyList<InsightTransactionRow> source)
+        {
+            var reportableTransactions = source
+                .Where(transaction => transaction.IsReportable && !transaction.IsMatchedInternalTransfer)
+                .ToList();
+            var matchedSplitParentIds = source
+                .Where(transaction =>
+                    transaction.IsMatchedInternalTransfer &&
+                    transaction.ParentTransactionId.HasValue)
+                .Select(transaction => transaction.ParentTransactionId!.Value)
+                .ToHashSet();
+            var feeTransactions = source
+                .Where(transaction =>
+                    !transaction.ParentTransactionId.HasValue &&
+                    !transaction.IsMatchedInternalTransfer &&
+                    !matchedSplitParentIds.Contains(transaction.Id))
+                .ToList();
+
+            var moneyIn = BuildTransactionSummary(
+                "Money in",
+                reportableTransactions,
+                transaction => transaction.MoneyIn ?? 0m);
+            var moneyOut = BuildTransactionSummary(
+                "Money out",
+                reportableTransactions,
+                transaction => transaction.MoneyOut ?? 0m);
+            var fees = BuildTransactionSummary(
+                "Fees",
+                feeTransactions,
+                transaction => transaction.Fee ?? 0m);
+            var netAmounts = reportableTransactions
+                .Select(transaction => new
+                {
+                    transaction.Category,
+                    Amount = (transaction.MoneyIn ?? 0m) - (transaction.MoneyOut ?? 0m)
+                })
+                .Concat(feeTransactions.Select(transaction => new
+                {
+                    transaction.Category,
+                    Amount = -(transaction.Fee ?? 0m)
+                }));
+            var netItems = netAmounts
+                .GroupBy(item => item.Category)
+                .Select(group => new TransactionSummaryItem(group.Key, group.Sum(item => item.Amount)))
+                .Where(item => item.Amount != 0m)
+                .OrderByDescending(item => Math.Abs(item.Amount))
+                .ThenBy(item => item.Name)
+                .ToList();
+            var netMovement = new TransactionSummary(
+                "Net movement",
+                netItems.Sum(item => item.Amount),
+                netItems);
+
+            return [moneyIn, moneyOut, fees, netMovement];
+        }
+
+        private static TransactionSummary BuildTransactionSummary(
+            string name,
+            IEnumerable<InsightTransactionRow> source,
+            Func<InsightTransactionRow, decimal> amountSelector)
+        {
+            var items = source
+                .GroupBy(transaction => transaction.Category)
+                .Select(group => new TransactionSummaryItem(
+                    group.Key,
+                    group.Sum(amountSelector)))
+                .Where(item => item.Amount != 0m)
+                .OrderByDescending(item => Math.Abs(item.Amount))
+                .ThenBy(item => item.Name)
+                .ToList();
+
+            return new TransactionSummary(name, items.Sum(item => item.Amount), items);
+        }
+
         private static string FormatSelectedRuleProviders(IReadOnlyList<string> providers)
         {
             return providers.Count switch
@@ -4542,6 +4701,11 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
 
             public bool IsReportable => !IsSplitParent;
         }
+
+        private sealed record TransactionReference(
+            string Provider,
+            int TransactionId,
+            DateTime Date);
 
         private enum CategoryWorkspaceView
         {

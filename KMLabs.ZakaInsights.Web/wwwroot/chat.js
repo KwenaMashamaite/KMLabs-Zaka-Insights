@@ -33,7 +33,7 @@ export async function copyToClipboard(text) {
     textArea.remove();
 }
 
-export function attachComposer(inputId) {
+export function attachComposer(inputId, imageInputId) {
     const input = document.getElementById(inputId);
 
     if (!input || input.dataset.chatComposerAttached === "true") {
@@ -50,9 +50,44 @@ export function attachComposer(inputId) {
 
         const composer = input.closest(".chat-compose");
         const sendButton = composer?.querySelector(".chat-send-btn:not(.stop)");
+        const hasMessage = input.value.trim().length > 0;
+        const hasImage = composer?.querySelector(".chat-selected-image") !== null;
 
-        if (sendButton && !sendButton.disabled) {
+        if (sendButton && (hasMessage || hasImage)) {
+            sendButton.disabled = false;
             sendButton.click();
         }
+    });
+
+    input.addEventListener("paste", function (event) {
+        const clipboard = event.clipboardData;
+        const images = Array.from(clipboard?.files ?? [])
+            .filter(file => file.type.startsWith("image/"));
+
+        if (images.length === 0) {
+            images.push(...Array.from(clipboard?.items ?? [])
+                .filter(item => item.kind === "file" && item.type.startsWith("image/"))
+                .map(item => item.getAsFile())
+                .filter(file => file !== null));
+        }
+
+        if (images.length === 0) {
+            return;
+        }
+
+        const imageInput = document.getElementById(imageInputId);
+
+        if (!imageInput || imageInput.disabled) {
+            return;
+        }
+
+        event.preventDefault();
+
+        const transfer = new DataTransfer();
+        for (const image of images.slice(0, 3)) {
+            transfer.items.add(image);
+        }
+        imageInput.files = transfer.files;
+        imageInput.dispatchEvent(new Event("change", { bubbles: true }));
     });
 }

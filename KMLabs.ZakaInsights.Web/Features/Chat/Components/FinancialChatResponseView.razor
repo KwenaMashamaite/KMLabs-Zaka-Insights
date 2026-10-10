@@ -100,7 +100,7 @@
         </section>
     }
 
-    @if (Response.RelatedPage is not null)
+    @if (Response.RelatedPage is not null && CanOpenRelatedPage(Response.RelatedPage))
     {
         <div class="response-actions">
             <button type="button" class="response-link" @onclick="OpenRelatedPage">
@@ -156,6 +156,12 @@
                normalized.Contains('%');
     }
 
+    private static bool CanOpenRelatedPage(FinancialChatRelatedPage relatedPage)
+    {
+        return relatedPage.Page != FinancialChatPage.Transactions ||
+               relatedPage.TransactionReferences.Count > 0;
+    }
+
     private void OpenRelatedPage()
     {
         if (Response.RelatedPage is null)
@@ -165,7 +171,7 @@
 
         var route = Response.RelatedPage.Page switch
         {
-            FinancialChatPage.Transactions => "/transactions",
+            FinancialChatPage.Transactions => BuildTransactionsRoute(Response.RelatedPage),
             FinancialChatPage.Budgets => "/budgets",
             FinancialChatPage.Savings => "/savings",
             FinancialChatPage.Accounts => "/accounts",
@@ -175,6 +181,26 @@
         };
 
         Navigation.NavigateTo(route);
+    }
+
+    private string BuildTransactionsRoute(FinancialChatRelatedPage relatedPage)
+    {
+        if (relatedPage.TransactionReferences.Count == 0)
+        {
+            return "/transactions";
+        }
+
+        var references = string.Join(
+            ',',
+            relatedPage.TransactionReferences.Select(reference =>
+                $"{reference.Provider}:{reference.TransactionId}:{reference.Date:yyyy-MM-dd}"));
+
+        return Navigation.GetUriWithQueryParameters(
+            "/transactions",
+            new Dictionary<string, object?>
+            {
+                ["refs"] = references
+            });
     }
 
     private async Task CopyAsync()

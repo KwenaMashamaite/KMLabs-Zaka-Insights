@@ -71,6 +71,9 @@ namespace KMLabs.ZakaInsights.Agents.Tools
 
             return Serialize(transactions.Select(t => new
             {
+                Provider = "discovery",
+                t.Id,
+                t.AccountNumber,
                 t.Date,
                 t.Type,
                 t.Details,

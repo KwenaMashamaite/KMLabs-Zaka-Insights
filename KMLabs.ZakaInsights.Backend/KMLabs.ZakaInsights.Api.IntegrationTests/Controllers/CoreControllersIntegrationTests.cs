@@ -23,7 +23,11 @@ internal sealed class AgentControllerIntegrationTests : AuthenticatedIntegration
     public void ConfigureAgent()
     {
         Factory.FinancialInsightsAgent
-            .RunAsync(Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<CancellationToken>())
+            .RunAsync(
+                Arg.Any<string>(),
+                Arg.Any<IReadOnlyList<AgentChatImage>>(),
+                Arg.Any<string?>(),
+                Arg.Any<CancellationToken>())
             .Returns(new AgentChatResponse(
                 "session-42",
                 new FinancialChatResponse
@@ -41,7 +45,7 @@ internal sealed class AgentControllerIntegrationTests : AuthenticatedIntegration
 
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
         _ = Factory.FinancialInsightsAgent.DidNotReceiveWithAnyArgs()
-            .RunAsync(default!, default, default);
+            .RunAsync(default!, default, default, default);
     }
 
     [Test]
@@ -91,12 +95,21 @@ internal sealed class AgentControllerIntegrationTests : AuthenticatedIntegration
                 RelatedPage = new FinancialChatRelatedPage
                 {
                     Label = "View transactions",
-                    Page = FinancialChatPage.Transactions
+                    Page = FinancialChatPage.Transactions,
+                    TransactionReferences =
+                    [
+                        new FinancialChatTransactionReference
+                        {
+                            Provider = "capitec",
+                            TransactionId = 42,
+                            Date = new DateTime(2026, 5, 25)
+                        }
+                    ]
                 }
             });
 
         Factory.FinancialInsightsAgent
-            .RunAsync("Show progress", "existing-session", Arg.Any<CancellationToken>())
+            .RunAsync("Show progress", Arg.Any<IReadOnlyList<AgentChatImage>>(), "existing-session", Arg.Any<CancellationToken>())
             .Returns(structuredResponse);
         using var request = AuthorizedRequest(
             HttpMethod.Post,
@@ -125,16 +138,101 @@ internal sealed class AgentControllerIntegrationTests : AuthenticatedIntegration
             Assert.That(result.Response.Details, Is.EqualTo(new[] { "Most spending was family support." }));
             Assert.That(result.Response.Highlights.Single().Detail, Is.EqualTo("Family Support was R1,000.00."));
             Assert.That(result.Response.RelatedPage!.Page, Is.EqualTo(FinancialChatPage.Transactions));
+            Assert.That(result.Response.RelatedPage.TransactionReferences.Single().Provider, Is.EqualTo("capitec"));
+            Assert.That(result.Response.RelatedPage.TransactionReferences.Single().TransactionId, Is.EqualTo(42));
+            Assert.That(result.Response.RelatedPage.TransactionReferences.Single().Date, Is.EqualTo(new DateTime(2026, 5, 25)));
         });
         _ = Factory.FinancialInsightsAgent.Received(1)
-            .RunAsync("Show progress", "existing-session", Arg.Any<CancellationToken>());
+            .RunAsync(
+                "Show progress",
+                Arg.Is<IReadOnlyList<AgentChatImage>>(images => images.Count == 0),
+                "existing-session",
+                Arg.Any<CancellationToken>());
+    }
+
+    [Test]
+    public async Task Chat_WithThreeImages_ForwardsCompleteImagesToAgent()
+    {
+        AgentChatImage[] images =
+        [
+            new()
+            {
+                FileName = "transactions.png",
+                MediaType = "image/png",
+                Data = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x01]
+            },
+            new()
+            {
+                FileName = "receipt.jpg",
+                MediaType = "image/jpeg",
+                Data = [0xFF, 0xD8, 0xFF, 0x02]
+            },
+            new()
+            {
+                FileName = "statement.gif",
+                MediaType = "image/gif",
+                Data = [0x47, 0x49, 0x46, 0x38, 0x39, 0x61, 0x03]
+            }
+        ];
+        using var request = AuthorizedRequest(
+            HttpMethod.Post,
+            "/api/agent/chat",
+            new AgentChatRequest
+            {
+                Message = "Summarise these transactions",
+                Images = images,
+                SessionId = "existing-session"
+            });
+
+        var response = await Client.SendAsync(request);
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        _ = Factory.FinancialInsightsAgent.Received(1)
+            .RunAsync(
+                "Summarise these transactions",
+                Arg.Is<IReadOnlyList<AgentChatImage>>(received =>
+                    received.Count == AgentChatRequest.MaximumImageCount &&
+                    received.Select(image => image.FileName).SequenceEqual(images.Select(image => image.FileName)) &&
+                    received.Select(image => image.MediaType).SequenceEqual(images.Select(image => image.MediaType)) &&
+                    received.Zip(images).All(pair => pair.First.Data.SequenceEqual(pair.Second.Data))),
+                "existing-session",
+                Arg.Any<CancellationToken>());
+    }
+
+    [Test]
+    public async Task Chat_WithImageOnly_ForwardsRequestToAgent()
+    {
+        var image = new AgentChatImage
+        {
+            FileName = "transactions.jpg",
+            MediaType = "image/jpeg",
+            Data = [0xFF, 0xD8, 0xFF, 0x01]
+        };
+        using var request = AuthorizedRequest(
+            HttpMethod.Post,
+            "/api/agent/chat",
+            new AgentChatRequest
+            {
+                Images = [image]
+            });
+
+        var response = await Client.SendAsync(request);
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        _ = Factory.FinancialInsightsAgent.Received(1)
+            .RunAsync(
+                string.Empty,
+                Arg.Is<IReadOnlyList<AgentChatImage>>(received =>
+                    received.Count == 1 && received[0].Data.SequenceEqual(image.Data)),
+                null,
+                Arg.Any<CancellationToken>());
     }
 
     [Test]
     public async Task Chat_WhenAgentFails_ReturnsInternalServerErrorEnvelope()
     {
         Factory.FinancialInsightsAgent
-            .RunAsync("fail", null, Arg.Any<CancellationToken>())
+            .RunAsync("fail", Arg.Any<IReadOnlyList<AgentChatImage>>(), null, Arg.Any<CancellationToken>())
             .Returns<AgentChatResponse>(_ => throw new InvalidOperationException("Agent failed safely."));
         using var request = AuthorizedRequest(
             HttpMethod.Post,
@@ -161,7 +259,56 @@ internal sealed class AgentControllerIntegrationTests : AuthenticatedIntegration
 
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
         _ = Factory.FinancialInsightsAgent.DidNotReceiveWithAnyArgs()
-            .RunAsync(default!, default, default);
+            .RunAsync(default!, default, default, default);
+    }
+
+    [Test]
+    public async Task Chat_WithImageContentThatDoesNotMatchMediaType_ReturnsBadRequestBeforeAgentRuns()
+    {
+        using var request = AuthorizedRequest(
+            HttpMethod.Post,
+            "/api/agent/chat",
+            new AgentChatRequest
+            {
+                Images =
+                [
+                    new AgentChatImage
+                    {
+                        FileName = "transactions.png",
+                        MediaType = "image/png",
+                        Data = [0xFF, 0xD8, 0xFF]
+                    }
+                ]
+            });
+
+        var response = await Client.SendAsync(request);
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+        _ = Factory.FinancialInsightsAgent.DidNotReceiveWithAnyArgs()
+            .RunAsync(default!, default, default, default);
+    }
+
+    [Test]
+    public async Task Chat_WithMoreThanThreeImages_ReturnsBadRequestBeforeAgentRuns()
+    {
+        var images = Enumerable.Range(1, AgentChatRequest.MaximumImageCount + 1)
+            .Select(index => new AgentChatImage
+            {
+                FileName = $"transactions-{index}.png",
+                MediaType = "image/png",
+                Data = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, (byte)index]
+            })
+            .ToArray();
+        using var request = AuthorizedRequest(
+            HttpMethod.Post,
+            "/api/agent/chat",
+            new AgentChatRequest { Images = images });
+
+        var response = await Client.SendAsync(request);
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+        _ = Factory.FinancialInsightsAgent.DidNotReceiveWithAnyArgs()
+            .RunAsync(default!, default!, default, default);
     }
 }
 

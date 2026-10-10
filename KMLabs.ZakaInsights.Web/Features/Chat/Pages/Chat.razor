@@ -1,5 +1,6 @@
 @page "/chat"
 @rendermode InteractiveServer
+@using KMLabs.ZakaInsights.DTOs.Agent
 @using KMLabs.ZakaInsights.Web.Features.Chat.Components
 
 <PageTitle>ZakaInsights | Chat</PageTitle>
@@ -61,7 +62,37 @@
                             }
                             else if (message.IsUser)
                             {
-                                @message.Text
+                                @if (message.Images.Count > 0)
+                                {
+                                    <div class="chat-message-images @(message.Images.Count > 1 ? "multiple" : null)">
+                                    @foreach (var image in message.Images)
+                                    {
+                                        @if (image.DataUrl is not null)
+                                        {
+                                            <button type="button"
+                                                    class="chat-image-preview-trigger message"
+                                                    aria-label="Preview @image.FileName"
+                                                    @onclick="() => OpenImagePreview(image)">
+                                                <img class="chat-message-image"
+                                                     src="@image.DataUrl"
+                                                     alt="Attached image: @image.FileName" />
+                                            </button>
+                                        }
+                                        else
+                                        {
+                                            <div class="chat-message-image-file">
+                                                <MudIcon Icon="@Icons.Material.Rounded.Image" Size="Size.Small" />
+                                                <span>@image.FileName</span>
+                                            </div>
+                                        }
+                                    }
+                                    </div>
+                                }
+
+                                @if (!string.IsNullOrWhiteSpace(message.Text))
+                                {
+                                    <div class="chat-message-text">@message.Text</div>
+                                }
                             }
                             else if (message.Response is not null)
                             {
@@ -89,12 +120,54 @@
 
         <div class="chat-composer-panel">
             <div class="chat-compose">
+                @if (_selectedImages.Count > 0)
+                {
+                    <div class="chat-selected-images" aria-label="Attached images">
+                        @foreach (var image in _selectedImages)
+                        {
+                            <div class="chat-selected-image">
+                                <button type="button"
+                                        class="chat-image-preview-trigger selected"
+                                        aria-label="Preview @image.FileName"
+                                        @onclick="() => OpenImagePreview(image)">
+                                    <img src="@image.DataUrl" alt="Selected image: @image.FileName" />
+                                </button>
+                                <div class="chat-selected-image-details">
+                                    <strong>@image.FileName</strong>
+                                    <span>@FormatFileSize(image.Data?.Length ?? 0)</span>
+                                </div>
+                                <button type="button"
+                                        class="chat-remove-image"
+                                        aria-label="Remove @image.FileName"
+                                        disabled="@_isResponding"
+                                        @onclick="() => RemoveSelectedImage(image)">
+                                    <MudIcon Icon="@Icons.Material.Rounded.Close" Size="Size.Small" />
+                                </button>
+                            </div>
+                        }
+                    </div>
+                }
+
+                <label class="chat-attach-btn @(_isResponding || _selectedImages.Count >= AgentChatRequest.MaximumImageCount ? "disabled" : null)"
+                       title="Attach or paste up to three images"
+                       aria-label="Attach or paste up to three images">
+                    <MudIcon Icon="@Icons.Material.Rounded.AttachFile" Size="Size.Small" />
+                    <InputFile @key="_fileInputKey"
+                               id="chat-image-input"
+                               class="chat-image-input"
+                               accept="image/png,image/jpeg,image/webp,image/gif"
+                               multiple
+                               disabled="@(_isResponding || _selectedImages.Count >= AgentChatRequest.MaximumImageCount)"
+                               OnChange="HandleImageSelectedAsync" />
+                </label>
+
                 <MudTextField T="string"
                               @bind-Value="_draftMessage"
                               InputId="chat-message-input"
                               Placeholder="@(isConversationEmpty ? "Ask ZakaInsights a question…" : "Ask a follow-up…")"
                               Variant="Variant.Outlined"
                               Margin="Margin.Dense"
+                              Immediate="true"
                               Lines="1"
                               Sizing="InputSizing.Auto"
                               MaxLines="6"
@@ -115,7 +188,7 @@
                     <button class="chat-send-btn"
                             type="button"
                             aria-label="Send message"
-                            disabled="@(string.IsNullOrWhiteSpace(_draftMessage))"
+                            disabled="@(string.IsNullOrWhiteSpace(_draftMessage) && _selectedImages.Count == 0)"
                             @onclick="SendMessageAsync">
                         <MudIcon Icon="@Icons.Material.Rounded.ArrowUpward" Size="Size.Small" />
                     </button>
@@ -128,4 +201,30 @@
             </p>
         </div>
     </div>
+
+    @if (_previewImage?.DataUrl is not null)
+    {
+        <div class="chat-image-preview-backdrop" @onclick="CloseImagePreview">
+            <section class="chat-image-preview-dialog"
+                     role="dialog"
+                     aria-modal="true"
+                     aria-label="Image preview"
+                     @onclick:stopPropagation>
+                <header>
+                    <div>
+                        <strong>@_previewImage.FileName</strong>
+                        <span>@FormatFileSize(_previewImage.Data?.Length ?? 0)</span>
+                    </div>
+                    <button type="button"
+                            aria-label="Close image preview"
+                            @onclick="CloseImagePreview">
+                        <MudIcon Icon="@Icons.Material.Rounded.Close" Size="Size.Small" />
+                    </button>
+                </header>
+                <div class="chat-image-preview-body">
+                    <img src="@_previewImage.DataUrl" alt="Preview of @_previewImage.FileName" />
+                </div>
+            </section>
+        </div>
+    }
 </section>
