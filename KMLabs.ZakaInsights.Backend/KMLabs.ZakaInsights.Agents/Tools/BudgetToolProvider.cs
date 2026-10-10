@@ -40,13 +40,25 @@ public sealed class BudgetToolProvider : IAgentToolProvider
         return JsonSerializer.Serialize(await _service.GetBudgetsAsync(cancellationToken));
     }
 
-    [Description("Gets budget items with limits, current spend, remaining amounts, progress, rules, and owning budget. Filter by month or exact item name when supplied.")]
+    [Description("Gets budget items with limits, current spend, remaining amounts, progress, rules, and owning budget. Filter by month or search the item and category names using natural customer wording.")]
     private async Task<string> GetBudgetItemsAsync(
         [Description("Optional date within the budget month.")] DateTime? budgetMonth = null,
-        [Description("Optional exact budget item name.")] string? name = null,
+        [Description("Optional budget item or category search text. Partial names, singular or plural wording, and takeout or takeaway wording are supported.")] string? searchText = null,
         CancellationToken cancellationToken = default)
     {
-        return JsonSerializer.Serialize(await _service.GetBudgetItemsAsync(budgetMonth, name, cancellationToken));
+        var items = await _service.GetBudgetItemsAsync(budgetMonth, null, cancellationToken);
+
+        if (!string.IsNullOrWhiteSpace(searchText))
+        {
+            items = items
+                .Where(item => MatchesBudgetSearch(
+                    item.Name,
+                    item.TransactionCategoryName,
+                    searchText))
+                .ToList();
+        }
+
+        return JsonSerializer.Serialize(items);
     }
 
     [Description("Gets the available budget-period identifiers and dates.")]
@@ -55,16 +67,28 @@ public sealed class BudgetToolProvider : IAgentToolProvider
         return JsonSerializer.Serialize(await _service.GetBudgetPeriodsAsync(cancellationToken));
     }
 
-    [Description("Gets budget-item spending summaries across an inclusive budget-month range for comparisons and trends.")]
+    [Description("Gets budget-item spending summaries across an inclusive budget-month range for comparisons and trends, optionally filtered by natural customer wording for the item or category.")]
     private async Task<string> GetBudgetItemSpendSummariesAsync(
         [Description("A date within the first budget month.")] DateTime fromBudgetMonth,
         [Description("A date within the final budget month.")] DateTime toBudgetMonth,
+        [Description("Optional budget item or category search text. Partial names, singular or plural wording, and takeout or takeaway wording are supported.")] string? searchText = null,
         CancellationToken cancellationToken = default)
     {
         var summaries = await _service.GetBudgetItemSpendSummariesAsync(
             fromBudgetMonth,
             toBudgetMonth,
             cancellationToken);
+
+        if (!string.IsNullOrWhiteSpace(searchText))
+        {
+            summaries = summaries
+                .Where(summary => MatchesBudgetSearch(
+                    summary.Name,
+                    summary.TransactionCategoryName,
+                    searchText))
+                .ToList();
+        }
+
         return JsonSerializer.Serialize(summaries);
     }
 
@@ -82,5 +106,52 @@ public sealed class BudgetToolProvider : IAgentToolProvider
         CancellationToken cancellationToken = default)
     {
         return JsonSerializer.Serialize(await _service.GetBudgetItemTransactionsAsync(budgetItemId, cancellationToken));
+    }
+
+    private static bool MatchesBudgetSearch(
+        string itemName,
+        string? categoryName,
+        string searchText)
+    {
+        var searchTokens = Tokenize(searchText)
+            .Where(token => token is not "budget" and not "item" and not "spending" and not "spend")
+            .ToHashSet(StringComparer.Ordinal);
+
+        if (searchTokens.Count == 0)
+        {
+            return true;
+        }
+
+        var candidateTokens = Tokenize($"{itemName} {categoryName}")
+            .ToHashSet(StringComparer.Ordinal);
+
+        return searchTokens.All(candidateTokens.Contains);
+    }
+
+    private static IEnumerable<string> Tokenize(string value)
+    {
+        var normalized = new string(value
+            .Select(character => char.IsLetterOrDigit(character) ? char.ToLowerInvariant(character) : ' ')
+            .ToArray());
+
+        return normalized
+            .Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Where(token => token is not "and" and not "or" and not "the")
+            .Select(CanonicalizeToken);
+    }
+
+    private static string CanonicalizeToken(string token)
+    {
+        if (token is "takeout" or "takeouts" or "takeaway" or "takeaways")
+        {
+            return "takeaway";
+        }
+
+        if (token.Length > 3 && token.EndsWith('s') && !token.EndsWith("ss", StringComparison.Ordinal))
+        {
+            return token[..^1];
+        }
+
+        return token;
     }
 }

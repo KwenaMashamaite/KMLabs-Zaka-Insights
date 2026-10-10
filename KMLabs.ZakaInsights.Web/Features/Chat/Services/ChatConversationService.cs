@@ -1,0 +1,229 @@
+using KMLabs.ZakaInsights.DTOs.Agent;
+using KMLabs.ZakaInsights.Web.Clients;
+using KMLabs.ZakaInsights.Web.Features.Chat.Models;
+
+namespace KMLabs.ZakaInsights.Web.Features.Chat.Services
+{
+    /// <summary>
+    /// Owns chat conversation state and in-flight generation independently of the chat page lifecycle.
+    /// </summary>
+    internal sealed class ChatConversationService : IDisposable
+    {
+        private readonly IAgentClient _agentClient;
+        private readonly List<ChatConversationMessage> _messages = [];
+        private CancellationTokenSource? _responseCts;
+        private string? _sessionId;
+        private int _operationVersion;
+
+        /// <summary>
+        /// Creates scoped chat conversation state.
+        /// </summary>
+        /// <param name="agentClient">The client used to generate financial responses.</param>
+        public ChatConversationService(IAgentClient agentClient)
+        {
+            _agentClient = agentClient;
+        }
+
+        /// <summary>
+        /// Raised whenever messages or response state changes.
+        /// </summary>
+        public event Action? StateChanged;
+
+        /// <summary>
+        /// Gets the current conversation entries.
+        /// </summary>
+        public IReadOnlyList<ChatConversationMessage> Messages => _messages;
+
+        /// <summary>
+        /// Gets whether a response is currently being generated.
+        /// </summary>
+        public bool IsResponding { get; private set; }
+
+        /// <summary>
+        /// Gets whether stored conversation state has been loaded for this browser circuit.
+        /// </summary>
+        public bool IsInitialized { get; private set; }
+
+        /// <summary>
+        /// Gets the opaque agent session identifier used for conversation continuity.
+        /// </summary>
+        public string? SessionId => _sessionId;
+
+        /// <summary>
+        /// Initializes the scoped conversation from browser storage once.
+        /// </summary>
+        /// <param name="messages">Previously stored messages.</param>
+        /// <param name="sessionId">The previously stored agent session identifier.</param>
+        public void Initialize(
+            IEnumerable<ChatConversationMessage> messages,
+            string? sessionId)
+        {
+            if (IsInitialized)
+            {
+                return;
+            }
+
+            _messages.Clear();
+            _messages.AddRange(messages);
+            _sessionId = sessionId;
+            IsInitialized = true;
+            NotifyStateChanged();
+        }
+
+        /// <summary>
+        /// Starts generating a response while retaining ownership beyond the current page instance.
+        /// </summary>
+        /// <param name="text">The submitted prompt.</param>
+        /// <param name="images">Images submitted with the prompt.</param>
+        public void Send(string text, IReadOnlyList<ChatImageAttachment> images)
+        {
+            if (IsResponding || (string.IsNullOrWhiteSpace(text) && images.Count == 0))
+            {
+                return;
+            }
+
+            var userMessage = new ChatConversationMessage(true, text, images: images);
+            _messages.Add(userMessage);
+            StartResponse(userMessage);
+        }
+
+        /// <summary>
+        /// Retries the failed response without duplicating the original customer prompt.
+        /// </summary>
+        /// <param name="failedMessage">The failed assistant entry displayed with the retry action.</param>
+        public void Retry(ChatConversationMessage failedMessage)
+        {
+            if (IsResponding)
+            {
+                return;
+            }
+
+            var failedIndex = _messages.IndexOf(failedMessage);
+            if (failedIndex <= 0 || _messages[failedIndex - 1].IsUser is false)
+            {
+                return;
+            }
+
+            var userMessage = _messages[failedIndex - 1];
+            _messages.RemoveAt(failedIndex);
+            StartResponse(userMessage);
+        }
+
+        /// <summary>
+        /// Requests cancellation of the current response. The prompt remains available for retry.
+        /// </summary>
+        public void CancelResponse()
+        {
+            _responseCts?.Cancel();
+        }
+
+        /// <summary>
+        /// Clears the active conversation and cancels generation without restoring an interrupted entry.
+        /// </summary>
+        public void Clear()
+        {
+            _operationVersion++;
+            _responseCts?.Cancel();
+            _responseCts?.Dispose();
+            _responseCts = null;
+            _messages.Clear();
+            _sessionId = null;
+            IsResponding = false;
+            IsInitialized = true;
+            NotifyStateChanged();
+        }
+
+        /// <inheritdoc />
+        public void Dispose()
+        {
+            _operationVersion++;
+            _responseCts?.Cancel();
+            _responseCts?.Dispose();
+        }
+
+        private void StartResponse(ChatConversationMessage userMessage)
+        {
+            var assistantMessage = new ChatConversationMessage(
+                false,
+                string.Empty,
+                isPending: true);
+            _messages.Add(assistantMessage);
+
+            _responseCts?.Dispose();
+            _responseCts = new CancellationTokenSource();
+            IsResponding = true;
+            var operationVersion = ++_operationVersion;
+            NotifyStateChanged();
+
+            _ = GenerateResponseAsync(
+                userMessage,
+                assistantMessage,
+                operationVersion,
+                _responseCts.Token);
+        }
+
+        private async Task GenerateResponseAsync(
+            ChatConversationMessage userMessage,
+            ChatConversationMessage assistantMessage,
+            int operationVersion,
+            CancellationToken cancellationToken)
+        {
+            try
+            {
+                var images = userMessage.Images
+                    .Select(image => image.ToRequest())
+                    .OfType<AgentChatImage>()
+                    .ToArray();
+                var result = await _agentClient.SendAsync(
+                    userMessage.Text,
+                    images,
+                    _sessionId,
+                    cancellationToken);
+
+                if (operationVersion != _operationVersion)
+                {
+                    return;
+                }
+
+                _sessionId = result.SessionId;
+                assistantMessage.Complete(result.Response);
+            }
+            catch (OperationCanceledException)
+            {
+                if (operationVersion == _operationVersion)
+                {
+                    assistantMessage.Fail("The response was stopped. Your message is still here and ready to retry.");
+                }
+            }
+            catch (Exception ex)
+            {
+                if (operationVersion == _operationVersion)
+                {
+                    assistantMessage.Fail(GetCustomerErrorMessage(ex));
+                }
+            }
+            finally
+            {
+                if (operationVersion == _operationVersion)
+                {
+                    IsResponding = false;
+                    _responseCts?.Dispose();
+                    _responseCts = null;
+                    NotifyStateChanged();
+                }
+            }
+        }
+
+        private static string GetCustomerErrorMessage(Exception exception)
+        {
+            return string.IsNullOrWhiteSpace(exception.Message)
+                ? "ZakaInsights could not complete this response. Please try again."
+                : exception.Message;
+        }
+
+        private void NotifyStateChanged()
+        {
+            StateChanged?.Invoke();
+        }
+    }
+}

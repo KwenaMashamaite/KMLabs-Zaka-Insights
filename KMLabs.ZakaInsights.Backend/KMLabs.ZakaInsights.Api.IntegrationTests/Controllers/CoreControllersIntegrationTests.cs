@@ -45,7 +45,7 @@ internal sealed class AgentControllerIntegrationTests : AuthenticatedIntegration
 
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
         _ = Factory.FinancialInsightsAgent.DidNotReceiveWithAnyArgs()
-            .RunAsync(default!, default, default, default);
+            .RunAsync(default!, default!, default, default);
     }
 
     [Test]
@@ -259,7 +259,7 @@ internal sealed class AgentControllerIntegrationTests : AuthenticatedIntegration
 
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
         _ = Factory.FinancialInsightsAgent.DidNotReceiveWithAnyArgs()
-            .RunAsync(default!, default, default, default);
+            .RunAsync(default!, default!, default, default);
     }
 
     [Test]
@@ -285,7 +285,7 @@ internal sealed class AgentControllerIntegrationTests : AuthenticatedIntegration
 
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
         _ = Factory.FinancialInsightsAgent.DidNotReceiveWithAnyArgs()
-            .RunAsync(default!, default, default, default);
+            .RunAsync(default!, default!, default, default);
     }
 
     [Test]

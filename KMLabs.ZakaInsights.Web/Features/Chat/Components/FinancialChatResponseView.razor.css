@@ -5,14 +5,6 @@
     color: var(--app-text);
 }
 
-.response-summary-row {
-    width: fit-content;
-    max-width: 100%;
-    display: flex;
-    align-items: flex-start;
-    gap: 10px;
-}
-
 .response-summary {
     max-width: 720px;
     margin: 0;
@@ -64,11 +56,11 @@
 }
 
 .response-metric.positive strong {
-    color: #7bdda0;
+    color: var(--chat-positive);
 }
 
 .response-metric.warning strong {
-    color: #f3c56b;
+    color: var(--chat-warning);
 }
 
 .metric-context {
@@ -90,7 +82,7 @@
 .response-table-scroll {
     width: 100%;
     overflow-x: auto;
-    border-block: 1px solid var(--app-border);
+    border: 1px solid var(--report-table-border);
 }
 
 .response-table-section table {
@@ -102,19 +94,35 @@
 
 .response-table-section th,
 .response-table-section td {
-    padding: 11px 14px;
-    border-bottom: 1px solid color-mix(in srgb, var(--app-border) 68%, transparent);
+    padding: 13px 16px;
+    color: var(--report-table-text);
+    border-right: 1px solid var(--report-table-border);
+    border-bottom: 1px solid var(--report-table-border);
     text-align: left;
     vertical-align: top;
 }
 
+.response-table-section th:last-child,
+.response-table-section td:last-child {
+    border-right: 0;
+}
+
 .response-table-section th {
-    color: var(--app-muted);
+    color: var(--report-table-muted);
+    background: var(--report-table-header);
     font-size: 0.72rem;
     font-weight: 850;
     letter-spacing: 0.025em;
     text-transform: uppercase;
     white-space: nowrap;
+}
+
+.response-table-section tbody tr {
+    background: var(--report-table-row);
+}
+
+.response-table-section tbody tr:nth-child(even) {
+    background: var(--report-table-row-alt);
 }
 
 .response-table-section tbody tr:last-child td {
@@ -174,11 +182,11 @@
 }
 
 .response-highlight.positive .highlight-marker {
-    background: #3dcc72;
+    background: var(--chat-positive);
 }
 
 .response-highlight.warning .highlight-marker {
-    background: #e7ac43;
+    background: var(--chat-warning);
 }
 
 .response-highlight strong {
@@ -200,8 +208,7 @@
     gap: 8px;
 }
 
-.response-link,
-.response-copy {
+.response-link {
     color: var(--app-text);
     background: transparent;
     border: 1px solid var(--app-border);
@@ -221,25 +228,12 @@
     font-weight: 850;
 }
 
-.response-copy {
-    flex: 0 0 auto;
-    width: 34px;
-    height: 34px;
-    display: grid;
-    place-items: center;
-    padding: 0;
-    border-radius: 8px;
-    opacity: 0.62;
-}
-
-.response-link:hover,
-.response-copy:hover {
+.response-link:hover {
     background: var(--app-surface-soft);
     border-color: color-mix(in srgb, var(--app-border) 60%, var(--app-text));
 }
 
-.response-link ::deep .mud-icon-root,
-.response-copy ::deep .mud-icon-root {
+.response-link ::deep .mud-icon-root {
     font-size: 1rem;
 }
 

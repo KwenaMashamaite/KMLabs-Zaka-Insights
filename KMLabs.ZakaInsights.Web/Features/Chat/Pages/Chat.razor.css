@@ -145,11 +145,17 @@
 .chat-bubble.user {
     max-width: min(68%, 520px);
     padding: 12px 16px;
-    background: var(--app-surface);
-    border: 1px solid var(--app-border);
+    color: var(--chat-user-text);
+    background: var(--chat-user-surface);
+    border: 1px solid var(--chat-user-border);
     border-radius: 15px 15px 5px 15px;
     line-height: 1.5;
     white-space: pre-wrap;
+    box-shadow: 4px 4px 0 color-mix(in srgb, var(--app-shadow) 24%, transparent);
+}
+
+.chat-bubble.user .chat-message-image-file {
+    color: color-mix(in srgb, var(--chat-user-text) 78%, transparent);
 }
 
 .chat-message-image {
@@ -263,6 +269,66 @@
     border-radius: 10px;
     font-size: 0.86rem;
     font-weight: 750;
+}
+
+.chat-response-error {
+    display: grid;
+    grid-template-columns: 22px minmax(0, 1fr);
+    gap: 11px;
+    padding: 14px 16px;
+    background: var(--app-surface-soft);
+    border: 1px solid var(--app-border);
+    border-radius: 11px;
+}
+
+.chat-response-error > ::deep .mud-icon-root {
+    margin-top: 1px;
+    color: var(--app-muted);
+}
+
+.chat-response-error > div {
+    min-width: 0;
+}
+
+.chat-response-error strong {
+    display: block;
+    color: var(--app-text);
+    font-size: 0.9rem;
+    font-weight: 850;
+}
+
+.chat-response-error p {
+    margin: 3px 0 12px;
+    color: var(--app-muted);
+    font-size: 0.86rem;
+    line-height: 1.5;
+}
+
+.chat-response-error button {
+    min-height: 36px;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 0 12px;
+    color: var(--app-text);
+    background: transparent;
+    border: 1px solid var(--app-border);
+    border-radius: 9px;
+    font: inherit;
+    font-size: 0.82rem;
+    font-weight: 800;
+    cursor: pointer;
+}
+
+.chat-response-error button:hover,
+.chat-response-error button:focus-visible {
+    background: var(--app-surface);
+    outline: none;
+}
+
+.chat-response-error button:disabled {
+    opacity: 0.4;
+    cursor: default;
 }
 
 .chat-composer-panel {

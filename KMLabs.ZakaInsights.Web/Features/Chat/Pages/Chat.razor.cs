@@ -1,5 +1,6 @@
 using KMLabs.ZakaInsights.DTOs.Agent;
-using KMLabs.ZakaInsights.Web.Clients;
+using KMLabs.ZakaInsights.Web.Features.Chat.Models;
+using KMLabs.ZakaInsights.Web.Features.Chat.Services;
 using Markdig;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Forms;
@@ -18,24 +19,21 @@ namespace KMLabs.ZakaInsights.Web.Features.Chat.Pages
             .DisableHtml()
             .Build();
 
-        [Inject] private IAgentClient AgentClient { get; set; } = default!;
         [Inject] private IJSRuntime JS { get; set; } = default!;
+        [Inject] private ChatConversationService Conversation { get; set; } = default!;
 
-        private readonly List<ChatMessage> _messages = [];
         private string? _draftMessage;
-        private string? _sessionId;
-        private bool _isResponding;
-        private string? _errorMessage;
+        private string? _attachmentErrorMessage;
         private ElementReference _messagesContainer;
-        private CancellationTokenSource? _responseCts;
         private IJSObjectReference? _chatModule;
-        private readonly List<ChatImage> _selectedImages = [];
-        private ChatImage? _previewImage;
+        private readonly List<ChatImageAttachment> _selectedImages = [];
+        private ChatImageAttachment? _previewImage;
         private int _fileInputKey;
+        private bool _isDisposed;
 
         protected override void OnInitialized()
         {
-            // Messages are loaded after first render when JS is available
+            Conversation.StateChanged += HandleConversationStateChanged;
         }
 
         protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -44,7 +42,15 @@ namespace KMLabs.ZakaInsights.Web.Features.Chat.Pages
 
             if (firstRender)
             {
-                await RestoreFromStorageAsync();
+                if (!Conversation.IsInitialized)
+                {
+                    await RestoreFromStorageAsync();
+                }
+                else
+                {
+                    await PersistToStorageAsync();
+                }
+
                 StateHasChanged();
             }
 
@@ -59,7 +65,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Chat.Pages
             try
             {
                 var chatModule = await GetChatModuleAsync();
-                _sessionId = await chatModule.InvokeAsync<string?>("loadFromStorage", StorageKeySessionId);
+                var sessionId = await chatModule.InvokeAsync<string?>("loadFromStorage", StorageKeySessionId);
 
                 var json = await chatModule.InvokeAsync<string?>("loadFromStorage", StorageKeyMessages);
 
@@ -68,24 +74,26 @@ namespace KMLabs.ZakaInsights.Web.Features.Chat.Pages
                     var stored = JsonSerializer.Deserialize<List<StoredMessage>>(json);
                     if (stored is { Count: > 0 })
                     {
-                        _messages.Clear();
-                        foreach (var m in stored)
-                        {
-                            _messages.Add(new ChatMessage(
-                                m.IsUser ? Role.User : Role.Assistant,
-                                m.Text,
-                                m.Response,
-                                images: (m.Images ?? [])
-                                    .Select(image => new ChatImage(image.FileName, image.MediaType, null))
-                                    .ToArray()));
-                        }
+                        var messages = stored.Select(message => new ChatConversationMessage(
+                            message.IsUser,
+                            message.Text,
+                            message.Response,
+                            (message.Images ?? [])
+                                .Select(image => new ChatImageAttachment(image.FileName, image.MediaType, null))
+                                .ToArray(),
+                            errorMessage: message.IsPending
+                                ? "This response was interrupted. Your message is still here and ready to retry."
+                                : message.ErrorMessage));
+                        Conversation.Initialize(messages, sessionId);
                         return;
                     }
                 }
+
+                Conversation.Initialize([], sessionId);
             }
             catch
             {
-                // Storage unavailable — keep the conversation empty
+                Conversation.Initialize([], null);
             }
         }
 
@@ -93,22 +101,24 @@ namespace KMLabs.ZakaInsights.Web.Features.Chat.Pages
         {
             try
             {
-                var stored = _messages
+                var stored = Conversation.Messages
                     .Select(message => new StoredMessage(
                         message.IsUser,
                         message.Text,
                         message.Response,
                         Images: message.Images
                             .Select(image => new StoredImage(image.FileName, image.MediaType))
-                            .ToArray()))
+                            .ToArray(),
+                        message.IsPending,
+                        message.ErrorMessage))
                     .ToList();
                 var json = JsonSerializer.Serialize(stored);
                 var chatModule = await GetChatModuleAsync();
                 await chatModule.InvokeVoidAsync("saveToStorage", StorageKeyMessages, json);
 
-                if (_sessionId is not null)
+                if (Conversation.SessionId is not null)
                 {
-                    await chatModule.InvokeVoidAsync("saveToStorage", StorageKeySessionId, _sessionId);
+                    await chatModule.InvokeVoidAsync("saveToStorage", StorageKeySessionId, Conversation.SessionId);
                 }
             }
             catch { }
@@ -119,7 +129,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Chat.Pages
             var text = _draftMessage?.Trim();
             var images = _selectedImages.ToArray();
 
-            if ((string.IsNullOrWhiteSpace(text) && images.Length == 0) || _isResponding)
+            if ((string.IsNullOrWhiteSpace(text) && images.Length == 0) || Conversation.IsResponding)
             {
                 return;
             }
@@ -127,65 +137,23 @@ namespace KMLabs.ZakaInsights.Web.Features.Chat.Pages
             _draftMessage = null;
             _selectedImages.Clear();
             _fileInputKey++;
-            _errorMessage = null;
-            _messages.Add(new ChatMessage(Role.User, text ?? string.Empty, images: images));
-
-            var assistantMessage = new ChatMessage(Role.Assistant, string.Empty);
-            _messages.Add(assistantMessage);
-
-            _responseCts = new CancellationTokenSource();
-            _isResponding = true;
-            StateHasChanged();
+            _attachmentErrorMessage = null;
+            Conversation.Send(text ?? string.Empty, images);
+            await PersistToStorageAsync();
             await ScrollToBottomAsync();
-
-            try
-            {
-                var result = await AgentClient.SendAsync(
-                    text ?? string.Empty,
-                    images
-                        .Select(image => image.ToRequest())
-                        .OfType<AgentChatImage>()
-                        .ToArray(),
-                    _sessionId,
-                    _responseCts.Token);
-                _sessionId = result.SessionId;
-                assistantMessage.SetResponse(result.Response);
-
-                await PersistToStorageAsync();
-            }
-            catch (OperationCanceledException)
-            {
-                _messages.Remove(assistantMessage);
-                await PersistToStorageAsync();
-            }
-            catch (Exception ex)
-            {
-                _errorMessage = ex.Message;
-                _messages.Remove(assistantMessage);
-            }
-            finally
-            {
-                _isResponding = false;
-                _responseCts?.Dispose();
-                _responseCts = null;
-                StateHasChanged();
-                await ScrollToBottomAsync();
-            }
         }
 
         private void CancelResponse()
         {
-            _responseCts?.Cancel();
+            Conversation.CancelResponse();
         }
 
         private async Task ClearConversationAsync()
         {
-            _responseCts?.Cancel();
-            _messages.Clear();
-            _sessionId = null;
+            Conversation.Clear();
             _selectedImages.Clear();
             _fileInputKey++;
-            _errorMessage = null;
+            _attachmentErrorMessage = null;
 
             try
             {
@@ -198,6 +166,11 @@ namespace KMLabs.ZakaInsights.Web.Features.Chat.Pages
             StateHasChanged();
         }
 
+        private void RetryResponse(ChatConversationMessage failedMessage)
+        {
+            Conversation.Retry(failedMessage);
+        }
+
         private async Task ScrollToBottomAsync()
         {
             try
@@ -208,34 +181,54 @@ namespace KMLabs.ZakaInsights.Web.Features.Chat.Pages
             catch { }
         }
 
+        private void HandleConversationStateChanged()
+        {
+            if (_isDisposed)
+            {
+                return;
+            }
+
+            _ = InvokeAsync(async () =>
+            {
+                if (_isDisposed)
+                {
+                    return;
+                }
+
+                StateHasChanged();
+                await PersistToStorageAsync();
+                await ScrollToBottomAsync();
+            });
+        }
+
         private async Task HandleImageSelectedAsync(InputFileChangeEventArgs args)
         {
-            _errorMessage = null;
+            _attachmentErrorMessage = null;
 
             var remainingSlots = AgentChatRequest.MaximumImageCount - _selectedImages.Count;
             if (remainingSlots == 0)
             {
-                _errorMessage = $"You can attach up to {AgentChatRequest.MaximumImageCount} images per message.";
+                _attachmentErrorMessage = $"You can attach up to {AgentChatRequest.MaximumImageCount} images per message.";
                 return;
             }
 
             var files = args.GetMultipleFiles(args.FileCount);
             if (files.Count > remainingSlots)
             {
-                _errorMessage = $"Only the first {remainingSlots} image{(remainingSlots == 1 ? string.Empty : "s")} was attached. The limit is {AgentChatRequest.MaximumImageCount} per message.";
+                _attachmentErrorMessage = $"Only the first {remainingSlots} image{(remainingSlots == 1 ? string.Empty : "s")} was attached. The limit is {AgentChatRequest.MaximumImageCount} per message.";
             }
 
             foreach (var file in files.Take(remainingSlots))
             {
                 if (!AgentChatImage.IsSupportedMediaType(file.ContentType))
                 {
-                    _errorMessage = "Attach PNG, JPEG, WebP, or GIF images only.";
+                    _attachmentErrorMessage = "Attach PNG, JPEG, WebP, or GIF images only.";
                     continue;
                 }
 
                 if (file.Size > AgentChatImage.MaximumSizeInBytes)
                 {
-                    _errorMessage = "Each image must be 4 MB or smaller.";
+                    _attachmentErrorMessage = "Each image must be 4 MB or smaller.";
                     continue;
                 }
 
@@ -251,18 +244,18 @@ namespace KMLabs.ZakaInsights.Web.Features.Chat.Pages
                         fileName = fileName[..255];
                     }
 
-                    _selectedImages.Add(new ChatImage(fileName, file.ContentType, buffer.ToArray()));
+                    _selectedImages.Add(new ChatImageAttachment(fileName, file.ContentType, buffer.ToArray()));
                 }
                 catch (IOException)
                 {
-                    _errorMessage = $"ZakaInsights could not read {file.Name}. Choose another image.";
+                    _attachmentErrorMessage = $"ZakaInsights could not read {file.Name}. Choose another image.";
                 }
             }
 
             _fileInputKey++;
         }
 
-        private void RemoveSelectedImage(ChatImage image)
+        private void RemoveSelectedImage(ChatImageAttachment image)
         {
             if (ReferenceEquals(_previewImage, image))
             {
@@ -271,10 +264,10 @@ namespace KMLabs.ZakaInsights.Web.Features.Chat.Pages
 
             _selectedImages.Remove(image);
             _fileInputKey++;
-            _errorMessage = null;
+            _attachmentErrorMessage = null;
         }
 
-        private void OpenImagePreview(ChatImage image)
+        private void OpenImagePreview(ChatImageAttachment image)
         {
             if (image.DataUrl is not null)
             {
@@ -306,8 +299,8 @@ namespace KMLabs.ZakaInsights.Web.Features.Chat.Pages
 
         public async ValueTask DisposeAsync()
         {
-            _responseCts?.Cancel();
-            _responseCts?.Dispose();
+            _isDisposed = true;
+            Conversation.StateChanged -= HandleConversationStateChanged;
 
             if (_chatModule is not null)
             {
@@ -322,57 +315,14 @@ namespace KMLabs.ZakaInsights.Web.Features.Chat.Pages
             }
         }
 
-        private enum Role { User, Assistant }
-
-        private sealed class ChatMessage(
-            Role role,
-            string text,
-            FinancialChatResponse? response = null,
-            IReadOnlyList<ChatImage>? images = null)
-        {
-            public Role Role { get; } = role;
-            public bool IsUser => Role == Role.User;
-            public string Text { get; } = text;
-            public FinancialChatResponse? Response { get; private set; } = response;
-            public IReadOnlyList<ChatImage> Images { get; } = images ?? [];
-
-            public void SetResponse(FinancialChatResponse response)
-            {
-                Response = response;
-            }
-        }
-
         private sealed record StoredMessage(
             bool IsUser,
             string Text,
             FinancialChatResponse? Response = null,
-            IReadOnlyList<StoredImage>? Images = null);
+            IReadOnlyList<StoredImage>? Images = null,
+            bool IsPending = false,
+            string? ErrorMessage = null);
 
         private sealed record StoredImage(string FileName, string MediaType);
-
-        private sealed class ChatImage(string fileName, string mediaType, byte[]? data)
-        {
-            public string FileName { get; } = fileName;
-            public string MediaType { get; } = mediaType;
-            public byte[]? Data { get; } = data;
-            public string? DataUrl => Data is null
-                ? null
-                : $"data:{MediaType};base64,{Convert.ToBase64String(Data)}";
-
-            public AgentChatImage? ToRequest()
-            {
-                if (Data is null)
-                {
-                    return null;
-                }
-
-                return new AgentChatImage
-                {
-                    FileName = FileName,
-                    MediaType = MediaType,
-                    Data = Data
-                };
-            }
-        }
     }
 }

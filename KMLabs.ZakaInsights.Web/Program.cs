@@ -6,6 +6,7 @@ using KMLabs.ZakaInsights.Web.Features.Accounts.Services;
 using KMLabs.ZakaInsights.Web.Features.Insights.Services;
 using KMLabs.ZakaInsights.Web.Features.Settings.Services;
 using KMLabs.ZakaInsights.Web.Features.FeatureManagement.Services;
+using KMLabs.ZakaInsights.Web.Features.Chat.Services;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using ApexCharts;
 using MudBlazor.Services;
@@ -34,6 +35,7 @@ builder.Services.AddScoped<IInsightsFilterState, InsightsFilterState>();
 builder.Services.AddScoped<IAccountsFilterState, AccountsFilterState>();
 builder.Services.AddScoped<ISessionExpiryHandler, SessionExpiryHandler>();
 builder.Services.AddScoped<IClientFeatureService, ClientFeatureService>();
+builder.Services.AddScoped<ChatConversationService>();
 builder.Services.Configure<SessionMonitoringOptions>(
     builder.Configuration.GetSection("SessionMonitoring"));
 

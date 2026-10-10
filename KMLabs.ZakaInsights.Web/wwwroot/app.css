@@ -7,6 +7,17 @@
     --app-text: #050505;
     --app-muted: #606060;
     --app-shadow: #050505;
+    --report-table-header: #f0f0f3;
+    --report-table-row: #ffffff;
+    --report-table-row-alt: #f6f6f9;
+    --report-table-border: #d8d8e2;
+    --report-table-text: #171717;
+    --report-table-muted: #5d5d66;
+    --chat-user-surface: #5034be;
+    --chat-user-border: #6d47ff;
+    --chat-user-text: #ffffff;
+    --chat-positive: #007a49;
+    --chat-warning: #a95f00;
 }
 
 html,
@@ -8066,6 +8077,17 @@ html.dark-mode {
     --app-text: #f4f4f4;
     --app-muted: #b8b8b8;
     --app-shadow: #000000;
+    --report-table-header: #2a2a2f;
+    --report-table-row: #171717;
+    --report-table-row-alt: #202024;
+    --report-table-border: #484850;
+    --report-table-text: #f4f4f4;
+    --report-table-muted: #c2c2c8;
+    --chat-user-surface: #6d47ff;
+    --chat-user-border: #9a84ff;
+    --chat-user-text: #ffffff;
+    --chat-positive: #7bdda0;
+    --chat-warning: #f3c56b;
 }
 
 body.dark-mode {

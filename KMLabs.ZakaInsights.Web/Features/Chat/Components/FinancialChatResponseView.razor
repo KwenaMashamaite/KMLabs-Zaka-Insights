@@ -1,20 +1,10 @@
 @using KMLabs.ZakaInsights.DTOs.Agent
-@using Microsoft.JSInterop
-@implements IAsyncDisposable
 @inject NavigationManager Navigation
-@inject IJSRuntime JS
 
 <article class="financial-response">
     @if (!string.IsNullOrWhiteSpace(Response.Summary))
     {
-        <div class="response-summary-row">
-            <p class="response-summary">@Response.Summary</p>
-            <MudTooltip Text="Copy answer">
-                <button type="button" class="response-copy" aria-label="Copy answer" @onclick="CopyAsync">
-                    <MudIcon Icon="@Icons.Material.Rounded.ContentCopy" Size="Size.Small" />
-                </button>
-            </MudTooltip>
-        </div>
+        <p class="response-summary">@Response.Summary</p>
     }
 
     @if (Response.Metrics.Count > 0)
@@ -113,8 +103,6 @@
 </article>
 
 @code {
-    private IJSObjectReference? _chatModule;
-
     /// <summary>
     /// Gets or sets the semantic financial response to render.
     /// </summary>
@@ -203,54 +191,4 @@
             });
     }
 
-    private async Task CopyAsync()
-    {
-        _chatModule ??= await JS.InvokeAsync<IJSObjectReference>("import", "./chat.js");
-        await _chatModule.InvokeVoidAsync("copyToClipboard", BuildPlainText());
-    }
-
-    private string BuildPlainText()
-    {
-        var lines = new List<string>();
-
-        if (!string.IsNullOrWhiteSpace(Response.Summary))
-        {
-            lines.Add(Response.Summary);
-        }
-
-        lines.AddRange(Response.Metrics.Select(metric => $"{metric.Label}: {metric.Value}"));
-
-        if (Response.Table is { } table)
-        {
-            if (!string.IsNullOrWhiteSpace(table.Title))
-            {
-                lines.Add(table.Title);
-            }
-
-            lines.AddRange(table.Rows.Select(row => string.Join(" · ", row.Values)));
-        }
-
-        lines.AddRange(Response.Details);
-        lines.AddRange(Response.Highlights.Select(highlight => $"{highlight.Title}: {highlight.Detail}"));
-
-        return string.Join(Environment.NewLine, lines);
-    }
-
-    /// <inheritdoc />
-    public async ValueTask DisposeAsync()
-    {
-        if (_chatModule is null)
-        {
-            return;
-        }
-
-        try
-        {
-            await _chatModule.DisposeAsync();
-        }
-        catch (JSDisconnectedException)
-        {
-            // The browser circuit has already disconnected.
-        }
-    }
 }

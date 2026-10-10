@@ -16,23 +16,6 @@ export function removeFromStorage(key) {
     try { sessionStorage.removeItem(key); } catch { }
 }
 
-export async function copyToClipboard(text) {
-    if (navigator.clipboard && window.isSecureContext) {
-        await navigator.clipboard.writeText(text);
-        return;
-    }
-
-    const textArea = document.createElement("textarea");
-    textArea.value = text;
-    textArea.style.position = "fixed";
-    textArea.style.opacity = "0";
-    document.body.appendChild(textArea);
-    textArea.focus();
-    textArea.select();
-    document.execCommand("copy");
-    textArea.remove();
-}
-
 export function attachComposer(inputId, imageInputId) {
     const input = document.getElementById(inputId);
 

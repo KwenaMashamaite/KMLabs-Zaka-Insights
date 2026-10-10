@@ -2,18 +2,19 @@
 @rendermode InteractiveServer
 @using KMLabs.ZakaInsights.DTOs.Agent
 @using KMLabs.ZakaInsights.Web.Features.Chat.Components
+@using KMLabs.ZakaInsights.Web.Features.Chat.Models
 
 <PageTitle>ZakaInsights | Chat</PageTitle>
 
 @{
-    var isConversationEmpty = _messages.Count == 0;
+    var isConversationEmpty = Conversation.Messages.Count == 0;
 }
 
 <section class="chat-page" aria-label="ZakaInsights financial assistant">
     <div class="chat-workspace @(isConversationEmpty ? "empty" : "active")">
         <div class="chat-toolbar">
             <span class="chat-status" aria-live="polite">
-                @if (_isResponding)
+                @if (Conversation.IsResponding)
                 {
                     <span class="chat-status-dot streaming"></span>
                     <span>Thinking…</span>
@@ -29,7 +30,7 @@
                 <MudIconButton Icon="@Icons.Material.Rounded.RestartAlt"
                                Size="Size.Small"
                                OnClick="ClearConversationAsync"
-                               Disabled="@(_isResponding || isConversationEmpty)"
+                               Disabled="@(Conversation.IsResponding || isConversationEmpty)"
                                aria-label="Clear conversation" />
             </MudTooltip>
         </div>
@@ -45,7 +46,7 @@
         else
         {
             <div class="chat-messages" @ref="_messagesContainer" aria-live="polite">
-                @foreach (var message in _messages)
+                @foreach (var message in Conversation.Messages)
                 {
                     <div class="chat-message-row @(message.IsUser ? "user" : "assistant")">
                         @if (!message.IsUser)
@@ -54,11 +55,27 @@
                         }
 
                         <div class="chat-bubble @(message.IsUser ? "user" : "assistant")">
-                            @if (!message.IsUser && message.Response is null && string.IsNullOrEmpty(message.Text))
+                            @if (!message.IsUser && message.IsPending)
                             {
                                 <span class="chat-typing" aria-label="ZakaInsights is responding">
                                     <i></i><i></i><i></i>
                                 </span>
+                            }
+                            else if (!message.IsUser && message.ErrorMessage is not null)
+                            {
+                                <div class="chat-response-error" role="alert">
+                                    <MudIcon Icon="@Icons.Material.Rounded.ErrorOutline" Size="Size.Small" />
+                                    <div>
+                                        <strong>Response not completed</strong>
+                                        <p>@message.ErrorMessage</p>
+                                        <button type="button"
+                                                disabled="@Conversation.IsResponding"
+                                                @onclick="() => RetryResponse(message)">
+                                            <MudIcon Icon="@Icons.Material.Rounded.Refresh" Size="Size.Small" />
+                                            <span>Retry</span>
+                                        </button>
+                                    </div>
+                                </div>
                             }
                             else if (message.IsUser)
                             {
@@ -110,11 +127,11 @@
             </div>
         }
 
-        @if (_errorMessage is not null)
+        @if (_attachmentErrorMessage is not null)
         {
             <div class="chat-error" role="alert">
                 <MudIcon Icon="@Icons.Material.Rounded.ErrorOutline" Size="Size.Small" />
-                <span>@_errorMessage</span>
+                <span>@_attachmentErrorMessage</span>
             </div>
         }
 
@@ -139,7 +156,7 @@
                                 <button type="button"
                                         class="chat-remove-image"
                                         aria-label="Remove @image.FileName"
-                                        disabled="@_isResponding"
+                                        disabled="@Conversation.IsResponding"
                                         @onclick="() => RemoveSelectedImage(image)">
                                     <MudIcon Icon="@Icons.Material.Rounded.Close" Size="Size.Small" />
                                 </button>
@@ -148,7 +165,7 @@
                     </div>
                 }
 
-                <label class="chat-attach-btn @(_isResponding || _selectedImages.Count >= AgentChatRequest.MaximumImageCount ? "disabled" : null)"
+                <label class="chat-attach-btn @(Conversation.IsResponding || _selectedImages.Count >= AgentChatRequest.MaximumImageCount ? "disabled" : null)"
                        title="Attach or paste up to three images"
                        aria-label="Attach or paste up to three images">
                     <MudIcon Icon="@Icons.Material.Rounded.AttachFile" Size="Size.Small" />
@@ -157,7 +174,7 @@
                                class="chat-image-input"
                                accept="image/png,image/jpeg,image/webp,image/gif"
                                multiple
-                               disabled="@(_isResponding || _selectedImages.Count >= AgentChatRequest.MaximumImageCount)"
+                               disabled="@(Conversation.IsResponding || _selectedImages.Count >= AgentChatRequest.MaximumImageCount)"
                                OnChange="HandleImageSelectedAsync" />
                 </label>
 
@@ -171,10 +188,10 @@
                               Lines="1"
                               Sizing="InputSizing.Auto"
                               MaxLines="6"
-                              Disabled="_isResponding"
+                              Disabled="Conversation.IsResponding"
                               Class="chat-textarea" />
 
-                @if (_isResponding)
+                @if (Conversation.IsResponding)
                 {
                     <button class="chat-send-btn stop"
                             type="button"
