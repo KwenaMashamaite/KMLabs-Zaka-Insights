@@ -1,6 +1,7 @@
 using KMLabs.ZakaInsights.Agents.Agents;
 using KMLabs.ZakaInsights.Agents.History;
 using KMLabs.ZakaInsights.Agents.Interfaces;
+using KMLabs.ZakaInsights.Application.Security;
 using KMLabs.ZakaInsights.DTOs.Agent;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Logging;
@@ -16,6 +17,7 @@ namespace KMLabs.ZakaInsights.Agents.Services
 
         private readonly FinancialInsightsAgentFactory _agentFactory;
         private readonly SessionChatHistoryProvider _historyProvider;
+        private readonly ICurrentUserContext _currentUser;
         private readonly ILogger<AgentRunnerService> _logger;
 
         /// <summary>
@@ -23,14 +25,17 @@ namespace KMLabs.ZakaInsights.Agents.Services
         /// </summary>
         /// <param name="agentFactory">The factory that creates financial insights agents.</param>
         /// <param name="historyProvider">The provider that restores and stores session history.</param>
+        /// <param name="currentUser">The authenticated owner of the conversation.</param>
         /// <param name="logger">The logger used for agent run diagnostics.</param>
         public AgentRunnerService(
             FinancialInsightsAgentFactory agentFactory,
             SessionChatHistoryProvider historyProvider,
+            ICurrentUserContext currentUser,
             ILogger<AgentRunnerService> logger)
         {
             _agentFactory = agentFactory;
             _historyProvider = historyProvider;
+            _currentUser = currentUser;
             _logger = logger;
         }
 
@@ -50,11 +55,15 @@ namespace KMLabs.ZakaInsights.Agents.Services
 
             var agent = _agentFactory.Create();
             var session = await agent.CreateSessionAsync(cancellationToken: ct);
+            var userId = _currentUser.UserId;
 
-            if (!isNewSession)
+            if (!isNewSession && _historyProvider.RestoreSession(session, sessionId!, userId))
             {
                 _logger.LogDebug("Restoring existing session {SessionId}.", sessionId);
-                _historyProvider.RestoreSession(session, sessionId!);
+            }
+            else
+            {
+                _historyProvider.StartSession(session, userId);
             }
 
             _logger.LogDebug(

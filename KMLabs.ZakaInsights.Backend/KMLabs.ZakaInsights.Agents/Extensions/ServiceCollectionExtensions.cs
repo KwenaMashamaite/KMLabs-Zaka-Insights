@@ -21,6 +21,7 @@ namespace KMLabs.ZakaInsights.Agents.Extensions
                 configuration.GetSection(AgentOptions.SectionName));
 
             // Services
+            services.AddSingleton<UserChatSessionStore>();
             services.AddSingleton<SessionChatHistoryProvider>();
             services.AddScoped<IAgentToolProvider, CapitecBankToolProvider>();
             services.AddScoped<IAgentToolProvider, DiscoveryBankToolProvider>();

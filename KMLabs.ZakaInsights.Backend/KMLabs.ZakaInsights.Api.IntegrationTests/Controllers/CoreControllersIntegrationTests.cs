@@ -248,6 +248,31 @@ internal sealed class AgentControllerIntegrationTests : AuthenticatedIntegration
     }
 
     [Test]
+    public async Task Chat_WhenSessionBelongsToDifferentUser_ReturnsForbidden()
+    {
+        Factory.FinancialInsightsAgent
+            .RunAsync(
+                "Continue",
+                Arg.Any<IReadOnlyList<AgentChatImage>>(),
+                "another-users-session",
+                Arg.Any<CancellationToken>())
+            .Returns<AgentChatResponse>(_ => throw new UnauthorizedAccessException(
+                "The chat session is not available for this user."));
+        using var request = AuthorizedRequest(
+            HttpMethod.Post,
+            "/api/agent/chat",
+            new AgentChatRequest
+            {
+                Message = "Continue",
+                SessionId = "another-users-session"
+            });
+
+        var response = await Client.SendAsync(request);
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Forbidden));
+    }
+
+    [Test]
     public async Task Chat_WithMissingMessage_ReturnsBadRequestBeforeAgentRuns()
     {
         using var request = AuthorizedRequest(

@@ -41,6 +41,7 @@ namespace KMLabs.ZakaInsights.Api.Controllers
         /// <returns>The structured financial answer and conversation session identifier.</returns>
         [HttpPost("chat")]
         [ProducesResponseType(typeof(AgentChatResponse), StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status403Forbidden)]
         public async Task<ActionResult<AgentChatResponse>> Chat(
             [FromBody] AgentChatRequest request,
             CancellationToken ct)
@@ -49,8 +50,15 @@ namespace KMLabs.ZakaInsights.Api.Controllers
                 "Agent chat requested. SessionId: {SessionId}",
                 request.SessionId ?? "(new)");
 
-            var response = await _agent.RunAsync(request.Message, request.Images, request.SessionId, ct);
-            return Ok(response);
+            try
+            {
+                var response = await _agent.RunAsync(request.Message, request.Images, request.SessionId, ct);
+                return Ok(response);
+            }
+            catch (UnauthorizedAccessException)
+            {
+                return Forbid();
+            }
         }
     }
 }

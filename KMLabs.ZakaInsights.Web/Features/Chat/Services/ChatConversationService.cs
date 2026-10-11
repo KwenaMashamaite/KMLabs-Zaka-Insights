@@ -13,6 +13,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Chat.Services
         private readonly List<ChatConversationMessage> _messages = [];
         private CancellationTokenSource? _responseCts;
         private string? _sessionId;
+        private string? _ownerUserId;
         private int _operationVersion;
 
         /// <summary>
@@ -50,22 +51,43 @@ namespace KMLabs.ZakaInsights.Web.Features.Chat.Services
         public string? SessionId => _sessionId;
 
         /// <summary>
+        /// Determines whether the loaded conversation belongs to the supplied authenticated user.
+        /// </summary>
+        /// <param name="userId">The authenticated user's account identifier.</param>
+        /// <returns><see langword="true"/> when the active conversation belongs to the user.</returns>
+        public bool IsOwnedBy(string userId)
+        {
+            return IsInitialized &&
+                   string.Equals(_ownerUserId, userId, StringComparison.Ordinal);
+        }
+
+        /// <summary>
         /// Initializes the scoped conversation from browser storage once.
         /// </summary>
         /// <param name="messages">Previously stored messages.</param>
         /// <param name="sessionId">The previously stored agent session identifier.</param>
+        /// <param name="userId">The authenticated owner of the stored conversation.</param>
         public void Initialize(
             IEnumerable<ChatConversationMessage> messages,
-            string? sessionId)
+            string? sessionId,
+            string userId)
         {
-            if (IsInitialized)
+            ArgumentException.ThrowIfNullOrWhiteSpace(userId);
+
+            if (IsOwnedBy(userId))
             {
                 return;
             }
 
+            _operationVersion++;
+            _responseCts?.Cancel();
+            _responseCts?.Dispose();
+            _responseCts = null;
             _messages.Clear();
             _messages.AddRange(messages);
             _sessionId = sessionId;
+            _ownerUserId = userId;
+            IsResponding = false;
             IsInitialized = true;
             NotifyStateChanged();
         }

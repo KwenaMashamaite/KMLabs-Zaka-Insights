@@ -4,15 +4,16 @@ using KMLabs.ZakaInsights.Web.Features.Chat.Services;
 using Markdig;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Forms;
+using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.JSInterop;
+using System.Security.Claims;
 using System.Text.Json;
 
 namespace KMLabs.ZakaInsights.Web.Features.Chat.Pages
 {
     public partial class Chat : IAsyncDisposable
     {
-        private const string StorageKeyMessages = "chat_messages";
-        private const string StorageKeySessionId = "chat_session_id";
+        private const string StorageKeyPrefix = "zakainsights.chat";
 
         private static readonly MarkdownPipeline MarkdownPipeline = new MarkdownPipelineBuilder()
             .UseAdvancedExtensions()
@@ -21,6 +22,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Chat.Pages
 
         [Inject] private IJSRuntime JS { get; set; } = default!;
         [Inject] private ChatConversationService Conversation { get; set; } = default!;
+        [Inject] private AuthenticationStateProvider AuthenticationStateProvider { get; set; } = default!;
 
         private string? _draftMessage;
         private string? _attachmentErrorMessage;
@@ -30,6 +32,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Chat.Pages
         private ChatImageAttachment? _previewImage;
         private int _fileInputKey;
         private bool _isDisposed;
+        private string? _storageUserId;
 
         protected override void OnInitialized()
         {
@@ -42,12 +45,14 @@ namespace KMLabs.ZakaInsights.Web.Features.Chat.Pages
 
             if (firstRender)
             {
-                if (!Conversation.IsInitialized)
+                var userId = await GetAuthenticatedUserIdAsync();
+                if (!Conversation.IsOwnedBy(userId))
                 {
-                    await RestoreFromStorageAsync();
+                    await RestoreFromStorageAsync(userId);
                 }
                 else
                 {
+                    _storageUserId = userId;
                     await PersistToStorageAsync();
                 }
 
@@ -60,14 +65,20 @@ namespace KMLabs.ZakaInsights.Web.Features.Chat.Pages
                 "chat-image-input");
         }
 
-        private async Task RestoreFromStorageAsync()
+        private async Task RestoreFromStorageAsync(string userId)
         {
+            _storageUserId = userId;
+
             try
             {
                 var chatModule = await GetChatModuleAsync();
-                var sessionId = await chatModule.InvokeAsync<string?>("loadFromStorage", StorageKeySessionId);
+                var sessionId = await chatModule.InvokeAsync<string?>(
+                    "loadFromStorage",
+                    GetStorageKey("session", userId));
 
-                var json = await chatModule.InvokeAsync<string?>("loadFromStorage", StorageKeyMessages);
+                var json = await chatModule.InvokeAsync<string?>(
+                    "loadFromStorage",
+                    GetStorageKey("messages", userId));
 
                 if (!string.IsNullOrWhiteSpace(json))
                 {
@@ -84,16 +95,16 @@ namespace KMLabs.ZakaInsights.Web.Features.Chat.Pages
                             errorMessage: message.IsPending
                                 ? "This response was interrupted. Your message is still here and ready to retry."
                                 : message.ErrorMessage));
-                        Conversation.Initialize(messages, sessionId);
+                        Conversation.Initialize(messages, sessionId, userId);
                         return;
                     }
                 }
 
-                Conversation.Initialize([], sessionId);
+                Conversation.Initialize([], sessionId, userId);
             }
             catch
             {
-                Conversation.Initialize([], null);
+                Conversation.Initialize([], null, userId);
             }
         }
 
@@ -101,6 +112,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Chat.Pages
         {
             try
             {
+                _storageUserId ??= await GetAuthenticatedUserIdAsync();
                 var stored = Conversation.Messages
                     .Select(message => new StoredMessage(
                         message.IsUser,
@@ -114,11 +126,17 @@ namespace KMLabs.ZakaInsights.Web.Features.Chat.Pages
                     .ToList();
                 var json = JsonSerializer.Serialize(stored);
                 var chatModule = await GetChatModuleAsync();
-                await chatModule.InvokeVoidAsync("saveToStorage", StorageKeyMessages, json);
+                await chatModule.InvokeVoidAsync(
+                    "saveToStorage",
+                    GetStorageKey("messages", _storageUserId),
+                    json);
 
                 if (Conversation.SessionId is not null)
                 {
-                    await chatModule.InvokeVoidAsync("saveToStorage", StorageKeySessionId, Conversation.SessionId);
+                    await chatModule.InvokeVoidAsync(
+                        "saveToStorage",
+                        GetStorageKey("session", _storageUserId),
+                        Conversation.SessionId);
                 }
             }
             catch { }
@@ -158,8 +176,13 @@ namespace KMLabs.ZakaInsights.Web.Features.Chat.Pages
             try
             {
                 var chatModule = await GetChatModuleAsync();
-                await chatModule.InvokeVoidAsync("removeFromStorage", StorageKeyMessages);
-                await chatModule.InvokeVoidAsync("removeFromStorage", StorageKeySessionId);
+                _storageUserId ??= await GetAuthenticatedUserIdAsync();
+                await chatModule.InvokeVoidAsync(
+                    "removeFromStorage",
+                    GetStorageKey("messages", _storageUserId));
+                await chatModule.InvokeVoidAsync(
+                    "removeFromStorage",
+                    GetStorageKey("session", _storageUserId));
             }
             catch { }
 
@@ -291,6 +314,18 @@ namespace KMLabs.ZakaInsights.Web.Features.Chat.Pages
         {
             _chatModule ??= await JS.InvokeAsync<IJSObjectReference>("import", "./chat.js");
             return _chatModule;
+        }
+
+        private async Task<string> GetAuthenticatedUserIdAsync()
+        {
+            var authenticationState = await AuthenticationStateProvider.GetAuthenticationStateAsync();
+            return authenticationState.User.FindFirstValue(ClaimTypes.NameIdentifier)
+                ?? throw new UnauthorizedAccessException("A signed-in user is required to load chat history.");
+        }
+
+        private static string GetStorageKey(string value, string userId)
+        {
+            return $"{StorageKeyPrefix}.{value}.{userId}";
         }
 
         /// <summary>Converts markdown text to sanitised HTML for rendering.</summary>
