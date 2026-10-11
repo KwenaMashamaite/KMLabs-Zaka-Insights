@@ -5903,17 +5903,23 @@ body.dark-mode .savings-contribution-summary .overview-metric small {
 .chat-bubble.assistant th,
 .chat-bubble.assistant td {
     padding: 6px 10px;
-    border: 1px solid #d0d0d0;
+    color: var(--report-table-text);
+    border: 1px solid var(--report-table-border);
     text-align: left;
 }
 
 .chat-bubble.assistant th {
-    background: #f5f5f5;
+    color: var(--report-table-muted);
+    background: var(--report-table-header);
     font-weight: 900;
 }
 
+.chat-bubble.assistant tbody tr:nth-child(odd) td {
+    background: var(--report-table-row);
+}
+
 .chat-bubble.assistant tr:nth-child(even) td {
-    background: #fafafa;
+    background: var(--report-table-row-alt);
 }
 
 .chat-bubble.assistant blockquote {

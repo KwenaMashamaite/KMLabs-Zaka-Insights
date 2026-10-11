@@ -117,11 +117,11 @@
     white-space: nowrap;
 }
 
-.response-table-section tbody tr {
+.response-table-section tbody tr td {
     background: var(--report-table-row);
 }
 
-.response-table-section tbody tr:nth-child(even) {
+.response-table-section tbody tr:nth-child(even) td {
     background: var(--report-table-row-alt);
 }
 
