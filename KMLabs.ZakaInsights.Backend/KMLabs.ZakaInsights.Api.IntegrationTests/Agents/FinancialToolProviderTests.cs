@@ -54,15 +54,13 @@ public sealed class FinancialToolProviderTests
         Assert.That(new BudgetToolProvider(Substitute.For<IBudgetService>()).GetTools(), Has.Count.EqualTo(6));
     }
 
-    [TestCase("Takeaway")]
-    [TestCase("Takeaways")]
-    [TestCase("takeout spending")]
-    public async Task BudgetItems_SearchText_ReturnsCompoundNameMatch(string searchText)
+    [Test]
+    public async Task BudgetItems_Month_ReturnsEveryAvailableItemWithDetails()
     {
         var service = Substitute.For<IBudgetService>();
         IReadOnlyList<BudgetItem> items =
         [
-            CreateBudgetItem(17, "Restaurants & Takeaways", "Restaurants & Takeaways"),
+            CreateBudgetItem(17, "Transportation", "Transport"),
             CreateBudgetItem(18, "Fuel", "Fuel")
         ];
         service
@@ -74,35 +72,63 @@ public sealed class FinancialToolProviderTests
         var tool = new BudgetToolProvider(service)
             .GetTools()
             .Single(candidate => candidate.Name.Contains("GetBudgetItems", StringComparison.Ordinal));
+        var budgetMonth = new DateTime(2026, 9, 1);
 
         var result = await tool.InvokeAsync(new AIFunctionArguments
         {
-            ["searchText"] = searchText
+            ["budgetMonth"] = budgetMonth
         });
-        var matches = JsonSerializer.Deserialize<IReadOnlyList<BudgetItem>>(GetSerializedResult(result));
+        var returnedItems = JsonSerializer.Deserialize<IReadOnlyList<BudgetItem>>(GetSerializedResult(result))
+            ?? throw new AssertionException("The budget-items tool returned null.");
 
         Assert.Multiple(() =>
         {
-            Assert.That(matches, Has.Count.EqualTo(1));
-            Assert.That(matches![0].Name, Is.EqualTo("Restaurants & Takeaways"));
+            Assert.That(returnedItems, Has.Count.EqualTo(2));
+            Assert.That(returnedItems.Select(item => item.Name), Is.EqualTo(new[]
+            {
+                "Transportation",
+                "Fuel"
+            }));
+            Assert.That(returnedItems[0].TransactionCategoryName, Is.EqualTo("Transport"));
+            Assert.That(returnedItems[0].Amount, Is.EqualTo(1_500m));
+            Assert.That(returnedItems[0].SpentAmount, Is.EqualTo(1_250m));
         });
         await service.Received(1).GetBudgetItemsAsync(
-            null,
+            budgetMonth,
             null,
             Arg.Any<CancellationToken>());
     }
 
     [Test]
-    public async Task BudgetItemSpendSummaries_SearchText_ReturnsMatchesAcrossMonths()
+    public async Task BudgetItemSpendSummaries_Range_ReturnsEveryItemAcrossRequestedMonths()
     {
         var service = Substitute.For<IBudgetService>();
-        IReadOnlyList<BudgetItemSpendSummary> summaries =
-        [
-            new(11, 1, new DateTime(2026, 7, 1), "Restaurants & Takeaways", 1_500m, 1_250m, false, "Restaurants & Takeaways"),
-            new(21, 2, new DateTime(2026, 8, 1), "Restaurants & Takeaways", 1_500m, 1_620m, false, "Restaurants & Takeaways"),
-            new(31, 3, new DateTime(2026, 9, 1), "Restaurants & Takeaways", 1_500m, 2_525.20m, false, "Restaurants & Takeaways"),
-            new(32, 3, new DateTime(2026, 9, 1), "Fuel", 3_500m, 645.28m, false, "Fuel")
-        ];
+        var firstMonth = new DateTime(2026, 5, 1);
+        var finalMonth = new DateTime(2026, 9, 1);
+        IReadOnlyList<BudgetItemSpendSummary> summaries = Enumerable
+            .Range(0, 5)
+            .SelectMany(monthOffset => new[]
+            {
+                new BudgetItemSpendSummary(
+                    100 + monthOffset,
+                    10 + monthOffset,
+                    firstMonth.AddMonths(monthOffset),
+                    "Transportation",
+                    3_500m,
+                    1_250m + monthOffset,
+                    false,
+                    "Transport"),
+                new BudgetItemSpendSummary(
+                    200 + monthOffset,
+                    10 + monthOffset,
+                    firstMonth.AddMonths(monthOffset),
+                    "Groceries",
+                    4_000m,
+                    2_000m + monthOffset,
+                    false,
+                    "Groceries")
+            })
+            .ToList();
         service
             .GetBudgetItemSpendSummariesAsync(
                 Arg.Any<DateTime>(),
@@ -115,23 +141,28 @@ public sealed class FinancialToolProviderTests
 
         var result = await tool.InvokeAsync(new AIFunctionArguments
         {
-            ["fromBudgetMonth"] = new DateTime(2026, 7, 1),
-            ["toBudgetMonth"] = new DateTime(2026, 9, 1),
-            ["searchText"] = "takeout"
+            ["fromBudgetMonth"] = firstMonth,
+            ["toBudgetMonth"] = finalMonth
         });
-        var matches = JsonSerializer.Deserialize<IReadOnlyList<BudgetItemSpendSummary>>(GetSerializedResult(result));
+        var returnedSummaries = JsonSerializer.Deserialize<IReadOnlyList<BudgetItemSpendSummary>>(GetSerializedResult(result))
+            ?? throw new AssertionException("The budget-item summaries tool returned null.");
 
         Assert.Multiple(() =>
         {
-            Assert.That(matches, Has.Count.EqualTo(3));
-            Assert.That(matches, Has.All.Property(nameof(BudgetItemSpendSummary.Name)).EqualTo("Restaurants & Takeaways"));
-            Assert.That(matches!.Select(summary => summary.BudgetMonth), Is.EqualTo(new[]
+            Assert.That(returnedSummaries, Has.Count.EqualTo(10));
+            Assert.That(returnedSummaries.Select(summary => summary.Name).Distinct(), Is.EquivalentTo(new[]
             {
-                new DateTime(2026, 7, 1),
-                new DateTime(2026, 8, 1),
-                new DateTime(2026, 9, 1)
+                "Transportation",
+                "Groceries"
             }));
+            Assert.That(
+                returnedSummaries.Select(summary => summary.BudgetMonth).Distinct(),
+                Is.EqualTo(Enumerable.Range(0, 5).Select(firstMonth.AddMonths)));
         });
+        await service.Received(1).GetBudgetItemSpendSummariesAsync(
+            firstMonth,
+            finalMonth,
+            Arg.Any<CancellationToken>());
     }
 
     [Test]
