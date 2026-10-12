@@ -160,6 +160,44 @@ namespace KMLabs.ZakaInsights.Application.Services
         }
 
         /// <inheritdoc />
+        public async Task<ChatHistoryRetentionPeriod> GetChatHistoryRetentionPeriodAsync(
+            CancellationToken ct = default)
+        {
+            var retentionPeriod = await _authDb.UserSettings
+                .AsNoTracking()
+                .Where(settings => settings.UserId == _currentUser.UserId)
+                .Select(settings => (ChatHistoryRetentionPeriod?)settings.ChatHistoryRetentionPeriod)
+                .FirstOrDefaultAsync(ct);
+            return retentionPeriod.HasValue && Enum.IsDefined(retentionPeriod.Value)
+                ? retentionPeriod.Value
+                : ChatHistoryRetentionPeriod.Never;
+        }
+
+        /// <inheritdoc />
+        public async Task<ChatHistoryRetentionPeriod> UpdateChatHistoryRetentionPeriodAsync(
+            ChatHistoryRetentionPeriod retentionPeriod,
+            CancellationToken ct = default)
+        {
+            if (!Enum.IsDefined(retentionPeriod))
+            {
+                throw new InvalidOperationException("Select a valid chat history duration.");
+            }
+
+            var entity = await _authDb.UserSettings
+                .FirstOrDefaultAsync(settings => settings.UserId == _currentUser.UserId, ct);
+            if (entity == null)
+            {
+                entity = new UserSettings { UserId = _currentUser.UserId };
+                _authDb.UserSettings.Add(entity);
+            }
+
+            entity.ChatHistoryRetentionPeriod = retentionPeriod;
+            entity.UpdatedAt = DateTime.UtcNow;
+            await _authDb.SaveChangesAsync(ct);
+            return entity.ChatHistoryRetentionPeriod;
+        }
+
+        /// <inheritdoc />
         public async Task<bool> IsInternalTransferMatchingEnabledAsync(CancellationToken ct = default)
         {
             var settings = await GetFinancialSettingsAsync(ct);

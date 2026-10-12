@@ -50,6 +50,11 @@ namespace KMLabs.ZakaInsights.DataAccess.Auth.Configurations
             builder.Property(settings => settings.BudgetReportBenefitsEnabled)
                 .HasDefaultValue(true);
 
+            builder.Property(settings => settings.ChatHistoryRetentionPeriod)
+                .HasConversion<string>()
+                .HasMaxLength(32)
+                .HasDefaultValue(ChatHistoryRetentionPeriod.Never);
+
             builder.Property(settings => settings.ProtectedDocumentPassword)
                 .HasMaxLength(2000);
 

@@ -44,6 +44,11 @@ namespace KMLabs.ZakaInsights.Web.Features.Settings.Pages
         private bool isLoadingDeliverySettings;
         private bool isSavingDeliverySettings;
         private bool isAiInsightsEnabled;
+        private bool isPersistentChatHistoryEnabled;
+        private bool isLoadingAiSettings;
+        private bool isSavingAiSettings;
+        private ChatHistoryRetentionPeriod chatHistoryRetentionPeriod = ChatHistoryRetentionPeriod.Never;
+        private string? aiSettingsSuccessMessage;
         private bool usesDefaultDeliverySchedule = true;
         private int? deliveryDayOfMonth;
         private TimeSpan? deliveryTime;
@@ -81,6 +86,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Settings.Pages
         private SettingsSection activeSettingsSection = SettingsSection.Appearance;
         private NotificationSettingsSection activeNotificationSection = NotificationSettingsSection.EmailPreferences;
         private FinancialDataSection activeFinancialSection = FinancialDataSection.Transactions;
+        private AiSettingsSection activeAiSection = AiSettingsSection.ChatHistory;
         private string settingsSearch = string.Empty;
         private List<PersonalAccessToken> personalAccessTokens = [];
         private bool isLoadingPersonalAccessTokens;
@@ -167,6 +173,12 @@ namespace KMLabs.ZakaInsights.Web.Features.Settings.Pages
                 SettingsSection.FinancialData,
                 null,
                 FinancialDataSection.BudgetReports),
+            new(
+                "Chat history",
+                "AI · Chat history",
+                "Choose how long completed AI conversations remain available.",
+                "AI assistant conversation permanent storage retention delete duration",
+                SettingsSection.Ai),
             new(
                 "Inter-account transfer matching",
                 "Financial data · Transactions",
@@ -258,6 +270,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Settings.Pages
             Appearance,
             Notifications,
             FinancialData,
+            Ai,
             ApiAccess,
             DocumentSecurity
         }
@@ -273,6 +286,11 @@ namespace KMLabs.ZakaInsights.Web.Features.Settings.Pages
         {
             Transactions,
             BudgetReports
+        }
+
+        private enum AiSettingsSection
+        {
+            ChatHistory
         }
 
         private sealed record SettingSearchItem(
@@ -304,6 +322,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Settings.Pages
                 }
 
                 return SearchableSettings
+                    .Where(item => item.Section != SettingsSection.Ai || isPersistentChatHistoryEnabled)
                     .Where(item => terms.All(term =>
                         item.Label.Contains(term, StringComparison.OrdinalIgnoreCase) ||
                         item.Location.Contains(term, StringComparison.OrdinalIgnoreCase) ||
@@ -350,6 +369,11 @@ namespace KMLabs.ZakaInsights.Web.Features.Settings.Pages
         private string GetFinancialNavigationClass(FinancialDataSection section) =>
             activeFinancialSection == section ? "settings-subnavigation-item active" : "settings-subnavigation-item";
 
+        private void SelectAiSection(AiSettingsSection section) => activeAiSection = section;
+
+        private string GetAiNavigationClass(AiSettingsSection section) =>
+            activeAiSection == section ? "settings-subnavigation-item active" : "settings-subnavigation-item";
+
         private bool HasDeliveryScheduleChanges =>
             usesDefaultDeliverySchedule != savedUsesDefaultDeliverySchedule ||
             (!usesDefaultDeliverySchedule &&
@@ -378,12 +402,56 @@ namespace KMLabs.ZakaInsights.Web.Features.Settings.Pages
         protected override async Task OnInitializedAsync()
         {
             await LoadFeatureStatesAsync();
+            await LoadAiSettingsAsync();
             await LoadFinancialSettingsAsync();
             await LoadDocumentPasswordStatusAsync();
             await LoadDeliverySettingsAsync();
             await LoadNotificationSettingsAsync();
             await LoadReminderSettingsAsync();
             await LoadPersonalAccessTokensAsync();
+        }
+
+        private async Task LoadAiSettingsAsync()
+        {
+            try
+            {
+                isLoadingAiSettings = true;
+                var settings = await ZakaInsightsClient.GetAsync<AiSettings>("api/settings/ai");
+                isPersistentChatHistoryEnabled = settings.PersistentChatHistoryEnabled;
+                chatHistoryRetentionPeriod = settings.ChatHistoryRetentionPeriod;
+            }
+            catch (Exception ex)
+            {
+                errorMessage = ex.Message;
+            }
+            finally
+            {
+                isLoadingAiSettings = false;
+            }
+        }
+
+        private async Task SetChatHistoryRetentionPeriodAsync(ChatHistoryRetentionPeriod retentionPeriod)
+        {
+            try
+            {
+                isSavingAiSettings = true;
+                errorMessage = null;
+                aiSettingsSuccessMessage = null;
+                var settings = await ZakaInsightsClient.PutAsync<UpdateAiSettingsRequest, AiSettings>(
+                    "api/settings/ai",
+                    new UpdateAiSettingsRequest(retentionPeriod));
+                isPersistentChatHistoryEnabled = settings.PersistentChatHistoryEnabled;
+                chatHistoryRetentionPeriod = settings.ChatHistoryRetentionPeriod;
+                aiSettingsSuccessMessage = "Chat history duration saved.";
+            }
+            catch (Exception ex)
+            {
+                errorMessage = ex.Message;
+            }
+            finally
+            {
+                isSavingAiSettings = false;
+            }
         }
 
         private bool CanCreateToken => !string.IsNullOrWhiteSpace(newTokenName) &&

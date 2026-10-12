@@ -446,6 +446,15 @@ internal sealed class SettingsControllerIntegrationTests : AuthenticatedIntegrat
     [SetUp]
     public void ConfigureSettings()
     {
+        Factory.ChatHistoryService.PersistentStorageEnabled.Returns(true);
+        Factory.UserSettingsService
+            .GetChatHistoryRetentionPeriodAsync(Arg.Any<CancellationToken>())
+            .Returns(ChatHistoryRetentionPeriod.OneWeek);
+        Factory.UserSettingsService
+            .UpdateChatHistoryRetentionPeriodAsync(
+                Arg.Any<ChatHistoryRetentionPeriod>(),
+                Arg.Any<CancellationToken>())
+            .Returns(call => call.Arg<ChatHistoryRetentionPeriod>());
         Factory.UserSettingsService.GetFinancialSettingsAsync(Arg.Any<CancellationToken>())
             .Returns(Financial);
         Factory.UserSettingsService.UpdateFinancialSettingsAsync(
@@ -499,10 +508,60 @@ internal sealed class SettingsControllerIntegrationTests : AuthenticatedIntegrat
     [TestCase("GET", "/api/settings/document-password")]
     [TestCase("PUT", "/api/settings/document-password")]
     [TestCase("POST", "/api/settings/document-password/reset-code")]
+    [TestCase("GET", "/api/settings/ai")]
+    [TestCase("PUT", "/api/settings/ai")]
     public async Task Endpoint_WithoutAccessToken_ReturnsUnauthorized(string method, string path)
     {
         var response = await Client.SendAsync(new HttpRequestMessage(new HttpMethod(method), path));
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
+    }
+
+    [Test]
+    public async Task AiSettings_Get_ReturnsPersistenceAvailabilityAndRetentionPeriod()
+    {
+        using var request = AuthorizedRequest(HttpMethod.Get, "/api/settings/ai");
+
+        var response = await Client.SendAsync(request);
+        var result = (await ReadAsync<AiSettings>(response)).Data;
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+            Assert.That(result, Is.Not.Null);
+            Assert.That(result!.PersistentChatHistoryEnabled, Is.True);
+            Assert.That(
+                result.ChatHistoryRetentionPeriod,
+                Is.EqualTo(ChatHistoryRetentionPeriod.OneWeek));
+        });
+    }
+
+    [Test]
+    public async Task AiSettings_Update_StoresRetentionAndDeletesExpiredHistory()
+    {
+        var update = new UpdateAiSettingsRequest(
+            ChatHistoryRetentionPeriod.TwentyFourHours);
+        using var request = AuthorizedRequest(HttpMethod.Put, "/api/settings/ai", update);
+
+        var response = await Client.SendAsync(request);
+        var result = (await ReadAsync<AiSettings>(response)).Data;
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+            Assert.That(result, Is.Not.Null);
+            Assert.That(
+                result!.ChatHistoryRetentionPeriod,
+                Is.EqualTo(ChatHistoryRetentionPeriod.TwentyFourHours));
+        });
+        _ = Factory.UserSettingsService.Received(1)
+            .UpdateChatHistoryRetentionPeriodAsync(
+                ChatHistoryRetentionPeriod.TwentyFourHours,
+                Arg.Any<CancellationToken>());
+        _ = Factory.ChatHistoryService.Received(1)
+            .DeleteExpiredAsync(
+                Arg.Any<string>(),
+                ChatHistoryRetentionPeriod.TwentyFourHours,
+                Arg.Any<CancellationToken>());
     }
 
     [Test]

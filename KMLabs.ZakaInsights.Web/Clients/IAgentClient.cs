@@ -20,5 +20,40 @@ namespace KMLabs.ZakaInsights.Web.Clients
             IReadOnlyList<AgentChatImage> images,
             string? sessionId,
             CancellationToken ct = default);
+
+        /// <summary>
+        /// Gets persistent history availability and conversation summaries for the signed-in user.
+        /// </summary>
+        /// <param name="ct">A token used to cancel the request.</param>
+        /// <returns>The global persistence state and the user's retained conversations.</returns>
+        Task<AgentChatHistoryState> GetHistoryAsync(CancellationToken ct = default);
+
+        /// <summary>
+        /// Gets the complete visible transcript for one retained conversation.
+        /// </summary>
+        /// <param name="sessionId">The opaque identifier of the conversation to retrieve.</param>
+        /// <param name="ct">A token used to cancel the request.</param>
+        /// <returns>The retained conversation and its ordered transcript entries.</returns>
+        Task<AgentChatSession> GetSessionAsync(string sessionId, CancellationToken ct = default);
+
+        /// <summary>
+        /// Replaces the generated title of one retained conversation owned by the signed-in user.
+        /// </summary>
+        /// <param name="sessionId">The opaque identifier of the conversation to update.</param>
+        /// <param name="title">The customer-selected title.</param>
+        /// <param name="ct">A token used to cancel the request.</param>
+        /// <returns>A task that represents the asynchronous title update.</returns>
+        Task UpdateSessionTitleAsync(
+            string sessionId,
+            string title,
+            CancellationToken ct = default);
+
+        /// <summary>
+        /// Permanently deletes one retained conversation owned by the signed-in user.
+        /// </summary>
+        /// <param name="sessionId">The opaque identifier of the conversation to delete.</param>
+        /// <param name="ct">A token used to cancel the request.</param>
+        /// <returns>A task that represents the asynchronous deletion request.</returns>
+        Task DeleteSessionAsync(string sessionId, CancellationToken ct = default);
     }
 }

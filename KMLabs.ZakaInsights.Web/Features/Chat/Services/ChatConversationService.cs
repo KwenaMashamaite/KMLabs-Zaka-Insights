@@ -93,6 +93,34 @@ namespace KMLabs.ZakaInsights.Web.Features.Chat.Services
         }
 
         /// <summary>
+        /// Replaces the active conversation with a retained conversation selected by the user.
+        /// </summary>
+        /// <param name="messages">The ordered customer-visible messages to display.</param>
+        /// <param name="sessionId">The retained conversation identifier used for follow-up requests.</param>
+        /// <param name="userId">The authenticated owner of the retained conversation.</param>
+        /// <remarks>
+        /// Any in-flight response is cancelled before the selected conversation becomes active.
+        /// </remarks>
+        public void Replace(
+            IEnumerable<ChatConversationMessage> messages,
+            string? sessionId,
+            string userId)
+        {
+            ArgumentException.ThrowIfNullOrWhiteSpace(userId);
+            _operationVersion++;
+            _responseCts?.Cancel();
+            _responseCts?.Dispose();
+            _responseCts = null;
+            _messages.Clear();
+            _messages.AddRange(messages);
+            _sessionId = sessionId;
+            _ownerUserId = userId;
+            IsResponding = false;
+            IsInitialized = true;
+            NotifyStateChanged();
+        }
+
+        /// <summary>
         /// Starts generating a response while retaining ownership beyond the current page instance.
         /// </summary>
         /// <param name="text">The submitted prompt.</param>

@@ -48,6 +48,8 @@ internal sealed class TestApplicationFactory : WebApplicationFactory<Program>
         Substitute.For<ITransactionCategorizationService>();
     internal IFinancialInsightsAgent FinancialInsightsAgent { get; } =
         Substitute.For<IFinancialInsightsAgent>();
+    internal IChatHistoryService ChatHistoryService { get; } =
+        Substitute.For<IChatHistoryService>();
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
@@ -94,6 +96,7 @@ internal sealed class TestApplicationFactory : WebApplicationFactory<Program>
             services.RemoveAll<IPaySlipUploadReminderSettingsService>();
             services.RemoveAll<ITransactionCategorizationService>();
             services.RemoveAll<IFinancialInsightsAgent>();
+            services.RemoveAll<IChatHistoryService>();
 
             _connection.Open();
             services.AddSingleton(_connection);
@@ -127,6 +130,7 @@ internal sealed class TestApplicationFactory : WebApplicationFactory<Program>
             services.AddSingleton(PaySlipUploadReminderSettingsService);
             services.AddSingleton(TransactionCategorizationService);
             services.AddSingleton(FinancialInsightsAgent);
+            services.AddSingleton(ChatHistoryService);
             services.PostConfigure<AuthenticationOptions>(options =>
             {
                 options.AccessTokenMinutes = 30;
@@ -160,6 +164,7 @@ internal sealed class TestApplicationFactory : WebApplicationFactory<Program>
         PaySlipUploadReminderSettingsService.ClearReceivedCalls();
         TransactionCategorizationService.ClearReceivedCalls();
         FinancialInsightsAgent.ClearReceivedCalls();
+        ChatHistoryService.ClearReceivedCalls();
     }
 
     internal TService GetTestService<TService>()

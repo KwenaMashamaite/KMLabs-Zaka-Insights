@@ -20,6 +20,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\KMLabs.ZakaInsights.Application\KMLabs.ZakaInsights.Application.csproj" />
+    <ProjectReference Include="..\KMLabs.ZakaInsights.DataAccess\KMLabs.ZakaInsights.DataAccess.csproj" />
     <ProjectReference Include="..\KMLabs.ZakaInsights.DTOs\KMLabs.ZakaInsights.DTOs.csproj" />
   </ItemGroup>
 

@@ -7,6 +7,7 @@ using KMLabs.ZakaInsights.DataAccess.Budgets.Context;
 using KMLabs.ZakaInsights.DataAccess.Interfaces;
 using KMLabs.ZakaInsights.DataAccess.Salary.Context;
 using KMLabs.ZakaInsights.DataAccess.Savings.Context;
+using KMLabs.ZakaInsights.DataAccess.Chat.Context;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 
@@ -18,7 +19,7 @@ namespace KMLabs.ZakaInsights.DataAccess.Security;
 public sealed class DataEncryptionMigrationService : IDataEncryptionMigrationService
 {
     private const int StateId = 1;
-    private const int CurrentSchemaVersion = 3;
+    private const int CurrentSchemaVersion = 4;
     private const string EmailLookupPurpose = "KMLabs.ZakaInsights.DataAccess.Auth.Entities.AuthUser.NormalizedEmail";
     private readonly AuthDbContext _authDb;
     private readonly CapitecBankDbContext _capitecDb;
@@ -27,6 +28,7 @@ public sealed class DataEncryptionMigrationService : IDataEncryptionMigrationSer
     private readonly BudgetsDbContext _budgetsDb;
     private readonly SavingsDbContext _savingsDb;
     private readonly SalaryDbContext _salaryDb;
+    private readonly ChatDbContext _chatDb;
     private readonly IDataEncryptor _dataEncryptor;
     private readonly DataEncryptionOptions _options;
     private readonly ILogger<DataEncryptionMigrationService> _logger;
@@ -41,6 +43,7 @@ public sealed class DataEncryptionMigrationService : IDataEncryptionMigrationSer
     /// <param name="budgetsDb">The budget context containing protected budget amounts.</param>
     /// <param name="savingsDb">The savings context containing protected goal, target and allocation amounts.</param>
     /// <param name="salaryDb">The salary context containing protected payslip data.</param>
+    /// <param name="chatDb">The chat context containing protected AI conversation data.</param>
     /// <param name="dataEncryptor">The service used to protect values and create email lookup indexes.</param>
     /// <param name="options">The encryption state that existing values must match.</param>
     /// <param name="logger">The logger used to report startup rewrite activity without exposing protected values.</param>
@@ -52,6 +55,7 @@ public sealed class DataEncryptionMigrationService : IDataEncryptionMigrationSer
         BudgetsDbContext budgetsDb,
         SavingsDbContext savingsDb,
         SalaryDbContext salaryDb,
+        ChatDbContext chatDb,
         IDataEncryptor dataEncryptor,
         DataEncryptionOptions options,
         ILogger<DataEncryptionMigrationService> logger)
@@ -63,6 +67,7 @@ public sealed class DataEncryptionMigrationService : IDataEncryptionMigrationSer
         _budgetsDb = budgetsDb;
         _savingsDb = savingsDb;
         _salaryDb = salaryDb;
+        _chatDb = chatDb;
         _dataEncryptor = dataEncryptor;
         _options = options;
         _logger = logger;
@@ -131,6 +136,8 @@ public sealed class DataEncryptionMigrationService : IDataEncryptionMigrationSer
         }
 
         await _salaryDb.SaveChangesAsync(cancellationToken);
+
+        await RewriteAsync(_chatDb, _chatDb.ChatSessions, cancellationToken);
 
         state ??= new DataEncryptionState { Id = StateId };
         state.Enabled = _options.Enabled;

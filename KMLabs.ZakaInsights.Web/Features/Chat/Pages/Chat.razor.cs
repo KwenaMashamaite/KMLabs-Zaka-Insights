@@ -1,10 +1,12 @@
 using KMLabs.ZakaInsights.DTOs.Agent;
 using KMLabs.ZakaInsights.Web.Features.Chat.Models;
 using KMLabs.ZakaInsights.Web.Features.Chat.Services;
+using KMLabs.ZakaInsights.Web.Clients;
 using Markdig;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Forms;
 using Microsoft.AspNetCore.Components.Authorization;
+using Microsoft.AspNetCore.Components.Web;
 using Microsoft.JSInterop;
 using System.Security.Claims;
 using System.Text.Json;
@@ -23,6 +25,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Chat.Pages
         [Inject] private IJSRuntime JS { get; set; } = default!;
         [Inject] private ChatConversationService Conversation { get; set; } = default!;
         [Inject] private AuthenticationStateProvider AuthenticationStateProvider { get; set; } = default!;
+        [Inject] private IAgentClient AgentClient { get; set; } = default!;
 
         private string? _draftMessage;
         private string? _attachmentErrorMessage;
@@ -33,6 +36,19 @@ namespace KMLabs.ZakaInsights.Web.Features.Chat.Pages
         private int _fileInputKey;
         private bool _isDisposed;
         private string? _storageUserId;
+        private bool _persistentHistoryEnabled;
+        private bool _isLoadingHistory;
+        private string? _loadingHistorySessionId;
+        private string? _historyErrorMessage;
+        private bool _isEditingTitle;
+        private bool _isSavingTitle;
+        private string? _titleDraft;
+        private string? _titleErrorMessage;
+        private IReadOnlyList<AgentChatSessionSummary> _historySessions = [];
+
+        private string ActiveConversationTitle => _historySessions
+            .FirstOrDefault(session => session.SessionId == Conversation.SessionId)?.Title
+            ?? "New chat";
 
         protected override void OnInitialized()
         {
@@ -55,6 +71,8 @@ namespace KMLabs.ZakaInsights.Web.Features.Chat.Pages
                     _storageUserId = userId;
                     await PersistToStorageAsync();
                 }
+
+                await LoadHistoryAsync();
 
                 StateHasChanged();
             }
@@ -168,10 +186,17 @@ namespace KMLabs.ZakaInsights.Web.Features.Chat.Pages
 
         private async Task ClearConversationAsync()
         {
+            var sessionId = Conversation.SessionId;
+            if (_persistentHistoryEnabled && sessionId is not null)
+            {
+                await AgentClient.DeleteSessionAsync(sessionId);
+            }
+
             Conversation.Clear();
             _selectedImages.Clear();
             _fileInputKey++;
             _attachmentErrorMessage = null;
+            CancelTitleEdit();
 
             try
             {
@@ -187,6 +212,186 @@ namespace KMLabs.ZakaInsights.Web.Features.Chat.Pages
             catch { }
 
             StateHasChanged();
+            await LoadHistoryAsync();
+        }
+
+        private async Task StartNewConversationAsync()
+        {
+            Conversation.Clear();
+            _selectedImages.Clear();
+            _fileInputKey++;
+            _attachmentErrorMessage = null;
+            _historyErrorMessage = null;
+            CancelTitleEdit();
+            await RemoveStoredConversationAsync();
+        }
+
+        private async Task SelectHistorySessionAsync(string sessionId)
+        {
+            if (Conversation.IsResponding || _loadingHistorySessionId is not null)
+            {
+                return;
+            }
+
+            try
+            {
+                _loadingHistorySessionId = sessionId;
+                _historyErrorMessage = null;
+                CancelTitleEdit();
+                StateHasChanged();
+
+                var session = await AgentClient.GetSessionAsync(sessionId);
+                _storageUserId ??= await GetAuthenticatedUserIdAsync();
+                var messages = session.Messages.Select(message => new ChatConversationMessage(
+                    message.IsUser,
+                    message.Text,
+                    message.Response,
+                    message.Images.Select(image => new ChatImageAttachment(
+                        image.FileName,
+                        image.MediaType,
+                        image.Data)).ToArray()));
+                Conversation.Replace(messages, session.SessionId, _storageUserId);
+                await PersistToStorageAsync();
+                await ScrollToBottomAsync();
+            }
+            catch
+            {
+                _historyErrorMessage = "This chat could not be opened. Please try again.";
+            }
+            finally
+            {
+                _loadingHistorySessionId = null;
+                if (!_isDisposed)
+                {
+                    StateHasChanged();
+                }
+            }
+        }
+
+        private void BeginTitleEdit()
+        {
+            if (Conversation.SessionId is null || Conversation.IsResponding)
+            {
+                return;
+            }
+
+            _titleDraft = ActiveConversationTitle;
+            _titleErrorMessage = null;
+            _isEditingTitle = true;
+        }
+
+        private void CancelTitleEdit()
+        {
+            _isEditingTitle = false;
+            _isSavingTitle = false;
+            _titleDraft = null;
+            _titleErrorMessage = null;
+        }
+
+        private async Task SaveTitleAsync()
+        {
+            var sessionId = Conversation.SessionId;
+            var title = _titleDraft?.Trim();
+            if (sessionId is null)
+            {
+                CancelTitleEdit();
+                return;
+            }
+
+            if (string.IsNullOrWhiteSpace(title))
+            {
+                _titleErrorMessage = "Enter a title for this chat.";
+                return;
+            }
+
+            try
+            {
+                _isSavingTitle = true;
+                _titleErrorMessage = null;
+                await AgentClient.UpdateSessionTitleAsync(sessionId, title);
+                _isEditingTitle = false;
+                _titleDraft = null;
+                await LoadHistoryAsync();
+            }
+            catch
+            {
+                _titleErrorMessage = "The chat title could not be changed. Please try again.";
+            }
+            finally
+            {
+                _isSavingTitle = false;
+                if (!_isDisposed)
+                {
+                    StateHasChanged();
+                }
+            }
+        }
+
+        private async Task HandleTitleKeyDownAsync(KeyboardEventArgs args)
+        {
+            if (args.Key == "Enter")
+            {
+                await SaveTitleAsync();
+            }
+            else if (args.Key == "Escape")
+            {
+                CancelTitleEdit();
+            }
+        }
+
+        private async Task LoadHistoryAsync()
+        {
+            try
+            {
+                _isLoadingHistory = _historySessions.Count == 0;
+                if (!_isDisposed)
+                {
+                    StateHasChanged();
+                }
+
+                var history = await AgentClient.GetHistoryAsync();
+                _persistentHistoryEnabled = history.PersistentStorageEnabled;
+                _historySessions = history.Sessions;
+            }
+            catch
+            {
+                _persistentHistoryEnabled = false;
+                _historySessions = [];
+            }
+            finally
+            {
+                _isLoadingHistory = false;
+                if (!_isDisposed)
+                {
+                    StateHasChanged();
+                }
+            }
+        }
+
+        private async Task RemoveStoredConversationAsync()
+        {
+            try
+            {
+                var chatModule = await GetChatModuleAsync();
+                _storageUserId ??= await GetAuthenticatedUserIdAsync();
+                await chatModule.InvokeVoidAsync(
+                    "removeFromStorage",
+                    GetStorageKey("messages", _storageUserId));
+                await chatModule.InvokeVoidAsync(
+                    "removeFromStorage",
+                    GetStorageKey("session", _storageUserId));
+            }
+            catch
+            {
+            }
+        }
+
+        private static string FormatHistoryDate(DateTime value)
+        {
+            var local = value.ToLocalTime();
+            return local.Date == DateTime.Today
+                ? local.ToString("HH:mm")
+                : local.ToString("dd MMM");
         }
 
         private void RetryResponse(ChatConversationMessage failedMessage)
@@ -220,6 +425,12 @@ namespace KMLabs.ZakaInsights.Web.Features.Chat.Pages
 
                 StateHasChanged();
                 await PersistToStorageAsync();
+                if (!Conversation.IsResponding &&
+                    _persistentHistoryEnabled &&
+                    Conversation.SessionId is not null)
+                {
+                    await LoadHistoryAsync();
+                }
                 await ScrollToBottomAsync();
             });
         }

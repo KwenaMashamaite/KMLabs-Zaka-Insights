@@ -9,6 +9,7 @@ using KMLabs.ZakaInsights.DataAccess.Salary.Context;
 using KMLabs.ZakaInsights.DataAccess.Savings.Context;
 using KMLabs.ZakaInsights.DataAccess.Transfers.Context;
 using KMLabs.ZakaInsights.DataAccess.Transfers.Seeding;
+using KMLabs.ZakaInsights.DataAccess.Chat.Context;
 using KMLabs.ZakaInsights.DataAccess.Interfaces;
 using KMLabs.ZakaInsights.DataAccess.Security;
 using Microsoft.EntityFrameworkCore;
@@ -64,6 +65,12 @@ public static class ServiceCollectionExtensions
         {
             options.UseNpgsql(connectionString, b =>
                 b.MigrationsHistoryTable("__EFMigrationsHistory", "auth"));
+        });
+
+        services.AddDbContext<ChatDbContext>(options =>
+        {
+            options.UseNpgsql(connectionString, b =>
+                b.MigrationsHistoryTable("__EFMigrationsHistory", "chat"));
         });
 
         services.AddDbContext<SavingsDbContext>(options =>
@@ -139,6 +146,9 @@ public static class ServiceCollectionExtensions
 
         var authDb = scope.ServiceProvider.GetRequiredService<AuthDbContext>();
         await authDb.Database.MigrateAsync();
+
+        var chatDb = scope.ServiceProvider.GetRequiredService<ChatDbContext>();
+        await chatDb.Database.MigrateAsync();
 
         var savingsDb = scope.ServiceProvider.GetRequiredService<SavingsDbContext>();
         await savingsDb.Database.MigrateAsync();

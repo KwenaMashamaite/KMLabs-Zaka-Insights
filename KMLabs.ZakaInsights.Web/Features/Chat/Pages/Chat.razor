@@ -11,6 +11,50 @@
 }
 
 <section class="chat-page" aria-label="ZakaInsights financial assistant">
+    <div class="chat-shell @(_persistentHistoryEnabled ? "with-history" : null)">
+    @if (_persistentHistoryEnabled)
+    {
+        <aside class="chat-history" aria-label="Conversation history">
+            <div class="chat-history-header">
+                <strong>Chats</strong>
+                <MudTooltip Text="New chat">
+                    <MudIconButton Icon="@Icons.Material.Rounded.Add"
+                                   Size="Size.Small"
+                                   Disabled="Conversation.IsResponding"
+                                   OnClick="StartNewConversationAsync"
+                                   aria-label="Start a new chat" />
+                </MudTooltip>
+            </div>
+            <div class="chat-history-list">
+                @if (!string.IsNullOrWhiteSpace(_historyErrorMessage))
+                {
+                    <span class="chat-history-state error" role="alert">@_historyErrorMessage</span>
+                }
+                @if (_isLoadingHistory)
+                {
+                    <span class="chat-history-state">Loading chats…</span>
+                }
+                else if (_historySessions.Count == 0)
+                {
+                    <span class="chat-history-state">Your saved chats will appear here.</span>
+                }
+                else
+                {
+                    @foreach (var session in _historySessions)
+                    {
+                        <button type="button"
+                                class="chat-history-item @(Conversation.SessionId == session.SessionId ? "active" : null)"
+                                disabled="@(Conversation.IsResponding || _loadingHistorySessionId is not null)"
+                                aria-busy="@(_loadingHistorySessionId == session.SessionId)"
+                                @onclick="() => SelectHistorySessionAsync(session.SessionId)">
+                            <span>@session.Title</span>
+                            <small>@FormatHistoryDate(session.UpdatedAt)</small>
+                        </button>
+                    }
+                }
+            </div>
+        </aside>
+    }
     <div class="chat-workspace @(isConversationEmpty ? "empty" : "active")">
         <div class="chat-toolbar">
             <span class="chat-status" aria-live="polite">
@@ -26,14 +70,64 @@
                 }
             </span>
 
-            <MudTooltip Text="Clear conversation">
-                <MudIconButton Icon="@Icons.Material.Rounded.RestartAlt"
-                               Size="Size.Small"
-                               OnClick="ClearConversationAsync"
-                               Disabled="@(Conversation.IsResponding || isConversationEmpty)"
-                               aria-label="Clear conversation" />
-            </MudTooltip>
+            <div class="chat-title-area">
+                @if (!isConversationEmpty)
+                {
+                    @if (_isEditingTitle)
+                    {
+                        <div class="chat-title-editor">
+                            <input type="text"
+                                   value="@_titleDraft"
+                                   @oninput="args => _titleDraft = args.Value?.ToString()"
+                                   @onkeydown="HandleTitleKeyDownAsync"
+                                   maxlength="70"
+                                   disabled="@_isSavingTitle"
+                                   aria-label="Chat title"
+                                   autofocus />
+                            <MudIconButton Icon="@Icons.Material.Rounded.Check"
+                                           Size="Size.Small"
+                                           Disabled="_isSavingTitle"
+                                           OnClick="SaveTitleAsync"
+                                           aria-label="Save chat title" />
+                            <MudIconButton Icon="@Icons.Material.Rounded.Close"
+                                           Size="Size.Small"
+                                           Disabled="_isSavingTitle"
+                                           OnClick="CancelTitleEdit"
+                                           aria-label="Cancel title editing" />
+                        </div>
+                    }
+                    else
+                    {
+                        <strong title="@ActiveConversationTitle">@ActiveConversationTitle</strong>
+                        @if (Conversation.SessionId is not null)
+                        {
+                            <MudTooltip Text="Rename chat">
+                                <MudIconButton Icon="@Icons.Material.Rounded.Edit"
+                                               Size="Size.Small"
+                                               Disabled="Conversation.IsResponding"
+                                               OnClick="BeginTitleEdit"
+                                               aria-label="Rename chat" />
+                            </MudTooltip>
+                        }
+                    }
+                }
+            </div>
+
+            <div class="chat-toolbar-actions">
+                <MudTooltip Text="Clear conversation">
+                    <MudIconButton Icon="@Icons.Material.Rounded.RestartAlt"
+                                   Size="Size.Small"
+                                   OnClick="ClearConversationAsync"
+                                   Disabled="@(Conversation.IsResponding || isConversationEmpty)"
+                                   aria-label="Clear conversation" />
+                </MudTooltip>
+            </div>
         </div>
+
+        @if (!string.IsNullOrWhiteSpace(_titleErrorMessage))
+        {
+            <p class="chat-title-error" role="alert">@_titleErrorMessage</p>
+        }
 
         @if (isConversationEmpty)
         {
@@ -217,6 +311,7 @@
                 <span>Your financial information is private and only visible to you.</span>
             </p>
         </div>
+    </div>
     </div>
 
     @if (_previewImage?.DataUrl is not null)

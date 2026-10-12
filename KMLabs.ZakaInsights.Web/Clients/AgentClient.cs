@@ -53,6 +53,54 @@ namespace KMLabs.ZakaInsights.Web.Clients
                 ?? throw new InvalidOperationException("ZakaInsights returned an invalid response. Please try again.");
         }
 
+        /// <inheritdoc />
+        public async Task<AgentChatHistoryState> GetHistoryAsync(CancellationToken ct = default)
+        {
+            await AddBearerTokenAsync(ct);
+            using var response = await _httpClient.GetAsync("api/agent/sessions", ct);
+            await EnsureSuccessAsync(response, ct);
+            return await response.Content.ReadFromJsonAsync<AgentChatHistoryState>(cancellationToken: ct)
+                ?? throw new InvalidOperationException("ZakaInsights returned invalid chat history.");
+        }
+
+        /// <inheritdoc />
+        public async Task<AgentChatSession> GetSessionAsync(
+            string sessionId,
+            CancellationToken ct = default)
+        {
+            await AddBearerTokenAsync(ct);
+            using var response = await _httpClient.GetAsync(
+                $"api/agent/sessions/{Uri.EscapeDataString(sessionId)}",
+                ct);
+            await EnsureSuccessAsync(response, ct);
+            return await response.Content.ReadFromJsonAsync<AgentChatSession>(cancellationToken: ct)
+                ?? throw new InvalidOperationException("ZakaInsights returned an invalid conversation.");
+        }
+
+        /// <inheritdoc />
+        public async Task UpdateSessionTitleAsync(
+            string sessionId,
+            string title,
+            CancellationToken ct = default)
+        {
+            await AddBearerTokenAsync(ct);
+            using var response = await _httpClient.PutAsJsonAsync(
+                $"api/agent/sessions/{Uri.EscapeDataString(sessionId)}/title",
+                new UpdateAgentChatSessionTitleRequest { Title = title },
+                ct);
+            await EnsureSuccessAsync(response, ct);
+        }
+
+        /// <inheritdoc />
+        public async Task DeleteSessionAsync(string sessionId, CancellationToken ct = default)
+        {
+            await AddBearerTokenAsync(ct);
+            using var response = await _httpClient.DeleteAsync(
+                $"api/agent/sessions/{Uri.EscapeDataString(sessionId)}",
+                ct);
+            await EnsureSuccessAsync(response, ct);
+        }
+
         private async Task AddBearerTokenAsync(CancellationToken ct)
         {
             var state = await _authStateProvider.GetAuthenticationStateAsync();

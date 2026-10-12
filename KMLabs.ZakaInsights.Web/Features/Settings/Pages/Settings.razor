@@ -57,6 +57,19 @@
                     <small>Transaction matching</small>
                 </span>
             </button>
+            @if (isPersistentChatHistoryEnabled)
+            {
+                <button type="button"
+                        class="@GetSettingsNavigationClass(SettingsSection.Ai)"
+                        aria-current="@(activeSettingsSection == SettingsSection.Ai ? "page" : null)"
+                        @onclick="() => SelectSettingsSection(SettingsSection.Ai)">
+                    <MudIcon Icon="@Icons.Material.Filled.AutoAwesome" />
+                    <span>
+                        <strong>AI</strong>
+                        <small>AI preferences</small>
+                    </span>
+                </button>
+            }
             <button type="button"
                     class="@GetSettingsNavigationClass(SettingsSection.DocumentSecurity)"
                     aria-current="@(activeSettingsSection == SettingsSection.DocumentSecurity ? "page" : null)"
@@ -606,6 +619,65 @@
                                 </div>
                             </MudPaper>
                         }
+                    </div>
+                </div>
+            }
+            else if (activeSettingsSection == SettingsSection.Ai && isPersistentChatHistoryEnabled)
+            {
+                <div class="grouped-settings-layout">
+                    <nav class="settings-subnavigation" aria-label="AI settings">
+                        <button type="button"
+                                class="@GetAiNavigationClass(AiSettingsSection.ChatHistory)"
+                                aria-current="@(activeAiSection == AiSettingsSection.ChatHistory ? "page" : null)"
+                                @onclick="() => SelectAiSection(AiSettingsSection.ChatHistory)">
+                            <strong>Chat history</strong>
+                        </button>
+                    </nav>
+
+                    <div class="grouped-settings-content">
+                    <MudPaper Class="settings-panel" Elevation="0">
+                        <div class="settings-panel-header">
+                            <div>
+                                <h2>Chat history</h2>
+                                <p>Control how long your completed conversations remain available across devices and server restarts.</p>
+                            </div>
+                        </div>
+
+                        @if (isLoadingAiSettings)
+                        {
+                            <AppLoading Message="Loading AI settings..." Compact="true" />
+                        }
+                        else
+                        {
+                            <div class="report-setting-panel">
+                                <div class="settings-row">
+                                    <div>
+                                        <strong>History duration</strong>
+                                        <span>Conversations older than the selected duration are permanently deleted. Never keeps them until you delete them.</span>
+                                    </div>
+                                    <MudSelect T="ChatHistoryRetentionPeriod"
+                                               Label="Keep chat history"
+                                               Variant="Variant.Outlined"
+                                               Value="chatHistoryRetentionPeriod"
+                                               ValueChanged="SetChatHistoryRetentionPeriodAsync"
+                                               Disabled="@(isLoadingAiSettings || isSavingAiSettings)"
+                                               Style="width: 220px; max-width: 100%;">
+                                        <MudSelectItem T="ChatHistoryRetentionPeriod" Value="ChatHistoryRetentionPeriod.Never">Never</MudSelectItem>
+                                        <MudSelectItem T="ChatHistoryRetentionPeriod" Value="ChatHistoryRetentionPeriod.TwentyFourHours">24 hours</MudSelectItem>
+                                        <MudSelectItem T="ChatHistoryRetentionPeriod" Value="ChatHistoryRetentionPeriod.OneWeek">1 week</MudSelectItem>
+                                        <MudSelectItem T="ChatHistoryRetentionPeriod" Value="ChatHistoryRetentionPeriod.OneMonth">1 month</MudSelectItem>
+                                    </MudSelect>
+                                </div>
+                            </div>
+
+                            @if (!string.IsNullOrWhiteSpace(aiSettingsSuccessMessage))
+                            {
+                                <MudAlert Severity="Severity.Success" Variant="Variant.Outlined" Dense="true">
+                                    @aiSettingsSuccessMessage
+                                </MudAlert>
+                            }
+                        }
+                    </MudPaper>
                     </div>
                 </div>
             }

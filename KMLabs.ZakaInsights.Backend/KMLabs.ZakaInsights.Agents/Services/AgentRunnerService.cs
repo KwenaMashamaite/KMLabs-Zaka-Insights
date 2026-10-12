@@ -57,13 +57,13 @@ namespace KMLabs.ZakaInsights.Agents.Services
             var session = await agent.CreateSessionAsync(cancellationToken: ct);
             var userId = _currentUser.UserId;
 
-            if (!isNewSession && _historyProvider.RestoreSession(session, sessionId!, userId))
+            if (!isNewSession && await _historyProvider.RestoreSessionAsync(session, sessionId!, userId, ct))
             {
                 _logger.LogDebug("Restoring existing session {SessionId}.", sessionId);
             }
             else
             {
-                _historyProvider.StartSession(session, userId);
+                await _historyProvider.StartSessionAsync(session, userId, ct);
             }
 
             _logger.LogDebug(
@@ -105,9 +105,17 @@ namespace KMLabs.ZakaInsights.Agents.Services
                 "Agent run completed. SessionId={SessionId}",
                 resolvedSessionId);
 
+            var normalizedResponse = Normalize(result.Result);
+            await _historyProvider.StoreTranscriptTurnAsync(
+                session,
+                message,
+                images,
+                normalizedResponse,
+                ct);
+
             return new AgentChatResponse(
                 resolvedSessionId,
-                Normalize(result.Result));
+                normalizedResponse);
         }
 
         private static JsonSerializerOptions CreateSerializerOptions()

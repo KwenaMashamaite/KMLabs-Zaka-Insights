@@ -22,6 +22,18 @@ internal sealed class AgentControllerIntegrationTests : AuthenticatedIntegration
     [SetUp]
     public void ConfigureAgent()
     {
+        Factory.ChatHistoryService.PersistentStorageEnabled.Returns(true);
+        Factory.ChatHistoryService
+            .ListAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(
+            [
+                new AgentChatSessionSummary
+                {
+                    SessionId = "session-42",
+                    Title = "September spending",
+                    UpdatedAt = new DateTime(2026, 10, 1, 8, 30, 0, DateTimeKind.Utc)
+                }
+            ]);
         Factory.FinancialInsightsAgent
             .RunAsync(
                 Arg.Any<string>(),
@@ -34,6 +46,164 @@ internal sealed class AgentControllerIntegrationTests : AuthenticatedIntegration
                 {
                     Summary = "Your spending is on track."
                 }));
+    }
+
+    [TestCase("GET", "/api/agent/sessions")]
+    [TestCase("GET", "/api/agent/sessions/session-42")]
+    [TestCase("PUT", "/api/agent/sessions/session-42/title")]
+    [TestCase("DELETE", "/api/agent/sessions/session-42")]
+    public async Task HistoryEndpoint_WithoutAccessToken_ReturnsUnauthorized(
+        string method,
+        string path)
+    {
+        var response = await Client.SendAsync(
+            new HttpRequestMessage(new HttpMethod(method), path));
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
+    }
+
+    [Test]
+    public async Task UpdateSessionTitle_WhenOwnedSessionExists_ForwardsCompleteTitleAndReturnsNoContent()
+    {
+        Factory.ChatHistoryService
+            .UpdateTitleAsync(
+                Arg.Any<string>(),
+                "session-42",
+                "My debt overview",
+                Arg.Any<CancellationToken>())
+            .Returns(true);
+        using var request = AuthorizedRequest(
+            HttpMethod.Put,
+            "/api/agent/sessions/session-42/title");
+        request.Content = JsonContent.Create(new UpdateAgentChatSessionTitleRequest
+        {
+            Title = "My debt overview"
+        });
+
+        var response = await Client.SendAsync(request);
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.NoContent));
+        _ = Factory.ChatHistoryService.Received(1)
+            .UpdateTitleAsync(
+                Arg.Any<string>(),
+                "session-42",
+                "My debt overview",
+                Arg.Any<CancellationToken>());
+    }
+
+    [TestCase("")]
+    [TestCase("   ")]
+    public async Task UpdateSessionTitle_WhenTitleIsInvalid_ReturnsBadRequestWithoutUpdatingHistory(
+        string title)
+    {
+        using var request = AuthorizedRequest(
+            HttpMethod.Put,
+            "/api/agent/sessions/session-42/title");
+        request.Content = JsonContent.Create(new UpdateAgentChatSessionTitleRequest
+        {
+            Title = title
+        });
+
+        var response = await Client.SendAsync(request);
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+        _ = Factory.ChatHistoryService.DidNotReceiveWithAnyArgs()
+            .UpdateTitleAsync(default!, default!, default!, default);
+    }
+
+    [Test]
+    public async Task GetSessions_WhenPersistenceEnabled_ReturnsOwnedSessionSummaries()
+    {
+        using var request = AuthorizedRequest(HttpMethod.Get, "/api/agent/sessions");
+
+        var response = await Client.SendAsync(request);
+        var result = await response.Content.ReadFromJsonAsync<AgentChatHistoryState>();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+            Assert.That(result, Is.Not.Null);
+            Assert.That(result!.PersistentStorageEnabled, Is.True);
+            Assert.That(result.Sessions, Has.Count.EqualTo(1));
+            Assert.That(result.Sessions[0].SessionId, Is.EqualTo("session-42"));
+            Assert.That(result.Sessions[0].Title, Is.EqualTo("September spending"));
+        });
+        _ = Factory.ChatHistoryService.Received(1)
+            .ListAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
+    }
+
+    [Test]
+    public async Task GetSession_WhenOwnedSessionExists_ReturnsCompleteTranscript()
+    {
+        var expected = new AgentChatSession
+        {
+            SessionId = "session-42",
+            Title = "September spending",
+            UpdatedAt = new DateTime(2026, 10, 1, 8, 30, 0, DateTimeKind.Utc),
+            Messages =
+            [
+                new AgentChatHistoryMessage
+                {
+                    IsUser = true,
+                    Text = "Show September spending"
+                },
+                new AgentChatHistoryMessage
+                {
+                    Response = new FinancialChatResponse
+                    {
+                        Summary = "You spent R1,250.00 in September."
+                    }
+                }
+            ]
+        };
+        Factory.ChatHistoryService
+            .GetTranscriptAsync(
+                Arg.Any<string>(),
+                "session-42",
+                Arg.Any<CancellationToken>())
+            .Returns(expected);
+        using var request = AuthorizedRequest(
+            HttpMethod.Get,
+            "/api/agent/sessions/session-42");
+
+        var response = await Client.SendAsync(request);
+        var result = await response.Content.ReadFromJsonAsync<AgentChatSession>();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+            Assert.That(result, Is.Not.Null);
+            Assert.That(result!.SessionId, Is.EqualTo(expected.SessionId));
+            Assert.That(result.Title, Is.EqualTo(expected.Title));
+            Assert.That(result.Messages, Has.Count.EqualTo(2));
+            Assert.That(result.Messages[0].Text, Is.EqualTo("Show September spending"));
+            Assert.That(
+                result.Messages[1].Response!.Summary,
+                Is.EqualTo("You spent R1,250.00 in September."));
+        });
+    }
+
+    [Test]
+    public async Task DeleteSession_WhenOwnedSessionExists_PermanentlyDeletesIt()
+    {
+        Factory.ChatHistoryService
+            .DeleteAsync(
+                Arg.Any<string>(),
+                "session-42",
+                Arg.Any<CancellationToken>())
+            .Returns(true);
+        using var request = AuthorizedRequest(
+            HttpMethod.Delete,
+            "/api/agent/sessions/session-42");
+
+        var response = await Client.SendAsync(request);
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.NoContent));
+        _ = Factory.ChatHistoryService.Received(1)
+            .DeleteAsync(
+                Arg.Any<string>(),
+                "session-42",
+                Arg.Any<CancellationToken>());
     }
 
     [Test]

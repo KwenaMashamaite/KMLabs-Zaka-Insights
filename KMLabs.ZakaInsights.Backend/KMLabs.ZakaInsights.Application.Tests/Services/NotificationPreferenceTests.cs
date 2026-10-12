@@ -77,6 +77,50 @@ internal sealed class NotificationPreferenceTests
     }
 
     [Test]
+    public async Task GetChatHistoryRetentionPeriodAsync_WhenNoSettingsExist_ReturnsNever()
+    {
+        var service = CreateUserSettingsService();
+
+        var result = await service.GetChatHistoryRetentionPeriodAsync();
+
+        Assert.That(result, Is.EqualTo(ChatHistoryRetentionPeriod.Never));
+    }
+
+    [Test]
+    public async Task UpdateChatHistoryRetentionPeriodAsync_WithValidPeriod_PersistsSelection()
+    {
+        var service = CreateUserSettingsService();
+
+        var result = await service.UpdateChatHistoryRetentionPeriodAsync(
+            ChatHistoryRetentionPeriod.OneMonth);
+
+        _db.ChangeTracker.Clear();
+        var persisted = await _db.UserSettings.SingleAsync();
+        Assert.Multiple(() =>
+        {
+            Assert.That(result, Is.EqualTo(ChatHistoryRetentionPeriod.OneMonth));
+            Assert.That(
+                persisted.ChatHistoryRetentionPeriod,
+                Is.EqualTo(ChatHistoryRetentionPeriod.OneMonth));
+            Assert.That(persisted.UpdatedAt, Is.Not.EqualTo(default(DateTime)));
+        });
+    }
+
+    [Test]
+    public void UpdateChatHistoryRetentionPeriodAsync_WithInvalidPeriod_RejectsWithoutPersistence()
+    {
+        var service = CreateUserSettingsService();
+
+        var exception = Assert.ThrowsAsync<InvalidOperationException>(() =>
+            service.UpdateChatHistoryRetentionPeriodAsync((ChatHistoryRetentionPeriod)99));
+
+        Assert.That(
+            exception!.Message,
+            Is.EqualTo("Select a valid chat history duration."));
+        Assert.That(_db.UserSettings, Is.Empty);
+    }
+
+    [Test]
     public async Task GetFinancialSettingsAsync_WhenNoSettingsExist_ReturnsPreviousMonthComparison()
     {
         var service = CreateUserSettingsService();
