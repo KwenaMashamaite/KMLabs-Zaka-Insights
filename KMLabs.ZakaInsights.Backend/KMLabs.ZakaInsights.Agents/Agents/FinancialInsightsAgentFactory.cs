@@ -35,19 +35,38 @@ namespace KMLabs.ZakaInsights.Agents.Agents
         private readonly IEnumerable<IAgentToolProvider> _toolProviders;
         private readonly SessionChatHistoryProvider _historyProvider;
         private readonly ILogger<FinancialInsightsAgentFactory> _logger;
+        private readonly ILoggerFactory _loggerFactory;
+        private readonly IServiceProvider _serviceProvider;
 
+        /// <summary>
+        /// Creates a factory for the authenticated financial insights agent and its model pipeline.
+        /// </summary>
+        /// <param name="options">The configured model provider, model, and endpoint credentials.</param>
+        /// <param name="toolProviders">The providers that expose read-only financial tools to the model.</param>
+        /// <param name="historyProvider">The user-scoped conversation history provider.</param>
+        /// <param name="logger">The logger used for agent construction diagnostics.</param>
+        /// <param name="loggerFactory">The logger factory supplied to the Agent Framework pipeline.</param>
+        /// <param name="serviceProvider">The scoped service provider available to agent middleware and adapters.</param>
         public FinancialInsightsAgentFactory(
             IOptions<AgentOptions> options,
             IEnumerable<IAgentToolProvider> toolProviders,
             SessionChatHistoryProvider historyProvider,
-            ILogger<FinancialInsightsAgentFactory> logger)
+            ILogger<FinancialInsightsAgentFactory> logger,
+            ILoggerFactory loggerFactory,
+            IServiceProvider serviceProvider)
         {
             _options = options.Value;
             _toolProviders = toolProviders;
             _historyProvider = historyProvider;
             _logger = logger;
+            _loggerFactory = loggerFactory;
+            _serviceProvider = serviceProvider;
         }
 
+        /// <summary>
+        /// Builds an agent that can query registered financial services and persist user-owned chat history.
+        /// </summary>
+        /// <returns>A configured chat client agent for the current dependency-injection scope.</returns>
         public ChatClientAgent Create()
         {
             var providerList = _toolProviders.ToList();
@@ -69,16 +88,22 @@ namespace KMLabs.ZakaInsights.Agents.Agents
                 tools.Count,
                 providerList.Count);
 
-            return BuildChatClient().AsAIAgent(new ChatClientAgentOptions
-            {
-                Name = "ZakaInsightsAgent",
-                ChatOptions = new ChatOptions
+            return BuildChatClient().AsAIAgent(
+                new ChatClientAgentOptions
                 {
-                    Instructions = SystemInstructions,
-                    Tools = tools
+                    Name = "ZakaInsightsAgent",
+                    Description = "Answers questions using the authenticated user's financial data.",
+                    ChatOptions = new ChatOptions
+                    {
+                        Instructions = SystemInstructions,
+                        Tools = tools
+                    },
+                    ChatHistoryProvider = _historyProvider,
+                    RequirePerServiceCallChatHistoryPersistence = true,
+                    AllowConcurrentInvocation = false
                 },
-                ChatHistoryProvider = _historyProvider
-            });
+                _loggerFactory,
+                _serviceProvider);
         }
 
         private IChatClient BuildChatClient()
