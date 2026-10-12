@@ -2,6 +2,7 @@
 using KMLabs.ZakaInsights.Agents.History;
 using KMLabs.ZakaInsights.Agents.Interfaces;
 using KMLabs.ZakaInsights.Agents.Options;
+using KMLabs.ZakaInsights.Agents.Clients;
 using KMLabs.ZakaInsights.Agents.Services;
 using KMLabs.ZakaInsights.Agents.Tools;
 using Microsoft.Extensions.Configuration;
@@ -69,6 +70,7 @@ namespace KMLabs.ZakaInsights.Agents.Extensions
 
             services.AddScoped<IChatHistoryService, ChatHistoryService>();
             services.AddScoped<SessionChatHistoryProvider>();
+            services.AddScoped<IAgentChatClientFactory, AgentChatClientFactory>();
             services.AddHostedService<ChatHistoryRetentionJob>();
             services.AddScoped<IAgentToolProvider, CapitecBankToolProvider>();
             services.AddScoped<IAgentToolProvider, DiscoveryBankToolProvider>();
@@ -83,7 +85,9 @@ namespace KMLabs.ZakaInsights.Agents.Extensions
             services.AddScoped<IFinancialInsightsAgent, AgentRunnerService>();
 
             // Factory is scoped so it receives the scoped providers and history.
-            services.AddScoped<FinancialInsightsAgentFactory>();
+            services.AddScoped<FinancialDataAgentFactory>();
+            services.AddScoped<FinancialAdvisorAgentFactory>();
+            services.AddScoped<ZakaInsightsAgentFactory>();
             services.AddScoped<BudgetAnalysisAgentFactory>();
             services.AddScoped<IBudgetAnalysisAgent, BudgetAnalysisAgentService>();
 

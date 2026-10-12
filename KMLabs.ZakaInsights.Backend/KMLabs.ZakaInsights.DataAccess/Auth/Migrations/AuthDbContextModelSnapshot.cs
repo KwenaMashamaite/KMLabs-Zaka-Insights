@@ -294,6 +294,11 @@ namespace KMLabs.ZakaInsights.DataAccess.Auth.Migrations
                         .HasMaxLength(128)
                         .HasColumnType("character varying(128)");
 
+                    b.Property<bool>("FinancialAdvisorEnabled")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false);
+
                     b.Property<bool>("GeneratedReportEmailsEnabled")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("boolean")

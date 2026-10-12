@@ -1,0 +1,15 @@
+using Microsoft.Extensions.AI;
+
+namespace KMLabs.ZakaInsights.Agents.Interfaces;
+
+/// <summary>
+/// Creates configured chat clients for local ZakaInsights agents.
+/// </summary>
+public interface IAgentChatClientFactory
+{
+    /// <summary>
+    /// Creates a chat client using the configured model provider, model, endpoint, and credentials.
+    /// </summary>
+    /// <returns>A configured chat client for one agent instance.</returns>
+    IChatClient Create();
+}

@@ -45,52 +45,59 @@ namespace KMLabs.ZakaInsights.Api.Controllers
         }
 
         /// <summary>
-        /// Gets persistent AI conversation availability and the signed-in user's retention preference.
+        /// Gets the signed-in user's AI preferences and persistent-conversation availability.
         /// </summary>
         /// <param name="ct">Stops the settings query when the request is cancelled.</param>
-        /// <returns>An API response containing the global persistence state and the user's saved duration.</returns>
+        /// <returns>An API response containing advisor access, persistence availability, and the saved history duration.</returns>
         [HttpGet("ai")]
         public async Task<IActionResult> GetAiSettings(CancellationToken ct)
         {
             var retentionPeriod = await _userSettingsService.GetChatHistoryRetentionPeriodAsync(ct);
+            var financialAdvisorEnabled = await _userSettingsService.IsFinancialAdvisorEnabledAsync(ct);
             var settings = new AiSettings(
                 _chatHistoryService.PersistentStorageEnabled,
-                retentionPeriod);
+                retentionPeriod,
+                financialAdvisorEnabled);
             return Ok(ApiResponse<AiSettings>.SuccessResponse(
                 "AI settings retrieved successfully.",
                 settings));
         }
 
         /// <summary>
-        /// Updates the signed-in user's persistent conversation retention period and immediately removes expired history.
+        /// Updates the signed-in user's AI preferences and removes expired persistent history when applicable.
         /// </summary>
-        /// <param name="request">The supported retention period to save and enforce.</param>
+        /// <param name="request">The AI preferences to save, including advisor access and history retention.</param>
         /// <param name="ct">Stops the settings update or history cleanup when the request is cancelled.</param>
         /// <returns>
-        /// An API response containing the saved setting, or a validation error when persistence is disabled
-        /// or the requested duration is unsupported.
+        /// An API response containing the saved settings, or a validation error when the requested
+        /// retention duration is unsupported.
         /// </returns>
         [HttpPut("ai")]
         public async Task<IActionResult> UpdateAiSettings(
             [FromBody] UpdateAiSettingsRequest request,
             CancellationToken ct)
         {
-            if (!_chatHistoryService.PersistentStorageEnabled)
-            {
-                return BadRequest(ApiResponse<object>.ErrorResponse(
-                    "Persistent chat history is not enabled."));
-            }
-
             try
             {
-                var retentionPeriod = await _userSettingsService.UpdateChatHistoryRetentionPeriodAsync(
-                    request.ChatHistoryRetentionPeriod,
+                var retentionPeriod = await _userSettingsService.GetChatHistoryRetentionPeriodAsync(ct);
+                if (_chatHistoryService.PersistentStorageEnabled)
+                {
+                    retentionPeriod = await _userSettingsService.UpdateChatHistoryRetentionPeriodAsync(
+                        request.ChatHistoryRetentionPeriod,
+                        ct);
+                    await _chatHistoryService.DeleteExpiredAsync(
+                        _currentUser.UserId,
+                        retentionPeriod,
+                        ct);
+                }
+
+                var financialAdvisorEnabled = await _userSettingsService.UpdateFinancialAdvisorEnabledAsync(
+                    request.FinancialAdvisorEnabled,
                     ct);
-                await _chatHistoryService.DeleteExpiredAsync(
-                    _currentUser.UserId,
+                var settings = new AiSettings(
+                    _chatHistoryService.PersistentStorageEnabled,
                     retentionPeriod,
-                    ct);
-                var settings = new AiSettings(true, retentionPeriod);
+                    financialAdvisorEnabled);
                 return Ok(ApiResponse<AiSettings>.SuccessResponse(
                     "AI settings updated successfully.",
                     settings));

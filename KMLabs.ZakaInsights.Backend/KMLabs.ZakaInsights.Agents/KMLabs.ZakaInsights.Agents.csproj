@@ -7,7 +7,11 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <EmbeddedResource Include="Instructions\system-instructions.md" />
+    <EmbeddedResource Include="Instructions\zaka-insights-agent-instructions.md" />
+    <EmbeddedResource Include="Instructions\financial-data-instructions.md" />
+    <EmbeddedResource Include="Instructions\financial-advisor-instructions.md" />
+    <EmbeddedResource Include="Instructions\financial-guidance-disabled-instructions.md" />
+    <EmbeddedResource Include="Instructions\financial-guidance-enabled-instructions.md" />
     <EmbeddedResource Include="Instructions\budget-analysis-instructions.md" />
   </ItemGroup>
 

@@ -87,6 +87,33 @@ internal sealed class NotificationPreferenceTests
     }
 
     [Test]
+    public async Task IsFinancialAdvisorEnabledAsync_WhenNoSettingsExist_ReturnsFalse()
+    {
+        var service = CreateUserSettingsService();
+
+        var result = await service.IsFinancialAdvisorEnabledAsync();
+
+        Assert.That(result, Is.False);
+    }
+
+    [Test]
+    public async Task UpdateFinancialAdvisorEnabledAsync_WhenEnabled_PersistsSelection()
+    {
+        var service = CreateUserSettingsService();
+
+        var result = await service.UpdateFinancialAdvisorEnabledAsync(true);
+
+        _db.ChangeTracker.Clear();
+        var persisted = await _db.UserSettings.SingleAsync();
+        Assert.Multiple(() =>
+        {
+            Assert.That(result, Is.True);
+            Assert.That(persisted.FinancialAdvisorEnabled, Is.True);
+            Assert.That(persisted.UpdatedAt, Is.Not.EqualTo(default(DateTime)));
+        });
+    }
+
+    [Test]
     public async Task UpdateChatHistoryRetentionPeriodAsync_WithValidPeriod_PersistsSelection()
     {
         var service = CreateUserSettingsService();

@@ -37,6 +37,11 @@ namespace KMLabs.ZakaInsights.DataAccess.Auth.Entities
         /// <summary>Gets or sets how long persistent AI conversations are retained.</summary>
         public ChatHistoryRetentionPeriod ChatHistoryRetentionPeriod { get; set; } = ChatHistoryRetentionPeriod.Never;
 
+        /// <summary>
+        /// Gets or sets a value indicating whether the user permits AI-generated financial guidance.
+        /// </summary>
+        public bool FinancialAdvisorEnabled { get; set; }
+
         public string? ProtectedDocumentPassword { get; set; }
 
         public string? DocumentPasswordResetCodeHash { get; set; }

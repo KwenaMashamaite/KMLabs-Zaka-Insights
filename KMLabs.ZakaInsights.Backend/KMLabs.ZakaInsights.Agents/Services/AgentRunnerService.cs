@@ -15,7 +15,7 @@ namespace KMLabs.ZakaInsights.Agents.Services
     {
         private static readonly JsonSerializerOptions ResponseSerializerOptions = CreateSerializerOptions();
 
-        private readonly FinancialInsightsAgentFactory _agentFactory;
+        private readonly ZakaInsightsAgentFactory _agentFactory;
         private readonly SessionChatHistoryProvider _historyProvider;
         private readonly ICurrentUserContext _currentUser;
         private readonly ILogger<AgentRunnerService> _logger;
@@ -23,12 +23,12 @@ namespace KMLabs.ZakaInsights.Agents.Services
         /// <summary>
         /// Creates a new agent runner service.
         /// </summary>
-        /// <param name="agentFactory">The factory that creates financial insights agents.</param>
+        /// <param name="agentFactory">The factory that creates the customer-facing ZakaInsights coordinator.</param>
         /// <param name="historyProvider">The provider that restores and stores session history.</param>
         /// <param name="currentUser">The authenticated owner of the conversation.</param>
         /// <param name="logger">The logger used for agent run diagnostics.</param>
         public AgentRunnerService(
-            FinancialInsightsAgentFactory agentFactory,
+            ZakaInsightsAgentFactory agentFactory,
             SessionChatHistoryProvider historyProvider,
             ICurrentUserContext currentUser,
             ILogger<AgentRunnerService> logger)
@@ -53,7 +53,7 @@ namespace KMLabs.ZakaInsights.Agents.Services
                 sessionId ?? "(new)",
                 isNewSession);
 
-            var agent = _agentFactory.Create();
+            var agent = await _agentFactory.CreateAsync(ct);
             var session = await agent.CreateSessionAsync(cancellationToken: ct);
             var userId = _currentUser.UserId;
 

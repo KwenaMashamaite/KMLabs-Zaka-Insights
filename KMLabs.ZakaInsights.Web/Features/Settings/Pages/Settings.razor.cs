@@ -45,6 +45,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Settings.Pages
         private bool isSavingDeliverySettings;
         private bool isAiInsightsEnabled;
         private bool isPersistentChatHistoryEnabled;
+        private bool isFinancialAdvisorEnabled;
         private bool isLoadingAiSettings;
         private bool isSavingAiSettings;
         private ChatHistoryRetentionPeriod chatHistoryRetentionPeriod = ChatHistoryRetentionPeriod.Never;
@@ -86,7 +87,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Settings.Pages
         private SettingsSection activeSettingsSection = SettingsSection.Appearance;
         private NotificationSettingsSection activeNotificationSection = NotificationSettingsSection.EmailPreferences;
         private FinancialDataSection activeFinancialSection = FinancialDataSection.Transactions;
-        private AiSettingsSection activeAiSection = AiSettingsSection.ChatHistory;
+        private AiSettingsSection activeAiSection = AiSettingsSection.FinancialAdvisor;
         private string settingsSearch = string.Empty;
         private List<PersonalAccessToken> personalAccessTokens = [];
         private bool isLoadingPersonalAccessTokens;
@@ -174,11 +175,19 @@ namespace KMLabs.ZakaInsights.Web.Features.Settings.Pages
                 null,
                 FinancialDataSection.BudgetReports),
             new(
+                "Financial advisor",
+                "AI · Financial advisor",
+                "Enable personalised AI guidance grounded in your financial data.",
+                "AI financial advisor guidance recommendations professional advice",
+                SettingsSection.Ai,
+                AiSection: AiSettingsSection.FinancialAdvisor),
+            new(
                 "Chat history",
                 "AI · Chat history",
                 "Choose how long completed AI conversations remain available.",
                 "AI assistant conversation permanent storage retention delete duration",
-                SettingsSection.Ai),
+                SettingsSection.Ai,
+                AiSection: AiSettingsSection.ChatHistory),
             new(
                 "Inter-account transfer matching",
                 "Financial data · Transactions",
@@ -290,6 +299,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Settings.Pages
 
         private enum AiSettingsSection
         {
+            FinancialAdvisor,
             ChatHistory
         }
 
@@ -300,7 +310,8 @@ namespace KMLabs.ZakaInsights.Web.Features.Settings.Pages
             string SearchTerms,
             SettingsSection Section,
             NotificationSettingsSection? NotificationSection = null,
-            FinancialDataSection? FinancialSection = null);
+            FinancialDataSection? FinancialSection = null,
+            AiSettingsSection? AiSection = null);
 
         private bool HasSettingsSearch => !string.IsNullOrWhiteSpace(settingsSearch);
 
@@ -322,7 +333,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Settings.Pages
                 }
 
                 return SearchableSettings
-                    .Where(item => item.Section != SettingsSection.Ai || isPersistentChatHistoryEnabled)
+                    .Where(item => item.AiSection != AiSettingsSection.ChatHistory || isPersistentChatHistoryEnabled)
                     .Where(item => terms.All(term =>
                         item.Label.Contains(term, StringComparison.OrdinalIgnoreCase) ||
                         item.Location.Contains(term, StringComparison.OrdinalIgnoreCase) ||
@@ -347,6 +358,11 @@ namespace KMLabs.ZakaInsights.Web.Features.Settings.Pages
             if (result.FinancialSection.HasValue)
             {
                 activeFinancialSection = result.FinancialSection.Value;
+            }
+
+            if (result.AiSection.HasValue)
+            {
+                activeAiSection = result.AiSection.Value;
             }
 
             settingsSearch = string.Empty;
@@ -419,6 +435,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Settings.Pages
                 var settings = await ZakaInsightsClient.GetAsync<AiSettings>("api/settings/ai");
                 isPersistentChatHistoryEnabled = settings.PersistentChatHistoryEnabled;
                 chatHistoryRetentionPeriod = settings.ChatHistoryRetentionPeriod;
+                isFinancialAdvisorEnabled = settings.FinancialAdvisorEnabled;
             }
             catch (Exception ex)
             {
@@ -439,10 +456,38 @@ namespace KMLabs.ZakaInsights.Web.Features.Settings.Pages
                 aiSettingsSuccessMessage = null;
                 var settings = await ZakaInsightsClient.PutAsync<UpdateAiSettingsRequest, AiSettings>(
                     "api/settings/ai",
-                    new UpdateAiSettingsRequest(retentionPeriod));
+                    new UpdateAiSettingsRequest(retentionPeriod, isFinancialAdvisorEnabled));
                 isPersistentChatHistoryEnabled = settings.PersistentChatHistoryEnabled;
                 chatHistoryRetentionPeriod = settings.ChatHistoryRetentionPeriod;
+                isFinancialAdvisorEnabled = settings.FinancialAdvisorEnabled;
                 aiSettingsSuccessMessage = "Chat history duration saved.";
+            }
+            catch (Exception ex)
+            {
+                errorMessage = ex.Message;
+            }
+            finally
+            {
+                isSavingAiSettings = false;
+            }
+        }
+
+        private async Task SetFinancialAdvisorEnabledAsync(bool enabled)
+        {
+            try
+            {
+                isSavingAiSettings = true;
+                errorMessage = null;
+                aiSettingsSuccessMessage = null;
+                var settings = await ZakaInsightsClient.PutAsync<UpdateAiSettingsRequest, AiSettings>(
+                    "api/settings/ai",
+                    new UpdateAiSettingsRequest(chatHistoryRetentionPeriod, enabled));
+                isPersistentChatHistoryEnabled = settings.PersistentChatHistoryEnabled;
+                chatHistoryRetentionPeriod = settings.ChatHistoryRetentionPeriod;
+                isFinancialAdvisorEnabled = settings.FinancialAdvisorEnabled;
+                aiSettingsSuccessMessage = enabled
+                    ? "Financial advisor enabled."
+                    : "Financial advisor disabled.";
             }
             catch (Exception ex)
             {

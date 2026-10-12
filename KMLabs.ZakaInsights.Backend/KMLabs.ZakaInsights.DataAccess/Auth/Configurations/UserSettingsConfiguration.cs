@@ -55,6 +55,9 @@ namespace KMLabs.ZakaInsights.DataAccess.Auth.Configurations
                 .HasMaxLength(32)
                 .HasDefaultValue(ChatHistoryRetentionPeriod.Never);
 
+            builder.Property(settings => settings.FinancialAdvisorEnabled)
+                .HasDefaultValue(false);
+
             builder.Property(settings => settings.ProtectedDocumentPassword)
                 .HasMaxLength(2000);
 

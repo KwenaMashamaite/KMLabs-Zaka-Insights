@@ -198,6 +198,35 @@ namespace KMLabs.ZakaInsights.Application.Services
         }
 
         /// <inheritdoc />
+        public async Task<bool> IsFinancialAdvisorEnabledAsync(CancellationToken ct = default)
+        {
+            return await _authDb.UserSettings
+                .AsNoTracking()
+                .Where(settings => settings.UserId == _currentUser.UserId)
+                .Select(settings => (bool?)settings.FinancialAdvisorEnabled)
+                .FirstOrDefaultAsync(ct) ?? false;
+        }
+
+        /// <inheritdoc />
+        public async Task<bool> UpdateFinancialAdvisorEnabledAsync(
+            bool enabled,
+            CancellationToken ct = default)
+        {
+            var entity = await _authDb.UserSettings
+                .FirstOrDefaultAsync(settings => settings.UserId == _currentUser.UserId, ct);
+            if (entity == null)
+            {
+                entity = new UserSettings { UserId = _currentUser.UserId };
+                _authDb.UserSettings.Add(entity);
+            }
+
+            entity.FinancialAdvisorEnabled = enabled;
+            entity.UpdatedAt = DateTime.UtcNow;
+            await _authDb.SaveChangesAsync(ct);
+            return entity.FinancialAdvisorEnabled;
+        }
+
+        /// <inheritdoc />
         public async Task<bool> IsInternalTransferMatchingEnabledAsync(CancellationToken ct = default)
         {
             var settings = await GetFinancialSettingsAsync(ct);

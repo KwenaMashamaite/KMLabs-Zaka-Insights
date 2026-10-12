@@ -65,6 +65,23 @@ namespace KMLabs.ZakaInsights.Application.Interfaces
             CancellationToken ct = default);
 
         /// <summary>
+        /// Indicates whether AI-generated financial guidance is enabled for the signed-in user.
+        /// </summary>
+        /// <param name="ct">Stops the database query when cancellation is requested.</param>
+        /// <returns><see langword="true"/> when the financial advisor is enabled; otherwise <see langword="false"/>.</returns>
+        Task<bool> IsFinancialAdvisorEnabledAsync(CancellationToken ct = default);
+
+        /// <summary>
+        /// Updates whether the signed-in user permits AI-generated financial guidance.
+        /// </summary>
+        /// <param name="enabled">The financial-advisor preference to persist.</param>
+        /// <param name="ct">Stops the database update when cancellation is requested.</param>
+        /// <returns>The persisted financial-advisor preference.</returns>
+        Task<bool> UpdateFinancialAdvisorEnabledAsync(
+            bool enabled,
+            CancellationToken ct = default);
+
+        /// <summary>
         /// Indicates whether internal transfer matching is enabled for the signed-in user.
         /// </summary>
         /// <param name="ct">A token used to cancel the request.</param>

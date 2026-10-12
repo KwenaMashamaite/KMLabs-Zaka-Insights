@@ -451,10 +451,18 @@ internal sealed class SettingsControllerIntegrationTests : AuthenticatedIntegrat
             .GetChatHistoryRetentionPeriodAsync(Arg.Any<CancellationToken>())
             .Returns(ChatHistoryRetentionPeriod.OneWeek);
         Factory.UserSettingsService
+            .IsFinancialAdvisorEnabledAsync(Arg.Any<CancellationToken>())
+            .Returns(true);
+        Factory.UserSettingsService
             .UpdateChatHistoryRetentionPeriodAsync(
                 Arg.Any<ChatHistoryRetentionPeriod>(),
                 Arg.Any<CancellationToken>())
             .Returns(call => call.Arg<ChatHistoryRetentionPeriod>());
+        Factory.UserSettingsService
+            .UpdateFinancialAdvisorEnabledAsync(
+                Arg.Any<bool>(),
+                Arg.Any<CancellationToken>())
+            .Returns(call => call.Arg<bool>());
         Factory.UserSettingsService.GetFinancialSettingsAsync(Arg.Any<CancellationToken>())
             .Returns(Financial);
         Factory.UserSettingsService.UpdateFinancialSettingsAsync(
@@ -517,7 +525,7 @@ internal sealed class SettingsControllerIntegrationTests : AuthenticatedIntegrat
     }
 
     [Test]
-    public async Task AiSettings_Get_ReturnsPersistenceAvailabilityAndRetentionPeriod()
+    public async Task AiSettings_Get_ReturnsEveryAiPreference()
     {
         using var request = AuthorizedRequest(HttpMethod.Get, "/api/settings/ai");
 
@@ -532,6 +540,7 @@ internal sealed class SettingsControllerIntegrationTests : AuthenticatedIntegrat
             Assert.That(
                 result.ChatHistoryRetentionPeriod,
                 Is.EqualTo(ChatHistoryRetentionPeriod.OneWeek));
+            Assert.That(result.FinancialAdvisorEnabled, Is.True);
         });
     }
 
@@ -539,7 +548,8 @@ internal sealed class SettingsControllerIntegrationTests : AuthenticatedIntegrat
     public async Task AiSettings_Update_StoresRetentionAndDeletesExpiredHistory()
     {
         var update = new UpdateAiSettingsRequest(
-            ChatHistoryRetentionPeriod.TwentyFourHours);
+            ChatHistoryRetentionPeriod.TwentyFourHours,
+            false);
         using var request = AuthorizedRequest(HttpMethod.Put, "/api/settings/ai", update);
 
         var response = await Client.SendAsync(request);
@@ -552,15 +562,55 @@ internal sealed class SettingsControllerIntegrationTests : AuthenticatedIntegrat
             Assert.That(
                 result!.ChatHistoryRetentionPeriod,
                 Is.EqualTo(ChatHistoryRetentionPeriod.TwentyFourHours));
+            Assert.That(result.FinancialAdvisorEnabled, Is.False);
         });
         _ = Factory.UserSettingsService.Received(1)
             .UpdateChatHistoryRetentionPeriodAsync(
                 ChatHistoryRetentionPeriod.TwentyFourHours,
                 Arg.Any<CancellationToken>());
+        _ = Factory.UserSettingsService.Received(1)
+            .UpdateFinancialAdvisorEnabledAsync(
+                false,
+                Arg.Any<CancellationToken>());
         _ = Factory.ChatHistoryService.Received(1)
             .DeleteExpiredAsync(
                 Arg.Any<string>(),
                 ChatHistoryRetentionPeriod.TwentyFourHours,
+                Arg.Any<CancellationToken>());
+    }
+
+    [Test]
+    public async Task AiSettings_Update_WhenPersistentHistoryIsDisabled_UpdatesAdvisorOnly()
+    {
+        Factory.ChatHistoryService.PersistentStorageEnabled.Returns(false);
+        var update = new UpdateAiSettingsRequest(
+            ChatHistoryRetentionPeriod.OneMonth,
+            true);
+        using var request = AuthorizedRequest(HttpMethod.Put, "/api/settings/ai", update);
+
+        var response = await Client.SendAsync(request);
+        var result = (await ReadAsync<AiSettings>(response)).Data;
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+            Assert.That(result, Is.Not.Null);
+            Assert.That(result!.PersistentChatHistoryEnabled, Is.False);
+            Assert.That(result.ChatHistoryRetentionPeriod, Is.EqualTo(ChatHistoryRetentionPeriod.OneWeek));
+            Assert.That(result.FinancialAdvisorEnabled, Is.True);
+        });
+        _ = Factory.UserSettingsService.Received(1)
+            .UpdateFinancialAdvisorEnabledAsync(
+                true,
+                Arg.Any<CancellationToken>());
+        _ = Factory.UserSettingsService.DidNotReceive()
+            .UpdateChatHistoryRetentionPeriodAsync(
+                Arg.Any<ChatHistoryRetentionPeriod>(),
+                Arg.Any<CancellationToken>());
+        _ = Factory.ChatHistoryService.DidNotReceive()
+            .DeleteExpiredAsync(
+                Arg.Any<string>(),
+                Arg.Any<ChatHistoryRetentionPeriod>(),
                 Arg.Any<CancellationToken>());
     }
 
