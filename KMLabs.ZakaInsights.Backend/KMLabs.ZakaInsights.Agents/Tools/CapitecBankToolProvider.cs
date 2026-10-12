@@ -29,9 +29,9 @@ namespace KMLabs.ZakaInsights.Agents.Tools
 
         public IReadOnlyList<AIFunction> GetTools() =>
         [
-            AIFunctionFactory.Create(GetAccountsAsync),
-            AIFunctionFactory.Create(GetTransactionsAsync),
-            AIFunctionFactory.Create(GetTransactionSummariesAsync)
+            AIFunctionFactory.Create(GetAccountsAsync, "GetCapitecAccounts"),
+            AIFunctionFactory.Create(GetTransactionsAsync, "GetCapitecTransactions"),
+            AIFunctionFactory.Create(GetTransactionSummariesAsync, "GetCapitecTransactionSummaries")
         ];
 
         [Description("Gets the user's imported Capitec Bank accounts, including account numbers and account types.")]

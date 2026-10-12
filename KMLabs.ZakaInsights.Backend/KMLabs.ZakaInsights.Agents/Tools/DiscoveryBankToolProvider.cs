@@ -29,9 +29,9 @@ namespace KMLabs.ZakaInsights.Agents.Tools
 
         public IReadOnlyList<AIFunction> GetTools() =>
         [
-            AIFunctionFactory.Create(GetAccountsAsync),
-            AIFunctionFactory.Create(GetTransactionsAsync),
-            AIFunctionFactory.Create(GetTransactionSummariesAsync)
+            AIFunctionFactory.Create(GetAccountsAsync, "GetDiscoveryAccounts"),
+            AIFunctionFactory.Create(GetTransactionsAsync, "GetDiscoveryTransactions"),
+            AIFunctionFactory.Create(GetTransactionSummariesAsync, "GetDiscoveryTransactionSummaries")
         ];
 
         [Description("Gets the user's imported Discovery Bank accounts, including account numbers and account types.")]

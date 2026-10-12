@@ -39,6 +39,34 @@ public sealed class FinancialToolProviderTests
     }
 
     [Test]
+    public void BankTools_AllProvidersRegistered_UseUniqueProviderQualifiedNames()
+    {
+        var tools = new CapitecBankToolProvider(
+                Substitute.For<ICapitecBankService>(),
+                NullLogger<CapitecBankToolProvider>.Instance)
+            .GetTools()
+            .Concat(new DiscoveryBankToolProvider(
+                    Substitute.For<IDiscoveryBankService>(),
+                    NullLogger<DiscoveryBankToolProvider>.Instance)
+                .GetTools())
+            .ToList();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(tools.Select(tool => tool.Name), Is.Unique);
+            Assert.That(tools.Select(tool => tool.Name), Is.EquivalentTo(new[]
+            {
+                "GetCapitecAccounts",
+                "GetCapitecTransactions",
+                "GetCapitecTransactionSummaries",
+                "GetDiscoveryAccounts",
+                "GetDiscoveryTransactions",
+                "GetDiscoveryTransactionSummaries"
+            }));
+        });
+    }
+
+    [Test]
     public void CategorizationTools_Registered_ExposeReadOperations()
     {
         Assert.That(
