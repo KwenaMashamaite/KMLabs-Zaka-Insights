@@ -16,6 +16,9 @@ namespace KMLabs.ZakaInsights.Application.Providers
         private static readonly Regex InterestCashbackRewardPattern = new(
             @"^\s*(?<rate>\d+(?:\.\d+)?)%\s+dynamic\s+interest\s+cashback\s+adjustment\s+at\s*$",
             RegexOptions.Compiled | RegexOptions.CultureInvariant | RegexOptions.IgnoreCase);
+        private static readonly Regex AvailableBalanceTransferPattern = new(
+            @"^\s*transfer\s+from\s+available\s+balance\s+to\s+account(?<reference>.*)$",
+            RegexOptions.Compiled | RegexOptions.CultureInvariant | RegexOptions.IgnoreCase);
 
         public static IReadOnlySet<int> FindMatchedIndexes(
             IReadOnlyList<DiscoveryInternalTransferCandidate> transactions)
@@ -108,6 +111,37 @@ namespace KMLabs.ZakaInsights.Application.Providers
                 usedInterestAdjustmentIncomingIndexes.Add(match.Index);
             }
 
+            var overduePaymentIncoming = parsed
+                .Where(transfer =>
+                    transfer.IsMoneyIn &&
+                    transfer.Kind == TransferKind.CreditCardOverduePayment)
+                .ToList();
+            var usedOverduePaymentIncomingIndexes = new HashSet<int>();
+
+            foreach (var outgoing in parsed.Where(transfer =>
+                         !transfer.IsMoneyIn &&
+                         transfer.Kind == TransferKind.CreditCardOverduePayment))
+            {
+                var match = overduePaymentIncoming.FirstOrDefault(candidate =>
+                    !usedOverduePaymentIncomingIndexes.Contains(candidate.Index) &&
+                    candidate.Date.Date == outgoing.Date.Date &&
+                    candidate.Amount == outgoing.Amount &&
+                    !string.Equals(
+                        candidate.AccountNumber,
+                        outgoing.AccountNumber,
+                        StringComparison.OrdinalIgnoreCase) &&
+                    outgoing.ReferencedAccountSuffix == candidate.AccountSuffix);
+
+                if (match == null)
+                {
+                    continue;
+                }
+
+                matchedIndexes.Add(outgoing.Index);
+                matchedIndexes.Add(match.Index);
+                usedOverduePaymentIncomingIndexes.Add(match.Index);
+            }
+
             return matchedIndexes;
         }
 
@@ -145,7 +179,8 @@ namespace KMLabs.ZakaInsights.Application.Providers
         {
             return ParseAccountTransfer(transaction) ??
                 ParseDebitOrder(transaction) ??
-                ParseInterestCashbackAdjustment(transaction);
+                ParseInterestCashbackAdjustment(transaction) ??
+                ParseCreditCardOverduePayment(transaction);
         }
 
         private static ParsedTransfer? ParseAccountTransfer(DiscoveryInternalTransferCandidate transaction)
@@ -210,6 +245,53 @@ namespace KMLabs.ZakaInsights.Application.Providers
                 transaction.IsMoneyIn ? TransferDirection.From : TransferDirection.To);
         }
 
+        private static ParsedTransfer? ParseCreditCardOverduePayment(
+            DiscoveryInternalTransferCandidate transaction)
+        {
+            var accountSuffix = LastFourDigits(transaction.AccountNumber);
+            if (accountSuffix == null)
+            {
+                return null;
+            }
+
+            if (transaction.IsMoneyIn && string.Equals(
+                    transaction.Description.Trim(),
+                    "Payment of overdue amount",
+                    StringComparison.OrdinalIgnoreCase))
+            {
+                return new ParsedTransfer(
+                    transaction.Index,
+                    transaction.AccountNumber,
+                    accountSuffix,
+                    null,
+                    transaction.Date,
+                    Math.Abs(transaction.Amount),
+                    true,
+                    TransferKind.CreditCardOverduePayment,
+                    TransferDirection.To);
+            }
+
+            var match = AvailableBalanceTransferPattern.Match(transaction.Description);
+            var referencedAccountSuffix = match.Success
+                ? LastFourDigits(match.Groups["reference"].Value)
+                : null;
+            if (transaction.IsMoneyIn || referencedAccountSuffix == null)
+            {
+                return null;
+            }
+
+            return new ParsedTransfer(
+                transaction.Index,
+                transaction.AccountNumber,
+                accountSuffix,
+                referencedAccountSuffix,
+                transaction.Date,
+                Math.Abs(transaction.Amount),
+                false,
+                TransferKind.CreditCardOverduePayment,
+                TransferDirection.From);
+        }
+
         private static bool DebitOrderReferencesMatch(ParsedTransfer outgoing, ParsedTransfer incoming)
         {
             if (outgoing.ReferencedAccountSuffix == null && incoming.ReferencedAccountSuffix == null)
@@ -253,7 +335,8 @@ namespace KMLabs.ZakaInsights.Application.Providers
         {
             AccountTransfer,
             DebitOrder,
-            InterestCashbackAdjustment
+            InterestCashbackAdjustment,
+            CreditCardOverduePayment
         }
 
         private sealed record ParsedTransfer(

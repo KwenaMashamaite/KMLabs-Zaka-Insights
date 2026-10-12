@@ -90,27 +90,6 @@
                                 <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Rounded.Download" Disabled="isGenerating" OnClick="DownloadAsync">Download</MudButton>
                             </div>
                         </div>
-                        @if (selectedDocument.Kind == DocumentKind.Budget)
-                        {
-                            <div class="report-type-selector">
-                                <div class="report-type-copy">
-                                    <strong>Report type</strong>
-                                    <span>@ReportTypeDescription</span>
-                                </div>
-                                <MudButtonGroup Color="Color.Primary" Variant="Variant.Outlined" Size="Size.Medium" Class="report-type-buttons">
-                                    <MudButton Class="@(reportType == BudgetReportType.Standard ? "active-view-button" : null)" OnClick="() => SetReportTypeAsync(BudgetReportType.Standard)">Standard</MudButton>
-                                    <MudButton Class="@(reportType == BudgetReportType.Advanced ? "active-view-button" : null)"
-                                               Disabled="@(!isAdvancedReportsEnabled)"
-                                               OnClick="() => SetReportTypeAsync(BudgetReportType.Advanced)">Advanced</MudButton>
-                                </MudButtonGroup>
-                            </div>
-                            @if (!isAdvancedReportsEnabled)
-                            {
-                                <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true" Class="advanced-feature-message">
-                                    Advanced reports are not currently available. Standard reports remain available.
-                                </MudAlert>
-                            }
-                        }
                         @if (isGenerating) { <AppLoading Message="Generating PDF..." /> }
                         <iframe id="document-pdf-viewer" class="document-frame @(isGenerating ? "is-loading" : null)" title="@selectedDocument.Name"></iframe>
                     }
@@ -145,31 +124,8 @@
             }
 
             <p class="document-email-confirmation">
-                Send the <strong>@EmailReportLabel</strong> of <strong>@selectedDocument.Name</strong> to your registered email address?
+                Send <strong>@selectedDocument.Name</strong> to your registered email address?
             </p>
-
-            <div class="document-email-selection">
-                <MudSelect T="BudgetDocumentDeliveryReportSelection"
-                           Label="Document type"
-                           Variant="Variant.Outlined"
-                           @bind-Value="emailReportSelection"
-                           Disabled="isSendingEmail">
-                    <MudSelectItem T="BudgetDocumentDeliveryReportSelection" Value="BudgetDocumentDeliveryReportSelection.Standard">Standard</MudSelectItem>
-                    <MudSelectItem T="BudgetDocumentDeliveryReportSelection"
-                                   Value="BudgetDocumentDeliveryReportSelection.Advanced"
-                                   Disabled="@(!isAdvancedReportsEnabled)">Advanced</MudSelectItem>
-                    <MudSelectItem T="BudgetDocumentDeliveryReportSelection"
-                                   Value="BudgetDocumentDeliveryReportSelection.Both"
-                                   Disabled="@(!isAdvancedReportsEnabled)">Standard and Advanced</MudSelectItem>
-                </MudSelect>
-                <span>@EmailReportDescription</span>
-                @if (!isAdvancedReportsEnabled)
-                {
-                    <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true">
-                        Advanced attachments are not currently available.
-                    </MudAlert>
-                }
-            </div>
 
             <div class="modal-actions">
                 <MudButton Variant="Variant.Outlined" Color="Color.Primary" Disabled="isSendingEmail" OnClick="CloseEmailDialog">Cancel</MudButton>

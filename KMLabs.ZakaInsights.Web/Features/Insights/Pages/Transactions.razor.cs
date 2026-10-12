@@ -1,6 +1,7 @@
 using KMLabs.ZakaInsights.DTOs.Banking.Common;
 using KMLabs.ZakaInsights.DTOs.Categorization;
 using KMLabs.ZakaInsights.DTOs.Financial;
+using KMLabs.ZakaInsights.Domain.Financial;
 using KMLabs.ZakaInsights.Domain.Providers;
 using KMLabs.ZakaInsights.DTOs.Rules;
 using KMLabs.ZakaInsights.Web.Clients;
@@ -46,11 +47,16 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
         [SupplyParameterFromQuery(Name = "to")]
         public string? InitialToDate { get; set; }
 
+        [Parameter]
+        [SupplyParameterFromQuery(Name = "refs")]
+        public string? InitialTransactionReferences { get; set; }
+
         private HashSet<string> selectedProviderKeys = new(StringComparer.OrdinalIgnoreCase)
         {
             FinancialProviders.Capitec.Key
         };
         private HashSet<string> selectedAccountKeys = new(StringComparer.OrdinalIgnoreCase);
+        private HashSet<string> transactionReferenceKeys = new(StringComparer.OrdinalIgnoreCase);
         private string? accountType;
         private DateTime? fromDate = CurrentMonthStart;
         private DateTime? toDate = DateTime.Today;
@@ -189,6 +195,23 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
 
         private IEnumerable<InsightTransactionRow> AggregateTransactions =>
             transactions.Where(transaction => transaction.IsReportable && !transaction.IsMatchedInternalTransfer);
+        private IEnumerable<InsightTransactionRow> AggregateFeeTransactions
+        {
+            get
+            {
+                var matchedSplitParentIds = transactions
+                    .Where(transaction =>
+                        transaction.IsMatchedInternalTransfer &&
+                        transaction.ParentTransactionId.HasValue)
+                    .Select(transaction => transaction.ParentTransactionId!.Value)
+                    .ToHashSet();
+
+                return transactions.Where(transaction =>
+                    !transaction.ParentTransactionId.HasValue &&
+                    !transaction.IsMatchedInternalTransfer &&
+                    !matchedSplitParentIds.Contains(transaction.Id));
+            }
+        }
         private IReadOnlyList<InsightTransactionRow> selectedCategoryTransactions = Array.Empty<InsightTransactionRow>();
         private InsightTransactionRow? editingDescriptionTransaction;
         private string editingDescriptionValue = string.Empty;
@@ -245,6 +268,31 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
         private bool isDeletingTransactionNameRule;
         private string? transactionNameRulesErrorMessage;
         private string? transactionNameRuleSearch;
+        private IReadOnlyList<ZInTransferRule> transferRules = Array.Empty<ZInTransferRule>();
+        private IReadOnlyList<ZInSystemTransferRule> systemTransferRules = Array.Empty<ZInSystemTransferRule>();
+        private IReadOnlyList<ZInAccount> transferAccountOptions = Array.Empty<ZInAccount>();
+        private IReadOnlyList<ZInTransaction> sourceTransferTransactions = Array.Empty<ZInTransaction>();
+        private IReadOnlyList<ZInTransaction> destinationTransferTransactions = Array.Empty<ZInTransaction>();
+        private TransferWorkspaceView transferWorkspaceView = TransferWorkspaceView.System;
+        private ZInTransferRule? editingTransferRule;
+        private ZInTransferRule? transferRulePendingDeletion;
+        private bool isTransferRuleDialogOpen;
+        private int transferRuleDialogStep = 1;
+        private string transferRuleName = string.Empty;
+        private TransferRuleType transferRuleType = TransferRuleType.InterAccount;
+        private string? sourceTransferAccountKey;
+        private string? destinationTransferAccountKey;
+        private int? sourceTransferTransactionId;
+        private int? destinationTransferTransactionId;
+        private string? sourceTransferTransactionSearch;
+        private string? destinationTransferTransactionSearch;
+        private bool applyTransferRuleToExistingTransactions = true;
+        private bool applyTransferRuleToFutureTransactions = true;
+        private bool isLoadingTransferRules;
+        private bool isLoadingTransferTransactions;
+        private bool isSavingTransferRule;
+        private bool isDeletingTransferRule;
+        private string? transferRulesErrorMessage;
         private IReadOnlyList<TransactionCategory> transactionCategories = Array.Empty<TransactionCategory>();
         private IReadOnlyList<TransactionCategoryRuleOptions> categoryRuleOptions = Array.Empty<TransactionCategoryRuleOptions>();
         private List<SaveTransactionCategoryRuleRequest> categoryRules = [];
@@ -315,6 +363,12 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
                     rule.Name.Contains(transactionNameRuleSearch.Trim(), StringComparison.OrdinalIgnoreCase))
                 .ToList();
 
+        private IReadOnlyList<ZInTransaction> FilteredSourceTransferTransactions =>
+            FilterTransferTransactions(sourceTransferTransactions, sourceTransferTransactionSearch);
+
+        private IReadOnlyList<ZInTransaction> FilteredDestinationTransferTransactions =>
+            FilterTransferTransactions(destinationTransferTransactions, destinationTransferTransactionSearch);
+
         private string OverrideRuleSortIcon =>
             overrideRuleSortDirection == TransactionSortDirection.Ascending
                 ? Icons.Material.Rounded.ArrowUpward
@@ -355,11 +409,12 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
             InsightView.Categories => "Categories",
             InsightView.Overrides => $"{transactionOverrideRules.Count:N0} future overrides",
             InsightView.NamedTransactions => $"{transactionNameRules.Count:N0} transaction names",
+            InsightView.Transfers => "Transfer matching",
             _ => $"{transactions.Count:N0} transactions"
         };
 
         private string DateRangeLabel =>
-            activeView is InsightView.Overrides or InsightView.NamedTransactions ||
+            activeView is InsightView.Overrides or InsightView.NamedTransactions or InsightView.Transfers ||
             (activeView == InsightView.Categories &&
              categoryWorkspaceView == CategoryWorkspaceView.TransactionCategories)
                 ? string.Empty
@@ -399,7 +454,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
 
         private decimal TransactionMoneyOutTotal => AggregateTransactions.Sum(transaction => transaction.MoneyOut ?? 0m);
 
-        private decimal TransactionFeeTotal => AggregateTransactions.Sum(transaction => transaction.Fee ?? 0m);
+        private decimal TransactionFeeTotal => AggregateFeeTransactions.Sum(transaction => transaction.Fee ?? 0m);
 
         private decimal? TransactionBalanceTotal => transactions
             .Where(transaction => transaction.Balance.HasValue)
@@ -722,6 +777,10 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
             {
                 activeView = InsightView.NamedTransactions;
             }
+            else if (string.Equals(InitialView, "transfers", StringComparison.OrdinalIgnoreCase))
+            {
+                activeView = InsightView.Transfers;
+            }
             else
             {
                 activeView = InsightView.Transactions;
@@ -736,10 +795,16 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
             ApplyInitialTransactionQuery();
             await LoadInsightsAsync();
             await LoadCategorizationAsync();
+
+            if (activeView == InsightView.Transfers)
+            {
+                await LoadTransferWorkspaceAsync();
+            }
         }
 
         private async Task OnProvidersChanged(IEnumerable<string> providers)
         {
+            transactionReferenceKeys.Clear();
             selectedProviderKeys = providers
                 .Select(Clean)
                 .Where(provider => provider != null)
@@ -769,12 +834,14 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
 
         private async Task OnAccountsChanged(IEnumerable<string> selectedAccounts)
         {
+            transactionReferenceKeys.Clear();
             SetSelectedAccounts(selectedAccounts);
             await LoadInsightsAsync();
         }
 
         private Task OnFromDateChanged(DateTime? value)
         {
+            transactionReferenceKeys.Clear();
             fromDate = value;
             transactionDateRangeKey = CustomDateRangeKey;
             return Task.CompletedTask;
@@ -782,6 +849,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
 
         private Task OnToDateChanged(DateTime? value)
         {
+            transactionReferenceKeys.Clear();
             toDate = value;
             transactionDateRangeKey = CustomDateRangeKey;
             return Task.CompletedTask;
@@ -803,6 +871,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
 
         private Task OnTransactionDateRangeChanged(string value)
         {
+            transactionReferenceKeys.Clear();
             transactionDateRangeKey = Clean(value) ?? CurrentMonthKey;
             ApplyDateRangeKey(transactionDateRangeKey, (from, to) =>
             {
@@ -842,6 +911,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
 
         private Task OnClassificationChanged(string? value)
         {
+            transactionReferenceKeys.Clear();
             classification = Clean(value);
             return Task.CompletedTask;
         }
@@ -881,6 +951,10 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
             else if (activeView == InsightView.NamedTransactions)
             {
                 await LoadTransactionNameRulesAsync();
+            }
+            else if (activeView == InsightView.Transfers)
+            {
+                await LoadTransferWorkspaceAsync();
             }
         }
 
@@ -976,6 +1050,12 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
             }
         }
 
+        private async Task ApplyFiltersAsync()
+        {
+            transactionReferenceKeys.Clear();
+            await LoadInsightsAsync();
+        }
+
         private async Task LoadFinancialInsightsAsync()
         {
             var queries = new List<ZInProviderTransactionQuery>();
@@ -1015,8 +1095,22 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
             var transactionRows = result.Transactions
                 .Select(ToInsightTransactionRow)
                 .ToList();
+
+            if (transactionReferenceKeys.Count > 0)
+            {
+                transactionRows = transactionRows
+                    .Where(transaction =>
+                        transactionReferenceKeys.Contains(GetTransactionKey(transaction)) ||
+                        (transaction.ParentTransactionId.HasValue &&
+                            transactionReferenceKeys.Contains(
+                                $"{transaction.ProviderKey}:{transaction.ParentTransactionId.Value}")))
+                    .ToList();
+            }
+
             transactions = SortTransactionRows(transactionRows).ToList();
-            summaries = result.Summaries;
+            summaries = transactionReferenceKeys.Count > 0
+                ? BuildTransactionSummaries(transactions)
+                : result.Summaries;
         }
 
         private IEnumerable<InsightTransactionRow> SortTransactionRows(IEnumerable<InsightTransactionRow> rows)
@@ -1849,6 +1943,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
 
         private async Task ClearFiltersAsync()
         {
+            transactionReferenceKeys.Clear();
             var currentAccountKeys = selectedAccountKeys.ToList();
             fromDate = CurrentMonthStart;
             toDate = DateTime.Today;
@@ -1941,9 +2036,11 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
 
         private void ApplyInitialTransactionQuery()
         {
+            var transactionReferences = ParseTransactionReferences(InitialTransactionReferences);
             var provider = Clean(InitialProvider);
             var accountNumber = Clean(InitialAccountNumber);
             var hasTransactionQuery =
+                transactionReferences.Count > 0 ||
                 !string.IsNullOrWhiteSpace(provider) ||
                 !string.IsNullOrWhiteSpace(accountNumber) ||
                 !string.IsNullOrWhiteSpace(InitialFromDate) ||
@@ -1955,6 +2052,18 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
             }
 
             activeView = InsightView.Transactions;
+
+            if (transactionReferences.Count > 0)
+            {
+                transactionReferenceKeys = transactionReferences
+                    .Select(reference => $"{reference.Provider}:{reference.TransactionId}")
+                    .ToHashSet(StringComparer.OrdinalIgnoreCase);
+                selectedProviderKeys = transactionReferences
+                    .Select(reference => reference.Provider)
+                    .ToHashSet(StringComparer.OrdinalIgnoreCase);
+                fromDate = transactionReferences.Min(reference => reference.Date).Date;
+                toDate = transactionReferences.Max(reference => reference.Date).Date;
+            }
 
             if (!string.IsNullOrWhiteSpace(provider) &&
                 AvailableProviderKeys.Contains(provider, StringComparer.OrdinalIgnoreCase))
@@ -1981,6 +2090,44 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
 
             transactionDateRangeKey = InferDateRangeKey(fromDate, toDate);
             filtersExpanded = true;
+        }
+
+        private static IReadOnlyList<TransactionReference> ParseTransactionReferences(string? value)
+        {
+            if (string.IsNullOrWhiteSpace(value))
+            {
+                return [];
+            }
+
+            var references = new List<TransactionReference>();
+
+            foreach (var part in value.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            {
+                var components = part.Split(':', StringSplitOptions.TrimEntries);
+                if (components.Length != 3 ||
+                    !int.TryParse(components[1], out var transactionId) ||
+                    transactionId <= 0 ||
+                    !DateTime.TryParseExact(
+                        components[2],
+                        "yyyy-MM-dd",
+                        CultureInfo.InvariantCulture,
+                        DateTimeStyles.None,
+                        out var date))
+                {
+                    continue;
+                }
+
+                var provider = AvailableProviderKeys.FirstOrDefault(candidate =>
+                    string.Equals(candidate, components[0], StringComparison.OrdinalIgnoreCase));
+                if (provider is not null)
+                {
+                    references.Add(new TransactionReference(provider, transactionId, date));
+                }
+            }
+
+            return references
+                .DistinctBy(reference => $"{reference.Provider}:{reference.TransactionId}", StringComparer.OrdinalIgnoreCase)
+                .ToList();
         }
 
         private void CaptureFilterState()
@@ -2159,6 +2306,452 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
             {
                 isLoadingOverrideRules = false;
             }
+        }
+
+        private async Task LoadTransferWorkspaceAsync()
+        {
+            isLoadingTransferRules = true;
+            transferRulesErrorMessage = null;
+
+            try
+            {
+                var rulesTask = ZakaInsightsClient.GetAsync<IReadOnlyList<ZInTransferRule>>(
+                    "api/financial-data/transfer-rules");
+                var systemRulesTask = ZakaInsightsClient.GetAsync<IReadOnlyList<ZInSystemTransferRule>>(
+                    "api/financial-data/system-transfer-rules");
+                var accountsTask = ZakaInsightsClient.GetAsync<IReadOnlyList<ZInAccount>>(
+                    "api/financial-data/accounts");
+
+                await Task.WhenAll(rulesTask, systemRulesTask, accountsTask);
+                transferRules = await rulesTask;
+                systemTransferRules = await systemRulesTask;
+                transferAccountOptions = (await accountsTask)
+                    .OrderBy(account => FormatProviderName(account.Provider))
+                    .ThenBy(account => account.AccountType)
+                    .ThenBy(account => account.AccountNumber)
+                    .ToList();
+            }
+            catch (Exception ex)
+            {
+                transferRules = [];
+                systemTransferRules = [];
+                transferAccountOptions = [];
+                transferRulesErrorMessage = ex.Message;
+            }
+            finally
+            {
+                isLoadingTransferRules = false;
+            }
+        }
+
+        private void SetTransferWorkspaceView(TransferWorkspaceView view)
+        {
+            transferWorkspaceView = view;
+            transferRulesErrorMessage = null;
+        }
+
+        private void OpenAddTransferRuleDialog()
+        {
+            editingTransferRule = null;
+            transferRuleName = string.Empty;
+            transferRuleType = TransferRuleType.InterAccount;
+            sourceTransferAccountKey = null;
+            destinationTransferAccountKey = null;
+            sourceTransferTransactionId = null;
+            destinationTransferTransactionId = null;
+            sourceTransferTransactionSearch = null;
+            destinationTransferTransactionSearch = null;
+            sourceTransferTransactions = [];
+            destinationTransferTransactions = [];
+            applyTransferRuleToExistingTransactions = true;
+            applyTransferRuleToFutureTransactions = true;
+            transferRuleDialogStep = 1;
+            transferRulesErrorMessage = null;
+            isTransferRuleDialogOpen = true;
+        }
+
+        private void OpenEditTransferRuleDialog(ZInTransferRule rule)
+        {
+            editingTransferRule = rule;
+            transferRuleName = rule.Name;
+            transferRuleType = rule.Type;
+            sourceTransferAccountKey = BuildTransferAccountKey(rule.SourceProvider, rule.SourceAccountNumber);
+            destinationTransferAccountKey = BuildTransferAccountKey(
+                rule.DestinationProvider,
+                rule.DestinationAccountNumber);
+            sourceTransferTransactionId = null;
+            destinationTransferTransactionId = null;
+            sourceTransferTransactionSearch = null;
+            destinationTransferTransactionSearch = null;
+            sourceTransferTransactions = [];
+            destinationTransferTransactions = [];
+            applyTransferRuleToExistingTransactions = rule.ApplyToExistingTransactions;
+            applyTransferRuleToFutureTransactions = rule.ApplyToFutureTransactions;
+            transferRuleDialogStep = 1;
+            transferRulesErrorMessage = null;
+            isTransferRuleDialogOpen = true;
+        }
+
+        private void CloseTransferRuleDialog()
+        {
+            if (isSavingTransferRule)
+            {
+                return;
+            }
+
+            isTransferRuleDialogOpen = false;
+            editingTransferRule = null;
+            transferRulesErrorMessage = null;
+        }
+
+        private Task OnTransferRuleTypeChanged(TransferRuleType type)
+        {
+            transferRuleType = type;
+            sourceTransferAccountKey = null;
+            destinationTransferAccountKey = null;
+            sourceTransferTransactionId = null;
+            destinationTransferTransactionId = null;
+            return Task.CompletedTask;
+        }
+
+        private Task OnSourceTransferAccountChanged(string? accountKey)
+        {
+            sourceTransferAccountKey = accountKey;
+            sourceTransferTransactionId = null;
+            destinationTransferTransactionId = null;
+
+            if (destinationTransferAccountKey != null &&
+                !IsDestinationAccountAllowed(destinationTransferAccountKey))
+            {
+                destinationTransferAccountKey = null;
+            }
+
+            return Task.CompletedTask;
+        }
+
+        private Task OnDestinationTransferAccountChanged(string? accountKey)
+        {
+            destinationTransferAccountKey = accountKey;
+            destinationTransferTransactionId = null;
+            return Task.CompletedTask;
+        }
+
+        private Task<IEnumerable<string>> SearchSourceTransferAccountsAsync(
+            string? value,
+            CancellationToken ct)
+        {
+            _ = ct;
+            return Task.FromResult(SearchTransferAccounts(transferAccountOptions, value));
+        }
+
+        private Task<IEnumerable<string>> SearchDestinationTransferAccountsAsync(
+            string? value,
+            CancellationToken ct)
+        {
+            _ = ct;
+            var accounts = transferAccountOptions
+                .Where(account => IsDestinationAccountAllowed(GetAccountKey(account)))
+                .ToList();
+            return Task.FromResult(SearchTransferAccounts(accounts, value));
+        }
+
+        private IEnumerable<string> SearchTransferAccounts(
+            IEnumerable<ZInAccount> accounts,
+            string? value)
+        {
+            var search = Clean(value);
+            return accounts
+                .Where(account => search == null ||
+                    FormatTransferAccount(account).Contains(search, StringComparison.OrdinalIgnoreCase))
+                .Select(GetAccountKey)
+                .Take(50)
+                .ToList();
+        }
+
+        private bool IsDestinationAccountAllowed(string accountKey)
+        {
+            var source = GetTransferAccount(sourceTransferAccountKey);
+            var destination = GetTransferAccount(accountKey);
+            if (source == null || destination == null ||
+                string.Equals(GetAccountKey(source), GetAccountKey(destination), StringComparison.OrdinalIgnoreCase))
+            {
+                return false;
+            }
+
+            var sameProvider = string.Equals(
+                source.Provider,
+                destination.Provider,
+                StringComparison.OrdinalIgnoreCase);
+            return transferRuleType == TransferRuleType.InterAccount
+                ? sameProvider
+                : !sameProvider;
+        }
+
+        private ZInAccount? GetTransferAccount(string? accountKey)
+        {
+            return accountKey == null
+                ? null
+                : transferAccountOptions.FirstOrDefault(account =>
+                    string.Equals(GetAccountKey(account), accountKey, StringComparison.OrdinalIgnoreCase));
+        }
+
+        private string FormatTransferAccountKey(string accountKey)
+        {
+            var account = GetTransferAccount(accountKey);
+            return account == null ? accountKey : FormatTransferAccount(account);
+        }
+
+        private static string FormatTransferAccount(ZInAccount account)
+        {
+            var suffix = account.AccountNumber.Length <= 4
+                ? account.AccountNumber
+                : account.AccountNumber[^4..];
+            return $"{FormatProviderName(account.Provider)} · {account.AccountType} · {suffix}";
+        }
+
+        private static string BuildTransferAccountKey(string provider, string accountNumber)
+        {
+            return $"{GetProviderKey(provider)}:{accountNumber}";
+        }
+
+        private async Task ContinueTransferRuleDialogAsync()
+        {
+            var sourceAccount = GetTransferAccount(sourceTransferAccountKey);
+            var destinationAccount = GetTransferAccount(destinationTransferAccountKey);
+            if (Clean(transferRuleName) == null)
+            {
+                transferRulesErrorMessage = "Transfer rule name is required.";
+                return;
+            }
+
+            if (sourceAccount == null || destinationAccount == null)
+            {
+                transferRulesErrorMessage = "Select a source and destination account.";
+                return;
+            }
+
+            if (!IsDestinationAccountAllowed(GetAccountKey(destinationAccount)))
+            {
+                transferRulesErrorMessage = transferRuleType == TransferRuleType.InterAccount
+                    ? "Inter-account rules require two accounts from the same bank."
+                    : "Cross-bank rules require accounts from different banks.";
+                return;
+            }
+
+            isLoadingTransferTransactions = true;
+            transferRulesErrorMessage = null;
+            try
+            {
+                var sourceTask = LoadTransferTransactionsAsync(sourceAccount, ZInTransactionFlow.MoneyOut);
+                var destinationTask = LoadTransferTransactionsAsync(destinationAccount, ZInTransactionFlow.MoneyIn);
+                await Task.WhenAll(sourceTask, destinationTask);
+                sourceTransferTransactions = await sourceTask;
+                destinationTransferTransactions = await destinationTask;
+
+                if (editingTransferRule != null)
+                {
+                    sourceTransferTransactionId = FindRuleTransaction(
+                        sourceTransferTransactions,
+                        editingTransferRule.SourceDescription,
+                        editingTransferRule.SourceCategory)?.Id;
+                    destinationTransferTransactionId = FindRuleTransaction(
+                        destinationTransferTransactions,
+                        editingTransferRule.DestinationDescription,
+                        editingTransferRule.DestinationCategory)?.Id;
+                }
+
+                transferRuleDialogStep = 2;
+            }
+            catch (Exception ex)
+            {
+                transferRulesErrorMessage = ex.Message;
+            }
+            finally
+            {
+                isLoadingTransferTransactions = false;
+            }
+        }
+
+        private async Task<IReadOnlyList<ZInTransaction>> LoadTransferTransactionsAsync(
+            ZInAccount account,
+            ZInTransactionFlow flow)
+        {
+            var result = await ZakaInsightsClient.PostAsync<ZInTransactionFilter, ZInTransactionQueryResult>(
+                $"api/financial-data/providers/{Uri.EscapeDataString(account.Provider)}/transactions/query",
+                new ZInTransactionFilter
+                {
+                    AccountNumbers = [account.AccountNumber],
+                    Flow = flow,
+                    Sort = new ZInTransactionSort(
+                        ZInTransactionSortBy.Date,
+                        TransactionSortDirection.Descending)
+                });
+
+            return result.Transactions
+                .Where(transaction => transaction.IsReportable)
+                .ToList();
+        }
+
+        private static ZInTransaction? FindRuleTransaction(
+            IEnumerable<ZInTransaction> transactions,
+            string description,
+            string category)
+        {
+            return transactions.FirstOrDefault(transaction =>
+                string.Equals(transaction.Description, description, StringComparison.OrdinalIgnoreCase) &&
+                string.Equals(transaction.Category, category, StringComparison.OrdinalIgnoreCase));
+        }
+
+        private static IReadOnlyList<ZInTransaction> FilterTransferTransactions(
+            IEnumerable<ZInTransaction> transactions,
+            string? search)
+        {
+            var value = Clean(search);
+            return transactions
+                .GroupBy(
+                    transaction => $"{transaction.Description.Trim()}\u001F{transaction.Category.Trim()}",
+                    StringComparer.OrdinalIgnoreCase)
+                .Select(group => group
+                    .OrderByDescending(transaction => transaction.Date)
+                    .ThenByDescending(transaction => transaction.Id)
+                    .First())
+                .Where(transaction => value == null ||
+                    transaction.Description.Contains(value, StringComparison.OrdinalIgnoreCase) ||
+                    transaction.Category.Contains(value, StringComparison.OrdinalIgnoreCase))
+                .OrderBy(transaction => transaction.Description, StringComparer.OrdinalIgnoreCase)
+                .ThenBy(transaction => transaction.Category, StringComparer.OrdinalIgnoreCase)
+                .Take(100)
+                .ToList();
+        }
+
+        private void ReturnToTransferRuleAccounts()
+        {
+            transferRuleDialogStep = 1;
+            transferRulesErrorMessage = null;
+        }
+
+        private async Task SaveTransferRuleAsync()
+        {
+            if (isSavingTransferRule)
+            {
+                return;
+            }
+
+            var sourceAccount = GetTransferAccount(sourceTransferAccountKey);
+            var destinationAccount = GetTransferAccount(destinationTransferAccountKey);
+            if (sourceAccount == null || destinationAccount == null ||
+                !sourceTransferTransactionId.HasValue ||
+                !destinationTransferTransactionId.HasValue)
+            {
+                transferRulesErrorMessage = "Select one source and one destination transaction.";
+                return;
+            }
+
+            if (!applyTransferRuleToExistingTransactions && !applyTransferRuleToFutureTransactions)
+            {
+                transferRulesErrorMessage = "Select existing transactions, future transactions, or both.";
+                return;
+            }
+
+            isSavingTransferRule = true;
+            transferRulesErrorMessage = null;
+            try
+            {
+                var request = new SaveZInTransferRuleRequest(
+                    transferRuleName.Trim(),
+                    transferRuleType,
+                    sourceAccount.Provider,
+                    sourceAccount.AccountNumber,
+                    sourceTransferTransactionId.Value,
+                    destinationAccount.Provider,
+                    destinationAccount.AccountNumber,
+                    destinationTransferTransactionId.Value,
+                    applyTransferRuleToExistingTransactions,
+                    applyTransferRuleToFutureTransactions);
+
+                if (editingTransferRule == null)
+                {
+                    _ = await ZakaInsightsClient.PostAsync<SaveZInTransferRuleRequest, ZInTransferRule>(
+                        "api/financial-data/transfer-rules",
+                        request);
+                }
+                else
+                {
+                    _ = await ZakaInsightsClient.PutAsync<SaveZInTransferRuleRequest, ZInTransferRule>(
+                        $"api/financial-data/transfer-rules/{editingTransferRule.Id}",
+                        request);
+                }
+
+                isTransferRuleDialogOpen = false;
+                editingTransferRule = null;
+                await LoadTransferWorkspaceAsync();
+                await LoadInsightsAsync();
+            }
+            catch (Exception ex)
+            {
+                transferRulesErrorMessage = ex.Message;
+            }
+            finally
+            {
+                isSavingTransferRule = false;
+            }
+        }
+
+        private void OpenDeleteTransferRuleDialog(ZInTransferRule rule)
+        {
+            transferRulePendingDeletion = rule;
+            transferRulesErrorMessage = null;
+        }
+
+        private void CloseDeleteTransferRuleDialog()
+        {
+            if (!isDeletingTransferRule)
+            {
+                transferRulePendingDeletion = null;
+                transferRulesErrorMessage = null;
+            }
+        }
+
+        private async Task ConfirmDeleteTransferRuleAsync()
+        {
+            if (transferRulePendingDeletion == null || isDeletingTransferRule)
+            {
+                return;
+            }
+
+            isDeletingTransferRule = true;
+            transferRulesErrorMessage = null;
+            try
+            {
+                await ZakaInsightsClient.DeleteAsync(
+                    $"api/financial-data/transfer-rules/{transferRulePendingDeletion.Id}");
+                transferRulePendingDeletion = null;
+                await LoadTransferWorkspaceAsync();
+                await LoadInsightsAsync();
+            }
+            catch (Exception ex)
+            {
+                transferRulesErrorMessage = ex.Message;
+            }
+            finally
+            {
+                isDeletingTransferRule = false;
+            }
+        }
+
+        private static string FormatTransferRuleType(TransferRuleType type)
+        {
+            return type == TransferRuleType.InterAccount ? "Inter-account" : "Cross-bank";
+        }
+
+        private static string FormatTransferRuleScope(ZInTransferRule rule)
+        {
+            if (rule.ApplyToExistingTransactions && rule.ApplyToFutureTransactions)
+            {
+                return "Existing & future";
+            }
+
+            return rule.ApplyToExistingTransactions ? "Existing" : "Future";
         }
 
         private async Task LoadTransactionNameRulesAsync()
@@ -2470,9 +3063,12 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
                 return 0m;
             }
 
-            return (transaction.MoneyIn ?? 0m) +
-                (transaction.MoneyOut ?? 0m) +
-                (transaction.Fee ?? 0m);
+            var transactionAmount = transaction.IsSplitParent
+                ? 0m
+                : (transaction.MoneyIn ?? 0m) + (transaction.MoneyOut ?? 0m);
+            var fee = transaction.ParentTransactionId.HasValue ? 0m : transaction.Fee ?? 0m;
+
+            return transactionAmount + fee;
         }
 
         private async Task SelectParentTransactionCategory(int parentCategoryId)
@@ -3435,19 +4031,22 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
 
         private IReadOnlyList<MonthlyMetricPoint> BuildMonthlyMetricPoints()
         {
-            var metricTransactions = AggregateTransactions;
+            var metricTransactions = AggregateTransactions.ToList();
+            var monthlyFees = AggregateFeeTransactions
+                .GroupBy(transaction => new DateTime(transaction.Date.Year, transaction.Date.Month, 1))
+                .ToDictionary(
+                    group => group.Key,
+                    group => group.Sum(transaction => Math.Abs(transaction.Fee ?? 0m)));
             var monthlyValues = metricTransactions
                 .GroupBy(transaction => new DateTime(transaction.Date.Year, transaction.Date.Month, 1))
                 .ToDictionary(
                     group => group.Key,
                     group => selectedGraphType == InsightGraphType.TransactionVolume
                         ? group.Count()
-                        : group.Select(transaction =>
-                                Math.Abs(transaction.MoneyIn ?? 0m) +
-                                Math.Abs(transaction.MoneyOut ?? 0m) +
-                                Math.Abs(transaction.Fee ?? 0m))
-                            .DefaultIfEmpty(0m)
-                            .Average());
+                        : (group.Sum(transaction =>
+                               Math.Abs(transaction.MoneyIn ?? 0m) +
+                               Math.Abs(transaction.MoneyOut ?? 0m)) +
+                           monthlyFees.GetValueOrDefault(group.Key)) / group.Count());
 
             var monthly = GetGraphMonths()
                 .Select(month => new
@@ -3489,9 +4088,12 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
                 .GroupBy(transaction => transaction.Date.Date)
                 .ToDictionary(
                     group => group.Key,
-                    group => group.Sum(transaction =>
-                        Math.Abs(transaction.MoneyOut ?? 0m) +
-                        Math.Abs(transaction.Fee ?? 0m)));
+                    group => group.Sum(transaction => Math.Abs(transaction.MoneyOut ?? 0m)));
+            foreach (var feeGroup in AggregateFeeTransactions.GroupBy(transaction => transaction.Date.Date))
+            {
+                dailyValues[feeGroup.Key] = dailyValues.GetValueOrDefault(feeGroup.Key) +
+                    feeGroup.Sum(transaction => Math.Abs(transaction.Fee ?? 0m));
+            }
 
             var daily = GetGraphDays()
                 .Select(day => new
@@ -3793,6 +4395,81 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
                 .ToList();
         }
 
+        private static IReadOnlyList<TransactionSummary> BuildTransactionSummaries(
+            IReadOnlyList<InsightTransactionRow> source)
+        {
+            var reportableTransactions = source
+                .Where(transaction => transaction.IsReportable && !transaction.IsMatchedInternalTransfer)
+                .ToList();
+            var matchedSplitParentIds = source
+                .Where(transaction =>
+                    transaction.IsMatchedInternalTransfer &&
+                    transaction.ParentTransactionId.HasValue)
+                .Select(transaction => transaction.ParentTransactionId!.Value)
+                .ToHashSet();
+            var feeTransactions = source
+                .Where(transaction =>
+                    !transaction.ParentTransactionId.HasValue &&
+                    !transaction.IsMatchedInternalTransfer &&
+                    !matchedSplitParentIds.Contains(transaction.Id))
+                .ToList();
+
+            var moneyIn = BuildTransactionSummary(
+                "Money in",
+                reportableTransactions,
+                transaction => transaction.MoneyIn ?? 0m);
+            var moneyOut = BuildTransactionSummary(
+                "Money out",
+                reportableTransactions,
+                transaction => transaction.MoneyOut ?? 0m);
+            var fees = BuildTransactionSummary(
+                "Fees",
+                feeTransactions,
+                transaction => transaction.Fee ?? 0m);
+            var netAmounts = reportableTransactions
+                .Select(transaction => new
+                {
+                    transaction.Category,
+                    Amount = (transaction.MoneyIn ?? 0m) - (transaction.MoneyOut ?? 0m)
+                })
+                .Concat(feeTransactions.Select(transaction => new
+                {
+                    transaction.Category,
+                    Amount = -(transaction.Fee ?? 0m)
+                }));
+            var netItems = netAmounts
+                .GroupBy(item => item.Category)
+                .Select(group => new TransactionSummaryItem(group.Key, group.Sum(item => item.Amount)))
+                .Where(item => item.Amount != 0m)
+                .OrderByDescending(item => Math.Abs(item.Amount))
+                .ThenBy(item => item.Name)
+                .ToList();
+            var netMovement = new TransactionSummary(
+                "Net movement",
+                netItems.Sum(item => item.Amount),
+                netItems);
+
+            return [moneyIn, moneyOut, fees, netMovement];
+        }
+
+        private static TransactionSummary BuildTransactionSummary(
+            string name,
+            IEnumerable<InsightTransactionRow> source,
+            Func<InsightTransactionRow, decimal> amountSelector)
+        {
+            var items = source
+                .GroupBy(transaction => transaction.Category)
+                .Select(group => new TransactionSummaryItem(
+                    group.Key,
+                    group.Sum(amountSelector)))
+                .Where(item => item.Amount != 0m)
+                .OrderByDescending(item => Math.Abs(item.Amount))
+                .ThenBy(item => item.Name)
+                .ToList();
+
+            return new TransactionSummary(name, items.Sum(item => item.Amount), items);
+        }
+
         private static string FormatSelectedRuleProviders(IReadOnlyList<string> providers)
         {
             return providers.Count switch
@@ -3817,8 +4494,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
         {
             var provider = FinancialProviders.Resolve(transaction.Provider)?.Name ?? transaction.Provider;
             var providerKey = FinancialProviders.Resolve(transaction.Provider)?.Key ?? transaction.Provider;
-            var isMatchedCrossBankTransfer = transaction.IsMatchedInternalTransfer &&
-                IsCrossBankTransferRow(providerKey, transaction);
+            var isMatchedCrossBankTransfer = transaction.IsMatchedCrossBankTransfer;
 
             return new InsightTransactionRow(
                 provider,
@@ -3846,14 +4522,6 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
                 transaction.IsSplitParent);
         }
 
-        private static bool IsCrossBankTransferRow(string providerKey, ZInTransaction transaction)
-        {
-            return (string.Equals(providerKey, FinancialProviders.Capitec.Key, StringComparison.OrdinalIgnoreCase) &&
-                    transaction.Description.Contains("Discovery Bank Acc", StringComparison.OrdinalIgnoreCase)) ||
-                (string.Equals(providerKey, FinancialProviders.Discovery.Key, StringComparison.OrdinalIgnoreCase) &&
-                    string.Equals(transaction.Category.Trim(), "RPP PayShap", StringComparison.OrdinalIgnoreCase));
-        }
-
         private static void AddColumn(RenderTreeBuilder builder, int sequence, string width)
         {
             builder.OpenElement(0, "col");
@@ -3874,7 +4542,14 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
             Categories,
             Overrides,
             NamedTransactions,
+            Transfers,
             Breakdown
+        }
+
+        private enum TransferWorkspaceView
+        {
+            System,
+            UserRules
         }
 
         private enum OverrideRuleSortColumn
@@ -3956,15 +4631,17 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
             List<InsightTransactionRow> Transactions)
         {
             public decimal MoneyInTotal => Transactions
-                .Where(transaction => !transaction.IsMatchedInternalTransfer)
+                .Where(transaction => transaction.IsReportable && !transaction.IsMatchedInternalTransfer)
                 .Sum(transaction => transaction.MoneyIn ?? 0m);
 
             public decimal MoneyOutTotal => Transactions
-                .Where(transaction => !transaction.IsMatchedInternalTransfer)
+                .Where(transaction => transaction.IsReportable && !transaction.IsMatchedInternalTransfer)
                 .Sum(transaction => transaction.MoneyOut ?? 0m);
 
             public decimal FeeTotal => Transactions
-                .Where(transaction => !transaction.IsMatchedInternalTransfer)
+                .Where(transaction =>
+                    !transaction.ParentTransactionId.HasValue &&
+                    !transaction.IsMatchedInternalTransfer)
                 .Sum(transaction => transaction.Fee ?? 0m);
         }
 
@@ -4024,6 +4701,11 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
 
             public bool IsReportable => !IsSplitParent;
         }
+
+        private sealed record TransactionReference(
+            string Provider,
+            int TransactionId,
+            DateTime Date);
 
         private enum CategoryWorkspaceView
         {

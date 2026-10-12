@@ -7,11 +7,19 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="AutoMapper" Version="16.1.1" />
     <PackageReference Include="PdfPig" Version="0.1.14" />
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\KMLabs.ZakaInsights.Contracts\KMLabs.ZakaInsights.Contracts.csproj" />
     <ProjectReference Include="..\KMLabs.ZakaInsights.DataAccess\KMLabs.ZakaInsights.DataAccess.csproj" />
+    <ProjectReference Include="..\KMLabs.ZakaInsights.Domain\KMLabs.ZakaInsights.Domain.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="DynamicProxyGenAssembly2" />
+    <InternalsVisibleTo Include="KMLabs.ZakaInsights.Application.Tests" />
   </ItemGroup>
 
 </Project>

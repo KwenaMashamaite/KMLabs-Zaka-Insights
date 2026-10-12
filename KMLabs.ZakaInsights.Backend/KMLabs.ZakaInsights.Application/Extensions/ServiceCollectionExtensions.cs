@@ -5,6 +5,7 @@ using KMLabs.ZakaInsights.Application.Providers;
 using KMLabs.ZakaInsights.Application.Services;
 using KMLabs.ZakaInsights.Application.Utilities;
 using KMLabs.ZakaInsights.DocumentsImporter.Extensions;
+using KMLabs.ZakaInsights.Contracts.Events;
 using KMLabs.Notifications.Extensions;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.Configuration;
@@ -54,11 +55,21 @@ namespace KMLabs.ZakaInsights.Application.Extensions
             services.AddScoped<IPersonalAccessTokenService, PersonalAccessTokenService>();
             services.AddScoped<IAuthNotificationService, AuthNotificationService>();
             services.AddScoped<IDataDeletionService, DataDeletionService>();
+            services.AddScoped<IIntegrationEventPublisher, IntegrationEventPublisher>();
             services.AddScoped<IVerificationCodeService, VerificationCodeService>();
             services.AddScoped<IDiscoveryBankService, DiscoveryBankService>();
             services.AddScoped<ICapitecBankService, CapitecBankService>();
             services.AddScoped<ISavingsService, SavingsService>();
+            services.AddScoped<LoanService>();
+            services.AddScoped<ILoanService>(
+                provider => provider.GetRequiredService<LoanService>());
+            services.AddScoped<IIntegrationEventHandler<CreditCardStatementImportedEvent>>(
+                provider => provider.GetRequiredService<LoanService>());
+            services.AddScoped<IIntegrationEventHandler<CreditCardTransactionsImportedEvent>>(
+                provider => provider.GetRequiredService<LoanService>());
             services.AddScoped<ISalaryService, SalaryService>();
+            services.AddScoped<IPetrolCardProviderAdapter, StandardBankPetrolCardProviderAdapter>();
+            services.AddScoped<IBenefitsService, BenefitsService>();
             services.AddSingleton<IStoredDocumentProtector, StoredDocumentProtector>();
             services.AddSingleton<IStoredDocumentPasswordProtector, StoredDocumentPasswordProtector>();
             services.AddScoped<IStoredDocumentPasswordRotationService, StoredDocumentPasswordRotationService>();
@@ -79,6 +90,7 @@ namespace KMLabs.ZakaInsights.Application.Extensions
             services.AddScoped<ITransactionCategorizationService, TransactionCategorizationService>();
             services.AddScoped<ICustomTransactionCategoryService, CustomTransactionCategoryService>();
             services.AddScoped<IUserSettingsService, UserSettingsService>();
+            services.AddScoped<ITransferRuleService, TransferRuleService>();
             services.AddAutoMapper(_ => { }, typeof(FinancialMappingProfile).Assembly);
             services.AddScoped<IFinancialProviderAdapter, CapitecFinancialProviderAdapter>();
             services.AddScoped<IFinancialProviderAdapter, DiscoveryFinancialProviderAdapter>();

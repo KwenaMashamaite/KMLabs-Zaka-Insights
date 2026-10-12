@@ -2,10 +2,12 @@ using System.Reflection;
 using KMLabs.ZakaInsights.DataAccess.Auth.Context;
 using KMLabs.ZakaInsights.DataAccess.Auth.Entities;
 using KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Context;
+using KMLabs.ZakaInsights.DataAccess.Benefits.PetrolCard.StandardBank.Context;
 using KMLabs.ZakaInsights.DataAccess.Budgets.Context;
 using KMLabs.ZakaInsights.DataAccess.Interfaces;
 using KMLabs.ZakaInsights.DataAccess.Salary.Context;
 using KMLabs.ZakaInsights.DataAccess.Savings.Context;
+using KMLabs.ZakaInsights.DataAccess.Chat.Context;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 
@@ -17,14 +19,16 @@ namespace KMLabs.ZakaInsights.DataAccess.Security;
 public sealed class DataEncryptionMigrationService : IDataEncryptionMigrationService
 {
     private const int StateId = 1;
-    private const int CurrentSchemaVersion = 2;
+    private const int CurrentSchemaVersion = 4;
     private const string EmailLookupPurpose = "KMLabs.ZakaInsights.DataAccess.Auth.Entities.AuthUser.NormalizedEmail";
     private readonly AuthDbContext _authDb;
     private readonly CapitecBankDbContext _capitecDb;
     private readonly DiscoveryBankDbContext _discoveryDb;
+    private readonly StandardBankPetrolCardDbContext _standardBankPetrolCardDb;
     private readonly BudgetsDbContext _budgetsDb;
     private readonly SavingsDbContext _savingsDb;
     private readonly SalaryDbContext _salaryDb;
+    private readonly ChatDbContext _chatDb;
     private readonly IDataEncryptor _dataEncryptor;
     private readonly DataEncryptionOptions _options;
     private readonly ILogger<DataEncryptionMigrationService> _logger;
@@ -35,9 +39,11 @@ public sealed class DataEncryptionMigrationService : IDataEncryptionMigrationSer
     /// <param name="authDb">The authentication context containing identity data and encryption state.</param>
     /// <param name="capitecDb">The Capitec context containing protected statement and transaction values.</param>
     /// <param name="discoveryDb">The Discovery context containing protected statement and transaction values.</param>
+    /// <param name="standardBankPetrolCardDb">The Standard Bank petrol-card context containing protected configuration and imported values.</param>
     /// <param name="budgetsDb">The budget context containing protected budget amounts.</param>
     /// <param name="savingsDb">The savings context containing protected goal, target and allocation amounts.</param>
     /// <param name="salaryDb">The salary context containing protected payslip data.</param>
+    /// <param name="chatDb">The chat context containing protected AI conversation data.</param>
     /// <param name="dataEncryptor">The service used to protect values and create email lookup indexes.</param>
     /// <param name="options">The encryption state that existing values must match.</param>
     /// <param name="logger">The logger used to report startup rewrite activity without exposing protected values.</param>
@@ -45,9 +51,11 @@ public sealed class DataEncryptionMigrationService : IDataEncryptionMigrationSer
         AuthDbContext authDb,
         CapitecBankDbContext capitecDb,
         DiscoveryBankDbContext discoveryDb,
+        StandardBankPetrolCardDbContext standardBankPetrolCardDb,
         BudgetsDbContext budgetsDb,
         SavingsDbContext savingsDb,
         SalaryDbContext salaryDb,
+        ChatDbContext chatDb,
         IDataEncryptor dataEncryptor,
         DataEncryptionOptions options,
         ILogger<DataEncryptionMigrationService> logger)
@@ -55,9 +63,11 @@ public sealed class DataEncryptionMigrationService : IDataEncryptionMigrationSer
         _authDb = authDb;
         _capitecDb = capitecDb;
         _discoveryDb = discoveryDb;
+        _standardBankPetrolCardDb = standardBankPetrolCardDb;
         _budgetsDb = budgetsDb;
         _savingsDb = savingsDb;
         _salaryDb = salaryDb;
+        _chatDb = chatDb;
         _dataEncryptor = dataEncryptor;
         _options = options;
         _logger = logger;
@@ -103,6 +113,10 @@ public sealed class DataEncryptionMigrationService : IDataEncryptionMigrationSer
         await RewriteAsync(_discoveryDb, _discoveryDb.Statements, cancellationToken);
         await RewriteAsync(_discoveryDb, _discoveryDb.Transactions, cancellationToken);
 
+        await RewriteAsync(_standardBankPetrolCardDb, _standardBankPetrolCardDb.PetrolCards, cancellationToken);
+        await RewriteAsync(_standardBankPetrolCardDb, _standardBankPetrolCardDb.Statements, cancellationToken);
+        await RewriteAsync(_standardBankPetrolCardDb, _standardBankPetrolCardDb.Transactions, cancellationToken);
+
         await RewriteAsync(_budgetsDb, _budgetsDb.BudgetItems, cancellationToken);
         await RewriteAsync(_budgetsDb, _budgetsDb.Budgets, cancellationToken);
 
@@ -122,6 +136,8 @@ public sealed class DataEncryptionMigrationService : IDataEncryptionMigrationSer
         }
 
         await _salaryDb.SaveChangesAsync(cancellationToken);
+
+        await RewriteAsync(_chatDb, _chatDb.ChatSessions, cancellationToken);
 
         state ??= new DataEncryptionState { Id = StateId };
         state.Enabled = _options.Enabled;

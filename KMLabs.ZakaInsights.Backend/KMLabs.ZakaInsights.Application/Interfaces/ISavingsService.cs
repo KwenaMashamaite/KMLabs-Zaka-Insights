@@ -36,6 +36,16 @@ namespace KMLabs.ZakaInsights.Application.Interfaces
         Task<IReadOnlyList<SavingsGoal>> GetGoalsAsync(CancellationToken ct = default);
 
         /// <summary>
+        /// Gets savings goals with allocations recorded on or before the specified date.
+        /// </summary>
+        /// <param name="asOfDate">The inclusive date at which the goal balances are reported.</param>
+        /// <param name="ct">A token used to cancel the request.</param>
+        /// <returns>The user's savings goals as they stood at the specified date.</returns>
+        Task<IReadOnlyList<SavingsGoal>> GetGoalsAsOfAsync(
+            DateTime asOfDate,
+            CancellationToken ct = default);
+
+        /// <summary>
         /// Creates a locked savings goal.
         /// </summary>
         /// <param name="request">The goal details.</param>

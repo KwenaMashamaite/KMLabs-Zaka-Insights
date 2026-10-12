@@ -1,5 +1,4 @@
 using Microsoft.AspNetCore.Components;
-using KMLabs.ZakaInsights.DTOs.Settings;
 
 namespace KMLabs.ZakaInsights.Application.Templates.Emails
 {
@@ -26,20 +25,5 @@ namespace KMLabs.ZakaInsights.Application.Templates.Emails
         [Parameter]
         public DateTime PeriodEnd { get; set; }
 
-        /// <summary>
-        /// Gets or sets the report types attached to the email.
-        /// </summary>
-        [Parameter]
-        public BudgetDocumentDeliveryReportSelection ReportSelection { get; set; }
-
-        private string ReportDescription => ReportSelection switch
-        {
-            BudgetDocumentDeliveryReportSelection.Advanced => "Advanced budget report",
-            BudgetDocumentDeliveryReportSelection.Both => "Standard and Advanced budget reports",
-            _ => "Standard budget report"
-        };
-
-        private string AttachmentVerb =>
-            ReportSelection == BudgetDocumentDeliveryReportSelection.Both ? "are" : "is";
     }
 }

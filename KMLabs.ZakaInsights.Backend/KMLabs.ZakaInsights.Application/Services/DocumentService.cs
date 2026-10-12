@@ -185,13 +185,17 @@ namespace KMLabs.ZakaInsights.Application.Services
             var safeOriginalFileName = SanitizeFileName(originalFileName, documentType);
             var normalizedContentType = NormalizeContentType(contentType, safeOriginalFileName);
             var rootPath = GetRootPath();
-            var monthName = normalizedMonth.ToString("MMMM", CultureInfo.InvariantCulture);
-            var targetFolder = Path.Combine(
+            var documentRoot = Path.Combine(
                 rootPath,
-                SanitizePathSegment(documentFolder),
-                normalizedProvider,
-                normalizedMonth.Year.ToString(CultureInfo.InvariantCulture),
-                monthName);
+                SanitizePathSegment(documentFolder));
+            var year = normalizedMonth.Year.ToString(CultureInfo.InvariantCulture);
+            var targetFolder = documentType == DocumentType.BudgetDocument
+                ? Path.Combine(documentRoot, year)
+                : Path.Combine(
+                    documentRoot,
+                    normalizedProvider,
+                    year,
+                    normalizedMonth.ToString("MMMM", CultureInfo.InvariantCulture));
             Directory.CreateDirectory(targetFolder);
 
             var storedFileName = GetAvailableFileName(targetFolder, safeOriginalFileName);

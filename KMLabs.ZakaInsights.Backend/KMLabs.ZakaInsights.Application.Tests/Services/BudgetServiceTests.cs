@@ -11,6 +11,7 @@ using KMLabs.ZakaInsights.DataAccess.Categorization.Context;
 using KMLabs.ZakaInsights.DTOs.Banking.Capitec;
 using KMLabs.ZakaInsights.DTOs.Banking.Discovery;
 using KMLabs.ZakaInsights.DTOs.Budgets;
+using KMLabs.ZakaInsights.DTOs.Financial;
 using KMLabs.ZakaInsights.DTOs.Rules;
 using KMLabs.ZakaInsights.DTOs.Salary;
 using Microsoft.Data.Sqlite;
@@ -41,6 +42,7 @@ public sealed class BudgetServiceTests
     private ISalaryService _salaryService = null!;
     private IBudgetPeriodNotificationService _notificationService = null!;
     private IMessageQueuePublisher _queuePublisher = null!;
+    private ITransferRuleService _transferRuleService = null!;
     private BudgetService _service = null!;
 
     [SetUp]
@@ -70,6 +72,9 @@ public sealed class BudgetServiceTests
         _salaryService = Substitute.For<ISalaryService>();
         _notificationService = Substitute.For<IBudgetPeriodNotificationService>();
         _queuePublisher = Substitute.For<IMessageQueuePublisher>();
+        _transferRuleService = Substitute.For<ITransferRuleService>();
+        _transferRuleService.GetAsync(Arg.Any<CancellationToken>())
+            .Returns(Array.Empty<ZInTransferRule>());
 
         _capitecBankService
             .GetTransactionsAsync(Arg.Any<CapitecBankTransactionFilter>(), Arg.Any<CancellationToken>())
@@ -96,6 +101,7 @@ public sealed class BudgetServiceTests
             _categorizationService,
             _salaryService,
             Substitute.For<IUserSettingsService>(),
+            _transferRuleService,
             _notificationService,
             _queuePublisher,
             Microsoft.Extensions.Options.Options.Create(

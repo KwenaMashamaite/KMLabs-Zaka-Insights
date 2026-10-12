@@ -12,7 +12,7 @@ namespace KMLabs.ZakaInsights.Agents.Tools
     /// <summary>
     /// Exposes Capitec Bank operations as AI-callable tools.
     /// </summary>
-    public sealed class CapitecBankToolProvider : IBankToolProvider
+    public sealed class CapitecBankToolProvider : IAgentToolProvider
     {
         private readonly ICapitecBankService _service;
         private readonly ILogger<CapitecBankToolProvider> _logger;
@@ -25,13 +25,13 @@ namespace KMLabs.ZakaInsights.Agents.Tools
             _logger = logger;
         }
 
-        public string BankName => FinancialProviders.CapitecName;
+        public string ProviderName => FinancialProviders.CapitecName;
 
         public IReadOnlyList<AIFunction> GetTools() =>
         [
-            AIFunctionFactory.Create(GetAccountsAsync),
-            AIFunctionFactory.Create(GetTransactionsAsync),
-            AIFunctionFactory.Create(GetTransactionSummariesAsync)
+            AIFunctionFactory.Create(GetAccountsAsync, "GetCapitecAccounts"),
+            AIFunctionFactory.Create(GetTransactionsAsync, "GetCapitecTransactions"),
+            AIFunctionFactory.Create(GetTransactionSummariesAsync, "GetCapitecTransactionSummaries")
         ];
 
         [Description("Gets the user's imported Capitec Bank accounts, including account numbers and account types.")]
@@ -71,6 +71,9 @@ namespace KMLabs.ZakaInsights.Agents.Tools
 
             return Serialize(transactions.Select(t => new
             {
+                Provider = "capitec",
+                t.Id,
+                t.AccountNumber,
                 t.Date,
                 t.Description,
                 t.Classification,

@@ -12,7 +12,10 @@ using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
+using SavingsAllocationCommitEntity = KMLabs.ZakaInsights.DataAccess.Savings.Entities.SavingsAllocationCommit;
+using SavingsAllocationEntity = KMLabs.ZakaInsights.DataAccess.Savings.Entities.SavingsAllocation;
 using SavingsGoalEntity = KMLabs.ZakaInsights.DataAccess.Savings.Entities.SavingsGoal;
+using SavingsTargetEntity = KMLabs.ZakaInsights.DataAccess.Savings.Entities.SavingsTarget;
 
 namespace KMLabs.ZakaInsights.Application.Tests.Services;
 
@@ -77,7 +80,12 @@ public sealed class SavingsServiceTests
                 CreateTransaction(2, new DateTime(2026, 6, 4), null, 200m, 5m, 10_295m),
                 CreateTransaction(3, new DateTime(2026, 6, 4), null, 50m, null, 10_245m) with
                 {
+                    Fee = 3m,
                     IsSplitParent = true
+                },
+                CreateTransaction(4, new DateTime(2026, 6, 4), null, 50m, null, null) with
+                {
+                    ParentTransactionId = 3
                 }
             ],
             []));
@@ -86,7 +94,7 @@ public sealed class SavingsServiceTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(movements, Has.Count.EqualTo(2));
+            Assert.That(movements, Has.Count.EqualTo(4));
             Assert.That(movements[0].AccountNumber, Is.EqualTo(AccountNumber));
             Assert.That(movements[0].AccountName, Is.EqualTo("Rainy day"));
             Assert.That(movements[0].MoneyIn, Is.EqualTo(500m));
@@ -96,6 +104,11 @@ public sealed class SavingsServiceTests
             Assert.That(movements[1].Fee, Is.EqualTo(5m));
             Assert.That(movements[1].NetAmount, Is.EqualTo(-205m));
             Assert.That(movements[1].Balance, Is.EqualTo(10_295m));
+            Assert.That(movements[2].MoneyOut, Is.Null);
+            Assert.That(movements[2].Fee, Is.EqualTo(3m));
+            Assert.That(movements[2].NetAmount, Is.EqualTo(-3m));
+            Assert.That(movements[3].MoneyOut, Is.EqualTo(50m));
+            Assert.That(movements[3].Fee, Is.Null);
         });
         await _provider.Received(1).QueryTransactionsAsync(
             Arg.Is<ZInTransactionFilter>(filter =>
@@ -105,6 +118,84 @@ public sealed class SavingsServiceTests
                 filter.Sort.SortBy == ZInTransactionSortBy.Date &&
                 filter.Sort.Direction == TransactionSortDirection.Ascending),
             Arg.Any<CancellationToken>());
+    }
+
+    [Test]
+    public async Task GetGoalsAsOfAsync_UsesAllocationsThroughRequestedDate()
+    {
+        var goal = new SavingsGoalEntity
+        {
+            UserId = CurrentUserId,
+            AccountNumber = AccountNumber,
+            Name = "Emergency reserve",
+            Status = "In progress",
+            TargetAmount = 1_000m,
+            OpeningBalance = 10_000m,
+            StartDate = new DateTime(2025, 1, 1),
+            TargetDate = new DateTime(2025, 12, 31),
+            CreatedAtUtc = new DateTime(2025, 1, 1)
+        };
+        var target = new SavingsTargetEntity
+        {
+            Goal = goal,
+            UserId = CurrentUserId,
+            AccountNumber = AccountNumber,
+            Name = "Emergency reserve target",
+            TargetAmount = 1_000m,
+            TargetDate = new DateTime(2025, 12, 31),
+            CreatedAtUtc = new DateTime(2025, 1, 1)
+        };
+        var beforeCommit = new SavingsAllocationCommitEntity
+        {
+            Goal = goal,
+            UserId = CurrentUserId,
+            AccountNumber = AccountNumber,
+            Amount = 250m,
+            CommittedBalance = 10_250m,
+            CreatedAtUtc = new DateTime(2025, 7, 15)
+        };
+        var afterCommit = new SavingsAllocationCommitEntity
+        {
+            Goal = goal,
+            UserId = CurrentUserId,
+            AccountNumber = AccountNumber,
+            Amount = 300m,
+            CommittedBalance = 10_550m,
+            CreatedAtUtc = new DateTime(2025, 8, 1)
+        };
+        var beforeAllocation = new SavingsAllocationEntity
+        {
+            Commit = beforeCommit,
+            Target = target,
+            UserId = CurrentUserId,
+            Amount = 250m,
+            CreatedAtUtc = beforeCommit.CreatedAtUtc
+        };
+        var afterAllocation = new SavingsAllocationEntity
+        {
+            Commit = afterCommit,
+            Target = target,
+            UserId = CurrentUserId,
+            Amount = 300m,
+            CreatedAtUtc = afterCommit.CreatedAtUtc
+        };
+        target.Allocations.Add(beforeAllocation);
+        target.Allocations.Add(afterAllocation);
+        goal.Targets.Add(target);
+        goal.AllocationCommits.Add(beforeCommit);
+        goal.AllocationCommits.Add(afterCommit);
+        _db.Goals.Add(goal);
+        await _db.SaveChangesAsync();
+
+        var result = await _service.GetGoalsAsOfAsync(new DateTime(2025, 7, 31));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result, Has.Count.EqualTo(1));
+            Assert.That(result[0].SavedAmount, Is.EqualTo(250m));
+            Assert.That(result[0].Targets, Has.Count.EqualTo(1));
+            Assert.That(result[0].Targets[0].SavedAmount, Is.EqualTo(250m));
+        });
     }
 
     [Test]

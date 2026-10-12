@@ -34,6 +34,8 @@ namespace KMLabs.ZakaInsights.Web.Features.Settings.Pages
         private bool includeIncomeBreakdown = true;
         private bool includeTransactionsBreakdown = true;
         private bool includeSavingsBreakdown = true;
+        private bool includeBenefits = true;
+        private bool includeAiInsights;
         private string? errorMessage;
         private bool isLoadingFinancialSettings;
         private bool isSavingFinancialSettings;
@@ -41,7 +43,13 @@ namespace KMLabs.ZakaInsights.Web.Features.Settings.Pages
         private bool isDocumentPasswordDialogOpen;
         private bool isLoadingDeliverySettings;
         private bool isSavingDeliverySettings;
-        private bool isAdvancedReportsEnabled;
+        private bool isAiInsightsEnabled;
+        private bool isPersistentChatHistoryEnabled;
+        private bool isFinancialAdvisorEnabled;
+        private bool isLoadingAiSettings;
+        private bool isSavingAiSettings;
+        private ChatHistoryRetentionPeriod chatHistoryRetentionPeriod = ChatHistoryRetentionPeriod.Never;
+        private string? aiSettingsSuccessMessage;
         private bool usesDefaultDeliverySchedule = true;
         private int? deliveryDayOfMonth;
         private TimeSpan? deliveryTime;
@@ -73,16 +81,13 @@ namespace KMLabs.ZakaInsights.Web.Features.Settings.Pages
         private TimeSpan? savedReminderTime;
         private int? savedReminderFrequencyDays;
         private int? savedReminderMaxTimes;
-        private BudgetDocumentDeliveryReportSelection deliveryReportSelection =
-            BudgetDocumentDeliveryReportSelection.Standard;
         private bool savedUsesDefaultDeliverySchedule = true;
         private int? savedDeliveryDayOfMonth;
         private TimeSpan? savedDeliveryTime;
-        private BudgetDocumentDeliveryReportSelection savedDeliveryReportSelection =
-            BudgetDocumentDeliveryReportSelection.Standard;
         private SettingsSection activeSettingsSection = SettingsSection.Appearance;
         private NotificationSettingsSection activeNotificationSection = NotificationSettingsSection.EmailPreferences;
         private FinancialDataSection activeFinancialSection = FinancialDataSection.Transactions;
+        private AiSettingsSection activeAiSection = AiSettingsSection.FinancialAdvisor;
         private string settingsSearch = string.Empty;
         private List<PersonalAccessToken> personalAccessTokens = [];
         private bool isLoadingPersonalAccessTokens;
@@ -157,10 +162,32 @@ namespace KMLabs.ZakaInsights.Web.Features.Settings.Pages
             new(
                 "Budget report delivery",
                 "Notifications · Report delivery",
-                "Choose the automated report schedule and document type.",
-                "Automated report schedule day time document type standard advanced",
+                "Choose the automated report schedule.",
+                "Automated report schedule day time",
                 SettingsSection.Notifications,
                 NotificationSettingsSection.ReportDelivery),
+            new(
+                "AI insights",
+                "Financial data · Budget reports",
+                "Include tailored interpretations, key insights and recommendations in generated reports.",
+                "AI report content interpretations recommendations",
+                SettingsSection.FinancialData,
+                null,
+                FinancialDataSection.BudgetReports),
+            new(
+                "Financial advisor",
+                "AI · Financial advisor",
+                "Enable personalised AI guidance grounded in your financial data.",
+                "AI financial advisor guidance recommendations professional advice",
+                SettingsSection.Ai,
+                AiSection: AiSettingsSection.FinancialAdvisor),
+            new(
+                "Chat history",
+                "AI · Chat history",
+                "Choose how long completed AI conversations remain available.",
+                "AI assistant conversation permanent storage retention delete duration",
+                SettingsSection.Ai,
+                AiSection: AiSettingsSection.ChatHistory),
             new(
                 "Inter-account transfer matching",
                 "Financial data · Transactions",
@@ -252,6 +279,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Settings.Pages
             Appearance,
             Notifications,
             FinancialData,
+            Ai,
             ApiAccess,
             DocumentSecurity
         }
@@ -269,6 +297,12 @@ namespace KMLabs.ZakaInsights.Web.Features.Settings.Pages
             BudgetReports
         }
 
+        private enum AiSettingsSection
+        {
+            FinancialAdvisor,
+            ChatHistory
+        }
+
         private sealed record SettingSearchItem(
             string Label,
             string Location,
@@ -276,7 +310,8 @@ namespace KMLabs.ZakaInsights.Web.Features.Settings.Pages
             string SearchTerms,
             SettingsSection Section,
             NotificationSettingsSection? NotificationSection = null,
-            FinancialDataSection? FinancialSection = null);
+            FinancialDataSection? FinancialSection = null,
+            AiSettingsSection? AiSection = null);
 
         private bool HasSettingsSearch => !string.IsNullOrWhiteSpace(settingsSearch);
 
@@ -298,6 +333,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Settings.Pages
                 }
 
                 return SearchableSettings
+                    .Where(item => item.AiSection != AiSettingsSection.ChatHistory || isPersistentChatHistoryEnabled)
                     .Where(item => terms.All(term =>
                         item.Label.Contains(term, StringComparison.OrdinalIgnoreCase) ||
                         item.Location.Contains(term, StringComparison.OrdinalIgnoreCase) ||
@@ -324,6 +360,11 @@ namespace KMLabs.ZakaInsights.Web.Features.Settings.Pages
                 activeFinancialSection = result.FinancialSection.Value;
             }
 
+            if (result.AiSection.HasValue)
+            {
+                activeAiSection = result.AiSection.Value;
+            }
+
             settingsSearch = string.Empty;
         }
 
@@ -344,15 +385,15 @@ namespace KMLabs.ZakaInsights.Web.Features.Settings.Pages
         private string GetFinancialNavigationClass(FinancialDataSection section) =>
             activeFinancialSection == section ? "settings-subnavigation-item active" : "settings-subnavigation-item";
 
+        private void SelectAiSection(AiSettingsSection section) => activeAiSection = section;
+
+        private string GetAiNavigationClass(AiSettingsSection section) =>
+            activeAiSection == section ? "settings-subnavigation-item active" : "settings-subnavigation-item";
+
         private bool HasDeliveryScheduleChanges =>
             usesDefaultDeliverySchedule != savedUsesDefaultDeliverySchedule ||
-            deliveryReportSelection != savedDeliveryReportSelection ||
             (!usesDefaultDeliverySchedule &&
                 (deliveryDayOfMonth != savedDeliveryDayOfMonth || deliveryTime != savedDeliveryTime));
-
-        private bool HasUnavailableDeliveryReportSelection =>
-            !isAdvancedReportsEnabled &&
-            deliveryReportSelection != BudgetDocumentDeliveryReportSelection.Standard;
 
         private bool HasReminderSettingsChanges =>
             paySlipRemindersEnabled != savedPaySlipRemindersEnabled ||
@@ -368,15 +409,6 @@ namespace KMLabs.ZakaInsights.Web.Features.Settings.Pages
             budgetFinalizationUpdatesEnabled != savedBudgetFinalizationUpdatesEnabled ||
             generatedReportEmailsEnabled != savedGeneratedReportEmailsEnabled;
 
-        private string DeliveryReportDescription => deliveryReportSelection switch
-        {
-            BudgetDocumentDeliveryReportSelection.Advanced =>
-                "Includes the complete report with AI-generated insights, interpretations and recommendations.",
-            BudgetDocumentDeliveryReportSelection.Both =>
-                "Sends both the calculation-based Standard report and the insight-rich Advanced report.",
-            _ => "Includes the calculation-based report without AI-generated analysis."
-        };
-
         protected override void OnInitialized()
         {
             isDarkMode = ThemePreferenceService.IsDarkMode;
@@ -386,12 +418,85 @@ namespace KMLabs.ZakaInsights.Web.Features.Settings.Pages
         protected override async Task OnInitializedAsync()
         {
             await LoadFeatureStatesAsync();
+            await LoadAiSettingsAsync();
             await LoadFinancialSettingsAsync();
             await LoadDocumentPasswordStatusAsync();
             await LoadDeliverySettingsAsync();
             await LoadNotificationSettingsAsync();
             await LoadReminderSettingsAsync();
             await LoadPersonalAccessTokensAsync();
+        }
+
+        private async Task LoadAiSettingsAsync()
+        {
+            try
+            {
+                isLoadingAiSettings = true;
+                var settings = await ZakaInsightsClient.GetAsync<AiSettings>("api/settings/ai");
+                isPersistentChatHistoryEnabled = settings.PersistentChatHistoryEnabled;
+                chatHistoryRetentionPeriod = settings.ChatHistoryRetentionPeriod;
+                isFinancialAdvisorEnabled = settings.FinancialAdvisorEnabled;
+            }
+            catch (Exception ex)
+            {
+                errorMessage = ex.Message;
+            }
+            finally
+            {
+                isLoadingAiSettings = false;
+            }
+        }
+
+        private async Task SetChatHistoryRetentionPeriodAsync(ChatHistoryRetentionPeriod retentionPeriod)
+        {
+            try
+            {
+                isSavingAiSettings = true;
+                errorMessage = null;
+                aiSettingsSuccessMessage = null;
+                var settings = await ZakaInsightsClient.PutAsync<UpdateAiSettingsRequest, AiSettings>(
+                    "api/settings/ai",
+                    new UpdateAiSettingsRequest(retentionPeriod, isFinancialAdvisorEnabled));
+                isPersistentChatHistoryEnabled = settings.PersistentChatHistoryEnabled;
+                chatHistoryRetentionPeriod = settings.ChatHistoryRetentionPeriod;
+                isFinancialAdvisorEnabled = settings.FinancialAdvisorEnabled;
+                aiSettingsSuccessMessage = "Chat history duration saved.";
+            }
+            catch (Exception ex)
+            {
+                errorMessage = ex.Message;
+            }
+            finally
+            {
+                isSavingAiSettings = false;
+            }
+        }
+
+        private async Task SetFinancialAdvisorEnabledAsync(bool enabled)
+        {
+            try
+            {
+                isSavingAiSettings = true;
+                errorMessage = null;
+                aiSettingsSuccessMessage = null;
+                var settings = await ZakaInsightsClient.PutAsync<UpdateAiSettingsRequest, AiSettings>(
+                    "api/settings/ai",
+                    new UpdateAiSettingsRequest(chatHistoryRetentionPeriod, enabled));
+                isPersistentChatHistoryEnabled = settings.PersistentChatHistoryEnabled;
+                chatHistoryRetentionPeriod = settings.ChatHistoryRetentionPeriod;
+                isFinancialAdvisorEnabled = settings.FinancialAdvisorEnabled;
+                aiSettingsSuccessMessage = enabled
+                    ? "Financial advisor enabled."
+                    : "Financial advisor disabled.";
+            }
+            catch (Exception ex)
+            {
+                errorMessage = ex.Message;
+            }
+            finally
+            {
+                isSavingAiSettings = false;
+            }
         }
 
         private bool CanCreateToken => !string.IsNullOrWhiteSpace(newTokenName) &&
@@ -611,7 +716,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Settings.Pages
         {
             try
             {
-                isAdvancedReportsEnabled = await ClientFeatureService.IsEnabledAsync(
+                isAiInsightsEnabled = await ClientFeatureService.IsEnabledAsync(
                     FeatureNames.AdvancedBudgetReports);
             }
             catch (Exception ex)
@@ -651,12 +756,6 @@ namespace KMLabs.ZakaInsights.Web.Features.Settings.Pages
             ClearDeliveryMessages();
         }
 
-        private void SetDeliveryReportSelection(BudgetDocumentDeliveryReportSelection value)
-        {
-            deliveryReportSelection = value;
-            ClearDeliveryMessages();
-        }
-
         private void ClearDeliveryMessages()
         {
             deliverySuccessMessage = null;
@@ -675,8 +774,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Settings.Pages
                     usesDefaultDeliverySchedule ? null : deliveryDayOfMonth,
                     usesDefaultDeliverySchedule || !deliveryTime.HasValue
                         ? null
-                        : TimeOnly.FromTimeSpan(deliveryTime.Value),
-                    deliveryReportSelection);
+                        : TimeOnly.FromTimeSpan(deliveryTime.Value));
                 var settings = await ZakaInsightsClient.PutAsync<UpdateBudgetDocumentDeliverySettings, BudgetDocumentDeliverySettings>(
                     "api/settings/budget-document-delivery",
                     request);
@@ -698,11 +796,9 @@ namespace KMLabs.ZakaInsights.Web.Features.Settings.Pages
             defaultDeliveryDay = settings.DefaultDayOfMonth;
             defaultDeliveryTime = settings.DefaultRunAt.ToTimeSpan();
             deliveryTimeZoneId = settings.TimeZoneId;
-            deliveryReportSelection = settings.ReportSelection;
             savedUsesDefaultDeliverySchedule = usesDefaultDeliverySchedule;
             savedDeliveryDayOfMonth = deliveryDayOfMonth;
             savedDeliveryTime = deliveryTime;
-            savedDeliveryReportSelection = deliveryReportSelection;
         }
 
         private async Task LoadReminderSettingsAsync()
@@ -849,6 +945,8 @@ namespace KMLabs.ZakaInsights.Web.Features.Settings.Pages
                 includeIncomeBreakdown = settings.ReportContent.IncludeIncomeBreakdown;
                 includeTransactionsBreakdown = settings.ReportContent.IncludeTransactionsBreakdown;
                 includeSavingsBreakdown = settings.ReportContent.IncludeSavingsBreakdown;
+                includeBenefits = settings.ReportContent.IncludeBenefits;
+                includeAiInsights = settings.ReportContent.IncludeAiInsights;
             }
             catch (Exception ex)
             {
@@ -871,6 +969,8 @@ namespace KMLabs.ZakaInsights.Web.Features.Settings.Pages
                 includeIncomeBreakdown,
                 includeTransactionsBreakdown,
                 includeSavingsBreakdown,
+                includeBenefits,
+                includeAiInsights,
                 unprocessedTransactionsEnabled);
         }
 
@@ -885,6 +985,8 @@ namespace KMLabs.ZakaInsights.Web.Features.Settings.Pages
                 includeIncomeBreakdown,
                 includeTransactionsBreakdown,
                 includeSavingsBreakdown,
+                includeBenefits,
+                includeAiInsights,
                 unprocessedTransactionsEnabled);
         }
 
@@ -899,6 +1001,8 @@ namespace KMLabs.ZakaInsights.Web.Features.Settings.Pages
                 includeIncomeBreakdown,
                 includeTransactionsBreakdown,
                 includeSavingsBreakdown,
+                includeBenefits,
+                includeAiInsights,
                 enabled);
         }
 
@@ -913,6 +1017,8 @@ namespace KMLabs.ZakaInsights.Web.Features.Settings.Pages
                 includeIncomeBreakdown,
                 includeTransactionsBreakdown,
                 includeSavingsBreakdown,
+                includeBenefits,
+                includeAiInsights,
                 unprocessedTransactionsEnabled);
         }
 
@@ -927,6 +1033,8 @@ namespace KMLabs.ZakaInsights.Web.Features.Settings.Pages
                 includeIncomeBreakdown,
                 includeTransactionsBreakdown,
                 includeSavingsBreakdown,
+                includeBenefits,
+                includeAiInsights,
                 unprocessedTransactionsEnabled);
         }
 
@@ -941,6 +1049,8 @@ namespace KMLabs.ZakaInsights.Web.Features.Settings.Pages
                 enabled,
                 includeTransactionsBreakdown,
                 includeSavingsBreakdown,
+                includeBenefits,
+                includeAiInsights,
                 unprocessedTransactionsEnabled);
         }
 
@@ -955,6 +1065,8 @@ namespace KMLabs.ZakaInsights.Web.Features.Settings.Pages
                 includeIncomeBreakdown,
                 enabled,
                 includeSavingsBreakdown,
+                includeBenefits,
+                includeAiInsights,
                 unprocessedTransactionsEnabled);
         }
 
@@ -969,6 +1081,40 @@ namespace KMLabs.ZakaInsights.Web.Features.Settings.Pages
                 includeIncomeBreakdown,
                 includeTransactionsBreakdown,
                 enabled,
+                includeBenefits,
+                includeAiInsights,
+                unprocessedTransactionsEnabled);
+        }
+
+        private async Task SetBenefitsAsync(bool enabled)
+        {
+            await SaveFinancialSettingsAsync(
+                internalTransferMatchingEnabled,
+                crossBankTransferMatchingEnabled,
+                spendingAnalysisPeriod,
+                savingsContributionPeriod,
+                includeBudgets,
+                includeIncomeBreakdown,
+                includeTransactionsBreakdown,
+                includeSavingsBreakdown,
+                enabled,
+                includeAiInsights,
+                unprocessedTransactionsEnabled);
+        }
+
+        private async Task SetAiInsightsAsync(bool enabled)
+        {
+            await SaveFinancialSettingsAsync(
+                internalTransferMatchingEnabled,
+                crossBankTransferMatchingEnabled,
+                spendingAnalysisPeriod,
+                savingsContributionPeriod,
+                includeBudgets,
+                includeIncomeBreakdown,
+                includeTransactionsBreakdown,
+                includeSavingsBreakdown,
+                includeBenefits,
+                enabled,
                 unprocessedTransactionsEnabled);
         }
 
@@ -981,6 +1127,8 @@ namespace KMLabs.ZakaInsights.Web.Features.Settings.Pages
             bool reportIncomeBreakdown,
             bool reportTransactionsBreakdown,
             bool reportSavingsBreakdown,
+            bool reportBenefits,
+            bool reportAiInsights,
             bool unprocessedTransactions)
         {
             try
@@ -997,7 +1145,9 @@ namespace KMLabs.ZakaInsights.Web.Features.Settings.Pages
                             reportBudgets,
                             reportIncomeBreakdown,
                             reportTransactionsBreakdown,
-                            reportSavingsBreakdown),
+                            reportSavingsBreakdown,
+                            reportAiInsights,
+                            reportBenefits),
                         contributionPeriod,
                         unprocessedTransactions));
                 internalTransferMatchingEnabled = settings.InternalTransferMatchingEnabled;
@@ -1009,6 +1159,8 @@ namespace KMLabs.ZakaInsights.Web.Features.Settings.Pages
                 includeIncomeBreakdown = settings.ReportContent.IncludeIncomeBreakdown;
                 includeTransactionsBreakdown = settings.ReportContent.IncludeTransactionsBreakdown;
                 includeSavingsBreakdown = settings.ReportContent.IncludeSavingsBreakdown;
+                includeBenefits = settings.ReportContent.IncludeBenefits;
+                includeAiInsights = settings.ReportContent.IncludeAiInsights;
             }
             catch (Exception ex)
             {

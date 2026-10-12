@@ -29,6 +29,9 @@ namespace KMLabs.ZakaInsights.DTOs.Financial
 
         public bool IsMatchedInternalTransfer { get; init; }
 
+        /// <summary>Gets a value indicating whether the matched transfer moves money between providers.</summary>
+        public bool IsMatchedCrossBankTransfer { get; init; }
+
         /// <summary>Gets when the current description override was applied.</summary>
         public DateTime? DescriptionOverrideChangedAtUtc { get; init; }
 

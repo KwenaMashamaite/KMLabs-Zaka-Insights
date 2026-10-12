@@ -35,7 +35,9 @@ internal sealed class TestApplicationFactory : WebApplicationFactory<Program>
     internal IFinancialDataService FinancialDataService { get; } =
         Substitute.For<IFinancialDataService>();
     internal ISalaryService SalaryService { get; } = Substitute.For<ISalaryService>();
+    internal IBenefitsService BenefitsService { get; } = Substitute.For<IBenefitsService>();
     internal ISavingsService SavingsService { get; } = Substitute.For<ISavingsService>();
+    internal ILoanService LoanService { get; } = Substitute.For<ILoanService>();
     internal IUserSettingsService UserSettingsService { get; } =
         Substitute.For<IUserSettingsService>();
     internal IBudgetDocumentDeliverySettingsService BudgetDocumentDeliverySettingsService { get; } =
@@ -46,6 +48,8 @@ internal sealed class TestApplicationFactory : WebApplicationFactory<Program>
         Substitute.For<ITransactionCategorizationService>();
     internal IFinancialInsightsAgent FinancialInsightsAgent { get; } =
         Substitute.For<IFinancialInsightsAgent>();
+    internal IChatHistoryService ChatHistoryService { get; } =
+        Substitute.For<IChatHistoryService>();
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
@@ -84,12 +88,15 @@ internal sealed class TestApplicationFactory : WebApplicationFactory<Program>
             services.RemoveAll<IFeatureAvailabilityService>();
             services.RemoveAll<IFinancialDataService>();
             services.RemoveAll<ISalaryService>();
+            services.RemoveAll<IBenefitsService>();
             services.RemoveAll<ISavingsService>();
+            services.RemoveAll<ILoanService>();
             services.RemoveAll<IUserSettingsService>();
             services.RemoveAll<IBudgetDocumentDeliverySettingsService>();
             services.RemoveAll<IPaySlipUploadReminderSettingsService>();
             services.RemoveAll<ITransactionCategorizationService>();
             services.RemoveAll<IFinancialInsightsAgent>();
+            services.RemoveAll<IChatHistoryService>();
 
             _connection.Open();
             services.AddSingleton(_connection);
@@ -115,12 +122,15 @@ internal sealed class TestApplicationFactory : WebApplicationFactory<Program>
             services.AddSingleton(FeatureAvailabilityService);
             services.AddSingleton(FinancialDataService);
             services.AddSingleton(SalaryService);
+            services.AddSingleton(BenefitsService);
             services.AddSingleton(SavingsService);
+            services.AddSingleton(LoanService);
             services.AddSingleton(UserSettingsService);
             services.AddSingleton(BudgetDocumentDeliverySettingsService);
             services.AddSingleton(PaySlipUploadReminderSettingsService);
             services.AddSingleton(TransactionCategorizationService);
             services.AddSingleton(FinancialInsightsAgent);
+            services.AddSingleton(ChatHistoryService);
             services.PostConfigure<AuthenticationOptions>(options =>
             {
                 options.AccessTokenMinutes = 30;
@@ -146,12 +156,15 @@ internal sealed class TestApplicationFactory : WebApplicationFactory<Program>
         FeatureAvailabilityService.ClearReceivedCalls();
         FinancialDataService.ClearReceivedCalls();
         SalaryService.ClearReceivedCalls();
+        BenefitsService.ClearReceivedCalls();
         SavingsService.ClearReceivedCalls();
+        LoanService.ClearReceivedCalls();
         UserSettingsService.ClearReceivedCalls();
         BudgetDocumentDeliverySettingsService.ClearReceivedCalls();
         PaySlipUploadReminderSettingsService.ClearReceivedCalls();
         TransactionCategorizationService.ClearReceivedCalls();
         FinancialInsightsAgent.ClearReceivedCalls();
+        ChatHistoryService.ClearReceivedCalls();
     }
 
     internal TService GetTestService<TService>()

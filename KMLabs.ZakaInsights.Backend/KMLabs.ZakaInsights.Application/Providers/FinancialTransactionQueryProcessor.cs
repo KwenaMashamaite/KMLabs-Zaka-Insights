@@ -9,7 +9,8 @@ namespace KMLabs.ZakaInsights.Application.Providers
             IReadOnlyList<ZInTransaction> transactions,
             ZInTransactionFilter filter,
             Func<IReadOnlyList<ZInTransaction>, IReadOnlySet<int>>? internalTransferMatcher = null,
-            bool includeUnprocessedTransactions = true)
+            bool includeUnprocessedTransactions = true,
+            Func<IReadOnlyList<ZInTransaction>, IReadOnlySet<int>>? crossBankTransferMatcher = null)
         {
             var filtered = transactions
                 .Where(transaction => includeUnprocessedTransactions || HasMoneyField(transaction))
@@ -21,31 +22,28 @@ namespace KMLabs.ZakaInsights.Application.Providers
                 .Where(transaction => MatchesRange(transaction.Balance, filter.MinimumBalance, filter.MaximumBalance))
                 .ToList();
 
-            if (internalTransferMatcher != null)
-            {
-                var reportableTransactions = filtered
-                    .Select((transaction, index) => new { transaction, index })
-                    .Where(item => item.transaction.IsReportable)
-                    .ToList();
-                var matchedIndexes = internalTransferMatcher(reportableTransactions.Select(item => item.transaction).ToList());
-                foreach (var matchedIndex in matchedIndexes)
-                {
-                    if (matchedIndex >= 0 && matchedIndex < reportableTransactions.Count)
-                    {
-                        var filteredIndex = reportableTransactions[matchedIndex].index;
-                        filtered[filteredIndex] = filtered[filteredIndex] with
-                        {
-                            IsMatchedInternalTransfer = true
-                        };
-                    }
-                }
-            }
+            ApplyTransferMatches(filtered, internalTransferMatcher, false);
+            ApplyTransferMatches(filtered, crossBankTransferMatcher, true);
 
             var aggregateTransactions = filtered
                 .Where(transaction => transaction.IsReportable && !transaction.IsMatchedInternalTransfer)
                 .ToList();
+            var matchedSplitParentIds = filtered
+                .Where(transaction =>
+                    transaction.IsMatchedInternalTransfer &&
+                    transaction.ParentTransactionId.HasValue)
+                .Select(transaction => transaction.ParentTransactionId!.Value)
+                .ToHashSet();
+            var aggregateFeeTransactions = filtered
+                .Where(transaction =>
+                    !transaction.ParentTransactionId.HasValue &&
+                    !transaction.IsMatchedInternalTransfer &&
+                    !matchedSplitParentIds.Contains(transaction.Id))
+                .ToList();
 
-            return new ZInTransactionQueryResult(filtered, BuildSummaries(aggregateTransactions));
+            return new ZInTransactionQueryResult(
+                filtered,
+                BuildSummaries(aggregateTransactions, aggregateFeeTransactions));
         }
 
         private static bool MatchesFlow(ZInTransaction transaction, ZInTransactionFlow? flow)
@@ -58,6 +56,38 @@ namespace KMLabs.ZakaInsights.Application.Providers
                     (transaction.Fee.HasValue && transaction.Fee.Value != 0m),
                 _ => true
             };
+        }
+
+        private static void ApplyTransferMatches(
+            IList<ZInTransaction> transactions,
+            Func<IReadOnlyList<ZInTransaction>, IReadOnlySet<int>>? matcher,
+            bool isCrossBank)
+        {
+            if (matcher == null)
+            {
+                return;
+            }
+
+            var candidates = transactions
+                .Select((transaction, index) => new { transaction, index })
+                .Where(item => item.transaction.IsReportable && !item.transaction.IsMatchedInternalTransfer)
+                .ToList();
+            var matchedIndexes = matcher(candidates.Select(item => item.transaction).ToList());
+
+            foreach (var matchedIndex in matchedIndexes)
+            {
+                if (matchedIndex < 0 || matchedIndex >= candidates.Count)
+                {
+                    continue;
+                }
+
+                var transactionIndex = candidates[matchedIndex].index;
+                transactions[transactionIndex] = transactions[transactionIndex] with
+                {
+                    IsMatchedInternalTransfer = true,
+                    IsMatchedCrossBankTransfer = isCrossBank
+                };
+            }
         }
 
         private static bool HasMoneyField(ZInTransaction transaction)
@@ -85,19 +115,40 @@ namespace KMLabs.ZakaInsights.Application.Providers
         }
 
         private static IReadOnlyList<TransactionSummary> BuildSummaries(
-            IReadOnlyList<ZInTransaction> transactions)
+            IReadOnlyList<ZInTransaction> transactions,
+            IReadOnlyList<ZInTransaction> feeTransactions)
         {
             var moneyIn = BuildSummary("Money in", transactions, transaction => transaction.MoneyIn ?? 0m);
             var moneyOut = BuildSummary("Money out", transactions, transaction => transaction.MoneyOut ?? 0m);
-            var fees = BuildSummary("Fees", transactions, transaction => transaction.Fee ?? 0m);
-            var netMovement = BuildSummary(
-                "Net movement",
-                transactions,
-                transaction => (transaction.MoneyIn ?? 0m) -
-                    (transaction.MoneyOut ?? 0m) -
-                    (transaction.Fee ?? 0m));
+            var fees = BuildSummary("Fees", feeTransactions, transaction => transaction.Fee ?? 0m);
+            var netMovement = BuildNetMovementSummary(transactions, feeTransactions);
 
             return [moneyIn, moneyOut, fees, netMovement];
+        }
+
+        private static TransactionSummary BuildNetMovementSummary(
+            IEnumerable<ZInTransaction> transactions,
+            IEnumerable<ZInTransaction> feeTransactions)
+        {
+            var amounts = transactions
+                .Select(transaction => new
+                {
+                    transaction.Category,
+                    Amount = (transaction.MoneyIn ?? 0m) - (transaction.MoneyOut ?? 0m)
+                })
+                .Concat(feeTransactions.Select(transaction => new
+                {
+                    transaction.Category,
+                    Amount = -(transaction.Fee ?? 0m)
+                }));
+            var items = amounts
+                .GroupBy(item => item.Category)
+                .Select(group => new TransactionSummaryItem(group.Key, group.Sum(item => item.Amount)))
+                .Where(item => item.Amount != 0m)
+                .OrderByDescending(item => Math.Abs(item.Amount))
+                .ToList();
+
+            return new TransactionSummary("Net movement", items.Sum(item => item.Amount), items);
         }
 
         private static TransactionSummary BuildSummary(

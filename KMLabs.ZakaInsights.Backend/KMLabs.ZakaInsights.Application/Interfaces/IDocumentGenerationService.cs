@@ -25,7 +25,6 @@ public interface IDocumentGenerationService
     /// </returns>
     Task<GeneratedDocument> GenerateAsync(
         string documentId,
-        BudgetReportType reportType = BudgetReportType.Standard,
         CancellationToken ct = default);
 
     /// <summary>
@@ -38,18 +37,15 @@ public interface IDocumentGenerationService
     /// </summary>
     Task<GeneratedDocument> GenerateDeliverableAsync(
         string documentId,
-        BudgetReportType reportType = BudgetReportType.Standard,
         CancellationToken ct = default);
 
     /// <summary>
     /// Gets and persists a report for a finalized budget.
     /// </summary>
     /// <param name="budgetId">The finalized budget identifier.</param>
-    /// <param name="reportType">The report template to generate.</param>
     /// <param name="ct">A token used to cancel the operation.</param>
     /// <returns>The stored or newly generated protected document.</returns>
     Task<GeneratedDocument> GenerateFinalizedAsync(
         int budgetId,
-        BudgetReportType reportType = BudgetReportType.Standard,
         CancellationToken ct = default);
 }

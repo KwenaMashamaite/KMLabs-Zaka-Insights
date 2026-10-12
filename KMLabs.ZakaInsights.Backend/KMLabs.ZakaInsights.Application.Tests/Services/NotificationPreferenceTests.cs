@@ -77,6 +77,77 @@ internal sealed class NotificationPreferenceTests
     }
 
     [Test]
+    public async Task GetChatHistoryRetentionPeriodAsync_WhenNoSettingsExist_ReturnsNever()
+    {
+        var service = CreateUserSettingsService();
+
+        var result = await service.GetChatHistoryRetentionPeriodAsync();
+
+        Assert.That(result, Is.EqualTo(ChatHistoryRetentionPeriod.Never));
+    }
+
+    [Test]
+    public async Task IsFinancialAdvisorEnabledAsync_WhenNoSettingsExist_ReturnsFalse()
+    {
+        var service = CreateUserSettingsService();
+
+        var result = await service.IsFinancialAdvisorEnabledAsync();
+
+        Assert.That(result, Is.False);
+    }
+
+    [Test]
+    public async Task UpdateFinancialAdvisorEnabledAsync_WhenEnabled_PersistsSelection()
+    {
+        var service = CreateUserSettingsService();
+
+        var result = await service.UpdateFinancialAdvisorEnabledAsync(true);
+
+        _db.ChangeTracker.Clear();
+        var persisted = await _db.UserSettings.SingleAsync();
+        Assert.Multiple(() =>
+        {
+            Assert.That(result, Is.True);
+            Assert.That(persisted.FinancialAdvisorEnabled, Is.True);
+            Assert.That(persisted.UpdatedAt, Is.Not.EqualTo(default(DateTime)));
+        });
+    }
+
+    [Test]
+    public async Task UpdateChatHistoryRetentionPeriodAsync_WithValidPeriod_PersistsSelection()
+    {
+        var service = CreateUserSettingsService();
+
+        var result = await service.UpdateChatHistoryRetentionPeriodAsync(
+            ChatHistoryRetentionPeriod.OneMonth);
+
+        _db.ChangeTracker.Clear();
+        var persisted = await _db.UserSettings.SingleAsync();
+        Assert.Multiple(() =>
+        {
+            Assert.That(result, Is.EqualTo(ChatHistoryRetentionPeriod.OneMonth));
+            Assert.That(
+                persisted.ChatHistoryRetentionPeriod,
+                Is.EqualTo(ChatHistoryRetentionPeriod.OneMonth));
+            Assert.That(persisted.UpdatedAt, Is.Not.EqualTo(default(DateTime)));
+        });
+    }
+
+    [Test]
+    public void UpdateChatHistoryRetentionPeriodAsync_WithInvalidPeriod_RejectsWithoutPersistence()
+    {
+        var service = CreateUserSettingsService();
+
+        var exception = Assert.ThrowsAsync<InvalidOperationException>(() =>
+            service.UpdateChatHistoryRetentionPeriodAsync((ChatHistoryRetentionPeriod)99));
+
+        Assert.That(
+            exception!.Message,
+            Is.EqualTo("Select a valid chat history duration."));
+        Assert.That(_db.UserSettings, Is.Empty);
+    }
+
+    [Test]
     public async Task GetFinancialSettingsAsync_WhenNoSettingsExist_ReturnsPreviousMonthComparison()
     {
         var service = CreateUserSettingsService();
@@ -94,6 +165,8 @@ internal sealed class NotificationPreferenceTests
             Assert.That(result.ReportContent.IncludeIncomeBreakdown, Is.True);
             Assert.That(result.ReportContent.IncludeTransactionsBreakdown, Is.True);
             Assert.That(result.ReportContent.IncludeSavingsBreakdown, Is.True);
+            Assert.That(result.ReportContent.IncludeBenefits, Is.True);
+            Assert.That(result.ReportContent.IncludeAiInsights, Is.False);
         });
     }
 
@@ -109,7 +182,9 @@ internal sealed class NotificationPreferenceTests
                 includeBudgets: true,
                 includeIncomeBreakdown: false,
                 includeTransactionsBreakdown: false,
-                includeSavingsBreakdown: false),
+                includeSavingsBreakdown: false,
+                includeAiInsights: true,
+                includeBenefits: false),
             SavingsContributionPeriod.SixMonths,
             unprocessedTransactionsEnabled: false);
 
@@ -128,6 +203,8 @@ internal sealed class NotificationPreferenceTests
             Assert.That(persisted.BudgetReportIncomeBreakdownEnabled, Is.False);
             Assert.That(persisted.BudgetReportTransactionsBreakdownEnabled, Is.False);
             Assert.That(persisted.BudgetReportSavingsBreakdownEnabled, Is.False);
+            Assert.That(persisted.BudgetReportBenefitsEnabled, Is.False);
+            Assert.That(persisted.BudgetReportAiInsightsEnabled, Is.True);
         });
     }
 
@@ -283,7 +360,6 @@ internal sealed class NotificationPreferenceTests
             ]);
         documentGenerationService.GenerateFinalizedAsync(
                 42,
-                Arg.Any<BudgetReportType>(),
                 Arg.Any<CancellationToken>())
             .Returns(new GeneratedDocument("budget.pdf", "application/pdf", [1, 2, 3]));
         var emailSender = Substitute.For<IBudgetDocumentEmailSender>();
@@ -302,8 +378,7 @@ internal sealed class NotificationPreferenceTests
                 TimeZoneInfo.Utc),
             emailSender,
             renderer,
-            NullLogger<BudgetDocumentDeliveryService>.Instance,
-            Substitute.For<IFeatureAvailabilityService>());
+            NullLogger<BudgetDocumentDeliveryService>.Instance);
 
         await service.DeliverFinalizedAsync(42);
 

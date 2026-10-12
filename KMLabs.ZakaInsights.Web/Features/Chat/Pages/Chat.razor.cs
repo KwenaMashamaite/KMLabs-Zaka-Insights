@@ -1,95 +1,160 @@
+using KMLabs.ZakaInsights.DTOs.Agent;
+using KMLabs.ZakaInsights.Web.Features.Chat.Models;
+using KMLabs.ZakaInsights.Web.Features.Chat.Services;
 using KMLabs.ZakaInsights.Web.Clients;
 using Markdig;
 using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Forms;
+using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.JSInterop;
+using System.Security.Claims;
 using System.Text.Json;
 
 namespace KMLabs.ZakaInsights.Web.Features.Chat.Pages
 {
     public partial class Chat : IAsyncDisposable
     {
-        private const string SessionIdPrefix = "[SESSION:";
-        private const string SessionIdSuffix = "]";
-        private const string StorageKeyMessages = "chat_messages";
-        private const string StorageKeySessionId = "chat_session_id";
+        private const string StorageKeyPrefix = "zakainsights.chat";
 
         private static readonly MarkdownPipeline MarkdownPipeline = new MarkdownPipelineBuilder()
             .UseAdvancedExtensions()
+            .DisableHtml()
             .Build();
 
-        [Inject] private IAgentClient AgentClient { get; set; } = default!;
         [Inject] private IJSRuntime JS { get; set; } = default!;
+        [Inject] private ChatConversationService Conversation { get; set; } = default!;
+        [Inject] private AuthenticationStateProvider AuthenticationStateProvider { get; set; } = default!;
+        [Inject] private IAgentClient AgentClient { get; set; } = default!;
 
-        private readonly List<ChatMessage> _messages = [];
         private string? _draftMessage;
-        private string? _sessionId;
-        private bool _isStreaming;
-        private string? _errorMessage;
+        private string? _attachmentErrorMessage;
         private ElementReference _messagesContainer;
-        private CancellationTokenSource? _streamCts;
+        private IJSObjectReference? _chatModule;
+        private readonly List<ChatImageAttachment> _selectedImages = [];
+        private ChatImageAttachment? _previewImage;
+        private int _fileInputKey;
+        private bool _isDisposed;
+        private string? _storageUserId;
+        private bool _persistentHistoryEnabled;
+        private bool _isLoadingHistory;
+        private string? _loadingHistorySessionId;
+        private string? _historyErrorMessage;
+        private bool _isEditingTitle;
+        private bool _isSavingTitle;
+        private string? _titleDraft;
+        private string? _titleErrorMessage;
+        private IReadOnlyList<AgentChatSessionSummary> _historySessions = [];
+
+        private string ActiveConversationTitle => _historySessions
+            .FirstOrDefault(session => session.SessionId == Conversation.SessionId)?.Title
+            ?? "New chat";
 
         protected override void OnInitialized()
         {
-            // Messages are loaded after first render when JS is available
+            Conversation.StateChanged += HandleConversationStateChanged;
         }
 
         protected override async Task OnAfterRenderAsync(bool firstRender)
         {
-            if (!firstRender)
+            var chatModule = await GetChatModuleAsync();
+
+            if (firstRender)
             {
-                return;
+                var userId = await GetAuthenticatedUserIdAsync();
+                if (!Conversation.IsOwnedBy(userId))
+                {
+                    await RestoreFromStorageAsync(userId);
+                }
+                else
+                {
+                    _storageUserId = userId;
+                    await PersistToStorageAsync();
+                }
+
+                await LoadHistoryAsync();
+
+                StateHasChanged();
             }
 
-            await RestoreFromStorageAsync();
-            StateHasChanged();
+            await chatModule.InvokeVoidAsync(
+                "attachComposer",
+                "chat-message-input",
+                "chat-image-input");
         }
 
-        private async Task RestoreFromStorageAsync()
+        private async Task RestoreFromStorageAsync(string userId)
         {
+            _storageUserId = userId;
+
             try
             {
-                _sessionId = await JS.InvokeAsync<string?>("chatStorage.load", StorageKeySessionId);
+                var chatModule = await GetChatModuleAsync();
+                var sessionId = await chatModule.InvokeAsync<string?>(
+                    "loadFromStorage",
+                    GetStorageKey("session", userId));
 
-                var json = await JS.InvokeAsync<string?>("chatStorage.load", StorageKeyMessages);
+                var json = await chatModule.InvokeAsync<string?>(
+                    "loadFromStorage",
+                    GetStorageKey("messages", userId));
 
                 if (!string.IsNullOrWhiteSpace(json))
                 {
                     var stored = JsonSerializer.Deserialize<List<StoredMessage>>(json);
                     if (stored is { Count: > 0 })
                     {
-                        _messages.Clear();
-                        foreach (var m in stored)
-                        {
-                            _messages.Add(new ChatMessage(
-                                m.IsUser ? Role.User : Role.Assistant,
-                                m.Text));
-                        }
+                        var messages = stored.Select(message => new ChatConversationMessage(
+                            message.IsUser,
+                            message.Text,
+                            message.Response,
+                            (message.Images ?? [])
+                                .Select(image => new ChatImageAttachment(image.FileName, image.MediaType, null))
+                                .ToArray(),
+                            errorMessage: message.IsPending
+                                ? "This response was interrupted. Your message is still here and ready to retry."
+                                : message.ErrorMessage));
+                        Conversation.Initialize(messages, sessionId, userId);
                         return;
                     }
                 }
+
+                Conversation.Initialize([], sessionId, userId);
             }
             catch
             {
-                // Storage unavailable — fall through to default greeting
+                Conversation.Initialize([], null, userId);
             }
-
-            _messages.Add(new ChatMessage(
-                Role.Assistant,
-                "Hi, I'm your ZakaInsights assistant. Ask me anything about your finances — spending patterns, account balances, transaction history, and more."));
         }
 
         private async Task PersistToStorageAsync()
         {
             try
             {
-                var stored = _messages.Select(m => new StoredMessage(m.IsUser, m.Text)).ToList();
+                _storageUserId ??= await GetAuthenticatedUserIdAsync();
+                var stored = Conversation.Messages
+                    .Select(message => new StoredMessage(
+                        message.IsUser,
+                        message.Text,
+                        message.Response,
+                        Images: message.Images
+                            .Select(image => new StoredImage(image.FileName, image.MediaType))
+                            .ToArray(),
+                        message.IsPending,
+                        message.ErrorMessage))
+                    .ToList();
                 var json = JsonSerializer.Serialize(stored);
-                await JS.InvokeVoidAsync("chatStorage.save", StorageKeyMessages, json);
+                var chatModule = await GetChatModuleAsync();
+                await chatModule.InvokeVoidAsync(
+                    "saveToStorage",
+                    GetStorageKey("messages", _storageUserId),
+                    json);
 
-                if (_sessionId is not null)
+                if (Conversation.SessionId is not null)
                 {
-                    await JS.InvokeVoidAsync("chatStorage.save", StorageKeySessionId, _sessionId);
+                    await chatModule.InvokeVoidAsync(
+                        "saveToStorage",
+                        GetStorageKey("session", _storageUserId),
+                        Conversation.SessionId);
                 }
             }
             catch { }
@@ -98,97 +163,380 @@ namespace KMLabs.ZakaInsights.Web.Features.Chat.Pages
         private async Task SendMessageAsync()
         {
             var text = _draftMessage?.Trim();
+            var images = _selectedImages.ToArray();
 
-            if (string.IsNullOrWhiteSpace(text) || _isStreaming)
+            if ((string.IsNullOrWhiteSpace(text) && images.Length == 0) || Conversation.IsResponding)
             {
                 return;
             }
 
             _draftMessage = null;
-            _errorMessage = null;
-            _messages.Add(new ChatMessage(Role.User, text));
-
-            var assistantMessage = new ChatMessage(Role.Assistant, string.Empty);
-            _messages.Add(assistantMessage);
-
-            _streamCts = new CancellationTokenSource();
-            _isStreaming = true;
-            StateHasChanged();
+            _selectedImages.Clear();
+            _fileInputKey++;
+            _attachmentErrorMessage = null;
+            Conversation.Send(text ?? string.Empty, images);
+            await PersistToStorageAsync();
             await ScrollToBottomAsync();
-
-            try
-            {
-                await foreach (var chunk in AgentClient.StreamAsync(text, _sessionId, _streamCts.Token))
-                {
-                    if (chunk.StartsWith(SessionIdPrefix, StringComparison.Ordinal) &&
-                        chunk.EndsWith(SessionIdSuffix, StringComparison.Ordinal))
-                    {
-                        _sessionId = chunk[SessionIdPrefix.Length..^SessionIdSuffix.Length];
-                        continue;
-                    }
-
-                    assistantMessage.AppendChunk(chunk);
-                    StateHasChanged();
-                    await ScrollToBottomAsync();
-                }
-
-                await PersistToStorageAsync();
-            }
-            catch (OperationCanceledException)
-            {
-                // Partial response left as-is; persist what we have
-                await PersistToStorageAsync();
-            }
-            catch (Exception ex)
-            {
-                _errorMessage = ex.Message;
-                _messages.Remove(assistantMessage);
-            }
-            finally
-            {
-                _isStreaming = false;
-                _streamCts?.Dispose();
-                _streamCts = null;
-                StateHasChanged();
-                await ScrollToBottomAsync();
-            }
         }
 
-        private void CancelStream() => _streamCts?.Cancel();
+        private void CancelResponse()
+        {
+            Conversation.CancelResponse();
+        }
 
         private async Task ClearConversationAsync()
         {
-            _streamCts?.Cancel();
-            _messages.Clear();
-            _sessionId = null;
-            _errorMessage = null;
-            _messages.Add(new ChatMessage(
-                Role.Assistant,
-                "Conversation cleared. Ask me anything about your finances."));
+            var sessionId = Conversation.SessionId;
+            if (_persistentHistoryEnabled && sessionId is not null)
+            {
+                await AgentClient.DeleteSessionAsync(sessionId);
+            }
+
+            Conversation.Clear();
+            _selectedImages.Clear();
+            _fileInputKey++;
+            _attachmentErrorMessage = null;
+            CancelTitleEdit();
 
             try
             {
-                await JS.InvokeVoidAsync("chatStorage.remove", StorageKeyMessages);
-                await JS.InvokeVoidAsync("chatStorage.remove", StorageKeySessionId);
+                var chatModule = await GetChatModuleAsync();
+                _storageUserId ??= await GetAuthenticatedUserIdAsync();
+                await chatModule.InvokeVoidAsync(
+                    "removeFromStorage",
+                    GetStorageKey("messages", _storageUserId));
+                await chatModule.InvokeVoidAsync(
+                    "removeFromStorage",
+                    GetStorageKey("session", _storageUserId));
             }
             catch { }
+
+            StateHasChanged();
+            await LoadHistoryAsync();
         }
 
-        private async Task HandleKeyDownAsync(KeyboardEventArgs args)
+        private async Task StartNewConversationAsync()
         {
-            if (args.Key == "Enter" && !args.ShiftKey)
+            Conversation.Clear();
+            _selectedImages.Clear();
+            _fileInputKey++;
+            _attachmentErrorMessage = null;
+            _historyErrorMessage = null;
+            CancelTitleEdit();
+            await RemoveStoredConversationAsync();
+        }
+
+        private async Task SelectHistorySessionAsync(string sessionId)
+        {
+            if (Conversation.IsResponding || _loadingHistorySessionId is not null)
             {
-                await SendMessageAsync();
+                return;
             }
+
+            try
+            {
+                _loadingHistorySessionId = sessionId;
+                _historyErrorMessage = null;
+                CancelTitleEdit();
+                StateHasChanged();
+
+                var session = await AgentClient.GetSessionAsync(sessionId);
+                _storageUserId ??= await GetAuthenticatedUserIdAsync();
+                var messages = session.Messages.Select(message => new ChatConversationMessage(
+                    message.IsUser,
+                    message.Text,
+                    message.Response,
+                    message.Images.Select(image => new ChatImageAttachment(
+                        image.FileName,
+                        image.MediaType,
+                        image.Data)).ToArray()));
+                Conversation.Replace(messages, session.SessionId, _storageUserId);
+                await PersistToStorageAsync();
+                await ScrollToBottomAsync();
+            }
+            catch
+            {
+                _historyErrorMessage = "This chat could not be opened. Please try again.";
+            }
+            finally
+            {
+                _loadingHistorySessionId = null;
+                if (!_isDisposed)
+                {
+                    StateHasChanged();
+                }
+            }
+        }
+
+        private void BeginTitleEdit()
+        {
+            if (Conversation.SessionId is null || Conversation.IsResponding)
+            {
+                return;
+            }
+
+            _titleDraft = ActiveConversationTitle;
+            _titleErrorMessage = null;
+            _isEditingTitle = true;
+        }
+
+        private void CancelTitleEdit()
+        {
+            _isEditingTitle = false;
+            _isSavingTitle = false;
+            _titleDraft = null;
+            _titleErrorMessage = null;
+        }
+
+        private async Task SaveTitleAsync()
+        {
+            var sessionId = Conversation.SessionId;
+            var title = _titleDraft?.Trim();
+            if (sessionId is null)
+            {
+                CancelTitleEdit();
+                return;
+            }
+
+            if (string.IsNullOrWhiteSpace(title))
+            {
+                _titleErrorMessage = "Enter a title for this chat.";
+                return;
+            }
+
+            try
+            {
+                _isSavingTitle = true;
+                _titleErrorMessage = null;
+                await AgentClient.UpdateSessionTitleAsync(sessionId, title);
+                _isEditingTitle = false;
+                _titleDraft = null;
+                await LoadHistoryAsync();
+            }
+            catch
+            {
+                _titleErrorMessage = "The chat title could not be changed. Please try again.";
+            }
+            finally
+            {
+                _isSavingTitle = false;
+                if (!_isDisposed)
+                {
+                    StateHasChanged();
+                }
+            }
+        }
+
+        private async Task HandleTitleKeyDownAsync(KeyboardEventArgs args)
+        {
+            if (args.Key == "Enter")
+            {
+                await SaveTitleAsync();
+            }
+            else if (args.Key == "Escape")
+            {
+                CancelTitleEdit();
+            }
+        }
+
+        private async Task LoadHistoryAsync()
+        {
+            try
+            {
+                _isLoadingHistory = _historySessions.Count == 0;
+                if (!_isDisposed)
+                {
+                    StateHasChanged();
+                }
+
+                var history = await AgentClient.GetHistoryAsync();
+                _persistentHistoryEnabled = history.PersistentStorageEnabled;
+                _historySessions = history.Sessions;
+            }
+            catch
+            {
+                _persistentHistoryEnabled = false;
+                _historySessions = [];
+            }
+            finally
+            {
+                _isLoadingHistory = false;
+                if (!_isDisposed)
+                {
+                    StateHasChanged();
+                }
+            }
+        }
+
+        private async Task RemoveStoredConversationAsync()
+        {
+            try
+            {
+                var chatModule = await GetChatModuleAsync();
+                _storageUserId ??= await GetAuthenticatedUserIdAsync();
+                await chatModule.InvokeVoidAsync(
+                    "removeFromStorage",
+                    GetStorageKey("messages", _storageUserId));
+                await chatModule.InvokeVoidAsync(
+                    "removeFromStorage",
+                    GetStorageKey("session", _storageUserId));
+            }
+            catch
+            {
+            }
+        }
+
+        private static string FormatHistoryDate(DateTime value)
+        {
+            var local = value.ToLocalTime();
+            return local.Date == DateTime.Today
+                ? local.ToString("HH:mm")
+                : local.ToString("dd MMM");
+        }
+
+        private void RetryResponse(ChatConversationMessage failedMessage)
+        {
+            Conversation.Retry(failedMessage);
         }
 
         private async Task ScrollToBottomAsync()
         {
             try
             {
-                await JS.InvokeVoidAsync("scrollToBottom", _messagesContainer);
+                var chatModule = await GetChatModuleAsync();
+                await chatModule.InvokeVoidAsync("scrollToBottom", _messagesContainer);
             }
             catch { }
+        }
+
+        private void HandleConversationStateChanged()
+        {
+            if (_isDisposed)
+            {
+                return;
+            }
+
+            _ = InvokeAsync(async () =>
+            {
+                if (_isDisposed)
+                {
+                    return;
+                }
+
+                StateHasChanged();
+                await PersistToStorageAsync();
+                if (!Conversation.IsResponding &&
+                    _persistentHistoryEnabled &&
+                    Conversation.SessionId is not null)
+                {
+                    await LoadHistoryAsync();
+                }
+                await ScrollToBottomAsync();
+            });
+        }
+
+        private async Task HandleImageSelectedAsync(InputFileChangeEventArgs args)
+        {
+            _attachmentErrorMessage = null;
+
+            var remainingSlots = AgentChatRequest.MaximumImageCount - _selectedImages.Count;
+            if (remainingSlots == 0)
+            {
+                _attachmentErrorMessage = $"You can attach up to {AgentChatRequest.MaximumImageCount} images per message.";
+                return;
+            }
+
+            var files = args.GetMultipleFiles(args.FileCount);
+            if (files.Count > remainingSlots)
+            {
+                _attachmentErrorMessage = $"Only the first {remainingSlots} image{(remainingSlots == 1 ? string.Empty : "s")} was attached. The limit is {AgentChatRequest.MaximumImageCount} per message.";
+            }
+
+            foreach (var file in files.Take(remainingSlots))
+            {
+                if (!AgentChatImage.IsSupportedMediaType(file.ContentType))
+                {
+                    _attachmentErrorMessage = "Attach PNG, JPEG, WebP, or GIF images only.";
+                    continue;
+                }
+
+                if (file.Size > AgentChatImage.MaximumSizeInBytes)
+                {
+                    _attachmentErrorMessage = "Each image must be 4 MB or smaller.";
+                    continue;
+                }
+
+                try
+                {
+                    await using var stream = file.OpenReadStream(AgentChatImage.MaximumSizeInBytes);
+                    using var buffer = new MemoryStream();
+                    await stream.CopyToAsync(buffer);
+
+                    var fileName = Path.GetFileName(file.Name);
+                    if (fileName.Length > 255)
+                    {
+                        fileName = fileName[..255];
+                    }
+
+                    _selectedImages.Add(new ChatImageAttachment(fileName, file.ContentType, buffer.ToArray()));
+                }
+                catch (IOException)
+                {
+                    _attachmentErrorMessage = $"ZakaInsights could not read {file.Name}. Choose another image.";
+                }
+            }
+
+            _fileInputKey++;
+        }
+
+        private void RemoveSelectedImage(ChatImageAttachment image)
+        {
+            if (ReferenceEquals(_previewImage, image))
+            {
+                _previewImage = null;
+            }
+
+            _selectedImages.Remove(image);
+            _fileInputKey++;
+            _attachmentErrorMessage = null;
+        }
+
+        private void OpenImagePreview(ChatImageAttachment image)
+        {
+            if (image.DataUrl is not null)
+            {
+                _previewImage = image;
+            }
+        }
+
+        private void CloseImagePreview()
+        {
+            _previewImage = null;
+        }
+
+        private static string FormatFileSize(int bytes)
+        {
+            return bytes < 1024 * 1024
+                ? $"{Math.Max(1, bytes / 1024d):0.#} KB"
+                : $"{bytes / 1024d / 1024d:0.#} MB";
+        }
+
+        private async Task<IJSObjectReference> GetChatModuleAsync()
+        {
+            _chatModule ??= await JS.InvokeAsync<IJSObjectReference>("import", "./chat.js");
+            return _chatModule;
+        }
+
+        private async Task<string> GetAuthenticatedUserIdAsync()
+        {
+            var authenticationState = await AuthenticationStateProvider.GetAuthenticationStateAsync();
+            return authenticationState.User.FindFirstValue(ClaimTypes.NameIdentifier)
+                ?? throw new UnauthorizedAccessException("A signed-in user is required to load chat history.");
+        }
+
+        private static string GetStorageKey(string value, string userId)
+        {
+            return $"{StorageKeyPrefix}.{value}.{userId}";
         }
 
         /// <summary>Converts markdown text to sanitised HTML for rendering.</summary>
@@ -197,22 +545,30 @@ namespace KMLabs.ZakaInsights.Web.Features.Chat.Pages
 
         public async ValueTask DisposeAsync()
         {
-            _streamCts?.Cancel();
-            _streamCts?.Dispose();
-            await ValueTask.CompletedTask;
+            _isDisposed = true;
+            Conversation.StateChanged -= HandleConversationStateChanged;
+
+            if (_chatModule is not null)
+            {
+                try
+                {
+                    await _chatModule.DisposeAsync();
+                }
+                catch (JSDisconnectedException)
+                {
+                    // The browser circuit has already disconnected.
+                }
+            }
         }
 
-        private enum Role { User, Assistant }
+        private sealed record StoredMessage(
+            bool IsUser,
+            string Text,
+            FinancialChatResponse? Response = null,
+            IReadOnlyList<StoredImage>? Images = null,
+            bool IsPending = false,
+            string? ErrorMessage = null);
 
-        private sealed class ChatMessage(Role role, string text)
-        {
-            public Role Role { get; } = role;
-            public bool IsUser => Role == Role.User;
-            public string Text { get; private set; } = text;
-
-            public void AppendChunk(string chunk) => Text += chunk;
-        }
-
-        private sealed record StoredMessage(bool IsUser, string Text);
+        private sealed record StoredImage(string FileName, string MediaType);
     }
 }

@@ -1,0 +1,162 @@
+using KMLabs.ZakaInsights.Agents.History;
+using KMLabs.ZakaInsights.Agents.Models;
+using KMLabs.ZakaInsights.Api.IntegrationTests.Support;
+using KMLabs.ZakaInsights.DataAccess.Auth.Context;
+using KMLabs.ZakaInsights.DataAccess.Auth.Entities;
+using KMLabs.ZakaInsights.DataAccess.Chat.Context;
+using KMLabs.ZakaInsights.Domain.Settings;
+using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.AI;
+
+namespace KMLabs.ZakaInsights.Api.IntegrationTests.Agents;
+
+[TestFixture]
+public sealed class DatabaseChatHistoryStoreTests
+{
+    private SqliteConnection _authConnection = null!;
+    private SqliteConnection _chatConnection = null!;
+    private AuthDbContext _authDb = null!;
+    private ChatDbContext _chatDb = null!;
+    private DatabaseChatHistoryStore _store = null!;
+
+    [SetUp]
+    public async Task SetUp()
+    {
+        _authConnection = new SqliteConnection("Data Source=:memory:");
+        _chatConnection = new SqliteConnection("Data Source=:memory:");
+        await _authConnection.OpenAsync();
+        await _chatConnection.OpenAsync();
+        var encryptor = new PlaintextTestDataEncryptor();
+        _authDb = new AuthDbContext(
+            new DbContextOptionsBuilder<AuthDbContext>()
+                .UseSqlite(_authConnection)
+                .Options,
+            encryptor);
+        _chatDb = new ChatDbContext(
+            new DbContextOptionsBuilder<ChatDbContext>()
+                .UseSqlite(_chatConnection)
+                .Options,
+            encryptor);
+        await _authDb.Database.EnsureCreatedAsync();
+        await _chatDb.Database.EnsureCreatedAsync();
+        _store = new DatabaseChatHistoryStore(_chatDb, _authDb);
+    }
+
+    [TearDown]
+    public async Task TearDown()
+    {
+        await _chatDb.DisposeAsync();
+        await _authDb.DisposeAsync();
+        await _chatConnection.DisposeAsync();
+        await _authConnection.DisposeAsync();
+    }
+
+    [Test]
+    public async Task CreateAndGetAsync_OwnerRequestsSession_PreservesCompleteTypedState()
+    {
+        var session = CreateSession(
+            "session-a",
+            "user-a",
+            DateTime.UtcNow,
+            "September spending");
+
+        await _store.CreateAsync(session);
+        _chatDb.ChangeTracker.Clear();
+        var restored = await _store.GetAsync("user-a", "session-a");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(restored, Is.Not.Null);
+            Assert.That(restored!.SessionId, Is.EqualTo(session.SessionId));
+            Assert.That(restored.UserId, Is.EqualTo(session.UserId));
+            Assert.That(restored.Title, Is.EqualTo(session.Title));
+            Assert.That(restored.AgentHistory, Has.Count.EqualTo(1));
+            Assert.That(restored.AgentHistory[0].Role, Is.EqualTo(ChatRole.User));
+            Assert.That(restored.AgentHistory[0].Text, Is.EqualTo("Show my spending"));
+            Assert.That(restored.Transcript, Is.Empty);
+            Assert.That(restored.CreatedAt, Is.EqualTo(session.CreatedAt));
+            Assert.That(restored.UpdatedAt, Is.EqualTo(session.UpdatedAt));
+        });
+    }
+
+    [Test]
+    public async Task GetAsync_DifferentUserRequestsSession_RejectsAccess()
+    {
+        await _store.CreateAsync(CreateSession(
+            "session-a",
+            "user-a",
+            DateTime.UtcNow,
+            "Private finances"));
+
+        var exception = Assert.ThrowsAsync<UnauthorizedAccessException>(async () =>
+            await _store.GetAsync("user-b", "session-a"));
+
+        Assert.That(
+            exception!.Message,
+            Is.EqualTo("The chat session is not available for this user."));
+    }
+
+    [Test]
+    public async Task ListAsync_WithRetentionPreference_DeletesExpiredSessionsOnly()
+    {
+        const string userId = "user-a";
+        _authDb.Users.Add(new AuthUser
+        {
+            Id = userId,
+            Name = "Chat",
+            Surname = "Owner",
+            Email = "chat.owner@example.com",
+            NormalizedEmail = "CHAT.OWNER@EXAMPLE.COM",
+            EmailVerified = true,
+            CreatedAt = new DateTime(2026, 10, 1, 8, 0, 0, DateTimeKind.Utc),
+            UpdatedAt = new DateTime(2026, 10, 1, 8, 0, 0, DateTimeKind.Utc)
+        });
+        _authDb.UserSettings.Add(new UserSettings
+        {
+            UserId = userId,
+            ChatHistoryRetentionPeriod = ChatHistoryRetentionPeriod.TwentyFourHours
+        });
+        await _authDb.SaveChangesAsync();
+        await _store.CreateAsync(CreateSession(
+            "expired",
+            userId,
+            DateTime.UtcNow.AddDays(-2),
+            "Expired chat"));
+        await _store.CreateAsync(CreateSession(
+            "current",
+            userId,
+            DateTime.UtcNow.AddHours(-2),
+            "Current chat"));
+
+        var sessions = await _store.ListAsync(userId);
+
+        _chatDb.ChangeTracker.Clear();
+        var storedIds = await _chatDb.ChatSessions
+            .OrderBy(session => session.Id)
+            .Select(session => session.Id)
+            .ToListAsync();
+        Assert.Multiple(() =>
+        {
+            Assert.That(sessions.Select(session => session.SessionId), Is.EqualTo(["current"]));
+            Assert.That(storedIds, Is.EqualTo(["current"]));
+        });
+    }
+
+    private static ChatHistorySessionState CreateSession(
+        string sessionId,
+        string userId,
+        DateTime updatedAt,
+        string title)
+    {
+        return new ChatHistorySessionState
+        {
+            SessionId = sessionId,
+            UserId = userId,
+            Title = title,
+            AgentHistory = [new ChatMessage(ChatRole.User, "Show my spending")],
+            CreatedAt = updatedAt,
+            UpdatedAt = updatedAt
+        };
+    }
+}

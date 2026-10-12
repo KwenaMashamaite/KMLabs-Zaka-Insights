@@ -237,11 +237,6 @@ namespace KMLabs.ZakaInsights.DataAccess.Auth.Migrations
                     b.Property<int?>("BudgetDocumentDeliveryDayOfMonth")
                         .HasColumnType("integer");
 
-                    b.Property<int>("BudgetDocumentDeliveryReportSelection")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("integer")
-                        .HasDefaultValue(0);
-
                     b.Property<TimeOnly?>("BudgetDocumentDeliveryTime")
                         .HasColumnType("time without time zone");
 
@@ -251,6 +246,16 @@ namespace KMLabs.ZakaInsights.DataAccess.Auth.Migrations
                         .HasDefaultValue(true);
 
                     b.Property<bool>("BudgetPeriodUpdatesEnabled")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true);
+
+                    b.Property<bool>("BudgetReportAiInsightsEnabled")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false);
+
+                    b.Property<bool>("BudgetReportBenefitsEnabled")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("boolean")
                         .HasDefaultValue(true);
@@ -270,6 +275,13 @@ namespace KMLabs.ZakaInsights.DataAccess.Auth.Migrations
                         .HasColumnType("boolean")
                         .HasDefaultValue(true);
 
+                    b.Property<string>("ChatHistoryRetentionPeriod")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasDefaultValue("Never");
+
                     b.Property<bool>("CrossBankTransferMatchingEnabled")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("boolean")
@@ -281,6 +293,11 @@ namespace KMLabs.ZakaInsights.DataAccess.Auth.Migrations
                     b.Property<string>("DocumentPasswordResetCodeHash")
                         .HasMaxLength(128)
                         .HasColumnType("character varying(128)");
+
+                    b.Property<bool>("FinancialAdvisorEnabled")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false);
 
                     b.Property<bool>("GeneratedReportEmailsEnabled")
                         .ValueGeneratedOnAdd()

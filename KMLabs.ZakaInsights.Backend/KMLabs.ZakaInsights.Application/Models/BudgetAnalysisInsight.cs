@@ -1,6 +1,6 @@
 namespace KMLabs.ZakaInsights.Application.Models
 {
-    /// <summary>Contains strongly typed narrative content for an Advanced budget report.</summary>
+    /// <summary>Contains strongly typed optional narrative content for a budget report.</summary>
     public sealed record BudgetAnalysisInsight(
         IReadOnlyList<BudgetAnalysisNarrative> ExecutiveSummary,
         IReadOnlyList<BudgetAnalysisNarrative> KeyInsights,

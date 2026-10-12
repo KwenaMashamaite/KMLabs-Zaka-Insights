@@ -1,0 +1,99 @@
+.petrol-benefits { min-height: 0; }
+.benefits-layout { display: grid; grid-template-columns: minmax(280px, .34fr) minmax(0, 1fr); align-items: stretch; gap: 22px; height: clamp(560px, calc(100vh - 300px), 780px); min-height: 560px; }
+.benefits-list-panel { height: 100%; min-height: 0; grid-template-rows: auto auto minmax(0, 1fr); overflow: hidden; }
+.benefits-statement-list { height: 100%; min-height: 0; max-height: 100%; overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; }
+.benefit-statement-item { display: grid; grid-template-columns: 40px minmax(0, 1fr); align-items: center; gap: 12px; width: 100%; min-height: 72px; padding: 13px 15px; color: var(--app-text); text-align: left; background: var(--app-surface); border: 1px solid var(--app-border); border-radius: 8px; cursor: pointer; }
+.benefit-statement-item + .benefit-statement-item { margin-top: 9px; }
+.benefit-statement-item:hover, .benefit-statement-item.selected { border-color: var(--mud-palette-primary); background: var(--app-surface-soft); }
+.benefit-statement-item .budget-card-copy { min-width: 0; }
+.benefit-statement-item .budget-card-title { padding-right: 0; }
+.benefits-detail-panel { display: flex; min-width: 0; min-height: 0; overflow: hidden; border: 1px solid var(--app-border); border-radius: 12px; background: var(--app-surface); }
+.benefits-detail-scroll { flex: 1; min-width: 0; min-height: 0; overflow-y: auto; scrollbar-gutter: stable; }
+.benefits-detail-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 24px; padding: 16px 18px; border-bottom: 1px solid var(--app-border); }
+.benefits-toolbar-summary { display: grid; gap: 4px; min-width: 0; }
+.benefits-toolbar-summary strong { color: var(--app-text); font-size: 1.05rem; }
+.benefits-toolbar-summary span { overflow: hidden; color: var(--app-muted); font-size: .8rem; text-overflow: ellipsis; white-space: nowrap; }
+.benefits-detail-actions { display: flex; align-items: center; justify-content: flex-end; gap: 12px; flex: 0 0 auto; }
+.benefits-metrics { grid-template-columns: repeat(5, minmax(0, 1fr)); margin: 18px; }
+.benefits-metrics > div { min-height: 112px; }
+.benefits-limit-card-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.benefits-limit-card-heading ::deep .mud-icon-button { width: 28px; height: 28px; padding: 4px; }
+.benefits-over-limit { color: var(--mud-palette-error); }
+.benefits-tabs-row { display: flex; justify-content: flex-end; padding: 0 18px 14px; overflow-x: auto; }
+.benefits-tab-content { min-width: 0; padding: 0 18px 18px; }
+.benefits-section-heading { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-bottom: 14px; color: var(--app-muted); font-size: .78rem; font-weight: 800; text-transform: uppercase; }
+.benefits-section-heading strong { color: var(--app-text); }
+.benefits-details-section, .benefits-statements-panel { min-width: 0; border: 1px solid var(--app-border); border-radius: 10px; padding: 16px; background: var(--app-surface-soft); }
+.benefits-transactions { min-width: 0; margin-top: 0; }
+.benefits-transactions-table { max-height: 410px; }
+.benefits-transactions-table table { width: 100%; min-width: 720px; table-layout: fixed; }
+.benefits-transactions-table th:nth-child(1) { width: 16%; }
+.benefits-transactions-table th:nth-child(2) { width: 20%; }
+.benefits-transactions-table th:nth-child(3) { width: 28%; }
+.benefits-transactions-table th:nth-child(4) { width: 12%; }
+.benefits-transactions-table th:nth-child(5) { width: 12%; }
+.benefits-transactions-table th:nth-child(6) { width: 12%; }
+.benefits-transactions-table th, .benefits-transactions-table td { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.benefits-transactions-table th:last-child, .benefits-transactions-table td:last-child { text-align: right; }
+.benefits-transactions-table .transaction-total { font-weight: 900; }
+.benefits-usage-panel { display: grid; gap: 14px; min-width: 0; }
+.benefits-usage-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.benefits-chart { min-height: 360px; background: var(--app-surface); }
+.vehicle-information-card { padding: 16px 18px 18px; border: 1px solid var(--app-border); border-radius: 8px; background: var(--app-surface); }
+.vehicle-information-title { display: block; padding-bottom: 12px; border-bottom: 1px solid var(--app-border); color: var(--app-text); font-size: 1.05rem; }
+.vehicle-information-columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 14px; }
+.vehicle-information-list { display: grid; align-content: start; gap: 9px; margin: 0; padding: 0 18px 0 0; }
+.vehicle-information-list + .vehicle-information-list { padding: 0 0 0 28px; border-left: 1px solid var(--app-border); }
+.vehicle-information-list > div { display: grid; grid-template-columns: minmax(130px, .9fr) minmax(0, 1fr); align-items: baseline; gap: 14px; }
+.vehicle-information-list dt, .fuel-information-card span { color: var(--app-muted); font-size: .72rem; font-weight: 800; text-transform: uppercase; }
+.vehicle-information-list dd { min-width: 0; margin: 0; overflow-wrap: anywhere; color: var(--app-text); font-weight: 800; }
+.benefits-fuel-heading { margin-top: 24px; }
+.fuel-information-panel { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; padding: 8px; border: 1px solid var(--app-border); border-radius: 8px; background: var(--app-surface-soft); }
+.fuel-information-card { display: grid; gap: 6px; min-height: 82px; padding: 14px 16px; border: 1px solid var(--app-border); border-radius: 7px; background: var(--app-surface); }
+.fuel-information-card strong { color: var(--app-text); font-size: 1.12rem; }
+.benefits-statements-panel { min-height: 330px; }
+.benefits-history-list { max-height: 380px; overflow-y: auto; scrollbar-gutter: stable; }
+.statement-history-list { min-height: 0; display: grid; align-content: start; gap: 10px; margin: 0; padding: 0 6px 0 0; }
+.statement-history-item { min-height: 54px; display: grid; grid-template-columns: 32px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 12px 16px; border: 1px solid var(--app-border); border-radius: 6px; background: var(--app-surface); color: var(--app-text); }
+.statement-history-index { color: var(--app-muted); font-weight: 800; }
+.statement-history-details { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.statement-history-details strong { min-width: 0; overflow-wrap: anywhere; }
+.statement-history-details small { color: var(--app-muted); font-weight: 800; }
+.statement-history-actions { display: flex; align-items: center; justify-content: flex-end; gap: 10px; flex-wrap: wrap; }
+.salary-provider-label { color: var(--app-muted); font-size: .78rem; font-weight: 700; white-space: nowrap; }
+.salary-provider-label strong { color: var(--app-text); font-weight: 900; }
+.salary-placeholder { display: grid; place-content: center; justify-items: center; gap: 8px; height: 100%; color: var(--app-muted); text-align: center; }
+.salary-placeholder strong { color: var(--app-text); font-size: 1.05rem; }
+.benefits-empty-state { min-height: 520px; }
+.benefits-limit-dialog { width: min(520px, calc(100vw - 32px)); }
+.benefits-limit-help { margin: 12px 0 0; color: var(--app-muted); line-height: 1.5; }
+.document-preview-dialog { width: min(1500px, calc(100vw - 96px)) !important; max-width: min(1500px, calc(100vw - 96px)) !important; height: min(860px, calc(100vh - 64px)); overflow: hidden; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; }
+.document-preview-body { min-height: 0; display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 12px; overflow: hidden; }
+.source-document-frame { width: 100%; height: 100%; min-height: 520px; border: 1px solid var(--app-border); border-radius: 8px; background: var(--app-surface-soft); }
+
+@media (max-width: 1200px) {
+    .benefits-metrics { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+@media (max-width: 900px) {
+    .benefits-layout { grid-template-columns: 1fr; height: auto; }
+    .benefits-list-panel { height: 320px; }
+    .benefits-detail-panel { min-height: 560px; }
+    .benefits-detail-toolbar { align-items: flex-start; flex-direction: column; }
+    .benefits-detail-actions { justify-content: flex-start; flex-wrap: wrap; }
+    .benefits-metrics { grid-template-columns: 1fr; }
+    .benefits-tabs-row { justify-content: flex-start; }
+    .benefits-usage-toolbar { align-items: flex-start; flex-direction: column; }
+}
+
+@media (max-width: 640px) {
+    .vehicle-information-columns, .fuel-information-panel { grid-template-columns: 1fr; }
+    .vehicle-information-list { padding-right: 0; }
+    .vehicle-information-list + .vehicle-information-list { margin-top: 14px; padding: 14px 0 0; border-top: 1px solid var(--app-border); border-left: 0; }
+    .vehicle-information-list > div { grid-template-columns: 1fr; gap: 3px; }
+    .benefits-toolbar-summary span { white-space: normal; }
+    .statement-history-item { grid-template-columns: 28px minmax(0, 1fr); }
+    .statement-history-actions { grid-column: 1 / -1; justify-content: flex-start; }
+    .document-preview-dialog { width: calc(100vw - 24px) !important; max-width: calc(100vw - 24px) !important; height: calc(100vh - 24px); }
+    .source-document-frame { min-height: 360px; }
+}

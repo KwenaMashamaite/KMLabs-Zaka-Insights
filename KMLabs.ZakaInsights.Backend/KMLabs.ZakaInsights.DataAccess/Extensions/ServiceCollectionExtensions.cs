@@ -1,10 +1,15 @@
 using KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Context;
 using KMLabs.ZakaInsights.DataAccess.Auth.Context;
+using KMLabs.ZakaInsights.DataAccess.Benefits.PetrolCard.StandardBank.Context;
 using KMLabs.ZakaInsights.DataAccess.Budgets.Context;
 using KMLabs.ZakaInsights.DataAccess.Categorization.Context;
 using KMLabs.ZakaInsights.DataAccess.Documents.Context;
+using KMLabs.ZakaInsights.DataAccess.Loans.CreditCards.Context;
 using KMLabs.ZakaInsights.DataAccess.Salary.Context;
 using KMLabs.ZakaInsights.DataAccess.Savings.Context;
+using KMLabs.ZakaInsights.DataAccess.Transfers.Context;
+using KMLabs.ZakaInsights.DataAccess.Transfers.Seeding;
+using KMLabs.ZakaInsights.DataAccess.Chat.Context;
 using KMLabs.ZakaInsights.DataAccess.Interfaces;
 using KMLabs.ZakaInsights.DataAccess.Security;
 using Microsoft.EntityFrameworkCore;
@@ -62,6 +67,12 @@ public static class ServiceCollectionExtensions
                 b.MigrationsHistoryTable("__EFMigrationsHistory", "auth"));
         });
 
+        services.AddDbContext<ChatDbContext>(options =>
+        {
+            options.UseNpgsql(connectionString, b =>
+                b.MigrationsHistoryTable("__EFMigrationsHistory", "chat"));
+        });
+
         services.AddDbContext<SavingsDbContext>(options =>
         {
             options.UseNpgsql(connectionString, b =>
@@ -72,6 +83,12 @@ public static class ServiceCollectionExtensions
         {
             options.UseNpgsql(connectionString, b =>
                 b.MigrationsHistoryTable("__EFMigrationsHistory", "budgets"));
+        });
+
+        services.AddDbContext<StandardBankPetrolCardDbContext>(options =>
+        {
+            options.UseNpgsql(connectionString, b =>
+                b.MigrationsHistoryTable("__EFMigrationsHistory", "benefits"));
         });
 
         services.AddDbContext<CategorizationDbContext>(options =>
@@ -90,6 +107,20 @@ public static class ServiceCollectionExtensions
         {
             options.UseNpgsql(connectionString, b =>
                 b.MigrationsHistoryTable("__EFMigrationsHistory", "documents"));
+        });
+
+        services.AddDbContext<CreditCardsDbContext>(options =>
+        {
+            options.UseNpgsql(connectionString, b =>
+                b.MigrationsHistoryTable("__EFMigrationsHistory", "loans_credit_cards"));
+        });
+
+        services.AddDbContext<TransfersDbContext>(options =>
+        {
+            options.UseNpgsql(connectionString, b =>
+                    b.MigrationsHistoryTable("__EFMigrationsHistory", "transfers"))
+                .UseSeeding(SystemTransferRuleSeeder.Seed)
+                .UseAsyncSeeding(SystemTransferRuleSeeder.SeedAsync);
         });
 
         return services;
@@ -116,11 +147,17 @@ public static class ServiceCollectionExtensions
         var authDb = scope.ServiceProvider.GetRequiredService<AuthDbContext>();
         await authDb.Database.MigrateAsync();
 
+        var chatDb = scope.ServiceProvider.GetRequiredService<ChatDbContext>();
+        await chatDb.Database.MigrateAsync();
+
         var savingsDb = scope.ServiceProvider.GetRequiredService<SavingsDbContext>();
         await savingsDb.Database.MigrateAsync();
 
         var budgetsDb = scope.ServiceProvider.GetRequiredService<BudgetsDbContext>();
         await budgetsDb.Database.MigrateAsync();
+
+        var standardBankPetrolCardDb = scope.ServiceProvider.GetRequiredService<StandardBankPetrolCardDbContext>();
+        await standardBankPetrolCardDb.Database.MigrateAsync();
 
         var categorizationDb = scope.ServiceProvider.GetRequiredService<CategorizationDbContext>();
         await categorizationDb.Database.MigrateAsync();
@@ -130,6 +167,12 @@ public static class ServiceCollectionExtensions
 
         var documentsDb = scope.ServiceProvider.GetRequiredService<DocumentsDbContext>();
         await documentsDb.Database.MigrateAsync();
+
+        var creditCardsDb = scope.ServiceProvider.GetRequiredService<CreditCardsDbContext>();
+        await creditCardsDb.Database.MigrateAsync();
+
+        var transfersDb = scope.ServiceProvider.GetRequiredService<TransfersDbContext>();
+        await transfersDb.Database.MigrateAsync();
 
         var encryptionMigration = scope.ServiceProvider.GetRequiredService<IDataEncryptionMigrationService>();
         await encryptionMigration.ApplyAsync();

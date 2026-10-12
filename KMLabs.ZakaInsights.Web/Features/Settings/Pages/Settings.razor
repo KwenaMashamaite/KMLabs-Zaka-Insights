@@ -58,6 +58,16 @@
                 </span>
             </button>
             <button type="button"
+                    class="@GetSettingsNavigationClass(SettingsSection.Ai)"
+                    aria-current="@(activeSettingsSection == SettingsSection.Ai ? "page" : null)"
+                    @onclick="() => SelectSettingsSection(SettingsSection.Ai)">
+                <MudIcon Icon="@Icons.Material.Filled.AutoAwesome" />
+                <span>
+                    <strong>AI</strong>
+                    <small>AI preferences</small>
+                </span>
+            </button>
+            <button type="button"
                     class="@GetSettingsNavigationClass(SettingsSection.DocumentSecurity)"
                     aria-current="@(activeSettingsSection == SettingsSection.DocumentSecurity ? "page" : null)"
                     @onclick="() => SelectSettingsSection(SettingsSection.DocumentSecurity)">
@@ -346,33 +356,6 @@
                                        Color="Color.Primary" />
                         </div>
 
-                        <div class="delivery-report-selection">
-                            <div>
-                                <strong>Report type</strong>
-                                <span>Choose which budget report is attached to the automated email.</span>
-                            </div>
-                            <MudSelect T="BudgetDocumentDeliveryReportSelection"
-                                       Label="Document type"
-                                       Variant="Variant.Outlined"
-                                       Value="deliveryReportSelection"
-                                       ValueChanged="SetDeliveryReportSelection">
-                                <MudSelectItem T="BudgetDocumentDeliveryReportSelection" Value="BudgetDocumentDeliveryReportSelection.Standard">Standard</MudSelectItem>
-                                <MudSelectItem T="BudgetDocumentDeliveryReportSelection"
-                                               Value="BudgetDocumentDeliveryReportSelection.Advanced"
-                                               Disabled="@(!isAdvancedReportsEnabled)">Advanced</MudSelectItem>
-                                <MudSelectItem T="BudgetDocumentDeliveryReportSelection"
-                                               Value="BudgetDocumentDeliveryReportSelection.Both"
-                                               Disabled="@(!isAdvancedReportsEnabled)">Standard and Advanced</MudSelectItem>
-                            </MudSelect>
-                            <p>@DeliveryReportDescription</p>
-                            @if (!isAdvancedReportsEnabled)
-                            {
-                                <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true">
-                                    Advanced reports are not currently available. Existing Advanced delivery preferences will use the Standard report until the feature is enabled.
-                                </MudAlert>
-                            }
-                        </div>
-
                         @if (!usesDefaultDeliverySchedule)
                         {
                             <div class="delivery-schedule-editor">
@@ -397,7 +380,7 @@
                         <div class="delivery-schedule-actions">
                             <MudButton Variant="Variant.Filled"
                                        Color="Color.Primary"
-                                       Disabled="@(isSavingDeliverySettings || !HasDeliveryScheduleChanges || HasUnavailableDeliveryReportSelection)"
+                                       Disabled="@(isSavingDeliverySettings || !HasDeliveryScheduleChanges)"
                                        OnClick="SaveDeliverySettingsAsync">
                                 @(isSavingDeliverySettings ? "Saving..." : "Save delivery schedule")
                             </MudButton>
@@ -599,8 +582,152 @@
                                                          Disabled="@(isLoadingFinancialSettings || isSavingFinancialSettings)"
                                                          Color="Color.Primary" />
                                         </div>
+
+                                        <div class="settings-row">
+                                            <div>
+                                                <strong>Benefits</strong>
+                                                <span>Include employer-funded petrol-card usage and vehicle activity in generated reports.</span>
+                                            </div>
+                                            <MudCheckBox T="bool"
+                                                         Value="includeBenefits"
+                                                         ValueChanged="SetBenefitsAsync"
+                                                         Disabled="@(isLoadingFinancialSettings || isSavingFinancialSettings)"
+                                                         Color="Color.Primary" />
+                                        </div>
+
+                                        <div class="settings-row">
+                                            <div>
+                                                <strong>AI insights</strong>
+                                                <span>Include tailored interpretations, key insights and recommendations in generated reports.</span>
+                                            </div>
+                                            <MudCheckBox T="bool"
+                                                         Value="includeAiInsights"
+                                                         ValueChanged="SetAiInsightsAsync"
+                                                         Disabled="@(isLoadingFinancialSettings || isSavingFinancialSettings || !isAiInsightsEnabled)"
+                                                         Color="Color.Primary" />
+                                        </div>
+                                        @if (!isAiInsightsEnabled)
+                                        {
+                                            <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true">
+                                                AI insights are not currently available.
+                                            </MudAlert>
+                                        }
                                     </div>
                                 </div>
+                            </MudPaper>
+                        }
+                    </div>
+                </div>
+            }
+            else if (activeSettingsSection == SettingsSection.Ai)
+            {
+                <div class="grouped-settings-layout">
+                    <nav class="settings-subnavigation" aria-label="AI settings">
+                        <button type="button"
+                                class="@GetAiNavigationClass(AiSettingsSection.FinancialAdvisor)"
+                                aria-current="@(activeAiSection == AiSettingsSection.FinancialAdvisor ? "page" : null)"
+                                @onclick="() => SelectAiSection(AiSettingsSection.FinancialAdvisor)">
+                            <strong>Financial advisor</strong>
+                        </button>
+                        @if (isPersistentChatHistoryEnabled)
+                        {
+                            <button type="button"
+                                    class="@GetAiNavigationClass(AiSettingsSection.ChatHistory)"
+                                    aria-current="@(activeAiSection == AiSettingsSection.ChatHistory ? "page" : null)"
+                                    @onclick="() => SelectAiSection(AiSettingsSection.ChatHistory)">
+                                <strong>Chat history</strong>
+                            </button>
+                        }
+                    </nav>
+
+                    <div class="grouped-settings-content">
+                        @if (activeAiSection == AiSettingsSection.FinancialAdvisor)
+                        {
+                            <MudPaper Class="settings-panel" Elevation="0">
+                                <div class="settings-panel-header">
+                                    <div>
+                                        <h2>Financial advisor</h2>
+                                        <p>Control whether ZakaInsights can provide guidance based on your financial data.</p>
+                                    </div>
+                                </div>
+
+                                @if (isLoadingAiSettings)
+                                {
+                                    <AppLoading Message="Loading AI settings..." Compact="true" />
+                                }
+                                else
+                                {
+                                    <div class="report-setting-panel">
+                                        <div class="settings-row">
+                                            <div>
+                                                <strong>Financial guidance</strong>
+                                                <span>Allow ZakaInsights to suggest practical ways to improve your spending, budgets, savings and debt position.</span>
+                                            </div>
+                                            <MudSwitch T="bool"
+                                                       Value="isFinancialAdvisorEnabled"
+                                                       ValueChanged="SetFinancialAdvisorEnabledAsync"
+                                                       Disabled="@(isLoadingAiSettings || isSavingAiSettings)"
+                                                       Color="Color.Primary" />
+                                        </div>
+                                    </div>
+
+                                    <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true">
+                                        AI-generated guidance is for informational purposes only and is not financial advice. Consider consulting a qualified financial professional before making important financial decisions.
+                                    </MudAlert>
+                                }
+
+                                @if (!string.IsNullOrWhiteSpace(aiSettingsSuccessMessage))
+                                {
+                                    <MudAlert Severity="Severity.Success" Variant="Variant.Outlined" Dense="true">
+                                        @aiSettingsSuccessMessage
+                                    </MudAlert>
+                                }
+                            </MudPaper>
+                        }
+                        else if (activeAiSection == AiSettingsSection.ChatHistory && isPersistentChatHistoryEnabled)
+                        {
+                            <MudPaper Class="settings-panel" Elevation="0">
+                                <div class="settings-panel-header">
+                                    <div>
+                                        <h2>Chat history</h2>
+                                        <p>Control how long your completed conversations remain available across devices and server restarts.</p>
+                                    </div>
+                                </div>
+
+                                @if (isLoadingAiSettings)
+                                {
+                                    <AppLoading Message="Loading AI settings..." Compact="true" />
+                                }
+                                else
+                                {
+                                    <div class="report-setting-panel">
+                                        <div class="settings-row">
+                                            <div>
+                                                <strong>History duration</strong>
+                                                <span>Conversations older than the selected duration are permanently deleted. Never keeps them until you delete them.</span>
+                                            </div>
+                                            <MudSelect T="ChatHistoryRetentionPeriod"
+                                                       Label="Keep chat history"
+                                                       Variant="Variant.Outlined"
+                                                       Value="chatHistoryRetentionPeriod"
+                                                       ValueChanged="SetChatHistoryRetentionPeriodAsync"
+                                                       Disabled="@(isLoadingAiSettings || isSavingAiSettings)"
+                                                       Style="width: 220px; max-width: 100%;">
+                                                <MudSelectItem T="ChatHistoryRetentionPeriod" Value="ChatHistoryRetentionPeriod.Never">Never</MudSelectItem>
+                                                <MudSelectItem T="ChatHistoryRetentionPeriod" Value="ChatHistoryRetentionPeriod.TwentyFourHours">24 hours</MudSelectItem>
+                                                <MudSelectItem T="ChatHistoryRetentionPeriod" Value="ChatHistoryRetentionPeriod.OneWeek">1 week</MudSelectItem>
+                                                <MudSelectItem T="ChatHistoryRetentionPeriod" Value="ChatHistoryRetentionPeriod.OneMonth">1 month</MudSelectItem>
+                                            </MudSelect>
+                                        </div>
+                                    </div>
+
+                                    @if (!string.IsNullOrWhiteSpace(aiSettingsSuccessMessage))
+                                    {
+                                        <MudAlert Severity="Severity.Success" Variant="Variant.Outlined" Dense="true">
+                                            @aiSettingsSuccessMessage
+                                        </MudAlert>
+                                    }
+                                }
                             </MudPaper>
                         }
                     </div>

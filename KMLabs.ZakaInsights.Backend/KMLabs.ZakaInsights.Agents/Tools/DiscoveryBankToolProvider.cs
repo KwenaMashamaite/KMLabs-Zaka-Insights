@@ -12,7 +12,7 @@ namespace KMLabs.ZakaInsights.Agents.Tools
     /// <summary>
     /// Exposes Discovery Bank operations as AI-callable tools.
     /// </summary>
-    public sealed class DiscoveryBankToolProvider : IBankToolProvider
+    public sealed class DiscoveryBankToolProvider : IAgentToolProvider
     {
         private readonly IDiscoveryBankService _service;
         private readonly ILogger<DiscoveryBankToolProvider> _logger;
@@ -25,13 +25,13 @@ namespace KMLabs.ZakaInsights.Agents.Tools
             _logger = logger;
         }
 
-        public string BankName => FinancialProviders.DiscoveryName;
+        public string ProviderName => FinancialProviders.DiscoveryName;
 
         public IReadOnlyList<AIFunction> GetTools() =>
         [
-            AIFunctionFactory.Create(GetAccountsAsync),
-            AIFunctionFactory.Create(GetTransactionsAsync),
-            AIFunctionFactory.Create(GetTransactionSummariesAsync)
+            AIFunctionFactory.Create(GetAccountsAsync, "GetDiscoveryAccounts"),
+            AIFunctionFactory.Create(GetTransactionsAsync, "GetDiscoveryTransactions"),
+            AIFunctionFactory.Create(GetTransactionSummariesAsync, "GetDiscoveryTransactionSummaries")
         ];
 
         [Description("Gets the user's imported Discovery Bank accounts, including account numbers and account types.")]
@@ -71,6 +71,9 @@ namespace KMLabs.ZakaInsights.Agents.Tools
 
             return Serialize(transactions.Select(t => new
             {
+                Provider = "discovery",
+                t.Id,
+                t.AccountNumber,
                 t.Date,
                 t.Type,
                 t.Details,

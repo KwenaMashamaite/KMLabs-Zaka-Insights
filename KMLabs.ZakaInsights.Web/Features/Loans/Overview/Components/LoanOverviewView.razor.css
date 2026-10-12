@@ -1,0 +1,133 @@
+.loan-overview-content {
+    display: grid;
+    gap: 18px;
+}
+
+.loan-overview-summary {
+    display: grid;
+    gap: 10px;
+}
+
+.loan-overview-summary h3,
+.loan-overview-heading h3 {
+    margin: 0;
+    color: var(--app-muted);
+    font-size: .82rem;
+    font-weight: 850;
+    text-transform: none;
+}
+
+.loan-overview-heading > span {
+    color: var(--app-muted);
+    font-size: .76rem;
+    font-weight: 800;
+}
+
+.loan-overview-total-card {
+    min-height: 104px;
+    display: grid;
+    align-content: center;
+    justify-items: start;
+    gap: 8px;
+    padding: 18px 20px;
+    background: var(--app-surface-soft);
+    border: 1px solid var(--app-border);
+    border-radius: 10px;
+}
+
+.loan-overview-total-card > span {
+    color: var(--app-muted);
+    font-size: .76rem;
+    font-weight: 800;
+}
+
+.loan-overview-total-card > strong {
+    color: var(--app-text);
+    font-size: 2rem;
+    font-weight: 920;
+    line-height: 1.1;
+}
+
+.loan-overview-breakdown {
+    min-width: 0;
+    padding: 20px;
+    background: var(--app-surface);
+    border: 1px solid var(--app-border);
+    border-radius: 10px;
+}
+
+.loan-overview-heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 18px;
+}
+
+.loan-overview-chart-layout {
+    width: min(100%, 760px);
+    min-height: 350px;
+    display: grid;
+    grid-template-columns: minmax(320px, 1.2fr) minmax(220px, .8fr);
+    align-items: center;
+    gap: 34px;
+    margin: 0 auto;
+}
+
+.loan-overview-chart {
+    min-width: 0;
+}
+
+.loan-overview-legend {
+    display: grid;
+    gap: 22px;
+}
+
+.loan-overview-legend-item {
+    min-width: 0;
+    display: grid;
+    grid-template-columns: 10px minmax(0, 1fr);
+    align-items: start;
+    gap: 12px;
+}
+
+.loan-overview-legend-item > i {
+    width: 10px;
+    height: 10px;
+    margin-top: 4px;
+    border-radius: 50%;
+}
+
+.loan-overview-legend-item > div {
+    min-width: 0;
+    display: grid;
+    justify-items: start;
+    gap: 5px;
+}
+
+.loan-overview-legend-item span,
+.loan-overview-legend-item strong {
+    color: var(--app-text);
+    font-size: .88rem;
+    font-weight: 900;
+}
+
+.loan-overview-legend-item small {
+    color: var(--app-muted);
+    font-size: .76rem;
+    font-weight: 700;
+}
+
+@media (max-width: 720px) {
+    .loan-overview-total-card > strong {
+        font-size: 1.6rem;
+    }
+
+    .loan-overview-chart-layout {
+        grid-template-columns: 1fr;
+        gap: 12px;
+    }
+
+    .loan-overview-legend {
+        grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    }
+}

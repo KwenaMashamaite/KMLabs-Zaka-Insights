@@ -415,7 +415,8 @@ internal sealed class SettingsControllerIntegrationTests : AuthenticatedIntegrat
         new BudgetReportContentSettings(
             includeBudgets: true,
             includeIncomeBreakdown: false,
-            includeTransactionsBreakdown: true),
+            includeTransactionsBreakdown: true,
+            includeAiInsights: true),
         SavingsContributionPeriod.ThreeMonths);
     private static readonly NotificationSettings Notifications = new(
         true,
@@ -429,7 +430,6 @@ internal sealed class SettingsControllerIntegrationTests : AuthenticatedIntegrat
         25,
         new TimeOnly(8, 0),
         "Africa/Johannesburg",
-        BudgetDocumentDeliveryReportSelection.Both,
         true);
     private static readonly PaySlipUploadReminderSettings Reminders = new(
         true,
@@ -446,6 +446,23 @@ internal sealed class SettingsControllerIntegrationTests : AuthenticatedIntegrat
     [SetUp]
     public void ConfigureSettings()
     {
+        Factory.ChatHistoryService.PersistentStorageEnabled.Returns(true);
+        Factory.UserSettingsService
+            .GetChatHistoryRetentionPeriodAsync(Arg.Any<CancellationToken>())
+            .Returns(ChatHistoryRetentionPeriod.OneWeek);
+        Factory.UserSettingsService
+            .IsFinancialAdvisorEnabledAsync(Arg.Any<CancellationToken>())
+            .Returns(true);
+        Factory.UserSettingsService
+            .UpdateChatHistoryRetentionPeriodAsync(
+                Arg.Any<ChatHistoryRetentionPeriod>(),
+                Arg.Any<CancellationToken>())
+            .Returns(call => call.Arg<ChatHistoryRetentionPeriod>());
+        Factory.UserSettingsService
+            .UpdateFinancialAdvisorEnabledAsync(
+                Arg.Any<bool>(),
+                Arg.Any<CancellationToken>())
+            .Returns(call => call.Arg<bool>());
         Factory.UserSettingsService.GetFinancialSettingsAsync(Arg.Any<CancellationToken>())
             .Returns(Financial);
         Factory.UserSettingsService.UpdateFinancialSettingsAsync(
@@ -499,10 +516,102 @@ internal sealed class SettingsControllerIntegrationTests : AuthenticatedIntegrat
     [TestCase("GET", "/api/settings/document-password")]
     [TestCase("PUT", "/api/settings/document-password")]
     [TestCase("POST", "/api/settings/document-password/reset-code")]
+    [TestCase("GET", "/api/settings/ai")]
+    [TestCase("PUT", "/api/settings/ai")]
     public async Task Endpoint_WithoutAccessToken_ReturnsUnauthorized(string method, string path)
     {
         var response = await Client.SendAsync(new HttpRequestMessage(new HttpMethod(method), path));
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
+    }
+
+    [Test]
+    public async Task AiSettings_Get_ReturnsEveryAiPreference()
+    {
+        using var request = AuthorizedRequest(HttpMethod.Get, "/api/settings/ai");
+
+        var response = await Client.SendAsync(request);
+        var result = (await ReadAsync<AiSettings>(response)).Data;
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+            Assert.That(result, Is.Not.Null);
+            Assert.That(result!.PersistentChatHistoryEnabled, Is.True);
+            Assert.That(
+                result.ChatHistoryRetentionPeriod,
+                Is.EqualTo(ChatHistoryRetentionPeriod.OneWeek));
+            Assert.That(result.FinancialAdvisorEnabled, Is.True);
+        });
+    }
+
+    [Test]
+    public async Task AiSettings_Update_StoresRetentionAndDeletesExpiredHistory()
+    {
+        var update = new UpdateAiSettingsRequest(
+            ChatHistoryRetentionPeriod.TwentyFourHours,
+            false);
+        using var request = AuthorizedRequest(HttpMethod.Put, "/api/settings/ai", update);
+
+        var response = await Client.SendAsync(request);
+        var result = (await ReadAsync<AiSettings>(response)).Data;
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+            Assert.That(result, Is.Not.Null);
+            Assert.That(
+                result!.ChatHistoryRetentionPeriod,
+                Is.EqualTo(ChatHistoryRetentionPeriod.TwentyFourHours));
+            Assert.That(result.FinancialAdvisorEnabled, Is.False);
+        });
+        _ = Factory.UserSettingsService.Received(1)
+            .UpdateChatHistoryRetentionPeriodAsync(
+                ChatHistoryRetentionPeriod.TwentyFourHours,
+                Arg.Any<CancellationToken>());
+        _ = Factory.UserSettingsService.Received(1)
+            .UpdateFinancialAdvisorEnabledAsync(
+                false,
+                Arg.Any<CancellationToken>());
+        _ = Factory.ChatHistoryService.Received(1)
+            .DeleteExpiredAsync(
+                Arg.Any<string>(),
+                ChatHistoryRetentionPeriod.TwentyFourHours,
+                Arg.Any<CancellationToken>());
+    }
+
+    [Test]
+    public async Task AiSettings_Update_WhenPersistentHistoryIsDisabled_UpdatesAdvisorOnly()
+    {
+        Factory.ChatHistoryService.PersistentStorageEnabled.Returns(false);
+        var update = new UpdateAiSettingsRequest(
+            ChatHistoryRetentionPeriod.OneMonth,
+            true);
+        using var request = AuthorizedRequest(HttpMethod.Put, "/api/settings/ai", update);
+
+        var response = await Client.SendAsync(request);
+        var result = (await ReadAsync<AiSettings>(response)).Data;
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+            Assert.That(result, Is.Not.Null);
+            Assert.That(result!.PersistentChatHistoryEnabled, Is.False);
+            Assert.That(result.ChatHistoryRetentionPeriod, Is.EqualTo(ChatHistoryRetentionPeriod.OneWeek));
+            Assert.That(result.FinancialAdvisorEnabled, Is.True);
+        });
+        _ = Factory.UserSettingsService.Received(1)
+            .UpdateFinancialAdvisorEnabledAsync(
+                true,
+                Arg.Any<CancellationToken>());
+        _ = Factory.UserSettingsService.DidNotReceive()
+            .UpdateChatHistoryRetentionPeriodAsync(
+                Arg.Any<ChatHistoryRetentionPeriod>(),
+                Arg.Any<CancellationToken>());
+        _ = Factory.ChatHistoryService.DidNotReceive()
+            .DeleteExpiredAsync(
+                Arg.Any<string>(),
+                Arg.Any<ChatHistoryRetentionPeriod>(),
+                Arg.Any<CancellationToken>());
     }
 
     [Test]
@@ -520,7 +629,8 @@ internal sealed class SettingsControllerIntegrationTests : AuthenticatedIntegrat
                 includeBudgets: true,
                 includeIncomeBreakdown: true,
                 includeTransactionsBreakdown: false,
-                includeSavingsBreakdown: false),
+                includeSavingsBreakdown: false,
+                includeBenefits: false),
             SavingsContributionPeriod.SixMonths);
         using var updateRequest = AuthorizedRequest(HttpMethod.Put, "/api/settings/financial", update);
         var updateResponse = await Client.SendAsync(updateRequest);
@@ -635,8 +745,7 @@ internal sealed class SettingsControllerIntegrationTests : AuthenticatedIntegrat
         var update = new UpdateBudgetDocumentDeliverySettings(
             false,
             26,
-            new TimeOnly(8, 30),
-            BudgetDocumentDeliveryReportSelection.Both);
+            new TimeOnly(8, 30));
         using var updateRequest = AuthorizedRequest(
             HttpMethod.Put,
             "/api/settings/budget-document-delivery",
@@ -648,7 +757,6 @@ internal sealed class SettingsControllerIntegrationTests : AuthenticatedIntegrat
             Assert.That(saved.DayOfMonth, Is.EqualTo(26));
             Assert.That(saved.RunAt, Is.EqualTo(new TimeOnly(8, 30)));
             Assert.That(saved.TimeZoneId, Is.EqualTo("Africa/Johannesburg"));
-            Assert.That(saved.ReportSelection, Is.EqualTo(BudgetDocumentDeliveryReportSelection.Both));
             Assert.That(saved.CurrentReportWillBeResent, Is.True);
         });
         await Factory.BudgetDocumentDeliverySettingsService.Received(1).UpdateAsync(
@@ -670,8 +778,7 @@ internal sealed class SettingsControllerIntegrationTests : AuthenticatedIntegrat
             new UpdateBudgetDocumentDeliverySettings(
                 false,
                 31,
-                new TimeOnly(8, 0),
-                BudgetDocumentDeliveryReportSelection.Standard));
+                new TimeOnly(8, 0)));
 
         var response = await Client.SendAsync(request);
 

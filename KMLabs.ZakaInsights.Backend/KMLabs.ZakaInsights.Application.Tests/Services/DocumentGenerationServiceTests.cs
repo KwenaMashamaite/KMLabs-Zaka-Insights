@@ -1,6 +1,8 @@
 using KMLabs.ZakaInsights.Application.Exceptions;
 using KMLabs.ZakaInsights.Application.Interfaces;
+using KMLabs.ZakaInsights.Application.Models;
 using KMLabs.ZakaInsights.Application.Services;
+using KMLabs.ZakaInsights.DTOs.Benefits;
 using KMLabs.ZakaInsights.DTOs.Budgets;
 using KMLabs.ZakaInsights.DTOs.Documents;
 using KMLabs.ZakaInsights.DTOs.Features;
@@ -18,9 +20,11 @@ public sealed class DocumentGenerationServiceTests
     private IBudgetService _budgetService = null!;
     private ISalaryService _salaryService = null!;
     private ISavingsService _savingsService = null!;
+    private IBenefitsService _benefitsService = null!;
     private IUserSettingsService _userSettingsService = null!;
     private IDocumentService _documentService = null!;
     private IFeatureAvailabilityService _featureAvailability = null!;
+    private IBudgetAnalysisAgent _budgetAnalysisAgent = null!;
     private DocumentGenerationService _service = null!;
 
     [SetUp]
@@ -29,9 +33,11 @@ public sealed class DocumentGenerationServiceTests
         _budgetService = Substitute.For<IBudgetService>();
         _salaryService = Substitute.For<ISalaryService>();
         _savingsService = Substitute.For<ISavingsService>();
+        _benefitsService = Substitute.For<IBenefitsService>();
         _userSettingsService = Substitute.For<IUserSettingsService>();
         _documentService = Substitute.For<IDocumentService>();
         _featureAvailability = Substitute.For<IFeatureAvailabilityService>();
+        _budgetAnalysisAgent = Substitute.For<IBudgetAnalysisAgent>();
         _userSettingsService.GetFinancialSettingsAsync(Arg.Any<CancellationToken>())
             .Returns(new FinancialSettings(true, true, SpendingAnalysisPeriod.PreviousMonth));
         _savingsService.GetSavingsAccountsAsync(Arg.Any<CancellationToken>())
@@ -40,13 +46,20 @@ public sealed class DocumentGenerationServiceTests
             .Returns(Array.Empty<SavingsAccountMovement>());
         _savingsService.GetGoalsAsync(Arg.Any<CancellationToken>())
             .Returns(Array.Empty<SavingsGoal>());
+        _savingsService.GetGoalsAsOfAsync(
+                Arg.Any<DateTime>(),
+                Arg.Any<CancellationToken>())
+            .Returns(Array.Empty<SavingsGoal>());
+        _benefitsService.GetPetrolCardsAsync(Arg.Any<CancellationToken>())
+            .Returns(Array.Empty<PetrolCardBenefit>());
         _service = new DocumentGenerationService(
             _budgetService,
             _salaryService,
             _savingsService,
+            _benefitsService,
             _userSettingsService,
             _documentService,
-            Substitute.For<IBudgetAnalysisAgent>(),
+            _budgetAnalysisAgent,
             _featureAvailability);
     }
 
@@ -84,7 +97,7 @@ public sealed class DocumentGenerationServiceTests
             .Returns("secret");
         _budgetService.GetBudgetsAsync(Arg.Any<CancellationToken>())
             .Returns([budget]);
-        var storageKey = $"budget-document:v15:{budget.Id}:{budget.Month:yyyy-MM}:Standard:spending-PreviousMonth:savings-PreviousMonth:income-True:transactions-True:savings-content-True";
+        var storageKey = $"budget-document:v22:{budget.Id}:{budget.Month:yyyy-MM}:spending-PreviousMonth:savings-PreviousMonth:income-True:transactions-True:savings-content-True:benefits-True:ai-insights-False";
         _documentService.GetByStorageKeyAsync(
                 storageKey,
                 Arg.Any<CancellationToken>())
@@ -120,21 +133,6 @@ public sealed class DocumentGenerationServiceTests
 
         Assert.That(result, Has.Count.EqualTo(1));
         Assert.That(result.Single().PeriodEnd, Is.EqualTo(yesterday));
-    }
-
-    [Test]
-    public void GenerateAsync_WhenAdvancedReportsAreDisabled_Throws()
-    {
-        _featureAvailability
-            .IsEnabledAsync(FeatureNames.AdvancedBudgetReports, Arg.Any<CancellationToken>())
-            .Returns(false);
-
-        var exception = Assert.ThrowsAsync<InvalidOperationException>(
-            () => _service.GenerateAsync("document-id", BudgetReportType.Advanced));
-
-        Assert.That(
-            exception!.Message,
-            Is.EqualTo("Advanced budget reports are not currently available."));
     }
 
     [Test]
@@ -235,7 +233,7 @@ public sealed class DocumentGenerationServiceTests
     }
 
     [Test]
-    public async Task GenerateDeliverableAsync_WithOptionalReportSectionsDisabled_OmitsIncomeTransactionAndSavingsPages()
+    public async Task GenerateDeliverableAsync_WithOptionalBreakdownsDisabledAndAiUnavailable_OmitsOptionalSections()
     {
         var month = new DateTime(2020, 1, 1);
         var budget = CreateBudget(9, month) with
@@ -261,7 +259,9 @@ public sealed class DocumentGenerationServiceTests
                     includeBudgets: true,
                     includeIncomeBreakdown: false,
                     includeTransactionsBreakdown: false,
-                    includeSavingsBreakdown: false)));
+                    includeSavingsBreakdown: false,
+                    includeAiInsights: true,
+                    includeBenefits: false)));
         _budgetService.GetBudgetsAsync(Arg.Any<CancellationToken>())
             .Returns([budget]);
         _budgetService.GetBudgetItemsAsync(Arg.Any<CancellationToken>())
@@ -309,10 +309,253 @@ public sealed class DocumentGenerationServiceTests
             Assert.That(reportText, Does.Not.Contain("Transaction appendix"));
             Assert.That(reportText, Does.Not.Contain("Savings account health"));
             Assert.That(reportText, Does.Not.Contain("Savings progress"));
+            Assert.That(reportText, Does.Not.Contain("Key insights"));
+            Assert.That(reportText, Does.Not.Contain("Recommendations"));
         });
         await _savingsService.DidNotReceive().GetSavingsAccountsAsync(Arg.Any<CancellationToken>());
         await _savingsService.DidNotReceive().GetAccountMovementsAsync(Arg.Any<CancellationToken>());
         await _savingsService.DidNotReceive().GetGoalsAsync(Arg.Any<CancellationToken>());
+        await _savingsService.DidNotReceive().GetGoalsAsOfAsync(
+            Arg.Any<DateTime>(),
+            Arg.Any<CancellationToken>());
+        await _benefitsService.DidNotReceive().GetPetrolCardsAsync(Arg.Any<CancellationToken>());
+        await _budgetAnalysisAgent.DidNotReceive().AnalyzeAsync(
+            Arg.Any<BudgetAnalysisInput>(),
+            Arg.Any<CancellationToken>());
+    }
+
+    [Test]
+    public async Task GenerateDeliverableAsync_WithBenefitsEnabled_IncludesMatchingPetrolCardDetails()
+    {
+        var month = new DateTime(2020, 1, 1);
+        var budget = CreateBudget(29, month) with
+        {
+            PeriodEndDate = month.AddMonths(1).AddDays(-1)
+        };
+        var budgetItem = CreateIncomeBudgetItem(budget) with
+        {
+            Id = 41,
+            Name = "Household",
+            IsSystemGenerated = false,
+            Amount = 1_000m,
+            SpentAmount = 800m
+        };
+        var vehicle = new PetrolCardVehicle(
+            "Toyota Corolla 1.8 XS",
+            "JN 42 TR GP",
+            84_126,
+            84_738,
+            612,
+            55m,
+            "Unleaded petrol");
+        var usage = new PetrolCardUsage(612, 18.4m, 7.9m, 12.7m);
+        var transactions = new PetrolCardTransaction[]
+        {
+            new(
+                1,
+                new DateTime(2020, 1, 5),
+                null,
+                "Fuel purchase - Shell Bryanston",
+                "Shell Bryanston",
+                "Bryanston",
+                "Shell",
+                84_430,
+                304,
+                18.4m,
+                1_410.20m,
+                null,
+                null,
+                76.64m,
+                null,
+                null),
+            new(
+                2,
+                new DateTime(2020, 1, 30),
+                null,
+                "Administration fee",
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                117.60m,
+                null,
+                null,
+                null,
+                null,
+                null)
+        };
+        _userSettingsService.GetDocumentPasswordAsync(Arg.Any<CancellationToken>())
+            .Returns("secret");
+        _budgetService.GetBudgetsAsync(Arg.Any<CancellationToken>())
+            .Returns([budget]);
+        _budgetService.GetBudgetItemsAsync(Arg.Any<CancellationToken>())
+            .Returns([budgetItem]);
+        _budgetService.GetBudgetItemTransactionsAsync(
+                budgetItem.Id,
+                Arg.Any<CancellationToken>())
+            .Returns(Array.Empty<BudgetTransaction>());
+        _benefitsService.GetPetrolCardsAsync(Arg.Any<CancellationToken>())
+            .Returns(
+            [
+                new PetrolCardBenefit(
+                    1,
+                    "Standard Bank",
+                    2_000m,
+                    [
+                        new PetrolCardStatement(
+                            1,
+                            month.AddMonths(-1),
+                            "KMLabs",
+                            1_200m,
+                            new DateTime(2020, 1, 2, 8, 0, 0, DateTimeKind.Utc),
+                            10,
+                            vehicle,
+                            usage with { LitresFuelled = 15.2m },
+                            []),
+                        new PetrolCardStatement(
+                            2,
+                            month,
+                            "KMLabs",
+                            1_527.80m,
+                            new DateTime(2020, 2, 2, 8, 0, 0, DateTimeKind.Utc),
+                            11,
+                            vehicle,
+                            usage,
+                            transactions)
+                    ])
+            ]);
+
+        byte[]? generatedPdf = null;
+        _documentService.ProtectGeneratedAsync(
+                Arg.Any<Stream>(),
+                Arg.Any<string>(),
+                Arg.Any<string?>(),
+                Arg.Any<CancellationToken>())
+            .Returns(callInfo =>
+            {
+                var stream = callInfo.ArgAt<Stream>(0);
+                using var content = new MemoryStream();
+                stream.CopyTo(content);
+                generatedPdf = content.ToArray();
+                return new DocumentDownload(
+                    generatedPdf,
+                    "application/pdf",
+                    "report.pdf");
+            });
+
+        await _service.GenerateDeliverableAsync($"budget-{budget.Id}-{budget.Month:yyyy-MM}");
+
+        using var document = PdfDocument.Open(generatedPdf!);
+        var reportText = string.Join('\n', document.GetPages().Select(page => page.Text));
+        Assert.Multiple(() =>
+        {
+            Assert.That(reportText, Does.Contain("Benefits overview"));
+            Assert.That(reportText, Does.Contain("Petrol card performance"));
+            Assert.That(reportText, Does.Contain("Toyota Corolla 1.8 XS"));
+            Assert.That(reportText, Does.Contain("Statement summary"));
+            Assert.That(reportText, Does.Contain("Cost/L"));
+            Assert.That(reportText, Does.Contain("Fuel purchase - Shell Bryanston"));
+            Assert.That(reportText, Does.Contain("18,4 L"));
+            Assert.That(reportText, Does.Contain("Fuel usage trend"));
+            Assert.That(reportText, Does.Not.Contain("Company benefit utilisation"));
+            Assert.That(reportText, Does.Not.Contain("selected statement"));
+            Assert.That(reportText, Does.Not.Contain("imported statements"));
+            Assert.That(reportText, Does.Not.Contain("Fuel efficiency"));
+        });
+        await _benefitsService.Received(1).GetPetrolCardsAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Test]
+    public async Task GenerateDeliverableAsync_WithAiInsightsEnabled_IncludesAdvancedInsightSections()
+    {
+        var month = new DateTime(2020, 1, 1);
+        var budget = CreateBudget(19, month) with
+        {
+            PeriodEndDate = month.AddMonths(1).AddDays(-1)
+        };
+        var budgetItem = CreateIncomeBudgetItem(budget) with
+        {
+            Id = 31,
+            Name = "Household",
+            IsSystemGenerated = false,
+            Amount = 1_000m,
+            SpentAmount = 800m
+        };
+        _userSettingsService.GetDocumentPasswordAsync(Arg.Any<CancellationToken>())
+            .Returns("secret");
+        _userSettingsService.GetFinancialSettingsAsync(Arg.Any<CancellationToken>())
+            .Returns(new FinancialSettings(
+                true,
+                true,
+                SpendingAnalysisPeriod.PreviousMonth,
+                new BudgetReportContentSettings(
+                    includeTransactionsBreakdown: false,
+                    includeSavingsBreakdown: false,
+                    includeAiInsights: true)));
+        _featureAvailability.IsEnabledAsync(
+                FeatureNames.AdvancedBudgetReports,
+                Arg.Any<CancellationToken>())
+            .Returns(true);
+        _budgetService.GetBudgetsAsync(Arg.Any<CancellationToken>())
+            .Returns([budget]);
+        _budgetService.GetBudgetItemsAsync(Arg.Any<CancellationToken>())
+            .Returns([budgetItem]);
+        _budgetService.GetBudgetItemTransactionsAsync(
+                budgetItem.Id,
+                Arg.Any<CancellationToken>())
+            .Returns(Array.Empty<BudgetTransaction>());
+        BudgetAnalysisInput? analysisInput = null;
+        _budgetAnalysisAgent.AnalyzeAsync(
+                Arg.Do<BudgetAnalysisInput>(input => analysisInput = input),
+                Arg.Any<CancellationToken>())
+            .Returns(new BudgetAnalysisInsight(
+                [new BudgetAnalysisNarrative("Executive insight", "Executive detail")],
+                [new BudgetAnalysisNarrative("Key insight", "Key detail")],
+                [new BudgetAnalysisNarrative("Spending insight", "Spending detail")],
+                "Performance interpretation",
+                "Comparison summary",
+                "Daily pattern interpretation",
+                [new BudgetAnalysisNarrative("Recommendation", "Recommendation detail")],
+                "Next period focus"));
+
+        byte[]? generatedPdf = null;
+        _documentService.ProtectGeneratedAsync(
+                Arg.Any<Stream>(),
+                Arg.Any<string>(),
+                Arg.Any<string?>(),
+                Arg.Any<CancellationToken>())
+            .Returns(callInfo =>
+            {
+                var stream = callInfo.ArgAt<Stream>(0);
+                using var content = new MemoryStream();
+                stream.CopyTo(content);
+                generatedPdf = content.ToArray();
+                return new KMLabs.ZakaInsights.Application.Models.DocumentDownload(
+                    generatedPdf,
+                    "application/pdf",
+                    "report.pdf");
+            });
+
+        await _service.GenerateDeliverableAsync($"budget-{budget.Id}-{budget.Month:yyyy-MM}");
+
+        using var document = PdfDocument.Open(generatedPdf!);
+        var reportText = string.Join('\n', document.GetPages().Select(page => page.Text));
+        Assert.Multiple(() =>
+        {
+            Assert.That(reportText, Does.Contain("Executive insight"));
+            Assert.That(reportText, Does.Contain("Key insights"));
+            Assert.That(reportText, Does.Contain("Recommendations"));
+            Assert.That(reportText, Does.Contain("Next period focus"));
+            Assert.That(analysisInput, Is.Not.Null);
+            Assert.That(analysisInput!.PreviousPeriods, Is.Empty);
+            Assert.That(analysisInput.SavingsDataAvailable, Is.False);
+            Assert.That(analysisInput.SavingsGoals, Is.Empty);
+        });
+        await _budgetAnalysisAgent.Received(1).AnalyzeAsync(
+            Arg.Any<BudgetAnalysisInput>(),
+            Arg.Any<CancellationToken>());
     }
 
     [Test]
@@ -409,7 +652,9 @@ public sealed class DocumentGenerationServiceTests
                     null,
                     2_200m)
             ]);
-        _savingsService.GetGoalsAsync(Arg.Any<CancellationToken>())
+        _savingsService.GetGoalsAsOfAsync(
+                Arg.Any<DateTime>(),
+                Arg.Any<CancellationToken>())
             .Returns(
             [
                 new SavingsGoal(
@@ -549,7 +794,9 @@ public sealed class DocumentGenerationServiceTests
         });
         await _savingsService.Received(1).GetSavingsAccountsAsync(Arg.Any<CancellationToken>());
         await _savingsService.Received(1).GetAccountMovementsAsync(Arg.Any<CancellationToken>());
-        await _savingsService.Received(1).GetGoalsAsync(Arg.Any<CancellationToken>());
+        await _savingsService.Received(1).GetGoalsAsOfAsync(
+            new DateTime(2025, 8, 31),
+            Arg.Any<CancellationToken>());
     }
 
     [Test]

@@ -1,4 +1,5 @@
 using KMLabs.ZakaInsights.DTOs.Settings;
+using KMLabs.ZakaInsights.Domain.Settings;
 
 namespace KMLabs.ZakaInsights.Application.Interfaces
 {
@@ -39,6 +40,45 @@ namespace KMLabs.ZakaInsights.Application.Interfaces
         /// <returns>The saved optional email notification preferences.</returns>
         Task<NotificationSettings> UpdateNotificationSettingsAsync(
             UpdateNotificationSettingsRequest request,
+            CancellationToken ct = default);
+
+        /// <summary>
+        /// Gets the signed-in user's retention period for persistent AI conversations.
+        /// </summary>
+        /// <param name="ct">Stops the database query when cancellation is requested.</param>
+        /// <returns>
+        /// The saved retention period, or <see cref="ChatHistoryRetentionPeriod.Never"/>
+        /// when the user has not selected a duration.
+        /// </returns>
+        Task<ChatHistoryRetentionPeriod> GetChatHistoryRetentionPeriodAsync(
+            CancellationToken ct = default);
+
+        /// <summary>
+        /// Validates and updates the signed-in user's retention period for persistent AI conversations.
+        /// </summary>
+        /// <param name="retentionPeriod">The supported retention duration to save.</param>
+        /// <param name="ct">Stops the database update when cancellation is requested.</param>
+        /// <returns>The persisted retention period.</returns>
+        /// <exception cref="InvalidOperationException">The supplied retention value is not supported.</exception>
+        Task<ChatHistoryRetentionPeriod> UpdateChatHistoryRetentionPeriodAsync(
+            ChatHistoryRetentionPeriod retentionPeriod,
+            CancellationToken ct = default);
+
+        /// <summary>
+        /// Indicates whether AI-generated financial guidance is enabled for the signed-in user.
+        /// </summary>
+        /// <param name="ct">Stops the database query when cancellation is requested.</param>
+        /// <returns><see langword="true"/> when the financial advisor is enabled; otherwise <see langword="false"/>.</returns>
+        Task<bool> IsFinancialAdvisorEnabledAsync(CancellationToken ct = default);
+
+        /// <summary>
+        /// Updates whether the signed-in user permits AI-generated financial guidance.
+        /// </summary>
+        /// <param name="enabled">The financial-advisor preference to persist.</param>
+        /// <param name="ct">Stops the database update when cancellation is requested.</param>
+        /// <returns>The persisted financial-advisor preference.</returns>
+        Task<bool> UpdateFinancialAdvisorEnabledAsync(
+            bool enabled,
             CancellationToken ct = default);
 
         /// <summary>

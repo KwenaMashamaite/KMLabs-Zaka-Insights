@@ -22,6 +22,8 @@ namespace KMLabs.ZakaInsights.Web.Features.Documents.Pages
         private string selectedStatementProviderId = FinancialProviders.CapitecKey;
         private string selectedTransactionProviderId = FinancialProviders.DiscoveryKey;
         private string selectedPaySlipProviderId = "Sage";
+        private string selectedBenefitId = "PetrolCard";
+        private string selectedBenefitProviderId = "StandardBank";
         private string? statusMessage;
         private Severity statusSeverity = Severity.Info;
         private IReadOnlyList<StatementUploadFileResult> fileResults = [];
@@ -37,7 +39,9 @@ namespace KMLabs.ZakaInsights.Web.Features.Documents.Pages
             {
                 UploadMode.Statements => StatementUploadService.Providers,
                 UploadMode.Transactions => StatementUploadService.TransactionProviders,
-                _ => StatementUploadService.PaySlipProviders
+                UploadMode.PaySlips => StatementUploadService.PaySlipProviders,
+                UploadMode.Benefits => SelectedBenefit.Providers,
+                _ => []
             };
 
         private string SelectedProviderId =>
@@ -45,8 +49,13 @@ namespace KMLabs.ZakaInsights.Web.Features.Documents.Pages
             {
                 UploadMode.Statements => selectedStatementProviderId,
                 UploadMode.Transactions => selectedTransactionProviderId,
-                _ => selectedPaySlipProviderId
+                UploadMode.PaySlips => selectedPaySlipProviderId,
+                UploadMode.Benefits => selectedBenefitProviderId,
+                _ => string.Empty
             };
+
+        private BenefitUploadOption SelectedBenefit =>
+            StatementUploadService.Benefits.First(benefit => benefit.Id == selectedBenefitId);
 
         private StatementProviderOption SelectedStatementProvider =>
             StatementUploadService.Providers.First(provider => provider.Id == selectedStatementProviderId);
@@ -57,9 +66,15 @@ namespace KMLabs.ZakaInsights.Web.Features.Documents.Pages
         private StatementProviderOption SelectedPaySlipProvider =>
             StatementUploadService.PaySlipProviders.First(provider => provider.Id == selectedPaySlipProviderId);
 
-        private string ProviderLabel => activeUploadMode == UploadMode.PaySlips
-            ? "Provider"
-            : "Bank";
+        private StatementProviderOption SelectedBenefitProvider =>
+            SelectedBenefit.Providers.First(provider => provider.Id == selectedBenefitProviderId);
+
+        private string ProviderLabel => activeUploadMode switch
+        {
+            UploadMode.Statements => "Bank",
+            UploadMode.Transactions => "Bank",
+            _ => "Provider"
+        };
 
         private string SelectedFileLabel => selectedFiles.Count switch
         {
@@ -67,14 +82,18 @@ namespace KMLabs.ZakaInsights.Web.Features.Documents.Pages
             {
                 UploadMode.Statements => "Choose statements",
                 UploadMode.Transactions => "Choose transactions CSV",
-                _ => "Choose payslips"
+                UploadMode.PaySlips => "Choose payslips",
+                UploadMode.Benefits => "Choose benefit statements",
+                _ => "Choose documents"
             },
             1 => selectedFiles[0].Name,
             _ => activeUploadMode switch
             {
                 UploadMode.Statements => $"{selectedFiles.Count} statements selected",
                 UploadMode.Transactions => $"{selectedFiles.Count} transaction files selected",
-                _ => $"{selectedFiles.Count} payslips selected"
+                UploadMode.PaySlips => $"{selectedFiles.Count} payslips selected",
+                UploadMode.Benefits => $"{selectedFiles.Count} benefit statements selected",
+                _ => $"{selectedFiles.Count} documents selected"
             }
         };
 
@@ -83,7 +102,9 @@ namespace KMLabs.ZakaInsights.Web.Features.Documents.Pages
             {
                 UploadMode.Statements => "Drag and drop PDF statements here, or click to browse.",
                 UploadMode.Transactions => "Drag and drop CSV transaction files here, or click to browse.",
-                _ => "Drag and drop PDF payslips here, or click to browse."
+                UploadMode.PaySlips => "Drag and drop PDF payslips here, or click to browse.",
+                UploadMode.Benefits => "Drag and drop PDF benefit statements here, or click to browse.",
+                _ => "Drag and drop documents here, or click to browse."
             }
             : activeUploadMode switch
             {
@@ -98,26 +119,32 @@ namespace KMLabs.ZakaInsights.Web.Features.Documents.Pages
             {
                 UploadMode.Statements => selectedFiles.Count <= 1 ? "Upload statement" : "Upload statements",
                 UploadMode.Transactions => "Upload transactions",
-                _ => selectedFiles.Count <= 1 ? "Upload payslip" : "Upload payslips"
+                UploadMode.PaySlips => selectedFiles.Count <= 1 ? "Upload payslip" : "Upload payslips",
+                UploadMode.Benefits => selectedFiles.Count <= 1 ? "Upload benefit statement" : "Upload benefit statements",
+                _ => "Upload documents"
             };
 
-        private string AcceptedFileTypes => activeUploadMode == UploadMode.Statements
-            ? ".pdf,application/pdf"
-            : activeUploadMode == UploadMode.Transactions
-                ? ".csv,text/csv"
-                : ".pdf,application/pdf";
+        private string AcceptedFileTypes => activeUploadMode == UploadMode.Transactions
+            ? ".csv,text/csv"
+            : ".pdf,application/pdf";
 
-        private string DropZoneAriaLabel => activeUploadMode == UploadMode.Statements
-            ? "Choose or drop a statement"
-            : activeUploadMode == UploadMode.Transactions
-                ? "Choose or drop a transaction CSV"
-                : "Choose or drop a payslip";
+        private string DropZoneAriaLabel => activeUploadMode switch
+        {
+            UploadMode.Statements => "Choose or drop a statement",
+            UploadMode.Transactions => "Choose or drop a transaction CSV",
+            UploadMode.PaySlips => "Choose or drop a payslip",
+            UploadMode.Benefits => "Choose or drop a benefit statement",
+            _ => "Choose or drop a document"
+        };
 
-        private string UploadingText => activeUploadMode == UploadMode.Statements
-            ? "Uploading statements..."
-            : activeUploadMode == UploadMode.Transactions
-                ? "Uploading transactions..."
-                : "Uploading payslips...";
+        private string UploadingText => activeUploadMode switch
+        {
+            UploadMode.Statements => "Uploading statements...",
+            UploadMode.Transactions => "Uploading transactions...",
+            UploadMode.PaySlips => "Uploading payslips...",
+            UploadMode.Benefits => "Uploading benefit statements...",
+            _ => "Uploading documents..."
+        };
 
         private bool IsUploadDisabled =>
             isUploading ||
@@ -170,11 +197,22 @@ namespace KMLabs.ZakaInsights.Web.Features.Documents.Pages
             {
                 selectedTransactionProviderId = providerId;
             }
-            else
+            else if (activeUploadMode == UploadMode.PaySlips)
             {
                 selectedPaySlipProviderId = providerId;
             }
+            else
+            {
+                selectedBenefitProviderId = providerId;
+            }
 
+            await ClearSelectedFileAsync();
+        }
+
+        private async Task OnBenefitChanged(string benefitId)
+        {
+            selectedBenefitId = benefitId;
+            selectedBenefitProviderId = SelectedBenefit.Providers[0].Id;
             await ClearSelectedFileAsync();
         }
 
@@ -265,9 +303,13 @@ namespace KMLabs.ZakaInsights.Web.Features.Documents.Pages
                     UploadMode.Transactions => await StatementUploadService.UploadTransactionsAsync(
                         SelectedTransactionProvider,
                         selectedFiles),
-                    _ => await StatementUploadService.UploadPaySlipsAsync(
+                    UploadMode.PaySlips => await StatementUploadService.UploadPaySlipsAsync(
                         SelectedPaySlipProvider,
-                        selectedFiles)
+                        selectedFiles),
+                    UploadMode.Benefits => await StatementUploadService.UploadBenefitsAsync(
+                        SelectedBenefitProvider,
+                        selectedFiles),
+                    _ => throw new InvalidOperationException("The selected upload type is not supported.")
                 };
 
                 if (result.Success)
@@ -306,7 +348,8 @@ namespace KMLabs.ZakaInsights.Web.Features.Documents.Pages
         {
             Statements,
             Transactions,
-            PaySlips
+            PaySlips,
+            Benefits
         }
     }
 }

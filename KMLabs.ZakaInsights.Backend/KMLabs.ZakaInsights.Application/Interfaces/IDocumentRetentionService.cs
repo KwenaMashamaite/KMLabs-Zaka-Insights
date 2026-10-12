@@ -62,5 +62,23 @@ namespace KMLabs.ZakaInsights.Application.Interfaces
             string fileName,
             string? contentType,
             CancellationToken ct = default);
+
+        /// <summary>
+        /// Imports and retains an employer-provided benefit statement.
+        /// </summary>
+        /// <param name="content">The benefit statement content.</param>
+        /// <param name="benefit">The selected benefit category.</param>
+        /// <param name="provider">The provider that issued the statement.</param>
+        /// <param name="fileName">The file name.</param>
+        /// <param name="contentType">The file content type.</param>
+        /// <param name="ct">A token used to cancel the operation.</param>
+        /// <returns>A task that completes when the statement has been imported and retained.</returns>
+        Task ImportBenefitAsync(
+            Stream content,
+            string benefit,
+            string provider,
+            string fileName,
+            string? contentType,
+            CancellationToken ct = default);
     }
 }

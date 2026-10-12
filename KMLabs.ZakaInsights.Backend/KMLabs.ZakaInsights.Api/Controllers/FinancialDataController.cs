@@ -577,5 +577,74 @@ namespace KMLabs.ZakaInsights.Api.Controllers
 
             return Ok(result);
         }
+
+        /// <summary>Gets customer-defined rules that extend automatic transfer matching.</summary>
+        /// <param name="ct">Stops the request when the client disconnects.</param>
+        /// <returns>The signed-in user's transfer rules.</returns>
+        [HttpGet("transfer-rules")]
+        public async Task<IActionResult> GetTransferRules(CancellationToken ct)
+        {
+            var rules = await _financialDataService.GetTransferRulesAsync(ct);
+            return Ok(ApiResponse<IReadOnlyList<ZInTransferRule>>.SuccessResponse(
+                "Transfer rules retrieved successfully.",
+                rules));
+        }
+
+        /// <summary>Gets the built-in transfer matching rules and their enabled state.</summary>
+        /// <param name="ct">Stops the request when the client disconnects.</param>
+        /// <returns>The transfer rules implemented by the application.</returns>
+        [HttpGet("system-transfer-rules")]
+        public async Task<IActionResult> GetSystemTransferRules(CancellationToken ct)
+        {
+            var rules = await _financialDataService.GetSystemTransferRulesAsync(ct);
+            return Ok(ApiResponse<IReadOnlyList<ZInSystemTransferRule>>.SuccessResponse(
+                "System transfer rules retrieved successfully.",
+                rules));
+        }
+
+        /// <summary>Creates a transfer rule from selected source and destination transactions.</summary>
+        /// <param name="request">The selected accounts, transactions, type, and application scope.</param>
+        /// <param name="ct">Stops the request when the client disconnects.</param>
+        /// <returns>The created transfer rule.</returns>
+        [HttpPost("transfer-rules")]
+        public async Task<IActionResult> CreateTransferRule(
+            [FromBody] SaveZInTransferRuleRequest request,
+            CancellationToken ct)
+        {
+            var rule = await _financialDataService.CreateTransferRuleAsync(request, ct);
+            return Ok(ApiResponse<ZInTransferRule>.SuccessResponse(
+                "Transfer rule created successfully.",
+                rule));
+        }
+
+        /// <summary>Updates a customer-defined transfer matching rule.</summary>
+        /// <param name="ruleId">The rule identifier.</param>
+        /// <param name="request">The replacement rule definition.</param>
+        /// <param name="ct">Stops the request when the client disconnects.</param>
+        /// <returns>The updated transfer rule.</returns>
+        [HttpPut("transfer-rules/{ruleId:int}")]
+        public async Task<IActionResult> UpdateTransferRule(
+            int ruleId,
+            [FromBody] SaveZInTransferRuleRequest request,
+            CancellationToken ct)
+        {
+            var rule = await _financialDataService.UpdateTransferRuleAsync(ruleId, request, ct);
+            return Ok(ApiResponse<ZInTransferRule>.SuccessResponse(
+                "Transfer rule updated successfully.",
+                rule));
+        }
+
+        /// <summary>Deletes a customer-defined transfer matching rule.</summary>
+        /// <param name="ruleId">The rule identifier.</param>
+        /// <param name="ct">Stops the request when the client disconnects.</param>
+        /// <returns>A confirmation after the rule is deleted.</returns>
+        [HttpDelete("transfer-rules/{ruleId:int}")]
+        public async Task<IActionResult> DeleteTransferRule(int ruleId, CancellationToken ct)
+        {
+            await _financialDataService.DeleteTransferRuleAsync(ruleId, ct);
+            return Ok(ApiResponse<object>.SuccessResponse(
+                "Transfer rule deleted successfully.",
+                new { }));
+        }
     }
 }

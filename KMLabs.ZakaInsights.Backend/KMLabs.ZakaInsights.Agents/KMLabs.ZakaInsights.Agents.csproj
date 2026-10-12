@@ -7,19 +7,23 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <EmbeddedResource Include="Instructions\system-instructions.md" />
+    <EmbeddedResource Include="Instructions\zaka-insights-agent-instructions.md" />
+    <EmbeddedResource Include="Instructions\financial-data-instructions.md" />
+    <EmbeddedResource Include="Instructions\financial-advisor-instructions.md" />
+    <EmbeddedResource Include="Instructions\financial-guidance-disabled-instructions.md" />
+    <EmbeddedResource Include="Instructions\financial-guidance-enabled-instructions.md" />
     <EmbeddedResource Include="Instructions\budget-analysis-instructions.md" />
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="Microsoft.Agents.AI" Version="1.3.0" />
-    <PackageReference Include="Microsoft.Agents.AI.OpenAI" Version="1.3.0" />
-    <PackageReference Include="Microsoft.Agents.AI.Workflows" Version="1.3.0" />
-    <PackageReference Include="OpenAI" Version="2.10.0" />
+    <PackageReference Include="Microsoft.Agents.AI" Version="1.24.0" />
+    <PackageReference Include="Microsoft.Agents.AI.OpenAI" Version="1.24.0" />
+    <PackageReference Include="OpenAI" Version="2.14.0" />
   </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\KMLabs.ZakaInsights.Application\KMLabs.ZakaInsights.Application.csproj" />
+    <ProjectReference Include="..\KMLabs.ZakaInsights.DataAccess\KMLabs.ZakaInsights.DataAccess.csproj" />
     <ProjectReference Include="..\KMLabs.ZakaInsights.DTOs\KMLabs.ZakaInsights.DTOs.csproj" />
   </ItemGroup>
 

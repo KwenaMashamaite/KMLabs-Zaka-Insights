@@ -52,6 +52,22 @@ namespace KMLabs.ZakaInsights.Web.Features.Documents.Services
                 "api/salary/payslips/import/Sage")
         ];
 
+        /// <inheritdoc />
+        public IReadOnlyList<BenefitUploadOption> Benefits { get; } =
+        [
+            new(
+                "PetrolCard",
+                "Petrol card",
+                [
+                    new(
+                        "StandardBank",
+                        "Standard Bank",
+                        "Standard Bank petrol-card statements.",
+                        "api/benefits/PetrolCard/import/StandardBank",
+                        "api/benefits/PetrolCard/import/StandardBank")
+                ])
+        ];
+
         public async Task<StatementUploadResult> UploadAsync(
             StatementProviderOption provider,
             IReadOnlyCollection<IBrowserFile> files,
@@ -129,6 +145,39 @@ namespace KMLabs.ZakaInsights.Web.Features.Documents.Services
             var importedCount = results.Count(result => result.Success);
             var failedCount = results.Count - importedCount;
             var message = FormatUploadMessage(importedCount, failedCount, results.Count, "transaction file", "transaction files");
+
+            return new StatementUploadResult(importedCount > 0, message, results);
+        }
+
+        /// <inheritdoc />
+        public async Task<StatementUploadResult> UploadBenefitsAsync(
+            StatementProviderOption provider,
+            IReadOnlyCollection<IBrowserFile> files,
+            CancellationToken ct = default)
+        {
+            var results = new List<StatementUploadFileResult>();
+
+            foreach (var file in files)
+            {
+                try
+                {
+                    var result = await UploadFileAsync(provider, file, ct);
+                    results.Add(new StatementUploadFileResult(file.Name, result.Success, result.Message));
+                }
+                catch (Exception ex)
+                {
+                    results.Add(new StatementUploadFileResult(file.Name, false, ex.Message));
+                }
+            }
+
+            var importedCount = results.Count(result => result.Success);
+            var failedCount = results.Count - importedCount;
+            var message = FormatUploadMessage(
+                importedCount,
+                failedCount,
+                results.Count,
+                "benefit statement",
+                "benefit statements");
 
             return new StatementUploadResult(importedCount > 0, message, results);
         }

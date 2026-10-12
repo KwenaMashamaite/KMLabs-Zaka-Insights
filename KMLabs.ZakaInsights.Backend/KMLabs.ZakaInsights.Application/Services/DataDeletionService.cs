@@ -12,6 +12,7 @@ namespace KMLabs.ZakaInsights.Application.Services
         private readonly ICapitecBankService _capitecBankService;
         private readonly IDiscoveryBankService _discoveryBankService;
         private readonly ISavingsService _savingsService;
+        private readonly ILoanService _loanService;
         private readonly IBudgetService _budgetService;
         private readonly ITransactionCategorizationService _transactionCategorizationService;
         private readonly AuthDbContext _authDb;
@@ -23,6 +24,7 @@ namespace KMLabs.ZakaInsights.Application.Services
         /// <param name="capitecBankService">The Capitec Bank data service.</param>
         /// <param name="discoveryBankService">The Discovery Bank data service.</param>
         /// <param name="savingsService">The savings data service.</param>
+        /// <param name="loanService">The loan and credit data service.</param>
         /// <param name="budgetService">The budget data service.</param>
         /// <param name="transactionCategorizationService">The transaction categorization data service.</param>
         /// <param name="authDb">The authentication data context.</param>
@@ -31,6 +33,7 @@ namespace KMLabs.ZakaInsights.Application.Services
             ICapitecBankService capitecBankService,
             IDiscoveryBankService discoveryBankService,
             ISavingsService savingsService,
+            ILoanService loanService,
             IBudgetService budgetService,
             ITransactionCategorizationService transactionCategorizationService,
             AuthDbContext authDb,
@@ -39,6 +42,7 @@ namespace KMLabs.ZakaInsights.Application.Services
             _capitecBankService = capitecBankService;
             _discoveryBankService = discoveryBankService;
             _savingsService = savingsService;
+            _loanService = loanService;
             _budgetService = budgetService;
             _transactionCategorizationService = transactionCategorizationService;
             _authDb = authDb;
@@ -53,6 +57,7 @@ namespace KMLabs.ZakaInsights.Application.Services
                 await _capitecBankService.DeleteUserDataAsync(userId, ct);
                 await _discoveryBankService.DeleteUserDataAsync(userId, ct);
                 await _savingsService.DeleteUserDataAsync(userId, ct);
+                await _loanService.DeleteUserDataAsync(userId, ct);
                 await _budgetService.DeleteUserDataAsync(userId, ct);
                 await _transactionCategorizationService.DeleteUserDataAsync(userId, ct);
                 await DeleteAuthenticationDataAsync(userId, ct);

@@ -46,6 +46,7 @@ namespace KMLabs.ZakaInsights.Application.Services
         private readonly ITransactionCategorizationService _transactionCategorizationService;
         private readonly ISalaryService _salaryService;
         private readonly IUserSettingsService _userSettingsService;
+        private readonly ITransferRuleService _transferRuleService;
         private readonly IBudgetPeriodNotificationService _budgetPeriodNotificationService;
         private readonly IMessageQueuePublisher _messageQueuePublisher;
         private readonly BudgetFinalizationQueueOptions _budgetFinalizationQueueOptions;
@@ -63,6 +64,7 @@ namespace KMLabs.ZakaInsights.Application.Services
         /// <param name="transactionCategorizationService">The transaction categorization service.</param>
         /// <param name="salaryService">The service that provides imported payslip information.</param>
         /// <param name="userSettingsService">The user settings service.</param>
+        /// <param name="transferRuleService">The service that provides customer-defined transfer rules.</param>
         /// <param name="budgetPeriodNotificationService">The budget period notification service.</param>
         /// <param name="messageQueuePublisher">The publisher used for post-finalization document and email work.</param>
         /// <param name="budgetFinalizationQueueOptions">The finalized-budget queue configuration.</param>
@@ -77,6 +79,7 @@ namespace KMLabs.ZakaInsights.Application.Services
             ITransactionCategorizationService transactionCategorizationService,
             ISalaryService salaryService,
             IUserSettingsService userSettingsService,
+            ITransferRuleService transferRuleService,
             IBudgetPeriodNotificationService budgetPeriodNotificationService,
             IMessageQueuePublisher messageQueuePublisher,
             IOptions<BudgetFinalizationQueueOptions> budgetFinalizationQueueOptions,
@@ -91,6 +94,7 @@ namespace KMLabs.ZakaInsights.Application.Services
             _transactionCategorizationService = transactionCategorizationService;
             _salaryService = salaryService;
             _userSettingsService = userSettingsService;
+            _transferRuleService = transferRuleService;
             _budgetPeriodNotificationService = budgetPeriodNotificationService;
             _messageQueuePublisher = messageQueuePublisher;
             _budgetFinalizationQueueOptions = budgetFinalizationQueueOptions.Value;
@@ -1397,14 +1401,24 @@ namespace KMLabs.ZakaInsights.Application.Services
                 .Concat(remainingDiscoveryTransactions)
                 .ToList();
 
+            var transferRules = await _transferRuleService.GetAsync(ct);
+            var matchedUserRuleIndexes = UserTransferRuleMatcher.FindMatchedIndexes(
+                crossBankCandidates
+                    .Select(candidate => candidate.QueryTransaction)
+                    .ToList(),
+                transferRules);
+            var remainingUserRuleCandidates = crossBankCandidates
+                .Where((_, index) => !matchedUserRuleIndexes.Contains(index))
+                .ToList();
+
             var matchedCrossBankIndexes = crossBankTransferMatchingEnabled
                 ? CrossBankTransferMatcher.FindMatchedIndexes(
-                    crossBankCandidates
+                    remainingUserRuleCandidates
                         .Select(candidate => candidate.QueryTransaction)
                         .ToList())
                 : new HashSet<int>();
 
-            transactions.AddRange(crossBankCandidates
+            transactions.AddRange(remainingUserRuleCandidates
                 .Where((_, index) => !matchedCrossBankIndexes.Contains(index))
                 .Select(candidate => candidate.BudgetTransaction)
                 .Where(transaction => transaction.IsMoneyIn == includeMoneyIn));

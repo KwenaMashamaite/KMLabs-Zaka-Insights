@@ -1,0 +1,194 @@
+@using KMLabs.ZakaInsights.DTOs.Agent
+@inject NavigationManager Navigation
+
+<article class="financial-response">
+    @if (!string.IsNullOrWhiteSpace(Response.Summary))
+    {
+        <p class="response-summary">@Response.Summary</p>
+    }
+
+    @if (Response.Metrics.Count > 0)
+    {
+        <section class="response-metrics" aria-label="Key figures">
+            @foreach (var metric in Response.Metrics)
+            {
+                <div class="response-metric @ToneClass(metric.Tone)">
+                    <span class="metric-label">@metric.Label</span>
+                    <strong>@metric.Value</strong>
+                    @if (!string.IsNullOrWhiteSpace(metric.Context))
+                    {
+                        <span class="metric-context">@metric.Context</span>
+                    }
+                </div>
+            }
+        </section>
+    }
+
+    @if (Response.Table is { Columns.Count: > 0, Rows.Count: > 0 } table)
+    {
+        <section class="response-table-section" aria-label="@TableAriaLabel(table)">
+            @if (!string.IsNullOrWhiteSpace(table.Title))
+            {
+                <h3>@table.Title</h3>
+            }
+
+            <div class="response-table-scroll">
+                <table>
+                    <thead>
+                        <tr>
+                            @for (var columnIndex = 0; columnIndex < table.Columns.Count; columnIndex++)
+                            {
+                                var column = table.Columns[columnIndex];
+                                <th class="@(IsNumericColumn(column) ? "numeric" : null)" scope="col">@column</th>
+                            }
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var row in table.Rows)
+                        {
+                            <tr>
+                                @for (var columnIndex = 0; columnIndex < row.Values.Count; columnIndex++)
+                                {
+                                    <td class="@(IsNumericColumn(table.Columns[columnIndex]) ? "numeric" : null)">
+                                        @row.Values[columnIndex]
+                                    </td>
+                                }
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    }
+
+    @if (Response.Details.Count > 0)
+    {
+        <ul class="response-details">
+            @foreach (var detail in Response.Details)
+            {
+                <li>@detail</li>
+            }
+        </ul>
+    }
+
+    @if (Response.Highlights.Count > 0)
+    {
+        <section class="response-highlights" aria-label="Highlights">
+            @foreach (var highlight in Response.Highlights)
+            {
+                <div class="response-highlight @ToneClass(highlight.Tone)">
+                    <span class="highlight-marker" aria-hidden="true"></span>
+                    <div>
+                        <strong>@highlight.Title</strong>
+                        @if (!string.IsNullOrWhiteSpace(highlight.Detail))
+                        {
+                            <p>@highlight.Detail</p>
+                        }
+                    </div>
+                </div>
+            }
+        </section>
+    }
+
+    @if (Response.RelatedPage is not null && CanOpenRelatedPage(Response.RelatedPage))
+    {
+        <div class="response-actions">
+            <button type="button" class="response-link" @onclick="OpenRelatedPage">
+                <span>@RelatedPageLabel(Response.RelatedPage.Page)</span>
+                <MudIcon Icon="@Icons.Material.Rounded.ArrowForward" Size="Size.Small" />
+            </button>
+        </div>
+    }
+
+</article>
+
+@code {
+    /// <summary>
+    /// Gets or sets the semantic financial response to render.
+    /// </summary>
+    [Parameter, EditorRequired]
+    public FinancialChatResponse Response { get; set; } = default!;
+
+    private static string ToneClass(FinancialChatTone tone) => tone switch
+    {
+        FinancialChatTone.Positive => "positive",
+        FinancialChatTone.Warning => "warning",
+        _ => "neutral"
+    };
+
+    private static string TableAriaLabel(FinancialChatTable table) =>
+        string.IsNullOrWhiteSpace(table.Title) ? "Financial results" : table.Title;
+
+    private static string RelatedPageLabel(FinancialChatPage page) => page switch
+    {
+        FinancialChatPage.Transactions => "View transactions",
+        FinancialChatPage.Budgets => "Open budgets",
+        FinancialChatPage.Savings => "Open savings",
+        FinancialChatPage.Accounts => "View accounts",
+        FinancialChatPage.Loans => "Open loans",
+        FinancialChatPage.Reports => "Open reports",
+        _ => "Open page"
+    };
+
+    private static bool IsNumericColumn(string column)
+    {
+        var normalized = column.Trim().ToLowerInvariant();
+        return normalized.Contains("amount", StringComparison.Ordinal) ||
+               normalized.Contains("total", StringComparison.Ordinal) ||
+               normalized.Contains("balance", StringComparison.Ordinal) ||
+               normalized.Contains("movement", StringComparison.Ordinal) ||
+               normalized.Contains("fee", StringComparison.Ordinal) ||
+               normalized.Contains("money in", StringComparison.Ordinal) ||
+               normalized.Contains("money out", StringComparison.Ordinal) ||
+               normalized.Contains("percentage", StringComparison.Ordinal) ||
+               normalized.Contains('%');
+    }
+
+    private static bool CanOpenRelatedPage(FinancialChatRelatedPage relatedPage)
+    {
+        return relatedPage.Page != FinancialChatPage.Transactions ||
+               relatedPage.TransactionReferences.Count > 0;
+    }
+
+    private void OpenRelatedPage()
+    {
+        if (Response.RelatedPage is null)
+        {
+            return;
+        }
+
+        var route = Response.RelatedPage.Page switch
+        {
+            FinancialChatPage.Transactions => BuildTransactionsRoute(Response.RelatedPage),
+            FinancialChatPage.Budgets => "/budgets",
+            FinancialChatPage.Savings => "/savings",
+            FinancialChatPage.Accounts => "/accounts",
+            FinancialChatPage.Loans => "/loans",
+            FinancialChatPage.Reports => "/reports",
+            _ => "/chat"
+        };
+
+        Navigation.NavigateTo(route);
+    }
+
+    private string BuildTransactionsRoute(FinancialChatRelatedPage relatedPage)
+    {
+        if (relatedPage.TransactionReferences.Count == 0)
+        {
+            return "/transactions";
+        }
+
+        var references = string.Join(
+            ',',
+            relatedPage.TransactionReferences.Select(reference =>
+                $"{reference.Provider}:{reference.TransactionId}:{reference.Date:yyyy-MM-dd}"));
+
+        return Navigation.GetUriWithQueryParameters(
+            "/transactions",
+            new Dictionary<string, object?>
+            {
+                ["refs"] = references
+            });
+    }
+
+}

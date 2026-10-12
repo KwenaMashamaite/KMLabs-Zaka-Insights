@@ -176,9 +176,12 @@ namespace KMLabs.ZakaInsights.Web.Features.Salary.Pages
             ? FormatSalaryMonth(comparison.ToMonth)
             : "—";
 
-        private string ActiveViewTitle => activeView == SalaryView.History
-            ? "Salary history"
-            : "Salary";
+        private string ActiveViewTitle => activeView switch
+        {
+            SalaryView.History => "Salary history",
+            SalaryView.Benefits => "Benefits",
+            _ => "Salary"
+        };
 
         private SalaryIncreaseComparison? CurrentSalaryIncreaseComparison => BuildSalaryIncreaseComparison();
 
@@ -993,7 +996,8 @@ namespace KMLabs.ZakaInsights.Web.Features.Salary.Pages
         private enum SalaryView
         {
             PaySlips,
-            History
+            History,
+            Benefits
         }
 
         private enum SalaryHistorySubView

@@ -1,99 +1,296 @@
 @page "/chat"
 @rendermode InteractiveServer
-
-<HeadContent>
-    <script src="chat.js"></script>
-</HeadContent>
+@using KMLabs.ZakaInsights.DTOs.Agent
+@using KMLabs.ZakaInsights.Web.Features.Chat.Components
+@using KMLabs.ZakaInsights.Web.Features.Chat.Models
 
 <PageTitle>ZakaInsights | Chat</PageTitle>
 
-<section class="reference-page">
-    <div class="reference-copy">
-        <p class="section-kicker">Chat</p>
-        <h1>Ask better money questions.</h1>
-        <p>
-            Ask about your spending, transactions, categories, and patterns to gain valuable insights.
-            
-            Note - Your financial data stays private — We do not have access to it and do not share it with third parties, only you can see it.
-        </p>
-    </div>
+@{
+    var isConversationEmpty = Conversation.Messages.Count == 0;
+}
 
-    <div class="reference-visual chat-visual">
-        <MudPaper Class="chat-window" Elevation="0">
-
-            <div class="chat-toolbar">
-                <span class="chat-status">
-                    @if (_isStreaming)
+<section class="chat-page" aria-label="ZakaInsights financial assistant">
+    <div class="chat-shell @(_persistentHistoryEnabled ? "with-history" : null)">
+    @if (_persistentHistoryEnabled)
+    {
+        <aside class="chat-history" aria-label="Conversation history">
+            <div class="chat-history-header">
+                <strong>Chats</strong>
+                <MudTooltip Text="New chat">
+                    <MudIconButton Icon="@Icons.Material.Rounded.Add"
+                                   Size="Size.Small"
+                                   Disabled="Conversation.IsResponding"
+                                   OnClick="StartNewConversationAsync"
+                                   aria-label="Start a new chat" />
+                </MudTooltip>
+            </div>
+            <div class="chat-history-list">
+                @if (!string.IsNullOrWhiteSpace(_historyErrorMessage))
+                {
+                    <span class="chat-history-state error" role="alert">@_historyErrorMessage</span>
+                }
+                @if (_isLoadingHistory)
+                {
+                    <span class="chat-history-state">Loading chats…</span>
+                }
+                else if (_historySessions.Count == 0)
+                {
+                    <span class="chat-history-state">Your saved chats will appear here.</span>
+                }
+                else
+                {
+                    @foreach (var session in _historySessions)
                     {
-                        <span class="chat-status-dot streaming"></span>
-                        <span>Thinking…</span>
+                        <button type="button"
+                                class="chat-history-item @(Conversation.SessionId == session.SessionId ? "active" : null)"
+                                disabled="@(Conversation.IsResponding || _loadingHistorySessionId is not null)"
+                                aria-busy="@(_loadingHistorySessionId == session.SessionId)"
+                                @onclick="() => SelectHistorySessionAsync(session.SessionId)">
+                            <span>@session.Title</span>
+                            <small>@FormatHistoryDate(session.UpdatedAt)</small>
+                        </button>
                     }
-                    else if (_sessionId is not null)
+                }
+            </div>
+        </aside>
+    }
+    <div class="chat-workspace @(isConversationEmpty ? "empty" : "active")">
+        <div class="chat-toolbar">
+            <span class="chat-status" aria-live="polite">
+                @if (Conversation.IsResponding)
+                {
+                    <span class="chat-status-dot streaming"></span>
+                    <span>Thinking…</span>
+                }
+                else
+                {
+                    <span class="chat-status-dot ready"></span>
+                    <span>Ready</span>
+                }
+            </span>
+
+            <div class="chat-title-area">
+                @if (!isConversationEmpty)
+                {
+                    @if (_isEditingTitle)
                     {
-                        <span class="chat-status-dot active"></span>
-                        <span>Active session</span>
+                        <div class="chat-title-editor">
+                            <input type="text"
+                                   value="@_titleDraft"
+                                   @oninput="args => _titleDraft = args.Value?.ToString()"
+                                   @onkeydown="HandleTitleKeyDownAsync"
+                                   maxlength="70"
+                                   disabled="@_isSavingTitle"
+                                   aria-label="Chat title"
+                                   autofocus />
+                            <MudIconButton Icon="@Icons.Material.Rounded.Check"
+                                           Size="Size.Small"
+                                           Disabled="_isSavingTitle"
+                                           OnClick="SaveTitleAsync"
+                                           aria-label="Save chat title" />
+                            <MudIconButton Icon="@Icons.Material.Rounded.Close"
+                                           Size="Size.Small"
+                                           Disabled="_isSavingTitle"
+                                           OnClick="CancelTitleEdit"
+                                           aria-label="Cancel title editing" />
+                        </div>
                     }
                     else
                     {
-                        <span class="chat-status-dot idle"></span>
-                        <span>Ready</span>
+                        <strong title="@ActiveConversationTitle">@ActiveConversationTitle</strong>
+                        @if (Conversation.SessionId is not null)
+                        {
+                            <MudTooltip Text="Rename chat">
+                                <MudIconButton Icon="@Icons.Material.Rounded.Edit"
+                                               Size="Size.Small"
+                                               Disabled="Conversation.IsResponding"
+                                               OnClick="BeginTitleEdit"
+                                               aria-label="Rename chat" />
+                            </MudTooltip>
+                        }
                     }
-                </span>
+                }
+            </div>
 
+            <div class="chat-toolbar-actions">
                 <MudTooltip Text="Clear conversation">
                     <MudIconButton Icon="@Icons.Material.Rounded.RestartAlt"
                                    Size="Size.Small"
                                    OnClick="ClearConversationAsync"
-                                   Disabled="_isStreaming" />
+                                   Disabled="@(Conversation.IsResponding || isConversationEmpty)"
+                                   aria-label="Clear conversation" />
                 </MudTooltip>
             </div>
+        </div>
 
-            <div class="chat-messages" @ref="_messagesContainer">
-                @foreach (var message in _messages)
+        @if (!string.IsNullOrWhiteSpace(_titleErrorMessage))
+        {
+            <p class="chat-title-error" role="alert">@_titleErrorMessage</p>
+        }
+
+        @if (isConversationEmpty)
+        {
+            <div class="chat-empty-state">
+                <span class="chat-assistant-mark large" aria-hidden="true">Z</span>
+                <h1>What would you like to know?</h1>
+                <p>Ask about your accounts, spending, transactions, or financial patterns.</p>
+            </div>
+        }
+        else
+        {
+            <div class="chat-messages" @ref="_messagesContainer" aria-live="polite">
+                @foreach (var message in Conversation.Messages)
                 {
-                    <div class="chat-bubble @(message.IsUser ? "user" : "assistant")">
-                        @if (!message.IsUser && string.IsNullOrEmpty(message.Text))
+                    <div class="chat-message-row @(message.IsUser ? "user" : "assistant")">
+                        @if (!message.IsUser)
                         {
-                            <span class="chat-typing">
-                                <i></i><i></i><i></i>
-                            </span>
+                            <span class="chat-assistant-mark" aria-hidden="true">Z</span>
                         }
-                        else if (message.IsUser)
-                        {
-                            @message.Text
-                        }
-                        else
-                        {
-                            @((MarkupString)Chat.ToHtml(message.Text))
-                        }
+
+                        <div class="chat-bubble @(message.IsUser ? "user" : "assistant")">
+                            @if (!message.IsUser && message.IsPending)
+                            {
+                                <span class="chat-typing" aria-label="ZakaInsights is responding">
+                                    <i></i><i></i><i></i>
+                                </span>
+                            }
+                            else if (!message.IsUser && message.ErrorMessage is not null)
+                            {
+                                <div class="chat-response-error" role="alert">
+                                    <MudIcon Icon="@Icons.Material.Rounded.ErrorOutline" Size="Size.Small" />
+                                    <div>
+                                        <strong>Response not completed</strong>
+                                        <p>@message.ErrorMessage</p>
+                                        <button type="button"
+                                                disabled="@Conversation.IsResponding"
+                                                @onclick="() => RetryResponse(message)">
+                                            <MudIcon Icon="@Icons.Material.Rounded.Refresh" Size="Size.Small" />
+                                            <span>Retry</span>
+                                        </button>
+                                    </div>
+                                </div>
+                            }
+                            else if (message.IsUser)
+                            {
+                                @if (message.Images.Count > 0)
+                                {
+                                    <div class="chat-message-images @(message.Images.Count > 1 ? "multiple" : null)">
+                                    @foreach (var image in message.Images)
+                                    {
+                                        @if (image.DataUrl is not null)
+                                        {
+                                            <button type="button"
+                                                    class="chat-image-preview-trigger message"
+                                                    aria-label="Preview @image.FileName"
+                                                    @onclick="() => OpenImagePreview(image)">
+                                                <img class="chat-message-image"
+                                                     src="@image.DataUrl"
+                                                     alt="Attached image: @image.FileName" />
+                                            </button>
+                                        }
+                                        else
+                                        {
+                                            <div class="chat-message-image-file">
+                                                <MudIcon Icon="@Icons.Material.Rounded.Image" Size="Size.Small" />
+                                                <span>@image.FileName</span>
+                                            </div>
+                                        }
+                                    }
+                                    </div>
+                                }
+
+                                @if (!string.IsNullOrWhiteSpace(message.Text))
+                                {
+                                    <div class="chat-message-text">@message.Text</div>
+                                }
+                            }
+                            else if (message.Response is not null)
+                            {
+                                <FinancialChatResponseView Response="message.Response" />
+                            }
+                            else
+                            {
+                                <div class="legacy-markdown">
+                                    @((MarkupString)Chat.ToHtml(message.Text))
+                                </div>
+                            }
+                        </div>
                     </div>
                 }
             </div>
+        }
 
-            @if (_errorMessage is not null)
-            {
-                <div class="chat-error">
-                    <MudIcon Icon="@Icons.Material.Rounded.ErrorOutline" Size="Size.Small" />
-                    @_errorMessage
-                </div>
-            }
+        @if (_attachmentErrorMessage is not null)
+        {
+            <div class="chat-error" role="alert">
+                <MudIcon Icon="@Icons.Material.Rounded.ErrorOutline" Size="Size.Small" />
+                <span>@_attachmentErrorMessage</span>
+            </div>
+        }
 
+        <div class="chat-composer-panel">
             <div class="chat-compose">
+                @if (_selectedImages.Count > 0)
+                {
+                    <div class="chat-selected-images" aria-label="Attached images">
+                        @foreach (var image in _selectedImages)
+                        {
+                            <div class="chat-selected-image">
+                                <button type="button"
+                                        class="chat-image-preview-trigger selected"
+                                        aria-label="Preview @image.FileName"
+                                        @onclick="() => OpenImagePreview(image)">
+                                    <img src="@image.DataUrl" alt="Selected image: @image.FileName" />
+                                </button>
+                                <div class="chat-selected-image-details">
+                                    <strong>@image.FileName</strong>
+                                    <span>@FormatFileSize(image.Data?.Length ?? 0)</span>
+                                </div>
+                                <button type="button"
+                                        class="chat-remove-image"
+                                        aria-label="Remove @image.FileName"
+                                        disabled="@Conversation.IsResponding"
+                                        @onclick="() => RemoveSelectedImage(image)">
+                                    <MudIcon Icon="@Icons.Material.Rounded.Close" Size="Size.Small" />
+                                </button>
+                            </div>
+                        }
+                    </div>
+                }
+
+                <label class="chat-attach-btn @(Conversation.IsResponding || _selectedImages.Count >= AgentChatRequest.MaximumImageCount ? "disabled" : null)"
+                       title="Attach or paste up to three images"
+                       aria-label="Attach or paste up to three images">
+                    <MudIcon Icon="@Icons.Material.Rounded.AttachFile" Size="Size.Small" />
+                    <InputFile @key="_fileInputKey"
+                               id="chat-image-input"
+                               class="chat-image-input"
+                               accept="image/png,image/jpeg,image/webp,image/gif"
+                               multiple
+                               disabled="@(Conversation.IsResponding || _selectedImages.Count >= AgentChatRequest.MaximumImageCount)"
+                               OnChange="HandleImageSelectedAsync" />
+                </label>
+
                 <MudTextField T="string"
                               @bind-Value="_draftMessage"
-                              Placeholder="Ask ZakaInsights a question…"
+                              InputId="chat-message-input"
+                              Placeholder="@(isConversationEmpty ? "Ask ZakaInsights a question…" : "Ask a follow-up…")"
                               Variant="Variant.Outlined"
                               Margin="Margin.Dense"
+                              Immediate="true"
                               Lines="1"
                               Sizing="InputSizing.Auto"
                               MaxLines="6"
-                              Disabled="_isStreaming"
-                              Class="chat-textarea"
-                              OnKeyDown="HandleKeyDownAsync" />
+                              Disabled="Conversation.IsResponding"
+                              Class="chat-textarea" />
 
-                @if (_isStreaming)
+                @if (Conversation.IsResponding)
                 {
-                    <button class="chat-send-btn stop" type="button" @onclick="CancelStream">
+                    <button class="chat-send-btn stop"
+                            type="button"
+                            aria-label="Stop response"
+                            @onclick="CancelResponse">
                         <MudIcon Icon="@Icons.Material.Rounded.Stop" Size="Size.Small" />
                     </button>
                 }
@@ -101,13 +298,45 @@
                 {
                     <button class="chat-send-btn"
                             type="button"
-                            disabled="@(string.IsNullOrWhiteSpace(_draftMessage))"
+                            aria-label="Send message"
+                            disabled="@(string.IsNullOrWhiteSpace(_draftMessage) && _selectedImages.Count == 0)"
                             @onclick="SendMessageAsync">
                         <MudIcon Icon="@Icons.Material.Rounded.ArrowUpward" Size="Size.Small" />
                     </button>
                 }
             </div>
 
-        </MudPaper>
+            <p class="chat-privacy-note">
+                <MudIcon Icon="@Icons.Material.Rounded.Lock" Size="Size.Small" />
+                <span>Your financial information is private and only visible to you.</span>
+            </p>
+        </div>
     </div>
+    </div>
+
+    @if (_previewImage?.DataUrl is not null)
+    {
+        <div class="chat-image-preview-backdrop" @onclick="CloseImagePreview">
+            <section class="chat-image-preview-dialog"
+                     role="dialog"
+                     aria-modal="true"
+                     aria-label="Image preview"
+                     @onclick:stopPropagation>
+                <header>
+                    <div>
+                        <strong>@_previewImage.FileName</strong>
+                        <span>@FormatFileSize(_previewImage.Data?.Length ?? 0)</span>
+                    </div>
+                    <button type="button"
+                            aria-label="Close image preview"
+                            @onclick="CloseImagePreview">
+                        <MudIcon Icon="@Icons.Material.Rounded.Close" Size="Size.Small" />
+                    </button>
+                </header>
+                <div class="chat-image-preview-body">
+                    <img src="@_previewImage.DataUrl" alt="Preview of @_previewImage.FileName" />
+                </div>
+            </section>
+        </div>
+    }
 </section>

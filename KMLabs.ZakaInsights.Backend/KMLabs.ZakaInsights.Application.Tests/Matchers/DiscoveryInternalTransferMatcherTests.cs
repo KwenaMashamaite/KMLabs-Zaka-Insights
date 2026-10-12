@@ -144,6 +144,57 @@ public sealed class DiscoveryInternalTransferMatcherTests
     }
 
     [Test]
+    public void FindMatchedIndexes_WithValidCreditCardOverduePayment_MatchesBothIndexes()
+    {
+        var result = DiscoveryInternalTransferMatcher.FindMatchedIndexes(
+        [
+            Candidate(
+                1,
+                "12190923806",
+                "Payment of overdue amount",
+                100m,
+                true,
+                category: "Re-direct"),
+            Candidate(
+                2,
+                "11038572320",
+                "Transfer from available balance to account...3806",
+                100m,
+                false,
+                category: "Re-direct")
+        ]);
+
+        Assert.That(result, Is.EquivalentTo(new[] { 1, 2 }));
+    }
+
+    [TestCase("11038572320", "Transfer from available balance to account...9999", 100, 0, false)]
+    [TestCase("12190923806", "Transfer from available balance to account...3806", 100, 0, false)]
+    [TestCase("11038572320", "Transfer from available balance to account...3806", 101, 0, false)]
+    [TestCase("11038572320", "Transfer from available balance to account...3806", 100, 1, false)]
+    [TestCase("11038572320", "Transfer from available balance to account...3806", 100, 0, true)]
+    public void FindMatchedIndexes_WithInvalidCreditCardOverduePayment_ReturnsNoMatches(
+        string incomingAccount,
+        string incomingDescription,
+        decimal incomingAmount,
+        int dayOffset,
+        bool isMoneyIn)
+    {
+        var result = DiscoveryInternalTransferMatcher.FindMatchedIndexes(
+        [
+            Candidate(1, "12190923806", "Payment of overdue amount", 100m, true),
+            Candidate(
+                2,
+                incomingAccount,
+                incomingDescription,
+                incomingAmount,
+                isMoneyIn,
+                dayOffset)
+        ]);
+
+        Assert.That(result, Is.Empty);
+    }
+
+    [Test]
     public void FindMatchedIndexes_WithTwoOutgoingCandidates_UsesIncomingCandidateOnlyOnce()
     {
         var result = DiscoveryInternalTransferMatcher.FindMatchedIndexes(

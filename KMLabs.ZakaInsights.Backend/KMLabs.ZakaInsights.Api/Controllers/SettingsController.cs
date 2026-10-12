@@ -3,6 +3,8 @@ using KMLabs.ZakaInsights.Application.Interfaces;
 using KMLabs.ZakaInsights.DTOs.Settings;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using KMLabs.ZakaInsights.Agents.Interfaces;
+using KMLabs.ZakaInsights.Application.Security;
 
 namespace KMLabs.ZakaInsights.Api.Controllers
 {
@@ -17,6 +19,8 @@ namespace KMLabs.ZakaInsights.Api.Controllers
         private readonly IUserSettingsService _userSettingsService;
         private readonly IBudgetDocumentDeliverySettingsService _budgetDocumentDeliverySettingsService;
         private readonly IPaySlipUploadReminderSettingsService _paySlipUploadReminderSettingsService;
+        private readonly IChatHistoryService _chatHistoryService;
+        private readonly ICurrentUserContext _currentUser;
 
         /// <summary>
         /// Creates a new settings controller.
@@ -24,14 +28,84 @@ namespace KMLabs.ZakaInsights.Api.Controllers
         /// <param name="userSettingsService">The service that manages user settings.</param>
         /// <param name="budgetDocumentDeliverySettingsService">The service that manages automated budget report delivery settings.</param>
         /// <param name="paySlipUploadReminderSettingsService">The service that manages payslip and budget setup reminder settings.</param>
+        /// <param name="chatHistoryService">The agent service that manages persistent conversations.</param>
+        /// <param name="currentUser">The authenticated user context.</param>
         public SettingsController(
             IUserSettingsService userSettingsService,
             IBudgetDocumentDeliverySettingsService budgetDocumentDeliverySettingsService,
-            IPaySlipUploadReminderSettingsService paySlipUploadReminderSettingsService)
+            IPaySlipUploadReminderSettingsService paySlipUploadReminderSettingsService,
+            IChatHistoryService chatHistoryService,
+            ICurrentUserContext currentUser)
         {
             _userSettingsService = userSettingsService;
             _budgetDocumentDeliverySettingsService = budgetDocumentDeliverySettingsService;
             _paySlipUploadReminderSettingsService = paySlipUploadReminderSettingsService;
+            _chatHistoryService = chatHistoryService;
+            _currentUser = currentUser;
+        }
+
+        /// <summary>
+        /// Gets the signed-in user's AI preferences and persistent-conversation availability.
+        /// </summary>
+        /// <param name="ct">Stops the settings query when the request is cancelled.</param>
+        /// <returns>An API response containing advisor access, persistence availability, and the saved history duration.</returns>
+        [HttpGet("ai")]
+        public async Task<IActionResult> GetAiSettings(CancellationToken ct)
+        {
+            var retentionPeriod = await _userSettingsService.GetChatHistoryRetentionPeriodAsync(ct);
+            var financialAdvisorEnabled = await _userSettingsService.IsFinancialAdvisorEnabledAsync(ct);
+            var settings = new AiSettings(
+                _chatHistoryService.PersistentStorageEnabled,
+                retentionPeriod,
+                financialAdvisorEnabled);
+            return Ok(ApiResponse<AiSettings>.SuccessResponse(
+                "AI settings retrieved successfully.",
+                settings));
+        }
+
+        /// <summary>
+        /// Updates the signed-in user's AI preferences and removes expired persistent history when applicable.
+        /// </summary>
+        /// <param name="request">The AI preferences to save, including advisor access and history retention.</param>
+        /// <param name="ct">Stops the settings update or history cleanup when the request is cancelled.</param>
+        /// <returns>
+        /// An API response containing the saved settings, or a validation error when the requested
+        /// retention duration is unsupported.
+        /// </returns>
+        [HttpPut("ai")]
+        public async Task<IActionResult> UpdateAiSettings(
+            [FromBody] UpdateAiSettingsRequest request,
+            CancellationToken ct)
+        {
+            try
+            {
+                var retentionPeriod = await _userSettingsService.GetChatHistoryRetentionPeriodAsync(ct);
+                if (_chatHistoryService.PersistentStorageEnabled)
+                {
+                    retentionPeriod = await _userSettingsService.UpdateChatHistoryRetentionPeriodAsync(
+                        request.ChatHistoryRetentionPeriod,
+                        ct);
+                    await _chatHistoryService.DeleteExpiredAsync(
+                        _currentUser.UserId,
+                        retentionPeriod,
+                        ct);
+                }
+
+                var financialAdvisorEnabled = await _userSettingsService.UpdateFinancialAdvisorEnabledAsync(
+                    request.FinancialAdvisorEnabled,
+                    ct);
+                var settings = new AiSettings(
+                    _chatHistoryService.PersistentStorageEnabled,
+                    retentionPeriod,
+                    financialAdvisorEnabled);
+                return Ok(ApiResponse<AiSettings>.SuccessResponse(
+                    "AI settings updated successfully.",
+                    settings));
+            }
+            catch (InvalidOperationException ex)
+            {
+                return BadRequest(ApiResponse<object>.ErrorResponse(ex.Message));
+            }
         }
 
         /// <summary>

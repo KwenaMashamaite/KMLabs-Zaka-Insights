@@ -155,20 +155,20 @@ namespace KMLabs.ZakaInsights.Application.Services
 
                 movements.AddRange(result.Transactions
                     .Where(transaction =>
-                        transaction.IsReportable &&
                         accountLookup.ContainsKey(transaction.AccountNumber) &&
-                        (transaction.MoneyIn.HasValue ||
-                         transaction.MoneyOut.HasValue ||
-                         transaction.Fee.HasValue ||
-                         transaction.Balance.HasValue))
+                        ((transaction.IsReportable &&
+                          (transaction.MoneyIn.HasValue ||
+                           transaction.MoneyOut.HasValue ||
+                           transaction.Balance.HasValue)) ||
+                         (!transaction.ParentTransactionId.HasValue && transaction.Fee.HasValue)))
                     .Select(transaction => new SavingsAccountMovement(
                         transaction.AccountNumber,
                         accountLookup[transaction.AccountNumber].Name,
                         transaction.Date,
-                        transaction.MoneyIn,
-                        transaction.MoneyOut,
+                        transaction.IsSplitParent ? null : transaction.MoneyIn,
+                        transaction.IsSplitParent ? null : transaction.MoneyOut,
                         transaction.Fee,
-                        transaction.Balance)));
+                        transaction.IsSplitParent ? null : transaction.Balance)));
             }
 
             return movements
@@ -179,6 +179,21 @@ namespace KMLabs.ZakaInsights.Application.Services
 
         /// <inheritdoc />
         public async Task<IReadOnlyList<SavingsGoal>> GetGoalsAsync(CancellationToken ct = default)
+        {
+            return await GetGoalsAsync(null, ct);
+        }
+
+        /// <inheritdoc />
+        public async Task<IReadOnlyList<SavingsGoal>> GetGoalsAsOfAsync(
+            DateTime asOfDate,
+            CancellationToken ct = default)
+        {
+            return await GetGoalsAsync(asOfDate.Date, ct);
+        }
+
+        private async Task<IReadOnlyList<SavingsGoal>> GetGoalsAsync(
+            DateTime? asOfDate,
+            CancellationToken ct)
         {
             var goals = await _savingsDb.Goals
                 .Include(goal => goal.Targets)
@@ -194,7 +209,7 @@ namespace KMLabs.ZakaInsights.Application.Services
             await RefreshGoalStatusesAsync(goals, savingsAccounts, ct);
 
             return goals
-                .Select(goal => MapGoal(goal, savingsAccounts))
+                .Select(goal => MapGoal(goal, savingsAccounts, asOfDate))
                 .ToList();
         }
 
@@ -869,10 +884,11 @@ namespace KMLabs.ZakaInsights.Application.Services
 
         private SavingsGoal MapGoal(
             SavingsGoalEntity goal,
-            IReadOnlyDictionary<string, SavingsAccountInfo> savingsAccounts)
+            IReadOnlyDictionary<string, SavingsAccountInfo> savingsAccounts,
+            DateTime? asOfDate = null)
         {
-            var targets = MapTargets(goal, savingsAccounts);
-            var savedAmount = GetGoalSavedAmount(goal, savingsAccounts);
+            var targets = MapTargets(goal, savingsAccounts, asOfDate);
+            var savedAmount = GetGoalSavedAmount(goal, savingsAccounts, asOfDate);
             var currentBalance = GetCurrentBalance(goal, savingsAccounts);
 
             return _mapper.Map<SavingsGoal>(new SavingsGoalMappingSource(
@@ -967,13 +983,14 @@ namespace KMLabs.ZakaInsights.Application.Services
 
         private List<SavingsTarget> MapTargets(
             SavingsGoalEntity goal,
-            IReadOnlyDictionary<string, SavingsAccountInfo> savingsAccounts)
+            IReadOnlyDictionary<string, SavingsAccountInfo> savingsAccounts,
+            DateTime? asOfDate = null)
         {
             return GetOrderedTargets(goal)
                 .Select(target => _mapper.Map<SavingsTarget>(new SavingsTargetMappingSource(
                     target,
                     target.AccountNumber ?? string.Empty,
-                    GetTargetAllocatedAmount(target),
+                    GetTargetAllocatedAmount(target, asOfDate),
                     savingsAccounts)))
                 .ToList();
         }
@@ -989,19 +1006,29 @@ namespace KMLabs.ZakaInsights.Application.Services
 
         private static decimal GetGoalSavedAmount(
             SavingsGoalEntity goal,
-            IReadOnlyDictionary<string, SavingsAccountInfo> savingsAccounts)
+            IReadOnlyDictionary<string, SavingsAccountInfo> savingsAccounts,
+            DateTime? asOfDate = null)
         {
             if (!savingsAccounts.TryGetValue(goal.AccountNumber, out var account))
             {
                 return 0m;
             }
 
-            return goal.Targets.Sum(GetTargetAllocatedAmount);
+            return goal.Targets.Sum(target => GetTargetAllocatedAmount(target, asOfDate));
         }
 
-        private static decimal GetTargetAllocatedAmount(SavingsTargetEntity target)
+        private static decimal GetTargetAllocatedAmount(
+            SavingsTargetEntity target,
+            DateTime? asOfDate = null)
         {
-            return target.Allocations.Sum(allocation => allocation.Amount);
+            var allocations = target.Allocations.AsEnumerable();
+            if (asOfDate.HasValue)
+            {
+                var exclusiveEnd = asOfDate.Value.Date.AddDays(1);
+                allocations = allocations.Where(allocation => allocation.CreatedAtUtc < exclusiveEnd);
+            }
+
+            return allocations.Sum(allocation => allocation.Amount);
         }
 
         private static decimal GetCurrentBalance(

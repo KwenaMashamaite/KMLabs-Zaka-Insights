@@ -15,6 +15,7 @@ public sealed class FinancialDataServiceTests
     private ISavingsService _savingsService = null!;
     private IUserSettingsService _settingsService = null!;
     private ICustomTransactionCategoryService _categoryService = null!;
+    private ITransferRuleService _transferRuleService = null!;
     private FinancialDataService _service = null!;
 
     [SetUp]
@@ -25,6 +26,9 @@ public sealed class FinancialDataServiceTests
         _savingsService = Substitute.For<ISavingsService>();
         _settingsService = Substitute.For<IUserSettingsService>();
         _categoryService = Substitute.For<ICustomTransactionCategoryService>();
+        _transferRuleService = Substitute.For<ITransferRuleService>();
+        _transferRuleService.GetAsync(Arg.Any<CancellationToken>())
+            .Returns(Array.Empty<ZInTransferRule>());
 
         ConfigureEmptyResults(_capitec);
         ConfigureEmptyResults(_discovery);
@@ -32,7 +36,8 @@ public sealed class FinancialDataServiceTests
             [_capitec, _discovery],
             _savingsService,
             _settingsService,
-            _categoryService);
+            _categoryService,
+            _transferRuleService);
     }
 
     [Test]
@@ -45,7 +50,8 @@ public sealed class FinancialDataServiceTests
                 [_capitec, duplicate],
                 _savingsService,
                 _settingsService,
-                _categoryService));
+                _categoryService,
+                _transferRuleService));
     }
 
     [TestCase("")]
@@ -282,6 +288,56 @@ public sealed class FinancialDataServiceTests
     {
         Assert.ThrowsAsync<ArgumentNullException>(
             () => _service.QueryTransactionsAsync((ZInMultiProviderTransactionQueryRequest)null!));
+    }
+
+    [Test]
+    public async Task GetSystemTransferRulesAsync_ReadsSharedContextSettingsSequentially()
+    {
+        var activeSettingReads = 0;
+
+        async Task<bool> ReadSettingAsync(bool value)
+        {
+            var concurrentReads = Interlocked.Increment(ref activeSettingReads);
+            try
+            {
+                if (concurrentReads > 1)
+                {
+                    throw new InvalidOperationException("Concurrent settings query detected.");
+                }
+
+                await Task.Yield();
+                return value;
+            }
+            finally
+            {
+                Interlocked.Decrement(ref activeSettingReads);
+            }
+        }
+
+        var expected = new[]
+        {
+            new ZInSystemTransferRule(
+                "discovery-credit-card-overdue-payment",
+                "Credit-card overdue payment",
+                "Discovery",
+                Domain.Financial.TransferRuleType.InterAccount,
+                "Source",
+                "Destination",
+                "Requirements",
+                true)
+        };
+        _settingsService.IsInternalTransferMatchingEnabledAsync(Arg.Any<CancellationToken>())
+            .Returns(_ => ReadSettingAsync(true));
+        _settingsService.IsCrossBankTransferMatchingEnabledAsync(Arg.Any<CancellationToken>())
+            .Returns(_ => ReadSettingAsync(false));
+        _transferRuleService.GetSystemAsync(true, false, Arg.Any<CancellationToken>())
+            .Returns(expected);
+
+        var result = await _service.GetSystemTransferRulesAsync();
+
+        Assert.That(result, Is.SameAs(expected));
+        await _transferRuleService.Received(1)
+            .GetSystemAsync(true, false, Arg.Any<CancellationToken>());
     }
 
     [Test]

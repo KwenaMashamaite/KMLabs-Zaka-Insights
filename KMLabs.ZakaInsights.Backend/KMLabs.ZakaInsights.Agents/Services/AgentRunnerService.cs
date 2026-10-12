@@ -1,49 +1,50 @@
 using KMLabs.ZakaInsights.Agents.Agents;
 using KMLabs.ZakaInsights.Agents.History;
 using KMLabs.ZakaInsights.Agents.Interfaces;
+using KMLabs.ZakaInsights.Application.Security;
+using KMLabs.ZakaInsights.DTOs.Agent;
+using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Logging;
-using System.Runtime.CompilerServices;
+using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace KMLabs.ZakaInsights.Agents.Services
 {
     /// <inheritdoc />
     public sealed class AgentRunnerService : IFinancialInsightsAgent
     {
-        /// <summary>
-        /// Prefix used to identify a streamed session identifier.
-        /// </summary>
-        public const string SessionIdPrefix = "[SESSION:";
+        private static readonly JsonSerializerOptions ResponseSerializerOptions = CreateSerializerOptions();
 
-        /// <summary>
-        /// Suffix used to identify a streamed session identifier.
-        /// </summary>
-        public const string SessionIdSuffix = "]";
-
-        private readonly FinancialInsightsAgentFactory _agentFactory;
+        private readonly ZakaInsightsAgentFactory _agentFactory;
         private readonly SessionChatHistoryProvider _historyProvider;
+        private readonly ICurrentUserContext _currentUser;
         private readonly ILogger<AgentRunnerService> _logger;
 
         /// <summary>
         /// Creates a new agent runner service.
         /// </summary>
-        /// <param name="agentFactory">The factory that creates financial insights agents.</param>
+        /// <param name="agentFactory">The factory that creates the customer-facing ZakaInsights coordinator.</param>
         /// <param name="historyProvider">The provider that restores and stores session history.</param>
+        /// <param name="currentUser">The authenticated owner of the conversation.</param>
         /// <param name="logger">The logger used for agent run diagnostics.</param>
         public AgentRunnerService(
-            FinancialInsightsAgentFactory agentFactory,
+            ZakaInsightsAgentFactory agentFactory,
             SessionChatHistoryProvider historyProvider,
+            ICurrentUserContext currentUser,
             ILogger<AgentRunnerService> logger)
         {
             _agentFactory = agentFactory;
             _historyProvider = historyProvider;
+            _currentUser = currentUser;
             _logger = logger;
         }
 
         /// <inheritdoc />
-        public async IAsyncEnumerable<string> StreamAsync(
+        public async Task<AgentChatResponse> RunAsync(
             string message,
+            IReadOnlyList<AgentChatImage> images,
             string? sessionId,
-            [EnumeratorCancellation] CancellationToken ct = default)
+            CancellationToken ct = default)
         {
             var isNewSession = string.IsNullOrWhiteSpace(sessionId);
 
@@ -52,37 +53,214 @@ namespace KMLabs.ZakaInsights.Agents.Services
                 sessionId ?? "(new)",
                 isNewSession);
 
-            var agent = _agentFactory.Create();
+            var agent = await _agentFactory.CreateAsync(ct);
             var session = await agent.CreateSessionAsync(cancellationToken: ct);
+            var userId = _currentUser.UserId;
 
-            if (!isNewSession)
+            if (!isNewSession && await _historyProvider.RestoreSessionAsync(session, sessionId!, userId, ct))
             {
                 _logger.LogDebug("Restoring existing session {SessionId}.", sessionId);
-                _historyProvider.RestoreSession(session, sessionId!);
             }
-
-            var chunkCount = 0;
-
-            _logger.LogDebug("Sending message to agent. MessageLength={Length}", message.Length);
-
-            await foreach (var update in agent.RunStreamingAsync(message, session, cancellationToken: ct))
+            else
             {
-                var text = update.Text;
-                if (!string.IsNullOrEmpty(text))
-                {
-                    chunkCount++;
-                    yield return text;
-                }
+                await _historyProvider.StartSessionAsync(session, userId, ct);
             }
+
+            _logger.LogDebug(
+                "Sending message to agent. MessageLength={Length} ImageCount={ImageCount}",
+                message.Length,
+                images.Count);
+
+            var contents = new List<AIContent>();
+
+            if (!string.IsNullOrWhiteSpace(message))
+            {
+                contents.Add(new TextContent(message));
+            }
+            else
+            {
+                contents.Add(new TextContent(
+                    "Analyse the attached images and explain the relevant financial information clearly."));
+            }
+
+            foreach (var image in images)
+            {
+                contents.Add(new DataContent(image.Data, image.MediaType)
+                {
+                    Name = image.FileName
+                });
+            }
+
+            var userMessage = new ChatMessage(ChatRole.User, contents);
+
+            var result = await agent.RunAsync<FinancialChatResponse>(
+                userMessage,
+                session,
+                ResponseSerializerOptions,
+                cancellationToken: ct);
 
             var resolvedSessionId = _historyProvider.GetSessionId(session);
 
             _logger.LogInformation(
-                "Agent run completed. SessionId={SessionId} ChunksEmitted={ChunkCount}",
-                resolvedSessionId,
-                chunkCount);
+                "Agent run completed. SessionId={SessionId}",
+                resolvedSessionId);
 
-            yield return $"{SessionIdPrefix}{resolvedSessionId}{SessionIdSuffix}";
+            var normalizedResponse = Normalize(result.Result);
+            await _historyProvider.StoreTranscriptTurnAsync(
+                session,
+                message,
+                images,
+                normalizedResponse,
+                ct);
+
+            return new AgentChatResponse(
+                resolvedSessionId,
+                normalizedResponse);
         }
+
+        private static JsonSerializerOptions CreateSerializerOptions()
+        {
+            var options = new JsonSerializerOptions(JsonSerializerDefaults.Web);
+            options.Converters.Add(new JsonStringEnumConverter());
+            return options;
+        }
+
+        private static FinancialChatResponse Normalize(FinancialChatResponse response)
+        {
+            var metrics = response.Metrics
+                .Where(metric => !string.IsNullOrWhiteSpace(metric.Value) && !string.IsNullOrWhiteSpace(metric.Label))
+                .Take(3)
+                .Select(metric => new FinancialChatMetric
+                {
+                    Value = NormalizeText(metric.Value, 80),
+                    Label = NormalizeText(metric.Label, 50),
+                    Context = NormalizeText(metric.Context, 100),
+                    Tone = metric.Tone
+                })
+                .ToArray();
+
+            var highlights = response.Highlights
+                .Where(highlight => !string.IsNullOrWhiteSpace(highlight.Title))
+                .Take(3)
+                .Select(highlight => new FinancialChatHighlight
+                {
+                    Title = NormalizeText(highlight.Title, 80),
+                    Detail = NormalizeText(highlight.Detail, 220),
+                    Tone = highlight.Tone
+                })
+                .ToArray();
+
+            var details = response.Details
+                .Where(detail => !string.IsNullOrWhiteSpace(detail))
+                .Take(4)
+                .Select(detail => NormalizeText(detail, 260))
+                .ToArray();
+
+            var relatedPage = response.RelatedPage is null
+                ? null
+                : new FinancialChatRelatedPage
+                {
+                    Label = GetRelatedPageLabel(response.RelatedPage.Page),
+                    Page = response.RelatedPage.Page,
+                    TransactionReferences = response.RelatedPage.TransactionReferences
+                        .Where(reference =>
+                            reference.TransactionId > 0 &&
+                            !string.IsNullOrWhiteSpace(reference.Provider))
+                        .DistinctBy(reference => $"{reference.Provider}:{reference.TransactionId}", StringComparer.OrdinalIgnoreCase)
+                        .Take(100)
+                        .Select(reference => new FinancialChatTransactionReference
+                        {
+                            Provider = NormalizeText(reference.Provider, 40),
+                            TransactionId = reference.TransactionId,
+                            Date = reference.Date.Date
+                        })
+                        .ToArray()
+                };
+
+            if (relatedPage?.Page == FinancialChatPage.Transactions &&
+                relatedPage.TransactionReferences.Count == 0)
+            {
+                relatedPage = null;
+            }
+
+            return new FinancialChatResponse
+            {
+                Summary = NormalizeText(response.Summary, 360),
+                Metrics = metrics,
+                Table = NormalizeTable(response.Table),
+                Highlights = highlights,
+                Details = details,
+                RelatedPage = relatedPage
+            };
+        }
+
+        private static FinancialChatTable? NormalizeTable(FinancialChatTable? table)
+        {
+            if (table is null)
+            {
+                return null;
+            }
+
+            var columns = table.Columns
+                .Where(column => !string.IsNullOrWhiteSpace(column))
+                .Take(5)
+                .Select(column => NormalizeText(column, 50))
+                .ToArray();
+
+            if (columns.Length < 2)
+            {
+                return null;
+            }
+
+            var rows = table.Rows
+                .Where(row => row.Values.Count == columns.Length)
+                .Take(8)
+                .Select(row => new FinancialChatTableRow
+                {
+                    Values = row.Values
+                        .Select(value => NormalizeText(value, 120))
+                        .ToArray()
+                })
+                .ToArray();
+
+            if (rows.Length == 0)
+            {
+                return null;
+            }
+
+            return new FinancialChatTable
+            {
+                Title = NormalizeText(table.Title, 80),
+                Columns = columns,
+                Rows = rows
+            };
+        }
+
+        private static string NormalizeText(string? value, int maximumLength)
+        {
+            if (string.IsNullOrWhiteSpace(value))
+            {
+                return string.Empty;
+            }
+
+            var normalized = string.Join(
+                ' ',
+                value.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+
+            return normalized.Length <= maximumLength
+                ? normalized
+                : $"{normalized[..(maximumLength - 1)].TrimEnd()}…";
+        }
+
+        private static string GetRelatedPageLabel(FinancialChatPage page) => page switch
+        {
+            FinancialChatPage.Transactions => "View transactions",
+            FinancialChatPage.Budgets => "Open budgets",
+            FinancialChatPage.Savings => "Open savings",
+            FinancialChatPage.Accounts => "View accounts",
+            FinancialChatPage.Loans => "Open loans",
+            FinancialChatPage.Reports => "Open reports",
+            _ => "Open page"
+        };
     }
 }

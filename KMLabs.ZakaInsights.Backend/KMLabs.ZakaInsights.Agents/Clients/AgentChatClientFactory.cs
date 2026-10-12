@@ -1,0 +1,87 @@
+using KMLabs.ZakaInsights.Agents.Interfaces;
+using KMLabs.ZakaInsights.Agents.Options;
+using Microsoft.Extensions.AI;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
+using OpenAI;
+using System.ClientModel;
+
+namespace KMLabs.ZakaInsights.Agents.Clients;
+
+/// <inheritdoc />
+public sealed class AgentChatClientFactory : IAgentChatClientFactory
+{
+    private readonly AgentOptions _options;
+    private readonly ILogger<AgentChatClientFactory> _logger;
+
+    /// <summary>
+    /// Creates a shared agent chat-client factory from the configured provider settings.
+    /// </summary>
+    /// <param name="options">The configured provider, model, endpoint, and credentials.</param>
+    /// <param name="logger">The logger used for client-construction diagnostics.</param>
+    public AgentChatClientFactory(
+        IOptions<AgentOptions> options,
+        ILogger<AgentChatClientFactory> logger)
+    {
+        _options = options.Value;
+        _logger = logger;
+    }
+
+    /// <inheritdoc />
+    public IChatClient Create()
+    {
+        return _options.Provider.Equals("AzureOpenAI", StringComparison.OrdinalIgnoreCase)
+            ? CreateAzureOpenAIClient()
+            : CreateOpenAIClient();
+    }
+
+    private IChatClient CreateOpenAIClient()
+    {
+        var options = _options.OpenAI;
+        if (string.IsNullOrWhiteSpace(options.ApiKey))
+        {
+            throw new InvalidOperationException(
+                "Agent:OpenAI:ApiKey is not configured. " +
+                "Set it in appsettings.Development.json or via an environment variable.");
+        }
+
+        var clientOptions = new OpenAIClientOptions();
+        if (!string.IsNullOrWhiteSpace(options.BaseUrl))
+        {
+            clientOptions.Endpoint = new Uri(options.BaseUrl);
+            _logger.LogDebug("Using custom OpenAI base URL: {BaseUrl}", options.BaseUrl);
+        }
+
+        _logger.LogDebug("Building OpenAI chat client with model={Model}.", _options.Model);
+        return new OpenAIClient(new ApiKeyCredential(options.ApiKey), clientOptions)
+            .GetChatClient(_options.Model)
+            .AsIChatClient();
+    }
+
+    private IChatClient CreateAzureOpenAIClient()
+    {
+        var options = _options.AzureOpenAI;
+        if (string.IsNullOrWhiteSpace(options.Endpoint))
+        {
+            throw new InvalidOperationException(
+                "Agent:AzureOpenAI:Endpoint must be configured when Agent:Provider is 'AzureOpenAI'.");
+        }
+
+        if (string.IsNullOrWhiteSpace(options.ApiKey))
+        {
+            throw new InvalidOperationException(
+                "Agent:AzureOpenAI:ApiKey must be configured when Agent:Provider is 'AzureOpenAI'.");
+        }
+
+        _logger.LogDebug(
+            "Building Azure OpenAI chat client with endpoint={Endpoint}, model={Model}.",
+            options.Endpoint,
+            _options.Model);
+
+        return new OpenAIClient(
+                new ApiKeyCredential(options.ApiKey),
+                new OpenAIClientOptions { Endpoint = new Uri(options.Endpoint) })
+            .GetChatClient(_options.Model)
+            .AsIChatClient();
+    }
+}

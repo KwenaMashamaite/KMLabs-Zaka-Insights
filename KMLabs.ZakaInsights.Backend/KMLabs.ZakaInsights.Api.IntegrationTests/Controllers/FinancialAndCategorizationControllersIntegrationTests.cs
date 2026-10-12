@@ -119,6 +119,19 @@ internal sealed class FinancialDataControllerIntegrationTests : AuthenticatedInt
                 Arg.Any<ZInMultiProviderTransactionQueryRequest>(),
                 Arg.Any<CancellationToken>())
             .Returns(QueryResult);
+        Factory.FinancialDataService.GetSystemTransferRulesAsync(Arg.Any<CancellationToken>())
+            .Returns(
+            [
+                new ZInSystemTransferRule(
+                    "discovery-credit-card-overdue-payment",
+                    "Credit-card overdue payment",
+                    "Discovery",
+                    KMLabs.ZakaInsights.Domain.Financial.TransferRuleType.InterAccount,
+                    "Money out: Transfer from available balance to account …",
+                    "Money in: Payment of overdue amount",
+                    "Same date and amount.",
+                    true)
+            ]);
         Factory.FinancialDataService.SaveTransactionSplitAsync(
                 Arg.Any<string>(),
                 Arg.Any<int>(),
@@ -235,6 +248,7 @@ internal sealed class FinancialDataControllerIntegrationTests : AuthenticatedInt
     [TestCase("DELETE", "/api/financial-data/providers/capitec/transactions/501/split")]
     [TestCase("GET", "/api/financial-data/providers/capitec/transactions/501/override-history")]
     [TestCase("GET", "/api/financial-data/transaction-override-rules")]
+    [TestCase("GET", "/api/financial-data/system-transfer-rules")]
     [TestCase("DELETE", "/api/financial-data/providers/capitec/transaction-override-rules/14")]
     [TestCase("PUT", "/api/financial-data/providers/capitec/transactions/501/description-override")]
     [TestCase("DELETE", "/api/financial-data/providers/capitec/transactions/501/description-override")]
@@ -524,6 +538,28 @@ internal sealed class FinancialDataControllerIntegrationTests : AuthenticatedInt
             "capitec",
             14,
             Arg.Any<CancellationToken>());
+    }
+
+    [Test]
+    public async Task SystemTransferRules_ReturnPersistedRuleDetailsAndEnabledState()
+    {
+        using var request = AuthorizedRequest(
+            HttpMethod.Get,
+            "/api/financial-data/system-transfer-rules");
+
+        var response = await Client.SendAsync(request);
+        var rule = (await ReadAsync<IReadOnlyList<ZInSystemTransferRule>>(response)).Data!.Single();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(rule.Key, Is.EqualTo("discovery-credit-card-overdue-payment"));
+            Assert.That(rule.Provider, Is.EqualTo("Discovery"));
+            Assert.That(rule.SourcePattern, Does.Contain("available balance"));
+            Assert.That(rule.DestinationPattern, Does.Contain("overdue amount"));
+            Assert.That(rule.IsEnabled, Is.True);
+        });
+        await Factory.FinancialDataService.Received(1)
+            .GetSystemTransferRulesAsync(Arg.Any<CancellationToken>());
     }
 
     [Test]
