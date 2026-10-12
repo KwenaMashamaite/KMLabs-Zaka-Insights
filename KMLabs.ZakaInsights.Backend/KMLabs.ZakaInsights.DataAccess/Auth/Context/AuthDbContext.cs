@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore;
 namespace KMLabs.ZakaInsights.DataAccess.Auth.Context
 {
     /// <summary>
-    /// Provides access to authentication data, user settings, and the applied database encryption state.
+    /// Provides access to authentication data and the applied database encryption state.
     /// </summary>
     public class AuthDbContext : DbContext
     {
@@ -37,11 +37,6 @@ namespace KMLabs.ZakaInsights.DataAccess.Auth.Context
         /// Gets user-managed personal access tokens.
         /// </summary>
         public DbSet<PersonalAccessToken> PersonalAccessTokens => Set<PersonalAccessToken>();
-
-        /// <summary>
-        /// Gets the user-specific application settings.
-        /// </summary>
-        public DbSet<UserSettings> UserSettings => Set<UserSettings>();
 
         /// <summary>
         /// Gets the singleton state describing the encryption rewrite applied to existing values.

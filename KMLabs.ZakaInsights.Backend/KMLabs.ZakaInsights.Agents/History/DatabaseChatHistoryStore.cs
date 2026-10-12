@@ -1,9 +1,9 @@
 using System.Text.Json;
 using KMLabs.ZakaInsights.Agents.Interfaces;
 using KMLabs.ZakaInsights.Agents.Models;
-using KMLabs.ZakaInsights.DataAccess.Auth.Context;
 using KMLabs.ZakaInsights.DataAccess.Chat.Context;
 using KMLabs.ZakaInsights.DataAccess.Chat.Entities;
+using KMLabs.ZakaInsights.DataAccess.Settings.Context;
 using KMLabs.ZakaInsights.Domain.Settings;
 using KMLabs.ZakaInsights.DTOs.Agent;
 using Microsoft.EntityFrameworkCore;
@@ -20,21 +20,21 @@ namespace KMLabs.ZakaInsights.Agents.History
             new(JsonSerializerDefaults.Web);
 
         private readonly ChatDbContext _chatDb;
-        private readonly AuthDbContext _authDb;
+        private readonly SettingsDbContext _settingsDb;
 
         /// <summary>
         /// Creates the database-backed chat history store.
         /// </summary>
         /// <param name="chatDb">The chat data context.</param>
-        /// <param name="authDb">The authentication data context containing retention preferences.</param>
+        /// <param name="settingsDb">The settings data context containing retention preferences.</param>
         /// <remarks>
         /// Agent messages and customer-visible transcripts are serialized only at this database boundary.
         /// Sensitive columns are encrypted by the configured chat data context.
         /// </remarks>
-        public DatabaseChatHistoryStore(ChatDbContext chatDb, AuthDbContext authDb)
+        public DatabaseChatHistoryStore(ChatDbContext chatDb, SettingsDbContext settingsDb)
         {
             _chatDb = chatDb;
-            _authDb = authDb;
+            _settingsDb = settingsDb;
         }
 
         /// <inheritdoc />
@@ -132,7 +132,7 @@ namespace KMLabs.ZakaInsights.Agents.History
         /// <inheritdoc />
         public async Task DeleteAllExpiredAsync(CancellationToken ct = default)
         {
-            var policies = await _authDb.UserSettings
+            var policies = await _settingsDb.UserSettings
                 .AsNoTracking()
                 .Where(settings =>
                     settings.ChatHistoryRetentionPeriod != ChatHistoryRetentionPeriod.Never)
@@ -160,7 +160,7 @@ namespace KMLabs.ZakaInsights.Agents.History
 
         private async Task ApplyRetentionAsync(string userId, CancellationToken ct)
         {
-            var retentionPeriod = await _authDb.UserSettings
+            var retentionPeriod = await _settingsDb.UserSettings
                 .AsNoTracking()
                 .Where(settings => settings.UserId == userId)
                 .Select(settings =>

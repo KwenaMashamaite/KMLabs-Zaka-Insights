@@ -7,6 +7,7 @@ using KMLabs.ZakaInsights.DataAccess.Documents.Context;
 using KMLabs.ZakaInsights.DataAccess.Loans.CreditCards.Context;
 using KMLabs.ZakaInsights.DataAccess.Salary.Context;
 using KMLabs.ZakaInsights.DataAccess.Savings.Context;
+using KMLabs.ZakaInsights.DataAccess.Settings.Context;
 using KMLabs.ZakaInsights.DataAccess.Transfers.Context;
 using KMLabs.ZakaInsights.DataAccess.Transfers.Seeding;
 using KMLabs.ZakaInsights.DataAccess.Chat.Context;
@@ -65,6 +66,12 @@ public static class ServiceCollectionExtensions
         {
             options.UseNpgsql(connectionString, b =>
                 b.MigrationsHistoryTable("__EFMigrationsHistory", "auth"));
+        });
+
+        services.AddDbContext<SettingsDbContext>(options =>
+        {
+            options.UseNpgsql(connectionString, b =>
+                b.MigrationsHistoryTable("__EFMigrationsHistory", "settings"));
         });
 
         services.AddDbContext<ChatDbContext>(options =>
@@ -143,6 +150,9 @@ public static class ServiceCollectionExtensions
 
         var discoveryDb = scope.ServiceProvider.GetRequiredService<DiscoveryBankDbContext>();
         await discoveryDb.Database.MigrateAsync();
+
+        var settingsDb = scope.ServiceProvider.GetRequiredService<SettingsDbContext>();
+        await settingsDb.Database.MigrateAsync();
 
         var authDb = scope.ServiceProvider.GetRequiredService<AuthDbContext>();
         await authDb.Database.MigrateAsync();

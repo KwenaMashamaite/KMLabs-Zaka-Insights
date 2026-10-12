@@ -115,7 +115,7 @@ namespace KMLabs.ZakaInsights.Web.Auth
             }
 
             await SignInAsync(httpContext, response.Data);
-            return Results.Redirect("/insights");
+            return Results.Redirect("/overview");
         }
 
         private static async Task<IResult> VerifySignInOtpAsync(
@@ -235,7 +235,7 @@ namespace KMLabs.ZakaInsights.Web.Auth
 
             if (response.Data.RequiresOtp)
             {
-                return RedirectToOtp(httpContext, response.Data, "/insights");
+                return RedirectToOtp(httpContext, response.Data, "/overview");
             }
 
             if (response.Data.Token == null)
@@ -244,7 +244,7 @@ namespace KMLabs.ZakaInsights.Web.Auth
             }
 
             await SignInAsync(httpContext, response.Data.Token);
-            return Results.Redirect("/insights");
+            return Results.Redirect("/overview");
         }
 
         private static async Task<IResult> GoogleRegisterAsync(
@@ -266,7 +266,7 @@ namespace KMLabs.ZakaInsights.Web.Auth
 
             if (response.Data.RequiresOtp)
             {
-                return RedirectToOtp(httpContext, response.Data, "/insights");
+                return RedirectToOtp(httpContext, response.Data, "/overview");
             }
 
             if (response.Data.Token == null)
@@ -275,7 +275,7 @@ namespace KMLabs.ZakaInsights.Web.Auth
             }
 
             await SignInAsync(httpContext, response.Data.Token);
-            return Results.Redirect("/insights");
+            return Results.Redirect("/overview");
         }
 
         private static async Task<IResult> UpdateProfileAsync(
@@ -625,7 +625,7 @@ namespace KMLabs.ZakaInsights.Web.Auth
                 !returnUrl.StartsWith("/", StringComparison.Ordinal) ||
                 returnUrl.StartsWith("//", StringComparison.Ordinal) ||
                 returnUrl.StartsWith("/\\", StringComparison.Ordinal)
-                ? "/insights"
+                ? "/overview"
                 : returnUrl;
         }
     }

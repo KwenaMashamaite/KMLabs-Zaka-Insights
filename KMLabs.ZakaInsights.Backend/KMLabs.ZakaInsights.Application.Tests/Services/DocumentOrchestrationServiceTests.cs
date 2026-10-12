@@ -4,7 +4,7 @@ using KMLabs.ZakaInsights.Application.Interfaces;
 using KMLabs.ZakaInsights.Application.Models;
 using KMLabs.ZakaInsights.Application.Security;
 using KMLabs.ZakaInsights.Application.Services;
-using KMLabs.ZakaInsights.DataAccess.Auth.Context;
+using KMLabs.ZakaInsights.DataAccess.Settings.Context;
 using KMLabs.ZakaInsights.DataAccess.Documents.Enums;
 using KMLabs.ZakaInsights.DataAccess.Interfaces;
 using KMLabs.ZakaInsights.DTOs.Features;
@@ -162,7 +162,7 @@ public sealed class DocumentRetentionServiceTests
 public sealed class BudgetDocumentDeliverySettingsServiceTests
 {
     private SqliteConnection _connection = null!;
-    private AuthDbContext _db = null!;
+    private SettingsDbContext _db = null!;
     private BudgetDocumentDeliveryDefaults _defaults = null!;
     private BudgetDocumentDeliverySettingsService _service = null!;
 
@@ -171,8 +171,8 @@ public sealed class BudgetDocumentDeliverySettingsServiceTests
     {
         _connection = new SqliteConnection("Data Source=:memory:");
         await _connection.OpenAsync();
-        _db = new AuthDbContext(
-            new DbContextOptionsBuilder<AuthDbContext>()
+        _db = new SettingsDbContext(
+            new DbContextOptionsBuilder<SettingsDbContext>()
                 .UseSqlite(_connection)
                 .Options,
             new TestDataEncryptor());

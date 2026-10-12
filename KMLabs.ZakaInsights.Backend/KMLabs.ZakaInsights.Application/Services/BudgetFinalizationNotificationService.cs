@@ -4,6 +4,7 @@ using KMLabs.ZakaInsights.Application.Interfaces;
 using KMLabs.ZakaInsights.Application.Security;
 using KMLabs.ZakaInsights.Application.Templates.Emails;
 using KMLabs.ZakaInsights.DataAccess.Auth.Context;
+using KMLabs.ZakaInsights.DataAccess.Settings.Context;
 using Microsoft.EntityFrameworkCore;
 
 namespace KMLabs.ZakaInsights.Application.Services;
@@ -12,6 +13,7 @@ namespace KMLabs.ZakaInsights.Application.Services;
 public sealed class BudgetFinalizationNotificationService : IBudgetFinalizationNotificationService
 {
     private readonly AuthDbContext _authDb;
+    private readonly SettingsDbContext _settingsDb;
     private readonly IBudgetService _budgetService;
     private readonly ICurrentUserContext _currentUserContext;
     private readonly IEmailSender _emailSender;
@@ -21,18 +23,21 @@ public sealed class BudgetFinalizationNotificationService : IBudgetFinalizationN
     /// Creates a budget finalization notification service.
     /// </summary>
     /// <param name="authDb">The authentication data context.</param>
+    /// <param name="settingsDb">The settings data context.</param>
     /// <param name="budgetService">The service that provides finalized budget periods.</param>
     /// <param name="currentUserContext">The current user context.</param>
     /// <param name="emailSender">The email sender.</param>
     /// <param name="razorComponentRenderer">The renderer used to create the email body.</param>
     public BudgetFinalizationNotificationService(
         AuthDbContext authDb,
+        SettingsDbContext settingsDb,
         IBudgetService budgetService,
         ICurrentUserContext currentUserContext,
         IEmailSender emailSender,
         IRazorComponentRenderer razorComponentRenderer)
     {
         _authDb = authDb;
+        _settingsDb = settingsDb;
         _budgetService = budgetService;
         _currentUserContext = currentUserContext;
         _emailSender = emailSender;
@@ -45,10 +50,14 @@ public sealed class BudgetFinalizationNotificationService : IBudgetFinalizationN
         var userId = _currentUserContext.UserId;
         var user = await _authDb.Users
             .AsNoTracking()
-            .Include(item => item.Settings)
             .SingleOrDefaultAsync(item => item.Id == userId, ct)
             ?? throw new InvalidOperationException("The registered user account was not found.");
-        if (user.Settings?.BudgetFinalizationUpdatesEnabled == false)
+        var notificationEnabled = await _settingsDb.UserSettings
+            .AsNoTracking()
+            .Where(settings => settings.UserId == userId)
+            .Select(settings => (bool?)settings.BudgetFinalizationUpdatesEnabled)
+            .SingleOrDefaultAsync(ct) ?? true;
+        if (!notificationEnabled)
         {
             return;
         }

@@ -1,8 +1,8 @@
 using KMLabs.ZakaInsights.Application.Interfaces;
 using KMLabs.ZakaInsights.Application.Models;
 using KMLabs.ZakaInsights.Application.Security;
-using KMLabs.ZakaInsights.DataAccess.Auth.Context;
-using KMLabs.ZakaInsights.DataAccess.Auth.Entities;
+using KMLabs.ZakaInsights.DataAccess.Settings.Context;
+using KMLabs.ZakaInsights.DataAccess.Settings.Entities;
 using KMLabs.ZakaInsights.DTOs.Settings;
 using Microsoft.EntityFrameworkCore;
 
@@ -11,22 +11,22 @@ namespace KMLabs.ZakaInsights.Application.Services
     /// <inheritdoc />
     internal sealed class PaySlipUploadReminderSettingsService : IPaySlipUploadReminderSettingsService
     {
-        private readonly AuthDbContext _authDb;
+        private readonly SettingsDbContext _settingsDb;
         private readonly ICurrentUserContext _currentUser;
         private readonly PaySlipUploadReminderDefaults _defaults;
 
         /// <summary>
         /// Creates a service that manages user-specific payslip and budget setup reminder settings.
         /// </summary>
-        /// <param name="authDb">The authentication data context that stores user settings.</param>
+        /// <param name="settingsDb">The data context that stores user settings.</param>
         /// <param name="currentUser">The signed-in user context.</param>
         /// <param name="defaults">The configured fallback reminder schedule.</param>
         public PaySlipUploadReminderSettingsService(
-            AuthDbContext authDb,
+            SettingsDbContext settingsDb,
             ICurrentUserContext currentUser,
             PaySlipUploadReminderDefaults defaults)
         {
-            _authDb = authDb;
+            _settingsDb = settingsDb;
             _currentUser = currentUser;
             _defaults = defaults;
         }
@@ -34,7 +34,7 @@ namespace KMLabs.ZakaInsights.Application.Services
         /// <inheritdoc />
         public async Task<PaySlipUploadReminderSettings> GetAsync(CancellationToken ct = default)
         {
-            var settings = await _authDb.UserSettings
+            var settings = await _settingsDb.UserSettings
                 .AsNoTracking()
                 .FirstOrDefaultAsync(item => item.UserId == _currentUser.UserId, ct);
             return ToDto(settings);
@@ -45,12 +45,12 @@ namespace KMLabs.ZakaInsights.Application.Services
             UpdatePaySlipUploadReminderSettings request,
             CancellationToken ct = default)
         {
-            var entity = await _authDb.UserSettings
+            var entity = await _settingsDb.UserSettings
                 .FirstOrDefaultAsync(item => item.UserId == _currentUser.UserId, ct);
             if (entity == null)
             {
                 entity = new UserSettings { UserId = _currentUser.UserId };
-                _authDb.UserSettings.Add(entity);
+                _settingsDb.UserSettings.Add(entity);
             }
 
             if (!request.Enabled)
@@ -64,7 +64,7 @@ namespace KMLabs.ZakaInsights.Application.Services
                 entity.LastPaySlipUploadReminderSentAt = null;
                 entity.PaySlipUploadReminderSentCount = 0;
                 entity.UpdatedAt = DateTime.UtcNow;
-                await _authDb.SaveChangesAsync(ct);
+                await _settingsDb.SaveChangesAsync(ct);
                 return ToDto(entity);
             }
 
@@ -90,7 +90,7 @@ namespace KMLabs.ZakaInsights.Application.Services
             entity.PaySlipUploadReminderFrequencyDays = frequencyDays;
             entity.PaySlipUploadReminderMaxTimes = maxTimes;
             entity.UpdatedAt = DateTime.UtcNow;
-            await _authDb.SaveChangesAsync(ct);
+            await _settingsDb.SaveChangesAsync(ct);
             return ToDto(entity);
         }
 

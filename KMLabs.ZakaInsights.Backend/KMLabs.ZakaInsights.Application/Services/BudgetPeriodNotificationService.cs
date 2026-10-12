@@ -4,6 +4,7 @@ using KMLabs.ZakaInsights.Application.Interfaces;
 using KMLabs.ZakaInsights.Application.Models.Budgets;
 using KMLabs.ZakaInsights.Application.Templates.Emails;
 using KMLabs.ZakaInsights.DataAccess.Auth.Context;
+using KMLabs.ZakaInsights.DataAccess.Settings.Context;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 
@@ -13,6 +14,7 @@ namespace KMLabs.ZakaInsights.Application.Services
     public sealed class BudgetPeriodNotificationService : IBudgetPeriodNotificationService
     {
         private readonly AuthDbContext _authDb;
+        private readonly SettingsDbContext _settingsDb;
         private readonly IEmailSender _emailSender;
         private readonly IRazorComponentRenderer _razorComponentRenderer;
         private readonly ILogger<BudgetPeriodNotificationService> _logger;
@@ -21,16 +23,19 @@ namespace KMLabs.ZakaInsights.Application.Services
         /// Creates a new budget period notification service.
         /// </summary>
         /// <param name="authDb">The authentication data context.</param>
+        /// <param name="settingsDb">The settings data context.</param>
         /// <param name="emailSender">The email sender.</param>
         /// <param name="razorComponentRenderer">The Razor template renderer.</param>
         /// <param name="logger">The logger used for notification diagnostics.</param>
         public BudgetPeriodNotificationService(
             AuthDbContext authDb,
+            SettingsDbContext settingsDb,
             IEmailSender emailSender,
             IRazorComponentRenderer razorComponentRenderer,
             ILogger<BudgetPeriodNotificationService> logger)
         {
             _authDb = authDb;
+            _settingsDb = settingsDb;
             _emailSender = emailSender;
             _razorComponentRenderer = razorComponentRenderer;
             _logger = logger;
@@ -52,9 +57,15 @@ namespace KMLabs.ZakaInsights.Application.Services
                 .ToList();
             var usersById = await _authDb.Users
                 .AsNoTracking()
-                .Include(user => user.Settings)
                 .Where(user => userIds.Contains(user.Id))
                 .ToDictionaryAsync(user => user.Id, StringComparer.OrdinalIgnoreCase, ct);
+            var disabledUserIds = await _settingsDb.UserSettings
+                .AsNoTracking()
+                .Where(settings =>
+                    userIds.Contains(settings.UserId) &&
+                    !settings.BudgetPeriodUpdatesEnabled)
+                .Select(settings => settings.UserId)
+                .ToHashSetAsync(StringComparer.OrdinalIgnoreCase, ct);
 
             foreach (var period in createdPeriods)
             {
@@ -66,7 +77,7 @@ namespace KMLabs.ZakaInsights.Application.Services
                     continue;
                 }
 
-                if (user.Settings?.BudgetPeriodUpdatesEnabled == false)
+                if (disabledUserIds.Contains(user.Id))
                 {
                     _logger.LogInformation(
                         "Skipped budget period notification for user {UserId} because the notification type is disabled.",
