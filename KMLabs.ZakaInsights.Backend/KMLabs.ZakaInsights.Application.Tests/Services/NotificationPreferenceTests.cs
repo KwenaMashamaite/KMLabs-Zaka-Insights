@@ -7,6 +7,8 @@ using KMLabs.ZakaInsights.Application.Security;
 using KMLabs.ZakaInsights.Application.Services;
 using KMLabs.ZakaInsights.DataAccess.Auth.Context;
 using KMLabs.ZakaInsights.DataAccess.Auth.Entities;
+using KMLabs.ZakaInsights.DataAccess.Settings.Context;
+using KMLabs.ZakaInsights.DataAccess.Settings.Entities;
 using KMLabs.ZakaInsights.DTOs.Budgets;
 using KMLabs.ZakaInsights.DTOs.Documents;
 using KMLabs.ZakaInsights.DTOs.Settings;
@@ -26,19 +28,29 @@ internal sealed class NotificationPreferenceTests
     private const string UserId = "notification-user";
 
     private SqliteConnection _connection = null!;
+    private SqliteConnection _settingsConnection = null!;
     private AuthDbContext _db = null!;
+    private SettingsDbContext _settingsDb = null!;
 
     [SetUp]
     public async Task SetUp()
     {
         _connection = new SqliteConnection("Data Source=:memory:");
+        _settingsConnection = new SqliteConnection("Data Source=:memory:");
         await _connection.OpenAsync();
+        await _settingsConnection.OpenAsync();
         _db = new AuthDbContext(
             new DbContextOptionsBuilder<AuthDbContext>()
                 .UseSqlite(_connection)
                 .Options,
             new TestDataEncryptor());
         await _db.Database.EnsureCreatedAsync();
+        _settingsDb = new SettingsDbContext(
+            new DbContextOptionsBuilder<SettingsDbContext>()
+                .UseSqlite(_settingsConnection)
+                .Options,
+            new TestDataEncryptor());
+        await _settingsDb.Database.EnsureCreatedAsync();
         _db.Users.Add(new AuthUser
         {
             Id = UserId,
@@ -57,7 +69,9 @@ internal sealed class NotificationPreferenceTests
     public async Task TearDown()
     {
         await _db.DisposeAsync();
+        await _settingsDb.DisposeAsync();
         await _connection.DisposeAsync();
+        await _settingsConnection.DisposeAsync();
     }
 
     [Test]
@@ -104,7 +118,7 @@ internal sealed class NotificationPreferenceTests
         var result = await service.UpdateFinancialAdvisorEnabledAsync(true);
 
         _db.ChangeTracker.Clear();
-        var persisted = await _db.UserSettings.SingleAsync();
+        var persisted = await _settingsDb.UserSettings.SingleAsync();
         Assert.Multiple(() =>
         {
             Assert.That(result, Is.True);
@@ -122,7 +136,7 @@ internal sealed class NotificationPreferenceTests
             ChatHistoryRetentionPeriod.OneMonth);
 
         _db.ChangeTracker.Clear();
-        var persisted = await _db.UserSettings.SingleAsync();
+        var persisted = await _settingsDb.UserSettings.SingleAsync();
         Assert.Multiple(() =>
         {
             Assert.That(result, Is.EqualTo(ChatHistoryRetentionPeriod.OneMonth));
@@ -144,7 +158,7 @@ internal sealed class NotificationPreferenceTests
         Assert.That(
             exception!.Message,
             Is.EqualTo("Select a valid chat history duration."));
-        Assert.That(_db.UserSettings, Is.Empty);
+        Assert.That(_settingsDb.UserSettings, Is.Empty);
     }
 
     [Test]
@@ -191,7 +205,7 @@ internal sealed class NotificationPreferenceTests
         var result = await service.UpdateFinancialSettingsAsync(request);
 
         _db.ChangeTracker.Clear();
-        var persisted = await _db.UserSettings.SingleAsync();
+        var persisted = await _settingsDb.UserSettings.SingleAsync();
         Assert.Multiple(() =>
         {
             Assert.That(result, Is.EqualTo(request));
@@ -222,7 +236,7 @@ internal sealed class NotificationPreferenceTests
             () => service.UpdateFinancialSettingsAsync(request));
 
         Assert.That(exception!.Message, Is.EqualTo("Budgets must be included in generated reports."));
-        Assert.That(_db.UserSettings, Is.Empty);
+        Assert.That(_settingsDb.UserSettings, Is.Empty);
     }
 
     [Test]
@@ -235,7 +249,7 @@ internal sealed class NotificationPreferenceTests
             () => service.UpdateFinancialSettingsAsync(request));
 
         Assert.That(exception!.Message, Is.EqualTo("Select a valid spending analysis period."));
-        Assert.That(_db.UserSettings, Is.Empty);
+        Assert.That(_settingsDb.UserSettings, Is.Empty);
     }
 
     [Test]
@@ -252,7 +266,7 @@ internal sealed class NotificationPreferenceTests
             () => service.UpdateFinancialSettingsAsync(request));
 
         Assert.That(exception!.Message, Is.EqualTo("Select a valid savings contribution period."));
-        Assert.That(_db.UserSettings, Is.Empty);
+        Assert.That(_settingsDb.UserSettings, Is.Empty);
     }
 
     [Test]
@@ -264,7 +278,7 @@ internal sealed class NotificationPreferenceTests
         var result = await service.UpdateNotificationSettingsAsync(request);
 
         _db.ChangeTracker.Clear();
-        var persisted = await _db.UserSettings.SingleAsync();
+        var persisted = await _settingsDb.UserSettings.SingleAsync();
         Assert.Multiple(() =>
         {
             Assert.That(result.PaySlipUploadRemindersEnabled, Is.True);
@@ -287,6 +301,7 @@ internal sealed class NotificationPreferenceTests
         var renderer = Substitute.For<IRazorComponentRenderer>();
         var service = new BudgetPeriodNotificationService(
             _db,
+            _settingsDb,
             emailSender,
             renderer,
             NullLogger<BudgetPeriodNotificationService>.Instance);
@@ -319,6 +334,7 @@ internal sealed class NotificationPreferenceTests
         currentUser.UserId.Returns(UserId);
         var service = new BudgetFinalizationNotificationService(
             _db,
+            _settingsDb,
             budgetService,
             currentUser,
             emailSender,
@@ -368,6 +384,7 @@ internal sealed class NotificationPreferenceTests
         currentUser.UserId.Returns(UserId);
         var service = new BudgetDocumentDeliveryService(
             _db,
+            _settingsDb,
             Substitute.For<IUserExecutionContext>(),
             currentUser,
             documentGenerationService,
@@ -397,6 +414,7 @@ internal sealed class NotificationPreferenceTests
         currentUser.UserId.Returns(UserId);
         return new UserSettingsService(
             _db,
+            _settingsDb,
             currentUser,
             new EphemeralDataProtectionProvider(),
             Substitute.For<IVerificationCodeService>(),
@@ -412,8 +430,8 @@ internal sealed class NotificationPreferenceTests
     {
         var settings = new UserSettings { UserId = UserId };
         configure(settings);
-        _db.UserSettings.Add(settings);
-        await _db.SaveChangesAsync();
-        _db.ChangeTracker.Clear();
+        _settingsDb.UserSettings.Add(settings);
+        await _settingsDb.SaveChangesAsync();
+        _settingsDb.ChangeTracker.Clear();
     }
 }

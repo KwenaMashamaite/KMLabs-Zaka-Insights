@@ -53,7 +53,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Home.Pages
 
             if (authenticationState.User.Identity?.IsAuthenticated == true)
             {
-                Navigation.NavigateTo("/insights", replace: true);
+                Navigation.NavigateTo("/overview", replace: true);
             }
         }
     }

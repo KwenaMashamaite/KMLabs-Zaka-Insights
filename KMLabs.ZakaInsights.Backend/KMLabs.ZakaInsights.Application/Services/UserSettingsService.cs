@@ -1,7 +1,8 @@
 using KMLabs.ZakaInsights.Application.Interfaces;
 using KMLabs.ZakaInsights.Application.Security;
 using KMLabs.ZakaInsights.DataAccess.Auth.Context;
-using KMLabs.ZakaInsights.DataAccess.Auth.Entities;
+using KMLabs.ZakaInsights.DataAccess.Settings.Context;
+using KMLabs.ZakaInsights.DataAccess.Settings.Entities;
 using KMLabs.ZakaInsights.DTOs.Settings;
 using KMLabs.ZakaInsights.Domain.Settings;
 using Microsoft.EntityFrameworkCore;
@@ -15,6 +16,7 @@ namespace KMLabs.ZakaInsights.Application.Services
     internal sealed class UserSettingsService : IUserSettingsService
     {
         private readonly AuthDbContext _authDb;
+        private readonly SettingsDbContext _settingsDb;
         private readonly ICurrentUserContext _currentUser;
         private readonly IDataProtector _documentPasswordProtector;
         private readonly IVerificationCodeService _verificationCodeService;
@@ -25,7 +27,8 @@ namespace KMLabs.ZakaInsights.Application.Services
         /// <summary>
         /// Creates a new user settings service.
         /// </summary>
-        /// <param name="authDb">The authentication data context that stores user settings.</param>
+        /// <param name="authDb">The authentication data context used to resolve account contact details.</param>
+        /// <param name="settingsDb">The settings data context that stores user preferences.</param>
         /// <param name="currentUser">The signed-in user context.</param>
         /// <param name="dataProtectionProvider">The provider used to protect the recoverable document password.</param>
         /// <param name="verificationCodeService">The service that validates document-password reset codes.</param>
@@ -34,6 +37,7 @@ namespace KMLabs.ZakaInsights.Application.Services
         /// <param name="authenticationOptions">The authentication and reset-code settings.</param>
         public UserSettingsService(
             AuthDbContext authDb,
+            SettingsDbContext settingsDb,
             ICurrentUserContext currentUser,
             IDataProtectionProvider dataProtectionProvider,
             IVerificationCodeService verificationCodeService,
@@ -42,6 +46,7 @@ namespace KMLabs.ZakaInsights.Application.Services
             IOptions<AuthenticationOptions> authenticationOptions)
         {
             _authDb = authDb;
+            _settingsDb = settingsDb;
             _currentUser = currentUser;
             _documentPasswordProtector = dataProtectionProvider.CreateProtector(
                 "KMLabs.ZakaInsights.DocumentPassword.v1");
@@ -54,7 +59,7 @@ namespace KMLabs.ZakaInsights.Application.Services
         /// <inheritdoc />
         public async Task<FinancialSettings> GetFinancialSettingsAsync(CancellationToken ct = default)
         {
-            var settings = await _authDb.UserSettings
+            var settings = await _settingsDb.UserSettings
                 .AsNoTracking()
                 .FirstOrDefaultAsync(settings => settings.UserId == _currentUser.UserId, ct);
 
@@ -89,7 +94,7 @@ namespace KMLabs.ZakaInsights.Application.Services
                 throw new InvalidOperationException("Budgets must be included in generated reports.");
             }
 
-            var entity = await _authDb.UserSettings
+            var entity = await _settingsDb.UserSettings
                 .FirstOrDefaultAsync(settings => settings.UserId == _currentUser.UserId, ct);
 
             if (entity == null)
@@ -98,7 +103,7 @@ namespace KMLabs.ZakaInsights.Application.Services
                 {
                     UserId = _currentUser.UserId
                 };
-                _authDb.UserSettings.Add(entity);
+                _settingsDb.UserSettings.Add(entity);
             }
 
             entity.InternalTransferMatchingEnabled = settings.InternalTransferMatchingEnabled;
@@ -113,7 +118,7 @@ namespace KMLabs.ZakaInsights.Application.Services
             entity.BudgetReportBenefitsEnabled = reportContent.IncludeBenefits;
             entity.UpdatedAt = DateTime.UtcNow;
 
-            await _authDb.SaveChangesAsync(ct);
+            await _settingsDb.SaveChangesAsync(ct);
 
             return new FinancialSettings(
                 entity.InternalTransferMatchingEnabled,
@@ -127,7 +132,7 @@ namespace KMLabs.ZakaInsights.Application.Services
         /// <inheritdoc />
         public async Task<NotificationSettings> GetNotificationSettingsAsync(CancellationToken ct = default)
         {
-            var settings = await _authDb.UserSettings
+            var settings = await _settingsDb.UserSettings
                 .AsNoTracking()
                 .FirstOrDefaultAsync(item => item.UserId == _currentUser.UserId, ct);
 
@@ -141,12 +146,12 @@ namespace KMLabs.ZakaInsights.Application.Services
             UpdateNotificationSettingsRequest request,
             CancellationToken ct = default)
         {
-            var entity = await _authDb.UserSettings
+            var entity = await _settingsDb.UserSettings
                 .FirstOrDefaultAsync(item => item.UserId == _currentUser.UserId, ct);
             if (entity == null)
             {
                 entity = new UserSettings { UserId = _currentUser.UserId };
-                _authDb.UserSettings.Add(entity);
+                _settingsDb.UserSettings.Add(entity);
             }
 
             entity.PaySlipUploadRemindersEnabled = request.PaySlipUploadRemindersEnabled;
@@ -154,7 +159,7 @@ namespace KMLabs.ZakaInsights.Application.Services
             entity.BudgetFinalizationUpdatesEnabled = request.BudgetFinalizationUpdatesEnabled;
             entity.GeneratedReportEmailsEnabled = request.GeneratedReportEmailsEnabled;
             entity.UpdatedAt = DateTime.UtcNow;
-            await _authDb.SaveChangesAsync(ct);
+            await _settingsDb.SaveChangesAsync(ct);
 
             return ToNotificationSettings(entity);
         }
@@ -163,7 +168,7 @@ namespace KMLabs.ZakaInsights.Application.Services
         public async Task<ChatHistoryRetentionPeriod> GetChatHistoryRetentionPeriodAsync(
             CancellationToken ct = default)
         {
-            var retentionPeriod = await _authDb.UserSettings
+            var retentionPeriod = await _settingsDb.UserSettings
                 .AsNoTracking()
                 .Where(settings => settings.UserId == _currentUser.UserId)
                 .Select(settings => (ChatHistoryRetentionPeriod?)settings.ChatHistoryRetentionPeriod)
@@ -183,24 +188,24 @@ namespace KMLabs.ZakaInsights.Application.Services
                 throw new InvalidOperationException("Select a valid chat history duration.");
             }
 
-            var entity = await _authDb.UserSettings
+            var entity = await _settingsDb.UserSettings
                 .FirstOrDefaultAsync(settings => settings.UserId == _currentUser.UserId, ct);
             if (entity == null)
             {
                 entity = new UserSettings { UserId = _currentUser.UserId };
-                _authDb.UserSettings.Add(entity);
+                _settingsDb.UserSettings.Add(entity);
             }
 
             entity.ChatHistoryRetentionPeriod = retentionPeriod;
             entity.UpdatedAt = DateTime.UtcNow;
-            await _authDb.SaveChangesAsync(ct);
+            await _settingsDb.SaveChangesAsync(ct);
             return entity.ChatHistoryRetentionPeriod;
         }
 
         /// <inheritdoc />
         public async Task<bool> IsFinancialAdvisorEnabledAsync(CancellationToken ct = default)
         {
-            return await _authDb.UserSettings
+            return await _settingsDb.UserSettings
                 .AsNoTracking()
                 .Where(settings => settings.UserId == _currentUser.UserId)
                 .Select(settings => (bool?)settings.FinancialAdvisorEnabled)
@@ -212,17 +217,17 @@ namespace KMLabs.ZakaInsights.Application.Services
             bool enabled,
             CancellationToken ct = default)
         {
-            var entity = await _authDb.UserSettings
+            var entity = await _settingsDb.UserSettings
                 .FirstOrDefaultAsync(settings => settings.UserId == _currentUser.UserId, ct);
             if (entity == null)
             {
                 entity = new UserSettings { UserId = _currentUser.UserId };
-                _authDb.UserSettings.Add(entity);
+                _settingsDb.UserSettings.Add(entity);
             }
 
             entity.FinancialAdvisorEnabled = enabled;
             entity.UpdatedAt = DateTime.UtcNow;
-            await _authDb.SaveChangesAsync(ct);
+            await _settingsDb.SaveChangesAsync(ct);
             return entity.FinancialAdvisorEnabled;
         }
 
@@ -250,7 +255,7 @@ namespace KMLabs.ZakaInsights.Application.Services
         /// <inheritdoc />
         public async Task<DocumentPasswordStatus> GetDocumentPasswordStatusAsync(CancellationToken ct = default)
         {
-            var isSet = await _authDb.UserSettings
+            var isSet = await _settingsDb.UserSettings
                 .AsNoTracking()
                 .AnyAsync(settings => settings.UserId == _currentUser.UserId &&
                     settings.ProtectedDocumentPassword != null,
@@ -270,12 +275,12 @@ namespace KMLabs.ZakaInsights.Application.Services
             if (!string.Equals(request.Password, request.ConfirmPassword, StringComparison.Ordinal))
                 throw new InvalidOperationException("The password and confirmation do not match.");
 
-            var entity = await _authDb.UserSettings
+            var entity = await _settingsDb.UserSettings
                 .FirstOrDefaultAsync(settings => settings.UserId == _currentUser.UserId, ct);
             if (entity == null)
             {
                 entity = new UserSettings { UserId = _currentUser.UserId };
-                _authDb.UserSettings.Add(entity);
+                _settingsDb.UserSettings.Add(entity);
             }
 
             string? currentDocumentPassword = null;
@@ -306,7 +311,7 @@ namespace KMLabs.ZakaInsights.Application.Services
             entity.DocumentPasswordResetCodeHash = null;
             entity.DocumentPasswordResetCodeExpiresAt = null;
             entity.UpdatedAt = DateTime.UtcNow;
-            await _authDb.SaveChangesAsync(ct);
+            await _settingsDb.SaveChangesAsync(ct);
 
             try
             {
@@ -322,7 +327,7 @@ namespace KMLabs.ZakaInsights.Application.Services
                 entity.DocumentPasswordResetCodeHash = previousResetCodeHash;
                 entity.DocumentPasswordResetCodeExpiresAt = previousResetCodeExpiresAt;
                 entity.UpdatedAt = previousUpdatedAt;
-                await _authDb.SaveChangesAsync(CancellationToken.None);
+                await _settingsDb.SaveChangesAsync(CancellationToken.None);
                 throw;
             }
 
@@ -332,7 +337,7 @@ namespace KMLabs.ZakaInsights.Application.Services
         /// <inheritdoc />
         public async Task<string?> GetDocumentPasswordAsync(CancellationToken ct = default)
         {
-            var protectedPassword = await _authDb.UserSettings
+            var protectedPassword = await _settingsDb.UserSettings
                 .AsNoTracking()
                 .Where(settings => settings.UserId == _currentUser.UserId)
                 .Select(settings => settings.ProtectedDocumentPassword)
@@ -346,7 +351,7 @@ namespace KMLabs.ZakaInsights.Application.Services
         /// <inheritdoc />
         public async Task RequestDocumentPasswordResetCodeAsync(CancellationToken ct = default)
         {
-            var settings = await _authDb.UserSettings
+            var settings = await _settingsDb.UserSettings
                 .FirstOrDefaultAsync(item => item.UserId == _currentUser.UserId, ct)
                 ?? throw new InvalidOperationException("Set a document password before requesting a reset code.");
             if (settings.ProtectedDocumentPassword == null)
@@ -360,7 +365,7 @@ namespace KMLabs.ZakaInsights.Application.Services
             settings.DocumentPasswordResetCodeExpiresAt = DateTime.UtcNow.AddMinutes(
                 _authenticationOptions.PasswordResetCodeMinutes);
             settings.UpdatedAt = DateTime.UtcNow;
-            await _authDb.SaveChangesAsync(ct);
+            await _settingsDb.SaveChangesAsync(ct);
             await _authNotificationService.SendDocumentPasswordResetOtpAsync(
                 user.Email,
                 user.Name,

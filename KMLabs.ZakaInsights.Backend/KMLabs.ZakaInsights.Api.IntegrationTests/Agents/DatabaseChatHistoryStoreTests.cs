@@ -1,9 +1,9 @@
 using KMLabs.ZakaInsights.Agents.History;
 using KMLabs.ZakaInsights.Agents.Models;
 using KMLabs.ZakaInsights.Api.IntegrationTests.Support;
-using KMLabs.ZakaInsights.DataAccess.Auth.Context;
-using KMLabs.ZakaInsights.DataAccess.Auth.Entities;
 using KMLabs.ZakaInsights.DataAccess.Chat.Context;
+using KMLabs.ZakaInsights.DataAccess.Settings.Context;
+using KMLabs.ZakaInsights.DataAccess.Settings.Entities;
 using KMLabs.ZakaInsights.Domain.Settings;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
@@ -14,23 +14,23 @@ namespace KMLabs.ZakaInsights.Api.IntegrationTests.Agents;
 [TestFixture]
 public sealed class DatabaseChatHistoryStoreTests
 {
-    private SqliteConnection _authConnection = null!;
+    private SqliteConnection _settingsConnection = null!;
     private SqliteConnection _chatConnection = null!;
-    private AuthDbContext _authDb = null!;
+    private SettingsDbContext _settingsDb = null!;
     private ChatDbContext _chatDb = null!;
     private DatabaseChatHistoryStore _store = null!;
 
     [SetUp]
     public async Task SetUp()
     {
-        _authConnection = new SqliteConnection("Data Source=:memory:");
+        _settingsConnection = new SqliteConnection("Data Source=:memory:");
         _chatConnection = new SqliteConnection("Data Source=:memory:");
-        await _authConnection.OpenAsync();
+        await _settingsConnection.OpenAsync();
         await _chatConnection.OpenAsync();
         var encryptor = new PlaintextTestDataEncryptor();
-        _authDb = new AuthDbContext(
-            new DbContextOptionsBuilder<AuthDbContext>()
-                .UseSqlite(_authConnection)
+        _settingsDb = new SettingsDbContext(
+            new DbContextOptionsBuilder<SettingsDbContext>()
+                .UseSqlite(_settingsConnection)
                 .Options,
             encryptor);
         _chatDb = new ChatDbContext(
@@ -38,18 +38,18 @@ public sealed class DatabaseChatHistoryStoreTests
                 .UseSqlite(_chatConnection)
                 .Options,
             encryptor);
-        await _authDb.Database.EnsureCreatedAsync();
+        await _settingsDb.Database.EnsureCreatedAsync();
         await _chatDb.Database.EnsureCreatedAsync();
-        _store = new DatabaseChatHistoryStore(_chatDb, _authDb);
+        _store = new DatabaseChatHistoryStore(_chatDb, _settingsDb);
     }
 
     [TearDown]
     public async Task TearDown()
     {
         await _chatDb.DisposeAsync();
-        await _authDb.DisposeAsync();
+        await _settingsDb.DisposeAsync();
         await _chatConnection.DisposeAsync();
-        await _authConnection.DisposeAsync();
+        await _settingsConnection.DisposeAsync();
     }
 
     [Test]
@@ -101,23 +101,12 @@ public sealed class DatabaseChatHistoryStoreTests
     public async Task ListAsync_WithRetentionPreference_DeletesExpiredSessionsOnly()
     {
         const string userId = "user-a";
-        _authDb.Users.Add(new AuthUser
-        {
-            Id = userId,
-            Name = "Chat",
-            Surname = "Owner",
-            Email = "chat.owner@example.com",
-            NormalizedEmail = "CHAT.OWNER@EXAMPLE.COM",
-            EmailVerified = true,
-            CreatedAt = new DateTime(2026, 10, 1, 8, 0, 0, DateTimeKind.Utc),
-            UpdatedAt = new DateTime(2026, 10, 1, 8, 0, 0, DateTimeKind.Utc)
-        });
-        _authDb.UserSettings.Add(new UserSettings
+        _settingsDb.UserSettings.Add(new UserSettings
         {
             UserId = userId,
             ChatHistoryRetentionPeriod = ChatHistoryRetentionPeriod.TwentyFourHours
         });
-        await _authDb.SaveChangesAsync();
+        await _settingsDb.SaveChangesAsync();
         await _store.CreateAsync(CreateSession(
             "expired",
             userId,

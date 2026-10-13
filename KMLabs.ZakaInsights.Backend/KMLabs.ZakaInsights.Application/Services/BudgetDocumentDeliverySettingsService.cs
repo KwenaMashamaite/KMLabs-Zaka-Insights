@@ -1,8 +1,8 @@
 using KMLabs.ZakaInsights.Application.Interfaces;
 using KMLabs.ZakaInsights.Application.Models;
 using KMLabs.ZakaInsights.Application.Security;
-using KMLabs.ZakaInsights.DataAccess.Auth.Context;
-using KMLabs.ZakaInsights.DataAccess.Auth.Entities;
+using KMLabs.ZakaInsights.DataAccess.Settings.Context;
+using KMLabs.ZakaInsights.DataAccess.Settings.Entities;
 using KMLabs.ZakaInsights.DTOs.Settings;
 using Microsoft.EntityFrameworkCore;
 
@@ -13,7 +13,7 @@ namespace KMLabs.ZakaInsights.Application.Services
     /// </summary>
     internal sealed class BudgetDocumentDeliverySettingsService : IBudgetDocumentDeliverySettingsService
     {
-        private readonly AuthDbContext _authDb;
+        private readonly SettingsDbContext _settingsDb;
         private readonly IBudgetService _budgetService;
         private readonly ICurrentUserContext _currentUser;
         private readonly BudgetDocumentDeliveryDefaults _defaults;
@@ -21,17 +21,17 @@ namespace KMLabs.ZakaInsights.Application.Services
         /// <summary>
         /// Creates a service that manages user-specific automated budget report delivery settings.
         /// </summary>
-        /// <param name="authDb">The authentication data context that stores user settings.</param>
+        /// <param name="settingsDb">The data context that stores user settings.</param>
         /// <param name="budgetService">The service that provides budget-period boundaries for validation.</param>
         /// <param name="currentUser">The signed-in user context.</param>
         /// <param name="defaults">The application-configured fallback delivery schedule.</param>
         public BudgetDocumentDeliverySettingsService(
-            AuthDbContext authDb,
+            SettingsDbContext settingsDb,
             IBudgetService budgetService,
             ICurrentUserContext currentUser,
             BudgetDocumentDeliveryDefaults defaults)
         {
-            _authDb = authDb;
+            _settingsDb = settingsDb;
             _budgetService = budgetService;
             _currentUser = currentUser;
             _defaults = defaults;
@@ -44,7 +44,7 @@ namespace KMLabs.ZakaInsights.Application.Services
         /// <returns>The user's override or the application-configured default schedule.</returns>
         public async Task<BudgetDocumentDeliverySettings> GetAsync(CancellationToken ct = default)
         {
-            var settings = await _authDb.UserSettings
+            var settings = await _settingsDb.UserSettings
                 .AsNoTracking()
                 .FirstOrDefaultAsync(item => item.UserId == _currentUser.UserId, ct);
             return ToDto(settings);
@@ -77,12 +77,12 @@ namespace KMLabs.ZakaInsights.Application.Services
                 await ValidateWindowAsync(dayOfMonth.Value, runAt.Value, ct);
             }
 
-            var entity = await _authDb.UserSettings
+            var entity = await _settingsDb.UserSettings
                 .FirstOrDefaultAsync(item => item.UserId == _currentUser.UserId, ct);
             if (entity == null)
             {
                 entity = new UserSettings { UserId = _currentUser.UserId };
-                _authDb.UserSettings.Add(entity);
+                _settingsDb.UserSettings.Add(entity);
             }
 
             var scheduleChanged =
@@ -105,7 +105,7 @@ namespace KMLabs.ZakaInsights.Application.Services
             }
 
             entity.UpdatedAt = DateTime.UtcNow;
-            await _authDb.SaveChangesAsync(ct);
+            await _settingsDb.SaveChangesAsync(ct);
             return ToDto(entity, currentReportWillBeResent);
         }
 

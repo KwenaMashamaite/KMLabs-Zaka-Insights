@@ -3,6 +3,8 @@ using KMLabs.ZakaInsights.Application.Interfaces;
 using KMLabs.ZakaInsights.Application.Services;
 using KMLabs.ZakaInsights.DataAccess.Auth.Context;
 using KMLabs.ZakaInsights.DataAccess.Auth.Entities;
+using KMLabs.ZakaInsights.DataAccess.Settings.Context;
+using KMLabs.ZakaInsights.DataAccess.Settings.Entities;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
@@ -15,7 +17,9 @@ public sealed class DataDeletionServiceTests
 {
     private const string UserId = "user-1";
     private SqliteConnection _connection = null!;
+    private SqliteConnection _settingsConnection = null!;
     private AuthDbContext _db = null!;
+    private SettingsDbContext _settingsDb = null!;
     private ICapitecBankService _capitec = null!;
     private IDiscoveryBankService _discovery = null!;
     private ISavingsService _savings = null!;
@@ -28,7 +32,9 @@ public sealed class DataDeletionServiceTests
     public async Task SetUp()
     {
         _connection = new SqliteConnection("Data Source=:memory:");
+        _settingsConnection = new SqliteConnection("Data Source=:memory:");
         await _connection.OpenAsync();
+        await _settingsConnection.OpenAsync();
         var options = new DbContextOptionsBuilder<AuthDbContext>()
             .UseSqlite(_connection)
             .ConfigureWarnings(warnings =>
@@ -36,6 +42,13 @@ public sealed class DataDeletionServiceTests
             .Options;
         _db = new AuthDbContext(options, new TestDataEncryptor());
         await _db.Database.EnsureCreatedAsync();
+        var settingsOptions = new DbContextOptionsBuilder<SettingsDbContext>()
+            .UseSqlite(_settingsConnection)
+            .ConfigureWarnings(warnings =>
+                warnings.Ignore(RelationalEventId.AmbientTransactionWarning))
+            .Options;
+        _settingsDb = new SettingsDbContext(settingsOptions, new TestDataEncryptor());
+        await _settingsDb.Database.EnsureCreatedAsync();
 
         _capitec = Substitute.For<ICapitecBankService>();
         _discovery = Substitute.For<IDiscoveryBankService>();
@@ -51,6 +64,7 @@ public sealed class DataDeletionServiceTests
             _budget,
             _categorization,
             _db,
+            _settingsDb,
             NullLogger<DataDeletionService>.Instance);
     }
 
@@ -58,7 +72,9 @@ public sealed class DataDeletionServiceTests
     public async Task TearDown()
     {
         await _db.DisposeAsync();
+        await _settingsDb.DisposeAsync();
         await _connection.DisposeAsync();
+        await _settingsConnection.DisposeAsync();
     }
 
     [Test]
@@ -89,7 +105,7 @@ public sealed class DataDeletionServiceTests
                 _db.AccessTokens.AsNoTracking().Select(token => token.UserId),
                 Is.EqualTo(new[] { "other-user" }));
             Assert.That(
-                _db.UserSettings.AsNoTracking().Select(settings => settings.UserId),
+                _settingsDb.UserSettings.AsNoTracking().Select(settings => settings.UserId),
                 Is.EqualTo(new[] { "other-user" }));
         });
         await AssertAllDependenciesReceivedExactlyOnce(UserId, cancellationSource.Token);
@@ -145,7 +161,7 @@ public sealed class DataDeletionServiceTests
             Assert.That(calls, Is.EqualTo(orderedDomains.Take(failingIndex + 1)));
             Assert.That(_db.Users.AsNoTracking().Any(user => user.Id == UserId), Is.True);
             Assert.That(_db.AccessTokens.AsNoTracking().Any(token => token.UserId == UserId), Is.True);
-            Assert.That(_db.UserSettings.AsNoTracking().Any(settings => settings.UserId == UserId), Is.True);
+            Assert.That(_settingsDb.UserSettings.AsNoTracking().Any(settings => settings.UserId == UserId), Is.True);
         });
     }
 
@@ -219,11 +235,12 @@ public sealed class DataDeletionServiceTests
         };
         if (includeSettings)
         {
-            user.Settings = new UserSettings
+            _settingsDb.UserSettings.Add(new UserSettings
             {
                 UserId = userId,
                 UpdatedAt = DateTime.UtcNow
-            };
+            });
+            await _settingsDb.SaveChangesAsync();
         }
 
         for (var index = 0; index < tokenCount; index++)

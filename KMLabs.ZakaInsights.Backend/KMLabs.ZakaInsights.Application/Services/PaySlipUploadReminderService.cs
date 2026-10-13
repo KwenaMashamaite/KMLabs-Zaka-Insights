@@ -6,6 +6,8 @@ using KMLabs.ZakaInsights.Application.Security;
 using KMLabs.ZakaInsights.Application.Templates.Emails;
 using KMLabs.ZakaInsights.DataAccess.Auth.Context;
 using KMLabs.ZakaInsights.DataAccess.Auth.Entities;
+using KMLabs.ZakaInsights.DataAccess.Settings.Context;
+using KMLabs.ZakaInsights.DataAccess.Settings.Entities;
 using KMLabs.ZakaInsights.DTOs.Budgets;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -16,6 +18,7 @@ namespace KMLabs.ZakaInsights.Application.Services
     internal sealed class PaySlipUploadReminderService : IPaySlipUploadReminderService
     {
         private readonly AuthDbContext _authDb;
+        private readonly SettingsDbContext _settingsDb;
         private readonly IUserExecutionContext _userExecutionContext;
         private readonly IBudgetService _budgetService;
         private readonly ISalaryService _salaryService;
@@ -28,6 +31,7 @@ namespace KMLabs.ZakaInsights.Application.Services
         /// Creates a new payslip and budget setup reminder service.
         /// </summary>
         /// <param name="authDb">The authentication data context.</param>
+        /// <param name="settingsDb">The settings data context.</param>
         /// <param name="userExecutionContext">The scoped user execution context.</param>
         /// <param name="budgetService">The service that provides budget period information.</param>
         /// <param name="salaryService">The service that provides uploaded payslips.</param>
@@ -37,6 +41,7 @@ namespace KMLabs.ZakaInsights.Application.Services
         /// <param name="logger">The logger used for reminder diagnostics.</param>
         public PaySlipUploadReminderService(
             AuthDbContext authDb,
+            SettingsDbContext settingsDb,
             IUserExecutionContext userExecutionContext,
             IBudgetService budgetService,
             ISalaryService salaryService,
@@ -46,6 +51,7 @@ namespace KMLabs.ZakaInsights.Application.Services
             ILogger<PaySlipUploadReminderService> logger)
         {
             _authDb = authDb;
+            _settingsDb = settingsDb;
             _userExecutionContext = userExecutionContext;
             _budgetService = budgetService;
             _salaryService = salaryService;
@@ -58,11 +64,13 @@ namespace KMLabs.ZakaInsights.Application.Services
         /// <inheritdoc />
         public async Task<int> SendDueRemindersAsync(CancellationToken ct = default)
         {
+            var settingsByUserId = await _settingsDb.UserSettings
+                .Where(settings => settings.PaySlipUploadRemindersEnabled)
+                .ToDictionaryAsync(settings => settings.UserId, StringComparer.Ordinal, ct);
+            var userIds = settingsByUserId.Keys.ToList();
             var users = await _authDb.Users
-                .Include(user => user.Settings)
-                .Where(user => user.EmailVerified &&
-                    user.Settings != null &&
-                    user.Settings.PaySlipUploadRemindersEnabled)
+                .AsNoTracking()
+                .Where(user => user.EmailVerified && userIds.Contains(user.Id))
                 .OrderBy(user => user.Id)
                 .ToListAsync(ct);
             var sentCount = 0;
@@ -73,7 +81,7 @@ namespace KMLabs.ZakaInsights.Application.Services
 
                 try
                 {
-                    if (await TrySendUserReminderAsync(user, ct))
+                    if (await TrySendUserReminderAsync(user, settingsByUserId[user.Id], ct))
                     {
                         sentCount++;
                     }
@@ -94,14 +102,11 @@ namespace KMLabs.ZakaInsights.Application.Services
             return sentCount;
         }
 
-        private async Task<bool> TrySendUserReminderAsync(AuthUser user, CancellationToken ct)
+        private async Task<bool> TrySendUserReminderAsync(
+            AuthUser user,
+            UserSettings settings,
+            CancellationToken ct)
         {
-            var settings = user.Settings;
-            if (settings == null)
-            {
-                return false;
-            }
-
             using var userScope = _userExecutionContext.BeginScope(user.Id);
             var periods = (await _budgetService.GetBudgetsAsync(ct))
                 .OrderBy(period => period.PeriodEndDate)
@@ -117,7 +122,7 @@ namespace KMLabs.ZakaInsights.Application.Services
             if (periods.Any(period => AsUtcMonth(period.Month) == targetMonth))
             {
                 ResetReminderTracking(settings, targetMonth);
-                await _authDb.SaveChangesAsync(ct);
+                await _settingsDb.SaveChangesAsync(ct);
                 return false;
             }
 
@@ -179,7 +184,7 @@ namespace KMLabs.ZakaInsights.Application.Services
             settings.LastPaySlipUploadReminderSentAt = DateTime.UtcNow;
             settings.PaySlipUploadReminderSentCount = attempts + 1;
             settings.UpdatedAt = DateTime.UtcNow;
-            await _authDb.SaveChangesAsync(ct);
+            await _settingsDb.SaveChangesAsync(ct);
             return true;
         }
 

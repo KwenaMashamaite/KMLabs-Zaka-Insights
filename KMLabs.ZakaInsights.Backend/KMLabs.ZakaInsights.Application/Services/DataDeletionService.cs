@@ -1,6 +1,7 @@
 using System.Transactions;
 using KMLabs.ZakaInsights.Application.Interfaces;
 using KMLabs.ZakaInsights.DataAccess.Auth.Context;
+using KMLabs.ZakaInsights.DataAccess.Settings.Context;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 
@@ -16,6 +17,7 @@ namespace KMLabs.ZakaInsights.Application.Services
         private readonly IBudgetService _budgetService;
         private readonly ITransactionCategorizationService _transactionCategorizationService;
         private readonly AuthDbContext _authDb;
+        private readonly SettingsDbContext _settingsDb;
         private readonly ILogger<DataDeletionService> _logger;
 
         /// <summary>
@@ -28,6 +30,7 @@ namespace KMLabs.ZakaInsights.Application.Services
         /// <param name="budgetService">The budget data service.</param>
         /// <param name="transactionCategorizationService">The transaction categorization data service.</param>
         /// <param name="authDb">The authentication data context.</param>
+        /// <param name="settingsDb">The settings data context.</param>
         /// <param name="logger">The logger used for deletion diagnostics.</param>
         public DataDeletionService(
             ICapitecBankService capitecBankService,
@@ -37,6 +40,7 @@ namespace KMLabs.ZakaInsights.Application.Services
             IBudgetService budgetService,
             ITransactionCategorizationService transactionCategorizationService,
             AuthDbContext authDb,
+            SettingsDbContext settingsDb,
             ILogger<DataDeletionService> logger)
         {
             _capitecBankService = capitecBankService;
@@ -46,6 +50,7 @@ namespace KMLabs.ZakaInsights.Application.Services
             _budgetService = budgetService;
             _transactionCategorizationService = transactionCategorizationService;
             _authDb = authDb;
+            _settingsDb = settingsDb;
             _logger = logger;
         }
 
@@ -60,6 +65,7 @@ namespace KMLabs.ZakaInsights.Application.Services
                 await _loanService.DeleteUserDataAsync(userId, ct);
                 await _budgetService.DeleteUserDataAsync(userId, ct);
                 await _transactionCategorizationService.DeleteUserDataAsync(userId, ct);
+                await DeleteSettingsDataAsync(userId, ct);
                 await DeleteAuthenticationDataAsync(userId, ct);
             });
 
@@ -86,6 +92,13 @@ namespace KMLabs.ZakaInsights.Application.Services
 
             await _authDb.Users
                 .Where(user => user.Id == userId)
+                .ExecuteDeleteAsync(ct);
+        }
+
+        private async Task DeleteSettingsDataAsync(string userId, CancellationToken ct)
+        {
+            await _settingsDb.UserSettings
+                .Where(settings => settings.UserId == userId)
                 .ExecuteDeleteAsync(ct);
         }
     }

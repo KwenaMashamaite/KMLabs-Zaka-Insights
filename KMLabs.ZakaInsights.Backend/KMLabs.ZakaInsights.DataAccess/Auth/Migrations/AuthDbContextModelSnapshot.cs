@@ -228,149 +228,6 @@ namespace KMLabs.ZakaInsights.DataAccess.Auth.Migrations
                     b.ToTable("PersonalAccessTokens", "auth");
                 });
 
-            modelBuilder.Entity("KMLabs.ZakaInsights.DataAccess.Auth.Entities.UserSettings", b =>
-                {
-                    b.Property<string>("UserId")
-                        .HasMaxLength(64)
-                        .HasColumnType("character varying(64)");
-
-                    b.Property<int?>("BudgetDocumentDeliveryDayOfMonth")
-                        .HasColumnType("integer");
-
-                    b.Property<TimeOnly?>("BudgetDocumentDeliveryTime")
-                        .HasColumnType("time without time zone");
-
-                    b.Property<bool>("BudgetFinalizationUpdatesEnabled")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("boolean")
-                        .HasDefaultValue(true);
-
-                    b.Property<bool>("BudgetPeriodUpdatesEnabled")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("boolean")
-                        .HasDefaultValue(true);
-
-                    b.Property<bool>("BudgetReportAiInsightsEnabled")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("boolean")
-                        .HasDefaultValue(false);
-
-                    b.Property<bool>("BudgetReportBenefitsEnabled")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("boolean")
-                        .HasDefaultValue(true);
-
-                    b.Property<bool>("BudgetReportIncomeBreakdownEnabled")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("boolean")
-                        .HasDefaultValue(true);
-
-                    b.Property<bool>("BudgetReportSavingsBreakdownEnabled")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("boolean")
-                        .HasDefaultValue(true);
-
-                    b.Property<bool>("BudgetReportTransactionsBreakdownEnabled")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("boolean")
-                        .HasDefaultValue(true);
-
-                    b.Property<string>("ChatHistoryRetentionPeriod")
-                        .IsRequired()
-                        .ValueGeneratedOnAdd()
-                        .HasMaxLength(32)
-                        .HasColumnType("character varying(32)")
-                        .HasDefaultValue("Never");
-
-                    b.Property<bool>("CrossBankTransferMatchingEnabled")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("boolean")
-                        .HasDefaultValue(true);
-
-                    b.Property<DateTime?>("DocumentPasswordResetCodeExpiresAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<string>("DocumentPasswordResetCodeHash")
-                        .HasMaxLength(128)
-                        .HasColumnType("character varying(128)");
-
-                    b.Property<bool>("FinancialAdvisorEnabled")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("boolean")
-                        .HasDefaultValue(false);
-
-                    b.Property<bool>("GeneratedReportEmailsEnabled")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("boolean")
-                        .HasDefaultValue(true);
-
-                    b.Property<bool>("InternalTransferMatchingEnabled")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("boolean")
-                        .HasDefaultValue(true);
-
-                    b.Property<DateTime?>("LastBudgetDocumentDeliveredPeriodEnd")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<DateTime?>("LastPaySlipUploadReminderSentAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<DateTime?>("PaySlipUploadReminderBudgetMonth")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<int?>("PaySlipUploadReminderDayOfMonth")
-                        .HasColumnType("integer");
-
-                    b.Property<int?>("PaySlipUploadReminderFrequencyDays")
-                        .HasColumnType("integer");
-
-                    b.Property<int?>("PaySlipUploadReminderMaxTimes")
-                        .HasColumnType("integer");
-
-                    b.Property<int>("PaySlipUploadReminderSentCount")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("integer")
-                        .HasDefaultValue(0);
-
-                    b.Property<TimeOnly?>("PaySlipUploadReminderTime")
-                        .HasColumnType("time without time zone");
-
-                    b.Property<bool>("PaySlipUploadRemindersEnabled")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("boolean")
-                        .HasDefaultValue(false);
-
-                    b.Property<string>("ProtectedDocumentPassword")
-                        .HasMaxLength(2000)
-                        .HasColumnType("character varying(2000)");
-
-                    b.Property<string>("SavingsContributionPeriod")
-                        .IsRequired()
-                        .ValueGeneratedOnAdd()
-                        .HasMaxLength(32)
-                        .HasColumnType("character varying(32)")
-                        .HasDefaultValue("PreviousMonth");
-
-                    b.Property<string>("SpendingAnalysisPeriod")
-                        .IsRequired()
-                        .ValueGeneratedOnAdd()
-                        .HasMaxLength(32)
-                        .HasColumnType("character varying(32)")
-                        .HasDefaultValue("PreviousMonth");
-
-                    b.Property<bool>("UnprocessedTransactionsEnabled")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("boolean")
-                        .HasDefaultValue(true);
-
-                    b.Property<DateTime>("UpdatedAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.HasKey("UserId");
-
-                    b.ToTable("UserSettings", "auth");
-                });
-
             modelBuilder.Entity("KMLabs.ZakaInsights.DataAccess.Auth.Entities.AuthAccessToken", b =>
                 {
                     b.HasOne("KMLabs.ZakaInsights.DataAccess.Auth.Entities.AuthUser", "User")
@@ -393,24 +250,11 @@ namespace KMLabs.ZakaInsights.DataAccess.Auth.Migrations
                     b.Navigation("User");
                 });
 
-            modelBuilder.Entity("KMLabs.ZakaInsights.DataAccess.Auth.Entities.UserSettings", b =>
-                {
-                    b.HasOne("KMLabs.ZakaInsights.DataAccess.Auth.Entities.AuthUser", "User")
-                        .WithOne("Settings")
-                        .HasForeignKey("KMLabs.ZakaInsights.DataAccess.Auth.Entities.UserSettings", "UserId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.Navigation("User");
-                });
-
             modelBuilder.Entity("KMLabs.ZakaInsights.DataAccess.Auth.Entities.AuthUser", b =>
                 {
                     b.Navigation("AccessTokens");
 
                     b.Navigation("PersonalAccessTokens");
-
-                    b.Navigation("Settings");
                 });
 #pragma warning restore 612, 618
         }
