@@ -1672,14 +1672,26 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
                 {
                     row.RelativeItem().Column(left =>
                     {
-                        BenefitVehicleDetail(left, "Opening odometer", $"{vehicle.OpeningOdometer:N0} km");
-                        BenefitVehicleDetail(left, "Closing odometer", $"{vehicle.ClosingOdometer:N0} km");
-                        BenefitVehicleDetail(left, "Distance travelled", $"{vehicle.DistanceTravelledKilometres:N0} km");
+                        BenefitVehicleDetail(
+                            left,
+                            "Opening odometer",
+                            $"{vehicle.OpeningOdometer.ToString("N0", CurrencyCulture)} km");
+                        BenefitVehicleDetail(
+                            left,
+                            "Closing odometer",
+                            $"{vehicle.ClosingOdometer.ToString("N0", CurrencyCulture)} km");
+                        BenefitVehicleDetail(
+                            left,
+                            "Distance travelled",
+                            $"{vehicle.DistanceTravelledKilometres.ToString("N0", CurrencyCulture)} km");
                     });
                     row.ConstantItem(36);
                     row.RelativeItem().Column(right =>
                     {
-                        BenefitVehicleDetail(right, "Tank capacity", $"{vehicle.TankCapacityLitres:0.0} L");
+                        BenefitVehicleDetail(
+                            right,
+                            "Tank capacity",
+                            $"{vehicle.TankCapacityLitres.ToString("0.0", CurrencyCulture)} L");
                         BenefitVehicleDetail(right, "Fuel type", vehicle.FuelType);
                     });
                 });
@@ -2661,7 +2673,7 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
             var barTop = plotBottom - barHeight;
             var color = index == usageTrend.Count - 1 ? PurpleAccent : Purple;
             svg.Append($"<rect x='{SvgNumber(centerX - barWidth / 2d)}' y='{SvgNumber(barTop)}' width='{SvgNumber(barWidth)}' height='{SvgNumber(barHeight)}' fill='{color}'/>");
-            svg.Append($"<text x='{SvgNumber(centerX)}' y='{SvgNumber(barTop - 7d)}' text-anchor='middle' font-size='8' font-weight='bold'>{item.Litres:0.0} L</text>");
+            svg.Append($"<text x='{SvgNumber(centerX)}' y='{SvgNumber(barTop - 7d)}' text-anchor='middle' font-size='8' font-weight='bold'>{item.Litres.ToString("0.0", CurrencyCulture)} L</text>");
             svg.Append($"<text x='{SvgNumber(centerX)}' y='{SvgNumber(plotBottom + 18d)}' text-anchor='middle' font-size='7' fill='{Muted}'>{Escape(item.Month.ToString("MMM", CultureInfo.InvariantCulture))}</text>");
         }
 
@@ -2812,7 +2824,7 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
 
     private static string Litres(decimal? value) =>
         value.HasValue
-            ? $"{value.Value:0.0} L"
+            ? $"{value.Value.ToString("0.0", CurrencyCulture)} L"
             : "-";
 
     private static string CostPerLitre(decimal? value) =>

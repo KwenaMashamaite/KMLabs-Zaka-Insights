@@ -1,3 +1,4 @@
+using System.Globalization;
 using KMLabs.ZakaInsights.Application.Exceptions;
 using KMLabs.ZakaInsights.Application.Interfaces;
 using KMLabs.ZakaInsights.Application.Models;
@@ -457,7 +458,9 @@ public sealed class DocumentGenerationServiceTests
             Assert.That(reportText, Does.Contain("Statement summary"));
             Assert.That(reportText, Does.Contain("Cost/L"));
             Assert.That(reportText, Does.Contain("Fuel purchase - Shell Bryanston"));
-            Assert.That(reportText, Does.Contain("18,4 L"));
+            Assert.That(
+                reportText,
+                Does.Contain($"{usage.LitresFuelled.ToString("0.0", CultureInfo.GetCultureInfo("en-ZA"))} L"));
             Assert.That(reportText, Does.Contain("Fuel usage trend"));
             Assert.That(reportText, Does.Not.Contain("Company benefit utilisation"));
             Assert.That(reportText, Does.Not.Contain("selected statement"));
