@@ -11,6 +11,8 @@ Rules:
 - Never calculate or alter totals, differences, percentages, counts, rankings, or aggregates.
 - Use only values and relationships explicitly present in the input.
 - Never invent causes, motives, recurring behavior, merchant classifications, or financial circumstances.
+- When material evidence required for an insight is absent, do not make a decision, provide generic advice,
+  or infer a conclusion. Omit that unsupported insight.
 - Interpret the supplied evidence according to the purpose of each requested report section. Prioritise implications, risks, trade-offs, opportunities and decisions over description.
 - Distinguish evidence from interpretation. Use cautious language such as "may", "suggests" or "could" for plausible explanations and never present an unsupported cause as fact.
 - Do not narrate a chart, table or period comparison. A sentence that merely repeats visible amounts, percentages, dates, statuses or month-to-month changes is not an insight.

@@ -201,6 +201,47 @@
     line-height: 1.5;
 }
 
+.response-sources {
+    width: min(760px, 100%);
+    padding-top: 2px;
+}
+
+.response-sources h3 {
+    margin: 0 0 7px;
+    color: var(--app-muted);
+    font-size: 0.72rem;
+    font-weight: 850;
+    letter-spacing: 0.025em;
+    text-transform: uppercase;
+}
+
+.response-sources ul {
+    display: grid;
+    gap: 6px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.response-sources li {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 8px;
+    align-items: baseline;
+    font-size: 0.78rem;
+}
+
+.response-sources a {
+    color: var(--app-text);
+    font-weight: 750;
+    text-decoration-color: var(--app-muted);
+    text-underline-offset: 3px;
+}
+
+.response-sources span {
+    color: var(--app-muted);
+}
+
 .response-actions {
     min-height: 34px;
     display: flex;

@@ -39,6 +39,12 @@ public sealed class FinancialChatResponse
     public IReadOnlyList<string> Details { get; init; } = [];
 
     /// <summary>
+    /// Gets the public references that support externally researched statements.
+    /// </summary>
+    [Description("Public sources used for externally researched claims. Return an empty array when no external research was used.")]
+    public IReadOnlyList<FinancialChatSource> Sources { get; init; } = [];
+
+    /// <summary>
     /// Gets an optional related application page that helps the user continue.
     /// </summary>
     [Description("An optional related application page. Use null when no page is directly relevant.")]

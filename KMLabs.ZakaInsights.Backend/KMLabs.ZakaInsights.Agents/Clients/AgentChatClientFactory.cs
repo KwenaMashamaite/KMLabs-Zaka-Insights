@@ -35,6 +35,14 @@ public sealed class AgentChatClientFactory : IAgentChatClientFactory
             : CreateOpenAIClient();
     }
 
+    /// <inheritdoc />
+    public IChatClient CreateHostedToolsClient()
+    {
+        return _options.Provider.Equals("AzureOpenAI", StringComparison.OrdinalIgnoreCase)
+            ? CreateAzureOpenAIResponsesClient()
+            : CreateOpenAIResponsesClient();
+    }
+
     private IChatClient CreateOpenAIClient()
     {
         var options = _options.OpenAI;
@@ -83,5 +91,58 @@ public sealed class AgentChatClientFactory : IAgentChatClientFactory
                 new OpenAIClientOptions { Endpoint = new Uri(options.Endpoint) })
             .GetChatClient(_options.Model)
             .AsIChatClient();
+    }
+
+    private IChatClient CreateOpenAIResponsesClient()
+    {
+        var options = _options.OpenAI;
+        if (string.IsNullOrWhiteSpace(options.ApiKey))
+        {
+            throw new InvalidOperationException(
+                "Agent:OpenAI:ApiKey is not configured. " +
+                "Set it in appsettings.Development.json or via an environment variable.");
+        }
+
+        var clientOptions = new OpenAIClientOptions();
+        if (!string.IsNullOrWhiteSpace(options.BaseUrl))
+        {
+            clientOptions.Endpoint = new Uri(options.BaseUrl);
+        }
+
+        _logger.LogDebug("Building OpenAI Responses client with model={Model}.", _options.Model);
+#pragma warning disable OPENAI001 // Responses API support is required for provider-hosted web search.
+        return new OpenAIClient(new ApiKeyCredential(options.ApiKey), clientOptions)
+            .GetResponsesClient()
+            .AsIChatClient(_options.Model);
+#pragma warning restore OPENAI001
+    }
+
+    private IChatClient CreateAzureOpenAIResponsesClient()
+    {
+        var options = _options.AzureOpenAI;
+        if (string.IsNullOrWhiteSpace(options.Endpoint))
+        {
+            throw new InvalidOperationException(
+                "Agent:AzureOpenAI:Endpoint must be configured when Agent:Provider is 'AzureOpenAI'.");
+        }
+
+        if (string.IsNullOrWhiteSpace(options.ApiKey))
+        {
+            throw new InvalidOperationException(
+                "Agent:AzureOpenAI:ApiKey must be configured when Agent:Provider is 'AzureOpenAI'.");
+        }
+
+        _logger.LogDebug(
+            "Building Azure OpenAI Responses client with endpoint={Endpoint}, model={Model}.",
+            options.Endpoint,
+            _options.Model);
+
+#pragma warning disable OPENAI001 // Responses API support is required for provider-hosted web search.
+        return new OpenAIClient(
+                new ApiKeyCredential(options.ApiKey),
+                new OpenAIClientOptions { Endpoint = new Uri(options.Endpoint) })
+            .GetResponsesClient()
+            .AsIChatClient(_options.Model);
+#pragma warning restore OPENAI001
     }
 }

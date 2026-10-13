@@ -232,6 +232,35 @@ namespace KMLabs.ZakaInsights.Application.Services
         }
 
         /// <inheritdoc />
+        public async Task<bool> IsExternalResearchEnabledAsync(CancellationToken ct = default)
+        {
+            return await _settingsDb.UserSettings
+                .AsNoTracking()
+                .Where(settings => settings.UserId == _currentUser.UserId)
+                .Select(settings => (bool?)settings.ExternalResearchEnabled)
+                .FirstOrDefaultAsync(ct) ?? false;
+        }
+
+        /// <inheritdoc />
+        public async Task<bool> UpdateExternalResearchEnabledAsync(
+            bool enabled,
+            CancellationToken ct = default)
+        {
+            var entity = await _settingsDb.UserSettings
+                .FirstOrDefaultAsync(settings => settings.UserId == _currentUser.UserId, ct);
+            if (entity == null)
+            {
+                entity = new UserSettings { UserId = _currentUser.UserId };
+                _settingsDb.UserSettings.Add(entity);
+            }
+
+            entity.ExternalResearchEnabled = enabled;
+            entity.UpdatedAt = DateTime.UtcNow;
+            await _settingsDb.SaveChangesAsync(ct);
+            return entity.ExternalResearchEnabled;
+        }
+
+        /// <inheritdoc />
         public async Task<bool> IsInternalTransferMatchingEnabledAsync(CancellationToken ct = default)
         {
             var settings = await GetFinancialSettingsAsync(ct);

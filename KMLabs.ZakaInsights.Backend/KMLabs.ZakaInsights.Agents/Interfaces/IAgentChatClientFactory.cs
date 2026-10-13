@@ -12,4 +12,10 @@ public interface IAgentChatClientFactory
     /// </summary>
     /// <returns>A configured chat client for one agent instance.</returns>
     IChatClient Create();
+
+    /// <summary>
+    /// Creates a Responses API chat client capable of invoking provider-hosted tools such as web search.
+    /// </summary>
+    /// <returns>A configured chat client for an agent that requires hosted tools.</returns>
+    IChatClient CreateHostedToolsClient();
 }

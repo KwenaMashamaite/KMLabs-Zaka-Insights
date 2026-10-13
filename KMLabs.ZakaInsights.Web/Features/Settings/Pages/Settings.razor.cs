@@ -46,6 +46,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Settings.Pages
         private bool isAiInsightsEnabled;
         private bool isPersistentChatHistoryEnabled;
         private bool isFinancialAdvisorEnabled;
+        private bool isExternalResearchEnabled;
         private bool isLoadingAiSettings;
         private bool isSavingAiSettings;
         private ChatHistoryRetentionPeriod chatHistoryRetentionPeriod = ChatHistoryRetentionPeriod.Never;
@@ -87,7 +88,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Settings.Pages
         private SettingsSection activeSettingsSection = SettingsSection.Appearance;
         private NotificationSettingsSection activeNotificationSection = NotificationSettingsSection.EmailPreferences;
         private FinancialDataSection activeFinancialSection = FinancialDataSection.Transactions;
-        private AiSettingsSection activeAiSection = AiSettingsSection.FinancialAdvisor;
+        private AiSettingsSection activeAiSection = AiSettingsSection.Features;
         private string settingsSearch = string.Empty;
         private List<PersonalAccessToken> personalAccessTokens = [];
         private bool isLoadingPersonalAccessTokens;
@@ -180,7 +181,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Settings.Pages
                 "Enable personalised AI guidance grounded in your financial data.",
                 "AI financial advisor guidance recommendations professional advice",
                 SettingsSection.Ai,
-                AiSection: AiSettingsSection.FinancialAdvisor),
+                AiSection: AiSettingsSection.Features),
             new(
                 "Chat history",
                 "AI · Chat history",
@@ -188,6 +189,13 @@ namespace KMLabs.ZakaInsights.Web.Features.Settings.Pages
                 "AI assistant conversation permanent storage retention delete duration",
                 SettingsSection.Ai,
                 AiSection: AiSettingsSection.ChatHistory),
+            new(
+                "External research",
+                "AI · External research",
+                "Allow relevant current public information to be researched when your financial question needs it.",
+                "AI external research web search financial investment risk profile market industry benchmark public sources",
+                SettingsSection.Ai,
+                AiSection: AiSettingsSection.Features),
             new(
                 "Inter-account transfer matching",
                 "Financial data · Transactions",
@@ -299,7 +307,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Settings.Pages
 
         private enum AiSettingsSection
         {
-            FinancialAdvisor,
+            Features,
             ChatHistory
         }
 
@@ -436,6 +444,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Settings.Pages
                 isPersistentChatHistoryEnabled = settings.PersistentChatHistoryEnabled;
                 chatHistoryRetentionPeriod = settings.ChatHistoryRetentionPeriod;
                 isFinancialAdvisorEnabled = settings.FinancialAdvisorEnabled;
+                isExternalResearchEnabled = settings.ExternalResearchEnabled;
             }
             catch (Exception ex)
             {
@@ -456,10 +465,14 @@ namespace KMLabs.ZakaInsights.Web.Features.Settings.Pages
                 aiSettingsSuccessMessage = null;
                 var settings = await ZakaInsightsClient.PutAsync<UpdateAiSettingsRequest, AiSettings>(
                     "api/settings/ai",
-                    new UpdateAiSettingsRequest(retentionPeriod, isFinancialAdvisorEnabled));
+                    new UpdateAiSettingsRequest(
+                        retentionPeriod,
+                        isFinancialAdvisorEnabled,
+                        isExternalResearchEnabled));
                 isPersistentChatHistoryEnabled = settings.PersistentChatHistoryEnabled;
                 chatHistoryRetentionPeriod = settings.ChatHistoryRetentionPeriod;
                 isFinancialAdvisorEnabled = settings.FinancialAdvisorEnabled;
+                isExternalResearchEnabled = settings.ExternalResearchEnabled;
                 aiSettingsSuccessMessage = "Chat history duration saved.";
             }
             catch (Exception ex)
@@ -481,13 +494,48 @@ namespace KMLabs.ZakaInsights.Web.Features.Settings.Pages
                 aiSettingsSuccessMessage = null;
                 var settings = await ZakaInsightsClient.PutAsync<UpdateAiSettingsRequest, AiSettings>(
                     "api/settings/ai",
-                    new UpdateAiSettingsRequest(chatHistoryRetentionPeriod, enabled));
+                    new UpdateAiSettingsRequest(
+                        chatHistoryRetentionPeriod,
+                        enabled,
+                        isExternalResearchEnabled));
                 isPersistentChatHistoryEnabled = settings.PersistentChatHistoryEnabled;
                 chatHistoryRetentionPeriod = settings.ChatHistoryRetentionPeriod;
                 isFinancialAdvisorEnabled = settings.FinancialAdvisorEnabled;
+                isExternalResearchEnabled = settings.ExternalResearchEnabled;
                 aiSettingsSuccessMessage = enabled
                     ? "Financial advisor enabled."
                     : "Financial advisor disabled.";
+            }
+            catch (Exception ex)
+            {
+                errorMessage = ex.Message;
+            }
+            finally
+            {
+                isSavingAiSettings = false;
+            }
+        }
+
+        private async Task SetExternalResearchEnabledAsync(bool enabled)
+        {
+            try
+            {
+                isSavingAiSettings = true;
+                errorMessage = null;
+                aiSettingsSuccessMessage = null;
+                var settings = await ZakaInsightsClient.PutAsync<UpdateAiSettingsRequest, AiSettings>(
+                    "api/settings/ai",
+                    new UpdateAiSettingsRequest(
+                        chatHistoryRetentionPeriod,
+                        isFinancialAdvisorEnabled,
+                        enabled));
+                isPersistentChatHistoryEnabled = settings.PersistentChatHistoryEnabled;
+                chatHistoryRetentionPeriod = settings.ChatHistoryRetentionPeriod;
+                isFinancialAdvisorEnabled = settings.FinancialAdvisorEnabled;
+                isExternalResearchEnabled = settings.ExternalResearchEnabled;
+                aiSettingsSuccessMessage = enabled
+                    ? "External research enabled."
+                    : "External research disabled.";
             }
             catch (Exception ex)
             {

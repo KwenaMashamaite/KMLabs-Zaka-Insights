@@ -454,12 +454,20 @@ internal sealed class SettingsControllerIntegrationTests : AuthenticatedIntegrat
             .IsFinancialAdvisorEnabledAsync(Arg.Any<CancellationToken>())
             .Returns(true);
         Factory.UserSettingsService
+            .IsExternalResearchEnabledAsync(Arg.Any<CancellationToken>())
+            .Returns(true);
+        Factory.UserSettingsService
             .UpdateChatHistoryRetentionPeriodAsync(
                 Arg.Any<ChatHistoryRetentionPeriod>(),
                 Arg.Any<CancellationToken>())
             .Returns(call => call.Arg<ChatHistoryRetentionPeriod>());
         Factory.UserSettingsService
             .UpdateFinancialAdvisorEnabledAsync(
+                Arg.Any<bool>(),
+                Arg.Any<CancellationToken>())
+            .Returns(call => call.Arg<bool>());
+        Factory.UserSettingsService
+            .UpdateExternalResearchEnabledAsync(
                 Arg.Any<bool>(),
                 Arg.Any<CancellationToken>())
             .Returns(call => call.Arg<bool>());
@@ -541,6 +549,7 @@ internal sealed class SettingsControllerIntegrationTests : AuthenticatedIntegrat
                 result.ChatHistoryRetentionPeriod,
                 Is.EqualTo(ChatHistoryRetentionPeriod.OneWeek));
             Assert.That(result.FinancialAdvisorEnabled, Is.True);
+            Assert.That(result.ExternalResearchEnabled, Is.True);
         });
     }
 
@@ -549,6 +558,7 @@ internal sealed class SettingsControllerIntegrationTests : AuthenticatedIntegrat
     {
         var update = new UpdateAiSettingsRequest(
             ChatHistoryRetentionPeriod.TwentyFourHours,
+            false,
             false);
         using var request = AuthorizedRequest(HttpMethod.Put, "/api/settings/ai", update);
 
@@ -563,6 +573,7 @@ internal sealed class SettingsControllerIntegrationTests : AuthenticatedIntegrat
                 result!.ChatHistoryRetentionPeriod,
                 Is.EqualTo(ChatHistoryRetentionPeriod.TwentyFourHours));
             Assert.That(result.FinancialAdvisorEnabled, Is.False);
+            Assert.That(result.ExternalResearchEnabled, Is.False);
         });
         _ = Factory.UserSettingsService.Received(1)
             .UpdateChatHistoryRetentionPeriodAsync(
@@ -570,6 +581,10 @@ internal sealed class SettingsControllerIntegrationTests : AuthenticatedIntegrat
                 Arg.Any<CancellationToken>());
         _ = Factory.UserSettingsService.Received(1)
             .UpdateFinancialAdvisorEnabledAsync(
+                false,
+                Arg.Any<CancellationToken>());
+        _ = Factory.UserSettingsService.Received(1)
+            .UpdateExternalResearchEnabledAsync(
                 false,
                 Arg.Any<CancellationToken>());
         _ = Factory.ChatHistoryService.Received(1)
@@ -580,11 +595,12 @@ internal sealed class SettingsControllerIntegrationTests : AuthenticatedIntegrat
     }
 
     [Test]
-    public async Task AiSettings_Update_WhenPersistentHistoryIsDisabled_UpdatesAdvisorOnly()
+    public async Task AiSettings_Update_WhenPersistentHistoryIsDisabled_UpdatesOptionalCapabilitiesOnly()
     {
         Factory.ChatHistoryService.PersistentStorageEnabled.Returns(false);
         var update = new UpdateAiSettingsRequest(
             ChatHistoryRetentionPeriod.OneMonth,
+            true,
             true);
         using var request = AuthorizedRequest(HttpMethod.Put, "/api/settings/ai", update);
 
@@ -598,9 +614,14 @@ internal sealed class SettingsControllerIntegrationTests : AuthenticatedIntegrat
             Assert.That(result!.PersistentChatHistoryEnabled, Is.False);
             Assert.That(result.ChatHistoryRetentionPeriod, Is.EqualTo(ChatHistoryRetentionPeriod.OneWeek));
             Assert.That(result.FinancialAdvisorEnabled, Is.True);
+            Assert.That(result.ExternalResearchEnabled, Is.True);
         });
         _ = Factory.UserSettingsService.Received(1)
             .UpdateFinancialAdvisorEnabledAsync(
+                true,
+                Arg.Any<CancellationToken>());
+        _ = Factory.UserSettingsService.Received(1)
+            .UpdateExternalResearchEnabledAsync(
                 true,
                 Arg.Any<CancellationToken>());
         _ = Factory.UserSettingsService.DidNotReceive()

@@ -82,6 +82,23 @@ namespace KMLabs.ZakaInsights.Application.Interfaces
             CancellationToken ct = default);
 
         /// <summary>
+        /// Indicates whether the signed-in user permits current public information to be researched online.
+        /// </summary>
+        /// <param name="ct">Stops the database query when cancellation is requested.</param>
+        /// <returns><see langword="true"/> when external research is enabled; otherwise <see langword="false"/>.</returns>
+        Task<bool> IsExternalResearchEnabledAsync(CancellationToken ct = default);
+
+        /// <summary>
+        /// Updates whether current public information may be researched for the signed-in user's conversations.
+        /// </summary>
+        /// <param name="enabled">The external-research preference to persist.</param>
+        /// <param name="ct">Stops the database update when cancellation is requested.</param>
+        /// <returns>The persisted external-research preference.</returns>
+        Task<bool> UpdateExternalResearchEnabledAsync(
+            bool enabled,
+            CancellationToken ct = default);
+
+        /// <summary>
         /// Indicates whether internal transfer matching is enabled for the signed-in user.
         /// </summary>
         /// <param name="ct">A token used to cancel the request.</param>
