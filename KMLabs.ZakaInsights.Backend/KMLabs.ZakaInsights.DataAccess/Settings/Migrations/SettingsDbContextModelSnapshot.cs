@@ -89,6 +89,11 @@ namespace KMLabs.ZakaInsights.DataAccess.Settings.Migrations
                         .HasMaxLength(128)
                         .HasColumnType("character varying(128)");
 
+                    b.Property<bool>("ExternalResearchEnabled")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false);
+
                     b.Property<bool>("FinancialAdvisorEnabled")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("boolean")

@@ -7,7 +7,9 @@ namespace KMLabs.ZakaInsights.DTOs.Settings
     /// </summary>
     /// <param name="ChatHistoryRetentionPeriod">The requested retention period.</param>
     /// <param name="FinancialAdvisorEnabled">Whether AI-generated financial guidance should be available.</param>
+    /// <param name="ExternalResearchEnabled">Whether searches of current public information should be available.</param>
     public sealed record UpdateAiSettingsRequest(
         ChatHistoryRetentionPeriod ChatHistoryRetentionPeriod,
-        bool FinancialAdvisorEnabled);
+        bool FinancialAdvisorEnabled,
+        bool ExternalResearchEnabled);
 }

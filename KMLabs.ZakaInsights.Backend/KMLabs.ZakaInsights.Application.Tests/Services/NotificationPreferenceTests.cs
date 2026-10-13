@@ -128,6 +128,33 @@ internal sealed class NotificationPreferenceTests
     }
 
     [Test]
+    public async Task IsExternalResearchEnabledAsync_WhenNoSettingsExist_ReturnsFalse()
+    {
+        var service = CreateUserSettingsService();
+
+        var result = await service.IsExternalResearchEnabledAsync();
+
+        Assert.That(result, Is.False);
+    }
+
+    [Test]
+    public async Task UpdateExternalResearchEnabledAsync_WhenEnabled_PersistsSelection()
+    {
+        var service = CreateUserSettingsService();
+
+        var result = await service.UpdateExternalResearchEnabledAsync(true);
+
+        _settingsDb.ChangeTracker.Clear();
+        var persisted = await _settingsDb.UserSettings.SingleAsync();
+        Assert.Multiple(() =>
+        {
+            Assert.That(result, Is.True);
+            Assert.That(persisted.ExternalResearchEnabled, Is.True);
+            Assert.That(persisted.UpdatedAt, Is.Not.EqualTo(default(DateTime)));
+        });
+    }
+
+    [Test]
     public async Task UpdateChatHistoryRetentionPeriodAsync_WithValidPeriod_PersistsSelection()
     {
         var service = CreateUserSettingsService();

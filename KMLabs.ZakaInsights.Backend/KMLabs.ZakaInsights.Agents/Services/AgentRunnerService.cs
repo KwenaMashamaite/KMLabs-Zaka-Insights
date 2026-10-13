@@ -183,6 +183,21 @@ namespace KMLabs.ZakaInsights.Agents.Services
                 relatedPage = null;
             }
 
+            var sources = response.Sources
+                .Where(source =>
+                    !string.IsNullOrWhiteSpace(source.Title) &&
+                    IsPublicHttpUrl(source.Url))
+                .DistinctBy(source => source.Url, StringComparer.OrdinalIgnoreCase)
+                .Take(6)
+                .Select(source => new FinancialChatSource
+                {
+                    Title = NormalizeText(source.Title, 120),
+                    Publisher = NormalizeText(source.Publisher, 80),
+                    Url = source.Url.Trim(),
+                    PublishedDate = source.PublishedDate
+                })
+                .ToArray();
+
             return new FinancialChatResponse
             {
                 Summary = NormalizeText(response.Summary, 360),
@@ -190,8 +205,15 @@ namespace KMLabs.ZakaInsights.Agents.Services
                 Table = NormalizeTable(response.Table),
                 Highlights = highlights,
                 Details = details,
+                Sources = sources,
                 RelatedPage = relatedPage
             };
+        }
+
+        private static bool IsPublicHttpUrl(string? value)
+        {
+            return Uri.TryCreate(value, UriKind.Absolute, out var uri) &&
+                   (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps);
         }
 
         private static FinancialChatTable? NormalizeTable(FinancialChatTable? table)

@@ -12,6 +12,9 @@
     <EmbeddedResource Include="Instructions\financial-advisor-instructions.md" />
     <EmbeddedResource Include="Instructions\financial-guidance-disabled-instructions.md" />
     <EmbeddedResource Include="Instructions\financial-guidance-enabled-instructions.md" />
+    <EmbeddedResource Include="Instructions\external-research-instructions.md" />
+    <EmbeddedResource Include="Instructions\external-research-enabled-instructions.md" />
+    <EmbeddedResource Include="Instructions\external-research-disabled-instructions.md" />
     <EmbeddedResource Include="Instructions\budget-analysis-instructions.md" />
   </ItemGroup>
 

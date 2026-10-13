@@ -624,10 +624,10 @@
                 <div class="grouped-settings-layout">
                     <nav class="settings-subnavigation" aria-label="AI settings">
                         <button type="button"
-                                class="@GetAiNavigationClass(AiSettingsSection.FinancialAdvisor)"
-                                aria-current="@(activeAiSection == AiSettingsSection.FinancialAdvisor ? "page" : null)"
-                                @onclick="() => SelectAiSection(AiSettingsSection.FinancialAdvisor)">
-                            <strong>Financial advisor</strong>
+                                class="@GetAiNavigationClass(AiSettingsSection.Features)"
+                                aria-current="@(activeAiSection == AiSettingsSection.Features ? "page" : null)"
+                                @onclick="() => SelectAiSection(AiSettingsSection.Features)">
+                            <strong>AI features</strong>
                         </button>
                         @if (isPersistentChatHistoryEnabled)
                         {
@@ -641,13 +641,13 @@
                     </nav>
 
                     <div class="grouped-settings-content">
-                        @if (activeAiSection == AiSettingsSection.FinancialAdvisor)
+                        @if (activeAiSection == AiSettingsSection.Features)
                         {
                             <MudPaper Class="settings-panel" Elevation="0">
                                 <div class="settings-panel-header">
                                     <div>
-                                        <h2>Financial advisor</h2>
-                                        <p>Control whether ZakaInsights can provide guidance based on your financial data.</p>
+                                        <h2>AI features</h2>
+                                        <p>Choose the extra help you would like ZakaInsights to provide.</p>
                                     </div>
                                 </div>
 
@@ -661,7 +661,7 @@
                                         <div class="settings-row">
                                             <div>
                                                 <strong>Financial guidance</strong>
-                                                <span>Allow ZakaInsights to suggest practical ways to improve your spending, budgets, savings and debt position.</span>
+                                                <span>Get practical suggestions based on your spending, budgets, savings and debt.</span>
                                             </div>
                                             <MudSwitch T="bool"
                                                        Value="isFinancialAdvisorEnabled"
@@ -672,7 +672,25 @@
                                     </div>
 
                                     <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true">
-                                        AI-generated guidance is for informational purposes only and is not financial advice. Consider consulting a qualified financial professional before making important financial decisions.
+                                        Suggestions are general guidance, not professional financial advice. For important decisions, consider speaking to a qualified financial adviser.
+                                    </MudAlert>
+
+                                    <div class="report-setting-panel">
+                                        <div class="settings-row">
+                                            <div>
+                                                <strong>Up-to-date information</strong>
+                                                <span>Let ZakaInsights look up current salary benchmarks, market trends, rates and regulations when needed.</span>
+                                            </div>
+                                            <MudSwitch T="bool"
+                                                       Value="isExternalResearchEnabled"
+                                                       ValueChanged="SetExternalResearchEnabledAsync"
+                                                       Disabled="@(isLoadingAiSettings || isSavingAiSettings)"
+                                                       Color="Color.Primary" />
+                                        </div>
+                                    </div>
+
+                                    <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true">
+                                        When this is on, ZakaInsights may search the web using relevant details from your question. Search results can be incomplete or out of date, so check important information at the original source.
                                     </MudAlert>
                                 }
 

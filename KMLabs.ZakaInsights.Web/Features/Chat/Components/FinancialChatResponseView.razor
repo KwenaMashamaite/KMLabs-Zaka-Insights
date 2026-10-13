@@ -90,6 +90,25 @@
         </section>
     }
 
+    @if (Response.Sources.Count > 0)
+    {
+        <section class="response-sources" aria-label="Sources">
+            <h3>Sources</h3>
+            <ul>
+                @foreach (var source in Response.Sources)
+                {
+                    <li>
+                        <a href="@source.Url" target="_blank" rel="noopener noreferrer">@source.Title</a>
+                        @if (!string.IsNullOrWhiteSpace(source.Publisher) || source.PublishedDate is not null)
+                        {
+                            <span>@SourceContext(source)</span>
+                        }
+                    </li>
+                }
+            </ul>
+        </section>
+    }
+
     @if (Response.RelatedPage is not null && CanOpenRelatedPage(Response.RelatedPage))
     {
         <div class="response-actions">
@@ -148,6 +167,22 @@
     {
         return relatedPage.Page != FinancialChatPage.Transactions ||
                relatedPage.TransactionReferences.Count > 0;
+    }
+
+    private static string SourceContext(FinancialChatSource source)
+    {
+        var values = new List<string>();
+        if (!string.IsNullOrWhiteSpace(source.Publisher))
+        {
+            values.Add(source.Publisher);
+        }
+
+        if (source.PublishedDate is not null)
+        {
+            values.Add(source.PublishedDate.Value.ToString("dd MMM yyyy"));
+        }
+
+        return string.Join(" · ", values);
     }
 
     private void OpenRelatedPage()

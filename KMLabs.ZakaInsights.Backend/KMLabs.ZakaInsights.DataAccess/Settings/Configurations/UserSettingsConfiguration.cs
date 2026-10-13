@@ -62,6 +62,9 @@ public sealed class UserSettingsConfiguration : IEntityTypeConfiguration<UserSet
         builder.Property(settings => settings.FinancialAdvisorEnabled)
             .HasDefaultValue(false);
 
+        builder.Property(settings => settings.ExternalResearchEnabled)
+            .HasDefaultValue(false);
+
         builder.Property(settings => settings.ProtectedDocumentPassword)
             .HasMaxLength(2000);
 

@@ -46,6 +46,11 @@ public sealed class UserSettings
     /// </summary>
     public bool FinancialAdvisorEnabled { get; set; }
 
+    /// <summary>
+    /// Gets or sets a value indicating whether public web research is permitted for AI conversations.
+    /// </summary>
+    public bool ExternalResearchEnabled { get; set; }
+
     public string? ProtectedDocumentPassword { get; set; }
 
     public string? DocumentPasswordResetCodeHash { get; set; }

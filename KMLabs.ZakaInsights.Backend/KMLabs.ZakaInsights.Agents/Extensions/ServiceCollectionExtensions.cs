@@ -87,6 +87,7 @@ namespace KMLabs.ZakaInsights.Agents.Extensions
             // Factory is scoped so it receives the scoped providers and history.
             services.AddScoped<FinancialDataAgentFactory>();
             services.AddScoped<FinancialAdvisorAgentFactory>();
+            services.AddScoped<ExternalResearchAgentFactory>();
             services.AddScoped<ZakaInsightsAgentFactory>();
             services.AddScoped<BudgetAnalysisAgentFactory>();
             services.AddScoped<IBudgetAnalysisAgent, BudgetAnalysisAgentService>();
