@@ -174,12 +174,12 @@ namespace KMLabs.ZakaInsights.Api.Controllers
         }
 
         /// <summary>
-        /// Emails a selected document to the signed-in user's registered address.
+        /// Queues a selected document for delivery to the signed-in user's registered address.
         /// </summary>
         /// <param name="id">The document identifier.</param>
-        /// <param name="deliveryService">The service that generates and emails the document.</param>
+        /// <param name="deliveryService">The service that validates and queues document delivery.</param>
         /// <param name="ct">Stops the request when the client disconnects.</param>
-        /// <returns>A successful response when the email is sent.</returns>
+        /// <returns>An accepted response when background email delivery is queued.</returns>
         [HttpPost("{id}/email")]
         public async Task<IActionResult> Email(
             string id,
@@ -188,9 +188,9 @@ namespace KMLabs.ZakaInsights.Api.Controllers
         {
             try
             {
-                await deliveryService.DeliverAsync(id, ct);
-                return Ok(ApiResponse<bool>.SuccessResponse(
-                    "The document was sent to your registered email address.",
+                await deliveryService.QueueAsync(id, ct);
+                return Accepted(ApiResponse<bool>.SuccessResponse(
+                    "The document will be sent to your registered email address shortly.",
                     true));
             }
             catch (KeyNotFoundException)
@@ -204,11 +204,11 @@ namespace KMLabs.ZakaInsights.Api.Controllers
         }
 
         /// <summary>
-        /// Emails a non-persisted progress report for the signed-in user's active budget.
+        /// Queues a non-persisted progress report for the signed-in user's active budget.
         /// </summary>
-        /// <param name="deliveryService">The service that generates and emails the report.</param>
+        /// <param name="deliveryService">The service that validates and queues report delivery.</param>
         /// <param name="ct">Stops the request when the client disconnects.</param>
-        /// <returns>A successful response when the progress report is sent.</returns>
+        /// <returns>An accepted response when background report delivery is queued.</returns>
         [HttpPost("budget/current/email")]
         public async Task<IActionResult> EmailCurrentBudget(
             [FromServices] IBudgetDocumentDeliveryService deliveryService,
@@ -216,9 +216,9 @@ namespace KMLabs.ZakaInsights.Api.Controllers
         {
             try
             {
-                await deliveryService.DeliverCurrentAsync(ct);
-                return Ok(ApiResponse<bool>.SuccessResponse(
-                    "Your budget progress report was sent to your registered email address.",
+                await deliveryService.QueueCurrentAsync(ct);
+                return Accepted(ApiResponse<bool>.SuccessResponse(
+                    "Your budget progress report will be sent to your registered email address shortly.",
                     true));
             }
             catch (InvalidOperationException ex)

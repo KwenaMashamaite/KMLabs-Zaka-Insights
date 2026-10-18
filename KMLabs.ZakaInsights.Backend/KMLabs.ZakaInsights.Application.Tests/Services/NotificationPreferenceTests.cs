@@ -1,4 +1,5 @@
 using KMLabs.Notifications.Interfaces;
+using KMLabs.Queueing.Interfaces;
 using KMLabs.ZakaInsights.Application.Interfaces;
 using KMLabs.ZakaInsights.Application.Models;
 using KMLabs.ZakaInsights.Application.Models.Budgets;
@@ -425,6 +426,9 @@ internal sealed class NotificationPreferenceTests
                 TimeZoneInfo.Utc),
             emailSender,
             renderer,
+            Substitute.For<IMessageQueuePublisher>(),
+            Microsoft.Extensions.Options.Options.Create(
+                new BudgetFinalizationQueueOptions { QueueName = "budget-finalization" }),
             NullLogger<BudgetDocumentDeliveryService>.Instance);
 
         await service.DeliverFinalizedAsync(42);
@@ -439,7 +443,7 @@ internal sealed class NotificationPreferenceTests
     }
 
     [Test]
-    public async Task DeliverCurrentAsync_WithActiveBudget_GeneratesInterimReportAndEmailsRegisteredUser()
+    public async Task DeliverInterimAsync_WithValidatedBudget_GeneratesInterimReportAndEmailsRegisteredUser()
     {
         await AddSettingsAsync(settings => settings.InterimBudgetReportsEnabled = true);
         var today = DateTime.Today;
@@ -483,9 +487,12 @@ internal sealed class NotificationPreferenceTests
                 TimeZoneInfo.Utc),
             emailSender,
             renderer,
+            Substitute.For<IMessageQueuePublisher>(),
+            Microsoft.Extensions.Options.Options.Create(
+                new BudgetFinalizationQueueOptions { QueueName = "budget-finalization" }),
             NullLogger<BudgetDocumentDeliveryService>.Instance);
 
-        await service.DeliverCurrentAsync();
+        await service.DeliverInterimAsync(budget.Id, today);
 
         await documentGenerationService.Received(1).GenerateInterimAsync(
             budget.Id,
@@ -502,7 +509,7 @@ internal sealed class NotificationPreferenceTests
     }
 
     [Test]
-    public async Task DeliverCurrentAsync_WithoutActiveBudget_DoesNotGenerateOrEmail()
+    public async Task DeliverInterimAsync_WithoutMatchingBudget_DoesNotGenerateOrEmail()
     {
         _settingsDb.UserSettings.Add(new UserSettings
         {
@@ -530,14 +537,17 @@ internal sealed class NotificationPreferenceTests
                 TimeZoneInfo.Utc),
             emailSender,
             Substitute.For<IRazorComponentRenderer>(),
+            Substitute.For<IMessageQueuePublisher>(),
+            Microsoft.Extensions.Options.Options.Create(
+                new BudgetFinalizationQueueOptions { QueueName = "budget-finalization" }),
             NullLogger<BudgetDocumentDeliveryService>.Instance);
 
-        var exception = Assert.ThrowsAsync<InvalidOperationException>(
-            () => service.DeliverCurrentAsync());
+        var exception = Assert.ThrowsAsync<KeyNotFoundException>(
+            () => service.DeliverInterimAsync(57, DateTime.Today));
 
         Assert.That(
             exception!.Message,
-            Is.EqualTo("There is no active budget available to report on."));
+            Is.EqualTo("The budget for the requested progress report was not found."));
         Assert.Multiple(() =>
         {
             Assert.That(documentGenerationService.ReceivedCalls(), Is.Empty);
@@ -546,10 +556,33 @@ internal sealed class NotificationPreferenceTests
     }
 
     [Test]
-    public void DeliverCurrentAsync_WhenInterimReportsAreDisabled_DoesNotLoadBudgetOrGenerateEmail()
+    public async Task QueueCurrentAsync_WithActiveBudget_PublishesInterimDeliveryWithoutGenerating()
     {
+        await AddSettingsAsync(settings =>
+        {
+            settings.InterimBudgetReportsEnabled = true;
+            settings.ProtectedDocumentPassword = "protected-password";
+        });
+        var today = DateTime.Today;
+        var budget = new Budget(
+            57,
+            25_000m,
+            25,
+            new DateTime(today.Year, today.Month, 1),
+            new DateTime(today.Year, today.Month, 1),
+            true,
+            false,
+            new DateTime(today.Year, today.Month, 1),
+            today.AddDays(-10),
+            today.AddDays(10),
+            20_000m,
+            5_000m,
+            4);
         var documentGenerationService = Substitute.For<IDocumentGenerationService>();
         var budgetService = Substitute.For<IBudgetService>();
+        budgetService.GetBudgetsAsync(Arg.Any<CancellationToken>())
+            .Returns([budget]);
+        var queuePublisher = Substitute.For<IMessageQueuePublisher>();
         var emailSender = Substitute.For<IBudgetDocumentEmailSender>();
         var currentUser = Substitute.For<ICurrentUserContext>();
         currentUser.UserId.Returns(UserId);
@@ -566,10 +599,203 @@ internal sealed class NotificationPreferenceTests
                 TimeZoneInfo.Utc),
             emailSender,
             Substitute.For<IRazorComponentRenderer>(),
+            queuePublisher,
+            Microsoft.Extensions.Options.Options.Create(
+                new BudgetFinalizationQueueOptions { QueueName = "budget-finalization" }),
+            NullLogger<BudgetDocumentDeliveryService>.Instance);
+
+        await service.QueueCurrentAsync();
+
+        await queuePublisher.Received(1).PublishAsync(
+            "budget-finalization",
+            Arg.Is<BudgetFinalizationWorkItem>(item =>
+                item.UserId == UserId &&
+                item.BudgetId == budget.Id &&
+                item.WorkType == BudgetFinalizationWorkType.InterimDocumentDelivery &&
+                item.ReportThrough == today &&
+                item.DocumentId == null),
+            Arg.Any<CancellationToken>());
+        Assert.Multiple(() =>
+        {
+            Assert.That(documentGenerationService.ReceivedCalls(), Is.Empty);
+            Assert.That(emailSender.ReceivedCalls(), Is.Empty);
+        });
+    }
+
+    [Test]
+    public async Task QueueAsync_WithAvailableDocument_PublishesRequestedDeliveryWithoutGenerating()
+    {
+        await AddSettingsAsync(settings => settings.ProtectedDocumentPassword = "protected-password");
+        var documentInfo = new GeneratedDocumentInfo(
+            "budget-57",
+            "Budget report",
+            "25 June to 24 July",
+            "budget.pdf",
+            "application/pdf",
+            new DateTime(2026, 6, 25),
+            new DateTime(2026, 7, 24));
+        var documentGenerationService = Substitute.For<IDocumentGenerationService>();
+        documentGenerationService.GetAvailableDocumentsAsync(Arg.Any<CancellationToken>())
+            .Returns([documentInfo]);
+        var queuePublisher = Substitute.For<IMessageQueuePublisher>();
+        var emailSender = Substitute.For<IBudgetDocumentEmailSender>();
+        var currentUser = Substitute.For<ICurrentUserContext>();
+        currentUser.UserId.Returns(UserId);
+        var service = new BudgetDocumentDeliveryService(
+            _db,
+            _settingsDb,
+            Substitute.For<IUserExecutionContext>(),
+            currentUser,
+            documentGenerationService,
+            Substitute.For<IBudgetService>(),
+            new BudgetDocumentDeliveryDefaults(
+                25,
+                new TimeOnly(8, 0),
+                TimeZoneInfo.Utc),
+            emailSender,
+            Substitute.For<IRazorComponentRenderer>(),
+            queuePublisher,
+            Microsoft.Extensions.Options.Options.Create(
+                new BudgetFinalizationQueueOptions { QueueName = "budget-finalization" }),
+            NullLogger<BudgetDocumentDeliveryService>.Instance);
+
+        await service.QueueAsync(documentInfo.Id);
+
+        await queuePublisher.Received(1).PublishAsync(
+            "budget-finalization",
+            Arg.Is<BudgetFinalizationWorkItem>(item =>
+                item.UserId == UserId &&
+                item.BudgetId == 0 &&
+                item.WorkType == BudgetFinalizationWorkType.RequestedDocumentDelivery &&
+                item.DocumentId == documentInfo.Id &&
+                item.ReportThrough == null),
+            Arg.Any<CancellationToken>());
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                documentGenerationService.ReceivedCalls().Count(),
+                Is.EqualTo(1));
+            Assert.That(emailSender.ReceivedCalls(), Is.Empty);
+        });
+    }
+
+    [Test]
+    public void QueueAsync_WithoutDocumentPassword_DoesNotPublish()
+    {
+        var documentInfo = new GeneratedDocumentInfo(
+            "budget-57",
+            "Budget report",
+            "25 June to 24 July",
+            "budget.pdf",
+            "application/pdf",
+            new DateTime(2026, 6, 25),
+            new DateTime(2026, 7, 24));
+        var documentGenerationService = Substitute.For<IDocumentGenerationService>();
+        documentGenerationService.GetAvailableDocumentsAsync(Arg.Any<CancellationToken>())
+            .Returns([documentInfo]);
+        var queuePublisher = Substitute.For<IMessageQueuePublisher>();
+        var currentUser = Substitute.For<ICurrentUserContext>();
+        currentUser.UserId.Returns(UserId);
+        var service = new BudgetDocumentDeliveryService(
+            _db,
+            _settingsDb,
+            Substitute.For<IUserExecutionContext>(),
+            currentUser,
+            documentGenerationService,
+            Substitute.For<IBudgetService>(),
+            new BudgetDocumentDeliveryDefaults(
+                25,
+                new TimeOnly(8, 0),
+                TimeZoneInfo.Utc),
+            Substitute.For<IBudgetDocumentEmailSender>(),
+            Substitute.For<IRazorComponentRenderer>(),
+            queuePublisher,
+            Microsoft.Extensions.Options.Options.Create(
+                new BudgetFinalizationQueueOptions { QueueName = "budget-finalization" }),
             NullLogger<BudgetDocumentDeliveryService>.Instance);
 
         var exception = Assert.ThrowsAsync<InvalidOperationException>(
-            () => service.DeliverCurrentAsync());
+            () => service.QueueAsync(documentInfo.Id));
+
+        Assert.That(exception!.Message, Is.EqualTo("Document password is required."));
+        Assert.That(queuePublisher.ReceivedCalls(), Is.Empty);
+    }
+
+    [Test]
+    public async Task QueueCurrentAsync_WithoutActiveBudget_DoesNotPublish()
+    {
+        await AddSettingsAsync(settings =>
+        {
+            settings.InterimBudgetReportsEnabled = true;
+            settings.ProtectedDocumentPassword = "protected-password";
+        });
+        var documentGenerationService = Substitute.For<IDocumentGenerationService>();
+        var budgetService = Substitute.For<IBudgetService>();
+        budgetService.GetBudgetsAsync(Arg.Any<CancellationToken>())
+            .Returns(Array.Empty<Budget>());
+        var queuePublisher = Substitute.For<IMessageQueuePublisher>();
+        var currentUser = Substitute.For<ICurrentUserContext>();
+        currentUser.UserId.Returns(UserId);
+        var service = new BudgetDocumentDeliveryService(
+            _db,
+            _settingsDb,
+            Substitute.For<IUserExecutionContext>(),
+            currentUser,
+            documentGenerationService,
+            budgetService,
+            new BudgetDocumentDeliveryDefaults(
+                25,
+                new TimeOnly(8, 0),
+                TimeZoneInfo.Utc),
+            Substitute.For<IBudgetDocumentEmailSender>(),
+            Substitute.For<IRazorComponentRenderer>(),
+            queuePublisher,
+            Microsoft.Extensions.Options.Options.Create(
+                new BudgetFinalizationQueueOptions { QueueName = "budget-finalization" }),
+            NullLogger<BudgetDocumentDeliveryService>.Instance);
+
+        var exception = Assert.ThrowsAsync<InvalidOperationException>(
+            () => service.QueueCurrentAsync());
+
+        Assert.That(
+            exception!.Message,
+            Is.EqualTo("There is no active budget available to report on."));
+        Assert.Multiple(() =>
+        {
+            Assert.That(documentGenerationService.ReceivedCalls(), Is.Empty);
+            Assert.That(queuePublisher.ReceivedCalls(), Is.Empty);
+        });
+    }
+
+    [Test]
+    public void QueueCurrentAsync_WhenInterimReportsAreDisabled_DoesNotLoadBudgetOrPublish()
+    {
+        var documentGenerationService = Substitute.For<IDocumentGenerationService>();
+        var budgetService = Substitute.For<IBudgetService>();
+        var emailSender = Substitute.For<IBudgetDocumentEmailSender>();
+        var queuePublisher = Substitute.For<IMessageQueuePublisher>();
+        var currentUser = Substitute.For<ICurrentUserContext>();
+        currentUser.UserId.Returns(UserId);
+        var service = new BudgetDocumentDeliveryService(
+            _db,
+            _settingsDb,
+            Substitute.For<IUserExecutionContext>(),
+            currentUser,
+            documentGenerationService,
+            budgetService,
+            new BudgetDocumentDeliveryDefaults(
+                25,
+                new TimeOnly(8, 0),
+                TimeZoneInfo.Utc),
+            emailSender,
+            Substitute.For<IRazorComponentRenderer>(),
+            queuePublisher,
+            Microsoft.Extensions.Options.Options.Create(
+                new BudgetFinalizationQueueOptions { QueueName = "budget-finalization" }),
+            NullLogger<BudgetDocumentDeliveryService>.Instance);
+
+        var exception = Assert.ThrowsAsync<InvalidOperationException>(
+            () => service.QueueCurrentAsync());
 
         Assert.That(
             exception!.Message,
@@ -579,6 +805,7 @@ internal sealed class NotificationPreferenceTests
             Assert.That(budgetService.ReceivedCalls(), Is.Empty);
             Assert.That(documentGenerationService.ReceivedCalls(), Is.Empty);
             Assert.That(emailSender.ReceivedCalls(), Is.Empty);
+            Assert.That(queuePublisher.ReceivedCalls(), Is.Empty);
         });
     }
 

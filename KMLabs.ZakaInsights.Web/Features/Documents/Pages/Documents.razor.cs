@@ -140,7 +140,9 @@ public partial class Documents
     private void CloseEmailDialog()
     {
         if (isSendingEmail)
+        {
             return;
+        }
 
         isEmailDialogOpen = false;
         emailErrorMessage = null;
@@ -149,7 +151,9 @@ public partial class Documents
     private async Task ConfirmEmailAsync()
     {
         if (!emailCurrentBudget && selectedDocument == null)
+        {
             return;
+        }
 
         isSendingEmail = true;
         emailErrorMessage = null;
@@ -162,8 +166,8 @@ public partial class Documents
             await Client.PostAsync<object, bool>(path, new { });
             isEmailDialogOpen = false;
             emailSuccessMessage = emailCurrentBudget
-                ? "Your budget progress report was sent to your registered email address."
-                : "The document was sent to your registered email address.";
+                ? "Your budget progress report will be sent to your registered email address shortly."
+                : "The document will be sent to your registered email address shortly.";
         }
         catch (Exception ex)
         {

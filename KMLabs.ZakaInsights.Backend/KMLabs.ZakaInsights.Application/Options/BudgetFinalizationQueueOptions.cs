@@ -1,12 +1,12 @@
 namespace KMLabs.ZakaInsights.Application.Options;
 
 /// <summary>
-/// Configures queued finalized-budget document and notification processing.
+/// Configures queued budget document and notification processing.
 /// </summary>
 public sealed class BudgetFinalizationQueueOptions
 {
     /// <summary>
-    /// The configuration section name for budget finalization queue settings.
+    /// The configuration section name for budget background-work queue settings.
     /// </summary>
     public const string SectionName = "BudgetFinalizationQueue";
 

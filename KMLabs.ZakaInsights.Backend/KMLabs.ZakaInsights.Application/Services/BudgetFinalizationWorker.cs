@@ -12,7 +12,7 @@ using Microsoft.Extensions.Options;
 namespace KMLabs.ZakaInsights.Application.Services;
 
 /// <summary>
-/// Generates immutable finalized-budget documents and sends the related emails outside the finalization request.
+/// Processes budget documents and notifications outside the originating API request.
 /// </summary>
 public sealed class BudgetFinalizationWorker : BackgroundService
 {
@@ -23,11 +23,11 @@ public sealed class BudgetFinalizationWorker : BackgroundService
     private IAsyncDisposable? _consumerRegistration;
 
     /// <summary>
-    /// Creates a finalized-budget background worker.
+    /// Creates a budget background worker.
     /// </summary>
-    /// <param name="messageQueueConsumer">The RabbitMQ consumer used to receive finalized-budget work.</param>
+    /// <param name="messageQueueConsumer">The RabbitMQ consumer used to receive budget work.</param>
     /// <param name="scopeFactory">The factory used to create a service scope for each budget.</param>
-    /// <param name="options">The finalized-budget queue configuration.</param>
+    /// <param name="options">The budget work queue configuration.</param>
     /// <param name="logger">The logger used for background processing diagnostics.</param>
     public BudgetFinalizationWorker(
         IMessageQueueConsumer messageQueueConsumer,
@@ -92,7 +92,12 @@ public sealed class BudgetFinalizationWorker : BackgroundService
         await base.StopAsync(cancellationToken);
     }
 
-    private async Task ProcessAsync(BudgetFinalizationWorkItem workItem, CancellationToken ct)
+    /// <summary>
+    /// Processes one queued budget operation within its owner's execution scope.
+    /// </summary>
+    /// <param name="workItem">The queued operation and owning user.</param>
+    /// <param name="ct">A token used to cancel background processing.</param>
+    internal async Task ProcessAsync(BudgetFinalizationWorkItem workItem, CancellationToken ct)
     {
         using var scope = _scopeFactory.CreateScope();
         var userExecutionContext = scope.ServiceProvider.GetRequiredService<IUserExecutionContext>();
@@ -109,6 +114,31 @@ public sealed class BudgetFinalizationWorker : BackgroundService
                 var notificationService = scope.ServiceProvider
                     .GetRequiredService<IBudgetFinalizationNotificationService>();
                 await notificationService.NotifyAsync(workItem.BudgetId, ct);
+                break;
+            case BudgetFinalizationWorkType.RequestedDocumentDelivery:
+                if (string.IsNullOrWhiteSpace(workItem.DocumentId))
+                {
+                    throw new InvalidOperationException(
+                        "A document identifier is required for requested document delivery.");
+                }
+
+                var requestedDocumentDeliveryService = scope.ServiceProvider
+                    .GetRequiredService<IBudgetDocumentDeliveryService>();
+                await requestedDocumentDeliveryService.DeliverAsync(workItem.DocumentId, ct);
+                break;
+            case BudgetFinalizationWorkType.InterimDocumentDelivery:
+                if (workItem.BudgetId <= 0 || !workItem.ReportThrough.HasValue)
+                {
+                    throw new InvalidOperationException(
+                        "A budget identifier and reporting date are required for interim document delivery.");
+                }
+
+                var interimDocumentDeliveryService = scope.ServiceProvider
+                    .GetRequiredService<IBudgetDocumentDeliveryService>();
+                await interimDocumentDeliveryService.DeliverInterimAsync(
+                    workItem.BudgetId,
+                    workItem.ReportThrough.Value,
+                    ct);
                 break;
             default:
                 throw new InvalidOperationException(

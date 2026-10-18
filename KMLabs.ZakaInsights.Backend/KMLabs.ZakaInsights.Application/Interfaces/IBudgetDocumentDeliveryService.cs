@@ -22,6 +22,15 @@ namespace KMLabs.ZakaInsights.Application.Interfaces
             CancellationToken ct = default);
 
         /// <summary>
+        /// Validates and queues a selected document for background delivery to the signed-in user.
+        /// </summary>
+        /// <param name="documentId">The identifier of the document to deliver.</param>
+        /// <param name="ct">A token used to cancel validation and queue publication.</param>
+        Task QueueAsync(
+            string documentId,
+            CancellationToken ct = default);
+
+        /// <summary>
         /// Generates and persists the budget report for a finalized budget, then emails it when the
         /// user has enabled generated report emails.
         /// </summary>
@@ -30,10 +39,21 @@ namespace KMLabs.ZakaInsights.Application.Interfaces
         Task DeliverFinalizedAsync(int budgetId, CancellationToken ct = default);
 
         /// <summary>
-        /// Generates a non-persisted progress report for the active budget and emails it to the
+        /// Generates a non-persisted progress report for a validated budget and emails it to the
         /// signed-in user's registered address.
         /// </summary>
+        /// <param name="budgetId">The budget identifier captured when the request was queued.</param>
+        /// <param name="reportThrough">The inclusive reporting date captured when the request was queued.</param>
         /// <param name="ct">A token used to cancel the operation.</param>
-        Task DeliverCurrentAsync(CancellationToken ct = default);
+        Task DeliverInterimAsync(
+            int budgetId,
+            DateTime reportThrough,
+            CancellationToken ct = default);
+
+        /// <summary>
+        /// Validates and queues a non-persisted progress report for the active budget.
+        /// </summary>
+        /// <param name="ct">A token used to cancel validation and queue publication.</param>
+        Task QueueCurrentAsync(CancellationToken ct = default);
     }
 }

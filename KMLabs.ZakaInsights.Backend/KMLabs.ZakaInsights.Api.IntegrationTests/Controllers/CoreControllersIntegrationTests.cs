@@ -542,9 +542,12 @@ internal sealed class DocumentsControllerIntegrationTests : AuthenticatedIntegra
             .GetAsync(Arg.Any<int>(), Arg.Any<CancellationToken>())
             .Returns(new DocumentDownload(StoredBytes, "application/pdf", "source.pdf"));
         Factory.BudgetDocumentDeliveryService
-            .DeliverAsync(
+            .QueueAsync(
                 Arg.Any<string>(),
                 Arg.Any<CancellationToken>())
+            .Returns(Task.CompletedTask);
+        Factory.BudgetDocumentDeliveryService
+            .QueueCurrentAsync(Arg.Any<CancellationToken>())
             .Returns(Task.CompletedTask);
     }
 
@@ -725,7 +728,7 @@ internal sealed class DocumentsControllerIntegrationTests : AuthenticatedIntegra
     }
 
     [Test]
-    public async Task Email_ForwardsDocumentAndReturnsSuccess()
+    public async Task Email_QueuesDocumentAndReturnsAccepted()
     {
         using var request = AuthorizedRequest(
             HttpMethod.Post,
@@ -733,14 +736,16 @@ internal sealed class DocumentsControllerIntegrationTests : AuthenticatedIntegra
 
         var response = await Client.SendAsync(request);
 
-        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Accepted));
         var body = await ReadAsync<bool>(response);
         Assert.Multiple(() =>
         {
             Assert.That(body.Data, Is.True);
-            Assert.That(body.Message, Is.EqualTo("The document was sent to your registered email address."));
+            Assert.That(
+                body.Message,
+                Is.EqualTo("The document will be sent to your registered email address shortly."));
         });
-        await Factory.BudgetDocumentDeliveryService.Received(1).DeliverAsync(
+        await Factory.BudgetDocumentDeliveryService.Received(1).QueueAsync(
             "budget-41",
             Arg.Any<CancellationToken>());
     }
@@ -749,7 +754,7 @@ internal sealed class DocumentsControllerIntegrationTests : AuthenticatedIntegra
     public async Task Email_WhenDeliveryIsInvalid_ReturnsBadRequest()
     {
         Factory.BudgetDocumentDeliveryService
-            .DeliverAsync(
+            .QueueAsync(
                 "budget-41",
                 Arg.Any<CancellationToken>())
             .Returns(_ => throw new InvalidOperationException("Document password is required."));
@@ -766,10 +771,27 @@ internal sealed class DocumentsControllerIntegrationTests : AuthenticatedIntegra
     }
 
     [Test]
-    public async Task EmailCurrentBudget_DeliversNonPersistedProgressReport()
+    public async Task Email_WhenDocumentDoesNotExist_ReturnsNotFound()
     {
         Factory.BudgetDocumentDeliveryService
-            .DeliverCurrentAsync(Arg.Any<CancellationToken>())
+            .QueueAsync(
+                "budget-404",
+                Arg.Any<CancellationToken>())
+            .Returns(_ => throw new KeyNotFoundException("The requested document was not found."));
+        using var request = AuthorizedRequest(
+            HttpMethod.Post,
+            "/api/documents/budget-404/email");
+
+        var response = await Client.SendAsync(request);
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
+    }
+
+    [Test]
+    public async Task EmailCurrentBudget_QueuesNonPersistedProgressReport()
+    {
+        Factory.BudgetDocumentDeliveryService
+            .QueueCurrentAsync(Arg.Any<CancellationToken>())
             .Returns(Task.CompletedTask);
         using var request = AuthorizedRequest(
             HttpMethod.Post,
@@ -777,24 +799,25 @@ internal sealed class DocumentsControllerIntegrationTests : AuthenticatedIntegra
 
         var response = await Client.SendAsync(request);
 
-        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Accepted));
         var body = await ReadAsync<bool>(response);
         Assert.Multiple(() =>
         {
             Assert.That(body.Data, Is.True);
             Assert.That(
                 body.Message,
-                Is.EqualTo("Your budget progress report was sent to your registered email address."));
+                Is.EqualTo(
+                    "Your budget progress report will be sent to your registered email address shortly."));
         });
         await Factory.BudgetDocumentDeliveryService.Received(1)
-            .DeliverCurrentAsync(Arg.Any<CancellationToken>());
+            .QueueCurrentAsync(Arg.Any<CancellationToken>());
     }
 
     [Test]
     public async Task EmailCurrentBudget_WhenThereIsNoActiveBudget_ReturnsBadRequest()
     {
         Factory.BudgetDocumentDeliveryService
-            .DeliverCurrentAsync(Arg.Any<CancellationToken>())
+            .QueueCurrentAsync(Arg.Any<CancellationToken>())
             .Returns(_ => throw new InvalidOperationException(
                 "There is no active budget available to report on."));
         using var request = AuthorizedRequest(
