@@ -1,9 +1,12 @@
 using KMLabs.ZakaInsights.Agents.History;
 using KMLabs.ZakaInsights.Agents.Interfaces;
+using KMLabs.ZakaInsights.Agents.Options;
+using KMLabs.ZakaInsights.Agents.Tools;
 using KMLabs.ZakaInsights.Application.Interfaces;
 using Microsoft.Agents.AI;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 
 namespace KMLabs.ZakaInsights.Agents.Agents;
 
@@ -27,7 +30,8 @@ public sealed class ZakaInsightsAgentFactory
     private readonly IAgentChatClientFactory _chatClientFactory;
     private readonly FinancialDataAgentFactory _financialDataAgentFactory;
     private readonly FinancialAdvisorAgentFactory _financialAdvisorAgentFactory;
-    private readonly ExternalResearchAgentFactory _externalResearchAgentFactory;
+    private readonly ExternalResearchTool _externalResearchTool;
+    private readonly ExternalResearchOptions _externalResearchOptions;
     private readonly IUserSettingsService _userSettingsService;
     private readonly SessionChatHistoryProvider _historyProvider;
     private readonly ILogger<ZakaInsightsAgentFactory> _logger;
@@ -40,7 +44,8 @@ public sealed class ZakaInsightsAgentFactory
     /// <param name="chatClientFactory">The factory that creates the configured model client.</param>
     /// <param name="financialDataAgentFactory">The factory for the read-only data specialist.</param>
     /// <param name="financialAdvisorAgentFactory">The factory for the restricted guidance specialist.</param>
-    /// <param name="externalResearchAgentFactory">The factory for the public-information research specialist.</param>
+    /// <param name="externalResearchTool">The constrained public-information research tool.</param>
+    /// <param name="externalResearchOptions">The market and currency enforced for external research.</param>
     /// <param name="userSettingsService">The service used to enforce the user's optional AI capabilities.</param>
     /// <param name="historyProvider">The provider that restores and persists customer conversation history.</param>
     /// <param name="logger">The logger used for coordinator construction diagnostics.</param>
@@ -50,7 +55,8 @@ public sealed class ZakaInsightsAgentFactory
         IAgentChatClientFactory chatClientFactory,
         FinancialDataAgentFactory financialDataAgentFactory,
         FinancialAdvisorAgentFactory financialAdvisorAgentFactory,
-        ExternalResearchAgentFactory externalResearchAgentFactory,
+        ExternalResearchTool externalResearchTool,
+        IOptions<ExternalResearchOptions> externalResearchOptions,
         IUserSettingsService userSettingsService,
         SessionChatHistoryProvider historyProvider,
         ILogger<ZakaInsightsAgentFactory> logger,
@@ -60,7 +66,8 @@ public sealed class ZakaInsightsAgentFactory
         _chatClientFactory = chatClientFactory;
         _financialDataAgentFactory = financialDataAgentFactory;
         _financialAdvisorAgentFactory = financialAdvisorAgentFactory;
-        _externalResearchAgentFactory = externalResearchAgentFactory;
+        _externalResearchTool = externalResearchTool;
+        _externalResearchOptions = externalResearchOptions.Value;
         _userSettingsService = userSettingsService;
         _historyProvider = historyProvider;
         _logger = logger;
@@ -99,12 +106,7 @@ public sealed class ZakaInsightsAgentFactory
 
         if (externalResearchEnabled)
         {
-            var researchAgent = _externalResearchAgentFactory.Create();
-            tools.Add(researchAgent.AsAIFunction(new AIFunctionFactoryOptions
-            {
-                Name = "ResearchExternalEvidence",
-                Description = "Research current public financial, employment, economic, industry, regulatory, or market evidence and return source-backed facts."
-            }));
+            tools.Add(_externalResearchTool.Create());
         }
 
         _logger.LogDebug(
@@ -119,6 +121,12 @@ public sealed class ZakaInsightsAgentFactory
         var externalResearchInstructions = externalResearchEnabled
             ? ExternalResearchEnabledInstructions
             : ExternalResearchDisabledInstructions;
+        if (externalResearchEnabled)
+        {
+            externalResearchInstructions = $"{externalResearchInstructions}\n" +
+                $"- The configured customer market is {_externalResearchOptions.Market}, and its currency is {_externalResearchOptions.CurrencyCode}.";
+        }
+
         var effectiveInstructions = $"{Instructions}\n\n{financialGuidanceInstructions}\n\n{externalResearchInstructions}";
 
         return _chatClientFactory.Create().AsAIAgent(
