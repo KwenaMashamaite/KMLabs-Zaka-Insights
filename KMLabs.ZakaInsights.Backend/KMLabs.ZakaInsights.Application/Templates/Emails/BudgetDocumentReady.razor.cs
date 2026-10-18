@@ -25,5 +25,11 @@ namespace KMLabs.ZakaInsights.Application.Templates.Emails
         [Parameter]
         public DateTime PeriodEnd { get; set; }
 
+        /// <summary>
+        /// Gets or sets whether the attachment reports progress for an incomplete budget period.
+        /// </summary>
+        [Parameter]
+        public bool IsInterim { get; set; }
+
     }
 }

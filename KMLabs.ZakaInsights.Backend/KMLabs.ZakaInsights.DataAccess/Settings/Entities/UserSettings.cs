@@ -38,6 +38,9 @@ public sealed class UserSettings
     /// <summary>Gets or sets a value indicating whether employer-funded benefits are included in budget reports.</summary>
     public bool BudgetReportBenefitsEnabled { get; set; } = true;
 
+    /// <summary>Gets or sets a value indicating whether active-budget progress reports are enabled.</summary>
+    public bool InterimBudgetReportsEnabled { get; set; }
+
     /// <summary>Gets or sets how long persistent AI conversations are retained.</summary>
     public ChatHistoryRetentionPeriod ChatHistoryRetentionPeriod { get; set; } = ChatHistoryRetentionPeriod.Never;
 

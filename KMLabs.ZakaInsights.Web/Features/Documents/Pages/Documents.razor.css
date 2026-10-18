@@ -1,9 +1,9 @@
 .documents-workspace { display: grid; gap: 0; padding: 18px; }
 .documents-heading { align-items: center; }
-.documents-heading-actions { width: 190px; }
+.documents-heading-actions { display: flex; align-items: center; justify-content: flex-end; gap: 12px; }
 .documents-layout { display: grid; grid-template-columns: minmax(280px, 0.34fr) minmax(0, 1fr); align-items: stretch; gap: 22px; height: clamp(480px, calc(100dvh - 420px), 780px); min-height: 0; }
 .documents-list-panel { grid-template-rows: auto auto minmax(0, 1fr); overflow: hidden; }
-.document-type-filter { width: 100%; }
+.document-type-filter { width: 190px; }
 .document-icon { color: #e05a5a; background: rgba(224,90,90,.1); }
 .document-icon-payslip { color: #8d75e6; background: rgba(109,71,255,.14); }
 .document-icon-statement { color: #63a9d2; background: rgba(36,125,179,.14); }
@@ -17,8 +17,9 @@
 .document-toolbar span { color: var(--app-muted); font-size: .8rem; }
 .document-toolbar-actions { display: flex; align-items: center; justify-content: flex-end; gap: 12px; flex: 0 0 auto; }
 .document-email-confirmation { margin: 0; color: var(--app-text); font-size: .95rem; line-height: 1.55; }
+.document-email-confirmation p { margin: 14px 0 0; }
 .document-frame { display: block; flex: 1 1 0; width: 100%; min-height: 0; border: 0; background: white; }
 .document-frame.is-loading { visibility: hidden; }
 .document-placeholder { display: grid; place-content: center; justify-items: center; gap: 8px; height: 100%; color: var(--app-muted); text-align: center; }
 .document-placeholder strong { color: var(--app-text); font-size: 1.05rem; }
-@media (max-width: 900px) { .documents-heading { align-items: flex-start; flex-direction: column; } .documents-heading-actions { width: min(100%, 240px); } .documents-layout { grid-template-columns: 1fr; height: auto; } .documents-list-panel { height: 320px; min-height: 0; } .document-toolbar { align-items: flex-start; flex-direction: column; } .document-toolbar-actions { width: 100%; justify-content: flex-start; flex-wrap: wrap; } .document-frame { flex: none; min-height: 570px; } }
+@media (max-width: 900px) { .documents-heading { align-items: flex-start; flex-direction: column; } .documents-heading-actions { width: 100%; justify-content: flex-start; flex-wrap: wrap; } .documents-layout { grid-template-columns: 1fr; height: auto; } .documents-list-panel { height: 320px; min-height: 0; } .document-toolbar { align-items: flex-start; flex-direction: column; } .document-toolbar-actions { width: 100%; justify-content: flex-start; flex-wrap: wrap; } .document-frame { flex: none; min-height: 570px; } }

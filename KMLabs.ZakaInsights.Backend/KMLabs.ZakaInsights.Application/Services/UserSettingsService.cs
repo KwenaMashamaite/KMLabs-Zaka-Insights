@@ -69,7 +69,8 @@ namespace KMLabs.ZakaInsights.Application.Services
                 ToSpendingAnalysisPeriod(settings?.SpendingAnalysisPeriod),
                 ToBudgetReportContentSettings(settings),
                 ToSavingsContributionPeriod(settings?.SavingsContributionPeriod),
-                settings?.UnprocessedTransactionsEnabled ?? true);
+                settings?.UnprocessedTransactionsEnabled ?? true,
+                settings?.InterimBudgetReportsEnabled ?? false);
         }
 
         /// <inheritdoc />
@@ -116,6 +117,7 @@ namespace KMLabs.ZakaInsights.Application.Services
             entity.BudgetReportSavingsBreakdownEnabled = reportContent.IncludeSavingsBreakdown;
             entity.BudgetReportAiInsightsEnabled = reportContent.IncludeAiInsights;
             entity.BudgetReportBenefitsEnabled = reportContent.IncludeBenefits;
+            entity.InterimBudgetReportsEnabled = settings.InterimBudgetReportsEnabled;
             entity.UpdatedAt = DateTime.UtcNow;
 
             await _settingsDb.SaveChangesAsync(ct);
@@ -126,7 +128,8 @@ namespace KMLabs.ZakaInsights.Application.Services
                 entity.SpendingAnalysisPeriod,
                 ToBudgetReportContentSettings(entity),
                 entity.SavingsContributionPeriod,
-                entity.UnprocessedTransactionsEnabled);
+                entity.UnprocessedTransactionsEnabled,
+                entity.InterimBudgetReportsEnabled);
         }
 
         /// <inheritdoc />

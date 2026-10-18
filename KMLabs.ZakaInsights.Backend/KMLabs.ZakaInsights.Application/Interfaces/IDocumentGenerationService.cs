@@ -48,4 +48,16 @@ public interface IDocumentGenerationService
     Task<GeneratedDocument> GenerateFinalizedAsync(
         int budgetId,
         CancellationToken ct = default);
+
+    /// <summary>
+    /// Generates a non-persisted progress report for an active budget through the specified date.
+    /// </summary>
+    /// <param name="budgetId">The active budget identifier.</param>
+    /// <param name="reportThrough">The final date whose financial activity is included.</param>
+    /// <param name="ct">A token used to cancel the operation.</param>
+    /// <returns>A protected report that is not retained in document storage.</returns>
+    Task<GeneratedDocument> GenerateInterimAsync(
+        int budgetId,
+        DateTime reportThrough,
+        CancellationToken ct = default);
 }

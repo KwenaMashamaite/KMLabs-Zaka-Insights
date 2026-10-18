@@ -202,5 +202,29 @@ namespace KMLabs.ZakaInsights.Api.Controllers
                 return BadRequest(ApiResponse<object>.ErrorResponse(ex.Message));
             }
         }
+
+        /// <summary>
+        /// Emails a non-persisted progress report for the signed-in user's active budget.
+        /// </summary>
+        /// <param name="deliveryService">The service that generates and emails the report.</param>
+        /// <param name="ct">Stops the request when the client disconnects.</param>
+        /// <returns>A successful response when the progress report is sent.</returns>
+        [HttpPost("budget/current/email")]
+        public async Task<IActionResult> EmailCurrentBudget(
+            [FromServices] IBudgetDocumentDeliveryService deliveryService,
+            CancellationToken ct = default)
+        {
+            try
+            {
+                await deliveryService.DeliverCurrentAsync(ct);
+                return Ok(ApiResponse<bool>.SuccessResponse(
+                    "Your budget progress report was sent to your registered email address.",
+                    true));
+            }
+            catch (InvalidOperationException ex)
+            {
+                return BadRequest(ApiResponse<object>.ErrorResponse(ex.Message));
+            }
+        }
     }
 }

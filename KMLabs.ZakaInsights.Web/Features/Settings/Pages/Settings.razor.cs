@@ -36,6 +36,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Settings.Pages
         private bool includeSavingsBreakdown = true;
         private bool includeBenefits = true;
         private bool includeAiInsights;
+        private bool interimBudgetReportsEnabled;
         private string? errorMessage;
         private bool isLoadingFinancialSettings;
         private bool isSavingFinancialSettings;
@@ -995,6 +996,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Settings.Pages
                 includeSavingsBreakdown = settings.ReportContent.IncludeSavingsBreakdown;
                 includeBenefits = settings.ReportContent.IncludeBenefits;
                 includeAiInsights = settings.ReportContent.IncludeAiInsights;
+                interimBudgetReportsEnabled = settings.InterimBudgetReportsEnabled;
             }
             catch (Exception ex)
             {
@@ -1166,6 +1168,23 @@ namespace KMLabs.ZakaInsights.Web.Features.Settings.Pages
                 unprocessedTransactionsEnabled);
         }
 
+        private async Task SetInterimBudgetReportsAsync(bool enabled)
+        {
+            await SaveFinancialSettingsAsync(
+                internalTransferMatchingEnabled,
+                crossBankTransferMatchingEnabled,
+                spendingAnalysisPeriod,
+                savingsContributionPeriod,
+                includeBudgets,
+                includeIncomeBreakdown,
+                includeTransactionsBreakdown,
+                includeSavingsBreakdown,
+                includeBenefits,
+                includeAiInsights,
+                unprocessedTransactionsEnabled,
+                enabled);
+        }
+
         private async Task SaveFinancialSettingsAsync(
             bool internalTransferMatching,
             bool crossBankTransferMatching,
@@ -1177,7 +1196,8 @@ namespace KMLabs.ZakaInsights.Web.Features.Settings.Pages
             bool reportSavingsBreakdown,
             bool reportBenefits,
             bool reportAiInsights,
-            bool unprocessedTransactions)
+            bool unprocessedTransactions,
+            bool? interimReportsEnabled = null)
         {
             try
             {
@@ -1197,7 +1217,8 @@ namespace KMLabs.ZakaInsights.Web.Features.Settings.Pages
                             reportAiInsights,
                             reportBenefits),
                         contributionPeriod,
-                        unprocessedTransactions));
+                        unprocessedTransactions,
+                        interimReportsEnabled ?? interimBudgetReportsEnabled));
                 internalTransferMatchingEnabled = settings.InternalTransferMatchingEnabled;
                 crossBankTransferMatchingEnabled = settings.CrossBankTransferMatchingEnabled;
                 unprocessedTransactionsEnabled = settings.UnprocessedTransactionsEnabled;
@@ -1209,6 +1230,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Settings.Pages
                 includeSavingsBreakdown = settings.ReportContent.IncludeSavingsBreakdown;
                 includeBenefits = settings.ReportContent.IncludeBenefits;
                 includeAiInsights = settings.ReportContent.IncludeAiInsights;
+                interimBudgetReportsEnabled = settings.InterimBudgetReportsEnabled;
             }
             catch (Exception ex)
             {

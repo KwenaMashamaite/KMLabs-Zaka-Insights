@@ -10,9 +10,9 @@
                     <tr>
                         <td style="padding:32px;">
                             <div style="font-size:14px;letter-spacing:3px;text-transform:uppercase;font-weight:700;">ZakaInsights</div>
-                            <h1 style="margin:28px 0 12px;font-size:32px;line-height:1.05;">Your monthly budget report.</h1>
-                            <p style="margin:0 0 18px;font-size:16px;line-height:1.6;">Hi @Name, your budget report for @PeriodStart.ToString("dd MMM yyyy") to @PeriodEnd.ToString("dd MMM yyyy") is attached.</p>
-                            <p style="margin:0;font-size:14px;line-height:1.6;color:#555;">It includes your budget performance, spending patterns, category results and transactions for the completed period.</p>
+                            <h1 style="margin:28px 0 12px;font-size:32px;line-height:1.05;">@(IsInterim ? "Your budget progress report." : "Your monthly budget report.")</h1>
+                            <p style="margin:0 0 18px;font-size:16px;line-height:1.6;">Hi @Name, your @(IsInterim ? "budget progress report" : "budget report") for @PeriodStart.ToString("dd MMM yyyy") to @PeriodEnd.ToString("dd MMM yyyy") is attached.</p>
+                            <p style="margin:0;font-size:14px;line-height:1.6;color:#555;">@(IsInterim ? $"This is an interim snapshot of your tracking through {PeriodEnd:dd MMM yyyy}. It has not been saved to Documents." : "It includes your budget performance, spending patterns, category results and transactions for the completed period.")</p>
                             <p style="margin:18px 0 0;padding:14px;background:#f3efff;border-left:4px solid #5034be;font-size:14px;line-height:1.6;">This document is password protected. If you have forgotten the password, sign in to ZakaInsights, reset the document password in Settings, and generate the document again.</p>
                         </td>
                     </tr>

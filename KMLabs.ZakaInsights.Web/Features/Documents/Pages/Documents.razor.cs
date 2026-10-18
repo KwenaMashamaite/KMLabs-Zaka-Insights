@@ -22,8 +22,10 @@ public partial class Documents
     private bool isPasswordRequired;
     private bool isGenerating;
     private bool isEmailDialogOpen;
+    private bool emailCurrentBudget;
     private bool isSendingEmail;
     private bool isInteractive;
+    private bool interimBudgetReportsEnabled;
     private string? errorMessage;
     private string? emailErrorMessage;
     private string? emailSuccessMessage;
@@ -57,6 +59,8 @@ public partial class Documents
         {
             var status = await Client.GetAsync<DocumentPasswordStatus>("api/settings/document-password");
             isPasswordRequired = !status.IsSet;
+            var financialSettings = await Client.GetAsync<FinancialSettings>("api/settings/financial");
+            interimBudgetReportsEnabled = financialSettings.InterimBudgetReportsEnabled;
             if (!isPasswordRequired)
                 documents = await Client.GetAsync<IReadOnlyList<GeneratedDocumentInfo>>("api/documents");
         }
@@ -119,6 +123,15 @@ public partial class Documents
 
     private void OpenEmailDialog()
     {
+        emailCurrentBudget = false;
+        emailErrorMessage = null;
+        emailSuccessMessage = null;
+        isEmailDialogOpen = true;
+    }
+
+    private void OpenCurrentBudgetEmailDialog()
+    {
+        emailCurrentBudget = true;
         emailErrorMessage = null;
         emailSuccessMessage = null;
         isEmailDialogOpen = true;
@@ -135,7 +148,7 @@ public partial class Documents
 
     private async Task ConfirmEmailAsync()
     {
-        if (selectedDocument == null)
+        if (!emailCurrentBudget && selectedDocument == null)
             return;
 
         isSendingEmail = true;
@@ -143,11 +156,14 @@ public partial class Documents
 
         try
         {
-            await Client.PostAsync<object, bool>(
-                $"api/documents/{Uri.EscapeDataString(selectedDocument.Id)}/email",
-                new { });
+            var path = emailCurrentBudget
+                ? "api/documents/budget/current/email"
+                : $"api/documents/{Uri.EscapeDataString(selectedDocument!.Id)}/email";
+            await Client.PostAsync<object, bool>(path, new { });
             isEmailDialogOpen = false;
-            emailSuccessMessage = "The document was sent to your registered email address.";
+            emailSuccessMessage = emailCurrentBudget
+                ? "Your budget progress report was sent to your registered email address."
+                : "The document was sent to your registered email address.";
         }
         catch (Exception ex)
         {

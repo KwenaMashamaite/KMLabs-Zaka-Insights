@@ -121,6 +121,47 @@ namespace KMLabs.ZakaInsights.Application.Services
         }
 
         /// <inheritdoc />
+        public async Task DeliverCurrentAsync(CancellationToken ct = default)
+        {
+            var user = await _authDb.Users
+                .AsNoTracking()
+                .FirstOrDefaultAsync(item => item.Id == _currentUserContext.UserId, ct)
+                ?? throw new InvalidOperationException("The registered user account was not found.");
+            var interimReportsEnabled = await _settingsDb.UserSettings
+                .AsNoTracking()
+                .Where(settings => settings.UserId == user.Id)
+                .Select(settings => (bool?)settings.InterimBudgetReportsEnabled)
+                .SingleOrDefaultAsync(ct) ?? false;
+            if (!interimReportsEnabled)
+            {
+                throw new InvalidOperationException(
+                    "Enable interim budget reports in Settings before requesting a progress report.");
+            }
+
+            var reportThrough = DateTime.Today;
+            var budget = (await _budgetService.GetBudgetsAsync(ct))
+                .Where(item => item.IsCommitted && !item.IsFinalized)
+                .Where(item => item.PeriodStartDate.Date <= reportThrough &&
+                    item.PeriodEndDate.Date >= reportThrough)
+                .OrderByDescending(item => item.PeriodStartDate)
+                .FirstOrDefault()
+                ?? throw new InvalidOperationException("There is no active budget available to report on.");
+            var document = await _documentGenerationService.GenerateInterimAsync(
+                budget.Id,
+                reportThrough,
+                ct);
+
+            await SendAsync(
+                user.Email,
+                user.Name,
+                budget.PeriodStartDate,
+                reportThrough,
+                [document],
+                ct,
+                true);
+        }
+
+        /// <inheritdoc />
         public async Task<int> DeliverLatestClosedPeriodsAsync(CancellationToken ct = default)
         {
             var users = await _authDb.Users
@@ -237,19 +278,23 @@ namespace KMLabs.ZakaInsights.Application.Services
             DateTime periodStart,
             DateTime periodEnd,
             IReadOnlyCollection<GeneratedDocument> documents,
-            CancellationToken ct)
+            CancellationToken ct,
+            bool interim = false)
         {
             var body = await _razorComponentRenderer.RenderAsync<BudgetDocumentReady>(
                 new Dictionary<string, object?>
                 {
                     [nameof(BudgetDocumentReady.Name)] = name,
                     [nameof(BudgetDocumentReady.PeriodStart)] = periodStart,
-                    [nameof(BudgetDocumentReady.PeriodEnd)] = periodEnd
+                    [nameof(BudgetDocumentReady.PeriodEnd)] = periodEnd,
+                    [nameof(BudgetDocumentReady.IsInterim)] = interim
                 });
             await _emailSender.SendAsync(
                 email,
                 name,
-                $"Your budget report for {periodEnd:MMMM yyyy}",
+                interim
+                    ? $"Your budget progress report through {periodEnd:dd MMMM yyyy}"
+                    : $"Your budget report for {periodEnd:MMMM yyyy}",
                 body,
                 documents,
                 ct);

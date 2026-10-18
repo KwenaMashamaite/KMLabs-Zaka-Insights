@@ -208,6 +208,7 @@ internal sealed class NotificationPreferenceTests
             Assert.That(result.ReportContent.IncludeSavingsBreakdown, Is.True);
             Assert.That(result.ReportContent.IncludeBenefits, Is.True);
             Assert.That(result.ReportContent.IncludeAiInsights, Is.False);
+            Assert.That(result.InterimBudgetReportsEnabled, Is.False);
         });
     }
 
@@ -227,7 +228,8 @@ internal sealed class NotificationPreferenceTests
                 includeAiInsights: true,
                 includeBenefits: false),
             SavingsContributionPeriod.SixMonths,
-            unprocessedTransactionsEnabled: false);
+            unprocessedTransactionsEnabled: false,
+            interimBudgetReportsEnabled: true);
 
         var result = await service.UpdateFinancialSettingsAsync(request);
 
@@ -246,6 +248,7 @@ internal sealed class NotificationPreferenceTests
             Assert.That(persisted.BudgetReportSavingsBreakdownEnabled, Is.False);
             Assert.That(persisted.BudgetReportBenefitsEnabled, Is.False);
             Assert.That(persisted.BudgetReportAiInsightsEnabled, Is.True);
+            Assert.That(persisted.InterimBudgetReportsEnabled, Is.True);
         });
     }
 
@@ -431,6 +434,150 @@ internal sealed class NotificationPreferenceTests
             Assert.That(budgetService.ReceivedCalls().Count(), Is.EqualTo(1));
             Assert.That(documentGenerationService.ReceivedCalls().Count(), Is.EqualTo(1));
             Assert.That(renderer.ReceivedCalls(), Is.Empty);
+            Assert.That(emailSender.ReceivedCalls(), Is.Empty);
+        });
+    }
+
+    [Test]
+    public async Task DeliverCurrentAsync_WithActiveBudget_GeneratesInterimReportAndEmailsRegisteredUser()
+    {
+        await AddSettingsAsync(settings => settings.InterimBudgetReportsEnabled = true);
+        var today = DateTime.Today;
+        var budget = new Budget(
+            57,
+            25_000m,
+            25,
+            new DateTime(today.Year, today.Month, 1),
+            new DateTime(today.Year, today.Month, 1),
+            true,
+            false,
+            new DateTime(today.Year, today.Month, 1),
+            today.AddDays(-10),
+            today.AddDays(10),
+            20_000m,
+            5_000m,
+            4);
+        var documentGenerationService = Substitute.For<IDocumentGenerationService>();
+        documentGenerationService.GenerateInterimAsync(
+                budget.Id,
+                today,
+                Arg.Any<CancellationToken>())
+            .Returns(new GeneratedDocument("progress.pdf", "application/pdf", [1, 2, 3]));
+        var budgetService = Substitute.For<IBudgetService>();
+        budgetService.GetBudgetsAsync(Arg.Any<CancellationToken>())
+            .Returns([budget]);
+        var emailSender = Substitute.For<IBudgetDocumentEmailSender>();
+        var renderer = Substitute.For<IRazorComponentRenderer>();
+        var currentUser = Substitute.For<ICurrentUserContext>();
+        currentUser.UserId.Returns(UserId);
+        var service = new BudgetDocumentDeliveryService(
+            _db,
+            _settingsDb,
+            Substitute.For<IUserExecutionContext>(),
+            currentUser,
+            documentGenerationService,
+            budgetService,
+            new BudgetDocumentDeliveryDefaults(
+                25,
+                new TimeOnly(8, 0),
+                TimeZoneInfo.Utc),
+            emailSender,
+            renderer,
+            NullLogger<BudgetDocumentDeliveryService>.Instance);
+
+        await service.DeliverCurrentAsync();
+
+        await documentGenerationService.Received(1).GenerateInterimAsync(
+            budget.Id,
+            today,
+            Arg.Any<CancellationToken>());
+        await emailSender.Received(1).SendAsync(
+            "nandi@example.com",
+            "Nandi",
+            $"Your budget progress report through {today:dd MMMM yyyy}",
+            Arg.Any<string>(),
+            Arg.Is<IReadOnlyCollection<GeneratedDocument>>(documents =>
+                documents.Count == 1 && documents.Single().FileName == "progress.pdf"),
+            Arg.Any<CancellationToken>());
+    }
+
+    [Test]
+    public async Task DeliverCurrentAsync_WithoutActiveBudget_DoesNotGenerateOrEmail()
+    {
+        _settingsDb.UserSettings.Add(new UserSettings
+        {
+            UserId = UserId,
+            InterimBudgetReportsEnabled = true
+        });
+        await _settingsDb.SaveChangesAsync();
+        var documentGenerationService = Substitute.For<IDocumentGenerationService>();
+        var budgetService = Substitute.For<IBudgetService>();
+        budgetService.GetBudgetsAsync(Arg.Any<CancellationToken>())
+            .Returns(Array.Empty<Budget>());
+        var emailSender = Substitute.For<IBudgetDocumentEmailSender>();
+        var currentUser = Substitute.For<ICurrentUserContext>();
+        currentUser.UserId.Returns(UserId);
+        var service = new BudgetDocumentDeliveryService(
+            _db,
+            _settingsDb,
+            Substitute.For<IUserExecutionContext>(),
+            currentUser,
+            documentGenerationService,
+            budgetService,
+            new BudgetDocumentDeliveryDefaults(
+                25,
+                new TimeOnly(8, 0),
+                TimeZoneInfo.Utc),
+            emailSender,
+            Substitute.For<IRazorComponentRenderer>(),
+            NullLogger<BudgetDocumentDeliveryService>.Instance);
+
+        var exception = Assert.ThrowsAsync<InvalidOperationException>(
+            () => service.DeliverCurrentAsync());
+
+        Assert.That(
+            exception!.Message,
+            Is.EqualTo("There is no active budget available to report on."));
+        Assert.Multiple(() =>
+        {
+            Assert.That(documentGenerationService.ReceivedCalls(), Is.Empty);
+            Assert.That(emailSender.ReceivedCalls(), Is.Empty);
+        });
+    }
+
+    [Test]
+    public void DeliverCurrentAsync_WhenInterimReportsAreDisabled_DoesNotLoadBudgetOrGenerateEmail()
+    {
+        var documentGenerationService = Substitute.For<IDocumentGenerationService>();
+        var budgetService = Substitute.For<IBudgetService>();
+        var emailSender = Substitute.For<IBudgetDocumentEmailSender>();
+        var currentUser = Substitute.For<ICurrentUserContext>();
+        currentUser.UserId.Returns(UserId);
+        var service = new BudgetDocumentDeliveryService(
+            _db,
+            _settingsDb,
+            Substitute.For<IUserExecutionContext>(),
+            currentUser,
+            documentGenerationService,
+            budgetService,
+            new BudgetDocumentDeliveryDefaults(
+                25,
+                new TimeOnly(8, 0),
+                TimeZoneInfo.Utc),
+            emailSender,
+            Substitute.For<IRazorComponentRenderer>(),
+            NullLogger<BudgetDocumentDeliveryService>.Instance);
+
+        var exception = Assert.ThrowsAsync<InvalidOperationException>(
+            () => service.DeliverCurrentAsync());
+
+        Assert.That(
+            exception!.Message,
+            Is.EqualTo("Enable interim budget reports in Settings before requesting a progress report."));
+        Assert.Multiple(() =>
+        {
+            Assert.That(budgetService.ReceivedCalls(), Is.Empty);
+            Assert.That(documentGenerationService.ReceivedCalls(), Is.Empty);
             Assert.That(emailSender.ReceivedCalls(), Is.Empty);
         });
     }

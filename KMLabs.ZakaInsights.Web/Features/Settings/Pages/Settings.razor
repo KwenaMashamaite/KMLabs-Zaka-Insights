@@ -492,6 +492,29 @@
                                 </div>
 
                                 <div class="report-setting-panel">
+                                    <div class="report-setting-panel-header">
+                                        <strong>Report availability</strong>
+                                        <span>Control whether reports can be generated before a budget period closes.</span>
+                                    </div>
+
+                                    <div class="settings-row">
+                                        <div>
+                                            <strong>Interim reports</strong>
+                                            <span>Allow a progress report for the active budget to be emailed on demand.</span>
+                                        </div>
+                                        <MudSwitch T="bool"
+                                                   Value="interimBudgetReportsEnabled"
+                                                   ValueChanged="SetInterimBudgetReportsAsync"
+                                                   Disabled="@(isLoadingFinancialSettings || isSavingFinancialSettings)"
+                                                   Color="Color.Primary" />
+                                    </div>
+
+                                    <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true">
+                                        Interim reports are snapshots through the date they are generated and are not saved in Documents. Because the budget period is still open, some transactions, payslip details, savings balances, benefits or provider statements may not be available yet.
+                                    </MudAlert>
+                                </div>
+
+                                <div class="report-setting-panel">
                                     <div class="settings-row">
                                         <div>
                                             <strong>Report spending comparison</strong>

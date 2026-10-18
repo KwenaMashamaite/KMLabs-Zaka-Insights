@@ -28,5 +28,12 @@ namespace KMLabs.ZakaInsights.Application.Interfaces
         /// <param name="budgetId">The finalized budget identifier.</param>
         /// <param name="ct">A token used to cancel the operation.</param>
         Task DeliverFinalizedAsync(int budgetId, CancellationToken ct = default);
+
+        /// <summary>
+        /// Generates a non-persisted progress report for the active budget and emails it to the
+        /// signed-in user's registered address.
+        /// </summary>
+        /// <param name="ct">A token used to cancel the operation.</param>
+        Task DeliverCurrentAsync(CancellationToken ct = default);
     }
 }

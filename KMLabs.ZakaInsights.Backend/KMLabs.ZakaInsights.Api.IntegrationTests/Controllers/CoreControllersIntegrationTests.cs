@@ -552,6 +552,7 @@ internal sealed class DocumentsControllerIntegrationTests : AuthenticatedIntegra
     [TestCase("GET", "/api/documents/budget-41")]
     [TestCase("GET", "/api/documents/stored/17")]
     [TestCase("POST", "/api/documents/budget-41/email")]
+    [TestCase("POST", "/api/documents/budget/current/email")]
     public async Task Endpoint_WithoutAccessToken_ReturnsUnauthorized(string method, string path)
     {
         var response = await Client.SendAsync(new HttpRequestMessage(new HttpMethod(method), path));
@@ -762,6 +763,50 @@ internal sealed class DocumentsControllerIntegrationTests : AuthenticatedIntegra
         Assert.That(
             (await ReadAsync<object>(response)).Message,
             Is.EqualTo("Document password is required."));
+    }
+
+    [Test]
+    public async Task EmailCurrentBudget_DeliversNonPersistedProgressReport()
+    {
+        Factory.BudgetDocumentDeliveryService
+            .DeliverCurrentAsync(Arg.Any<CancellationToken>())
+            .Returns(Task.CompletedTask);
+        using var request = AuthorizedRequest(
+            HttpMethod.Post,
+            "/api/documents/budget/current/email");
+
+        var response = await Client.SendAsync(request);
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        var body = await ReadAsync<bool>(response);
+        Assert.Multiple(() =>
+        {
+            Assert.That(body.Data, Is.True);
+            Assert.That(
+                body.Message,
+                Is.EqualTo("Your budget progress report was sent to your registered email address."));
+        });
+        await Factory.BudgetDocumentDeliveryService.Received(1)
+            .DeliverCurrentAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Test]
+    public async Task EmailCurrentBudget_WhenThereIsNoActiveBudget_ReturnsBadRequest()
+    {
+        Factory.BudgetDocumentDeliveryService
+            .DeliverCurrentAsync(Arg.Any<CancellationToken>())
+            .Returns(_ => throw new InvalidOperationException(
+                "There is no active budget available to report on."));
+        using var request = AuthorizedRequest(
+            HttpMethod.Post,
+            "/api/documents/budget/current/email");
+
+        var response = await Client.SendAsync(request);
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+        Assert.That(
+            (await ReadAsync<object>(response)).Message,
+            Is.EqualTo("There is no active budget available to report on."));
     }
 }
 

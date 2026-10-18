@@ -131,6 +131,7 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
     {
         return await GenerateAsync(
             budget => GetId(budget) == documentId && budget.IsFinalized,
+            null,
             ct);
     }
 
@@ -141,6 +142,7 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
     {
         return GenerateAsync(
             budget => GetId(budget) == documentId && budget.PeriodEndDate.Date < DateTime.Today,
+            null,
             ct);
     }
 
@@ -151,11 +153,28 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
     {
         return GenerateAsync(
             budget => budget.Id == budgetId && budget.IsFinalized,
+            null,
+            ct);
+    }
+
+    /// <inheritdoc />
+    public Task<GeneratedDocument> GenerateInterimAsync(
+        int budgetId,
+        DateTime reportThrough,
+        CancellationToken ct = default)
+    {
+        var normalizedReportThrough = reportThrough.Date;
+        return GenerateAsync(
+            budget => budget.Id == budgetId && budget.IsCommitted && !budget.IsFinalized &&
+                budget.PeriodStartDate.Date <= normalizedReportThrough &&
+                budget.PeriodEndDate.Date >= normalizedReportThrough,
+            normalizedReportThrough,
             ct);
     }
 
     private async Task<GeneratedDocument> GenerateAsync(
         Func<Budget, bool> selectBudget,
+        DateTime? reportThrough,
         CancellationToken ct)
     {
         if (await _userSettingsService.GetDocumentPasswordAsync(ct) == null)
@@ -206,6 +225,9 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
         var incomeTransactions = incomeBudgetItem == null
             ? Array.Empty<BudgetTransaction>()
             : await _budgetService.GetBudgetItemTransactionsAsync(incomeBudgetItem.Id, ct);
+        incomeTransactions = incomeTransactions
+            .Where(item => !reportThrough.HasValue || item.Date.Date <= reportThrough.Value)
+            .ToList();
         var incomeSources = BuildIncomeSources(
             incomeTransactions,
             salaryBreakdown?.NettPay ?? 0m);
@@ -222,7 +244,8 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
 
             var transactions = await _budgetService.GetBudgetItemTransactionsAsync(budgetItem.Id, ct);
             var expenses = transactions
-                .Where(item => !item.IsMoneyIn)
+                .Where(item => !item.IsMoneyIn &&
+                    (!reportThrough.HasValue || item.Date.Date <= reportThrough.Value))
                 .OrderBy(item => item.Date)
                 .ToList();
 
@@ -241,20 +264,21 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
         {
             var savingsAccounts = await _savingsService.GetSavingsAccountsAsync(ct);
             var savingsMovements = await _savingsService.GetAccountMovementsAsync(ct);
-            var savingsProgressAsOfDate = GetReportMonthEnd(selectedBudget.Month);
+            var savingsProgressAsOfDate = reportThrough ?? GetReportMonthEnd(selectedBudget.Month);
             var savingsGoals = await _savingsService.GetGoalsAsOfAsync(savingsProgressAsOfDate, ct);
             savings = BuildSavingsReport(
                 selectedBudget,
                 savingsAccounts,
                 savingsMovements,
-                GetSavingsContributionPeriodCount(savingsContributionPeriod));
+                GetSavingsContributionPeriodCount(savingsContributionPeriod),
+                reportThrough);
             savingsProgress = BuildSavingsProgressReport(selectedBudget, savingsGoals);
         }
         IReadOnlyList<BenefitsReportData> benefits = [];
         if (reportContent.IncludeBenefits)
         {
             var petrolCards = await _benefitsService.GetPetrolCardsAsync(ct);
-            benefits = BuildBenefitsReports(selectedBudget, petrolCards);
+            benefits = BuildBenefitsReports(selectedBudget, petrolCards, reportThrough);
         }
         var report = new BudgetReportData(
             selectedBudget,
@@ -265,7 +289,8 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
             savings,
             savingsProgress,
             benefits,
-            reportContent);
+            reportContent,
+            reportThrough);
         BudgetAnalysisInsight? analysis = null;
         if (reportContent.IncludeAiInsights)
         {
@@ -275,9 +300,11 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
         var unprotectedContent = Document.Create(container => Compose(container, report, analysis, ct)).GeneratePdf();
         ct.ThrowIfCancellationRequested();
 
-        var fileName = $"ZakaInsights_Budget_Report_{selectedBudget.Month:MMMM_yyyy}.pdf";
+        var fileName = reportThrough.HasValue
+            ? $"ZakaInsights_Budget_Progress_Report_Through_{reportThrough.Value:dd_MMMM_yyyy}.pdf"
+            : $"ZakaInsights_Budget_Report_{selectedBudget.Month:MMMM_yyyy}.pdf";
         await using var contentStream = new MemoryStream(unprotectedContent, writable: false);
-        if (!selectedBudget.IsFinalized)
+        if (reportThrough.HasValue || !selectedBudget.IsFinalized)
         {
             var protectedDocument = await _documentService.ProtectGeneratedAsync(
                 contentStream,
@@ -355,7 +382,8 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
         Budget budget,
         IReadOnlyList<SavingsAccountInfo> accounts,
         IReadOnlyList<SavingsAccountMovement> movements,
-        int periodCount)
+        int periodCount,
+        DateTime? reportThrough)
     {
         var reportMonth = new DateTime(budget.Month.Year, budget.Month.Month, 1);
         var finalMonth = reportMonth;
@@ -398,7 +426,9 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
                 .Select(month => GetSavingsBalanceAt(
                     account.CurrentBalance,
                     accountMovements,
-                    month.AddMonths(1)))
+                    reportThrough.HasValue && month.Year == reportMonth.Year && month.Month == reportMonth.Month
+                        ? reportThrough.Value.AddDays(1)
+                        : month.AddMonths(1)))
                 .ToList();
 
             reportAccounts.Add(new SavingsReportAccount(
@@ -526,7 +556,8 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
 
     private static IReadOnlyList<BenefitsReportData> BuildBenefitsReports(
         Budget budget,
-        IReadOnlyList<PetrolCardBenefit> petrolCards)
+        IReadOnlyList<PetrolCardBenefit> petrolCards,
+        DateTime? reportThrough)
     {
         return petrolCards
             .Select(card =>
@@ -552,14 +583,20 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
                         item.Usage.LitresFuelled))
                     .ToList();
 
+                var transactions = statement.Transactions
+                    .Where(item => !reportThrough.HasValue ||
+                        item.TransactionDate.Date <= reportThrough.Value)
+                    .OrderBy(item => item.TransactionDate)
+                    .ThenBy(item => item.Id)
+                    .ToList();
+
                 return new BenefitsReportData(
                     card.CompanyLimit,
-                    statement.TotalAmount,
+                    reportThrough.HasValue
+                        ? transactions.Sum(item => item.TotalAmount)
+                        : statement.TotalAmount,
                     statement.Vehicle,
-                    statement.Transactions
-                        .OrderBy(item => item.TransactionDate)
-                        .ThenBy(item => item.Id)
-                        .ToList(),
+                    transactions,
                     usageTrend);
             })
             .Where(item => item != null)
@@ -914,7 +951,7 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
                 SectionHeading(
                     column,
                     "Daily spending",
-                            $"Daily spending across the full budget period: {report.Budget.PeriodStartDate:dd MMMM yyyy} - {report.Budget.PeriodEndDate:dd MMMM yyyy}.");
+                    $"Daily spending from {report.Budget.PeriodStartDate:dd MMMM yyyy} through {report.ReportThrough:dd MMMM yyyy}.");
 
                 column.Item()
                     .AspectRatio(700f / 340f)
@@ -1382,6 +1419,10 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
                 left.Item().Text("BUDGET INSIGHT REPORT").FontSize(9).FontColor(Colors.White);
                 left.Item().PaddingTop(8).Text(report.Budget.Month.ToString("MMMM yyyy")).FontSize(20).Bold().FontColor(Colors.White);
                 left.Item().PaddingTop(18).Text($"Budget period: {report.Budget.PeriodStartDate:dd MMMM yyyy} - {report.Budget.PeriodEndDate:dd MMMM yyyy}").FontSize(8).FontColor(Colors.White);
+                if (report.IsInterim)
+                {
+                    left.Item().PaddingTop(4).Text($"Progress tracked through: {report.ReportThrough:dd MMMM yyyy}").FontSize(8).Bold().FontColor(Colors.White);
+                }
             });
             row.RelativeItem()
                 .BorderLeft(.5f)
@@ -2956,7 +2997,8 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
             SavingsReportData savings,
             SavingsProgressReportData savingsProgress,
             IReadOnlyList<BenefitsReportData> benefits,
-            BudgetReportContentSettings reportContent)
+            BudgetReportContentSettings reportContent,
+            DateTime? reportThrough)
         {
             Budget = budget;
             Categories = categories;
@@ -2967,7 +3009,9 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
             SavingsProgress = savingsProgress;
             Benefits = benefits;
             ReportContent = reportContent;
-            DailySpend = BuildDailySpend(budget, categories);
+            ReportThrough = reportThrough ?? budget.PeriodEndDate.Date;
+            IsInterim = reportThrough.HasValue;
+            DailySpend = BuildDailySpend(budget, categories, ReportThrough);
             DailySpendRows = DailySpend.Where(item => item.Amount != 0m).ToList();
         }
 
@@ -2982,6 +3026,8 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
         public SavingsProgressReportData SavingsProgress { get; }
         public IReadOnlyList<BenefitsReportData> Benefits { get; }
         public BudgetReportContentSettings ReportContent { get; }
+        public DateTime ReportThrough { get; }
+        public bool IsInterim { get; }
         public decimal Income => IncomeSources.Sum(source => source.Amount);
         public decimal LargestIncomeSourceAmount => IncomeSources.Count == 0
             ? 0m
@@ -3148,7 +3194,7 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
                 .ToList();
 
             return new BudgetAnalysisInput(
-                $"{Budget.PeriodStartDate:dd MMMM yyyy} - {Budget.PeriodEndDate:dd MMMM yyyy}",
+                $"{Budget.PeriodStartDate:dd MMMM yyyy} - {ReportThrough:dd MMMM yyyy}",
                 Money(Income),
                 Money(TotalBudget),
                 Money(TotalSpend),
@@ -3201,7 +3247,7 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
             IReadOnlyList<BudgetTransaction> transactions)
         {
             var start = Budget.PeriodStartDate.Date;
-            var end = Budget.PeriodEndDate.Date;
+            var end = ReportThrough.Date;
             var firstEnd = start.AddDays(6) < end ? start.AddDays(6) : end;
             var lastStart = end.AddDays(-6) > firstEnd ? end.AddDays(-6) : firstEnd.AddDays(1);
 
@@ -3248,7 +3294,8 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
 
         private static IReadOnlyList<DailySpend> BuildDailySpend(
             Budget budget,
-            IReadOnlyList<BudgetReportCategory> categories)
+            IReadOnlyList<BudgetReportCategory> categories,
+            DateTime reportThrough)
         {
             var totals = categories
                 .SelectMany(item => item.Transactions)
@@ -3256,7 +3303,7 @@ public sealed class DocumentGenerationService : IDocumentGenerationService
                 .ToDictionary(group => group.Key, group => group.Sum(item => item.Amount));
 
             var start = budget.PeriodStartDate.Date;
-            var end = budget.PeriodEndDate.Date;
+            var end = reportThrough.Date;
 
             if (end < start)
                 (start, end) = (end, start);
