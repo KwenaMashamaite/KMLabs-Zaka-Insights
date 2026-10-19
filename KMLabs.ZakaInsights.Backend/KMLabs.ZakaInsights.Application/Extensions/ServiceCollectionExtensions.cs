@@ -7,9 +7,12 @@ using KMLabs.ZakaInsights.Application.Utilities;
 using KMLabs.ZakaInsights.DocumentsImporter.Extensions;
 using KMLabs.ZakaInsights.Contracts.Events;
 using KMLabs.Notifications.Extensions;
+using KMLabs.Notifications.Services;
+using KMLabs.ZakaInsights.DTOs.Features;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using Microsoft.AspNetCore.DataProtection;
 
 namespace KMLabs.ZakaInsights.Application.Extensions
@@ -18,6 +21,11 @@ namespace KMLabs.ZakaInsights.Application.Extensions
     {
         public static IServiceCollection AddApplication(this IServiceCollection services, IConfiguration configuration)
         {
+            foreach (var featureName in FeatureNames.All)
+            {
+                configuration.GetRequiredFeatureState(featureName);
+            }
+
             services.AddDataAccess(configuration);
             services.AddDocumentsImporter();
             var dataProtectionKeyPath = Path.GetFullPath(
@@ -49,6 +57,10 @@ namespace KMLabs.ZakaInsights.Application.Extensions
                 .ValidateOnStart();
 
             services.AddNotifications(configuration);
+            if (!configuration.GetRequiredFeatureState(FeatureNames.EmailQueueProcessing))
+            {
+                RemoveHostedService<QueuedEmailDeliveryHostedService>(services);
+            }
 
             // Application services
             services.AddScoped<IAuthService, AuthService>();
@@ -82,7 +94,10 @@ namespace KMLabs.ZakaInsights.Application.Extensions
             services.AddScoped<IBudgetDocumentDeliverySettingsService, BudgetDocumentDeliverySettingsService>();
             services.AddScoped<IBudgetDocumentEmailSender, BudgetDocumentEmailSender>();
             services.AddScoped<IBudgetFinalizationNotificationService, BudgetFinalizationNotificationService>();
-            services.AddHostedService<BudgetFinalizationWorker>();
+            if (configuration.GetRequiredFeatureState(FeatureNames.BudgetBackgroundQueueProcessing))
+            {
+                services.AddHostedService<BudgetFinalizationWorker>();
+            }
             services.AddScoped<IPaySlipUploadReminderSettingsService, PaySlipUploadReminderSettingsService>();
             services.AddScoped<IPaySlipUploadReminderService, PaySlipUploadReminderService>();
             services.AddScoped<IBudgetPeriodAutomationService, BudgetService>();
@@ -101,6 +116,20 @@ namespace KMLabs.ZakaInsights.Application.Extensions
             services.AddScoped<IRazorComponentRenderer, RazorComponentRenderer>();
 
             return services;
+        }
+
+        private static void RemoveHostedService<THostedService>(IServiceCollection services)
+            where THostedService : class, IHostedService
+        {
+            for (var index = services.Count - 1; index >= 0; index--)
+            {
+                var descriptor = services[index];
+                if (descriptor.ServiceType == typeof(IHostedService) &&
+                    descriptor.ImplementationType == typeof(THostedService))
+                {
+                    services.RemoveAt(index);
+                }
+            }
         }
     }
 }

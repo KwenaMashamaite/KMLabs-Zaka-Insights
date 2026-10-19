@@ -851,6 +851,9 @@ internal sealed class FeaturesControllerIntegrationTests : AuthenticatedIntegrat
         Factory.FeatureAvailabilityService
             .IsEnabledAsync(FeatureNames.AdvancedBudgetReports, Arg.Any<CancellationToken>())
             .Returns(enabled);
+        Factory.FeatureAvailabilityService
+            .IsEnabledAsync(FeatureNames.OnDemandDocumentEmails, Arg.Any<CancellationToken>())
+            .Returns(!enabled);
         using var request = AuthorizedRequest(HttpMethod.Get, "/api/features");
 
         var response = await Client.SendAsync(request);
@@ -859,9 +862,16 @@ internal sealed class FeaturesControllerIntegrationTests : AuthenticatedIntegrat
         var body = await ReadAsync<IReadOnlyCollection<FeatureState>>(response);
         Assert.That(
             body.Data,
-            Is.EqualTo(new[] { new FeatureState(FeatureNames.AdvancedBudgetReports, enabled) }));
+            Is.EqualTo(new[]
+            {
+                new FeatureState(FeatureNames.AdvancedBudgetReports, enabled),
+                new FeatureState(FeatureNames.OnDemandDocumentEmails, !enabled)
+            }));
         await Factory.FeatureAvailabilityService.Received(1).IsEnabledAsync(
             FeatureNames.AdvancedBudgetReports,
+            Arg.Any<CancellationToken>());
+        await Factory.FeatureAvailabilityService.Received(1).IsEnabledAsync(
+            FeatureNames.OnDemandDocumentEmails,
             Arg.Any<CancellationToken>());
     }
 }

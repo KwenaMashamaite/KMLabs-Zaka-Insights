@@ -1,8 +1,10 @@
 using KMLabs.Schedulling.Extensions;
 using KMLabs.Schedulling.Models;
 using KMLabs.ZakaInsights.Api.Options;
+using KMLabs.ZakaInsights.Application.Extensions;
 using KMLabs.ZakaInsights.Application.Jobs;
 using KMLabs.ZakaInsights.Application.Models;
+using KMLabs.ZakaInsights.DTOs.Features;
 
 namespace KMLabs.ZakaInsights.Api.Extensions
 {
@@ -37,6 +39,11 @@ namespace KMLabs.ZakaInsights.Api.Extensions
                 jobOptions.DefaultFrequencyDays,
                 jobOptions.DefaultMaxTimes,
                 timeZone));
+
+            if (!configuration.GetRequiredFeatureState(FeatureNames.PaySlipUploadReminderJob))
+            {
+                return services;
+            }
 
             services.AddSchedulling();
             services.AddScheduledJob<PaySlipUploadReminderJob>(options =>

@@ -1,6 +1,8 @@
 using KMLabs.ZakaInsights.DTOs.Documents;
+using KMLabs.ZakaInsights.DTOs.Features;
 using KMLabs.ZakaInsights.DTOs.Settings;
 using KMLabs.ZakaInsights.Web.Clients;
+using KMLabs.ZakaInsights.Web.Features.FeatureManagement.Services;
 using Microsoft.AspNetCore.Components;
 using Microsoft.JSInterop;
 using MudBlazor;
@@ -11,6 +13,7 @@ public partial class Documents
 {
     private const string ViewerId = "document-pdf-viewer";
     [Inject] private IZakaInsightsClient Client { get; set; } = default!;
+    [Inject] private IClientFeatureService FeatureService { get; set; } = default!;
     [Inject] private IJSRuntime Js { get; set; } = default!;
     private IReadOnlyList<GeneratedDocumentInfo> documents = [];
     private GeneratedDocumentInfo? selectedDocument;
@@ -26,6 +29,7 @@ public partial class Documents
     private bool isSendingEmail;
     private bool isInteractive;
     private bool interimBudgetReportsEnabled;
+    private bool onDemandDocumentEmailsEnabled;
     private string? errorMessage;
     private string? emailErrorMessage;
     private string? emailSuccessMessage;
@@ -61,6 +65,8 @@ public partial class Documents
             isPasswordRequired = !status.IsSet;
             var financialSettings = await Client.GetAsync<FinancialSettings>("api/settings/financial");
             interimBudgetReportsEnabled = financialSettings.InterimBudgetReportsEnabled;
+            onDemandDocumentEmailsEnabled = await FeatureService.IsEnabledAsync(
+                FeatureNames.OnDemandDocumentEmails);
             if (!isPasswordRequired)
                 documents = await Client.GetAsync<IReadOnlyList<GeneratedDocumentInfo>>("api/documents");
         }

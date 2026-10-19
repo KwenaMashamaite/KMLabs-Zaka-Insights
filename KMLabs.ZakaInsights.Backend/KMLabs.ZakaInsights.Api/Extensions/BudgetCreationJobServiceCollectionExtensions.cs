@@ -1,7 +1,9 @@
 using KMLabs.Schedulling.Extensions;
 using KMLabs.Schedulling.Models;
 using KMLabs.ZakaInsights.Api.Options;
+using KMLabs.ZakaInsights.Application.Extensions;
 using KMLabs.ZakaInsights.Application.Jobs;
+using KMLabs.ZakaInsights.DTOs.Features;
 
 namespace KMLabs.ZakaInsights.Api.Extensions
 {
@@ -11,6 +13,11 @@ namespace KMLabs.ZakaInsights.Api.Extensions
             this IServiceCollection services,
             IConfiguration configuration)
         {
+            if (!configuration.GetRequiredFeatureState(FeatureNames.BudgetCreationJob))
+            {
+                return services;
+            }
+
             var section = configuration.GetRequiredSection(BudgetCreationJobOptions.SectionName);
             services
                 .AddOptions<BudgetCreationJobOptions>()

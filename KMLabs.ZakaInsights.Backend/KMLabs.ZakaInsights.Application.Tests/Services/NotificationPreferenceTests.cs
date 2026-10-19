@@ -12,6 +12,7 @@ using KMLabs.ZakaInsights.DataAccess.Settings.Context;
 using KMLabs.ZakaInsights.DataAccess.Settings.Entities;
 using KMLabs.ZakaInsights.DTOs.Budgets;
 using KMLabs.ZakaInsights.DTOs.Documents;
+using KMLabs.ZakaInsights.DTOs.Features;
 using KMLabs.ZakaInsights.DTOs.Settings;
 using KMLabs.ZakaInsights.Domain.Settings;
 using Microsoft.AspNetCore.DataProtection;
@@ -429,6 +430,7 @@ internal sealed class NotificationPreferenceTests
             Substitute.For<IMessageQueuePublisher>(),
             Microsoft.Extensions.Options.Options.Create(
                 new BudgetFinalizationQueueOptions { QueueName = "budget-finalization" }),
+            CreateEnabledFeatureAvailability(),
             NullLogger<BudgetDocumentDeliveryService>.Instance);
 
         await service.DeliverFinalizedAsync(42);
@@ -490,6 +492,7 @@ internal sealed class NotificationPreferenceTests
             Substitute.For<IMessageQueuePublisher>(),
             Microsoft.Extensions.Options.Options.Create(
                 new BudgetFinalizationQueueOptions { QueueName = "budget-finalization" }),
+            CreateEnabledFeatureAvailability(),
             NullLogger<BudgetDocumentDeliveryService>.Instance);
 
         await service.DeliverInterimAsync(budget.Id, today);
@@ -540,6 +543,7 @@ internal sealed class NotificationPreferenceTests
             Substitute.For<IMessageQueuePublisher>(),
             Microsoft.Extensions.Options.Options.Create(
                 new BudgetFinalizationQueueOptions { QueueName = "budget-finalization" }),
+            CreateEnabledFeatureAvailability(),
             NullLogger<BudgetDocumentDeliveryService>.Instance);
 
         var exception = Assert.ThrowsAsync<KeyNotFoundException>(
@@ -602,6 +606,7 @@ internal sealed class NotificationPreferenceTests
             queuePublisher,
             Microsoft.Extensions.Options.Options.Create(
                 new BudgetFinalizationQueueOptions { QueueName = "budget-finalization" }),
+            CreateEnabledFeatureAvailability(),
             NullLogger<BudgetDocumentDeliveryService>.Instance);
 
         await service.QueueCurrentAsync();
@@ -657,6 +662,7 @@ internal sealed class NotificationPreferenceTests
             queuePublisher,
             Microsoft.Extensions.Options.Options.Create(
                 new BudgetFinalizationQueueOptions { QueueName = "budget-finalization" }),
+            CreateEnabledFeatureAvailability(),
             NullLogger<BudgetDocumentDeliveryService>.Instance);
 
         await service.QueueAsync(documentInfo.Id);
@@ -712,6 +718,7 @@ internal sealed class NotificationPreferenceTests
             queuePublisher,
             Microsoft.Extensions.Options.Options.Create(
                 new BudgetFinalizationQueueOptions { QueueName = "budget-finalization" }),
+            CreateEnabledFeatureAvailability(),
             NullLogger<BudgetDocumentDeliveryService>.Instance);
 
         var exception = Assert.ThrowsAsync<InvalidOperationException>(
@@ -719,6 +726,52 @@ internal sealed class NotificationPreferenceTests
 
         Assert.That(exception!.Message, Is.EqualTo("Document password is required."));
         Assert.That(queuePublisher.ReceivedCalls(), Is.Empty);
+    }
+
+    [TestCase(FeatureNames.OnDemandDocumentEmails)]
+    [TestCase(FeatureNames.BudgetBackgroundQueueProcessing)]
+    [TestCase(FeatureNames.EmailQueueProcessing)]
+    public void QueueAsync_WhenRequiredFeatureIsDisabled_DoesNotLoadOrPublish(
+        string disabledFeature)
+    {
+        var documentGenerationService = Substitute.For<IDocumentGenerationService>();
+        var queuePublisher = Substitute.For<IMessageQueuePublisher>();
+        var currentUser = Substitute.For<ICurrentUserContext>();
+        currentUser.UserId.Returns(UserId);
+        var featureAvailability = Substitute.For<IFeatureAvailabilityService>();
+        featureAvailability
+            .IsEnabledAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(call => call.ArgAt<string>(0) != disabledFeature);
+        var service = new BudgetDocumentDeliveryService(
+            _db,
+            _settingsDb,
+            Substitute.For<IUserExecutionContext>(),
+            currentUser,
+            documentGenerationService,
+            Substitute.For<IBudgetService>(),
+            new BudgetDocumentDeliveryDefaults(
+                25,
+                new TimeOnly(8, 0),
+                TimeZoneInfo.Utc),
+            Substitute.For<IBudgetDocumentEmailSender>(),
+            Substitute.For<IRazorComponentRenderer>(),
+            queuePublisher,
+            Microsoft.Extensions.Options.Options.Create(
+                new BudgetFinalizationQueueOptions { QueueName = "budget-finalization" }),
+            featureAvailability,
+            NullLogger<BudgetDocumentDeliveryService>.Instance);
+
+        var exception = Assert.ThrowsAsync<InvalidOperationException>(
+            () => service.QueueAsync("budget-57"));
+
+        Assert.That(
+            exception!.Message,
+            Is.EqualTo("Document email delivery is currently unavailable. Please try again later."));
+        Assert.Multiple(() =>
+        {
+            Assert.That(documentGenerationService.ReceivedCalls(), Is.Empty);
+            Assert.That(queuePublisher.ReceivedCalls(), Is.Empty);
+        });
     }
 
     [Test]
@@ -752,6 +805,7 @@ internal sealed class NotificationPreferenceTests
             queuePublisher,
             Microsoft.Extensions.Options.Options.Create(
                 new BudgetFinalizationQueueOptions { QueueName = "budget-finalization" }),
+            CreateEnabledFeatureAvailability(),
             NullLogger<BudgetDocumentDeliveryService>.Instance);
 
         var exception = Assert.ThrowsAsync<InvalidOperationException>(
@@ -792,6 +846,7 @@ internal sealed class NotificationPreferenceTests
             queuePublisher,
             Microsoft.Extensions.Options.Options.Create(
                 new BudgetFinalizationQueueOptions { QueueName = "budget-finalization" }),
+            CreateEnabledFeatureAvailability(),
             NullLogger<BudgetDocumentDeliveryService>.Instance);
 
         var exception = Assert.ThrowsAsync<InvalidOperationException>(
@@ -825,6 +880,15 @@ internal sealed class NotificationPreferenceTests
             {
                 PasswordResetCodeMinutes = 10
             }));
+    }
+
+    private static IFeatureAvailabilityService CreateEnabledFeatureAvailability()
+    {
+        var featureAvailability = Substitute.For<IFeatureAvailabilityService>();
+        featureAvailability
+            .IsEnabledAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(true);
+        return featureAvailability;
     }
 
     private async Task AddSettingsAsync(Action<UserSettings> configure)

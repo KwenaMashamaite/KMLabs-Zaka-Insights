@@ -12,7 +12,9 @@
         <div class="panel-heading documents-heading">
             <div><h2>Documents</h2></div>
             <div class="documents-heading-actions">
-                @if (selectedDocumentKind == DocumentKind.Budget && interimBudgetReportsEnabled)
+                @if (selectedDocumentKind == DocumentKind.Budget &&
+                    interimBudgetReportsEnabled &&
+                    onDemandDocumentEmailsEnabled)
                 {
                     <MudButton Variant="Variant.Filled"
                                Color="Color.Primary"
@@ -97,7 +99,8 @@
                         <div class="document-toolbar">
                             <div class="document-toolbar-summary"><strong title="@GetPreviewTitle(selectedDocument)">@GetPreviewTitle(selectedDocument)</strong><span>@selectedDocument.Description</span></div>
                             <div class="document-toolbar-actions">
-                                @if (selectedDocument.Kind == DocumentKind.Budget)
+                                @if (selectedDocument.Kind == DocumentKind.Budget &&
+                                    onDemandDocumentEmailsEnabled)
                                 {
                                     <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Rounded.Email" Disabled="isGenerating" OnClick="OpenEmailDialog">Email</MudButton>
                                 }

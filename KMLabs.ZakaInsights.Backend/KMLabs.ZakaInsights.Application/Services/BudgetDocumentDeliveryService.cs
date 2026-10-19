@@ -12,6 +12,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using KMLabs.ZakaInsights.Application.Models;
 using KMLabs.ZakaInsights.DTOs.Documents;
+using KMLabs.ZakaInsights.DTOs.Features;
 
 namespace KMLabs.ZakaInsights.Application.Services
 {
@@ -31,6 +32,7 @@ namespace KMLabs.ZakaInsights.Application.Services
         private readonly IRazorComponentRenderer _razorComponentRenderer;
         private readonly IMessageQueuePublisher _messageQueuePublisher;
         private readonly BudgetFinalizationQueueOptions _queueOptions;
+        private readonly IFeatureAvailabilityService _featureAvailability;
         private readonly ILogger<BudgetDocumentDeliveryService> _logger;
 
         /// <summary>
@@ -47,6 +49,7 @@ namespace KMLabs.ZakaInsights.Application.Services
         /// <param name="razorComponentRenderer">The renderer used to create the customer email body.</param>
         /// <param name="messageQueuePublisher">The publisher used to enqueue customer-requested email delivery.</param>
         /// <param name="queueOptions">The budget background-work queue configuration.</param>
+        /// <param name="featureAvailability">The service used to enforce document email feature gates.</param>
         /// <param name="logger">The logger used for delivery diagnostics.</param>
         public BudgetDocumentDeliveryService(
             AuthDbContext authDb,
@@ -60,6 +63,7 @@ namespace KMLabs.ZakaInsights.Application.Services
             IRazorComponentRenderer razorComponentRenderer,
             IMessageQueuePublisher messageQueuePublisher,
             IOptions<BudgetFinalizationQueueOptions> queueOptions,
+            IFeatureAvailabilityService featureAvailability,
             ILogger<BudgetDocumentDeliveryService> logger)
         {
             _authDb = authDb;
@@ -73,6 +77,7 @@ namespace KMLabs.ZakaInsights.Application.Services
             _razorComponentRenderer = razorComponentRenderer;
             _messageQueuePublisher = messageQueuePublisher;
             _queueOptions = queueOptions.Value;
+            _featureAvailability = featureAvailability;
             _logger = logger;
         }
 
@@ -102,6 +107,7 @@ namespace KMLabs.ZakaInsights.Application.Services
             string documentId,
             CancellationToken ct = default)
         {
+            await EnsureOnDemandDeliveryAvailableAsync(ct);
             var user = await _authDb.Users
                 .AsNoTracking()
                 .FirstOrDefaultAsync(item => item.Id == _currentUserContext.UserId, ct)
@@ -190,6 +196,7 @@ namespace KMLabs.ZakaInsights.Application.Services
         /// <inheritdoc />
         public async Task QueueCurrentAsync(CancellationToken ct = default)
         {
+            await EnsureOnDemandDeliveryAvailableAsync(ct);
             var user = await _authDb.Users
                 .AsNoTracking()
                 .FirstOrDefaultAsync(item => item.Id == _currentUserContext.UserId, ct)
@@ -377,6 +384,25 @@ namespace KMLabs.ZakaInsights.Application.Services
             if (!passwordIsSet)
             {
                 throw new InvalidOperationException("Document password is required.");
+            }
+        }
+
+        private async Task EnsureOnDemandDeliveryAvailableAsync(CancellationToken ct)
+        {
+            var onDemandEmailsEnabled = await _featureAvailability.IsEnabledAsync(
+                FeatureNames.OnDemandDocumentEmails,
+                ct);
+            var budgetQueueEnabled = await _featureAvailability.IsEnabledAsync(
+                FeatureNames.BudgetBackgroundQueueProcessing,
+                ct);
+            var emailQueueEnabled = await _featureAvailability.IsEnabledAsync(
+                FeatureNames.EmailQueueProcessing,
+                ct);
+
+            if (!onDemandEmailsEnabled || !budgetQueueEnabled || !emailQueueEnabled)
+            {
+                throw new InvalidOperationException(
+                    "Document email delivery is currently unavailable. Please try again later.");
             }
         }
 
