@@ -123,8 +123,10 @@
                                            RelativeWidth="DropdownWidth.Relative"
                                            PopoverClass="upload-provider-popover"
                                            ListClass="upload-provider-list">
-                                    <MudSelectItem T="string" Value="@FinancialProviders.Capitec.Key">@FinancialProviders.Capitec.DisplayName</MudSelectItem>
-                                    <MudSelectItem T="string" Value="@FinancialProviders.Discovery.Key">@FinancialProviders.Discovery.DisplayName</MudSelectItem>
+                                    @foreach (var provider in ProviderOptions)
+                                    {
+                                        <MudSelectItem T="string" Value="@provider">@FormatProviderName(provider)</MudSelectItem>
+                                    }
                                 </MudSelect>
 
                                 <MudSelect T="string"
@@ -191,18 +193,49 @@
                                                  RelativeWidth="DropdownWidth.Relative"
                                                  PopoverClass="upload-provider-popover"
                                                  ListClass="upload-provider-list" />
-                                <MudTextField T="string" Label="Description" Variant="Variant.Outlined" Margin="Margin.Dense" @bind-Value="description" />
-                                <MudSelect T="bool?" Label="Flow" Variant="Variant.Outlined" Margin="Margin.Dense" @bind-Value="isCredit">
+                                <MudTextField T="string"
+                                              Label="Description"
+                                              Variant="Variant.Outlined"
+                                              Margin="Margin.Dense"
+                                              Value="description"
+                                              ValueChanged="OnDescriptionChanged"
+                                              Immediate="true"
+                                              DebounceInterval="500" />
+                                <MudSelect T="bool?"
+                                           Label="Flow"
+                                           Variant="Variant.Outlined"
+                                           Margin="Margin.Dense"
+                                           Value="isCredit"
+                                           ValueChanged="OnFlowChanged">
                                     <MudSelectItem T="bool?" Value="@((bool?)null)">All</MudSelectItem>
                                     <MudSelectItem T="bool?" Value="@((bool?)true)">Money in</MudSelectItem>
                                     <MudSelectItem T="bool?" Value="@((bool?)false)">Money out</MudSelectItem>
                                 </MudSelect>
-                                <MudNumericField T="decimal?" Label="Min amount" Variant="Variant.Outlined" Margin="Margin.Dense" Min="0" @bind-Value="minimumAmount" />
-                                <MudNumericField T="decimal?" Label="Max amount" Variant="Variant.Outlined" Margin="Margin.Dense" Min="0" @bind-Value="maximumAmount" />
+                                <MudNumericField T="decimal?"
+                                                 Label="Min amount"
+                                                 Variant="Variant.Outlined"
+                                                 Margin="Margin.Dense"
+                                                 Min="0"
+                                                 Value="minimumAmount"
+                                                 ValueChanged="OnMinimumAmountChanged"
+                                                 Immediate="true"
+                                                 DebounceInterval="500"
+                                                 Error="HasInvalidAmountRange"
+                                                 ErrorText="Minimum amount cannot exceed maximum amount." />
+                                <MudNumericField T="decimal?"
+                                                 Label="Max amount"
+                                                 Variant="Variant.Outlined"
+                                                 Margin="Margin.Dense"
+                                                 Min="0"
+                                                 Value="maximumAmount"
+                                                 ValueChanged="OnMaximumAmountChanged"
+                                                 Immediate="true"
+                                                 DebounceInterval="500"
+                                                 Error="HasInvalidAmountRange"
+                                                 ErrorText="Maximum amount cannot be less than minimum amount." />
                             </div>
 
                             <div class="filter-actions transaction-filter-actions">
-                                <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Medium" Disabled="isLoading" OnClick="ApplyFiltersAsync">Apply</MudButton>
                                 <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Medium" Disabled="isLoading" OnClick="ClearFiltersAsync">Clear</MudButton>
                             </div>
                         </MudStack>
@@ -3114,8 +3147,10 @@
                                        SelectedValues="categoryRuleProviders"
                                        SelectedValuesChanged="OnCategoryRuleProvidersChanged"
                                        MultiSelectionTextFunc="FormatSelectedRuleProviders">
-                                <MudSelectItem T="string" Value="@FinancialProviders.Capitec.Name">@FinancialProviders.Capitec.Name</MudSelectItem>
-                                <MudSelectItem T="string" Value="@FinancialProviders.Discovery.Name">@FinancialProviders.Discovery.Name</MudSelectItem>
+                                @foreach (var provider in ProviderRuleOptions)
+                                {
+                                    <MudSelectItem T="string" Value="@provider">@provider</MudSelectItem>
+                                }
                             </MudSelect>
                         </div>
 

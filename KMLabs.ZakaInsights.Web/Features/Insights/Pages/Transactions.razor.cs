@@ -51,10 +51,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
         [SupplyParameterFromQuery(Name = "refs")]
         public string? InitialTransactionReferences { get; set; }
 
-        private HashSet<string> selectedProviderKeys = new(StringComparer.OrdinalIgnoreCase)
-        {
-            FinancialProviders.Capitec.Key
-        };
+        private HashSet<string> selectedProviderKeys = new(StringComparer.OrdinalIgnoreCase);
         private HashSet<string> selectedAccountKeys = new(StringComparer.OrdinalIgnoreCase);
         private HashSet<string> transactionReferenceKeys = new(StringComparer.OrdinalIgnoreCase);
         private string? accountType;
@@ -115,11 +112,10 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
         private const string DefaultCategoryIconKey = "category";
         private static DateTime CurrentMonthStart => new(DateTime.Today.Year, DateTime.Today.Month, 1);
         private static string CurrentMonthKey => FormatMonthKey(CurrentMonthStart);
-        private static readonly IReadOnlyList<string> AvailableProviderKeys =
-        [
-            FinancialProviders.Capitec.Key,
-            FinancialProviders.Discovery.Key
-        ];
+        private bool HasInvalidAmountRange =>
+            minimumAmount.HasValue &&
+            maximumAmount.HasValue &&
+            minimumAmount.Value > maximumAmount.Value;
         private static readonly IReadOnlyList<CategoryIconOption> CategoryIconOptions =
         [
             new("category", "General", Icons.Material.Rounded.Category),
@@ -189,7 +185,18 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
         private readonly ApexCharts.ApexChartOptions<CategoryBreakdownItem> categoryBreakdownChartOptions = ZakaApexChartOptions.Currency<CategoryBreakdownItem>();
         private readonly ApexCharts.ApexChartOptions<CategoryBreakdownItem> categoryBreakdownPieOptions = CreateCategoryBreakdownPieOptions();
 
+        private IReadOnlyList<ZInAccount> availableAccountOptions = Array.Empty<ZInAccount>();
         private IReadOnlyList<ZInAccount> accountOptions = Array.Empty<ZInAccount>();
+        private IReadOnlyList<string> ProviderOptions => availableAccountOptions
+            .Select(account => account.Provider)
+            .Where(provider => !string.IsNullOrWhiteSpace(provider))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .OrderBy(FormatProviderName)
+            .ToList();
+        private IReadOnlyList<string> ProviderRuleOptions => ProviderOptions
+            .Select(FormatProviderName)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
         private IReadOnlyList<TransactionSummary> summaries = Array.Empty<TransactionSummary>();
         private IReadOnlyList<InsightTransactionRow> transactions = Array.Empty<InsightTransactionRow>();
 
@@ -809,17 +816,16 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
                 .Select(Clean)
                 .Where(provider => provider != null)
                 .Select(provider => provider!)
-                .Where(provider => AvailableProviderKeys.Contains(provider, StringComparer.OrdinalIgnoreCase))
+                .Where(provider => ProviderOptions.Contains(provider, StringComparer.OrdinalIgnoreCase))
                 .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
             if (selectedProviderKeys.Count == 0)
             {
-                selectedProviderKeys.Add(FinancialProviders.Capitec.Key);
+                selectedProviderKeys.UnionWith(ProviderOptions);
             }
 
             selectedAccountKeys.Clear();
             accountType = null;
-            hasLoadedAccounts = false;
             sortBy = nameof(ZInTransactionSortBy.Date);
             selectedGraphType = InsightGraphType.Cashflow;
             classification = null;
@@ -839,20 +845,20 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
             await LoadInsightsAsync();
         }
 
-        private Task OnFromDateChanged(DateTime? value)
+        private async Task OnFromDateChanged(DateTime? value)
         {
             transactionReferenceKeys.Clear();
             fromDate = value;
             transactionDateRangeKey = CustomDateRangeKey;
-            return Task.CompletedTask;
+            await RefreshTransactionFiltersAsync();
         }
 
-        private Task OnToDateChanged(DateTime? value)
+        private async Task OnToDateChanged(DateTime? value)
         {
             transactionReferenceKeys.Clear();
             toDate = value;
             transactionDateRangeKey = CustomDateRangeKey;
-            return Task.CompletedTask;
+            await RefreshTransactionFiltersAsync();
         }
 
         private async Task OnCategoryFromDateChanged(DateTime? value)
@@ -869,7 +875,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
             await RefreshCategoryDateRangeAsync();
         }
 
-        private Task OnTransactionDateRangeChanged(string value)
+        private async Task OnTransactionDateRangeChanged(string value)
         {
             transactionReferenceKeys.Clear();
             transactionDateRangeKey = Clean(value) ?? CurrentMonthKey;
@@ -879,7 +885,10 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
                 toDate = to;
             });
 
-            return Task.CompletedTask;
+            if (!IsTransactionCustomDateRange)
+            {
+                await RefreshTransactionFiltersAsync();
+            }
         }
 
         private async Task OnCategoryDateRangeChanged(string value)
@@ -909,11 +918,51 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
             await LoadSelectedCategoryTransactionsAsync();
         }
 
-        private Task OnClassificationChanged(string? value)
+        private async Task OnClassificationChanged(string? value)
         {
             transactionReferenceKeys.Clear();
             classification = Clean(value);
-            return Task.CompletedTask;
+            await RefreshTransactionFiltersAsync();
+        }
+
+        private async Task OnDescriptionChanged(string? value)
+        {
+            description = value;
+            await RefreshTransactionFiltersAsync();
+        }
+
+        private async Task OnFlowChanged(bool? value)
+        {
+            isCredit = value;
+            await RefreshTransactionFiltersAsync();
+        }
+
+        private async Task OnMinimumAmountChanged(decimal? value)
+        {
+            minimumAmount = value;
+            await RefreshTransactionFiltersAsync();
+        }
+
+        private async Task OnMaximumAmountChanged(decimal? value)
+        {
+            maximumAmount = value;
+            await RefreshTransactionFiltersAsync();
+        }
+
+        private async Task RefreshTransactionFiltersAsync()
+        {
+            transactionReferenceKeys.Clear();
+
+            if (!fromDate.HasValue ||
+                !toDate.HasValue ||
+                fromDate.Value.Date > toDate.Value.Date ||
+                HasInvalidAmountRange)
+            {
+                CaptureFilterState();
+                return;
+            }
+
+            await LoadInsightsAsync();
         }
 
         private Task<IEnumerable<string>> SearchFinancialCategoriesAsync(string? value, CancellationToken ct)
@@ -1048,12 +1097,6 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
             {
                 isLoading = false;
             }
-        }
-
-        private async Task ApplyFiltersAsync()
-        {
-            transactionReferenceKeys.Clear();
-            await LoadInsightsAsync();
         }
 
         private async Task LoadFinancialInsightsAsync()
@@ -1883,14 +1926,27 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
 
         private async Task LoadAccountsAsync()
         {
-            accountOptions = await ZakaInsightsClient.GetAsync<IReadOnlyList<ZInAccount>>(
-                "api/financial-data/accounts");
+            if (!hasLoadedAccounts)
+            {
+                availableAccountOptions = await ZakaInsightsClient.GetAsync<IReadOnlyList<ZInAccount>>(
+                    "api/financial-data/accounts");
 
-            hasLoadedAccounts = true;
-            accountOptions = accountOptions
+                availableAccountOptions = availableAccountOptions
+                    .OrderBy(account => account.Provider)
+                    .ThenBy(account => account.AccountNumber)
+                    .ToList();
+                hasLoadedAccounts = true;
+            }
+
+            var availableProviderKeys = ProviderOptions.ToHashSet(StringComparer.OrdinalIgnoreCase);
+            selectedProviderKeys.RemoveWhere(provider => !availableProviderKeys.Contains(provider));
+            if (selectedProviderKeys.Count == 0)
+            {
+                selectedProviderKeys.UnionWith(availableProviderKeys);
+            }
+
+            accountOptions = availableAccountOptions
                 .Where(account => selectedProviderKeys.Contains(account.Provider))
-                .OrderBy(account => account.Provider)
-                .ThenBy(account => account.AccountNumber)
                 .ToList();
 
             if (accountOptions.Count == 0)
@@ -2010,11 +2066,8 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
                 return;
             }
 
-            selectedProviderKeys = snapshot.ProviderKeys.Count == 0
-                ? new HashSet<string>([FinancialProviders.Capitec.Key], StringComparer.OrdinalIgnoreCase)
-                : snapshot.ProviderKeys
-                    .Where(provider => AvailableProviderKeys.Contains(provider, StringComparer.OrdinalIgnoreCase))
-                    .ToHashSet(StringComparer.OrdinalIgnoreCase);
+            selectedProviderKeys = snapshot.ProviderKeys
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
             selectedAccountKeys = snapshot.AccountNumbers
                 .ToHashSet(StringComparer.OrdinalIgnoreCase);
             accountType = snapshot.AccountType;
@@ -2065,8 +2118,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
                 toDate = transactionReferences.Max(reference => reference.Date).Date;
             }
 
-            if (!string.IsNullOrWhiteSpace(provider) &&
-                AvailableProviderKeys.Contains(provider, StringComparer.OrdinalIgnoreCase))
+            if (!string.IsNullOrWhiteSpace(provider))
             {
                 selectedProviderKeys = new HashSet<string>([provider], StringComparer.OrdinalIgnoreCase);
 
@@ -2117,9 +2169,8 @@ namespace KMLabs.ZakaInsights.Web.Features.Insights.Pages
                     continue;
                 }
 
-                var provider = AvailableProviderKeys.FirstOrDefault(candidate =>
-                    string.Equals(candidate, components[0], StringComparison.OrdinalIgnoreCase));
-                if (provider is not null)
+                var provider = Clean(components[0]);
+                if (provider != null)
                 {
                     references.Add(new TransactionReference(provider, transactionId, date));
                 }
