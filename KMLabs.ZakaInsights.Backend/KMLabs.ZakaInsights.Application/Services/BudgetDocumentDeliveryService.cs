@@ -1,4 +1,7 @@
+using KMLabs.Queueing.Interfaces;
 using KMLabs.ZakaInsights.Application.Interfaces;
+using KMLabs.ZakaInsights.Application.Models.Budgets;
+using KMLabs.ZakaInsights.Application.Options;
 using KMLabs.ZakaInsights.Application.Security;
 using KMLabs.ZakaInsights.Application.Templates.Emails;
 using KMLabs.ZakaInsights.DataAccess.Auth.Context;
@@ -6,8 +9,10 @@ using KMLabs.ZakaInsights.DataAccess.Settings.Context;
 using KMLabs.ZakaInsights.DataAccess.Settings.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using KMLabs.ZakaInsights.Application.Models;
 using KMLabs.ZakaInsights.DTOs.Documents;
+using KMLabs.ZakaInsights.DTOs.Features;
 
 namespace KMLabs.ZakaInsights.Application.Services
 {
@@ -25,6 +30,9 @@ namespace KMLabs.ZakaInsights.Application.Services
         private readonly BudgetDocumentDeliveryDefaults _deliveryDefaults;
         private readonly IBudgetDocumentEmailSender _emailSender;
         private readonly IRazorComponentRenderer _razorComponentRenderer;
+        private readonly IMessageQueuePublisher _messageQueuePublisher;
+        private readonly BudgetFinalizationQueueOptions _queueOptions;
+        private readonly IFeatureAvailabilityService _featureAvailability;
         private readonly ILogger<BudgetDocumentDeliveryService> _logger;
 
         /// <summary>
@@ -39,6 +47,9 @@ namespace KMLabs.ZakaInsights.Application.Services
         /// <param name="deliveryDefaults">The configured fallback delivery schedule.</param>
         /// <param name="emailSender">The service that sends generated reports by email.</param>
         /// <param name="razorComponentRenderer">The renderer used to create the customer email body.</param>
+        /// <param name="messageQueuePublisher">The publisher used to enqueue customer-requested email delivery.</param>
+        /// <param name="queueOptions">The budget background-work queue configuration.</param>
+        /// <param name="featureAvailability">The service used to enforce document email feature gates.</param>
         /// <param name="logger">The logger used for delivery diagnostics.</param>
         public BudgetDocumentDeliveryService(
             AuthDbContext authDb,
@@ -50,6 +61,9 @@ namespace KMLabs.ZakaInsights.Application.Services
             BudgetDocumentDeliveryDefaults deliveryDefaults,
             IBudgetDocumentEmailSender emailSender,
             IRazorComponentRenderer razorComponentRenderer,
+            IMessageQueuePublisher messageQueuePublisher,
+            IOptions<BudgetFinalizationQueueOptions> queueOptions,
+            IFeatureAvailabilityService featureAvailability,
             ILogger<BudgetDocumentDeliveryService> logger)
         {
             _authDb = authDb;
@@ -61,6 +75,9 @@ namespace KMLabs.ZakaInsights.Application.Services
             _deliveryDefaults = deliveryDefaults;
             _emailSender = emailSender;
             _razorComponentRenderer = razorComponentRenderer;
+            _messageQueuePublisher = messageQueuePublisher;
+            _queueOptions = queueOptions.Value;
+            _featureAvailability = featureAvailability;
             _logger = logger;
         }
 
@@ -82,6 +99,31 @@ namespace KMLabs.ZakaInsights.Application.Services
                 user.Name,
                 documentInfo,
                 false,
+                ct);
+        }
+
+        /// <inheritdoc />
+        public async Task QueueAsync(
+            string documentId,
+            CancellationToken ct = default)
+        {
+            await EnsureOnDemandDeliveryAvailableAsync(ct);
+            var user = await _authDb.Users
+                .AsNoTracking()
+                .FirstOrDefaultAsync(item => item.Id == _currentUserContext.UserId, ct)
+                ?? throw new InvalidOperationException("The registered user account was not found.");
+            var documentInfo = (await _documentGenerationService.GetAvailableDocumentsAsync(ct))
+                .FirstOrDefault(document => document.Id == documentId)
+                ?? throw new KeyNotFoundException("The requested document was not found.");
+
+            await EnsureDocumentPasswordIsSetAsync(user.Id, ct);
+            await _messageQueuePublisher.PublishAsync(
+                _queueOptions.QueueName,
+                new BudgetFinalizationWorkItem(
+                    user.Id,
+                    0,
+                    BudgetFinalizationWorkType.RequestedDocumentDelivery,
+                    documentInfo.Id),
                 ct);
         }
 
@@ -117,6 +159,76 @@ namespace KMLabs.ZakaInsights.Application.Services
                 budget.PeriodStartDate,
                 budget.PeriodEndDate,
                 [document],
+                ct);
+        }
+
+        /// <inheritdoc />
+        public async Task DeliverInterimAsync(
+            int budgetId,
+            DateTime reportThrough,
+            CancellationToken ct = default)
+        {
+            var user = await _authDb.Users
+                .AsNoTracking()
+                .FirstOrDefaultAsync(item => item.Id == _currentUserContext.UserId, ct)
+                ?? throw new InvalidOperationException("The registered user account was not found.");
+            var normalizedReportThrough = reportThrough.Date;
+            var budget = (await _budgetService.GetBudgetsAsync(ct))
+                .SingleOrDefault(item => item.Id == budgetId && item.IsCommitted && !item.IsFinalized &&
+                    item.PeriodStartDate.Date <= normalizedReportThrough &&
+                    item.PeriodEndDate.Date >= normalizedReportThrough)
+                ?? throw new KeyNotFoundException("The budget for the requested progress report was not found.");
+            var document = await _documentGenerationService.GenerateInterimAsync(
+                budget.Id,
+                normalizedReportThrough,
+                ct);
+
+            await SendAsync(
+                user.Email,
+                user.Name,
+                budget.PeriodStartDate,
+                normalizedReportThrough,
+                [document],
+                ct,
+                true);
+        }
+
+        /// <inheritdoc />
+        public async Task QueueCurrentAsync(CancellationToken ct = default)
+        {
+            await EnsureOnDemandDeliveryAvailableAsync(ct);
+            var user = await _authDb.Users
+                .AsNoTracking()
+                .FirstOrDefaultAsync(item => item.Id == _currentUserContext.UserId, ct)
+                ?? throw new InvalidOperationException("The registered user account was not found.");
+            var interimReportsEnabled = await _settingsDb.UserSettings
+                .AsNoTracking()
+                .Where(settings => settings.UserId == user.Id)
+                .Select(settings => (bool?)settings.InterimBudgetReportsEnabled)
+                .SingleOrDefaultAsync(ct) ?? false;
+            if (!interimReportsEnabled)
+            {
+                throw new InvalidOperationException(
+                    "Enable interim budget reports in Settings before requesting a progress report.");
+            }
+
+            var reportThrough = DateTime.Today;
+            var budget = (await _budgetService.GetBudgetsAsync(ct))
+                .Where(item => item.IsCommitted && !item.IsFinalized)
+                .Where(item => item.PeriodStartDate.Date <= reportThrough &&
+                    item.PeriodEndDate.Date >= reportThrough)
+                .OrderByDescending(item => item.PeriodStartDate)
+                .FirstOrDefault()
+                ?? throw new InvalidOperationException("There is no active budget available to report on.");
+
+            await EnsureDocumentPasswordIsSetAsync(user.Id, ct);
+            await _messageQueuePublisher.PublishAsync(
+                _queueOptions.QueueName,
+                new BudgetFinalizationWorkItem(
+                    user.Id,
+                    budget.Id,
+                    BudgetFinalizationWorkType.InterimDocumentDelivery,
+                    ReportThrough: reportThrough),
                 ct);
         }
 
@@ -237,22 +349,61 @@ namespace KMLabs.ZakaInsights.Application.Services
             DateTime periodStart,
             DateTime periodEnd,
             IReadOnlyCollection<GeneratedDocument> documents,
-            CancellationToken ct)
+            CancellationToken ct,
+            bool interim = false)
         {
             var body = await _razorComponentRenderer.RenderAsync<BudgetDocumentReady>(
                 new Dictionary<string, object?>
                 {
                     [nameof(BudgetDocumentReady.Name)] = name,
                     [nameof(BudgetDocumentReady.PeriodStart)] = periodStart,
-                    [nameof(BudgetDocumentReady.PeriodEnd)] = periodEnd
+                    [nameof(BudgetDocumentReady.PeriodEnd)] = periodEnd,
+                    [nameof(BudgetDocumentReady.IsInterim)] = interim
                 });
             await _emailSender.SendAsync(
                 email,
                 name,
-                $"Your budget report for {periodEnd:MMMM yyyy}",
+                interim
+                    ? $"Your budget progress report through {periodEnd:dd MMMM yyyy}"
+                    : $"Your budget report for {periodEnd:MMMM yyyy}",
                 body,
                 documents,
                 ct);
+        }
+
+        private async Task EnsureDocumentPasswordIsSetAsync(
+            string userId,
+            CancellationToken ct)
+        {
+            var passwordIsSet = await _settingsDb.UserSettings
+                .AsNoTracking()
+                .AnyAsync(
+                    settings => settings.UserId == userId &&
+                        settings.ProtectedDocumentPassword != null,
+                    ct);
+            if (!passwordIsSet)
+            {
+                throw new InvalidOperationException("Document password is required.");
+            }
+        }
+
+        private async Task EnsureOnDemandDeliveryAvailableAsync(CancellationToken ct)
+        {
+            var onDemandEmailsEnabled = await _featureAvailability.IsEnabledAsync(
+                FeatureNames.OnDemandDocumentEmails,
+                ct);
+            var budgetQueueEnabled = await _featureAvailability.IsEnabledAsync(
+                FeatureNames.BudgetBackgroundQueueProcessing,
+                ct);
+            var emailQueueEnabled = await _featureAvailability.IsEnabledAsync(
+                FeatureNames.EmailQueueProcessing,
+                ct);
+
+            if (!onDemandEmailsEnabled || !budgetQueueEnabled || !emailQueueEnabled)
+            {
+                throw new InvalidOperationException(
+                    "Document email delivery is currently unavailable. Please try again later.");
+            }
         }
 
     }

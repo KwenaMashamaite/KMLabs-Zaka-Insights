@@ -104,6 +104,11 @@ namespace KMLabs.ZakaInsights.DataAccess.Settings.Migrations
                         .HasColumnType("boolean")
                         .HasDefaultValue(true);
 
+                    b.Property<bool>("InterimBudgetReportsEnabled")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false);
+
                     b.Property<bool>("InternalTransferMatchingEnabled")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("boolean")

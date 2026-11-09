@@ -6,7 +6,7 @@ using Microsoft.Extensions.Logging;
 namespace KMLabs.ZakaInsights.Agents.Agents;
 
 /// <summary>
-/// Builds the isolated specialist that researches current public information relevant to financial questions.
+/// Builds the isolated specialist that researches current public financial and economic information.
 /// </summary>
 public sealed class ExternalResearchAgentFactory
 {
@@ -42,7 +42,7 @@ public sealed class ExternalResearchAgentFactory
             new ChatClientAgentOptions
             {
                 Name = "ExternalResearchAgent",
-                Description = "Researches current public information relevant to financial questions without accessing customer data or providing advice.",
+                Description = "Researches current public financial and economic evidence without accessing customer data or providing advice.",
                 ChatOptions = new ChatOptions
                 {
                     Instructions = Instructions,

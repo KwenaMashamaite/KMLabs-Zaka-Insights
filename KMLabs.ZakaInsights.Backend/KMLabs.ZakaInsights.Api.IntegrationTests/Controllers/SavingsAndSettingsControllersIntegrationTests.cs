@@ -652,7 +652,8 @@ internal sealed class SettingsControllerIntegrationTests : AuthenticatedIntegrat
                 includeTransactionsBreakdown: false,
                 includeSavingsBreakdown: false,
                 includeBenefits: false),
-            SavingsContributionPeriod.SixMonths);
+            SavingsContributionPeriod.SixMonths,
+            interimBudgetReportsEnabled: true);
         using var updateRequest = AuthorizedRequest(HttpMethod.Put, "/api/settings/financial", update);
         var updateResponse = await Client.SendAsync(updateRequest);
         Assert.That((await ReadAsync<FinancialSettings>(updateResponse)).Data, Is.EqualTo(update));

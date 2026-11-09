@@ -23,13 +23,15 @@ namespace KMLabs.ZakaInsights.DTOs.Settings
         /// <param name="reportContent">The sections included in generated budget reports.</param>
         /// <param name="savingsContributionPeriod">The number of preceding months included in savings contribution trends.</param>
         /// <param name="unprocessedTransactionsEnabled">Whether transactions without money-in, money-out or fee values are displayed.</param>
+        /// <param name="interimBudgetReportsEnabled">Whether the user may generate non-persisted reports for an active budget.</param>
         public FinancialSettings(
             bool internalTransferMatchingEnabled,
             bool crossBankTransferMatchingEnabled,
             SpendingAnalysisPeriod spendingAnalysisPeriod = SpendingAnalysisPeriod.PreviousMonth,
             BudgetReportContentSettings? reportContent = null,
             SavingsContributionPeriod savingsContributionPeriod = SavingsContributionPeriod.PreviousMonth,
-            bool unprocessedTransactionsEnabled = true)
+            bool unprocessedTransactionsEnabled = true,
+            bool interimBudgetReportsEnabled = false)
         {
             InternalTransferMatchingEnabled = internalTransferMatchingEnabled;
             CrossBankTransferMatchingEnabled = crossBankTransferMatchingEnabled;
@@ -37,6 +39,7 @@ namespace KMLabs.ZakaInsights.DTOs.Settings
             ReportContent = reportContent ?? new BudgetReportContentSettings();
             SavingsContributionPeriod = savingsContributionPeriod;
             UnprocessedTransactionsEnabled = unprocessedTransactionsEnabled;
+            InterimBudgetReportsEnabled = interimBudgetReportsEnabled;
         }
 
         /// <summary>
@@ -68,5 +71,10 @@ namespace KMLabs.ZakaInsights.DTOs.Settings
         /// Gets the sections included in generated budget reports.
         /// </summary>
         public BudgetReportContentSettings ReportContent { get; init; } = new();
+
+        /// <summary>
+        /// Gets a value indicating whether non-persisted progress reports may be generated for an active budget.
+        /// </summary>
+        public bool InterimBudgetReportsEnabled { get; init; }
     }
 }

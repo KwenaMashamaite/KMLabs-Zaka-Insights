@@ -199,7 +199,9 @@ public sealed class ChatHistoryServiceTests
             {
                 ["ChatHistory:PersistentStorageEnabled"] =
                     persistentStorageEnabled.ToString(),
-                ["ChatHistory:CleanupInterval"] = "01:00:00"
+                ["ChatHistory:CleanupInterval"] = "01:00:00",
+                ["ExternalResearch:Market"] = "South Africa",
+                ["ExternalResearch:CurrencyCode"] = "ZAR"
             })
             .Build();
         var services = new ServiceCollection();

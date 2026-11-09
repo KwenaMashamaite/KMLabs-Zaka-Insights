@@ -12,6 +12,18 @@
         <div class="panel-heading documents-heading">
             <div><h2>Documents</h2></div>
             <div class="documents-heading-actions">
+                @if (selectedDocumentKind == DocumentKind.Budget &&
+                    interimBudgetReportsEnabled &&
+                    onDemandDocumentEmailsEnabled)
+                {
+                    <MudButton Variant="Variant.Filled"
+                               Color="Color.Primary"
+                               StartIcon="@Icons.Material.Rounded.Email"
+                               Disabled="@(isSendingEmail || isPasswordRequired)"
+                               OnClick="OpenCurrentBudgetEmailDialog">
+                        Email report so far
+                    </MudButton>
+                }
                 <MudSelect T="DocumentKind"
                            Label="Document type"
                            Variant="Variant.Outlined"
@@ -35,6 +47,10 @@
         }
         else if (documents.Count == 0)
         {
+            @if (!string.IsNullOrWhiteSpace(emailSuccessMessage))
+            {
+                <MudAlert Severity="Severity.Success" Variant="Variant.Outlined" Dense="true">@emailSuccessMessage</MudAlert>
+            }
             <div class="budget-empty-state compact-empty-state"><strong>No documents available</strong><span>Budget reports, payslips and statements will appear here when they become available.</span></div>
         }
         else
@@ -83,7 +99,8 @@
                         <div class="document-toolbar">
                             <div class="document-toolbar-summary"><strong title="@GetPreviewTitle(selectedDocument)">@GetPreviewTitle(selectedDocument)</strong><span>@selectedDocument.Description</span></div>
                             <div class="document-toolbar-actions">
-                                @if (selectedDocument.Kind == DocumentKind.Budget)
+                                @if (selectedDocument.Kind == DocumentKind.Budget &&
+                                    onDemandDocumentEmailsEnabled)
                                 {
                                     <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Rounded.Email" Disabled="isGenerating" OnClick="OpenEmailDialog">Email</MudButton>
                                 }
@@ -104,7 +121,7 @@
     <DocumentPasswordDialog Required="true" OnSaved="OnPasswordSetAsync" />
 }
 
-@if (isEmailDialogOpen && selectedDocument != null)
+@if (isEmailDialogOpen)
 {
     <div class="savings-modal-backdrop" role="presentation">
         <MudPaper Class="savings-target-modal compact-budget-dialog" Elevation="0" @onclick:stopPropagation="true">
@@ -123,16 +140,26 @@
                 <MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Dense="true">@emailErrorMessage</MudAlert>
             }
 
-            <p class="document-email-confirmation">
-                Send <strong>@selectedDocument.Name</strong> to your registered email address?
-            </p>
+            <div class="document-email-confirmation">
+                @if (emailCurrentBudget)
+                {
+                    <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true">
+                        This report is a snapshot through today and will not be saved in Documents. Some transactions, payslip details, savings balances, benefits or provider statements may not be available while the budget period is still open.
+                    </MudAlert>
+                    <p>Generate and send the progress report to your registered email address?</p>
+                }
+                else if (selectedDocument != null)
+                {
+                    <text>Send <strong>@selectedDocument.Name</strong> to your registered email address?</text>
+                }
+            </div>
 
             <div class="modal-actions">
                 <MudButton Variant="Variant.Outlined" Color="Color.Primary" Disabled="isSendingEmail" OnClick="CloseEmailDialog">Cancel</MudButton>
                 <BusyButton Variant="Variant.Filled"
                             Color="Color.Primary"
                             IsBusy="isSendingEmail"
-                            BusyText="Sending..."
+                            BusyText="Requesting..."
                             OnClick="ConfirmEmailAsync">
                     Send email
                 </BusyButton>

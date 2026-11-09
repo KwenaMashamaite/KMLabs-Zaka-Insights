@@ -101,9 +101,7 @@
                         <a href="@source.Url" target="_blank" rel="noopener noreferrer">@source.Title</a>
                         @if (!string.IsNullOrWhiteSpace(source.Publisher) || source.PublishedDate is not null)
                         {
-                            <span>
-                                @SourceContext(source)
-                            </span>
+                            <span>@SourceContext(source)</span>
                         }
                     </li>
                 }

@@ -52,6 +52,16 @@ namespace KMLabs.ZakaInsights.Agents.Extensions
             services.Configure<AgentOptions>(
                 configuration.GetSection(AgentOptions.SectionName));
             services
+                .AddOptions<ExternalResearchOptions>()
+                .Bind(configuration.GetRequiredSection(ExternalResearchOptions.SectionName))
+                .Validate(
+                    options => !string.IsNullOrWhiteSpace(options.Market),
+                    "ExternalResearch:Market must be configured.")
+                .Validate(
+                    options => !string.IsNullOrWhiteSpace(options.CurrencyCode),
+                    "ExternalResearch:CurrencyCode must be configured.")
+                .ValidateOnStart();
+            services
                 .AddOptions<ChatHistoryOptions>()
                 .Bind(chatHistorySection)
                 .Validate(options => options.CleanupInterval > TimeSpan.Zero,
@@ -88,6 +98,7 @@ namespace KMLabs.ZakaInsights.Agents.Extensions
             services.AddScoped<FinancialDataAgentFactory>();
             services.AddScoped<FinancialAdvisorAgentFactory>();
             services.AddScoped<ExternalResearchAgentFactory>();
+            services.AddScoped<ExternalResearchTool>();
             services.AddScoped<ZakaInsightsAgentFactory>();
             services.AddScoped<BudgetAnalysisAgentFactory>();
             services.AddScoped<IBudgetAnalysisAgent, BudgetAnalysisAgentService>();

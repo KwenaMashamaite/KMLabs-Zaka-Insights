@@ -165,6 +165,81 @@ public sealed class DocumentGenerationServiceTests
     }
 
     [Test]
+    public async Task GenerateInterimAsync_ThroughSelectedDate_ExcludesFutureActivityAndDoesNotPersist()
+    {
+        var month = new DateTime(2026, 1, 1);
+        var reportThrough = new DateTime(2026, 1, 15);
+        var budget = CreateBudget(15, month);
+        var budgetItem = CreateIncomeBudgetItem(budget) with
+        {
+            Id = 28,
+            Name = "Household",
+            IsSystemGenerated = false,
+            Amount = 1_000m
+        };
+        _userSettingsService.GetDocumentPasswordAsync(Arg.Any<CancellationToken>())
+            .Returns("secret");
+        _budgetService.GetBudgetsAsync(Arg.Any<CancellationToken>())
+            .Returns([budget]);
+        _budgetService.GetBudgetItemsAsync(Arg.Any<CancellationToken>())
+            .Returns([budgetItem]);
+        _budgetService.GetBudgetItemTransactionsAsync(
+                budgetItem.Id,
+                Arg.Any<CancellationToken>())
+            .Returns(
+            [
+                new BudgetTransaction(
+                    "Discovery",
+                    reportThrough,
+                    "Included purchase",
+                    "Household",
+                    125m),
+                new BudgetTransaction(
+                    "Discovery",
+                    reportThrough.AddDays(1),
+                    "Future purchase",
+                    "Household",
+                    875m)
+            ]);
+
+        byte[]? generatedPdf = null;
+        _documentService.ProtectGeneratedAsync(
+                Arg.Any<Stream>(),
+                Arg.Any<string>(),
+                Arg.Any<string?>(),
+                Arg.Any<CancellationToken>())
+            .Returns(callInfo =>
+            {
+                var stream = callInfo.ArgAt<Stream>(0);
+                using var content = new MemoryStream();
+                stream.CopyTo(content);
+                generatedPdf = content.ToArray();
+                return new KMLabs.ZakaInsights.Application.Models.DocumentDownload(
+                    generatedPdf,
+                    "application/pdf",
+                    callInfo.ArgAt<string>(1));
+            });
+
+        var result = await _service.GenerateInterimAsync(
+            budget.Id,
+            reportThrough);
+
+        using var document = PdfDocument.Open(generatedPdf!);
+        var reportText = string.Join('\n', document.GetPages().Select(page => page.Text));
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                result.FileName,
+                Is.EqualTo("ZakaInsights_Budget_Progress_Report_Through_15_January_2026.pdf"));
+            Assert.That(reportText, Does.Contain("Progress tracked through: 15 January 2026"));
+            Assert.That(reportText, Does.Contain("Included purchase"));
+            Assert.That(reportText, Does.Not.Contain("Future purchase"));
+        });
+        await _documentService.DidNotReceiveWithAnyArgs()
+            .SaveGeneratedAsync(default!, default!, default, default, default!, default!, default, default!, default);
+    }
+
+    [Test]
     public async Task GenerateDeliverableAsync_WithSalaryAndAdditionalIncome_IncludesBothInIncome()
     {
         var month = new DateTime(2020, 1, 1);

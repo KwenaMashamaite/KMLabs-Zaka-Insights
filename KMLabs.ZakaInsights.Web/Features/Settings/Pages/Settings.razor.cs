@@ -36,6 +36,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Settings.Pages
         private bool includeSavingsBreakdown = true;
         private bool includeBenefits = true;
         private bool includeAiInsights;
+        private bool interimBudgetReportsEnabled;
         private string? errorMessage;
         private bool isLoadingFinancialSettings;
         private bool isSavingFinancialSettings;
@@ -191,9 +192,9 @@ namespace KMLabs.ZakaInsights.Web.Features.Settings.Pages
                 AiSection: AiSettingsSection.ChatHistory),
             new(
                 "External research",
-                "AI · External research",
-                "Allow relevant current public information to be researched when your financial question needs it.",
-                "AI external research web search financial investment risk profile market industry benchmark public sources",
+                "AI · AI features",
+                "Look up current public information for financial comparisons.",
+                "AI external research web search market industry benchmark public sources",
                 SettingsSection.Ai,
                 AiSection: AiSettingsSection.Features),
             new(
@@ -995,6 +996,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Settings.Pages
                 includeSavingsBreakdown = settings.ReportContent.IncludeSavingsBreakdown;
                 includeBenefits = settings.ReportContent.IncludeBenefits;
                 includeAiInsights = settings.ReportContent.IncludeAiInsights;
+                interimBudgetReportsEnabled = settings.InterimBudgetReportsEnabled;
             }
             catch (Exception ex)
             {
@@ -1166,6 +1168,23 @@ namespace KMLabs.ZakaInsights.Web.Features.Settings.Pages
                 unprocessedTransactionsEnabled);
         }
 
+        private async Task SetInterimBudgetReportsAsync(bool enabled)
+        {
+            await SaveFinancialSettingsAsync(
+                internalTransferMatchingEnabled,
+                crossBankTransferMatchingEnabled,
+                spendingAnalysisPeriod,
+                savingsContributionPeriod,
+                includeBudgets,
+                includeIncomeBreakdown,
+                includeTransactionsBreakdown,
+                includeSavingsBreakdown,
+                includeBenefits,
+                includeAiInsights,
+                unprocessedTransactionsEnabled,
+                enabled);
+        }
+
         private async Task SaveFinancialSettingsAsync(
             bool internalTransferMatching,
             bool crossBankTransferMatching,
@@ -1177,7 +1196,8 @@ namespace KMLabs.ZakaInsights.Web.Features.Settings.Pages
             bool reportSavingsBreakdown,
             bool reportBenefits,
             bool reportAiInsights,
-            bool unprocessedTransactions)
+            bool unprocessedTransactions,
+            bool? interimReportsEnabled = null)
         {
             try
             {
@@ -1197,7 +1217,8 @@ namespace KMLabs.ZakaInsights.Web.Features.Settings.Pages
                             reportAiInsights,
                             reportBenefits),
                         contributionPeriod,
-                        unprocessedTransactions));
+                        unprocessedTransactions,
+                        interimReportsEnabled ?? interimBudgetReportsEnabled));
                 internalTransferMatchingEnabled = settings.InternalTransferMatchingEnabled;
                 crossBankTransferMatchingEnabled = settings.CrossBankTransferMatchingEnabled;
                 unprocessedTransactionsEnabled = settings.UnprocessedTransactionsEnabled;
@@ -1209,6 +1230,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Settings.Pages
                 includeSavingsBreakdown = settings.ReportContent.IncludeSavingsBreakdown;
                 includeBenefits = settings.ReportContent.IncludeBenefits;
                 includeAiInsights = settings.ReportContent.IncludeAiInsights;
+                interimBudgetReportsEnabled = settings.InterimBudgetReportsEnabled;
             }
             catch (Exception ex)
             {
