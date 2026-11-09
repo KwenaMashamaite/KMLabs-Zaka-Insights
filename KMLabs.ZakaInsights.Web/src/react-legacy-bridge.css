@@ -1,0 +1,1134 @@
+/* React equivalents for selectors that previously targeted MudBlazor internals. */
+.app-stage {
+  padding: 0;
+}
+
+.app-window {
+  max-width: none;
+  margin: 0;
+}
+
+.top-tabs {
+  scrollbar-color: var(--zi-scrollbar-thumb) var(--zi-scrollbar-track);
+  scrollbar-width: thin;
+}
+
+.top-tabs > .mud-nav-link {
+  height: auto;
+  border: 0;
+  white-space: nowrap;
+}
+
+.top-tabs > .mud-nav-link.active {
+  border: 0;
+}
+
+.top-tabs-more-panel > .top-tabs-more-link {
+  border: 0;
+}
+
+.insights-native-table th {
+  position: static;
+  top: auto;
+  text-transform: none;
+  letter-spacing: normal;
+}
+
+.mud-button-group-root {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: stretch;
+  white-space: nowrap;
+}
+
+.mud-button-group-root > button,
+.insights-actions > .app-outline-button {
+  height: var(--zi-transaction-tab-height);
+  min-height: var(--zi-transaction-tab-height);
+  padding: 0 var(--zi-transaction-tab-padding-inline);
+  color: var(--zi-text);
+  background: var(--zi-surface);
+  border: 1px solid var(--zi-border);
+  border-radius: 0;
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 800;
+  line-height: 1.25;
+}
+
+.transaction-actions-button {
+  width: 32px;
+  height: 32px;
+  padding: 4px;
+  color: var(--zi-text);
+  background: var(--zi-surface);
+  border: 1px solid var(--zi-border);
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 1.25rem;
+  line-height: 1;
+}
+
+.transaction-actions-button:hover {
+  background: var(--zi-surface-soft);
+}
+
+.transaction-row-actions {
+  position: relative;
+}
+
+.transaction-actions-list {
+  position: absolute;
+  z-index: 40;
+  top: calc(100% + 4px);
+  right: 0;
+  min-width: 190px;
+  padding: 6px;
+  background: var(--zi-surface);
+  border: 1px solid var(--zi-border);
+  border-radius: 8px;
+  box-shadow: 4px 4px 0 var(--zi-shadow);
+}
+
+.transaction-actions-list.transaction-actions-list-floating {
+  position: fixed;
+  top: auto;
+  right: auto;
+  bottom: auto;
+  left: auto;
+  margin: 0;
+}
+
+.transaction-actions-list button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 38px;
+  padding: 7px 10px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--zi-text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.transaction-actions-list button:hover,
+.transaction-actions-list button:focus-visible {
+  background: var(--zi-surface-soft);
+  outline: none;
+}
+
+.category-workspace-panel .insights-filter-panel,
+.category-workspace-panel + .insights-filter-panel {
+  display: none;
+}
+
+.mud-button-group-root > button + button {
+  margin-left: -1px;
+}
+
+.mud-button-group-root > button:first-child {
+  border-radius: 8px 0 0 8px;
+}
+
+.mud-button-group-root > button:last-child {
+  border-radius: 0 8px 8px 0;
+}
+
+.mud-button-group-root > button.active-view-button {
+  z-index: 1;
+  color: #fff;
+  background: var(--zi-border);
+}
+
+body.dark-mode .window-header,
+body.dark-mode .app-stage,
+body.dark-mode .window-content {
+  background: #121212 !important;
+  color: #f4f4f4 !important;
+}
+
+body.dark-mode .top-tabs > .mud-nav-link,
+body.dark-mode .top-tabs > .mud-nav-link:hover,
+body.dark-mode .top-tabs > .mud-nav-link.active {
+  color: #f4f4f4 !important;
+}
+
+.insights-actions > .app-outline-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--zi-transaction-action-height);
+  padding-inline: var(--zi-transaction-tab-padding-inline);
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.transaction-filters-stack {
+  position: relative;
+}
+
+.transaction-filter-field,
+.transaction-filter-native-field {
+  position: relative;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.transaction-filter-label,
+.transaction-filter-native-field > span {
+  position: absolute;
+  z-index: 1;
+  top: -7px;
+  left: 12px;
+  padding: 0 4px;
+  color: var(--zi-muted);
+  background: var(--zi-surface-soft);
+  font-size: 0.72rem;
+  font-weight: 800;
+  line-height: 1.1;
+}
+
+.transaction-filter-control,
+.transaction-filter-native-field input {
+  min-width: 0;
+  min-height: var(--zi-transaction-control-height);
+  box-sizing: border-box;
+  padding: 8px 12px;
+  color: var(--zi-text);
+  background: var(--zi-surface);
+  border: 1px solid var(--zi-border);
+  border-radius: 4px;
+  font: inherit;
+  font-size: 0.88rem;
+  text-align: left;
+}
+
+.transaction-filter-control {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  cursor: pointer;
+}
+
+.transaction-filter-control[aria-expanded="true"] {
+  outline: 2px solid var(--zi-border);
+  outline-offset: -2px;
+}
+
+.transaction-filter-caret {
+  margin-left: 8px;
+  font-size: 1rem;
+  line-height: 1;
+}
+
+.transaction-filter-popover {
+  position: absolute;
+  z-index: 30;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  max-height: 290px;
+  overflow-y: auto;
+  padding: 4px 0;
+  background: var(--zi-surface);
+  border: 1px solid var(--zi-border);
+  box-shadow: 4px 4px 0 var(--zi-shadow);
+}
+
+.transaction-filter-popover.transaction-filter-popover-floating {
+  position: fixed;
+  top: auto;
+  right: auto;
+  bottom: auto;
+  left: auto;
+  max-width: calc(100vw - 16px);
+}
+
+.transaction-filter-popover button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 8px 12px;
+  color: var(--zi-text);
+  background: var(--zi-surface);
+  border: 0;
+  font: inherit;
+  font-size: 0.85rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.transaction-filter-checkbox {
+  display: inline-grid;
+  flex: 0 0 22px;
+  width: 22px;
+  height: 22px;
+  place-items: center;
+  color: var(--zi-text);
+  background: var(--zi-surface);
+  border: 1px solid var(--zi-border);
+  border-radius: 3px;
+  font-size: 0.9rem;
+  font-weight: 950;
+  line-height: 1;
+}
+
+.transaction-filter-checkbox.checked {
+  background: var(--zi-surface-soft);
+}
+
+.transaction-filter-popover button:hover,
+.transaction-filter-popover button.selected {
+  background: var(--zi-surface-soft);
+}
+
+/* Shared dropdown primitives used by filters, dialogs, and page selectors. */
+.zi-dropdown {
+  position: relative;
+  min-width: 0;
+}
+
+.zi-dropdown-label {
+  position: absolute;
+  top: -7px;
+  left: 12px;
+  z-index: 1;
+  padding: 0 4px;
+  color: var(--zi-muted);
+  background: var(--zi-surface-soft);
+  font-size: 0.72rem;
+  font-weight: 800;
+  line-height: 1.1;
+}
+
+.zi-dropdown-trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+  min-height: var(--zi-transaction-control-height);
+  box-sizing: border-box;
+  padding: 8px 12px;
+  color: var(--zi-text);
+  background: var(--zi-surface);
+  border: 1px solid var(--zi-border);
+  border-radius: 4px;
+  font: inherit;
+  font-size: 0.88rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.zi-dropdown-trigger > span:first-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.zi-dropdown-trigger[aria-expanded="true"] {
+  outline: 2px solid var(--zi-border);
+  outline-offset: -2px;
+}
+
+.zi-dropdown-floating {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 290px;
+  overflow: hidden;
+  padding: 4px;
+  color: var(--zi-text);
+  background: var(--zi-surface);
+  border: 1px solid var(--zi-border);
+  border-radius: 6px;
+  box-shadow: 4px 4px 0 var(--zi-shadow);
+}
+
+.zi-dropdown-menu-list {
+  display: grid;
+  min-height: 0;
+  max-height: 248px;
+  overflow-y: auto;
+  scrollbar-color: var(--zi-scrollbar-thumb) var(--zi-scrollbar-track);
+  scrollbar-width: thin;
+}
+
+.zi-searchable-dropdown-floating .zi-dropdown-menu-list {
+  max-height: 230px;
+}
+
+.zi-dropdown-menu-list::-webkit-scrollbar {
+  width: var(--zi-scrollbar-size);
+  height: var(--zi-scrollbar-size);
+}
+
+.zi-dropdown-menu-list::-webkit-scrollbar-track {
+  background: var(--zi-scrollbar-track);
+  border-radius: 999px;
+}
+
+.zi-dropdown-menu-list::-webkit-scrollbar-thumb {
+  background: var(--zi-scrollbar-thumb);
+  background-clip: padding-box;
+  border: 2px solid transparent;
+  border-radius: 999px;
+}
+
+.zi-dropdown-option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 36px;
+  box-sizing: border-box;
+  padding: 7px 9px;
+  color: var(--zi-text);
+  background: var(--zi-surface);
+  border: 1px solid transparent;
+  border-radius: 6px;
+  font: inherit;
+  font-size: 0.85rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.zi-dropdown-option:hover,
+.zi-dropdown-option:focus-visible,
+.zi-dropdown-option.selected {
+  background: var(--zi-surface-soft);
+  outline: none;
+}
+
+.zi-dropdown-option:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+
+.zi-dropdown-search {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 36px;
+  padding: 7px 10px;
+  color: var(--zi-text);
+  background: var(--zi-surface);
+  border: 1px solid var(--zi-border);
+  border-radius: 6px;
+  font: inherit;
+  font-size: 0.85rem;
+}
+
+.zi-dropdown-empty {
+  margin: 8px 6px;
+  color: var(--zi-muted);
+  font-size: 0.85rem;
+}
+
+.zi-dropdown-checkbox {
+  display: inline-grid;
+  flex: 0 0 20px;
+  width: 20px;
+  height: 20px;
+  place-items: center;
+  color: var(--zi-text);
+  background: var(--zi-surface);
+  border: 1px solid var(--zi-border);
+  border-radius: 3px;
+  font-size: 0.8rem;
+  font-weight: 900;
+  line-height: 1;
+}
+
+.zi-dropdown-checkbox.checked {
+  background: var(--zi-surface-soft);
+}
+
+.transaction-filter-field > .zi-dropdown,
+.transaction-filter-native-field > .zi-dropdown {
+  width: 100%;
+}
+
+.transaction-filter-field > .zi-dropdown > .transaction-filter-control,
+.transaction-filter-native-field > .zi-dropdown > .transaction-filter-control {
+  min-height: var(--zi-transaction-control-height);
+}
+
+.transaction-category-select > .zi-dropdown,
+.transaction-split-category-select > .zi-dropdown {
+  width: 100%;
+}
+
+.transaction-split-category-select {
+  position: relative;
+}
+
+.transaction-category-select > .zi-dropdown > .transaction-category-trigger,
+.transaction-split-category-select > .zi-dropdown > .transaction-category-trigger {
+  height: 36px;
+}
+
+body.dark-mode .zi-dropdown-trigger,
+body.dark-mode .zi-dropdown-floating,
+body.dark-mode .zi-dropdown-option,
+body.dark-mode .zi-dropdown-search {
+  color: var(--zi-text);
+  background: var(--zi-surface);
+  border-color: var(--zi-border);
+}
+
+body.dark-mode .zi-dropdown-option:hover,
+body.dark-mode .zi-dropdown-option:focus-visible,
+body.dark-mode .zi-dropdown-option.selected {
+  background: var(--zi-surface-soft);
+}
+
+.transaction-filter-autocomplete {
+  position: relative;
+}
+
+.transaction-filter-autocomplete > button {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  color: var(--zi-text);
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+
+.transaction-filter-autocomplete input {
+  padding-right: 32px;
+}
+
+.table-sort-header {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  padding: 0;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  font: inherit;
+  font-weight: 950;
+  cursor: pointer;
+}
+
+.table-sort-header svg {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 auto;
+}
+
+body.dark-mode .transaction-filter-label,
+body.dark-mode .transaction-filter-native-field > span {
+  color: var(--zi-muted);
+  background: var(--zi-surface);
+}
+
+body.dark-mode .transaction-filter-control,
+body.dark-mode .transaction-filter-native-field input,
+body.dark-mode .transaction-filter-popover,
+body.dark-mode .transaction-filter-popover button {
+  color: var(--zi-text);
+  background: var(--zi-surface);
+  border-color: var(--zi-text);
+}
+
+body.dark-mode .transaction-filter-popover button:hover,
+body.dark-mode .transaction-filter-popover button.selected {
+  background: var(--zi-surface-soft);
+}
+
+body.dark-mode .transaction-filter-checkbox {
+  color: var(--zi-surface);
+  background: var(--zi-text);
+  border-color: var(--zi-text);
+}
+
+body.dark-mode .transaction-filter-control[aria-expanded="true"] {
+  outline-color: var(--zi-text);
+}
+
+body.dark-mode .transaction-actions-button,
+body.dark-mode .transaction-actions-list {
+  color: var(--zi-text);
+  background: var(--zi-surface);
+  border-color: var(--zi-border);
+}
+
+body.dark-mode .transaction-actions-button:hover,
+body.dark-mode .transaction-actions-list button:hover,
+body.dark-mode .transaction-actions-list button:focus-visible {
+  background: var(--zi-surface-soft);
+}
+
+body.dark-mode .transaction-actions-list button {
+  color: var(--zi-text);
+}
+
+/* The Blazor build applied these classes to every table cell. React also
+   needs an explicit body-dark rule because the legacy selector expected both
+   html.dark-mode and body.dark-mode to be present. */
+.insights-native-table tbody tr.matched-internal-transfer td,
+body.dark-mode .insights-native-table tbody tr.matched-internal-transfer td {
+  background: var(--zi-transfer-internal-row) !important;
+}
+
+.insights-native-table tbody tr.matched-cross-bank-transfer td,
+body.dark-mode .insights-native-table tbody tr.matched-cross-bank-transfer td {
+  background: var(--zi-transfer-cross-row) !important;
+}
+
+.insights-native-table tbody tr.matched-internal-transfer td:first-child,
+body.dark-mode
+  .insights-native-table
+  tbody
+  tr.matched-internal-transfer
+  td:first-child {
+  box-shadow: inset 3px 0 0 var(--zi-transfer-internal-accent);
+}
+
+.insights-native-table tbody tr.matched-cross-bank-transfer td:first-child,
+body.dark-mode
+  .insights-native-table
+  tbody
+  tr.matched-cross-bank-transfer
+  td:first-child {
+  box-shadow: inset 3px 0 0 var(--zi-transfer-cross-accent);
+}
+
+.transaction-description-override,
+.transaction-name-pill {
+  font-size: 0.68rem;
+  line-height: 1.3;
+}
+
+.transaction-description-override {
+  border-color: var(--zi-transaction-override-border);
+  background: var(--zi-transaction-override-surface);
+  color: var(--zi-transaction-override-text);
+}
+
+.transaction-name-pill {
+  border-color: var(--zi-transaction-name-border);
+  background: var(--zi-transaction-name-surface);
+  color: var(--zi-transaction-name-text);
+}
+
+body.dark-mode .transaction-description-override {
+  border-color: var(--zi-transaction-override-border);
+  background: var(--zi-transaction-override-surface);
+  color: var(--zi-transaction-override-text);
+}
+
+body.dark-mode .transaction-name-pill {
+  border-color: var(--zi-transaction-name-border);
+  background: var(--zi-transaction-name-surface);
+  color: var(--zi-transaction-name-text);
+}
+
+/* Split transactions use the same full-row treatment as the legacy table.
+   Keep these after the alternating-row and transfer rules so a split parent
+   or child remains visually grouped when it also has a transfer match. */
+.transactions-table-shell
+  .insights-native-table
+  tbody
+  tr.split-parent-transaction
+  td {
+  background: var(--zi-split-parent-row) !important;
+  border-bottom-color: var(--zi-split-parent-border) !important;
+}
+
+body.dark-mode
+  .transactions-table-shell
+  .insights-native-table
+  tbody
+  tr.split-parent-transaction
+  td,
+html.dark-mode
+  body.dark-mode
+  .transactions-table-shell
+  .insights-native-table
+  tbody
+  tr.split-parent-transaction
+  td {
+  background: var(--zi-split-parent-row) !important;
+  border-bottom-color: var(--zi-split-parent-border) !important;
+}
+
+.transactions-table-shell
+  .insights-native-table
+  tbody
+  tr.split-parent-transaction
+  td:first-child {
+  box-shadow: inset 3px 0 0 var(--zi-split-parent-accent);
+}
+
+.transactions-table-shell
+  .insights-native-table
+  tbody
+  tr.split-child-transaction
+  td {
+  background: var(--zi-split-child-row) !important;
+}
+
+body.dark-mode
+  .transactions-table-shell
+  .insights-native-table
+  tbody
+  tr.split-child-transaction
+  td,
+html.dark-mode
+  body.dark-mode
+  .transactions-table-shell
+  .insights-native-table
+  tbody
+  tr.split-child-transaction
+  td {
+  background: var(--zi-split-child-row) !important;
+}
+
+.split-child-transaction-description::before {
+  background: var(--zi-split-connector) !important;
+}
+
+.split-child-transaction-description::after {
+  border-color: var(--zi-split-connector) !important;
+}
+
+body.dark-mode
+  .transactions-table-shell
+  .insights-native-table
+  tbody
+  tr.split-parent-transaction
+  td,
+body.dark-mode
+  .transactions-table-shell
+  .insights-native-table
+  tbody
+  tr.split-child-transaction
+  td {
+  color: var(--zi-text);
+}
+
+/* Transactions controls use the same compact MudBlazor proportions and dark
+   treatment as the legacy page. */
+.insights-actions .mud-button-group-root > button {
+  padding-inline: 11px;
+}
+
+.insights-actions > .app-outline-button {
+  min-height: var(--zi-transaction-action-height);
+  height: var(--zi-transaction-action-height);
+  padding-inline: var(--zi-transaction-tab-padding-inline);
+}
+
+.transaction-filters-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 32px !important;
+}
+
+.transaction-filter-actions {
+  margin-top: -7px !important;
+}
+
+.transaction-filter-control,
+.transaction-filter-native-field input {
+  height: var(--zi-transaction-control-height);
+  min-height: var(--zi-transaction-control-height);
+}
+
+.transaction-filter-actions .app-outline-button {
+  min-height: var(--zi-transaction-action-height);
+  padding: 6px 14px;
+  color: var(--zi-text);
+  background: var(--zi-surface);
+  border: 1px solid var(--zi-border);
+  border-radius: 8px;
+  font: inherit;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+body.dark-mode .mud-button-group-root > button:not(.active-view-button),
+body.dark-mode .insights-actions > .app-outline-button,
+body.dark-mode .transaction-filter-actions .app-outline-button {
+  color: var(--zi-text);
+  background: var(--zi-surface);
+  border-color: var(--zi-border);
+}
+
+body.dark-mode .transaction-filters-heading,
+body.dark-mode .transactions-heading h2,
+body.dark-mode .insights-date-range {
+  color: #f4f4f4 !important;
+}
+
+/* Transaction action dialogs use the same compact modal primitives as the
+   Blazor page. The legacy stylesheet supplies the layout classes, while this
+   bridge supplies the native React controls that replaced MudBlazor inputs. */
+.savings-modal-backdrop {
+  background: var(--zi-modal-overlay);
+}
+
+.savings-target-modal > .modal-header,
+.transaction-split-header .modal-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 18px;
+}
+
+.savings-target-modal > .modal-header > div,
+.transaction-split-header .modal-header > div {
+  display: grid;
+  min-width: 0;
+  gap: 5px;
+}
+
+.savings-target-modal > .modal-header span,
+.transaction-split-header .modal-header span {
+  color: var(--zi-muted);
+  font-size: 0.82rem;
+  line-height: 1.2;
+}
+
+.savings-target-modal > .modal-header h3,
+.transaction-split-header .modal-header h3 {
+  margin: 0;
+  color: var(--zi-text);
+  font-size: 1.35rem;
+  line-height: 1.2;
+}
+
+.savings-target-modal > .modal-header > button,
+.transaction-split-header .modal-header > button {
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+  min-width: 28px;
+  min-height: 28px;
+  padding: 3px;
+  color: var(--zi-muted);
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+
+.savings-target-modal > .modal-header > button:hover,
+.savings-target-modal > .modal-header > button:focus-visible,
+.transaction-split-header .modal-header > button:hover,
+.transaction-split-header .modal-header > button:focus-visible {
+  color: var(--zi-text);
+  outline: 2px solid var(--zi-border);
+  outline-offset: 2px;
+}
+
+.transaction-dialog-input,
+.transaction-dialog-textarea,
+.transaction-split-description-field input,
+.transaction-split-field input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 8px 11px;
+  color: var(--zi-text);
+  background: var(--zi-surface);
+  border: 1px solid var(--zi-modal-control-border);
+  border-radius: 4px;
+  font: inherit;
+  font-size: 0.92rem;
+  line-height: 1.35;
+}
+
+.transaction-dialog-input,
+.transaction-split-description-field input,
+.transaction-split-field input {
+  min-height: 40px;
+}
+
+.transaction-dialog-textarea {
+  min-height: 112px;
+  resize: vertical;
+}
+
+.transaction-dialog-input:focus,
+.transaction-dialog-textarea:focus,
+.transaction-split-description-field input:focus,
+.transaction-split-field input:focus {
+  border-color: var(--zi-text);
+  outline: 2px solid color-mix(in srgb, var(--zi-text) 28%, transparent);
+  outline-offset: 0;
+}
+
+.transaction-split-description-field,
+.transaction-split-field {
+  display: grid;
+  min-width: 0;
+  gap: 5px;
+}
+
+.transaction-split-description-field > span,
+.transaction-split-field > span {
+  color: var(--zi-muted);
+  font-size: 0.78rem;
+  font-weight: 850;
+}
+
+.transaction-split-alert {
+  padding: 10px 12px;
+  color: var(--zi-muted);
+  background: var(--zi-info-surface);
+  border: 1px solid var(--zi-border);
+  border-radius: 8px;
+  font-size: 0.82rem;
+  line-height: 1.45;
+}
+
+.transaction-split-alert.error {
+  color: var(--zi-danger);
+  background: color-mix(in srgb, var(--zi-danger) 8%, var(--zi-surface));
+  border-color: var(--zi-danger);
+}
+
+.transaction-category-panel {
+  color: var(--zi-text);
+}
+
+.transaction-category-panel.transaction-category-panel-floating,
+.transaction-split-category-select .transaction-category-panel.transaction-category-panel-floating {
+  position: fixed;
+  top: auto;
+  right: auto;
+  bottom: auto;
+  left: auto;
+  width: 360px;
+  max-width: calc(100vw - 16px);
+  max-height: 280px;
+  margin: 0;
+}
+
+.transaction-category-panel .transaction-dialog-input {
+  flex: 0 0 auto;
+}
+
+.transaction-category-option {
+  color: var(--zi-text);
+  background: var(--zi-surface);
+}
+
+.transaction-category-option:hover,
+.transaction-category-option:focus-visible {
+  background: var(--zi-surface-soft);
+  outline: none;
+}
+
+.savings-target-modal .modal-actions > button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 36px;
+  padding: 6px 14px;
+  color: var(--zi-text);
+  background: var(--zi-surface);
+  border: 1px solid var(--zi-modal-control-border);
+  border-radius: 7px;
+  font: inherit;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+
+.savings-target-modal
+  .modal-actions
+  > button:last-child:not(.transaction-danger-action) {
+  color: var(--zi-surface);
+  background: var(--zi-text);
+  border-color: var(--zi-text);
+}
+
+.savings-target-modal .modal-actions > button:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+
+.savings-target-modal .modal-actions > .transaction-danger-action {
+  color: var(--zi-danger);
+  background: transparent;
+  border-color: var(--zi-danger);
+}
+
+.transaction-split-child-heading button .MuiSvgIcon-root,
+.transaction-split-add .MuiSvgIcon-root {
+  font-size: 18px;
+}
+
+.transaction-split-modal .transaction-category-trigger {
+  color: var(--zi-text);
+  background: var(--zi-surface);
+}
+
+.transaction-split-modal .transaction-category-panel {
+  background: var(--zi-surface);
+}
+
+.transaction-split-modal .transaction-category-option {
+  border-color: var(--zi-border);
+}
+
+.transaction-override-history-change .MuiSvgIcon-root {
+  flex: 0 0 auto;
+}
+
+body.dark-mode .savings-target-modal {
+  background: var(--zi-modal-panel) !important;
+  color: var(--zi-text) !important;
+  border-color: var(--zi-modal-border) !important;
+}
+
+body.dark-mode .transaction-category-override-summary > div,
+body.dark-mode .transaction-category-scope-options label,
+body.dark-mode .transaction-override-history-summary,
+body.dark-mode .transaction-override-history-item,
+body.dark-mode .transaction-split-child,
+body.dark-mode .transaction-split-parent-summary > div {
+  color: var(--zi-text);
+  background: var(--zi-modal-panel-soft);
+  border-color: var(--zi-modal-divider);
+}
+
+body.dark-mode .transaction-category-override-summary span,
+body.dark-mode .transaction-category-modal-field label,
+body.dark-mode .transaction-category-scope-options small,
+body.dark-mode .transaction-split-parent-summary span,
+body.dark-mode .transaction-split-description-field > span,
+body.dark-mode .transaction-split-field > span,
+body.dark-mode .transaction-override-history-summary span,
+body.dark-mode .transaction-override-history-heading time,
+body.dark-mode .transaction-override-history-state {
+  color: var(--zi-muted);
+}
+
+body.dark-mode .transaction-category-override-summary strong,
+body.dark-mode .transaction-category-scope-options strong,
+body.dark-mode .transaction-split-parent-summary strong,
+body.dark-mode .transaction-override-history-item,
+body.dark-mode .transaction-override-history-state strong {
+  color: var(--zi-text);
+}
+
+body.dark-mode .transaction-dialog-input,
+body.dark-mode .transaction-dialog-textarea,
+body.dark-mode .transaction-split-description-field input,
+body.dark-mode .transaction-split-field input,
+body.dark-mode .transaction-category-trigger,
+body.dark-mode .transaction-category-panel,
+body.dark-mode .transaction-category-option {
+  color: var(--zi-text);
+  background: var(--zi-surface);
+  border-color: var(--zi-modal-control-border);
+}
+
+body.dark-mode .transaction-category-panel {
+  box-shadow: 0 18px 36px rgba(0, 0, 0, 0.45);
+}
+
+body.dark-mode .transaction-split-header,
+body.dark-mode .transaction-split-add-row,
+body.dark-mode .transaction-split-footer {
+  border-color: var(--zi-modal-divider);
+}
+
+body.dark-mode .transaction-split-alert {
+  color: var(--zi-muted);
+  background: var(--zi-info-surface);
+  border-color: var(--zi-modal-divider);
+}
+
+body.dark-mode .transaction-split-alert.error {
+  color: var(--zi-danger);
+  border-color: var(--zi-danger);
+}
+
+.transaction-split-body,
+.transaction-override-history-body {
+  scrollbar-color: var(--zi-scrollbar-thumb) var(--zi-scrollbar-track);
+  scrollbar-width: thin;
+}
+
+.transaction-split-body::-webkit-scrollbar,
+.transaction-override-history-body::-webkit-scrollbar,
+.transaction-category-options::-webkit-scrollbar {
+  width: var(--zi-scrollbar-size);
+  height: var(--zi-scrollbar-size);
+}
+
+.transaction-split-body::-webkit-scrollbar-track,
+.transaction-override-history-body::-webkit-scrollbar-track,
+.transaction-category-options::-webkit-scrollbar-track {
+  background: var(--zi-scrollbar-track);
+  border-radius: 999px;
+}
+
+.transaction-split-body::-webkit-scrollbar-thumb,
+.transaction-override-history-body::-webkit-scrollbar-thumb,
+.transaction-category-options::-webkit-scrollbar-thumb {
+  background: var(--zi-scrollbar-thumb);
+  background-clip: padding-box;
+  border: 2px solid transparent;
+  border-radius: 999px;
+}
+
+@media (max-width: 720px) {
+  .savings-modal-backdrop {
+    padding: 12px;
+  }
+
+  .savings-target-modal {
+    padding: 18px;
+  }
+
+  .savings-target-modal .modal-actions {
+    margin-right: -18px;
+    margin-left: -18px;
+    padding-right: 18px;
+    padding-left: 18px;
+  }
+}
+
+@media (max-width: 860px) {
+  .mud-button-group-root > button {
+    min-height: 61px;
+    white-space: normal;
+  }
+}
+
+@media (max-width: 860px) {
+  .window-header {
+    min-height: 0;
+    border-bottom: 0;
+    backdrop-filter: none;
+  }
+
+  .top-tabs {
+    height: auto;
+    margin: 0;
+    padding: 0;
+    border-top: 0;
+  }
+
+  .top-tabs > .mud-nav-link {
+    padding: 8px 2px 12px;
+  }
+}

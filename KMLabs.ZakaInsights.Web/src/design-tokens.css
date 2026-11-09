@@ -1,0 +1,130 @@
+/* Shared visual tokens for the React port. Keep feature styles on these
+   aliases so light/dark treatment and compact sizing stay consistent. */
+:root {
+  --zi-border: var(--app-border, #050505);
+  --zi-surface: var(--app-surface, #ffffff);
+  --zi-surface-soft: var(--app-surface-soft, #fafafa);
+  --zi-text: var(--app-text, #050505);
+  --zi-muted: var(--app-muted, #606060);
+  --zi-shadow: var(--app-shadow, #050505);
+  --zi-modal-overlay: rgba(0, 0, 0, 0.42);
+  --zi-modal-border: #050505;
+  --zi-modal-panel: #ffffff;
+  --zi-modal-panel-soft: #fafafa;
+  --zi-modal-control-border: #9f9f9f;
+  --zi-modal-divider: #dddddd;
+  --zi-danger: #8f2020;
+  --zi-success: #1f6338;
+  --zi-info-surface: #f7f9fb;
+
+  --zi-transaction-tab-height: 44px;
+  --zi-transaction-tab-padding-inline: 11px;
+  --zi-transaction-action-height: 44px;
+  --zi-transaction-control-height: 48px;
+
+  --zi-transfer-internal-row: #eef3f0;
+  --zi-transfer-cross-row: #f2f0f7;
+  --zi-transfer-internal-accent: #7d9187;
+  --zi-transfer-cross-accent: #8a7ca8;
+  --zi-transaction-name-border: #8a7ca8;
+  --zi-transaction-name-surface: #f2f0f7;
+  --zi-transaction-name-text: #4f4268;
+  --zi-transaction-override-border: #767676;
+  --zi-transaction-override-surface: #ffffff;
+  --zi-transaction-override-text: #252525;
+
+  --zi-split-parent-row: #fff4df;
+  --zi-split-parent-border: #dfc99f;
+  --zi-split-parent-accent: #b7791f;
+  --zi-split-child-row: #fffdfa;
+  --zi-split-connector: #b7791f;
+
+  --zi-scrollbar-size: 8px;
+  --zi-scrollbar-track: rgba(0, 0, 0, 0.06);
+  --zi-scrollbar-thumb: rgba(0, 0, 0, 0.46);
+  --zi-scrollbar-thumb-hover: rgba(0, 0, 0, 0.68);
+}
+
+:root[data-theme="dark"],
+html.dark-mode,
+body.dark-mode {
+  --zi-scrollbar-track: rgba(255, 255, 255, 0.08);
+  --zi-scrollbar-thumb: rgba(255, 255, 255, 0.72);
+  --zi-scrollbar-thumb-hover: rgba(255, 255, 255, 0.9);
+  --zi-border: #444444;
+  --zi-surface: #171717;
+  --zi-surface-soft: #1f1f1f;
+  --zi-text: #f4f4f4;
+  --zi-muted: #b8b8b8;
+  --zi-shadow: #000000;
+  --zi-modal-overlay: rgba(0, 0, 0, 0.62);
+  --zi-modal-border: #3a3a3a;
+  --zi-modal-panel: #171717;
+  --zi-modal-panel-soft: #181818;
+  --zi-modal-control-border: #7a7a7a;
+  --zi-modal-divider: #343434;
+  --zi-danger: #ef9a9a;
+  --zi-success: #8fd3a8;
+  --zi-info-surface: #1f252b;
+  --zi-transfer-internal-row: #1d2722;
+  --zi-transfer-cross-row: #252230;
+  --zi-transfer-internal-accent: #74887e;
+  --zi-transfer-cross-accent: #8f7fb6;
+  --zi-transaction-name-border: #8f7fb6;
+  --zi-transaction-name-surface: #252230;
+  --zi-transaction-name-text: #d8cfff;
+  --zi-transaction-override-border: #696969;
+  --zi-transaction-override-surface: #242424;
+  --zi-transaction-override-text: #f0f0f0;
+  --zi-split-parent-row: #2b2418;
+  --zi-split-parent-border: #59482d;
+  --zi-split-parent-accent: #d5a24b;
+  --zi-split-child-row: #1c1a17;
+  --zi-split-connector: #d5a24b;
+}
+
+/* The legacy page uses thin, rounded scrollbars for both the page and dense
+   table/list surfaces. Apply the same treatment to the React equivalents. */
+.window-content,
+.transactions-table-body,
+.transactions-scroll,
+.transaction-filter-popover {
+  scrollbar-color: var(--zi-scrollbar-thumb) var(--zi-scrollbar-track);
+  scrollbar-width: thin;
+  scrollbar-gutter: stable;
+}
+
+.window-content::-webkit-scrollbar,
+.transactions-table-body::-webkit-scrollbar,
+.transactions-scroll::-webkit-scrollbar,
+.transaction-filter-popover::-webkit-scrollbar {
+  width: var(--zi-scrollbar-size);
+  height: var(--zi-scrollbar-size);
+}
+
+.window-content::-webkit-scrollbar-track,
+.transactions-table-body::-webkit-scrollbar-track,
+.transactions-scroll::-webkit-scrollbar-track,
+.transaction-filter-popover::-webkit-scrollbar-track {
+  background: var(--zi-scrollbar-track);
+  border-radius: 999px;
+}
+
+.window-content::-webkit-scrollbar-thumb,
+.transactions-table-body::-webkit-scrollbar-thumb,
+.transactions-scroll::-webkit-scrollbar-thumb,
+.transaction-filter-popover::-webkit-scrollbar-thumb {
+  min-height: 42px;
+  background: var(--zi-scrollbar-thumb);
+  background-clip: padding-box;
+  border: 2px solid transparent;
+  border-radius: 999px;
+}
+
+.window-content::-webkit-scrollbar-thumb:hover,
+.transactions-table-body::-webkit-scrollbar-thumb:hover,
+.transactions-scroll::-webkit-scrollbar-thumb:hover,
+.transaction-filter-popover::-webkit-scrollbar-thumb:hover {
+  background: var(--zi-scrollbar-thumb-hover);
+  background-clip: padding-box;
+}

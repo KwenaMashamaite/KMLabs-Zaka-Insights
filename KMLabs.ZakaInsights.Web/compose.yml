@@ -1,0 +1,25 @@
+services:
+  web:
+    container_name: kmlabs-zakainsights-web
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: development
+    environment:
+      VITE_API_PROXY_TARGET: http://kmlabs-zakainsights-api:8080
+      VITE_GOOGLE_CLIENT_ID: ${ZAKAINSIGHTS_GOOGLE_CLIENT_ID:-340375149796-akvn2urtfsf8na25fbm1oj71rd9ob41p.apps.googleusercontent.com}
+      VITE_USE_POLLING: "true"
+    ports:
+      - "${ZAKAINSIGHTS_WEB_PORT:-5174}:5173"
+    volumes:
+      - .:/src
+      - node-modules:/src/node_modules
+    networks:
+      - kmlabs-network
+
+volumes:
+  node-modules:
+
+networks:
+  kmlabs-network:
+    external: true

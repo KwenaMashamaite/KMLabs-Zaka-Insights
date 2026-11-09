@@ -1,4 +1,0 @@
-.benefits-workspace { display: grid; gap: 18px; min-width: 0; }
-.benefits-workspace-tabs { display: flex; justify-content: flex-start; border-bottom: 1px solid var(--app-border); }
-.benefits-workspace-tabs ::deep .mud-button-group-root { width: max-content; }
-.benefits-workspace-tabs ::deep .mud-button-root { min-width: 0; padding: 9px 18px; border-radius: 8px 8px 0 0; white-space: nowrap; }

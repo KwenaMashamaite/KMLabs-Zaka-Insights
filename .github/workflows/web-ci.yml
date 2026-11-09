@@ -7,13 +7,6 @@ on:
       - 'v*.*.*'
     paths:
       - 'KMLabs.ZakaInsights.Web/**'
-      - 'KMLabs.ZakaInsights.Backend/KMLabs.ZakaInsights.DataAccess/**'
-      - 'KMLabs.ZakaInsights.Backend/KMLabs.ZakaInsights.DataAccess.Tests/**'
-      - 'KMLabs.ZakaInsights.Backend/KMLabs.ZakaInsights.Domain/**'
-      - 'KMLabs.ZakaInsights.Backend/KMLabs.ZakaInsights.DTOs/**'
-      - 'KMLabs.ZakaInsights.slnx'
-      - 'NuGet.Config'
-      - 'global.json'
       - '.github/workflows/web-ci.yml'
   workflow_dispatch:
 
@@ -25,37 +18,34 @@ jobs:
   build-test-web:
     name: Build and test Web
     runs-on: ubuntu-latest
-    env:
-      KMLABS_GITHUB_USERNAME: ${{ github.actor }}
-      KMLABS_GITHUB_PACKAGES_TOKEN: ${{ secrets.KMLABS_GITHUB_PACKAGES_TOKEN }}
-
     steps:
       - name: Check out source
         uses: actions/checkout@v4
 
-      - name: Set up .NET
-        uses: actions/setup-dotnet@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
         with:
-          dotnet-version: 10.0.x
+          node-version: 24
+          cache: npm
+          cache-dependency-path: KMLabs.ZakaInsights.Web/package-lock.json
 
-      - name: Restore solution
-        run: dotnet restore KMLabs.ZakaInsights.slnx --configfile NuGet.Config
+      - name: Install dependencies
+        working-directory: KMLabs.ZakaInsights.Web
+        run: npm ci
 
-      - name: Build solution
-        run: dotnet build KMLabs.ZakaInsights.slnx --no-restore --configuration Debug --verbosity minimal -p:TreatWarningsAsErrors=false
+      - name: Build application
+        working-directory: KMLabs.ZakaInsights.Web
+        run: npm run build
 
       - name: Run tests
-        run: dotnet test KMLabs.ZakaInsights.slnx --no-restore --configuration Debug --verbosity minimal -p:TreatWarningsAsErrors=false
+        working-directory: KMLabs.ZakaInsights.Web
+        run: npm test
 
   publish-web-image:
     name: Publish Web container
     needs: build-test-web
     if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
-    env:
-      KMLABS_GITHUB_USERNAME: ${{ github.actor }}
-      KMLABS_GITHUB_PACKAGES_TOKEN: ${{ secrets.KMLABS_GITHUB_PACKAGES_TOKEN }}
-
     steps:
       - name: Check out source
         uses: actions/checkout@v4
@@ -93,12 +83,8 @@ jobs:
       - name: Build and push Web image
         uses: docker/build-push-action@v6
         with:
-          context: .
+          context: KMLabs.ZakaInsights.Web
           file: KMLabs.ZakaInsights.Web/Dockerfile
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
-          build-args: |
-            BUILD_CONFIGURATION=Release
-            KMLABS_GITHUB_USERNAME=${{ github.actor }}
-            KMLABS_GITHUB_PACKAGES_TOKEN=${{ secrets.KMLABS_GITHUB_PACKAGES_TOKEN }}
