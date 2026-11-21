@@ -1,0 +1,47 @@
+# Render Blueprint for the ZakaInsights web app (Blazor Server).
+# Paths in this file are relative to the repository root, not to this file's folder. When creating the
+# Blueprint in Render, set the Blueprint file path to KMLabs.ZakaInsights.Web/render.yaml.
+services:
+  - type: web
+    name: zakainsights-web
+    runtime: docker
+    plan: free
+    # Keep the same region as the API service so server-to-server API calls stay close.
+    # Cannot be changed after creation.
+    region: frankfurt
+    # Build context is the repository root because the Dockerfile copies NuGet.Config and the
+    # shared DTOs and Domain projects from the backend folder.
+    dockerfilePath: ./KMLabs.ZakaInsights.Web/Dockerfile
+    dockerContext: .
+    healthCheckPath: /health
+    # Deploy only after the branch's GitHub checks pass.
+    autoDeployTrigger: checksPass
+    # Redeploy when the web app or the backend projects it compiles against change.
+    buildFilter:
+      paths:
+        - KMLabs.ZakaInsights.Web/**
+        - KMLabs.ZakaInsights.Backend/KMLabs.ZakaInsights.DTOs/**
+        - KMLabs.ZakaInsights.Backend/KMLabs.ZakaInsights.Domain/**
+        - NuGet.Config
+    envVars:
+      # Matches EXPOSE 8080 in the Dockerfile.
+      - key: ASPNETCORE_HTTP_PORTS
+        value: "8080"
+      - key: PORT
+        value: "8080"
+      - key: ASPNETCORE_ENVIRONMENT
+        value: Production
+      # Docker build args for NuGet.Config. Restore needs them set even though the web app uses no
+      # private KMLabs.* packages; the same values as the API service work.
+      - key: KMLABS_GITHUB_USERNAME
+        sync: false
+      - key: KMLABS_GITHUB_PACKAGES_TOKEN
+        sync: false
+      # Render terminates TLS and forwards plain HTTP. Honoring X-Forwarded-Proto lets the app see
+      # the original https scheme, so HTTPS redirection, HSTS and secure cookies behave correctly.
+      - key: ASPNETCORE_FORWARDEDHEADERS_ENABLED
+        value: "true"
+      # The web server calls the API directly. Set this in the dashboard to the public API address,
+      # with scheme and no trailing slash, for example https://<api-host>.
+      - key: ZakaInsightsApi__BaseUrl
+        sync: false
