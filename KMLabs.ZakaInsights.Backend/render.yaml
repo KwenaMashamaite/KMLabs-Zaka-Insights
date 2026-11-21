@@ -1,0 +1,76 @@
+# Render Blueprint for the ZakaInsights API.
+# Secrets use `sync: false`, so Render prompts for them in the dashboard and they are never stored in git.
+# Paths in this file are relative to the repository root, not to this file's folder. When creating the
+# Blueprint in Render, set the Blueprint file path to KMLabs.ZakaInsights.Backend/render.yaml.
+services:
+  - type: web
+    name: zakainsights-api
+    runtime: docker
+    plan: free
+    # Pick the Render region closest to the Neon database. Cannot be changed after creation.
+    region: frankfurt
+    # Build context is the repository root because the Dockerfile copies paths such as
+    # NuGet.Config and KMLabs.ZakaInsights.Backend/KMLabs.ZakaInsights.Api/*.csproj.
+    dockerfilePath: ./KMLabs.ZakaInsights.Backend/KMLabs.ZakaInsights.Api/Dockerfile
+    dockerContext: .
+    healthCheckPath: /health
+    # Deploy only after the branch's GitHub checks pass. The API CI workflow runs on `master`, so the
+    # service must track `master` for this gate to apply.
+    autoDeployTrigger: checksPass
+    # Redeploy only when the same files that trigger the API CI workflow change, not for web or mobile commits.
+    buildFilter:
+      paths:
+        - KMLabs.ZakaInsights.Backend/**
+        - KMLabs.ZakaInsights.slnx
+        - NuGet.Config
+        - global.json
+    envVars:
+      # Matches EXPOSE 8080 in the Dockerfile.
+      - key: ASPNETCORE_HTTP_PORTS
+        value: "8080"
+      - key: PORT
+        value: "8080"
+      - key: ASPNETCORE_ENVIRONMENT
+        value: Production
+      # Docker build args used to restore private KMLabs.* packages from GitHub Packages.
+      - key: KMLABS_GITHUB_USERNAME
+        sync: false
+      - key: KMLABS_GITHUB_PACKAGES_TOKEN
+        sync: false
+      # Neon. Npgsql key/value format, not a postgres:// URL. Example:
+      # Host=<neon-host>;Database=<db>;Username=<user>;Password=<password>;SSL Mode=Require
+      # Migrations are applied automatically on startup.
+      - key: ConnectionStrings__DefaultConnection
+        sync: false
+      # Neon database used by KMLabs.Auditing (the "logging" database in local development).
+      # Same Npgsql format as above. Its schema is created automatically on startup.
+      - key: Auditing__ConnectionString
+        sync: false
+      # CloudAMQP. Use the host, user, password and vhost from the instance details page.
+      # The vhost on CloudAMQP is normally the same as the user name.
+      - key: RabbitMq__HostName
+        sync: false
+      - key: RabbitMq__UserName
+        sync: false
+      - key: RabbitMq__Password
+        sync: false
+      - key: RabbitMq__VirtualHost
+        sync: false
+      # The container runs as a non-root user that cannot write under /app, so writable state
+      # goes to /tmp. The free plan has no persistent disk, so both folders are cleared on every
+      # restart and deploy. Move them to a mounted disk on a paid plan.
+      - key: DataProtection__KeyPath
+        value: /tmp/data-protection-keys
+      - key: DocumentStorage__RootPath
+        value: /tmp/documents
+      # Exact origin of the web app, with scheme and no trailing slash, for example https://app.example.com.
+      # Add Cors__AllowedOrigins__1 for further origins. Leave unset to block all cross-origin browser requests.
+      - key: Cors__AllowedOrigins__0
+        sync: false
+      # Shared secret used by trusted integrations to call the API.
+      - key: IntegrationApiKey__ApiKey
+        sync: false
+      - key: Agent__OpenAI__ApiKey
+        sync: false
+      - key: Email__Smtp__Password
+        sync: false

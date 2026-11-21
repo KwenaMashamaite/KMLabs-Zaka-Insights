@@ -44,6 +44,7 @@ try
 
     builder.Services.AddControllers();
     builder.Services.AddApiResponseOptions();
+    builder.Services.AddZakaInsightsCors();
 
     // OpenAPI
     builder.Services.AddEndpointsApiExplorer();
@@ -86,6 +87,7 @@ try
     }
 
     //app.UseHttpsRedirection();
+    app.UseCors(ZakaInsightsCorsExtensions.PolicyName);
     app.UseAuthentication();
     app.UseAuthorization();
 
