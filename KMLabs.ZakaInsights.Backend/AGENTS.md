@@ -1,0 +1,290 @@
+# Backend Instructions (KMLabs.ZakaInsights.Backend)
+
+Read the [root AGENTS.md](../AGENTS.md) for repository workflow. This guide owns Backend conventions, including API, Application, Contracts, DTOs, DataAccess, packages and tests. Read each affected consumer guide before changing a shared contract.
+
+## Architecture and external interfaces
+
+- Keep controllers thin: use the established routing, request/response contracts, validation and dependency registration. Domain behavior belongs in Application services, persistence and migrations in the owning DataAccess area, and cross-module contracts in the Contracts project. Follow the AutoMapper and DTO rules below.
+- Verify ownership and permissions on the server for authenticated operations. Avoid compatibility breaks in serialized types, date and money semantics, API envelopes, file delivery and error contracts. Never trust caller-provided identifiers to establish access. Do not log sensitive financial records, credentials or protected documents.
+- Keep long-running, integration and scheduled work cancellable and test deterministic timing, retries, duplicate delivery and side effects as applicable. Pass cancellation through to I/O. Use idempotency where a retry could repeat a write or notification.
+- If changing assistant tools, reuse domain services, keep names unique and tool inputs precise, and enforce authorization and validity in the service, not only in a prompt. Verify permitted and denied paths end to end; do not introduce another application's assistant or permission model.
+
+## Naming and project structure
+
+These instructions describe the conventions already used in the ZakaInsights codebase. Follow the existing pattern in the area being changed before introducing a new name, suffix, prefix or folder.
+
+### Projects and namespaces
+
+- Keep namespaces aligned with the project and folder path, for example `KMLabs.ZakaInsights.Application.Services`, `KMLabs.ZakaInsights.DataAccess.Budgets.Entities` and `KMLabs.ZakaInsights.DTOs.Financial`.
+- Keep feature code grouped by business area. Existing areas include `Auth`, `Budgets`, `Categorization`, `Documents`, `Financial`, `Salary`, `Savings`, `Settings`, provider banking areas and statement importer areas.
+- Do not create generic dumping folders for new code. Place new classes under the matching feature folder and architectural role, such as `Services`, `Interfaces`, `Options`, `Jobs`, `Models`, `Entities`, `Configurations`, `Context`, `Migrations`, `Mapping` or `Controllers`.
+- Cross-module event contracts and their messaging abstractions live in `KMLabs.ZakaInsights.Contracts`. Keep the project dependency-free and place integration events directly under its `Events` folder; implementations and business logic remain in their owning projects.
+
+### DTOs and request models
+
+- DTOs live in `KMLabs.ZakaInsights.DTOs` and are grouped by feature folder.
+- Do not add a `Dto` suffix unless the surrounding feature already uses it. Existing DTOs are named for the thing they represent, such as `Budget`, `BudgetItem`, `TransactionCategory`, `PaySlip`, `FinancialSettings` and `GeneratedDocumentInfo`.
+- Application-owned domain DTOs use the `ZIn` prefix to distinguish them from provider and third-party contracts, such as `ZInTransaction`, `ZInAccount`, `ZInStatementHistory`, `ZInCreditCard` and `ZInCreditCardOverview`.
+- Provider-specific banking DTOs include the provider name, such as `CapitecBankTransaction`, `CapitecBankTransactionFilter`, `DiscoveryBankTransaction` and `DiscoveryBankTransactionSort`.
+- Command-style DTOs use `Create...Request`, `Update...Request`, `Save...Request`, `Verify...Request`, `Reset...Request` or `...Response` according to the existing action and feature.
+- Options/result-style DTOs use names such as `...Options`, `...Result`, `...Info`, `...State`, `...Filter`, `...Sort` and `...SortBy` when that is the established shape in the feature.
+
+### Application services
+
+- Service contracts live in `KMLabs.ZakaInsights.Application.Interfaces` and are named with an `I` prefix, such as `IBudgetService`, `IDocumentService`, `ISalaryService` and `ITransactionCategorizationService`.
+- Service implementations live in `KMLabs.ZakaInsights.Application.Services` and use the same name without the `I` prefix, such as `BudgetService`, `DocumentService`, `SalaryService` and `TransactionCategorizationService`.
+- Notification-specific application services use explicit names such as `AuthNotificationService`, `BudgetPeriodNotificationService` and `BudgetDocumentEmailSender`. Keep notification orchestration behind a dedicated service instead of mixing email composition directly into unrelated business services.
+- Scheduled work lives under `KMLabs.ZakaInsights.Application.Jobs` and uses the `...Job` suffix, such as `BudgetCreationJob`, `BudgetDocumentDeliveryJob` and `PaySlipUploadReminderJob`.
+- Application options use the `...Options` suffix and live in the appropriate `Options` folder. Default value helper models use `...Defaults` only where that pattern already exists.
+
+### Data access
+
+- Data access is grouped by bounded area under `KMLabs.ZakaInsights.DataAccess`, such as `Auth`, `Budgets`, `Categorization`, `Documents`, `Salary`, `Savings` and provider-specific folders under `Banks`.
+- Entity classes live in `Entities`, EF configurations live in `Configurations`, DbContexts live in `Context`, migrations live in `Migrations` and enums live in `Enums`.
+- EF configuration classes use the entity name plus `Configuration`, for example `BudgetConfiguration`, `PaySlipConfiguration` and `DiscoveryTransactionConfiguration`.
+- DbContext classes use the area or provider name plus `DbContext`, for example `BudgetsDbContext`, `CategorizationDbContext`, `CapitecBankDbContext` and `DiscoveryBankDbContext`.
+- Provider-specific banking data models stay inside their provider folder. Do not move Capitec-specific or Discovery-specific entity names into shared folders unless the concept is genuinely provider-neutral.
+
+### API code
+
+- API controllers live in `KMLabs.ZakaInsights.Api.Controllers` and use the `Controller` suffix, such as `BudgetsController`, `DocumentsController`, `FinancialDataController`, `SalaryController` and `TransactionCategoriesController`.
+- Controller names should match the resource or business capability being managed, not an implementation detail.
+- API registration helpers live under `Extensions`. Extension classes follow the target type naming pattern already used in the repo, such as `ServiceCollectionExtensions` and `...ServiceCollectionExtensions`.
+
+### Mapping
+
+- Mapping code lives under `KMLabs.ZakaInsights.Application.Mapping`.
+- AutoMapper profiles use the feature name plus `MappingProfile`, such as `BudgetMappingProfile`, `CategorizationMappingProfile`, `FinancialMappingProfile`, `SalaryMappingProfile` and `SavingsMappingProfile`.
+- Use mapping profiles for entity-to-DTO projection and conversion. Do not reintroduce ad hoc `ToDto` or `ToDTO` methods.
+- Use AutoMapper for all cross-model mapping, including entity-to-contract, calculated-model-to-contract and application-model-to-entity conversions. Do not manually construct or property-map destination models in services when an AutoMapper profile can perform the conversion.
+
+## C# readability and file organization
+
+- Write production code for human readability first. Do not compress conditionals, controller actions, service operations or configuration into one-line forms merely because the compiler permits it.
+- Always use braces for `if`, `else`, loops and other control-flow bodies, including single-statement bodies. Put the controlled statement on its own line inside the braces.
+- Use block-bodied constructors, controller actions and service methods. Expression-bodied methods are permitted only for a single, straightforward delegation or value return that does not contain control flow, object construction, query composition or a fluent call chain.
+- Keep one top-level class, interface, record, enum or other declared type per source file. Supporting results, validation models and records must have their own correctly named files and folders rather than being declared beneath an interface or service.
+- Format fluent call chains vertically with one call per line. In Entity Framework configurations, keep each property, index and relationship configuration in a separate statement, use blank lines between concerns, and place every chained configuration call on its own line.
+- Keep `Program.cs` focused on application composition. Put authentication, authorization, options and other non-trivial service registration details in clearly named service-collection extension methods under the appropriate `Extensions` folder.
+- Use AutoMapper profiles for entity-to-DTO and entity-to-contract mapping. Application services must inject `IMapper`; do not add manual mapping helpers, inline DTO construction or `ToDto` methods when a mapping profile can express the conversion.
+
+## Testing
+
+Testing in this repository must be suitable for an enterprise financial application. A passing happy-path test is not sufficient when request data, calculations, persistence, security or provider behavior can vary.
+
+### Test projects and structure
+
+- Application unit tests live in `KMLabs.ZakaInsights.Application.Tests`.
+- Keep the unit-test folder structure aligned with the production architectural role. Put service tests under `Services`, adapter tests under `Adapters`, provider and provider-helper tests under `Providers`, and other tests under matching folders such as `Jobs`, `Mapping`, `Security` or `Utilities`.
+- API integration tests live in `KMLabs.ZakaInsights.Api.IntegrationTests`. Controller fixtures belong under `Controllers`; reusable test hosts, deterministic substitutes and test-only infrastructure belong under `Support`.
+- Data-access tests live in `KMLabs.ZakaInsights.DataAccess.Tests` and should be grouped by bounded data-access area.
+- Use the existing NUnit naming pattern `Method_Scenario_ExpectedOutcome`. Test names must identify the behavior and condition being verified.
+- Keep reusable test data explicit and strongly typed. Do not create generic fixture dumping grounds or obscure important values behind random data generators.
+
+### Required behavioral coverage
+
+- Cover every public service operation and API endpoint with its successful behavior and all meaningful failure paths.
+- Include validation failures, missing and conflicting data, unauthorized access, invalid identifiers, boundary values, empty collections, cancellation and downstream exceptions where those outcomes are part of the contract.
+- For financial requests, verify all material request fields reach the dependency or persistence layer. Do not assert only that a method was called.
+- Validate returned data field by field where values affect customer-visible behavior or financial correctness. This includes amounts, signs, dates, balances, totals, percentages, account identifiers, provider keys, categories, descriptions, filters, sorting, pagination, nested components and summary values.
+- Verify calculations with representative values and boundary cases. Reconcile totals and derived values instead of checking only that a result exists.
+- Verify persistence and side effects explicitly: inserted or updated values, deleted records, token revocation, document identifiers, queue or notification requests, and the absence of side effects after a rejected operation.
+- Cover provider parity intentionally. When behavior supports Capitec and Discovery, test both providers and their provider-specific data shapes. Shared behavior must not be inferred from one provider's tests.
+- Cover both internal-transfer and cross-bank-transfer behavior, including enabled and disabled settings, matched and unmatched data, and the actual transactions included or excluded.
+- Test helper classes in provider folders directly. Include null, empty, malformed, multiline, date, amount, ordering and boundary inputs relevant to the helper's contract.
+- A test that checks only an enabled flag, HTTP status, non-null value, mock invocation or collection count is incomplete when the behavior produces meaningful data.
+
+### Unit-test standards
+
+- Unit tests should isolate the class under test while preserving realistic input and output shapes.
+- Use SQLite in-memory contexts where EF Core queries, relationships, constraints or persistence behavior are part of a service operation. Inspect persisted entities after mutations.
+- Mock external dependencies and orchestration boundaries, not the data or calculation being verified.
+- Adapter tests must validate complete mapping in both directions that the adapter supports, including provider identifiers, filters, transaction values and account metadata.
+- Negative tests must assert the specific exception type and message when the message is part of the application contract, and must verify that no unintended dependency calls or database writes occurred.
+- Cancellation tests must use a cancelled token and verify cancellation propagates without partial persistence or notifications.
+- Keep tests deterministic. Use fixed dates, explicit UTC values, stable cultures and controlled identifiers; do not depend on the current calendar date unless the clock itself is the behavior under test.
+
+### API integration-test standards
+
+- Exercise controllers through `WebApplicationFactory` and `HttpClient`. Do not call controller methods directly and describe those tests as integration tests.
+- Run the real ASP.NET Core routing, model binding, authentication, authorization, filters, exception handling, serialization and content negotiation pipeline.
+- Every protected controller must have unauthorized coverage. Every endpoint must have positive coverage, and endpoints with validation or documented error handling must have corresponding negative coverage.
+- Validate response envelopes, messages and complete response data. For file endpoints, also validate bytes, content type, file name and content disposition. For multipart endpoints, validate extensions, empty or missing files, metadata and exact uploaded bytes. For SSE endpoints, validate event framing, escaping, completion and error events.
+- Service substitutes may isolate a controller boundary, but tests must configure realistic return data and verify complete forwarded requests and side effects. Such tests do not replace persistence integration tests.
+- Use isolated test state and reset it between tests. Tests must not depend on execution order or share mutable customer data.
+- Keep one integration fixture per controller, or a clearly shared base fixture for controllers with intentionally identical provider behavior.
+
+### Database and migration integration tests
+
+- SQLite `EnsureCreated` tests validate the current EF model only. They do not validate PostgreSQL migrations, PostgreSQL-specific behavior, schemas or the upgrade path.
+- Migration verification must use a disposable PostgreSQL database, apply the real migrations for every affected `DbContext`, and exercise the application against the migrated schema.
+- Include both empty-database migration tests and supported upgrade-path tests when a schema change can affect existing installations.
+- Do not disable migrations solely because the environment name is `Testing`. Use an explicit test-host setting so controller tests may opt out while PostgreSQL integration tests can run in the same environment with migrations enabled.
+- Never point integration tests at a shared development, staging or production database.
+
+### Verification and quality gates
+
+- From the repository root, run `dotnet build KMLabs.ZakaInsights.slnx --verbosity minimal`. Run focused application, data-access and API tests while developing, then run `dotnet test KMLabs.ZakaInsights.slnx --no-restore --verbosity:minimal` before finishing when dependencies are already restored.
+- When adding a new test project or package, run restore once before the no-restore verification command.
+- Report the number of passed, failed and skipped tests. Do not describe verification as successful when relevant tests were skipped or only a filtered subset was run.
+- Resolve test-code compilation warnings introduced by the change. Report existing dependency or vulnerability warnings separately instead of hiding them.
+- Run `git diff --check` before staging test changes.
+- Do not weaken assertions, remove negative cases, replace data assertions with invocation-only assertions, or change production behavior merely to make a test pass. Reconcile failures against the intended contract.
+- Do not commit failing or flaky tests.
+
+## Database migrations
+
+These instructions apply whenever a change modifies an Entity Framework Core model, entity configuration or database schema.
+
+- Do not hand-write migration files. Generate migrations with `dotnet ef migrations add` so the migration and model snapshot are produced from the actual EF model.
+- Use the correct `DbContext`, project, startup project and output directory for the schema being changed.
+- Keep generated migrations focused on the requested model change. Do not combine unrelated schema changes in the same migration.
+- Build the solution after generating a migration and inspect the generated migration before finishing.
+- Inspect the generated operations, designer metadata and model snapshot. Verify that EF discovers the migration for the intended context and that there are no unintended model changes. Use the fresh and upgrade PostgreSQL checks above; SQLite model tests do not verify migrations.
+
+### Migration commands
+
+Use this pattern:
+
+```powershell
+dotnet ef migrations add <MigrationName> --context <DbContextName> --project KMLabs.ZakaInsights.Backend/KMLabs.ZakaInsights.DataAccess --startup-project KMLabs.ZakaInsights.Backend/KMLabs.ZakaInsights.Api --output-dir <MigrationsOutputDirectory>
+```
+
+Capitec migrations:
+
+```powershell
+dotnet ef migrations add <MigrationName> --context CapitecBankDbContext --project KMLabs.ZakaInsights.Backend/KMLabs.ZakaInsights.DataAccess --startup-project KMLabs.ZakaInsights.Backend/KMLabs.ZakaInsights.Api --output-dir Banks/Capitec/Migrations
+```
+
+Auth migrations:
+
+```powershell
+dotnet ef migrations add <MigrationName> --context AuthDbContext --project KMLabs.ZakaInsights.Backend/KMLabs.ZakaInsights.DataAccess --startup-project KMLabs.ZakaInsights.Backend/KMLabs.ZakaInsights.Api --output-dir Auth/Migrations
+```
+
+## Code documentation
+
+These instructions apply to production code, package code, interfaces, controllers, services, records, options, scheduled jobs and public or reusable abstractions.
+
+### XML documentation
+
+- Document public interfaces, public classes, public records, public methods, public constructors, public properties and public enum members.
+- Document internal abstractions when they are part of the application's architecture, cross-layer contracts or package-facing implementation.
+- New documentation must follow the existing documentation style in the same project, namespace and file. Match the surrounding tone, level of detail, XML tag usage and phrasing patterns so documentation stays consistent.
+- Use professional XML documentation that explains purpose, inputs, outputs and important behavior. Do not restate the obvious.
+- Use `<inheritdoc />` for interface implementations and overrides when the interface or base member already contains the complete documentation.
+- Use `<summary>`, `<param>`, `<returns>`, `<remarks>` and `<exception>` where they add useful context.
+- Keep documentation customer-neutral and developer-facing. Do not include implementation notes from conversations, agent context, temporary decisions, personal reminders or explanation that was provided only to help the agent or user understand the task.
+- Do not document private methods by default. Add private comments only when the logic is genuinely non-obvious and the comment helps future maintenance.
+- Keep comments current with behavior. When changing behavior, update the related XML documentation in the same change.
+
+### Documentation quality
+
+- Describe what the code represents or guarantees, not how every line works.
+- Mention important side effects, persistence changes, scheduled behavior, security behavior and cancellation behavior where relevant.
+- Document validation rules and expected failure cases on service and controller methods when callers need to understand them.
+- Do not expose sensitive details, secrets, infrastructure-only paths, local machine paths or environment-specific values in documentation.
+- Avoid vague summaries such as “Handles the request” or “Gets the data.” Be specific enough that IntelliSense helps another developer use the API correctly.
+
+### Controllers and services
+
+- Controllers must document endpoint purpose, request parameters, cancellation tokens and returned response content.
+- Application services must document business operations, especially operations that mutate data, trigger notifications, schedule work or enforce financial rules.
+- Service interfaces should carry the primary contract documentation. Implementations should use `<inheritdoc />` unless they add behavior not present in the interface contract.
+- Notification, queueing and scheduling services must document delivery guarantees, retry or scheduling behavior and cancellation expectations.
+
+### Package documentation
+
+- Package projects must produce XML documentation files for NuGet IntelliSense.
+- Package README files should explain the package's purpose, setup and usage at the package level only. Keep repository logistics, local paths and one-off implementation context out of README files.
+- Public package APIs must be documented before packing or publishing a package.
+
+## PDF document parsing
+
+These instructions apply to every PDF parsed or imported by the application. They are not specific to any one provider, bank statement, payslip or document type.
+
+### Implementation and architecture
+
+- Keep PDF parsing behind provider-specific importer abstractions. Application services, controllers and UI code must depend on importer interfaces and document models, not concrete parser implementations.
+- Add new provider or document-type support by extending the importer architecture. Do not overload an existing provider parser with unrelated document assumptions.
+- Derive parsing rules from actual provider PDF samples and the text extracted from those PDFs. Do not invent transaction prefixes, category names, section names, account types or document fields that are not present in the supplied documents.
+- Keep parsed data strongly typed as early as possible. Monetary values, dates, account numbers, document periods and item types must not remain as loosely coupled strings beyond the parser boundary.
+- Use enums for closed application concepts such as account type, statement type, item type or import source, and persist those enum-backed concepts consistently with the existing data model.
+- Keep parser code focused on extraction and mapping. Duplicate detection, account lookup, replacement rules and persistence orchestration belong in the importer or application layer according to the existing architecture.
+- Keep code documentation consistent with the surrounding project. Fully document new parser interfaces, provider implementations, records and members where the existing architecture requires XML documentation.
+
+### Parsing accuracy
+
+- Treat the rendered PDF and the extracted text as separate evidence. Use extracted text to understand token order and rendered pages to confirm visual columns, multiline rows, section boundaries and values.
+- Multiline rows must be handled intentionally. A line break inside a date, type, description, category or amount must not cause adjacent columns to be merged into the wrong field.
+- Optional fields must remain optional. Do not fail an import or misclassify a row because a provider leaves a valid field blank.
+- Do not rely on broad keyword guessing when a document has fixed tables or sections. Prefer section-aware and column-aware parsing that matches the provider's actual layout.
+- Parse dates with the provider's real month names and abbreviations, including variants such as `Sep` and `Sept`, and store dates in the application's expected kind and format.
+- Preserve provider wording for user-facing recognition errors. If a document is not an official or recognised provider document, return the same style of error used by the existing importer for that document category.
+- When the provider supplies document totals, reconcile parsed line items against those totals before considering the parser accurate.
+
+### Required verification workflow
+
+1. Use representative real PDFs for the affected provider and document type, including edge cases such as multiline rows, optional fields, custom date ranges and bonus or fee sections when applicable.
+2. Extract text from the PDF and inspect the relevant raw lines before changing parser logic.
+3. Render the relevant PDF pages to images when column placement, row wrapping or section boundaries affect parsing.
+4. Verify that parsed fields match the visible PDF values for account identifiers, periods, dates, descriptions, types, categories, amounts, totals and provider-specific sections.
+5. Confirm that existing provider documents still parse as before unless the user explicitly requested a behavior change.
+6. Build the affected projects and run focused parser tests when the user allows testing. If the user explicitly says not to test or build, make only the requested code changes and state that verification was skipped.
+
+## PDF document generation
+
+These instructions apply to every PDF generated by the application. They are not specific to any one report or document type.
+
+### Implementation and architecture
+
+- Use QuestPDF for application PDF generation. Do not introduce a second PDF layout library unless the user explicitly requires it.
+- Keep document generation behind a reusable application service and interface. Controllers, UI components, scheduled jobs and email delivery must call the same generation abstraction.
+- Keep data retrieval and calculations separate from layout composition. Build a strongly typed, already-calculated document model before composing pages.
+- Reuse shared page, header, footer, chart, table, typography and formatting components. Do not duplicate Standard, Advanced, preview, download, manual-email or scheduled-email layouts.
+- Generate documents on demand unless persistent storage is explicitly required.
+- Pass `CancellationToken` through data loading, optional analysis and generation work. User-initiated cancellation is an expected outcome and must not be reported as an application error.
+- Keep code documentation consistent with the surrounding project. Fully document classes, records, interfaces, members and parameters where the existing architecture requires XML documentation, including internal abstractions.
+
+### Content and calculations
+
+- A displayed total and every value derived from it must use the same source of truth. Calculate totals, variances, percentages and aggregates once in the typed document model and reuse those values everywhere.
+- Reconcile summary cards, charts, tables, narratives and detail sections before considering the document complete.
+- Format values only at the rendering boundary. Keep monetary values, dates and percentages strongly typed during calculation.
+- Use the application's established culture, currency, date and number formats. Round percentages for display; never expose raw floating-point precision.
+- Only include customer-facing content. Do not expose implementation notes, generation timestamps, agent instructions, development context, raw model output or placeholder text unless the product requirement explicitly calls for it.
+- When AI-authored content is required, provide the agent with already-calculated structured data and a section-specific purpose. Validate and deserialize the response into strongly typed content before rendering it. Never render raw agent output.
+
+### Template fidelity
+
+- When a reference PDF is supplied, treat it as the visual specification. Match its page size, margins, typography, colours, spacing, hierarchy, borders, icons, charts, tables, headers, footers and page numbering.
+- Use separate image assets for distinct logos and icons. Embed assets at suitable resolution and preserve their aspect ratios.
+- Charts must include every visual element present in the reference, including axes, baselines, ticks, labels, legends, data labels and empty-state treatment.
+- Preserve hierarchy in tables. Parent and child rows must remain visually distinguishable using the reference's backgrounds, weight, indentation and graphical nesting markers.
+- Design for real and worst-case content lengths. Prevent blank pages, clipped text, overlaps, orphaned headings, broken rows and unintended section duplication.
+
+### Required verification workflow
+
+1. Build the affected projects and resolve all compilation errors and relevant warnings.
+2. Generate the latest PDF through the existing application generation path using representative application data. Do not add a throwaway executable or test harness unless the user explicitly requests one.
+3. Store temporary verification artifacts under `tmp/pdfs/`.
+4. Inspect PDF metadata and extracted text for page count, missing sections, duplicated content and malformed values. Text extraction is a structural check, not proof of visual correctness.
+5. Render every page of the generated PDF to PNG, preferably with Poppler `pdftoppm`.
+6. Visually inspect every rendered page. When a reference exists, render it at the same resolution and compare corresponding pages side by side.
+7. Verify at minimum:
+   - page size, margins, headers, footers and page numbering;
+   - font hierarchy, colours, spacing, borders and alignment;
+   - arithmetic consistency across cards, charts, tables and narratives;
+   - chart axes, labels, legends, scaling and plotted values;
+   - table hierarchy, wrapping, pagination and totals;
+   - image sharpness and correct icon or logo usage;
+   - absence of blank pages, overflow, clipping, overlap, placeholders and raw internal content.
+8. Repeat generation, rendering and inspection after every meaningful layout or data change.
+9. Do not state that a generated document matches a template or is correct unless the latest generated output has been rendered and visually inspected.
+
+### Delivery and security
+
+- Preview, download, manual email and automated delivery must use the same generated document bytes for the selected document type.
+- Apply password protection only after the document content has been generated, using the user's configured document password and the project's established encryption settings.
+- Never log, embed or expose document passwords.
+- Filenames and email copy must clearly identify the customer-facing document type when multiple variants exist.
