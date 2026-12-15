@@ -1,3 +1,7 @@
+import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
+import type { MainTabParamList } from '../../../application/navigation/navigationTypes';
+import { InsightsOverviewView } from '../../insights/presentation/InsightsOverviewView';
+import { createTransactionFilter } from '../../transactions/viewmodels/transactionFormatting';
 import { useReducedMotion } from '../../../shared/motion/useReducedMotion';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { AuthSession } from '../../auth/models/AuthSession';
@@ -20,6 +24,14 @@ export function MoreNavigator({ session }: MoreNavigatorProps) {
       </Stack.Screen>
       <Stack.Screen name="Salary">
         {() => <SalaryNavigator session={session} />}
+      </Stack.Screen>
+      <Stack.Screen name="Insights">
+        {({ navigation }) => {
+          const tabs = navigation.getParent() as BottomTabNavigationProp<MainTabParamList> | undefined;
+          return <InsightsOverviewView session={session} onBack={navigation.goBack} onOpenUploads={() => navigation.navigate('Uploads')}
+            onOpenBudgets={() => tabs?.navigate('Budgets')} onOpenSavings={() => tabs?.navigate('Savings')}
+            onOpenTransactions={(month) => tabs?.navigate('Transactions', { screen: 'Ledger', params: { filter: createTransactionFilter(month) } })} />;
+        }}
       </Stack.Screen>
     </Stack.Navigator>
   );
