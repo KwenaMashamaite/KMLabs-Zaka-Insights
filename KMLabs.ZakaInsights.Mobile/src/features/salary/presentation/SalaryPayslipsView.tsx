@@ -1,6 +1,7 @@
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActionButton } from '../../../shared/components/ActionButton';
 import { ControlIcon } from '../../../shared/components/ControlIcon';
 import { Panel } from '../../../shared/components/Panel';
 import { Screen } from '../../../shared/components/Screen';
@@ -13,6 +14,8 @@ import { useLoadRefreshControl } from '../../../shared/feedback/useLoadRefreshCo
 import { useAppTheme } from '../../../theme/AppThemeProvider';
 import { spacing, typography } from '../../../theme/layoutTokens';
 import { ISalaryApiClient } from '../services/ISalaryApiClient';
+import type { PayslipIdentity } from '../models/PayslipIdentity';
+import { payslipRemovalKey } from '../viewmodels/payslipRemoval';
 import { allSalaryProviders, formatCurrency, formatSalaryMonth } from '../viewmodels/salaryPayslipList';
 import { useSalaryPayslipsViewModel } from '../viewmodels/useSalaryPayslipsViewModel';
 import { SalaryStackParamList } from './SalaryNavigation';
@@ -21,35 +24,43 @@ import { SalaryWorkspaceTabs } from './components/SalaryWorkspaceTabs';
 
 interface SalaryPayslipsViewProps {
   client: ISalaryApiClient;
+  removedPayslips: ReadonlySet<string>;
+  lastRemovedPayslip?: PayslipIdentity;
+  onDismissRemoval: () => void;
   navigation: NativeStackNavigationProp<SalaryStackParamList, 'Payslips'>;
 }
 
-export function SalaryPayslipsView({ client, navigation }: SalaryPayslipsViewProps) {
+export function SalaryPayslipsView({ client, navigation, removedPayslips, lastRemovedPayslip, onDismissRemoval }: SalaryPayslipsViewProps) {
   const { colors } = useAppTheme();
   const model = useSalaryPayslipsViewModel(client);
   const [choosingProvider, setChoosingProvider] = useState(false);
   const refresh = () => { void model.state.refresh(); };
   const refreshControl = useLoadRefreshControl(model.state.activity, refresh);
   const filtered = model.search.trim() !== '' || model.selectedProvider !== allSalaryProviders;
-  const hasPayslips = (model.state.data?.length ?? 0) > 0;
+  const hasPayslips = model.state.data?.some((record) => !removedPayslips.has(payslipRemovalKey(record))) ?? false;
+  const visiblePaySlips = model.filteredPaySlips.filter((record) => !removedPayslips.has(payslipRemovalKey(record)));
 
   return (
-    <Screen header={<ScreenHeader title="Salary" eyebrow="Payslips and salary history" onBack={navigation.getParent() ? () => navigation.getParent()?.goBack() : undefined} />}
+    <Screen header={<ScreenHeader title="Salary" eyebrow="Payslips and salary history"
+        titleAction={<ActionButton label="Benefits" variant="secondary" onPress={() => navigation.navigate('Benefits')} />} onBack={navigation.getParent() ? () => navigation.getParent()?.goBack() : undefined} />}
       refreshControl={refreshControl}>
       <View style={styles.stack}>
         <SalaryWorkspaceTabs active="payslips" onChange={(value) => { if (value === 'history') navigation.navigate('History'); }} />
         <SelectField label="Provider" value={model.selectedProvider === allSalaryProviders ? 'All providers' : model.selectedProvider}
           onPress={() => setChoosingProvider(true)} expanded={choosingProvider} disabled={!hasPayslips && !filtered} />
         <SearchField label="Search payslips" placeholder="Month, provider or line item" value={model.search} onChangeText={model.setSearch} />
+        {lastRemovedPayslip ? <FeedbackNotice title="Payslip deleted" tone="success"
+          message={lastRemovedPayslip.provider + ' · ' + formatSalaryMonth(lastRemovedPayslip.salaryMonth)}
+          actionLabel="Dismiss" onAction={onDismissRemoval} /> : null}
         <LoadBoundary state={model.state} loadingLabel="Loading payslips" failureTitle="Couldn’t load payslips" empty={!hasPayslips}
           emptyTitle="No payslips yet" emptyMessage="Import a payslip from Uploads to see it here." onRetry={refresh}>
-          {model.filteredPaySlips.length === 0 ? (
+          {visiblePaySlips.length === 0 ? (
             <FeedbackNotice title="No payslips match" message="Try a different search or provider." tone="info" variant="panel"
               actionLabel="Clear filters" onAction={() => { model.setSearch(''); model.setSelectedProvider(allSalaryProviders); }} />
           ) : (
             <View style={styles.stack}>
               <Text accessibilityRole="header" style={[typography.contentHeading, { color: colors.text }]}>Imported payslips</Text>
-              {model.filteredPaySlips.map((paySlip) => {
+              {visiblePaySlips.map((paySlip) => {
                 const month = formatSalaryMonth(paySlip.salaryMonth);
                 const amount = formatCurrency(paySlip.nettPay);
                 return (

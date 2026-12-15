@@ -3,6 +3,9 @@ import { ApiHttpError } from '../../../shared/http/ApiHttpError';
 import { ApiHttpResponse } from '../../../shared/http/models/ApiHttpResponse';
 import { DocumentPasswordStatus, UpdateDocumentPasswordRequest, UploadApiResponse, UploadFile, UploadFileResult, UploadMode } from '../models/UploadApiTypes';
 import { IUploadsApiClient } from './IUploadsApiClient';
+import { parseUploadAcknowledgement } from './uploadBatch';
+import { queueFileType } from '../models/uploadQueue';
+import { supportsUploadProvider } from '../models/uploadOptions';
 
 export class UploadsApiError extends Error {
   public readonly statusCode: number;
@@ -30,11 +33,14 @@ export class UploadsApiClient implements IUploadsApiClient {
   }
 
   public async uploadFile(mode: UploadMode, providerId: string, file: UploadFile, signal: AbortSignal): Promise<UploadFileResult> {
+    if (!supportsUploadProvider(mode, providerId)) throw new UploadsApiError('This provider does not support the selected upload type.', 400);
+    const type = queueFileType(mode, file);
+    if (!type) throw new UploadsApiError('This file format is not supported for the selected upload type.', 400);
     const formData = new FormData();
     formData.append('file', {
       uri: file.uri,
       name: file.name,
-      type: file.mimeType || (mode === 'transactions' ? 'text/csv' : 'application/pdf'),
+      type,
     } as unknown as Blob);
 
     const response = await this.requestMultipart(this.getUploadPath(mode, providerId), formData, signal);
@@ -83,10 +89,12 @@ export class UploadsApiClient implements IUploadsApiClient {
   private async requestMultipart(path: string, body: FormData, signal: AbortSignal): Promise<UploadApiResponse<unknown>> {
     try {
       const response = await this.httpClient.requestMultipart(path, body, signal);
-      const payload = await this.readResponse<unknown>(response);
-
-      if (!response.ok || !payload.success) {
-        throw new UploadsApiError(payload.message || 'The file could not be imported.', response.status);
+      const payload = parseUploadAcknowledgement(response.body);
+      if (!response.ok) {
+        throw new UploadsApiError(payload?.message || 'The server did not acknowledge the import.', response.status);
+      }
+      if (!payload) {
+        throw new UploadsApiError('The server did not confirm the import.', response.status);
       }
 
       return payload;

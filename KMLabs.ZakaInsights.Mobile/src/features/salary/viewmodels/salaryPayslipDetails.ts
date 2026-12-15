@@ -34,3 +34,34 @@ export function payslipBreakdown(paySlip: PaySlip, basis: SalaryBreakdownBasis) 
 export function hasPayslipDocument(paySlip: Pick<PaySlip, 'documentId'>): boolean {
   return paySlip.documentId !== null && Number.isSafeInteger(paySlip.documentId) && paySlip.documentId > 0;
 }
+
+export type AnnualSalaryMetric = 'ctc' | 'bonus' | 'gross' | 'deductions' | 'nett';
+
+export interface AnnualSalaryRow {
+  year: string;
+  months: number;
+  ctc: number;
+  bonus: number;
+  gross: number;
+  deductions: number;
+  nett: number;
+}
+
+export function annualSalaryRows(paySlips: PaySlip[], provider: string): AnnualSalaryRow[] {
+  const byYear = new Map<string, { months: Set<string>; row: AnnualSalaryRow }>();
+  for (const slip of paySlips) {
+    if (provider !== 'All' && slip.provider.toLowerCase() !== provider.toLowerCase()) continue;
+    const month = /^(\d{4})-(0[1-9]|1[0-2])/.exec(slip.salaryMonth);
+    if (!month) continue;
+    const year = month[1];
+    const entry = byYear.get(year) ?? { months: new Set<string>(), row: { year, months: 0, ctc: 0, bonus: 0, gross: 0, deductions: 0, nett: 0 } };
+    entry.months.add(month[2]);
+    entry.row.ctc += slip.costToCompany;
+    entry.row.bonus += payslipBonus(slip);
+    entry.row.gross += slip.grossPay;
+    entry.row.deductions += slip.totalDeductions;
+    entry.row.nett += slip.nettPay;
+    byYear.set(year, entry);
+  }
+  return [...byYear.values()].map(({ row, months }) => ({ ...row, months: months.size })).sort((a, b) => a.year.localeCompare(b.year));
+}

@@ -134,7 +134,7 @@ export function TransactionActionSheet({ client, transaction, onClose, onNavigat
             {selected.balance != null && selected.accountNumber ? <Text style={[typography.caption, { color: colors.muted }]}>Balance {formatMoney(selected.balance)}</Text> : null}
           </Panel>
           {availableTransactionActions(selected).map((action) => (
-            <SheetAction key={action} {...actionLabels[action]} label={action === 'split' && selected.isSplitParent ? 'Manage split' : actionLabels[action].label} onPress={() => handleAction(action)} />
+            <SheetAction key={action} {...actionLabels[action]} label={action === 'split' && selected.isSplitParent ? 'Manage split' : action === 'name' && selected.nameOverride ? 'Edit transaction name' : actionLabels[action].label} onPress={() => handleAction(action)} />
           ))}
           {selected !== transaction ? <ActionButton label="Back to split parent" variant="secondary" onPress={() => setSelected(transaction)} /> : null}
         </>
@@ -162,6 +162,7 @@ const actionLabels = {
   split: { icon: 'split', label: 'Split transaction' },
   editSplitLine: { icon: 'edit', label: 'Edit split line' },
   splitLines: { icon: 'receipt', label: 'Open a split line' },
+  name: { icon: 'edit', label: 'Name transaction' },
   description: { icon: 'edit', label: 'Edit description' },
   category: { icon: 'category', label: 'Edit category' },
   history: { icon: 'history', label: 'Override history' },

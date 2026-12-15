@@ -1,34 +1,74 @@
+import { useRef } from 'react';
+import { Keyboard, StyleSheet, Text, TextInput, View } from 'react-native';
 import { ActionButton } from '../../../../shared/components/ActionButton';
-import { useReducedMotion } from '../../../../shared/motion/useReducedMotion';
+import { BottomSheet } from '../../../../shared/components/BottomSheet';
+import { TextField } from '../../../../shared/components/TextField';
+import { Toggle } from '../../../../shared/components/Toggle';
+import { FeedbackNotice } from '../../../../shared/feedback/FeedbackNotice';
 import { useAppTheme } from '../../../../theme/AppThemeProvider';
-import { ActivityIndicator, Modal, Pressable, Text, TextInput, View } from 'react-native';
+import { spacing, typography } from '../../../../theme/layoutTokens';
 import { IUploadsApiClient } from '../../services/IUploadsApiClient';
 import { useDocumentPasswordViewModel } from '../../viewmodels/useDocumentPasswordViewModel';
-import { UploadStyles } from '../uploadStyles';
 
 interface DocumentPasswordDialogProps {
   client: IUploadsApiClient;
   required: boolean;
-  allowCancel?: boolean;
-  safeErrors?: boolean;
   visible: boolean;
   onCancel: () => void;
   onSaved: () => void;
-  styles: UploadStyles;
 }
 
-export function DocumentPasswordDialog({ client, required, allowCancel = false, safeErrors = false, visible, onCancel, onSaved, styles }: DocumentPasswordDialogProps) {
-  const reducedMotion = useReducedMotion();
+export function DocumentPasswordDialog({ client, required, visible, onCancel, onSaved }: DocumentPasswordDialogProps) {
   const { colors } = useAppTheme();
-  const viewModel = useDocumentPasswordViewModel(client, required);
+  const model = useDocumentPasswordViewModel(client, required);
+  const confirmation = useRef<TextInput>(null);
+  const busy = model.activity !== null;
 
-  const dismissible = (!required || allowCancel) && !viewModel.isSaving;
+  async function save() {
+    Keyboard.dismiss();
+    if (await model.save()) onSaved();
+  }
 
-  const save = async () => {
-    if (await viewModel.save()) {
-      onSaved();
-    }
-  };
+  const secure = { secureTextEntry: true, autoCorrect: false, autoCapitalize: 'none' as const, autoComplete: 'off' as const,
+    importantForAutofill: 'no' as const, disabled: busy };
 
-  return <Modal animationType={reducedMotion ? 'none' : 'fade'} onRequestClose={dismissible ? onCancel : () => undefined} transparent visible={visible}><Pressable onPress={dismissible ? onCancel : undefined} style={styles.modalBackdrop}><Pressable onPress={(event) => event.stopPropagation()} style={styles.passwordDialog}><View style={styles.passwordHeader}><Text style={styles.passwordEyebrow}>Document security</Text><Text style={styles.passwordTitle}>{required ? 'Set document password' : 'Reset document password'}</Text></View><View style={styles.passwordInfo}><Text style={styles.passwordInfoText}>This password protects all uploaded and generated documents. Keep it somewhere safe.</Text></View>{!required ? <><View style={styles.passwordField}><Text style={styles.passwordLabel}>Current password or one-time code</Text><TextInput autoCapitalize="none" autoCorrect={false} secureTextEntry onChangeText={viewModel.setCurrentPasswordOrOtp} style={styles.passwordInput} value={viewModel.currentPasswordOrOtp} /></View><View style={styles.passwordRecovery}><Text style={styles.passwordRecoveryCopy}>Forgot your current password?</Text><Pressable disabled={viewModel.isRequestingOtp} onPress={() => void viewModel.requestOtp()}>{viewModel.isRequestingOtp ? <ActivityIndicator animating color={colors.text} /> : null}<Text style={styles.passwordRecoveryButton}>{viewModel.isRequestingOtp ? 'Sending…' : 'Email one-time code'}</Text></Pressable></View>{viewModel.otpMessage ? <Text style={styles.passwordRecoveryCopy}>{viewModel.otpMessage}</Text> : null}</> : null}<View style={styles.passwordField}><Text style={styles.passwordLabel}>Password</Text><TextInput autoCapitalize="none" autoCorrect={false} secureTextEntry onChangeText={viewModel.setPassword} style={styles.passwordInput} value={viewModel.password} /></View><View style={styles.passwordField}><Text style={styles.passwordLabel}>Confirm password</Text><TextInput autoCapitalize="none" autoCorrect={false} secureTextEntry onChangeText={viewModel.setConfirmPassword} style={styles.passwordInput} value={viewModel.confirmPassword} /></View><Text style={styles.passwordRule}>Use at least 8 characters.</Text>{viewModel.error ? <Text style={styles.passwordError}>{safeErrors ? 'Couldn’t set the document password. Check your entries and try again.' : viewModel.error}</Text> : null}<Pressable disabled={!viewModel.canSave} onPress={() => void save()} style={[styles.passwordButton, !viewModel.canSave && styles.passwordButtonDisabled]}>{viewModel.isSaving ? <ActivityIndicator animating color={colors.actionText} /> : null}<Text style={[styles.passwordButtonText, !viewModel.canSave && styles.passwordButtonDisabledText]}>{viewModel.isSaving ? 'Saving…' : 'Save password'}</Text></Pressable>{allowCancel ? <ActionButton label="Cancel" variant="secondary" disabled={viewModel.isSaving} onPress={onCancel} /> : null}</Pressable></Pressable></Modal>;
+  return (
+    <BottomSheet visible={visible} title={required ? 'Set a PDF password' : 'Reset document password'}
+      eyebrow="Document security" subtitle="This password is separate from your sign-in password."
+      onClose={onCancel} dismissible={!busy}
+      footer={<View style={styles.row}>
+        <ActionButton label="Cancel" variant="secondary" onPress={onCancel} disabled={busy} />
+        <ActionButton label={model.activity === 'saving' ? 'Saving…' : 'Save password'} style={styles.fill}
+          disabled={!model.canSave} busy={model.activity === 'saving'} onPress={() => { void save(); }} />
+      </View>}>
+      <View style={styles.stack}>
+        <FeedbackNotice title="Use at least 8 characters" message="You’ll need this password to open protected documents. Keep it somewhere safe." tone="info" />
+        {!required ? (
+          <>
+            <TextField {...secure} label="Current password or one-time code" value={model.current} onChangeText={model.setCurrent} />
+            <ActionButton label="Email one-time code" variant="secondary" disabled={busy} busy={model.activity === 'requesting-code'}
+              onPress={() => { void model.requestOtp(); }} />
+            {model.otpSent ? <FeedbackNotice title="One-time code sent" message="Check the email address on your account." tone="success" compact /> : null}
+          </>
+        ) : null}
+        <TextField {...secure} label="New password" placeholder="At least 8 characters" value={model.password}
+          error={model.password ? model.validation.password : undefined} onChangeText={model.setPassword}
+          returnKeyType="next" onSubmitEditing={() => confirmation.current?.focus()} />
+        <TextField {...secure} label="Confirm password" placeholder="Enter it again" value={model.confirmation}
+          error={model.confirmation ? model.validation.confirmation : undefined} onChangeText={model.setConfirmation}
+          inputRef={confirmation} returnKeyType="done" onSubmitEditing={() => { if (model.canSave) void save(); }} />
+        {!required ? <View style={styles.row}>
+          <Text style={[typography.body, styles.fill, { color: colors.text }]}>Update existing protected documents</Text>
+          <Toggle accessibilityLabel="Update existing protected documents" value={model.reprotect} onValueChange={model.setReprotect} disabled={busy} />
+        </View> : null}
+        {model.error ? <FeedbackNotice title={model.error} compact /> : null}
+      </View>
+    </BottomSheet>
+  );
 }
+
+const styles = StyleSheet.create({
+  stack: { gap: spacing.md },
+  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  fill: { flex: 1 },
+});

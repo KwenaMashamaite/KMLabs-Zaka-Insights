@@ -14,7 +14,6 @@ import { useLoadRefreshControl } from '../../../shared/feedback/useLoadRefreshCo
 import { useAppTheme } from '../../../theme/AppThemeProvider';
 import { spacing, typography } from '../../../theme/layoutTokens';
 import { DocumentPasswordDialog } from '../../uploads/presentation/components/DocumentPasswordDialog';
-import { createUploadStyles } from '../../uploads/presentation/uploadStyles';
 import { IUploadsApiClient } from '../../uploads/services/IUploadsApiClient';
 import { PaySlip } from '../models/SalaryApiTypes';
 import { ISalaryApiClient } from '../services/ISalaryApiClient';
@@ -86,7 +85,7 @@ export function SalaryDocumentView({ client, navigation, paySlip, passwordClient
         ) : null}
       </LoadBoundary>
       {sheet === 'password' && state.data?.kind === 'password' ? (
-        <DocumentPasswordDialog visible required allowCancel safeErrors client={passwordClient} styles={createUploadStyles(colors)}
+        <DocumentPasswordDialog visible required client={passwordClient}
           onCancel={() => setSheet(null)} onSaved={() => { setSheet(null); refresh(); }} />
       ) : null}
       <BottomSheet visible={sheet === 'share'} title="Share original PDF" subtitle={`${paySlip.provider} · ${title}`}

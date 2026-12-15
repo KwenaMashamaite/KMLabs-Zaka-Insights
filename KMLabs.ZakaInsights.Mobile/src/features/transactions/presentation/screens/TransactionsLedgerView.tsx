@@ -94,8 +94,12 @@ export function TransactionsLedgerView({ client, navigation, filter, routeKey }:
                 navigation.replace('DerivedCategories');
               } else if (tab === 'overrides') {
                 navigation.replace('FutureOverrides');
+              } else if (tab === 'transfers') {
+                navigation.navigate('TransferRules');
               }
             }} />
+            <ActionButton label="Transaction names" icon="edit" variant="secondary"
+              onPress={() => navigation.navigate('TransactionNames', { originRouteKey: routeKey })} />
             <SearchField accessibilityLabel="Search descriptions" onChangeText={viewModel.setSearch} placeholder="Search descriptions" value={viewModel.search} />
             <View style={local.toolbar}>
               <View style={local.period}>
@@ -133,7 +137,7 @@ export function TransactionsLedgerView({ client, navigation, filter, routeKey }:
           onClose={() => sheet.close()}
           onNavigate={(route, transaction) => {
             sheet.close(false);
-            if (route === 'EditDescription' || route === 'ChangeCategory' || route === 'Split') {
+            if (route === 'EditName' || route === 'EditDescription' || route === 'ChangeCategory' || route === 'Split') {
               navigation.navigate(route, { transaction, originRouteKey: routeKey });
             } else {
               navigation.navigate(route, { transaction });

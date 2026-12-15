@@ -1,3 +1,5 @@
+import type { PersonalTransferRule } from './PersonalTransferRule';
+import type { SystemTransferRule } from './SystemTransferRule';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { TransactionFilterState, TransactionOverrideRule, TransactionRecord, TransactionSummary } from './TransactionApiTypes';
 
@@ -7,11 +9,16 @@ export type TransactionStackParamList = {
   Summary: { filter: TransactionFilterState; summaries: TransactionSummary[]; searchActive: boolean };
   Details: { transaction: TransactionRecord };
   ChangeCategory: { transaction: TransactionRecord; originRouteKey: string };
+  TransactionNames: { originRouteKey: string };
+  EditName: { transaction: TransactionRecord; originRouteKey: string };
   EditDescription: { transaction: TransactionRecord; originRouteKey: string };
   Split: { transaction: TransactionRecord; originRouteKey: string };
   OverrideHistory: { transaction: TransactionRecord };
   DerivedCategories: undefined;
   CategoryBreakdown: { category: string; month: string };
+  TransferRules: undefined;
+  TransferRuleDetail: { kind: 'system'; rule: SystemTransferRule } | { kind: 'personal'; rule: PersonalTransferRule };
+  TransactionLabels: undefined;
   TransactionCategories: { month?: string } | undefined;
   GroupingCategory: { categoryId: number; month: string };
   FutureOverrides: { cancelledRule?: Pick<TransactionOverrideRule, 'provider' | 'id'> } | undefined;

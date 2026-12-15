@@ -1,74 +1,62 @@
 import * as DocumentPicker from 'expo-document-picker';
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { UploadFile, UploadFileResult, UploadMode } from '../models/UploadApiTypes';
-import { defaultProviderId, uploadProviders } from '../models/uploadOptions';
+import { useCallback, useMemo, useRef, useState } from 'react';
+import { useLoadBoundary } from '../../../shared/feedback/useLoadBoundary';
+import type { LoadSnapshot } from '../../../shared/feedback/LoadController';
+import { DocumentPasswordStatus, UploadFile, UploadMode } from '../models/UploadApiTypes';
+import { defaultProviderId, supportsUploadProvider, uploadProviders, uploadTypeDetails } from '../models/uploadOptions';
+import { UploadOutcome } from '../models/UploadOutcome';
+import { mergeUploadOutcomes, queueAfterUpload, runUploadBatch } from '../services/uploadBatch';
+import { documentPasswordGate } from './documentPasswordRules';
+import { addPickedUploadFiles, maxUploadFiles, queueFileType } from '../models/uploadQueue';
 import { IUploadsApiClient } from '../services/IUploadsApiClient';
 import { useUploadRequestState } from './useUploadRequestState';
 
 export interface UploadsViewModel {
   mode: UploadMode;
   providerId: string;
-  providerLabel: string;
+  passwordStatus: LoadSnapshot<DocumentPasswordStatus>;
+  refreshPasswordStatus: () => Promise<void>;
   providers: typeof uploadProviders[UploadMode];
   files: UploadFile[];
-  fileResults: UploadFileResult[];
-  isLoadingPasswordStatus: boolean;
-  isPasswordRequired: boolean;
+  fileResults: UploadOutcome[];
+  progress: UploadOutcome[];
+  passwordGate: ReturnType<typeof documentPasswordGate>;
+  canUpload: boolean;
   isUploading: boolean;
+  isPicking: boolean;
   error: string | null;
   statusMessage: string | null;
   setMode: (mode: UploadMode) => void;
   setProvider: (providerId: string) => void;
   pickFiles: () => Promise<void>;
-  removeFile: (index: number) => void;
+  removeFile: (uri: string) => void;
   clearFiles: () => void;
   upload: () => Promise<boolean>;
   markPasswordConfigured: () => void;
-}
-
-const MAX_FILE_COUNT = 20;
-
-function acceptedTypes(mode: UploadMode): string[] {
-  return mode === 'transactions' ? ['text/csv', 'text/comma-separated-values', 'application/vnd.ms-excel'] : ['application/pdf'];
-}
-
-function uploadFailureMessage(mode: UploadMode, importedCount: number, failedCount: number, totalCount: number): string {
-  const singular = mode === 'statements' ? 'statement' : mode === 'transactions' ? 'transaction file' : 'payslip';
-  const plural = mode === 'statements' ? 'statements' : mode === 'transactions' ? 'transaction files' : 'payslips';
-
-  if (failedCount === 0) {
-    return importedCount === 1 ? `${singular[0].toUpperCase()}${singular.slice(1)} imported successfully.` : `${importedCount} ${plural} imported successfully.`;
-  }
-
-  if (importedCount === 0) {
-    return failedCount === 1 ? `The ${singular} could not be imported.` : `No ${plural} could be imported.`;
-  }
-
-  return `${importedCount} of ${totalCount} ${plural} imported. ${failedCount} failed.`;
 }
 
 export function useUploadsViewModel(client: IUploadsApiClient): UploadsViewModel {
   const [mode, setModeState] = useState<UploadMode>('statements');
   const [providerId, setProviderId] = useState(defaultProviderId('statements'));
   const [files, setFiles] = useState<UploadFile[]>([]);
-  const [fileResults, setFileResults] = useState<UploadFileResult[]>([]);
-  const [isLoadingPasswordStatus, setIsLoadingPasswordStatus] = useState(true);
-  const [isPasswordRequired, setIsPasswordRequired] = useState(false);
+  const [fileResults, setFileResults] = useState<UploadOutcome[]>([]);
+  const [progress, setProgress] = useState<UploadOutcome[]>([]);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [selectionError, setSelectionError] = useState<string | null>(null);
   const request = useUploadRequestState();
+  const pickerOpen = useRef(false);
+  const uploadInFlight = useRef(false);
+  const [isPicking, setPicking] = useState(false);
 
-  useEffect(() => {
-    setIsLoadingPasswordStatus(true);
-    void request.run(async (signal) => {
-      const status = await client.getDocumentPasswordStatus(signal);
-      setIsPasswordRequired(!status.isSet);
-      return status;
-    }).finally(() => setIsLoadingPasswordStatus(false));
-  }, [client, request.run]);
+  const loadPasswordStatus = useCallback((signal: AbortSignal) => client.getDocumentPasswordStatus(signal), [client]);
+  const passwordStatus = useLoadBoundary('uploads-password-status', loadPasswordStatus);
+  const passwordGate = documentPasswordGate(passwordStatus);
+  const canUpload = passwordGate === 'ready' &&
+    !request.isLoading && !isPicking && files.length > 0 && files.length <= maxUploadFiles &&
+    files.every((file) => queueFileType(mode, file) !== null) && supportsUploadProvider(mode, providerId);
 
   const setMode = useCallback((nextMode: UploadMode) => {
-    if (nextMode === mode) {
+    if (nextMode === mode || uploadInFlight.current || pickerOpen.current) {
       return;
     }
 
@@ -81,7 +69,7 @@ export function useUploadsViewModel(client: IUploadsApiClient): UploadsViewModel
   }, [mode]);
 
   const setProvider = useCallback((nextProviderId: string) => {
-    if (nextProviderId === providerId) {
+    if (nextProviderId === providerId || uploadInFlight.current || pickerOpen.current || !supportsUploadProvider(mode, nextProviderId)) {
       return;
     }
 
@@ -90,108 +78,88 @@ export function useUploadsViewModel(client: IUploadsApiClient): UploadsViewModel
     setFileResults([]);
     setStatusMessage(null);
     setSelectionError(null);
-  }, [providerId]);
+  }, [mode, providerId]);
 
   const pickFiles = useCallback(async () => {
-    setSelectionError(null);
+    if (pickerOpen.current || uploadInFlight.current || files.length >= maxUploadFiles) return;
+    pickerOpen.current = true;
+    setPicking(true);
 
     try {
       const result = await DocumentPicker.getDocumentAsync({
         copyToCacheDirectory: true,
         multiple: true,
-        type: acceptedTypes(mode),
+        type: uploadTypeDetails[mode].mimeTypes,
       });
+      if (result.canceled) return;
 
-      if (result.canceled) {
-        return;
-      }
-
-      const pickedFiles = result.assets.map((asset) => ({
-        uri: asset.uri,
-        name: asset.name,
-        size: asset.size,
-        mimeType: asset.mimeType,
-      }));
-      const combinedFiles = [...files, ...pickedFiles].slice(0, MAX_FILE_COUNT);
-      setFiles(combinedFiles);
-      setFileResults([]);
-      setStatusMessage(combinedFiles.length < files.length + pickedFiles.length ? 'You can select up to 20 files.' : null);
-    } catch (error) {
-      setSelectionError(error instanceof Error ? error.message : 'The file picker could not be opened.');
+      const picked = addPickedUploadFiles(files, result.assets, mode);
+      setFiles(picked.queue);
+      const format = mode === 'transactions' ? 'CSV exports' : 'PDFs';
+      setSelectionError(picked.rejected ? `${picked.rejected} unsupported or empty ${picked.rejected === 1 ? 'file was' : 'files were'} skipped. Choose ${format} for this upload type.` : null);
+      setStatusMessage(picked.excess ? `Only the first ${maxUploadFiles} selected files were kept.`
+        : picked.duplicates ? 'Already selected files were not added again.' : null);
+    } catch {
+      setSelectionError('Couldn’t open the file picker. Try browsing again.');
+    } finally {
+      pickerOpen.current = false;
+      setPicking(false);
     }
   }, [files, mode]);
 
-  const removeFile = useCallback((index: number) => {
-    setFiles((current) => current.filter((_, fileIndex) => fileIndex !== index));
-    setFileResults([]);
+  const removeFile = useCallback((uri: string) => {
+    if (pickerOpen.current || uploadInFlight.current) return;
+    setFiles((current) => current.filter((file) => file.uri !== uri));
     setStatusMessage(null);
   }, []);
 
   const clearFiles = useCallback(() => {
+    if (pickerOpen.current || uploadInFlight.current) return;
     setFiles([]);
-    setFileResults([]);
     setStatusMessage(null);
     setSelectionError(null);
   }, []);
 
   const upload = useCallback(async () => {
-    if (isPasswordRequired) {
-      setStatusMessage('Set a document password before uploading documents.');
-      return false;
-    }
-
-    if (files.length === 0) {
-      setStatusMessage('Choose at least one document before uploading.');
-      return false;
-    }
+    if (!canUpload || pickerOpen.current || uploadInFlight.current) return false;
+    uploadInFlight.current = true;
 
     setStatusMessage(null);
     setSelectionError(null);
     const selectedFiles = [...files];
+    setProgress(selectedFiles.map((file) => ({ key: file.uri, fileName: file.name, state: 'queued', message: 'Waiting to import' })));
     const result = await request.run(async (signal) => {
-      const results: UploadFileResult[] = [];
-      for (const file of selectedFiles) {
-        try {
-          results.push(await client.uploadFile(mode, providerId, file, signal));
-        } catch (error) {
-          if (error instanceof Error && error.name === 'AbortError') {
-            throw error;
-          }
+      const results = await runUploadBatch(selectedFiles, signal, (file, requestSignal) => client.uploadFile(mode, providerId, file, requestSignal),
+        (rows) => { if (!signal.aborted) setProgress(rows); });
 
-          results.push({
-            fileName: file.name,
-            success: false,
-            message: error instanceof Error ? error.message : 'The file could not be imported.',
-          });
-        }
+      if (!signal.aborted) {
+        setFileResults((previous) => mergeUploadOutcomes(previous, results));
+        setFiles((current) => queueAfterUpload(current, results));
       }
-
-      const importedCount = results.filter((item) => item.success).length;
-      const failedCount = results.length - importedCount;
-      setFileResults(results);
-      setStatusMessage(failedCount > 0 && importedCount === 0 ? uploadFailureMessage(mode, importedCount, failedCount, results.length) : null);
-      if (importedCount > 0) {
-        setFiles([]);
-      }
-
-      return results;
+      return !signal.aborted && results.length > 0;
+    }).finally(() => {
+      uploadInFlight.current = false;
     });
 
-    return Boolean(result?.some((item) => item.success));
-  }, [client, files, isPasswordRequired, mode, providerId, request.run]);
+    if (result) void passwordStatus.refresh();
+    return result === true;
+  }, [canUpload, client, files, mode, providerId, request.run, passwordStatus.refresh]);
 
   const providers = uploadProviders[mode];
   return useMemo(() => ({
     mode,
     providerId,
-    providerLabel: mode === 'payslips' ? 'Provider' : 'Bank',
+    passwordStatus,
+    refreshPasswordStatus: passwordStatus.refresh,
+    canUpload,
     providers,
     files,
     fileResults,
-    isLoadingPasswordStatus,
-    isPasswordRequired,
-    isUploading: request.isLoading && !isLoadingPasswordStatus,
-    error: selectionError ?? request.error,
+    progress,
+    passwordGate,
+    isUploading: request.isLoading,
+    isPicking,
+    error: selectionError ?? (request.error ? 'Couldn’t confirm the import. Check your records before trying again.' : null),
     statusMessage,
     setMode,
     setProvider,
@@ -199,6 +167,6 @@ export function useUploadsViewModel(client: IUploadsApiClient): UploadsViewModel
     removeFile,
     clearFiles,
     upload,
-    markPasswordConfigured: () => { setIsPasswordRequired(false); },
-  }), [fileResults, files, isLoadingPasswordStatus, isPasswordRequired, mode, pickFiles, providerId, providers, removeFile, request.error, request.isLoading, selectionError, setMode, setProvider, statusMessage, upload, clearFiles]);
+    markPasswordConfigured: () => { void passwordStatus.refresh(); },
+  }), [canUpload, passwordStatus, fileResults, progress, files, passwordGate, isPicking, mode, pickFiles, providerId, providers, removeFile, request.error, request.isLoading, selectionError, setMode, setProvider, statusMessage, upload, clearFiles]);
 }

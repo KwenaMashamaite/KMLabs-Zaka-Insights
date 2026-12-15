@@ -1,6 +1,11 @@
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { useCallback } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+import { ActionButton } from '../../../../shared/components/ActionButton';
+import { BottomSheet } from '../../../../shared/components/BottomSheet';
+import { SelectField } from '../../../../shared/components/SelectField';
+import { SheetAction } from '../../../../shared/components/SheetAction';
+import { SegmentedTabs } from '../../../../shared/components/SegmentedTabs';
 import { Panel } from '../../../../shared/components/Panel';
 import { Screen } from '../../../../shared/components/Screen';
 import { ScreenHeader } from '../../../../shared/components/ScreenHeader';
@@ -16,6 +21,21 @@ import { formatMoney, formatTransactionPeriod } from '../../viewmodels/transacti
 import { ledgerSummary } from '../../viewmodels/transactionLedgerPresentation';
 import { loadTransactionLedger } from '../../viewmodels/loadTransactionLedger';
 
+import type { LedgerGraphKind } from '../../models/LedgerGraphKind';
+import { ledgerGraphSeries } from '../../viewmodels/ledgerGraphSeries';
+import { LedgerGraph } from '../components/LedgerGraph';
+
+const graphs: Array<{ key: LedgerGraphKind; label: string }> = [
+  { key: 'cash', label: 'Cash flow' }, { key: 'income', label: 'Money in by category' },
+  { key: 'spending', label: 'Money out by category' }, { key: 'fees', label: 'Fees by category' },
+  { key: 'net', label: 'Net movement' }, { key: 'daily', label: 'Daily spend' },
+  { key: 'balance', label: 'Comparable balance' }, { key: 'volume', label: 'Transaction volume' },
+  { key: 'average', label: 'Average transaction value' },
+];
+
+const monthLabel = new Intl.DateTimeFormat('en-ZA', { month: 'short', year: 'numeric', timeZone: 'UTC' });
+const dayLabel = new Intl.DateTimeFormat('en-ZA', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+
 interface TransactionLedgerSummaryViewProps {
   client: ITransactionsApiClient;
   navigation: NativeStackNavigationProp<TransactionStackParamList, 'Summary'>;
@@ -26,19 +46,62 @@ interface TransactionLedgerSummaryViewProps {
 
 export function TransactionLedgerSummaryView({ client, navigation, filter, summaries, searchActive }: TransactionLedgerSummaryViewProps) {
   const { colors } = useAppTheme();
+  const [graph, setGraph] = useState<LedgerGraphKind>();
+  const [picker, setPicker] = useState(false);
+  const [display, setDisplay] = useState<'line' | 'bar'>('line');
   const load = useCallback(async (signal: AbortSignal) => {
     const result = await loadTransactionLedger(client, filter, filter, signal, undefined);
-    return result.summaries;
+    return result;
   }, [client, filter]);
   const { refresh, ...snapshot } = useLoadBoundary(JSON.stringify(filter), load);
   const refreshControl = useLoadRefreshControl(snapshot.activity === 'initial' ? 'refresh' : snapshot.activity, () => void refresh());
-  const currentSummaries = snapshot.data ?? summaries;
+  const currentSummaries = snapshot.data?.summaries ?? summaries;
   const state = { ...snapshot, data: currentSummaries };
+  const points = useMemo(() => graph && snapshot.data ? ledgerGraphSeries(graph, snapshot.data.transactions, snapshot.data.summaries) : [], [graph, snapshot.data]);
+  const graphTitle = graphs.find(({ key }) => key === graph)?.label ?? '';
+  const isCategory = graph === 'income' || graph === 'spending' || graph === 'fees';
+  const potentiallyLine = graph === 'net' || graph === 'daily' || graph === 'balance';
+  const graphSelector = <BottomSheet visible={picker} title="Choose a graph" onClose={() => setPicker(false)}
+    footer={<ActionButton label="Close" variant="secondary" onPress={() => setPicker(false)} />}>
+    {graphs.map(({ key, label }) => <SheetAction key={key} icon="chart" label={label}
+      onPress={() => { setGraph(key); setPicker(false); }} />)}
+  </BottomSheet>;
   const moneyOut = ledgerSummary(currentSummaries, 'out');
   const categories = [...(moneyOut?.items ?? [])].sort((a, b) => Math.abs(b.amount) - Math.abs(a.amount)).slice(0, 3);
 
+  if (graph) return (
+    <Screen backdrop="home" header={<ScreenHeader title="Transaction insights" subtitle={formatTransactionPeriod(filter, true) + ' · Active ledger filters'}
+      onBack={() => setGraph(undefined)} />} refreshControl={refreshControl}
+      footer={<ActionButton label="Back to summary" onPress={() => setGraph(undefined)} />}>
+      <View style={styles.content}>
+        <SelectField label="Graph" value={graphTitle} expanded={picker} onPress={() => setPicker(true)} />
+        {potentiallyLine ? <SegmentedTabs label="Chart view" value={display} onChange={setDisplay}
+          options={[{ value: 'line', label: 'Line' }, { value: 'bar', label: 'Bars' }]} /> : null}
+        {searchActive ? <Text style={[typography.caption, { color: colors.muted }]}>Description search applies to the ledger list.</Text> : null}
+        <LoadBoundary state={snapshot} empty={!points.length} loadingLabel="Loading chart data"
+          failureTitle="Couldn’t load chart data" emptyTitle="No chart data"
+          emptyMessage={graph === 'balance' ? 'No comparable imported balances are available for this period.' : 'The current ledger filters do not contain data for this chart.'}
+          emptyActionLabel="Choose a graph" onEmptyAction={() => setPicker(true)} onRetry={() => void refresh()}>
+          {points.length ? <LedgerGraph title={graphTitle} points={points}
+            note={graph === 'balance' ? 'Uses the latest imported balance per account in months with comparable account coverage.' : undefined}
+            valueLabel={graph === 'volume' ? (value) => new Intl.NumberFormat('en-ZA').format(value) : formatMoney}
+            pointLabel={isCategory ? (value) => value : (value) => graph === 'daily'
+              ? dayLabel.format(new Date(value + 'T12:00:00Z'))
+              : monthLabel.format(new Date(value + '-01T12:00:00Z'))}
+            seriesLabels={graph === 'cash' ? ['Money in', 'Money out'] : undefined}
+            line={potentiallyLine && display === 'line'} /> : null}
+        </LoadBoundary>
+      </View>
+      {picker ? graphSelector : null}
+    </Screen>
+  );
+
   return (
     <Screen backdrop="home" header={<ScreenHeader title="Summary" subtitle={formatTransactionPeriod(filter, true) + ' · Active ledger filters'} onBack={() => navigation.goBack()} />} refreshControl={refreshControl}>
+      <View style={styles.content}>
+        <ActionButton label="Choose a graph" icon="chart" variant="secondary" onPress={() => setPicker(true)} />
+        <Text style={[typography.caption, { color: colors.muted }]}>Agent insights are not available in this view.</Text>
+      </View>
       <LoadBoundary state={state} empty={currentSummaries.length === 0}
         loadingLabel="Loading summary" failureTitle="Couldn’t load summary"
         emptyTitle="No summary available" emptyMessage="Choose a period with imported transactions to see its summary."
@@ -68,6 +131,7 @@ export function TransactionLedgerSummaryView({ client, navigation, filter, summa
           ) : null}
         </View>
       </LoadBoundary>
+      {picker ? graphSelector : null}
     </Screen>
   );
 }

@@ -7,6 +7,7 @@ import { FeedbackNotice } from '../../../../shared/feedback/FeedbackNotice';
 interface SalaryActionSheetProps {
   deleteError?: string | null;
   deleting?: boolean;
+  hasRetainedPdf?: boolean;
   onCancel: () => void;
   onDelete: () => void;
   onViewDocument?: () => void;
@@ -16,14 +17,15 @@ interface SalaryActionSheetProps {
   visible: boolean;
 }
 
-export function SalaryActionSheet({ deleteError, deleting, onCancel, onDelete, onViewDocument,
+export function SalaryActionSheet({ deleteError, deleting, hasRetainedPdf, onCancel, onDelete, onViewDocument,
   paySlipMonth, provider, showDeleteConfirmation, visible }: SalaryActionSheetProps) {
   const subtitle = `${provider} · ${paySlipMonth}`;
 
   if (showDeleteConfirmation) return (
     <ConfirmationSheet visible={visible} eyebrow="Payslip" title="Delete payslip?" subtitle={subtitle}
       danger busy={deleting} confirmLabel="Delete payslip" onCancel={onCancel} onConfirm={onDelete}>
-      <FeedbackNotice title="This can’t be undone" message="The imported payslip and any retained PDF will be removed." tone="warning" compact />
+      <FeedbackNotice title="This can’t be undone" message={hasRetainedPdf
+        ? "The imported payslip and its retained PDF will be removed." : "The imported payslip will be removed."} tone="warning" compact />
       {deleteError ? <FeedbackNotice title={deleteError} compact /> : null}
     </ConfirmationSheet>
   );

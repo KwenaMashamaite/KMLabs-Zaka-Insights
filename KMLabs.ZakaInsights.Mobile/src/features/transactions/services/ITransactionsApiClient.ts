@@ -1,3 +1,6 @@
+import type { UpdateNameRuleRequest } from '../models/UpdateNameRuleRequest';
+import type { PersonalTransferRule } from '../models/PersonalTransferRule';
+import type { SystemTransferRule } from '../models/SystemTransferRule';
 import {
   CustomTransactionCategory,
   ProviderCategory,
@@ -22,12 +25,16 @@ import type { GroupingCategoryRule } from '../models/GroupingCategoryRule';
 import type { SaveGroupingCategoryRequest } from '../models/SaveGroupingCategoryRequest';
 
 export interface ITransactionsApiClient {
+  getPersonalTransferRules(signal: AbortSignal): Promise<PersonalTransferRule[]>;
+  getSystemTransferRules(signal: AbortSignal): Promise<SystemTransferRule[]>;
   getAccounts(signal: AbortSignal): Promise<TransactionAccount[]>;
   queryTransactions(queries: ProviderTransactionQuery[], signal: AbortSignal): Promise<TransactionQueryResult>;
   getProviderCategories(provider: string, signal: AbortSignal): Promise<ProviderCategory[]>;
   getOverrideHistory(provider: string, transactionId: number, signal: AbortSignal): Promise<TransactionOverrideHistoryEntry[]>;
   getOverrideRules(signal: AbortSignal): Promise<TransactionOverrideRule[]>;
   removeOverrideRule(provider: string, ruleId: number, signal: AbortSignal): Promise<void>;
+  updateNameRule(provider: string, id: number, request: UpdateNameRuleRequest, signal: AbortSignal): Promise<void>;
+  deleteNameRule(provider: string, id: number, signal: AbortSignal): Promise<void>;
   getNameRules(signal: AbortSignal): Promise<TransactionNameRule[]>;
   updateDescriptionOverride(provider: string, transactionId: number, request: UpdateDescriptionOverrideRequest, signal: AbortSignal): Promise<TransactionRecord>;
   removeDescriptionOverride(provider: string, transactionId: number, applyToMatchingTransactions: boolean, signal: AbortSignal): Promise<TransactionRecord>;
@@ -46,4 +53,6 @@ export interface ITransactionsApiClient {
   getCategoryRuleOptions(signal: AbortSignal): Promise<TransactionCategoryRuleOptions[]>;
   getCustomCategories(signal: AbortSignal): Promise<CustomTransactionCategory[]>;
   createCustomCategory(name: string, signal: AbortSignal): Promise<CustomTransactionCategory>;
+  renameCustomCategory(id: number, name: string, signal: AbortSignal): Promise<CustomTransactionCategory>;
+  deleteCustomCategory(id: number, signal: AbortSignal): Promise<void>;
 }

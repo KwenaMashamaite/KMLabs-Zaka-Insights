@@ -7,6 +7,8 @@ import { SavingsApiClient } from '../services/SavingsApiClient';
 import { useSavingsAccounts } from '../viewmodels/useSavingsAccounts';
 import { SavingsBalanceBreakdownView } from './SavingsBalanceBreakdownView';
 import type { SavingsStackParamList } from './SavingsNavigation';
+import { SavingsGoalDetailView, SavingsGoalsView } from './SavingsGoalsView';
+import { SavingsContributionsView } from './SavingsContributionsView';
 import { SavingsView } from './SavingsView';
 
 const Stack = createNativeStackNavigator<SavingsStackParamList>();
@@ -27,9 +29,22 @@ export function SavingsNavigator({ session, onOpenUploads }: { session: AuthSess
           <SavingsView
             accounts={accounts}
             onOpenUploads={onOpenUploads}
+            onContributions={(accountKey) => navigation.navigate('Contributions', { accountKey })}
+            onGoals={(accountKey) => navigation.navigate('Goals', { accountKey })}
             onBreakdown={(accountKey) => navigation.navigate('BalanceBreakdown', { accountKey })}
           />
         )}
+      </Stack.Screen>
+      <Stack.Screen name="Contributions">
+        {({ navigation, route }) => <SavingsContributionsView client={client} accountKey={route.params.accountKey} onBack={navigation.goBack} />}
+      </Stack.Screen>
+      <Stack.Screen name="Goals">
+        {({ navigation, route }) => <SavingsGoalsView client={client} initialAccountKey={route.params.accountKey}
+          onOpen={(id, accountKey) => navigation.navigate('GoalDetail', { id, accountKey })} onBack={navigation.goBack} />}
+      </Stack.Screen>
+      <Stack.Screen name="GoalDetail">
+        {({ navigation, route }) => <SavingsGoalDetailView client={client} id={route.params.id}
+          accountKey={route.params.accountKey} onBack={navigation.goBack} />}
       </Stack.Screen>
       <Stack.Screen name="BalanceBreakdown">
         {({ navigation, route }) => (

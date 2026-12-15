@@ -4,6 +4,7 @@ import type { MoreStackParamList } from './MoreNavigation';
 const destinationRoutes: Record<MoreDestinationId, keyof MoreStackParamList> = {
   salary: 'Salary',
   uploads: 'Uploads',
+  insights: 'Insights',
 };
 
 interface TabRoute {
@@ -25,6 +26,8 @@ export function getActiveMoreDestination(state: { index: number; routes: readonl
   if (name === 'Salary') {
     return 'salary';
   }
+
+  if (name === 'Insights') return 'insights';
 
   if (name === 'Uploads') {
     return 'uploads';

@@ -1,3 +1,6 @@
+import type { UpdateNameRuleRequest } from '../models/UpdateNameRuleRequest';
+import type { PersonalTransferRule } from '../models/PersonalTransferRule';
+import type { SystemTransferRule } from '../models/SystemTransferRule';
 import { ApiHttpClient } from '../../../shared/http/ApiHttpClient';
 import { ApiHttpError } from '../../../shared/http/ApiHttpError';
 import { ApiHttpResponse } from '../../../shared/http/models/ApiHttpResponse';
@@ -49,6 +52,14 @@ export class TransactionsApiClient implements ITransactionsApiClient {
     );
   }
 
+  public async getPersonalTransferRules(signal: AbortSignal): Promise<PersonalTransferRule[]> {
+    return this.requireData(await this.request<PersonalTransferRule[]>('/api/financial-data/transfer-rules', 'GET', undefined, signal), 'Transfer rules were not returned by the API.');
+  }
+
+  public async getSystemTransferRules(signal: AbortSignal): Promise<SystemTransferRule[]> {
+    return this.requireData(await this.request<SystemTransferRule[]>('/api/financial-data/system-transfer-rules', 'GET', undefined, signal), 'System transfer rules were not returned by the API.');
+  }
+
   public async getProviderCategories(provider: string, signal: AbortSignal): Promise<ProviderCategory[]> {
     return this.requireData(await this.request<ProviderCategory[]>(`/api/financial-data/providers/${encodeURIComponent(provider)}/transaction-categories`, 'GET', undefined, signal), 'Categories were not returned by the API.');
   }
@@ -65,8 +76,16 @@ export class TransactionsApiClient implements ITransactionsApiClient {
     await this.mutate(`/api/financial-data/providers/${encodeURIComponent(provider)}/transaction-override-rules/${ruleId}`, 'DELETE', undefined, signal);
   }
 
+  public async updateNameRule(provider: string, id: number, request: UpdateNameRuleRequest, signal: AbortSignal): Promise<void> {
+    await this.mutate(`/api/financial-data/providers/${encodeURIComponent(provider)}/transaction-name-rules/${id}`, 'PUT', request, signal);
+  }
+
+  public async deleteNameRule(provider: string, id: number, signal: AbortSignal): Promise<void> {
+    await this.mutate(`/api/financial-data/providers/${encodeURIComponent(provider)}/transaction-name-rules/${id}`, 'DELETE', undefined, signal);
+  }
+
   public async getNameRules(signal: AbortSignal): Promise<TransactionNameRule[]> {
-    return this.requireData(await this.request<TransactionNameRule[]>('/api/financial-data/transaction-name-rules', 'GET', undefined, signal), 'Description rules were not returned by the API.');
+    return this.requireData(await this.request<TransactionNameRule[]>('/api/financial-data/transaction-name-rules', 'GET', undefined, signal), 'Transaction name rules were not returned by the API.');
   }
 
   public async updateDescriptionOverride(provider: string, transactionId: number, request: UpdateDescriptionOverrideRequest, signal: AbortSignal): Promise<TransactionRecord> {
@@ -150,6 +169,14 @@ export class TransactionsApiClient implements ITransactionsApiClient {
 
   public async createCustomCategory(name: string, signal: AbortSignal): Promise<CustomTransactionCategory> {
     return this.requireData(await this.request<CustomTransactionCategory>('/api/transaction-categories/custom', 'POST', { name }, signal), 'The custom category was not created.');
+  }
+
+  public async renameCustomCategory(id: number, name: string, signal: AbortSignal): Promise<CustomTransactionCategory> {
+    return this.requireData(await this.request<CustomTransactionCategory>(`/api/transaction-categories/custom/${id}`, 'PUT', { name }, signal), 'The custom category was not renamed.');
+  }
+
+  public async deleteCustomCategory(id: number, signal: AbortSignal): Promise<void> {
+    await this.mutate(`/api/transaction-categories/custom/${id}`, 'DELETE', undefined, signal);
   }
 
   private async mutate(path: string, method: 'PUT' | 'DELETE', body: unknown, signal: AbortSignal): Promise<void> {

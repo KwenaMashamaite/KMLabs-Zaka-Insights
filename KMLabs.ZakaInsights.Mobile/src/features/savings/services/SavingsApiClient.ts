@@ -1,3 +1,5 @@
+import type { SavingsContribution } from '../models/SavingsContribution';
+import type { SavingsGoal } from '../models/SavingsGoal';
 import { ApiHttpClient } from '../../../shared/http/ApiHttpClient';
 import { ApiHttpError } from '../../../shared/http/ApiHttpError';
 import type { SavingsAccount } from '../models/SavingsAccount';
@@ -10,6 +12,34 @@ interface SavingsAccountsResponse {
 
 export class SavingsApiClient implements ISavingsApiClient {
   public constructor(private readonly http: ApiHttpClient) {}
+
+  public async getGoals(signal: AbortSignal): Promise<SavingsGoal[]> {
+    const reply = await this.http.request('/api/savings/goals', 'GET', undefined, signal);
+    if (!reply.ok) throw new ApiHttpError('Savings goals could not be loaded.', reply.status);
+    try {
+      const envelope = JSON.parse(reply.body.replace(/^\uFEFF/, '').trim());
+      if (!envelope?.success || !Array.isArray(envelope.data) || envelope.data.some((goal: SavingsGoal) =>
+        !goal || !Number.isSafeInteger(goal.id) || !Array.isArray(goal.targets) || typeof goal.accountNumber !== 'string' ||
+        typeof goal.accountName !== 'string' || typeof goal.name !== 'string' || typeof goal.status !== 'string' ||
+        !Number.isFinite(goal.savedAmount) || !Number.isFinite(goal.targetAmount))) throw new Error('Invalid savings goals.');
+      return envelope.data as SavingsGoal[];
+    } catch {
+      throw new ApiHttpError('Savings goals could not be loaded.', reply.status);
+    }
+  }
+
+  public async getContributions(signal: AbortSignal): Promise<SavingsContribution[]> {
+    const response = await this.http.request('/api/savings/contributions', 'GET', undefined, signal);
+    if (!response.ok) throw new ApiHttpError('Savings contributions could not be loaded.', response.status);
+    const payload: { success?: boolean; data?: SavingsContribution[] } = JSON.parse(response.body.replace(/^\uFEFF/, ''));
+    if (payload?.success !== true || !Array.isArray(payload.data) || payload.data.some((row) =>
+      !row || typeof row.accountNumber !== 'string' || !row.accountNumber || typeof row.accountName !== 'string'
+      || typeof row.date !== 'string' || !Number.isFinite(Date.parse(row.date)) || !Number.isFinite(row.amount)
+      || row.amount <= 0 || !Number.isSafeInteger(Math.round(row.amount * 100)))) {
+      throw new ApiHttpError('Savings contributions were not returned by the API.', response.status);
+    }
+    return payload.data;
+  }
 
   public async getAccounts(signal: AbortSignal): Promise<SavingsAccount[]> {
     const response = await this.http.request('/api/savings/accounts', 'GET', undefined, signal);
