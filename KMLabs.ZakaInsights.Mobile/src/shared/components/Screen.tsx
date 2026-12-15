@@ -47,8 +47,10 @@ export function Screen({
           {header}
           {scroll ? (
             <ScrollView
-              contentContainerStyle={[styles.content, contentStyle]}
+              alwaysBounceVertical={refreshControl ? true : undefined}
+              contentContainerStyle={[styles.content, refreshControl && styles.fillContent, contentStyle]}
               keyboardShouldPersistTaps="handled"
+              overScrollMode={refreshControl ? 'always' : 'auto'}
               refreshControl={refreshControl}
               showsVerticalScrollIndicator={false}
               style={styles.safeArea}
@@ -69,6 +71,7 @@ const styles = StyleSheet.create({
   viewport: { flex: 1, overflow: 'hidden' },
   safeArea: { flex: 1 },
   content: { paddingHorizontal: spacing.screen, paddingBottom: spacing.xxl },
+  fillContent: { flexGrow: 1 },
   footer: {
     borderTopWidth: StyleSheet.hairlineWidth,
     paddingHorizontal: spacing.screen,
