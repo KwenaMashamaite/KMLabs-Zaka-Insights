@@ -94,6 +94,8 @@ export function TransactionsLedgerView({ client, navigation, filter, routeKey }:
                 navigation.replace('DerivedCategories');
               } else if (tab === 'overrides') {
                 navigation.replace('FutureOverrides');
+              } else if (tab === 'transfers') {
+                navigation.navigate('TransferRules');
               }
             }} />
             <SearchField accessibilityLabel="Search descriptions" onChangeText={viewModel.setSearch} placeholder="Search descriptions" value={viewModel.search} />

@@ -1,3 +1,5 @@
+import type { PersonalTransferRule } from '../models/PersonalTransferRule';
+import type { SystemTransferRule } from '../models/SystemTransferRule';
 import { ApiHttpClient } from '../../../shared/http/ApiHttpClient';
 import { ApiHttpError } from '../../../shared/http/ApiHttpError';
 import { ApiHttpResponse } from '../../../shared/http/models/ApiHttpResponse';
@@ -47,6 +49,14 @@ export class TransactionsApiClient implements ITransactionsApiClient {
       await this.request<TransactionQueryResult>('/api/financial-data/transactions/query', 'POST', { queries }, signal),
       'Transactions were not returned by the API.',
     );
+  }
+
+  public async getPersonalTransferRules(signal: AbortSignal): Promise<PersonalTransferRule[]> {
+    return this.requireData(await this.request<PersonalTransferRule[]>('/api/financial-data/transfer-rules', 'GET', undefined, signal), 'Transfer rules were not returned by the API.');
+  }
+
+  public async getSystemTransferRules(signal: AbortSignal): Promise<SystemTransferRule[]> {
+    return this.requireData(await this.request<SystemTransferRule[]>('/api/financial-data/system-transfer-rules', 'GET', undefined, signal), 'System transfer rules were not returned by the API.');
   }
 
   public async getProviderCategories(provider: string, signal: AbortSignal): Promise<ProviderCategory[]> {
