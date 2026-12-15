@@ -1,3 +1,5 @@
+import type { PetrolCardTransaction } from './PetrolCardTransaction';
+
 /** Statement fields used by the petrol-card list. */
 export interface PetrolCardStatement {
   id: number;
@@ -6,4 +8,6 @@ export interface PetrolCardStatement {
   totalAmount: number;
   uploadedAtUtc: string;
   documentId?: number | null;
+  usage?: { litresFuelled: number; kilometresCovered: number } | null;
+  transactions?: PetrolCardTransaction[];
 }

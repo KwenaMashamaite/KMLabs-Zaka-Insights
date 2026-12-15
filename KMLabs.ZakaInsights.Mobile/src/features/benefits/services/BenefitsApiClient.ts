@@ -15,7 +15,10 @@ export class BenefitsApiClient {
         || !card.provider.trim() || !Array.isArray(card.statements) || card.statements.some((statement) =>
           !statement || !Number.isInteger(statement.id) || typeof statement.statementMonth !== 'string'
           || !Number.isFinite(Date.parse(statement.statementMonth)) || typeof statement.companyName !== 'string'
-          || !Number.isFinite(statement.totalAmount)))) {
+          || !Number.isFinite(statement.totalAmount) || (statement.transactions !== undefined
+            && (!Array.isArray(statement.transactions) || statement.transactions.some((tx) => !tx || !Number.isInteger(tx.id)
+              || typeof tx.transactionDate !== 'string' || !Number.isFinite(Date.parse(tx.transactionDate))
+              || typeof tx.description !== 'string' || !Number.isFinite(tx.totalAmount))))))) {
       throw new Error('The petrol-card statement response is incomplete.');
     }
     return payload.data;
