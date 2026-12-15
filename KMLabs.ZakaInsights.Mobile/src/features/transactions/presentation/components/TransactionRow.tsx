@@ -18,7 +18,7 @@ export function TransactionRow({ styles, transaction, onPress, onSplit, rowRef }
   const category = transaction.categoryOverride || transaction.category;
   return <Pressable ref={rowRef} accessibilityRole="button" onPress={onPress} style={styles.transactionCard}>
     <View style={styles.transactionCardHeader}>
-      <Text numberOfLines={2} style={styles.transactionDescription}>{description}</Text>
+      <Text style={styles.transactionDescription}>{description}</Text>
       <Text style={[styles.transactionAmount, isMoneyIn && styles.positiveValue]}>{isMoneyIn ? '+' : '−'}{formatMoney(absoluteAmountFor(transaction))}</Text>
     </View>
     <Text style={styles.transactionMeta}>{category} · {transaction.provider} · {formatShortDate(transaction.date)}</Text>

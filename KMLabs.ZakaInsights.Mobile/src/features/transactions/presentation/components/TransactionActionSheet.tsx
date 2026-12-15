@@ -172,6 +172,6 @@ const actionLabels = {
 const layout = StyleSheet.create({
   summary: { marginBottom: spacing.md, gap: spacing.xs },
   summaryRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', gap: spacing.sm },
-  name: { ...typography.body, flexGrow: 1, flexShrink: 1, fontWeight: '800' },
-  amount: { ...typography.body, fontWeight: '800' },
+  name: { ...typography.contentHeading, flexGrow: 1, flexShrink: 1 },
+  amount: { ...typography.contentHeading },
 });

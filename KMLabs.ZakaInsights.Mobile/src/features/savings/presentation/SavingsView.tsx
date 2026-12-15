@@ -6,7 +6,7 @@ import { ScreenHeader } from '../../../shared/components/ScreenHeader';
 import { LoadBoundary } from '../../../shared/feedback/LoadBoundary';
 import { useLoadRefreshControl } from '../../../shared/feedback/useLoadRefreshControl';
 import { useAppTheme } from '../../../theme/AppThemeProvider';
-import { spacing } from '../../../theme/layoutTokens';
+import { spacing, typography } from '../../../theme/layoutTokens';
 
 import { savingsAccountKey, savingsAccountLabel, savingsBalances } from '../viewmodels/savingsBalances';
 import { useSavingsAccounts } from '../viewmodels/useSavingsAccounts';
@@ -89,6 +89,6 @@ export function SavingsView({ accounts: accountState, onOpenUploads, onBreakdown
 
 const styles = StyleSheet.create({
   content: { gap: spacing.md },
-  title: { fontSize: 18, fontWeight: '900' },
+  title: { ...typography.contentHeading },
   list: { gap: spacing.sm },
 });

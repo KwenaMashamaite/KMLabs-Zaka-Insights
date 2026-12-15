@@ -69,9 +69,9 @@ const styles = StyleSheet.create({
     width: 44,
   },
   backGlyph: { fontSize: 28, lineHeight: 32 },
-  brand: { ...typography.label, fontSize: 14 },
-  eyebrow: { ...typography.label, marginBottom: spacing.xs },
+  brand: { ...typography.body },
+  eyebrow: { ...typography.compactLabel, marginBottom: spacing.xs },
   titleRow: { alignItems: 'center', flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-  title: { ...typography.heading, flexShrink: 1 },
-  subtitle: { ...typography.caption, marginTop: spacing.xs },
+  title: { ...typography.screenTitle, flexShrink: 1 },
+  subtitle: { ...typography.bodyLarge, marginTop: spacing.xs },
 });

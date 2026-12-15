@@ -128,9 +128,9 @@ export function ChangeTransactionCategoryView({ client, navigation, transaction,
 const styles = StyleSheet.create({
   summary: { gap: spacing.xs },
   summaryRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', gap: spacing.sm },
-  name: { ...typography.body, flexGrow: 1, flexShrink: 1, fontWeight: '800' },
-  amount: { ...typography.body, fontWeight: '800' },
+  name: { ...typography.contentHeading, flexGrow: 1, flexShrink: 1 },
+  amount: { ...typography.contentHeading },
   group: { gap: spacing.sm, marginTop: spacing.md },
   detailRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: spacing.sm },
-  detailValue: { ...typography.caption, flexShrink: 1, fontWeight: '700' },
+  detailValue: { ...typography.body, flexShrink: 1, fontWeight: '700' },
 });

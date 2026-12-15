@@ -97,7 +97,7 @@ export function TransactionFiltersView({ client, navigation, filter }: Transacti
         <TextField label="Category" leadingIcon="search" placeholder="Any category" value={draft.category} onChangeText={(category) => update({ category })} />
         <TextField label="Description" placeholder="Any description" value={draft.description} onChangeText={(description) => update({ description })} />
         <View style={styles.fieldGroup}>
-          <Text style={[typography.label, { color: colors.muted }]}>Flow</Text>
+          <Text style={[typography.compactLabel, { color: colors.muted }]}>Flow</Text>
           <SegmentedTabs label="Flow" options={flowOptions} value={draft.flow ?? 'All'}
             onChange={(flow) => update({ flow: flow === 'All' ? undefined : flow })} />
         </View>
@@ -119,7 +119,7 @@ export function TransactionFiltersView({ client, navigation, filter }: Transacti
         ) : null}
         {advanced || advancedErrors ? (
           <View style={styles.fields}>
-            <Text accessibilityRole="header" style={[typography.label, { color: colors.muted }]}>Advanced filters</Text>
+            <Text accessibilityRole="header" style={[typography.compactLabel, { color: colors.muted }]}>Advanced filters</Text>
             <SelectField label="Sort transactions" value={ledgerSortLabel(draft.sort)} onPress={() => setSheet('sort')} />
             {measureBounds.slice(1).map(([minimum, maximum, label]) =>
               label !== 'Balance' || viewModel.singleAccount || draft.minimumBalance || draft.maximumBalance ? (

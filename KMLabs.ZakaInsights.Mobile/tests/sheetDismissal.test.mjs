@@ -11,9 +11,11 @@ test('header drag begins only for a deliberate downward gesture', () => {
 });
 
 test('dismissal accepts a long drag or a short downward fling', () => {
-  assert.equal(getSheetDismissal('drag', true, false, { dx: 0, dy: 72, vy: 0 }), 'close');
-  assert.equal(getSheetDismissal('drag', true, false, { dx: 2, dy: 20, vy: 0.8 }), 'close');
-  assert.equal(getSheetDismissal('drag', true, false, { dx: 0, dy: 19, vy: 2 }), 'none');
+  assert.equal(getSheetDismissal('drag', true, false, { dx: 0, dy: 110, vy: 0 }), 'none');
+  assert.equal(getSheetDismissal('drag', true, false, { dx: 0, dy: 111, vy: 0 }), 'close');
+  assert.equal(getSheetDismissal('drag', true, false, { dx: 2, dy: 20, vy: 0.9 }), 'none');
+  assert.equal(getSheetDismissal('drag', true, false, { dx: 2, dy: 20, vy: 0.91 }), 'close');
+  assert.equal(getSheetDismissal('drag', true, false, { dx: 0, dy: 0, vy: 2 }), 'none');
   assert.equal(getSheetDismissal('drag', true, false, { dx: 0, dy: 40, vy: 0.2 }), 'none');
 });
 

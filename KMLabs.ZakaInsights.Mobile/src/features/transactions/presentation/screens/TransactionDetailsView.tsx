@@ -54,8 +54,8 @@ export function TransactionDetailsView({ navigation, transaction }: TransactionD
 
 const styles = StyleSheet.create({
   summary: { marginBottom: spacing.md, gap: spacing.xs },
-  name: { ...typography.body, fontWeight: '800' },
-  amount: { ...typography.heading },
+  name: { ...typography.contentHeading },
+  amount: { ...typography.screenTitle },
   row: { gap: spacing.xs, paddingVertical: spacing.sm },
   value: { ...typography.body, fontWeight: '600' },
 });

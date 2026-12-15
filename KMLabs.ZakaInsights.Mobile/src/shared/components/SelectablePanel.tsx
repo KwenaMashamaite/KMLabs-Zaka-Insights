@@ -29,7 +29,7 @@ export function SelectablePanel({ label, description, selected, onPress, multipl
       <Panel variant={selected ? 'selected' : 'default'} style={[styles.panel, focused && { borderColor: colors.text, borderWidth: 2 }]}>
         <View style={styles.copy}>
           <Text style={[styles.label, { color: colors.text }]}>{label}</Text>
-          {description ? <Text style={[typography.caption, { color: colors.muted }]}>{description}</Text> : null}
+          {description ? <Text style={[typography.body, { color: colors.muted }]}>{description}</Text> : null}
         </View>
         {selected ? <ControlIcon name="check" color={colors.text} /> : null}
       </Panel>
@@ -41,6 +41,6 @@ const styles = StyleSheet.create({
   option: { marginBottom: spacing.xs },
   panel: { alignItems: 'center', flexDirection: 'row', gap: spacing.sm, minHeight: 48, paddingVertical: spacing.sm },
   copy: { flex: 1 },
-  label: { ...typography.body, fontWeight: '700' },
+  label: { ...typography.segment } ,
   pressed: { opacity: 0.78 },
 });

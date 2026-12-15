@@ -1,4 +1,6 @@
-import { Modal, Pressable, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
+import { ActionButton } from '../../../../shared/components/ActionButton';
+import { BottomSheet } from '../../../../shared/components/BottomSheet';
 import { UploadProviderOption } from '../../models/UploadApiTypes';
 import { UploadStyles } from '../uploadStyles';
 
@@ -13,5 +15,20 @@ interface UploadProviderSheetProps {
 }
 
 export function UploadProviderSheet({ visible, selectedProviderId, providers, label, onClose, onSelect, styles }: UploadProviderSheetProps) {
-  return <Modal animationType="slide" onRequestClose={onClose} transparent visible={visible}><Pressable onPress={onClose} style={styles.modalBackdrop}><Pressable onPress={(event) => event.stopPropagation()} style={styles.providerSheet}><View style={styles.sheetHandle} /><Text style={styles.sheetEyebrow}>{label}</Text><Text style={styles.sheetTitle}>Choose a provider</Text><View style={styles.providerOptions}>{providers.map((provider, index) => { const selected = provider.id === selectedProviderId; return <Pressable key={provider.id} onPress={() => { onSelect(provider.id); onClose(); }} style={[styles.providerOption, selected && styles.providerOptionSelected, index === providers.length - 1 && styles.providerOptionLast]}><Text style={styles.providerOptionText}>{provider.name}</Text>{selected ? <View style={styles.providerOptionCheck}><Text style={styles.providerOptionCheckText}>✓</Text></View> : null}</Pressable>; })}</View><Pressable onPress={onClose} style={styles.sheetCancel}><Text style={styles.sheetCancelText}>Cancel</Text></Pressable></Pressable></Pressable></Modal>;
+  return (
+    <BottomSheet visible={visible} title="Choose a provider" eyebrow={label} onClose={onClose}
+      footer={<ActionButton label="Cancel" variant="secondary" onPress={onClose} />}>
+      {providers.map((provider, index) => {
+        const selected = provider.id === selectedProviderId;
+        return (
+          <Pressable key={provider.id} accessibilityRole="radio" accessibilityState={{ checked: selected }}
+            onPress={() => { onSelect(provider.id); onClose(); }}
+            style={[styles.providerOption, selected && styles.providerOptionSelected, index === providers.length - 1 && styles.providerOptionLast]}>
+            <Text style={styles.providerOptionText}>{provider.name}</Text>
+            {selected ? <View style={styles.providerOptionCheck}><Text style={styles.providerOptionCheckText}>✓</Text></View> : null}
+          </Pressable>
+        );
+      })}
+    </BottomSheet>
+  );
 }

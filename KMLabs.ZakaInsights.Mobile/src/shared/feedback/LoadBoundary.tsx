@@ -67,7 +67,7 @@ const styles = StyleSheet.create({
   content: { gap: spacing.md },
   empty: { gap: spacing.xs },
   icon: { alignItems: 'center', borderRadius: 8, height: 32, justifyContent: 'center', marginBottom: spacing.xs, width: 32 },
-  title: { ...typography.body, fontWeight: '800' },
-  copy: typography.caption,
+  title: { ...typography.contentHeading },
+  copy: typography.body,
   action: { alignSelf: 'flex-start', marginTop: spacing.sm },
 });

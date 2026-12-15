@@ -1,3 +1,4 @@
+import { useReducedMotion } from '../../../shared/motion/useReducedMotion';
 import { useMemo } from 'react';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { AuthTokenResponse } from '../models/AuthApiTypes';
@@ -27,6 +28,7 @@ interface AuthNavigatorProps {
 }
 
 export function AuthNavigator({ onSplashComplete, onAuthenticated, skipStartup }: AuthNavigatorProps) {
+  const reducedMotion = useReducedMotion();
   const { colors, themeMode } = useAppTheme();
   const styles = useMemo(() => createAuthStyles(colors), [colors]);
   const startupViewModel = useAuthStartupViewModel({ onSplashComplete, skipStartup });
@@ -53,7 +55,7 @@ export function AuthNavigator({ onSplashComplete, onAuthenticated, skipStartup }
   }
 
   return (
-    <Stack.Navigator initialRouteName={startupViewModel.initialRoute.name} screenOptions={{ headerShown: false }}>
+    <Stack.Navigator initialRouteName={startupViewModel.initialRoute.name} screenOptions={{ headerShown: false, animation: reducedMotion ? 'none' : 'default' }}>
       <Stack.Screen
         name="Intro"
         initialParams={startupViewModel.initialRoute.name === 'Intro' ? startupViewModel.initialRoute.params : undefined}

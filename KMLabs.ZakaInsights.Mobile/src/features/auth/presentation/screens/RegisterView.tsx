@@ -210,6 +210,6 @@ const local = StyleSheet.create({
   stacked: { flexDirection: 'column' },
   column: { flex: 1, minWidth: 0 },
   fullWidth: { flex: 0, width: '100%' },
-  googleMark: { color: '#4285F4', fontSize: 19, fontWeight: '900', left: spacing.lg, position: 'absolute', top: 10 },
+  googleMark: { color: '#4285F4', fontSize: 19, fontWeight: '800', left: spacing.lg, position: 'absolute', top: 10 },
   footer: { marginTop: spacing.lg, ...typography.caption },
 });
