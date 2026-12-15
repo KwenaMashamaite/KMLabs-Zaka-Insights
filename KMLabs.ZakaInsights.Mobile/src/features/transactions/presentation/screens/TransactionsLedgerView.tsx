@@ -45,7 +45,7 @@ export function TransactionsLedgerView({ client, navigation, filter, routeKey }:
       void viewModel.refresh();
     }
   }, [viewModel.refresh, viewModel.updateTransaction]);
-  useTransactionChangeListener(routeKey, handleChange);
+  useTransactionChangeListener(routeKey, handleChange, viewModel.refresh);
   const refreshControl = useLoadRefreshControl(viewModel.state.activity, () => void viewModel.refresh());
   const byDate = viewModel.filter.sort.sortBy === 1;
   const sections = useMemo(() => byDate ? groupLedgerByDate(viewModel.visibleTransactions) :
@@ -133,7 +133,7 @@ export function TransactionsLedgerView({ client, navigation, filter, routeKey }:
           onClose={() => sheet.close()}
           onNavigate={(route, transaction) => {
             sheet.close(false);
-            if (route === 'EditDescription' || route === 'ChangeCategory') {
+            if (route === 'EditDescription' || route === 'ChangeCategory' || route === 'Split') {
               navigation.navigate(route, { transaction, originRouteKey: routeKey });
             } else {
               navigation.navigate(route, { transaction });

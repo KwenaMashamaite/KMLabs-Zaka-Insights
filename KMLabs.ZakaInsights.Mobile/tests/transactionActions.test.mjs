@@ -26,7 +26,7 @@ test('actions reflect split, override and amount eligibility', () => {
   assert.deepEqual(availableTransactionActions(record(2, { isSplitParent: true })),
     ['split', 'splitLines', 'history', 'details']);
   assert.deepEqual(availableTransactionActions(record(3, { parentTransactionId: 2 })),
-    ['description', 'category', 'history', 'details']);
+    ['editSplitLine', 'description', 'category', 'history', 'details']);
   assert.deepEqual(availableTransactionActions(record(4, { descriptionOverride: 'Coffee', categoryOverride: 'Food' })),
     ['split', 'description', 'category', 'revertDescription', 'revertCategory', 'history', 'details']);
   assert.deepEqual(availableTransactionActions(record(5, { moneyOut: 0.01, descriptionOverride: '  ', categoryOverride: 'Food' })),
@@ -41,7 +41,7 @@ test('each existing destination receives the exact selected provider and record'
   const second = record(17, { provider: 'Bank B', accountNumber: '99990000' });
   const child = record(18, { parentTransactionId: 17 });
   for (const selected of [first, second, child]) {
-    const expected = { split: 'Split', description: 'EditDescription', category: 'ChangeCategory', history: 'OverrideHistory', details: 'Details' };
+    const expected = { split: 'Split', editSplitLine: 'Split', description: 'EditDescription', category: 'ChangeCategory', history: 'OverrideHistory', details: 'Details' };
     for (const action of availableTransactionActions(selected)) {
       const destination = transactionActionDestination(action, selected);
       if (expected[action]) {

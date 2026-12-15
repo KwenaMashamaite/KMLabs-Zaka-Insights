@@ -8,7 +8,7 @@ export type TransactionStackParamList = {
   Details: { transaction: TransactionRecord };
   ChangeCategory: { transaction: TransactionRecord; originRouteKey: string };
   EditDescription: { transaction: TransactionRecord; originRouteKey: string };
-  Split: { transaction: TransactionRecord };
+  Split: { transaction: TransactionRecord; originRouteKey: string };
   OverrideHistory: { transaction: TransactionRecord };
   DerivedCategories: undefined;
   CategoryBreakdown: { category: string; month: string };

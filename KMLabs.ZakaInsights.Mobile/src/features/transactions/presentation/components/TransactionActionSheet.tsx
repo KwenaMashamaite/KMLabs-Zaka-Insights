@@ -160,6 +160,7 @@ export function TransactionActionSheet({ client, transaction, onClose, onNavigat
 
 const actionLabels = {
   split: { icon: 'split', label: 'Split transaction' },
+  editSplitLine: { icon: 'edit', label: 'Edit split line' },
   splitLines: { icon: 'receipt', label: 'Open a split line' },
   description: { icon: 'edit', label: 'Edit description' },
   category: { icon: 'category', label: 'Edit category' },
