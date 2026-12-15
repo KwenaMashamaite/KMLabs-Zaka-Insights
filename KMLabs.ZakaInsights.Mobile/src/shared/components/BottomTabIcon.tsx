@@ -1,4 +1,4 @@
-import { Circle, Line, Path, Rect, Svg } from 'react-native-svg';
+import { Circle, Path, Svg } from 'react-native-svg';
 
 export type BottomTabIconName = 'home' | 'transactions' | 'budgets' | 'savings' | 'more';
 
@@ -8,15 +8,25 @@ interface BottomTabIconProps {
   size: number;
 }
 
-export function BottomTabIcon({ color, name, size }: BottomTabIconProps) {
-  const strokeWidth = 1.8;
-  const common = { fill: 'none', stroke: color, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, strokeWidth };
+const paths: Record<Exclude<BottomTabIconName, 'more'>, string> = {
+  home: 'M3.5 10.8 12 3.7l8.5 7.1M5.7 9.8v9.3h12.6V9.8M9.4 19.1v-5.2h5.2v5.2',
+  transactions: 'M4 8h15m-4-4 4 4-4 4M20 16H5m4-4-4 4 4 4',
+  budgets: 'M11 3.5a8.5 8.5 0 1 0 9.5 9.5H11V3.5ZM14 3.5V10h6.5A8.5 8.5 0 0 0 14 3.5Z',
+  savings: 'M5.5 10.1c.8-2.5 3.2-4.1 6.5-4.1 1 0 2 .1 2.9.5l3.4-2v3.8c1 .7 1.8 1.7 2.1 2.9H22v4h-2.1a7.7 7.7 0 0 1-3 2.5l-.6 2h-2.6l-.4-1.5a13 13 0 0 1-3.1-.2l-.7 1.7H7l-.5-3.1A6.9 6.9 0 0 1 5 14.6C2 14.4 1.5 12 3 10.8M9.5 8.8h4M17 10.9h.1',
+};
 
-  return <Svg height={size} viewBox="0 0 24 24" width={size}>
-    {name === 'home' ? <><Path d="M3.5 10.8 12 3.7l8.5 7.1" {...common} /><Path d="M5.7 9.8v9.3h12.6V9.8M9.4 19.1v-5.2h5.2v5.2" {...common} /></> : null}
-    {name === 'transactions' ? <><Rect height="16" rx="2" width="14" x="5" y="4" {...common} /><Line x1="8" x2="16" y1="9" y2="9" {...common} /><Line x1="8" x2="13" y1="13" y2="13" {...common} /><Line x1="8" x2="16" y1="17" y2="17" {...common} /></> : null}
-    {name === 'budgets' ? <><Path d="M5 19V9.8M12 19V5M19 19v-7.2" {...common} /><Line x1="3.5" x2="20.5" y1="19" y2="19" {...common} /></> : null}
-    {name === 'savings' ? <><Path d="M5.2 8.2h11.6a2.8 2.8 0 0 1 2.8 2.8v4.5a2.8 2.8 0 0 1-2.8 2.8H5.2a2.8 2.8 0 0 1-2.8-2.8V11a2.8 2.8 0 0 1 2.8-2.8Z" {...common} /><Path d="M16 8.2V6.9a2 2 0 0 0-2-2H7.4a2.6 2.6 0 0 0-2.6 2.6v.7" {...common} /><Circle cx="16.4" cy="13.3" fill={color} r="1" /></> : null}
-    {name === 'more' ? <><Circle cx="5.2" cy="12" fill={color} r="1.2" /><Circle cx="12" cy="12" fill={color} r="1.2" /><Circle cx="18.8" cy="12" fill={color} r="1.2" /></> : null}
-  </Svg>;
+export function BottomTabIcon({ color, name, size }: BottomTabIconProps) {
+  return (
+    <Svg accessible={false} height={size} viewBox="0 0 24 24" width={size}>
+      {name === 'more' ? (
+        <>
+          <Circle cx="5.2" cy="12" fill={color} r="1.4" />
+          <Circle cx="12" cy="12" fill={color} r="1.4" />
+          <Circle cx="18.8" cy="12" fill={color} r="1.4" />
+        </>
+      ) : (
+        <Path d={paths[name]} fill="none" stroke={color} strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} />
+      )}
+    </Svg>
+  );
 }
