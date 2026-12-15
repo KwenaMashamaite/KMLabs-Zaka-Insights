@@ -1,11 +1,12 @@
 import { useMemo, useState } from 'react';
-import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { ConfirmationSheet } from '../../../shared/components/ConfirmationSheet';
 import { ActionButton } from '../../../shared/components/ActionButton';
 import { Screen } from '../../../shared/components/Screen';
 import { ScreenHeader } from '../../../shared/components/ScreenHeader';
 import { SelectField } from '../../../shared/components/SelectField';
 import { FeedbackNotice } from '../../../shared/feedback/FeedbackNotice';
+import { LoadingSkeleton } from '../../../shared/feedback/LoadingSkeleton';
 import { useLoadRefreshControl } from '../../../shared/feedback/useLoadRefreshControl';
 import { spacing } from '../../../theme/layoutTokens';
 import { createAuthenticatedApiHttpClient } from '../../../shared/http/apiHttpClientFactory';
@@ -40,10 +41,12 @@ export function UploadsView({ session }: UploadsViewProps) {
   );
   const viewModel = useUploadsViewModel(client);
   const [providerSheetVisible, setProviderSheetVisible] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
   const [queueChange, setQueueChange] = useState<QueueChange | null>(null);
   const refresh = useLoadRefreshControl(viewModel.passwordStatus.activity, () => { void viewModel.refreshPasswordStatus(); });
   const selectedProvider = viewModel.providers.find((provider) => provider.id === viewModel.providerId) ?? viewModel.providers[0];
   const showResults = viewModel.fileResults.length > 0;
+  const showWorkspace = viewModel.passwordStatus.data?.isSet === true;
   const busy = viewModel.isUploading || viewModel.isPicking;
   const count = viewModel.files.length;
   const buttonText = viewModel.isUploading ? 'Importing files…' : count > 0 ? `Import ${count} ${count === 1 ? 'file' : 'files'}` : 'Import files';
@@ -71,6 +74,14 @@ export function UploadsView({ session }: UploadsViewProps) {
       footer={<ActionButton busy={viewModel.isUploading} disabled={busy || !viewModel.canUpload} label={buttonText} onPress={() => void viewModel.upload()} />}
     >
       <View style={layout.stack}>
+        {viewModel.passwordGate === 'checking' && !showWorkspace ? <LoadingSkeleton label="Checking document security" /> : null}
+        {viewModel.passwordGate === 'unavailable' ? <FeedbackNotice title="Couldn’t check document security"
+          message="Try again before importing documents." variant="panel" actionLabel="Try again"
+          onAction={() => { void viewModel.refreshPasswordStatus(); }} /> : null}
+        {viewModel.passwordGate === 'required' ? <FeedbackNotice title="Set a document password"
+          message="A separate password protects the documents you upload." variant="panel" tone="info"
+          actionLabel="Set password" onAction={() => setShowPassword(true)} /> : null}
+        {showWorkspace ? <>
         <UploadTabs active={viewModel.mode} onChange={(mode) => changeDestination({ kind: 'mode', mode })} disabled={busy} />
         <SelectField
           label={uploadTypeDetails[viewModel.mode].providerLabel}
@@ -89,9 +100,7 @@ export function UploadsView({ session }: UploadsViewProps) {
         ) : <UploadDropZone mode={viewModel.mode} onPress={viewModel.pickFiles} busy={viewModel.isPicking} disabled={viewModel.isUploading} />}
         {viewModel.isUploading ? <UploadProgress mode={viewModel.mode} styles={styles} /> : null}
         {showResults ? <UploadResults mode={viewModel.mode} results={viewModel.fileResults} styles={styles} /> : null}
-        {viewModel.isLoadingPasswordStatus ? <View style={{ alignItems: 'center', paddingTop: 18 }}><ActivityIndicator color={colors.text} /></View> : null}
-        {viewModel.passwordStatus.failure ? <FeedbackNotice title="Couldn’t check document security" message="Try again before importing documents."
-          variant="panel" actionLabel="Try again" onAction={() => { void viewModel.refreshPasswordStatus(); }} /> : null}
+        </> : null}
       </View>
     </Screen>
     <UploadProviderSheet mode={viewModel.mode} visible={providerSheetVisible} selectedProviderId={viewModel.providerId} providers={viewModel.providers} onClose={() => setProviderSheetVisible(false)} onSelect={(provider) => changeDestination({ kind: 'provider', provider })} />
@@ -103,7 +112,10 @@ export function UploadsView({ session }: UploadsViewProps) {
       onCancel={() => setQueueChange(null)} onConfirm={confirmQueueChange}>
       <Text style={{ color: colors.muted }}>Your original files stay on your device.</Text>
     </ConfirmationSheet>
-    <DocumentPasswordDialog client={client} required visible={!viewModel.isLoadingPasswordStatus && viewModel.isPasswordRequired} onCancel={() => undefined} onSaved={viewModel.markPasswordConfigured} styles={styles} />
+    {showPassword ? <DocumentPasswordDialog client={client} required visible onCancel={() => setShowPassword(false)} onSaved={() => {
+      setShowPassword(false);
+      viewModel.markPasswordConfigured();
+    }} /> : null}
   </>;
 }
 
