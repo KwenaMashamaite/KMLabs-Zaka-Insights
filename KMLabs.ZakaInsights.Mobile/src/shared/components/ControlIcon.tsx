@@ -1,7 +1,7 @@
 import { View } from 'react-native';
 import { Path, Svg } from 'react-native-svg';
 
-export type ControlIconName = 'search' | 'chevron-down' | 'check' | 'close' | 'split' | 'history' | 'edit' | 'undo' | 'category';
+export type ControlIconName = 'search' | 'chevron-down' | 'check' | 'close' | 'split' | 'history' | 'edit' | 'undo' | 'category' | 'info' | 'alert';
 
 interface ControlIconProps {
   name: ControlIconName;
@@ -27,6 +27,8 @@ export function ControlIcon({ name, color, size = 20 }: ControlIconProps) {
 }
 
 const paths: Record<ControlIconName, string> = {
+  info: 'M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17ZM12 10.5v5M12 7.5h.1',
+  alert: 'M12 3.5 21 19H3zM12 9v4.5M12 16.5h.1',
   split: 'M6 3v6c0 3 3 4 6 4s6 2 6 5v3M14 7l4-4 4 4M18 3v5c0 3-3 5-6 5S6 15 6 18v3',
   history: 'M3 12a9 9 0 1 0 3-6.7L3 8m0-5v5h5m4-1v5l3 2',
   edit: 'm4 20 4-1 12-12-4-4L4 15zM13 6l4 4',

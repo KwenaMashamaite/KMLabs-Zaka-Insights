@@ -3,6 +3,7 @@ import { AuthTokenResponse } from '../models/AuthApiTypes';
 import { AuthSession } from '../models/AuthSession';
 import { biometricAuthService } from '../services/BiometricAuthService';
 import { authTokenStore } from '../services/AuthTokenStore';
+import { completeSignOut } from '../services/authCleanup';
 
 export interface AuthSessionViewModel {
   session: AuthSession | null;
@@ -37,13 +38,14 @@ export function useAuthSessionViewModel(): AuthSessionViewModel {
   }, []);
 
   const signOut = useCallback(async () => {
-    await Promise.all([
-      authTokenStore.clear(),
-      biometricAuthService.clearAll(),
-    ]);
-
-    setShowWelcomeAfterSignOut(true);
-    setSession(null);
+    await completeSignOut(
+      () => authTokenStore.clear(),
+      () => biometricAuthService.clearAll(),
+      () => {
+        setShowWelcomeAfterSignOut(true);
+        setSession(null);
+      },
+    );
   }, []);
 
   return {
