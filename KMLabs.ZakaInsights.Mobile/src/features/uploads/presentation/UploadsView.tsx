@@ -1,6 +1,10 @@
 import { useMemo, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StatusBar, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { ActivityIndicator, ScrollView, Text, View } from 'react-native';
+import { ActionButton } from '../../../shared/components/ActionButton';
+import { Screen } from '../../../shared/components/Screen';
+import { ScreenHeader } from '../../../shared/components/ScreenHeader';
+import { SelectField } from '../../../shared/components/SelectField';
+import { spacing } from '../../../theme/layoutTokens';
 import { createAuthenticatedApiHttpClient } from '../../../shared/http/apiHttpClientFactory';
 import { useAppTheme } from '../../../theme/AppThemeProvider';
 import { AuthSession } from '../../auth/models/AuthSession';
@@ -21,7 +25,7 @@ interface UploadsViewProps {
 }
 
 export function UploadsView({ session }: UploadsViewProps) {
-  const { colors, themeMode } = useAppTheme();
+  const { colors } = useAppTheme();
   const styles = createUploadStyles(colors);
   const client = useMemo(
     () => new UploadsApiClient(createAuthenticatedApiHttpClient(session.accessToken)),
@@ -43,12 +47,23 @@ export function UploadsView({ session }: UploadsViewProps) {
     setProviderSheetVisible(false);
   };
 
-  return <SafeAreaView edges={['top']} style={styles.safeArea}>
-    <StatusBar backgroundColor={colors.background} barStyle={themeMode === 'dark' ? 'light-content' : 'dark-content'} />
-    <View style={styles.screen}>
-      <View style={styles.header}><Text style={styles.headerTitle}>Uploads</Text><Text style={styles.headerCopy}>Add statements, transactions or payslips.</Text></View>
-      <UploadTabs active={viewModel.mode} onChange={handleModeChange} styles={styles} />
-      <Pressable accessibilityRole="button" onPress={() => setProviderSheetVisible(true)} style={styles.providerField}><View style={styles.providerCopy}><Text style={styles.providerLabel}>{viewModel.providerLabel}</Text><Text style={styles.providerName}>{selectedProvider?.name ?? 'Choose provider'}</Text></View><Text style={styles.providerChevron}>⌄</Text></Pressable>
+  return <>
+    <Screen
+      edges={['top', 'right', 'left']}
+      scroll={false}
+      contentStyle={{ paddingHorizontal: 0, paddingBottom: 0 }}
+      header={<ScreenHeader title="Uploads" subtitle="Add statements, transactions or payslips." />}
+      footer={<ActionButton busy={viewModel.isUploading} disabled={uploadDisabled} label={buttonText} onPress={() => void viewModel.upload()} />}
+    >
+      <UploadTabs active={viewModel.mode} onChange={handleModeChange} />
+      <View style={{ paddingHorizontal: spacing.screen }}>
+        <SelectField
+          label={viewModel.providerLabel}
+          onPress={() => setProviderSheetVisible(true)}
+          expanded={providerSheetVisible}
+          value={selectedProvider?.name ?? 'Choose provider'}
+        />
+      </View>
       <ScrollView contentContainerStyle={styles.bodyContent} style={styles.body} showsVerticalScrollIndicator={false}>
         {viewModel.files.length > 0 ? <UploadFileList files={viewModel.files} mode={viewModel.mode} onAddMore={viewModel.pickFiles} onClear={viewModel.clearFiles} onRemove={viewModel.removeFile} styles={styles} /> : <UploadDropZone mode={viewModel.mode} onPress={viewModel.pickFiles} styles={styles} compact={showResults} />}
         {viewModel.isUploading ? <UploadProgress mode={viewModel.mode} styles={styles} /> : null}
@@ -57,9 +72,8 @@ export function UploadsView({ session }: UploadsViewProps) {
         {viewModel.error ? <Text style={styles.errorMessage}>{viewModel.error}</Text> : null}
         {viewModel.statusMessage ? <Text style={styles.statusMessage}>{viewModel.statusMessage}</Text> : null}
       </ScrollView>
-      <View style={styles.actionFooter}><Pressable accessibilityRole="button" disabled={uploadDisabled} onPress={() => void viewModel.upload()} style={[styles.uploadButton, uploadDisabled && styles.uploadButtonDisabled]}><Text style={[styles.uploadButtonText, uploadDisabled && styles.uploadButtonDisabledText]}>{buttonText}</Text></Pressable></View>
-    </View>
+    </Screen>
     <UploadProviderSheet label={viewModel.mode === 'payslips' ? 'Payslip provider' : 'Statement bank'} visible={providerSheetVisible} selectedProviderId={viewModel.providerId} providers={viewModel.providers} onClose={() => setProviderSheetVisible(false)} onSelect={viewModel.setProvider} styles={styles} />
     <DocumentPasswordDialog client={client} required visible={!viewModel.isLoadingPasswordStatus && viewModel.isPasswordRequired} onCancel={() => undefined} onSaved={viewModel.markPasswordConfigured} styles={styles} />
-  </SafeAreaView>;
+  </>;
 }

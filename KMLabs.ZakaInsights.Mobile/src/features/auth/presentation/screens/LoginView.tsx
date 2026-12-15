@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
-import { AuthButton } from '../components/AuthButton';
-import { AuthField } from '../components/AuthField';
+import { ActionButton } from '../../../../shared/components/ActionButton';
+import { TextField } from '../../../../shared/components/TextField';
 import { AuthMessage } from '../components/AuthMessage';
 import { AuthScreenLayout } from '../components/AuthScreenLayout';
 import { BiometricSignInToggle } from '../components/BiometricSignInToggle';
@@ -29,8 +29,23 @@ export function LoginView({ colors, styles, themeMode, onAuthenticated }: Authen
       <Text style={styles.title}>Welcome back.</Text>
       <Text style={styles.subtitle}>Sign in to continue to your money workspace.</Text>
       <View style={styles.form}>
-        <AuthField autoCapitalize="none" colors={colors} keyboardType="email-address" label="Email" onChangeText={viewModel.setEmail} placeholder="you@example.com" styles={styles} value={viewModel.email} />
-        <AuthField colors={colors} isVisible={viewModel.isPasswordVisible} label="Password" onChangeText={viewModel.setPassword} onToggleVisibility={viewModel.togglePasswordVisibility} placeholder="Your password" secureTextEntry styles={styles} value={viewModel.password} />
+        <TextField autoCapitalize="none" autoCorrect={false} keyboardType="email-address" label="Email" onChangeText={viewModel.setEmail} placeholder="you@example.com" value={viewModel.email} />
+        <TextField
+          label="Password"
+          onChangeText={viewModel.setPassword}
+          placeholder="Your password"
+          secureTextEntry={!viewModel.isPasswordVisible}
+          value={viewModel.password}
+          trailing={
+            <ActionButton
+              accessibilityLabel={viewModel.isPasswordVisible ? 'Hide password' : 'Show password'}
+              label={viewModel.isPasswordVisible ? 'HIDE' : 'SHOW'}
+              onPress={viewModel.togglePasswordVisibility}
+              style={{ minHeight: 44, paddingHorizontal: 4 }}
+              variant="text"
+            />
+          }
+        />
         {viewModel.isBiometricAvailable ? (
           <BiometricSignInToggle
             label={viewModel.biometricLabel}
@@ -45,10 +60,9 @@ export function LoginView({ colors, styles, themeMode, onAuthenticated }: Authen
         </View>
         <AuthMessage message={viewModel.errorMessage} styles={styles} type="error" />
         <AuthMessage message={viewModel.noticeMessage} styles={styles} type="notice" />
-        <AuthButton colors={colors} disabled={viewModel.isBusy} label={viewModel.isBusy ? 'Signing in...' : 'Sign in'} onPress={() => { void viewModel.submit(); }} styles={styles} />
+        <ActionButton busy={viewModel.isBusy} label={viewModel.isBusy ? 'Signing in...' : 'Sign in'} onPress={() => { void viewModel.submit(); }} />
         <View style={styles.dividerRow}><View style={styles.divider} /><Text style={styles.dividerText}>OR</Text><View style={styles.divider} /></View>
-        <AuthButton
-          colors={colors}
+        <ActionButton
           disabled={viewModel.isBusy || (googleAuth.isConfigured && !googleAuth.isReady)}
           label="Continue with Google"
           onPress={() => {
@@ -60,7 +74,6 @@ export function LoginView({ colors, styles, themeMode, onAuthenticated }: Authen
             setGoogleIntent(true);
             void googleAuth.promptAsync();
           }}
-          styles={styles}
           variant="secondary"
         />
       </View>

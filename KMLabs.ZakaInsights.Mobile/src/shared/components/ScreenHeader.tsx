@@ -10,9 +10,10 @@ interface ScreenHeaderProps {
   showBrand?: boolean;
   onBack?: () => void;
   action?: ReactNode;
+  titleAction?: ReactNode;
 }
 
-export function ScreenHeader({ title, eyebrow, subtitle, showBrand = false, onBack, action }: ScreenHeaderProps) {
+export function ScreenHeader({ title, eyebrow, subtitle, showBrand = false, onBack, action, titleAction }: ScreenHeaderProps) {
   const { colors } = useAppTheme();
 
   return (
@@ -36,7 +37,10 @@ export function ScreenHeader({ title, eyebrow, subtitle, showBrand = false, onBa
         </View>
       ) : null}
       {eyebrow ? <Text style={[styles.eyebrow, { color: colors.muted }]}>{eyebrow}</Text> : null}
-      <Text accessibilityRole="header" style={[styles.title, { color: colors.text }]}>{title}</Text>
+      <View style={styles.titleRow}>
+        <Text accessibilityRole="header" style={[styles.title, { color: colors.text }]}>{title}</Text>
+        {titleAction}
+      </View>
       {subtitle ? <Text style={[styles.subtitle, { color: colors.muted }]}>{subtitle}</Text> : null}
     </View>
   );
@@ -67,6 +71,7 @@ const styles = StyleSheet.create({
   backGlyph: { fontSize: 28, lineHeight: 32 },
   brand: { ...typography.label, fontSize: 14 },
   eyebrow: { ...typography.label, marginBottom: spacing.xs },
-  title: typography.heading,
+  titleRow: { alignItems: 'center', flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  title: { ...typography.heading, flexShrink: 1 },
   subtitle: { ...typography.caption, marginTop: spacing.xs },
 });
