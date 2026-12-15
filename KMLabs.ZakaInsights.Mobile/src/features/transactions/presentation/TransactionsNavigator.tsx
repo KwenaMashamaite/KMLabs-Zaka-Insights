@@ -16,6 +16,7 @@ import { FutureOverridesView } from './screens/FutureOverridesView';
 import { OverrideHistoryView } from './screens/OverrideHistoryView';
 import { SplitTransactionView } from './screens/SplitTransactionView';
 import { TransactionDetailsView } from './screens/TransactionDetailsView';
+import { PersonalTransferForm } from './screens/PersonalTransferForm';
 import { TransferRuleDetailView, TransferRulesView } from './screens/TransferRulesView';
 import { TransactionLabelsView } from './screens/TransactionLabelsView';
 import { TransactionCategoriesView } from './screens/TransactionCategoriesView';
@@ -53,7 +54,9 @@ export function TransactionsNavigator({ session }: TransactionsNavigatorProps) {
     <Stack.Screen name="DerivedCategories">{({ navigation }) => <DerivedCategoriesView client={client} navigation={navigation} />}</Stack.Screen>
     <Stack.Screen name="CategoryBreakdown">{({ navigation, route }) => <CategoryBreakdownView category={route.params.category} client={client} month={route.params.month} navigation={navigation} routeKey={route.key} />}</Stack.Screen>
     <Stack.Screen name="TransferRules">{({ navigation, route }) => <TransferRulesView client={client} navigation={navigation}
-      deletedRuleId={route.params?.deletedRuleId} deletedRuleName={route.params?.deletedRuleName} />}</Stack.Screen>
+      deletedRuleId={route.params?.deletedRuleId} deletedRuleName={route.params?.deletedRuleName} savedRule={route.params?.savedRule} />}</Stack.Screen>
+    <Stack.Screen name="TransferRuleForm">{({ navigation, route }) => <PersonalTransferForm client={client} rule={route.params?.rule}
+      onBack={navigation.goBack} onSaved={() => navigation.popTo('TransferRules', { savedRule: true })} />}</Stack.Screen>
     <Stack.Screen name="TransferRuleDetail">{(props) => <TransferRuleDetailView {...props} client={client} />}</Stack.Screen>
     <Stack.Screen name="TransactionLabels">{({ navigation }) => <TransactionLabelsView client={client} onBack={navigation.goBack} />}</Stack.Screen>
     <Stack.Screen name="TransactionCategories">{({ navigation, route }) => <TransactionCategoriesView client={client} navigation={navigation} initialMonth={route.params?.month} />}</Stack.Screen>

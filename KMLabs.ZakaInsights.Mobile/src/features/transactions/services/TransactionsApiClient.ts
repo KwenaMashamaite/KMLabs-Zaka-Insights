@@ -1,3 +1,4 @@
+import type { SaveTransferRuleRequest } from '../models/SaveTransferRuleRequest';
 import type { UpdateNameRuleRequest } from '../models/UpdateNameRuleRequest';
 import type { PersonalTransferRule } from '../models/PersonalTransferRule';
 import type { SystemTransferRule } from '../models/SystemTransferRule';
@@ -50,6 +51,14 @@ export class TransactionsApiClient implements ITransactionsApiClient {
       await this.request<TransactionQueryResult>('/api/financial-data/transactions/query', 'POST', { queries }, signal),
       'Transactions were not returned by the API.',
     );
+  }
+
+  public async savePersonalTransferRule(id: number | undefined, request: SaveTransferRuleRequest, signal: AbortSignal): Promise<PersonalTransferRule> {
+    const path = '/api/financial-data/transfer-rules' + (id === undefined ? '' : '/' + id);
+    const updated = this.requireData(await this.request<PersonalTransferRule>(path, id === undefined ? 'POST' : 'PUT', request, signal),
+      'Transfer rule was not returned after saving.');
+    if (!Number.isInteger(updated.id) || updated.id < 1 || (id !== undefined && updated.id !== id)) throw new Error('Transfer rule identity was not confirmed.');
+    return updated;
   }
 
   public async deletePersonalTransferRule(ruleId: number, signal: AbortSignal): Promise<void> {
