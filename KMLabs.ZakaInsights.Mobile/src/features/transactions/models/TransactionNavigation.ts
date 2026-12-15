@@ -12,7 +12,8 @@ export type TransactionStackParamList = {
   OverrideHistory: { transaction: TransactionRecord };
   DerivedCategories: undefined;
   CategoryBreakdown: { category: string; month: string };
-  TransactionCategories: undefined;
+  TransactionCategories: { month?: string } | undefined;
+  GroupingCategory: { categoryId: number; month: string };
   FutureOverrides: undefined;
 };
 

@@ -52,7 +52,7 @@ export function DerivedCategoriesView({ client, navigation }: DerivedCategoriesV
         }} />
         <SegmentedTabs label="Category views" options={[...categoryTabs]} value="derived" onChange={(value) => {
           if (value === 'managed') {
-            navigation.replace('TransactionCategories');
+            navigation.replace('TransactionCategories', { month });
           }
         }} />
         <SelectField label="Period" value={month ? formatMonth(month) : 'Imported statement month'}
