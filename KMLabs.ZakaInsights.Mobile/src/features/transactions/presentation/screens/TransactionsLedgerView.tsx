@@ -20,6 +20,7 @@ import { useTransactionLedgerViewModel } from '../../viewmodels/useTransactionLe
 import { formatTransactionPeriod } from '../../viewmodels/transactionFormatting';
 import { hasSingleAccountScope } from '../../viewmodels/transactionFilterDraft';
 import { groupLedgerByDate, ledgerDateLabel, ledgerRowKey, ledgerSortLabel } from '../../viewmodels/transactionLedgerPresentation';
+import { useTransactionDescriptionListener } from '../TransactionDescriptionChanges';
 import { TransactionActionSheet } from '../components/TransactionActionSheet';
 import { LedgerTransactionRow } from '../components/LedgerTransactionRow';
 import { TransactionTabs } from '../components/TransactionTabs';
@@ -29,13 +30,15 @@ interface TransactionsLedgerViewProps {
   client: ITransactionsApiClient;
   navigation: NativeStackNavigationProp<TransactionStackParamList, 'Ledger'>;
   filter?: TransactionFilterState;
+  routeKey: string;
 }
 
-export function TransactionsLedgerView({ client, navigation, filter }: TransactionsLedgerViewProps) {
+export function TransactionsLedgerView({ client, navigation, filter, routeKey }: TransactionsLedgerViewProps) {
   const { colors } = useAppTheme();
   const styles = createTransactionStyles(colors);
   const viewModel = useTransactionLedgerViewModel(client, filter);
   const sheet = useTransactionActionSheet();
+  useTransactionDescriptionListener(routeKey, viewModel.updateTransaction);
   const refreshControl = useLoadRefreshControl(viewModel.state.activity, () => void viewModel.refresh());
   const byDate = viewModel.filter.sort.sortBy === 1;
   const sections = useMemo(() => byDate ? groupLedgerByDate(viewModel.visibleTransactions) :
@@ -57,6 +60,7 @@ export function TransactionsLedgerView({ client, navigation, filter }: Transacti
       }>
       <SectionList<TransactionRecord, { date: string; data: TransactionRecord[] }>
         sections={sections}
+        maintainVisibleContentPosition={{ minIndexForVisible: 0 }}
         keyExtractor={ledgerRowKey}
         stickySectionHeadersEnabled={false}
         alwaysBounceVertical
@@ -120,8 +124,20 @@ export function TransactionsLedgerView({ client, navigation, filter }: Transacti
       {sheet.transaction ? (
         <TransactionActionSheet key={ledgerRowKey(sheet.transaction)} client={client} transaction={sheet.transaction}
           onClose={() => sheet.close()}
-          onNavigate={(route, transaction) => { sheet.close(false); navigation.navigate(route, { transaction }); }}
-          onUpdated={() => void viewModel.refresh()} />
+          onNavigate={(route, transaction) => {
+            sheet.close(false);
+            if (route === 'EditDescription') {
+              navigation.navigate(route, { transaction, originRouteKey: routeKey });
+            } else {
+              navigation.navigate(route, { transaction });
+            }
+          }}
+          onUpdated={(updated) => {
+            if (updated) {
+              viewModel.updateTransaction(updated);
+            }
+            void viewModel.refresh();
+          }} />
       ) : null}
     </Screen>
   );

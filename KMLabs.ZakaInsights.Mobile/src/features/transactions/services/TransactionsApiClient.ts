@@ -14,6 +14,7 @@ import {
   TransactionOverrideHistoryEntry,
   TransactionOverrideRule,
   TransactionQueryResult,
+  TransactionRecord,
   TransactionApiResponse,
   UpdateCategoryOverrideRequest,
   UpdateDescriptionOverrideRequest,
@@ -65,12 +66,18 @@ export class TransactionsApiClient implements ITransactionsApiClient {
     return this.requireData(await this.request<TransactionNameRule[]>('/api/financial-data/transaction-name-rules', 'GET', undefined, signal), 'Description rules were not returned by the API.');
   }
 
-  public async updateDescriptionOverride(provider: string, transactionId: number, request: UpdateDescriptionOverrideRequest, signal: AbortSignal): Promise<void> {
-    await this.mutate(`/api/financial-data/providers/${encodeURIComponent(provider)}/transactions/${transactionId}/description-override`, 'PUT', request, signal);
+  public async updateDescriptionOverride(provider: string, transactionId: number, request: UpdateDescriptionOverrideRequest, signal: AbortSignal): Promise<TransactionRecord> {
+    return this.requireData(
+      await this.request<TransactionRecord>(`/api/financial-data/providers/${encodeURIComponent(provider)}/transactions/${transactionId}/description-override`, 'PUT', request, signal),
+      'The updated transaction was not returned by the API.',
+    );
   }
 
-  public async removeDescriptionOverride(provider: string, transactionId: number, applyToMatchingTransactions: boolean, signal: AbortSignal): Promise<void> {
-    await this.mutate(`/api/financial-data/providers/${encodeURIComponent(provider)}/transactions/${transactionId}/description-override?applyToMatchingTransactions=${applyToMatchingTransactions}`, 'DELETE', undefined, signal);
+  public async removeDescriptionOverride(provider: string, transactionId: number, applyToMatchingTransactions: boolean, signal: AbortSignal): Promise<TransactionRecord> {
+    return this.requireData(
+      await this.request<TransactionRecord>(`/api/financial-data/providers/${encodeURIComponent(provider)}/transactions/${transactionId}/description-override?applyToMatchingTransactions=${applyToMatchingTransactions}`, 'DELETE', undefined, signal),
+      'The restored transaction was not returned by the API.',
+    );
   }
 
   public async updateName(provider: string, transactionId: number, request: UpdateNameRequest, signal: AbortSignal): Promise<void> {

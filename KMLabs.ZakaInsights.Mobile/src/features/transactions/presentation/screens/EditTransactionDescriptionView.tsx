@@ -1,83 +1,116 @@
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { Pressable, Text, View } from 'react-native';
+import { useEffect, useRef } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
+import { ConfirmationActions } from '../../../../shared/components/ConfirmationActions';
+import { Panel } from '../../../../shared/components/Panel';
 import { Screen } from '../../../../shared/components/Screen';
 import { ScreenHeader } from '../../../../shared/components/ScreenHeader';
+import { TextField } from '../../../../shared/components/TextField';
 import { FeedbackNotice, loadFailureCopy } from '../../../../shared/feedback/FeedbackNotice';
 import { useAppTheme } from '../../../../theme/AppThemeProvider';
+import { spacing, typography } from '../../../../theme/layoutTokens';
 import { TransactionRecord } from '../../models/TransactionApiTypes';
 import { TransactionStackParamList } from '../../models/TransactionNavigation';
 import { ITransactionsApiClient } from '../../services/ITransactionsApiClient';
+import { formatDate, formatMoney } from '../../viewmodels/transactionFormatting';
+import { ledgerAccountSuffix, ledgerAmount } from '../../viewmodels/transactionLedgerPresentation';
 import { useEditTransactionDescriptionViewModel } from '../../viewmodels/useEditTransactionDescriptionViewModel';
-import { TransactionEditSummaryCard } from '../components/TransactionEditSummaryCard';
-import { TransactionField } from '../components/TransactionField';
-import { TransactionScopeOption } from '../components/TransactionScopeOption';
-import { createTransactionStyles } from '../transactionStyles';
+import { useTransactionDescriptionChanges } from '../TransactionDescriptionChanges';
+import { SelectablePanel } from '../../../../shared/components/SelectablePanel';
 
 interface EditTransactionDescriptionViewProps {
   client: ITransactionsApiClient;
   navigation: NativeStackNavigationProp<TransactionStackParamList, 'EditDescription'>;
   transaction: TransactionRecord;
+  originRouteKey: string;
 }
 
-export function EditTransactionDescriptionView({ client, navigation, transaction }: EditTransactionDescriptionViewProps) {
+export function EditTransactionDescriptionView({ client, navigation, transaction, originRouteKey }: EditTransactionDescriptionViewProps) {
   const { colors } = useAppTheme();
-  const styles = createTransactionStyles(colors);
   const viewModel = useEditTransactionDescriptionViewModel(client, transaction);
-  const currentDescription = transaction.descriptionOverride || transaction.nameOverride || transaction.description;
-  const currentCategory = transaction.categoryOverride || transaction.category;
+  const { publish } = useTransactionDescriptionChanges();
+  const saving = useRef(false);
+  const amount = ledgerAmount(transaction);
+  const signedAmount = amount.amount == null ? '—'
+    : (amount.direction === 'in' ? '+' : amount.direction === 'out' ? '−' : '') + formatMoney(amount.amount);
 
-  const footer = (
-    <View style={styles.footerActions}>
-      <Pressable onPress={() => navigation.goBack()} style={[styles.button, styles.secondaryButton]}>
-        <Text style={styles.secondaryButtonText}>Cancel</Text>
-      </Pressable>
-      <Pressable
-        disabled={viewModel.isLoading}
-        onPress={async () => {
-          if (await viewModel.save()) {
-            navigation.popToTop();
-          }
-        }}
-        style={[styles.button, styles.primaryButton, viewModel.isLoading && styles.disabledButton]}
-      >
-        <Text style={styles.primaryButtonText}>{viewModel.isLoading ? 'Saving…' : 'Save description'}</Text>
-      </Pressable>
-    </View>
-  );
+  useEffect(() => navigation.addListener('beforeRemove', (event) => {
+    if (saving.current) {
+      event.preventDefault();
+    }
+  }), [navigation]);
+
+  const save = async () => {
+    if (saving.current) {
+      return;
+    }
+    saving.current = true;
+    try {
+      const updated = await viewModel.save();
+      if (updated) {
+        publish(originRouteKey, updated);
+        saving.current = false;
+        navigation.goBack();
+      }
+    } finally {
+      saving.current = false;
+    }
+  };
 
   return (
     <Screen
-      footer={footer}
-      header={<ScreenHeader eyebrow={transaction.provider} onBack={() => navigation.goBack()} title="Change description" />}
+      header={<ScreenHeader eyebrow="Transactions" title="Edit description" subtitle={transaction.provider}
+        onBack={() => { if (!saving.current) { navigation.goBack(); } }} />}
+      footer={<ConfirmationActions confirmLabel="Save description" busy={viewModel.isLoading}
+        onCancel={() => navigation.goBack()} onConfirm={() => void save()} />}
     >
-      <TransactionEditSummaryCard styles={styles} fields={[
-        { label: 'Current description', value: currentDescription },
-        { label: 'Category', value: currentCategory },
-        { label: 'Original description', value: transaction.originalDescription },
-      ]} />
-      <View style={styles.section}>
-        <TransactionField
-          label="New description"
-          placeholder="Enter a description"
-          multiline
-          styles={styles}
-          value={viewModel.description}
-          onChangeText={viewModel.setDescription}
-        />
+      <Panel style={local.summary}>
+        <View style={local.summaryRow}>
+          <Text style={[local.name, { color: colors.text }]}>{transaction.nameOverride || transaction.descriptionOverride || transaction.description}</Text>
+          <Text style={[local.amount, { color: amount.direction === 'in' ? colors.positive : colors.text }]}>{signedAmount}</Text>
+        </View>
+        <Text style={[typography.caption, { color: colors.muted }]}>
+          {[formatDate(transaction.date), transaction.provider, ledgerAccountSuffix(transaction.accountNumber)].filter(Boolean).join(' · ')}
+        </Text>
+      </Panel>
+      <View style={local.details}>
+        {[
+          ['Original description', transaction.originalDescription || transaction.description],
+          ['Current category', transaction.categoryOverride || transaction.category || 'Uncategorised'],
+        ].map(([label, value]) => (
+          <View key={label} style={local.detailRow}>
+            <Text style={[typography.caption, { color: colors.muted }]}>{label}</Text>
+            <Text style={[local.detailValue, { color: colors.text }]}>{value}</Text>
+          </View>
+        ))}
       </View>
-      <TransactionScopeOption
-        styles={styles}
-        title="Apply to all transactions"
-        helper="Update existing transactions with the same description and category."
-        value={viewModel.applyToMatching}
-        onChange={viewModel.setApplyToMatching}
-      />
-      {viewModel.validationError ? <FeedbackNotice title={viewModel.validationError} /> : null}
+      <View style={local.field}>
+        <TextField label="New description" placeholder="Enter a description" value={viewModel.description}
+          onChangeText={viewModel.setDescription} disabled={viewModel.isLoading} error={viewModel.validationError ?? undefined}
+          multiline inputStyle={local.input} />
+      </View>
+      <View style={local.field}>
+        <SelectablePanel multiple label="Matching existing transactions"
+          description="Leave off to update only this transaction. Matches use the original description and category."
+          selected={viewModel.applyToMatching} onPress={() => viewModel.setApplyToMatching(!viewModel.applyToMatching)} />
+      </View>
       {viewModel.failure ? (
-        <View style={styles.section}>
+        <View style={local.field}>
           <FeedbackNotice title="Couldn’t save this change" message={loadFailureCopy(viewModel.failure, false)} />
         </View>
       ) : null}
     </Screen>
   );
 }
+
+const local = StyleSheet.create({
+  summary: { gap: spacing.xs },
+  summaryRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', gap: spacing.sm },
+  name: { ...typography.body, flexGrow: 1, flexShrink: 1, fontWeight: '800' },
+  amount: { ...typography.body, fontWeight: '800' },
+  details: { gap: spacing.sm, marginTop: spacing.md },
+  detailRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: spacing.sm },
+  detailValue: { ...typography.caption, flexShrink: 1, fontWeight: '700' },
+  field: { marginTop: spacing.lg },
+  input: { minHeight: 48 },
+});

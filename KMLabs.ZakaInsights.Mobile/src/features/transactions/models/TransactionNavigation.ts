@@ -7,7 +7,7 @@ export type TransactionStackParamList = {
   Summary: { filter: TransactionFilterState; summaries: TransactionSummary[]; searchActive: boolean };
   Details: { transaction: TransactionRecord };
   ChangeCategory: { transaction: TransactionRecord };
-  EditDescription: { transaction: TransactionRecord };
+  EditDescription: { transaction: TransactionRecord; originRouteKey: string };
   Split: { transaction: TransactionRecord };
   OverrideHistory: { transaction: TransactionRecord };
   DerivedCategories: undefined;
