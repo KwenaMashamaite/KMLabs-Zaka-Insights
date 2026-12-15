@@ -3,6 +3,7 @@ import { BottomSheet } from '../../../../shared/components/BottomSheet';
 import { SalaryStyles } from '../salaryStyles';
 
 interface SalaryChoiceSheetProps {
+  title?: string;
   labelFor: (value: string) => string;
   onClose: () => void;
   onSelect: (value: string) => void;
@@ -12,9 +13,9 @@ interface SalaryChoiceSheetProps {
   visible: boolean;
 }
 
-export function SalaryChoiceSheet({ labelFor, onClose, onSelect, options, selected, styles, visible }: SalaryChoiceSheetProps) {
+export function SalaryChoiceSheet({ title = 'Basis', labelFor, onClose, onSelect, options, selected, styles, visible }: SalaryChoiceSheetProps) {
   return (
-    <BottomSheet visible={visible} title="Basis" onClose={onClose}>
+    <BottomSheet visible={visible} title={title} onClose={onClose}>
       {options.map((option) => (
         <Pressable key={option} accessibilityRole="radio" accessibilityState={{ checked: option === selected }}
           onPress={() => { onSelect(option); onClose(); }} style={[styles.providerOption, option === selected && styles.providerOptionActive]}>
