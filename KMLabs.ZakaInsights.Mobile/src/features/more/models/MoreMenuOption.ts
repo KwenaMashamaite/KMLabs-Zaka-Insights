@@ -1,4 +1,4 @@
-export type MoreDestinationId = 'salary' | 'uploads';
+export type MoreDestinationId = 'salary' | 'uploads' | 'insights';
 export type MoreMenuAction = MoreDestinationId | 'signout';
 export type MoreMenuOptionId = MoreMenuAction | 'documents' | 'accounts' | 'preferences' | 'profile' | 'settings' | 'about';
 
