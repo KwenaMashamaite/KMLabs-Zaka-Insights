@@ -17,6 +17,7 @@ const paths: Record<MoreMenuOptionId, string> = {
   signout: 'M10 5H5v14h5M14 8l4 4-4 4M18 12H9',
   preferences: 'M4 7h16M4 12h16M4 17h16M8 5v4M15 10v4M10 15v4',
   profile: 'M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8ZM4.5 20a7.5 7.5 0 0 1 15 0',
+  reports: 'M6 3h12v18H6zM9 8h6M9 12h6M9 16h4',
   settings: 'M4 7h16M4 12h16M4 17h16M8 5v4M15 10v4M10 15v4',
 };
 

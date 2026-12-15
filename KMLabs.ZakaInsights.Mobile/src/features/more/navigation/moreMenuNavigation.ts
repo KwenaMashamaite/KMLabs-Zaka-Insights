@@ -5,6 +5,7 @@ const destinationRoutes: Record<MoreDestinationId, Exclude<keyof MoreStackParamL
   salary: 'Salary',
   uploads: 'Uploads',
   insights: 'Insights',
+  reports: 'Reports',
   settings: 'Settings',
 };
 
@@ -31,6 +32,7 @@ export function getActiveMoreDestination(state: { index: number; routes: readonl
   if (name === 'Settings' || name === 'SettingsSection') return 'settings';
 
   if (name === 'Insights') return 'insights';
+  if (name === 'Reports') return 'reports';
 
   if (name === 'Uploads') {
     return 'uploads';
