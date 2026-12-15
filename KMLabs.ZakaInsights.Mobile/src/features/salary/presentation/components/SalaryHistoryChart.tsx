@@ -1,83 +1,86 @@
-import { Text, View } from 'react-native';
-import { Line, Polyline, Svg } from 'react-native-svg';
-import { AppColors } from '../../../../theme/appTheme';
+import { useState } from 'react';
+import { ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import Svg, { Line, Rect } from 'react-native-svg';
+import { ActionButton } from '../../../../shared/components/ActionButton';
+import { Panel } from '../../../../shared/components/Panel';
+import { useAppTheme } from '../../../../theme/AppThemeProvider';
+import { spacing, typography } from '../../../../theme/layoutTokens';
 import { SalaryHistoryMetric, SalaryHistoryPoint } from '../../models/SalaryApiTypes';
-import { salaryHistoryMetrics } from '../../viewmodels/useSalaryHistoryViewModel';
-import { SalaryStyles } from '../salaryStyles';
+import { salaryChartDomain, salaryHistoryMetrics } from '../../viewmodels/salaryHistorySeries';
+import { formatCurrency, formatSalaryMonth } from '../../viewmodels/salaryPayslipList';
 
 interface SalaryHistoryChartProps {
   metric: SalaryHistoryMetric;
-  colors: AppColors;
   points: SalaryHistoryPoint[];
-  styles: SalaryStyles;
+  latest?: SalaryHistoryPoint;
   summaryLabel: string;
   summaryValue: string;
 }
 
-export function SalaryHistoryChart({ colors, metric, points, styles, summaryLabel, summaryValue }: SalaryHistoryChartProps) {
-  const visibleMetrics = metric === 'all' ? ['ctc', 'gross', 'nett', 'deductions'] as const : [metric];
-  const maxValue = Math.max(1, ...points.flatMap((point) => visibleMetrics.map((name) => point[name])));
-  const chartWidth = 328;
-  const chartHeight = 180;
+export function SalaryHistoryChart({ metric, points, latest, summaryLabel, summaryValue }: SalaryHistoryChartProps) {
+  const { colors } = useAppTheme();
+  const { width } = useWindowDimensions();
+  const [showValues, setShowValues] = useState(false);
+  const metrics: Array<Exclude<SalaryHistoryMetric, 'all'>> = metric === 'all' ? ['ctc', 'gross', 'nett', 'deductions'] : [metric];
+  const { max, min } = salaryChartDomain(points, metrics);
+  const chartWidth = Math.max(256, width - spacing.screen * 2 - spacing.lg * 2, points.length * (metrics.length > 1 ? 53 : 45));
+  const slot = chartWidth / Math.max(1, points.length);
+  const barWidth = Math.min(20, slot * 0.68 / metrics.length);
+  const y = (value: number) => 145 - (value - min) / (max - min) * 129;
+  const label = (name: SalaryHistoryMetric) => salaryHistoryMetrics.find(({ id }) => id === name)?.label ?? name;
+  const palette = { ctc: colors.positive, gross: colors.informationText, nett: colors.text, deductions: colors.border };
 
   return (
-    <View style={styles.chartCard}>
-      <View style={styles.chartSummary}>
-        <Text style={styles.chartSummaryLabel}>{summaryLabel}</Text>
-        <Text style={styles.chartSummaryValue}>{summaryValue}</Text>
+    <Panel style={styles.stack}>
+      <Text accessibilityRole="header" style={[typography.contentHeading, { color: colors.text }]}>{summaryLabel}</Text>
+      <Text style={[typography.body, { color: colors.muted }]}>{summaryValue}</Text>
+      <View style={styles.axis}>
+        {[min, (min + max) / 2, max].map((value) => <Text key={value} style={[typography.caption, { color: colors.muted }]}>{formatCurrency(value)}</Text>)}
       </View>
-      {points.length === 0 ? <Text style={styles.emptyCopy}>Imported payslips for the selected period will appear here.</Text> : (
-        <>
-          <View style={styles.chartPlot}>
-            <Text style={[styles.chartAxisLabel, styles.chartAxisTop]}>R50k</Text>
-            <Text style={[styles.chartAxisLabel, styles.chartAxisMiddle]}>R25k</Text>
-            <Text style={[styles.chartAxisLabel, styles.chartAxisBottom]}>R0</Text>
-            <Svg height="180" preserveAspectRatio="none" viewBox={`0 0 ${chartWidth} ${chartHeight}`} width="100%">
-              <Line stroke={colors.border} strokeWidth="1" x1="14" x2="314" y1="48" y2="48" />
-              <Line stroke={colors.border} strokeWidth="1" x1="14" x2="314" y1="114" y2="114" />
-              <Line stroke={colors.border} strokeWidth="1" x1="14" x2="314" y1="180" y2="180" />
-              {visibleMetrics.map((name) => (
-                <Polyline
-                  fill="none"
-                  key={name}
-                  points={buildPath(points, name, maxValue)}
-                  stroke={getSeriesColor(name, colors)}
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth="3"
-                />
-              ))}
-            </Svg>
-            <View style={styles.chartMonths}>
-              {points.map((point) => <Text key={point.month} style={styles.chartMonth}>{new Date(point.month).toLocaleDateString('en-ZA', { month: 'short' })}</Text>)}
-            </View>
-          </View>
-          <View style={styles.chartLegend}>
-            {visibleMetrics.map((name) => (
-              <View key={name} style={styles.chartLegendItem}>
-                <View style={[styles.chartLegendDot, { backgroundColor: getSeriesColor(name, colors) }]} />
-                <Text style={styles.chartLegendText}>{salaryHistoryMetrics.find((item) => item.id === name)?.label}</Text>
-              </View>
+      <ScrollView horizontal showsHorizontalScrollIndicator={chartWidth > width - spacing.screen * 2}>
+        <View style={{ width: chartWidth }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+          <Svg width={chartWidth} height={155}>
+            {[min, (min + max) / 2, max].map((value) => (
+              <Line key={value} x1={0} x2={chartWidth} y1={y(value)} y2={y(value)} stroke={colors.softBorder} />
             ))}
+            {points.flatMap((point, index) => metrics.map((name, series) => (
+              <Rect key={`${point.month}:${name}`} x={slot * (index + 0.5) + (series - metrics.length / 2) * barWidth}
+                y={Math.min(y(0), y(point[name]))} width={Math.max(1, barWidth - 1)}
+                height={Math.abs(y(0) - y(point[name]))} rx={1} fill={palette[name]} />
+            )))}
+          </Svg>
+          <View style={styles.row}>
+            {points.map((point) => <Text key={point.month} style={[typography.caption, { width: slot, textAlign: 'center', color: colors.muted }]}>
+              {new Date(point.month).toLocaleDateString('en-ZA', { month: 'short', timeZone: 'UTC' })}
+            </Text>)}
           </View>
-        </>
-      )}
-    </View>
+        </View>
+      </ScrollView>
+      <View style={styles.legend}>
+        {metrics.map((name) => <View key={name} style={styles.legendItem}>
+          <View style={[styles.dot, { backgroundColor: palette[name] }]} />
+          <Text style={[typography.caption, { color: colors.text }]}>{label(name)}</Text>
+        </View>)}
+      </View>
+      {latest ? <Text style={[typography.body, { color: colors.text }]}>
+        Latest nett pay · {formatSalaryMonth(latest.month)} · {formatCurrency(latest.nett)}
+      </Text> : null}
+      <ActionButton label={showValues ? 'Hide monthly values' : 'View monthly values'} variant="text" onPress={() => setShowValues(!showValues)} />
+      {showValues ? points.map((point) => (
+        <View style={styles.stack} key={point.month}>
+          <Text accessibilityRole="header" style={[typography.contentHeading, { color: colors.text }]}>{formatSalaryMonth(point.month)}</Text>
+          {metrics.map((name) => <Text key={name} style={[typography.body, { color: colors.text }]}>{label(name)} · {formatCurrency(point[name])}</Text>)}
+        </View>
+      )) : null}
+    </Panel>
   );
 }
 
-function getSeriesColor(metric: Exclude<SalaryHistoryMetric, 'all'>, colors: AppColors): string {
-  return metric === 'ctc' ? colors.text : metric === 'gross' ? colors.muted : metric === 'nett' ? colors.border : colors.quiet;
-}
-
-function buildPath(points: SalaryHistoryPoint[], metric: Exclude<SalaryHistoryMetric, 'all'>, maxValue: number): string {
-  if (points.length === 1) {
-    return `14,${180 - (points[0][metric] / maxValue) * 132} 314,${180 - (points[0][metric] / maxValue) * 132}`;
-  }
-
-  return points.map((point, index) => {
-    const x = 14 + (index / (points.length - 1)) * 300;
-    const y = 180 - (point[metric] / maxValue) * 132;
-    return `${x},${y}`;
-  }).join(' ');
-}
+const styles = StyleSheet.create({
+  stack: { gap: spacing.sm },
+  axis: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, justifyContent: 'space-between' },
+  row: { flexDirection: 'row' },
+  legend: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md },
+  legendItem: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
+  dot: { height: 8, width: 8, borderRadius: 4 },
+});
