@@ -2,7 +2,7 @@ import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { AuthSession } from '../../features/auth/models/AuthSession';
 import { SignOutConfirmationProvider, useSignOutConfirmation } from '../../features/auth/presentation/SignOutConfirmationProvider';
 import { BudgetsView } from '../../features/budgets/presentation/BudgetsView';
-import { HomeView, useHomeViewModel } from '../../features/home';
+import { HomeView } from '../../features/home';
 import { navigateToHomeQuickAction } from '../../features/home/navigation/homeQuickActions';
 import { MoreNavigator } from '../../features/more/presentation/MoreNavigator';
 import { useMoreMenuViewModel } from '../../features/more/viewmodels/useMoreMenuViewModel';
@@ -27,7 +27,6 @@ export function MainTabNavigator({ onSignOut, session }: MainTabNavigatorProps) 
 }
 
 function MainTabs({ session }: { session: AuthSession }) {
-  const homeViewModel = useHomeViewModel(session);
   const moreMenuViewModel = useMoreMenuViewModel();
   const requestSignOut = useSignOutConfirmation();
 
@@ -46,7 +45,7 @@ function MainTabs({ session }: { session: AuthSession }) {
     >
       <Tab.Screen name="Home">
         {({ navigation }) => (
-          <HomeView viewModel={homeViewModel} onQuickAction={(action) => navigateToHomeQuickAction(action, navigation)} />
+          <HomeView session={session} onQuickAction={(action) => navigateToHomeQuickAction(action, navigation)} />
         )}
       </Tab.Screen>
       <Tab.Screen name="Transactions">
