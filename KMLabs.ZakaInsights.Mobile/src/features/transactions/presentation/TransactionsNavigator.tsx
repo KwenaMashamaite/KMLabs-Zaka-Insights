@@ -16,6 +16,7 @@ import { FutureOverridesView } from './screens/FutureOverridesView';
 import { OverrideHistoryView } from './screens/OverrideHistoryView';
 import { SplitTransactionView } from './screens/SplitTransactionView';
 import { TransactionDetailsView } from './screens/TransactionDetailsView';
+import { TransferRuleDetailView, TransferRulesView } from './screens/TransferRulesView';
 import { TransactionLabelsView } from './screens/TransactionLabelsView';
 import { TransactionCategoriesView } from './screens/TransactionCategoriesView';
 import { TransactionFiltersView } from './screens/TransactionFiltersView';
@@ -46,6 +47,8 @@ export function TransactionsNavigator({ session }: TransactionsNavigatorProps) {
     <Stack.Screen name="OverrideHistory">{({ navigation, route }) => <OverrideHistoryView client={client} navigation={navigation} transaction={route.params.transaction} />}</Stack.Screen>
     <Stack.Screen name="DerivedCategories">{({ navigation }) => <DerivedCategoriesView client={client} navigation={navigation} />}</Stack.Screen>
     <Stack.Screen name="CategoryBreakdown">{({ navigation, route }) => <CategoryBreakdownView category={route.params.category} client={client} month={route.params.month} navigation={navigation} routeKey={route.key} />}</Stack.Screen>
+    <Stack.Screen name="TransferRules">{({ navigation }) => <TransferRulesView client={client} navigation={navigation} />}</Stack.Screen>
+    <Stack.Screen name="TransferRuleDetail" component={TransferRuleDetailView} />
     <Stack.Screen name="TransactionLabels">{({ navigation }) => <TransactionLabelsView client={client} onBack={navigation.goBack} />}</Stack.Screen>
     <Stack.Screen name="TransactionCategories">{({ navigation, route }) => <TransactionCategoriesView client={client} navigation={navigation} initialMonth={route.params?.month} />}</Stack.Screen>
     <Stack.Screen name="GroupingCategory">{({ navigation, route }) => <GroupingCategoryDetailView client={client} navigation={navigation} categoryId={route.params.categoryId} month={route.params.month} routeKey={route.key} />}</Stack.Screen>
