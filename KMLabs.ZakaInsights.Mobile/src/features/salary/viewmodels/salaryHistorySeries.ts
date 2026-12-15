@@ -63,23 +63,39 @@ export function buildSalaryHistory(paySlips: PaySlip[], filters: SalaryHistoryFi
   }
 
   const months = [...monthly.keys()].sort((a, b) => a - b);
-  if (months.length === 0) return { points: [], latest: undefined };
+  if (months.length === 0) return { points: [], observed: [], latest: undefined };
   let start = months[0];
   let end = months[months.length - 1];
   if (filters.period === '3months') start = end - 2;
   if (filters.period === '6months') start = end - 5;
   if (filters.period === '12months') start = end - 11;
   if (filters.period === 'custom') {
-    if (validateHistoryDates(filters.from, filters.to)) return { points: [], latest: undefined };
+    if (validateHistoryDates(filters.from, filters.to)) return { points: [], observed: [], latest: undefined };
     start = Math.max(start, monthIndex(filters.from));
     end = Math.min(end, monthIndex(filters.to));
   }
 
   const available = months.filter((month) => month >= start && month <= end);
-  if (!available.length) return { points: [], latest: undefined };
+  if (!available.length) return { points: [], observed: [], latest: undefined };
   const points: SalaryHistoryPoint[] = [];
   for (let index = start; index <= end; index += 1) points.push(monthly.get(index) ?? blankPoint(index));
-  return { points, latest: monthly.get(available[available.length - 1]) };
+  return { points, observed: available.flatMap((index) => monthly.get(index) ?? []), latest: monthly.get(available[available.length - 1]) };
+}
+
+/** Compare actual imported salary months, never zero-filled chart intervals. */
+export function buildSalaryIncrease(paySlips: PaySlip[], filters: SalaryHistoryFilters) {
+  const scoped = filters.period === 'custom'
+    ? paySlips.filter(({ salaryMonth }) => salaryMonth.slice(0, 10) >= filters.from && salaryMonth.slice(0, 10) <= filters.to)
+    : paySlips;
+  const { observed } = buildSalaryHistory(scoped, filters);
+  if (observed.length < 2) return undefined;
+  return { earlier: observed[0], later: observed[observed.length - 1] };
+}
+
+/** Previous salary of zero cannot produce a meaningful percentage. */
+export function salaryIncreaseDelta(earlier: number, later: number) {
+  const delta = later - earlier;
+  return { delta, percentage: earlier === 0 ? undefined : delta / earlier * 100 };
 }
 
 export function salaryChartDomain(points: SalaryHistoryPoint[], metrics: Array<Exclude<SalaryHistoryMetric, 'all'>>) {

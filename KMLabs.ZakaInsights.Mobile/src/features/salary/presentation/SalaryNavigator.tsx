@@ -31,6 +31,8 @@ export function SalaryNavigator({ session }: SalaryNavigatorProps) {
     <Stack.Navigator initialRouteName="Payslips" screenOptions={{ animation: reducedMotion ? 'none' : 'slide_from_right', headerShown: false }}>
       <Stack.Screen name="Payslips">{({ navigation }) => <SalaryPayslipsView client={client} navigation={navigation} />}</Stack.Screen>
       <Stack.Screen name="History">{({ navigation }) => <SalaryHistoryView client={client} navigation={navigation} filters={historyFilters} setFilters={setHistoryFilters} />}</Stack.Screen>
+      <Stack.Screen name="Increase">{({ navigation }) => <SalaryHistoryView client={client} navigation={navigation}
+        filters={historyFilters} setFilters={setHistoryFilters} mode="increase" />}</Stack.Screen>
       <Stack.Screen name="Annual">{({ navigation }) => <SalaryAnnualView client={client} provider={historyFilters.provider}
         onProviderChange={(provider) => setHistoryFilters((previous) => ({ ...previous, provider }))} onBack={navigation.goBack} />}</Stack.Screen>
       <Stack.Screen name="PayslipDetails">{({ navigation, route }) => <SalaryPayslipDetailsView client={client} navigation={navigation} paySlip={route.params.paySlip} />}</Stack.Screen>
