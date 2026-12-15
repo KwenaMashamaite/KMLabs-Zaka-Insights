@@ -1,0 +1,172 @@
+import { ReactNode, useCallback, useEffect, useMemo, useRef } from 'react';
+import {
+  Animated,
+  Keyboard,
+  KeyboardAvoidingView,
+  Modal,
+  PanResponder,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useAppTheme } from '../../theme/AppThemeProvider';
+import { radius, spacing, typography } from '../../theme/layoutTokens';
+import { ControlIcon } from './ControlIcon';
+import { getSheetDismissal, SheetDismissalSource, SheetDrag, shouldStartSheetDrag } from './sheetDismissal';
+
+interface BottomSheetProps {
+  visible: boolean;
+  title: string;
+  eyebrow?: string;
+  subtitle?: string;
+  children?: ReactNode;
+  footer?: ReactNode;
+  dismissible?: boolean;
+  onClose: () => void;
+}
+
+export function BottomSheet({
+  visible, title, eyebrow, subtitle, children, footer, dismissible = true, onClose,
+}: BottomSheetProps) {
+  const { colors } = useAppTheme();
+  const insets = useSafeAreaInsets();
+  const offset = useRef(new Animated.Value(0)).current;
+
+  const requestClose = useCallback((source: SheetDismissalSource, drag?: SheetDrag) => {
+    const result = getSheetDismissal(source, dismissible, Keyboard.isVisible(), drag);
+    if (result === 'hide-keyboard') {
+      Keyboard.dismiss();
+    } else if (result === 'close') {
+      Keyboard.dismiss();
+      onClose();
+    }
+    return result;
+  }, [dismissible, onClose]);
+
+  const drag = useMemo(() => {
+    const reset = () => {
+      Animated.spring(offset, { toValue: 0, useNativeDriver: true, bounciness: 0 }).start();
+    };
+
+    return PanResponder.create({
+      onMoveShouldSetPanResponder: (_, gesture) => shouldStartSheetDrag(gesture.dx, gesture.dy, dismissible),
+      onPanResponderGrant: () => offset.stopAnimation(),
+      onPanResponderMove: (_, gesture) => offset.setValue(Math.max(0, gesture.dy)),
+      onPanResponderRelease: (_, gesture) => {
+        if (requestClose('drag', gesture) === 'close') {
+          return;
+        } else {
+          reset();
+        }
+      },
+      onPanResponderTerminate: reset,
+    });
+  }, [dismissible, offset, requestClose]);
+
+  useEffect(() => {
+    if (!visible) {
+      offset.setValue(0);
+    }
+  }, [offset, visible]);
+
+  return (
+    <Modal
+      animationType="slide"
+      navigationBarTranslucent
+      onRequestClose={() => { requestClose('back'); }}
+      statusBarTranslucent
+      transparent
+      visible={visible}
+    >
+      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={styles.fill}>
+        <Pressable
+          accessibilityElementsHidden
+          disabled={!dismissible}
+          importantForAccessibility="no-hide-descendants"
+          onPress={() => { requestClose('backdrop'); }}
+          style={styles.backdrop}
+        />
+        <View pointerEvents="box-none" style={[styles.available, { paddingTop: insets.top + spacing.sm }]}>
+          <Animated.View
+            accessibilityViewIsModal
+            style={[
+              styles.sheet,
+              {
+                backgroundColor: colors.surface,
+                borderColor: colors.softBorder,
+                paddingBottom: Math.max(insets.bottom, spacing.md),
+                transform: [{ translateY: offset }],
+              },
+            ]}
+          >
+            <View {...drag.panHandlers} style={styles.header}>
+              <View style={[styles.handle, { backgroundColor: colors.border }]} />
+              <View style={styles.headingRow}>
+                <View style={styles.headingCopy}>
+                  {eyebrow ? <Text style={[styles.eyebrow, { color: colors.muted }]}>{eyebrow}</Text> : null}
+                  <Text accessibilityRole="header" style={[styles.title, { color: colors.text }]}>{title}</Text>
+                  {subtitle ? <Text style={[styles.subtitle, { color: colors.muted }]}>{subtitle}</Text> : null}
+                </View>
+                <Pressable
+                  accessibilityLabel="Close sheet"
+                  accessibilityRole="button"
+                  accessibilityState={{ disabled: !dismissible }}
+                  disabled={!dismissible}
+                  onPress={() => { requestClose('close'); }}
+                  style={({ pressed }) => [
+                    styles.close,
+                    { backgroundColor: colors.surfaceRaised, opacity: pressed || !dismissible ? 0.55 : 1 },
+                  ]}
+                >
+                  <ControlIcon name="close" color={colors.text} />
+                </Pressable>
+              </View>
+            </View>
+            {children ? (
+              <ScrollView
+                keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
+                keyboardShouldPersistTaps="handled"
+                showsVerticalScrollIndicator={false}
+                style={styles.body}
+                contentContainerStyle={styles.bodyContent}
+              >
+                {children}
+              </ScrollView>
+            ) : null}
+            {footer ? (
+              <View style={[styles.footer, { borderTopColor: colors.softBorder }]}>{footer}</View>
+            ) : null}
+          </Animated.View>
+        </View>
+      </KeyboardAvoidingView>
+    </Modal>
+  );
+}
+
+const styles = StyleSheet.create({
+  fill: { flex: 1 },
+  backdrop: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, backgroundColor: 'rgba(0, 0, 0, 0.56)' },
+  available: { flex: 1, justifyContent: 'flex-end' },
+  sheet: {
+    borderTopLeftRadius: radius.xl,
+    borderTopRightRadius: radius.xl,
+    borderWidth: StyleSheet.hairlineWidth,
+    maxHeight: '100%',
+    overflow: 'hidden',
+  },
+  header: { paddingHorizontal: spacing.screen, paddingTop: spacing.sm, paddingBottom: spacing.md },
+  handle: { alignSelf: 'center', borderRadius: radius.round, height: 4, marginBottom: spacing.md, width: 38 },
+  headingRow: { alignItems: 'flex-start', flexDirection: 'row', gap: spacing.md },
+  headingCopy: { flex: 1 },
+  eyebrow: { ...typography.label, marginBottom: spacing.xs },
+  title: { ...typography.heading, fontSize: 22, lineHeight: 28, letterSpacing: -0.4 },
+  subtitle: { ...typography.caption, marginTop: spacing.xs },
+  close: { alignItems: 'center', borderRadius: radius.round, height: 44, justifyContent: 'center', width: 44 },
+  body: { flexGrow: 0, flexShrink: 1 },
+  bodyContent: { paddingHorizontal: spacing.screen, paddingBottom: spacing.md },
+  footer: { borderTopWidth: StyleSheet.hairlineWidth, paddingHorizontal: spacing.screen, paddingTop: spacing.md },
+});

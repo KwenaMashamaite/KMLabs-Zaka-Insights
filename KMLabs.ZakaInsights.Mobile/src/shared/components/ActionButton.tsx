@@ -9,7 +9,7 @@ interface ActionButtonProps {
   label: string;
   accessibilityLabel?: string;
   onPress: () => void;
-  variant?: 'primary' | 'secondary' | 'text';
+  variant?: 'primary' | 'secondary' | 'text' | 'danger';
   icon?: ControlIconName;
   disabled?: boolean;
   busy?: boolean;
@@ -21,7 +21,7 @@ export function ActionButton({ label, accessibilityLabel, onPress, variant = 'pr
   const styles = createStyles(colors);
   const [focused, setFocused] = useState(false);
   const unavailable = disabled || busy;
-  const color = variant === 'primary' ? colors.actionText : colors.text;
+  const color = variant === 'primary' ? colors.actionText : variant === 'danger' ? colors.error : colors.text;
 
   return (
     <Pressable
@@ -61,6 +61,7 @@ function createStyles(colors: AppColors) {
       paddingVertical: spacing.sm,
     },
     primary: { backgroundColor: colors.action, borderColor: colors.action },
+    danger: { backgroundColor: colors.errorSurface, borderColor: colors.error },
     secondary: { backgroundColor: colors.surface, borderColor: colors.softBorder },
     text: { backgroundColor: 'transparent', borderColor: 'transparent' },
     focused: { borderColor: colors.border, borderWidth: 2 },
