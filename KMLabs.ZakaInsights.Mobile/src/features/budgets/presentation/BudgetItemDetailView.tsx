@@ -19,6 +19,8 @@ import { IBudgetsApiClient } from '../services/IBudgetsApiClient';
 import { clampPercentage, formatCurrency, formatDayMonth, formatLongMonth } from '../viewmodels/budgetFormatting';
 import { useBudgetItemDetailsViewModel } from '../viewmodels/useBudgetItemDetailsViewModel';
 import { BudgetStackParamList } from './BudgetNavigation';
+import { getBudgetKey } from '../viewmodels/useBudgetsOverviewViewModel';
+import { BudgetConfirmationSheet } from './components/BudgetConfirmationSheet';
 import { createBudgetStyles } from './budgetStyles';
 import { BudgetDailySpendView, DailySpendMode } from './components/BudgetDailySpendView';
 import { BudgetDetailTabs } from './components/BudgetDetailTabs';
@@ -49,8 +51,8 @@ export function BudgetItemDetailView({ budget, budgetItem, client, navigation }:
   const budgetStyles = createBudgetStyles(colors);
   usePreventRemove(isDeleting, () => {});
   useEffect(() => {
-    if (removed && !isDeleting) navigation.goBack();
-  }, [isDeleting, navigation, removed]);
+    if (removed && !isDeleting) navigation.popTo('Overview', { itemBudgetKey: getBudgetKey(period), removedItemName: item.name });
+  }, [isDeleting, item.name, navigation, period, removed]);
 
   return (
     <Screen refreshControl={refreshControl} header={<ScreenHeader title={item.name} eyebrow="Budgets"
@@ -94,14 +96,16 @@ export function BudgetItemDetailView({ budget, budgetItem, client, navigation }:
           ) : null}
         </LoadBoundary>
       </View>
-      <BudgetItemActionSheet visible={actionsVisible && model.editable} title={item.name} styles={budgetStyles}
+      <BudgetItemActionSheet visible={actionsVisible && model.editable} title={item.name}
         onCancel={() => setActionsVisible(false)} onEdit={() => {
           setActionsVisible(false);
           if (model.data && model.editable) navigation.navigate('BudgetItemForm', { budget: period, budgetItem: item, items: model.data.items });
-        }} onDelete={() => { setActionsVisible(false); setDeleteVisible(true); }} />
-      <BudgetItemActionSheet visible={deleteVisible && model.editable} showDeleteConfirmation title={item.name} styles={budgetStyles}
-        deleting={isDeleting} deleteError={model.actionError} onCancel={() => setDeleteVisible(false)}
-        onDelete={async () => { if (await model.deleteItem()) { setDeleteVisible(false); setRemoved(true); } }} />
+        }} onDelete={() => { model.clearActionError(); setActionsVisible(false); setDeleteVisible(true); }} />
+      <BudgetConfirmationSheet visible={deleteVisible && model.editable} title="Remove budget item" styles={budgetStyles}
+        eyebrow={item.name} copy="The budget item and its rules are removed. Imported transactions are not removed."
+        busy={isDeleting} error={model.actionError} pendingTitle="Removing budget item…" danger confirmLabel="Remove budget item"
+        onCancel={() => { setDeleteVisible(false); model.clearActionError(); }}
+        onConfirm={async () => { if (await model.deleteItem(item.id)) { setDeleteVisible(false); setRemoved(true); } }} />
     </Screen>
   );
 }

@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { useLoadBoundary } from '../../../shared/feedback/useLoadBoundary';
+import { canChangeBudgetItem } from './budgetMutationRules';
 import { Budget } from '../models/Budget';
 import { BudgetDetailView } from '../models/BudgetDetailView';
 import { BudgetItem } from '../models/BudgetItem';
@@ -27,12 +28,12 @@ export function useBudgetItemDetailsViewModel(client: IBudgetsApiClient, scope: 
 
   const state = useLoadBoundary(`budget-item:${scope.id}:${month}:${original.id}`, load);
   const data = state.data;
-  const editable = !!data && !data.item.isSystemGenerated && !data.budget.isFinalized;
+  const editable = !!data && canChangeBudgetItem(data.budget, data.item);
   const series = useMemo(() => summarizeBudgetTransactions(data?.transactions ?? []), [data?.transactions]);
   const composition = useMemo(() => group ? summarizeBudgetTransactions(data?.transactions ?? [], group) : series, [data?.transactions, group, series]);
 
-  async function deleteItem() {
-    if (!editable || deleting.current) return false;
+  async function deleteItem(confirmedId: number) {
+    if (!editable || confirmedId !== original.id || deleting.current) return false;
     deleting.current = true;
     setIsDeleting(true);
     setActionError(null);
@@ -48,5 +49,5 @@ export function useBudgetItemDetailsViewModel(client: IBudgetsApiClient, scope: 
     }
   }
 
-  return { state, data, editable, detailView, setDetailView, group, setGroup, series, composition, deleteItem, isDeleting, actionError };
+  return { state, data, editable, detailView, setDetailView, group, setGroup, series, composition, deleteItem, isDeleting, actionError, clearActionError: () => setActionError(null) };
 }

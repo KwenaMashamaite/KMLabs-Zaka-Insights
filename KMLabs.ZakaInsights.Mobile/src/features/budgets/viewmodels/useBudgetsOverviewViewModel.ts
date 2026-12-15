@@ -1,5 +1,6 @@
 import { useCallback, useRef, useState } from 'react';
 import { useLoadBoundary } from '../../../shared/feedback/useLoadBoundary';
+import { canFinalizeBudget } from './budgetMutationRules';
 import { Budget } from '../models/Budget';
 import { BudgetWorkspaceView } from '../models/BudgetWorkspaceView';
 import { IBudgetsApiClient } from '../services/IBudgetsApiClient';
@@ -16,6 +17,7 @@ export function useBudgetsOverviewViewModel(client: IBudgetsApiClient, savedBudg
   const [workspaceView, setWorkspaceView] = useState<BudgetWorkspaceView>('budgets');
   const [search, setSearch] = useState('');
   const [isFinalizing, setIsFinalizing] = useState(false);
+  const [finalizedKey, setFinalizedKey] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
 
   const load = useCallback(async (signal: AbortSignal) => {
@@ -40,13 +42,15 @@ export function useBudgetsOverviewViewModel(client: IBudgetsApiClient, savedBudg
     await state.refresh();
   }
 
-  async function finalize(): Promise<boolean> {
-    if (!selectedBudget || selectedBudget.isFinalized || finalizing.current) return false;
+  async function finalize(key: string): Promise<boolean> {
+    if (!selectedBudget || getBudgetKey(selectedBudget) !== key || !canFinalizeBudget(selectedBudget) || finalizing.current) return false;
     finalizing.current = true;
     setIsFinalizing(true);
     setActionError(null);
     try {
       const saved = await client.finalizeBudget(selectedBudget.id, new AbortController().signal);
+      if (saved.id !== selectedBudget.id || !saved.isFinalized) throw new Error('Finalization was not confirmed.');
+      setFinalizedKey(key);
       state.updateData((data) => ({
         ...data,
         budget: data.budget?.id === selectedBudget.id ? { ...data.budget, isFinalized: saved.isFinalized } : data.budget,
@@ -63,7 +67,7 @@ export function useBudgetsOverviewViewModel(client: IBudgetsApiClient, savedBudg
     }
   }
 
-  return { state, selectedBudget, selectBudget, workspaceView, setWorkspaceView, search, setSearch, isFinalizing, actionError, finalize };
+  return { state, selectedBudget, selectBudget, workspaceView, setWorkspaceView, search, setSearch, isFinalizing, actionError, clearActionError: () => setActionError(null), finalizedKey, finalize };
 }
 
 export function getBudgetKey(budget: Budget): string {
