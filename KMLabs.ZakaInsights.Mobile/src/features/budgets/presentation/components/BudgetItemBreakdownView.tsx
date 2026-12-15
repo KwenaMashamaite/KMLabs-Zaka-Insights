@@ -1,35 +1,74 @@
-import { Circle, Svg } from 'react-native-svg';
-import { Pressable, Text, View } from 'react-native';
-import { AppColors } from '../../../../theme/appTheme';
+import Svg, { Circle } from 'react-native-svg';
+import { StyleSheet, Text, View } from 'react-native';
+import { Panel } from '../../../../shared/components/Panel';
+import { SegmentedTabs } from '../../../../shared/components/SegmentedTabs';
+import { FeedbackNotice } from '../../../../shared/feedback/FeedbackNotice';
+import { useAppTheme } from '../../../../theme/AppThemeProvider';
+import { radius, spacing, typography } from '../../../../theme/layoutTokens';
 import { BudgetChartType } from '../../models/BudgetChartType';
 import { BudgetItemBreakdownEntry } from '../../models/BudgetItemBreakdownEntry';
-import { formatCurrency, clampPercentage } from '../../viewmodels/budgetFormatting';
-import { BudgetStyles } from '../budgetStyles';
+import { formatCurrency } from '../../viewmodels/budgetFormatting';
 
 interface BudgetItemBreakdownViewProps {
   chartType: BudgetChartType;
-  colors: AppColors;
   entries: BudgetItemBreakdownEntry[];
   onChartTypeChange: (value: BudgetChartType) => void;
-  styles: BudgetStyles;
   total: number;
 }
 
-export function BudgetItemBreakdownView({ chartType, colors, entries, onChartTypeChange, styles, total }: BudgetItemBreakdownViewProps) {
-  if (entries.length === 0) {
-    return <View style={styles.emptyPanel}><Text style={styles.emptyTitle}>No breakdown available</Text><Text style={styles.emptyCopy}>Matching transactions need names or categories before a breakdown can be shown.</Text></View>;
-  }
-  return <View style={styles.breakdownCard}><View style={styles.breakdownHeader}><View><Text style={styles.breakdownEyebrow}>TOTAL SPEND</Text><Text style={styles.breakdownTotal}>{formatCurrency(total)}</Text></View></View><View style={styles.chartSwitch}>{(['pie', 'bar'] as BudgetChartType[]).map((value) => <Pressable key={value} onPress={() => onChartTypeChange(value)} style={[styles.chartSwitchItem, chartType === value && styles.chartSwitchItemActive]}><Text style={[styles.chartSwitchText, chartType === value && styles.chartSwitchTextActive]}>{value === 'pie' ? 'Pie chart' : 'Bar graph'}</Text></Pressable>)}</View>{chartType === 'pie' ? <ItemPie colors={colors} entries={entries} styles={styles} total={total} /> : <View style={styles.breakdownList}>{entries.map((entry) => <ItemRow entry={entry} key={entry.name} styles={styles} total={total} />)}</View>}</View>;
+export function BudgetItemBreakdownView({ chartType, entries, onChartTypeChange, total }: BudgetItemBreakdownViewProps) {
+  const { colors } = useAppTheme();
+  const circumference = 2 * Math.PI * 48;
+  const palette = [colors.positive, colors.informationText, colors.text, colors.border, colors.muted];
+  let offset = 0;
+
+  return (
+    <View style={styles.stack}>
+      <SegmentedTabs label="Breakdown chart" value={chartType} onChange={onChartTypeChange}
+        options={[{ value: 'bar', label: 'Bar graph' }, { value: 'pie', label: 'Pie chart' }]} />
+      {entries.length && total > 0 ? (
+        <>
+          <Text accessibilityRole="header" style={[typography.contentHeading, { color: colors.text }]}>Total spend · {formatCurrency(total)}</Text>
+          <Panel style={styles.stack}>
+            {chartType === 'pie' ? (
+              <View style={styles.ring} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+                <Svg height={120} width={120}>
+                  {entries.filter((entry) => entry.amount > 0).map((entry, index) => {
+                    const length = entry.amount / total * circumference;
+                    const start = -offset;
+                    offset += length;
+                    return <Circle key={entry.name} cx={60} cy={60} r={48} fill="none" strokeWidth={18}
+                      stroke={palette[index % palette.length]} strokeDasharray={[length, circumference]}
+                      strokeDashoffset={start} rotation={-90} originX={60} originY={60} />;
+                  })}
+                </Svg>
+              </View>
+            ) : null}
+            {entries.map((entry, index) => (
+              <View key={entry.name} style={styles.stack}>
+                <View style={styles.row}>
+                  {chartType === 'pie' && entry.amount > 0 ? <View style={[styles.dot, { backgroundColor: palette[index % palette.length] }]} /> : null}
+                  <Text style={[typography.body, styles.label, { color: colors.text }]}>{entry.name}</Text>
+                  <Text style={[typography.body, { color: colors.text }]}>{formatCurrency(entry.amount)}</Text>
+                </View>
+                {chartType === 'bar' ? <View style={[styles.track, { backgroundColor: colors.surfaceRaised }]}>
+                  <View style={[styles.track, { backgroundColor: colors.positive, width: `${entry.amount / total * 100}%` }]} />
+                </View> : null}
+                <Text style={[typography.caption, { color: colors.muted }]}>{entry.transactionCount} {entry.transactionCount === 1 ? 'transaction' : 'transactions'}</Text>
+              </View>
+            ))}
+          </Panel>
+        </>
+      ) : <FeedbackNotice title="No breakdown available" message="No matching spend is available to break down." variant="panel" tone="info" />}
+    </View>
+  );
 }
 
-function ItemPie({ colors, entries, styles, total }: { colors: AppColors; entries: BudgetItemBreakdownEntry[]; styles: BudgetStyles; total: number }) {
-  const size = 164;
-  const radius = 64;
-  const circumference = 2 * Math.PI * radius;
-  return <><View style={styles.breakdownRing}><Svg height={size} width={size}><Circle cx={size / 2} cy={size / 2} fill="none" r={radius} stroke={colors.surfaceRaised} strokeWidth="24" /><Circle cx={size / 2} cy={size / 2} fill="none" r={radius} rotation="-90" stroke={colors.action} strokeDasharray={`${circumference} ${circumference}`} strokeWidth="24" /></Svg><View style={styles.breakdownRingCenter}><Text style={styles.breakdownRingCount}>{entries.reduce((sum, entry) => sum + entry.transactionCount, 0)}</Text><Text style={styles.breakdownRingLabel}>transactions</Text></View></View><View style={styles.breakdownList}>{entries.map((entry) => <ItemRow entry={entry} key={entry.name} styles={styles} total={total} />)}</View></>;
-}
-
-function ItemRow({ entry, styles, total }: { entry: BudgetItemBreakdownEntry; styles: BudgetStyles; total: number }) {
-  const percentage = total > 0 ? entry.amount / total * 100 : 0;
-  return <View style={styles.breakdownRow}><View style={styles.breakdownRowHeader}><Text style={styles.breakdownRowName}>{entry.name}</Text><Text style={styles.breakdownRowAmount}>{formatCurrency(entry.amount)}</Text></View><View style={styles.breakdownRowBar}><View style={[styles.breakdownRowBarFill, { width: `${clampPercentage(percentage)}%` }]} /></View><Text style={styles.breakdownRowMeta}>{percentage.toFixed(1)}% · {entry.transactionCount} transactions</Text></View>;
-}
+const styles = StyleSheet.create({
+  stack: { gap: spacing.sm },
+  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  label: { flex: 1 },
+  ring: { alignItems: 'center' },
+  dot: { width: 8, height: 8, borderRadius: radius.round },
+  track: { height: 5, borderRadius: radius.round },
+});

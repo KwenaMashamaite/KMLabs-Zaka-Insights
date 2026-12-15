@@ -1,13 +1,25 @@
-import { Text, View } from 'react-native';
+import { SheetAction } from '../../../../shared/components/SheetAction';
+import { FeedbackNotice } from '../../../../shared/feedback/FeedbackNotice';
 import { BudgetTransaction } from '../../models/BudgetTransaction';
 import { formatCurrency, formatShortDate, transactionAmount } from '../../viewmodels/budgetFormatting';
-import { BudgetStyles } from '../budgetStyles';
 
 interface BudgetTransactionListProps {
-  styles: BudgetStyles;
   transactions: BudgetTransaction[];
+  onOpen: (transaction: BudgetTransaction) => void;
 }
 
-export function BudgetTransactionList({ styles, transactions }: BudgetTransactionListProps) {
-  return <View style={styles.transactionList}>{transactions.map((transaction, index) => <View key={`${transaction.date}-${transaction.description}-${index}`} style={[styles.transactionRow, index === transactions.length - 1 && styles.transactionRowLast]}><View style={styles.transactionCopy}><Text style={styles.transactionDescription}>{transaction.description}</Text><Text style={styles.transactionMeta}>{formatShortDate(transaction.date)} · {transaction.category || 'No category'}{transaction.name ? ` · ${transaction.name}` : ''}</Text></View><Text style={styles.transactionAmount}>{transaction.isMoneyIn ? '+' : '−'} {formatCurrency(transactionAmount(transaction.amount))}</Text></View>)}</View>;
+export function BudgetTransactionList({ transactions, onOpen }: BudgetTransactionListProps) {
+  if (!transactions.length) {
+    return <FeedbackNotice title="No matching transactions" message="No transactions matched this item for the selected period." variant="panel" tone="info" />;
+  }
+  return (
+    <>
+      {transactions.map((transaction, index) => (
+        <SheetAction key={`${transaction.provider}:${transaction.date}:${index}`} icon="receipt"
+          label={`${transaction.description || 'Transaction'} · ${transaction.isMoneyIn ? '+' : '−'}${formatCurrency(transactionAmount(transaction.amount))}`}
+          hint={`${formatShortDate(transaction.date)} · ${transaction.provider} · ${transaction.category || 'Uncategorised'}`}
+          onPress={() => onOpen(transaction)} />
+      ))}
+    </>
+  );
 }

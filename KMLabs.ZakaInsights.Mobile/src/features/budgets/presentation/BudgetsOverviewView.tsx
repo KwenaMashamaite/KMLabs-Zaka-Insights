@@ -76,7 +76,7 @@ export function BudgetsOverviewView({ client, navigation, savedPeriod }: Budgets
                 actionLabel={items.some((item) => item.id === savedPeriod.savedItemId) ? 'View spending' : undefined}
                 onAction={() => {
                   const item = items.find((entry) => entry.id === savedPeriod.savedItemId);
-                  if (item) navigation.navigate('BudgetItemDetail', { budget, budgetItem: item, items: allItems });
+                  if (item) navigation.navigate('BudgetItemDetail', { budget, budgetItem: item });
                 }} />
             ) : null}
             <ActionButton label="Period details" variant="text" onPress={() => navigation.navigate('BudgetPeriodForm', { budget, budgets })} />
@@ -108,7 +108,7 @@ export function BudgetsOverviewView({ client, navigation, savedPeriod }: Budgets
                   <SheetAction key={item.id} icon={item.isMinimumAmount ? 'wallet' : 'category'}
                     label={`${item.name} · ${formatCurrency(item.amount)}`}
                     hint={`${formatCurrency(item.spentAmount)} spent · ${item.transactionCount} ${item.transactionCount === 1 ? 'transaction' : 'transactions'}${item.isRecurring ? ' · Recurring' : ''}${item.isMinimumAmount ? ' · Minimum target' : ''}`}
-                    onPress={() => navigation.navigate('BudgetItemDetail', { budget, budgetItem: item, items: allItems })} />
+                    onPress={() => navigation.navigate('BudgetItemDetail', { budget, budgetItem: item })} />
                 ))}
               </>
             )}

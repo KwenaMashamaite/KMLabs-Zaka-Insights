@@ -4,6 +4,8 @@ import { useMemo } from 'react';
 import { AuthSession } from '../../auth/models/AuthSession';
 import { createAuthenticatedApiHttpClient } from '../../../shared/http/apiHttpClientFactory';
 import { BudgetsApiClient } from '../services/BudgetsApiClient';
+import { BudgetItemRelationshipsView, BudgetReferenceView } from './BudgetItemRelationshipsView';
+import { BudgetTransactionDetailView } from './BudgetTransactionDetailView';
 import { BudgetItemDetailView } from './BudgetItemDetailView';
 import { BudgetItemFormView } from './BudgetItemFormView';
 import { BudgetPeriodFormView } from './BudgetPeriodFormView';
@@ -23,8 +25,11 @@ export function BudgetNavigator({ session }: BudgetNavigatorProps) {
 
   return <Stack.Navigator initialRouteName="Overview" screenOptions={{ animation: reducedMotion ? 'none' : 'slide_from_right', headerShown: false }}>
     <Stack.Screen name="Overview">{({ navigation, route }) => <BudgetsOverviewView client={client} navigation={navigation} savedPeriod={route.params} />}</Stack.Screen>
-    <Stack.Screen name="ManagedBudgetItems">{({ navigation, route }) => <ManagedBudgetItemsView budget={route.params.budget} client={client} onBack={navigation.goBack} />}</Stack.Screen>
-    <Stack.Screen name="BudgetItemDetail">{({ navigation, route }) => <BudgetItemDetailView budget={route.params.budget} budgetItem={route.params.budgetItem} client={client} items={route.params.items} navigation={navigation} />}</Stack.Screen>
+    <Stack.Screen name="ManagedBudgetItems">{({ navigation, route }) => <ManagedBudgetItemsView budget={route.params.budget} client={client} onBack={navigation.goBack} onOpen={(budgetItem) => navigation.push('BudgetItemDetail', { budget: route.params.budget, budgetItem })} />}</Stack.Screen>
+    <Stack.Screen name="BudgetItemDetail">{({ navigation, route }) => <BudgetItemDetailView budget={route.params.budget} budgetItem={route.params.budgetItem} client={client} navigation={navigation} />}</Stack.Screen>
+    <Stack.Screen name="BudgetItemRelationships" component={BudgetItemRelationshipsView} />
+    <Stack.Screen name="BudgetReference" component={BudgetReferenceView} />
+    <Stack.Screen name="BudgetTransactionDetail" component={BudgetTransactionDetailView} />
     <Stack.Screen name="BudgetItemForm">{({ navigation, route }) => <BudgetItemFormView budget={route.params.budget} budgetItem={route.params.budgetItem} client={client} items={route.params.items} navigation={navigation} />}</Stack.Screen>
     <Stack.Screen name="BudgetPeriodForm">{({ navigation, route }) => <BudgetPeriodFormView budget={route.params.budget} budgets={route.params.budgets} client={client} navigation={navigation} />}</Stack.Screen>
   </Stack.Navigator>;
