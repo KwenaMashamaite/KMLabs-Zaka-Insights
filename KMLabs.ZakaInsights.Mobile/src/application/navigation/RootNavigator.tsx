@@ -32,7 +32,7 @@ export function RootNavigator() {
       <Stack.Navigator key={authSessionViewModel.isAuthenticated ? 'signed-in' : 'signed-out'} screenOptions={{ headerShown: false, animation: reducedMotion ? 'none' : 'default' }}>
         {authSessionViewModel.isAuthenticated && authSessionViewModel.session ? (
           <Stack.Screen name="Main">
-            {() => <MainTabNavigator onSignOut={authSessionViewModel.signOut} session={authSessionViewModel.session!} />}
+            {() => <MainTabNavigator onSignOut={authSessionViewModel.signOut} onProfileSaved={authSessionViewModel.updateProfile} session={authSessionViewModel.session!} />}
           </Stack.Screen>
         ) : (
           <Stack.Screen name="Auth">

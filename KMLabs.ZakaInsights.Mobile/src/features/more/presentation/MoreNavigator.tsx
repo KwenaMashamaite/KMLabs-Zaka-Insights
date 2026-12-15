@@ -1,5 +1,8 @@
 import { useMemo } from 'react';
 import { createAuthenticatedApiHttpClient } from '../../../shared/http/apiHttpClientFactory';
+import type { AuthProfile } from '../../auth/models/AuthApiTypes';
+import { ProfileView } from '../../auth/presentation/ProfileView';
+import { ProfileApiClient } from '../../auth/services/ProfileApiClient';
 import { AccountsPortfolioView } from '../../accounts/presentation/AccountsPortfolioView';
 import { TransactionsApiClient } from '../../transactions/services/TransactionsApiClient';
 import { BudgetReportSnapshotView } from '../../reports/presentation/BudgetReportSnapshotView';
@@ -22,13 +25,14 @@ const Stack = createNativeStackNavigator<MoreStackParamList>();
 
 interface MoreNavigatorProps {
   session: AuthSession;
+  onProfileSaved: (profile: AuthProfile) => void;
 }
 
-export function MoreNavigator({ session }: MoreNavigatorProps) {
-  const { settingsClient, reportsClient, budgetClient, accountsClient } = useMemo(() => {
+export function MoreNavigator({ session, onProfileSaved }: MoreNavigatorProps) {
+  const { settingsClient, reportsClient, budgetClient, accountsClient, profileClient } = useMemo(() => {
     const http = createAuthenticatedApiHttpClient(session.accessToken);
-    return { settingsClient: new SettingsReadClient(http), reportsClient: new BudgetReportsClient(http), budgetClient: new BudgetsApiClient(http), accountsClient: new TransactionsApiClient(http) };
-  }, [session.accessToken]);
+    return { settingsClient: new SettingsReadClient(http), reportsClient: new BudgetReportsClient(http), budgetClient: new BudgetsApiClient(http), accountsClient: new TransactionsApiClient(http), profileClient: new ProfileApiClient(http, session.profile.id) };
+  }, [session.accessToken, session.profile.id]);
   const reducedMotion = useReducedMotion();
   return (
     <Stack.Navigator initialRouteName="Uploads" screenOptions={{ animation: reducedMotion ? 'none' : 'slide_from_right', headerShown: false }}>
@@ -38,6 +42,7 @@ export function MoreNavigator({ session }: MoreNavigatorProps) {
       <Stack.Screen name="Salary">
         {() => <SalaryNavigator session={session} />}
       </Stack.Screen>
+      <Stack.Screen name="Profile">{({ navigation }) => <ProfileView client={profileClient} onBack={navigation.goBack} onProfileSaved={onProfileSaved} />}</Stack.Screen>
       <Stack.Screen name="Accounts">{({ navigation }) => <AccountsPortfolioView client={accountsClient} onBack={navigation.goBack} />}</Stack.Screen>
       <Stack.Screen name="Reports">{({ navigation }) => {
         const tabs = navigation.getParent() as BottomTabNavigationProp<MainTabParamList> | undefined;
