@@ -50,6 +50,6 @@ export function TextField({
 }
 
 const styles = StyleSheet.create({
-  input: { ...typography.body, flex: 1, minWidth: 0, paddingVertical: 10 },
+  input: { ...typography.input, flex: 1, minWidth: 0, paddingVertical: 10 },
   multiline: { minHeight: 80, textAlignVertical: 'top' },
 });

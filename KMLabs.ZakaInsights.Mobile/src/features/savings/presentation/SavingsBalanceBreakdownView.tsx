@@ -88,11 +88,11 @@ export function SavingsBalanceBreakdownView({ accountKey, accounts: accountState
 
 const styles = StyleSheet.create({
   content: { gap: spacing.sm },
-  title: { fontSize: 18, fontWeight: '900', marginTop: spacing.md },
+  title: { ...typography.contentHeading, marginTop: spacing.md },
   row: { gap: spacing.sm, padding: spacing.md },
   rowHeading: { alignItems: 'center', flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-  name: { ...typography.body, flexGrow: 1, flexShrink: 1, fontWeight: '800' },
-  amount: { ...typography.body, fontWeight: '800' },
+  name: { ...typography.contentHeading, flexGrow: 1, flexShrink: 1 },
+  amount: { ...typography.contentHeading },
   track: { borderRadius: radius.round, height: 6, overflow: 'hidden' },
   fill: { borderRadius: radius.round, height: '100%' },
 });

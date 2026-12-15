@@ -1,3 +1,4 @@
+import { useReducedMotion } from '../../../shared/motion/useReducedMotion';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { useMemo } from 'react';
 import { AuthSession } from '../../auth/models/AuthSession';
@@ -16,13 +17,14 @@ interface SalaryNavigatorProps {
 }
 
 export function SalaryNavigator({ session }: SalaryNavigatorProps) {
+  const reducedMotion = useReducedMotion();
   const client = useMemo(
     () => new SalaryApiClient(createAuthenticatedApiHttpClient(session.accessToken)),
     [session.accessToken],
   );
 
   return (
-    <Stack.Navigator initialRouteName="Payslips" screenOptions={{ animation: 'slide_from_right', headerShown: false }}>
+    <Stack.Navigator initialRouteName="Payslips" screenOptions={{ animation: reducedMotion ? 'none' : 'slide_from_right', headerShown: false }}>
       <Stack.Screen name="Payslips">{({ navigation }) => <SalaryPayslipsView client={client} navigation={navigation} />}</Stack.Screen>
       <Stack.Screen name="History">{({ navigation }) => <SalaryHistoryView client={client} navigation={navigation} />}</Stack.Screen>
       <Stack.Screen name="PayslipDetails">{({ navigation, route }) => <SalaryPayslipDetailsView client={client} navigation={navigation} paySlip={route.params.paySlip} />}</Stack.Screen>

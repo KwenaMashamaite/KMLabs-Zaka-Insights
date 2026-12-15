@@ -1,3 +1,4 @@
+import { Ref } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { ControlIcon } from '../../../../shared/components/ControlIcon';
 import { Panel } from '../../../../shared/components/Panel';
@@ -5,15 +6,17 @@ import { useAppTheme } from '../../../../theme/AppThemeProvider';
 import { radius, spacing, typography } from '../../../../theme/layoutTokens';
 import { TransactionRecord } from '../../models/TransactionApiTypes';
 import { formatMoney } from '../../viewmodels/transactionFormatting';
-import { ledgerAccountSuffix, ledgerAmount } from '../../viewmodels/transactionLedgerPresentation';
+import { ledgerAccountSuffix, ledgerAmount, ledgerDateLabel } from '../../viewmodels/transactionLedgerPresentation';
 
 interface LedgerTransactionRowProps {
   transaction: TransactionRecord;
   onPress: () => void;
-  onSplit: () => void;
+  rowRef?: Ref<View>;
+  showBalance?: boolean;
+  showDate?: boolean;
 }
 
-export function LedgerTransactionRow({ transaction, onPress, onSplit }: LedgerTransactionRowProps) {
+export function LedgerTransactionRow({ transaction, onPress, rowRef, showBalance = false, showDate = false }: LedgerTransactionRowProps) {
   const { colors } = useAppTheme();
   const { amount, direction } = ledgerAmount(transaction);
   const description = transaction.nameOverride || transaction.descriptionOverride || transaction.description;
@@ -27,7 +30,7 @@ export function LedgerTransactionRow({ transaction, onPress, onSplit }: LedgerTr
 
   return (
     <Panel style={styles.panel}>
-      <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [styles.main, pressed && styles.pressed]}>
+      <Pressable ref={rowRef} accessibilityRole="button" onPress={onPress} style={({ pressed }) => [styles.main, pressed && styles.pressed]}>
         <View style={[styles.icon, { backgroundColor: colors.surfaceRaised }]}>
           <ControlIcon name="receipt" color={colors.muted} />
         </View>
@@ -36,16 +39,22 @@ export function LedgerTransactionRow({ transaction, onPress, onSplit }: LedgerTr
             <Text style={[styles.title, { color: colors.text }]}>{description}</Text>
             <Text style={[styles.amount, { color: direction === 'in' ? colors.positive : colors.text }]}>{sign}{formatMoney(amount)}</Text>
           </View>
+          {transaction.nameOverride && transaction.nameOverride !== (transaction.descriptionOverride || transaction.description) ? (
+            <Text style={[typography.caption, { color: colors.muted }]}>
+              Description · {transaction.descriptionOverride || transaction.description}
+            </Text>
+          ) : null}
           <Text style={[typography.caption, { color: colors.muted }]}>{metadata}</Text>
+          {showDate ? <Text style={[typography.caption, { color: colors.muted }]}>{ledgerDateLabel(transaction.date.slice(0, 10))}</Text> : null}
+          {showBalance && transaction.balance != null ? (
+            <Text style={[typography.caption, { color: colors.muted }]}>Balance · {formatMoney(transaction.balance)}</Text>
+          ) : null}
           {flags.length ? (
             <View style={styles.flags}>
               {flags.map((flag) => <Text key={flag} style={[styles.flag, { color: colors.muted, backgroundColor: colors.surfaceRaised }]}>{flag}</Text>)}
             </View>
           ) : null}
         </View>
-      </Pressable>
-      <Pressable accessibilityRole="button" accessibilityLabel={(transaction.isSplitParent ? 'Manage split for ' : 'Split ') + description} onPress={onSplit} style={styles.split}>
-        <Text style={[typography.label, { color: colors.muted }]}>{transaction.isSplitParent ? 'Manage split' : 'Split'}</Text>
       </Pressable>
     </Panel>
   );
@@ -58,9 +67,8 @@ const styles = StyleSheet.create({
   icon: { alignItems: 'center', justifyContent: 'center', width: 38, height: 38, borderRadius: radius.md },
   copy: { flex: 1, gap: spacing.xs },
   titleRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: spacing.sm },
-  title: { ...typography.body, fontWeight: '800', flexGrow: 1, flexShrink: 1 },
-  amount: { ...typography.body, fontWeight: '800' },
+  title: { ...typography.contentHeading, flexGrow: 1, flexShrink: 1 },
+  amount: { ...typography.contentHeading },
   flags: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
-  flag: { ...typography.label, borderRadius: radius.sm, paddingHorizontal: spacing.sm, paddingVertical: 2 },
-  split: { alignSelf: 'flex-end', minHeight: 32, justifyContent: 'center', paddingHorizontal: spacing.sm },
+  flag: { ...typography.compactLabel, borderRadius: radius.sm, paddingHorizontal: spacing.sm, paddingVertical: 2 },
 });

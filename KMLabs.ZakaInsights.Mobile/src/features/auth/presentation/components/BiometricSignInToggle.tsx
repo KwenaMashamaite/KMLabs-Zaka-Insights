@@ -46,5 +46,5 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.sm,
   },
   copy: { flex: 1, gap: spacing.xs },
-  title: { ...typography.label, fontSize: 14 },
+  title: { ...typography.contentHeading },
 });

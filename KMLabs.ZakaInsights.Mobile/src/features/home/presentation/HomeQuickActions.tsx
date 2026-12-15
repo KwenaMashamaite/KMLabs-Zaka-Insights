@@ -1,7 +1,7 @@
 import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { ActionButton } from '../../../shared/components/ActionButton';
 import { useAppTheme } from '../../../theme/AppThemeProvider';
-import { spacing } from '../../../theme/layoutTokens';
+import { spacing, typography } from '../../../theme/layoutTokens';
 import { HomeQuickAction, homeQuickActions } from '../navigation/homeQuickActions';
 
 interface HomeQuickActionsProps {
@@ -35,7 +35,7 @@ export function HomeQuickActions({ onAction }: HomeQuickActionsProps) {
 
 const styles = StyleSheet.create({
   section: { gap: spacing.md, marginTop: spacing.xl },
-  title: { fontSize: 17, fontWeight: '900' },
+  title: { ...typography.contentHeading },
   actions: { flexDirection: 'row', gap: spacing.sm },
   stacked: { flexDirection: 'column' },
   button: { flex: 1, minWidth: 0, gap: spacing.xs, paddingHorizontal: spacing.sm },

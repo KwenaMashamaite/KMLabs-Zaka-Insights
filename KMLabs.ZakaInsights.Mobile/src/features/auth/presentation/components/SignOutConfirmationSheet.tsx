@@ -58,5 +58,5 @@ const styles = StyleSheet.create({
     padding: spacing.md,
   },
   copy: { flex: 1 },
-  title: { ...typography.body, fontWeight: '800' },
+  title: { ...typography.contentHeading },
 });

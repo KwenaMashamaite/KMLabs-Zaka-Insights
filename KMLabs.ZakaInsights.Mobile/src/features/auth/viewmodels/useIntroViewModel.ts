@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { NativeScrollEvent, NativeSyntheticEvent, ScrollView, useWindowDimensions } from 'react-native';
 import { IntroDestination } from '../models/AuthNavigation';
 import { introPageAtOffset, introSlides } from '../models/introSlides';
-import { completeIntro, IntroExit } from '../services/introPreference';
+import { completeIntro } from '../services/introPreference';
 import { introPreferenceStore } from '../services/IntroPreferenceStore';
 
 export function useIntroViewModel(destination: IntroDestination, onExit: (destination: IntroDestination) => void) {
@@ -57,7 +57,7 @@ export function useIntroViewModel(destination: IntroDestination, onExit: (destin
     targetRef.current = null;
   }, []);
 
-  const finish = useCallback(async (exit: IntroExit) => {
+  const finish = useCallback(async () => {
     if (savingRef.current) {
       return;
     }
@@ -67,7 +67,7 @@ export function useIntroViewModel(destination: IntroDestination, onExit: (destin
     setError(undefined);
 
     try {
-      const next = await completeIntro(() => introPreferenceStore.markSeen(), destination, exit);
+      const next = await completeIntro(() => introPreferenceStore.markSeen(), destination);
       onExit(next);
     } catch {
       setError('Your walkthrough preference couldn’t be saved. Try again.');

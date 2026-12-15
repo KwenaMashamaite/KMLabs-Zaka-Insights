@@ -3,6 +3,7 @@ import {
   ProviderCategory,
   ProviderTransactionQuery,
   SaveSplitRequest,
+  SaveSplitChildRequest,
   TransactionAccount,
   TransactionCategory,
   TransactionCategoryRuleOptions,
@@ -11,10 +12,14 @@ import {
   TransactionOverrideHistoryEntry,
   TransactionOverrideRule,
   TransactionQueryResult,
+  TransactionRecord,
   UpdateCategoryOverrideRequest,
   UpdateDescriptionOverrideRequest,
   UpdateNameRequest,
 } from '../models/TransactionApiTypes';
+
+import type { GroupingCategoryRule } from '../models/GroupingCategoryRule';
+import type { SaveGroupingCategoryRequest } from '../models/SaveGroupingCategoryRequest';
 
 export interface ITransactionsApiClient {
   getAccounts(signal: AbortSignal): Promise<TransactionAccount[]>;
@@ -24,14 +29,20 @@ export interface ITransactionsApiClient {
   getOverrideRules(signal: AbortSignal): Promise<TransactionOverrideRule[]>;
   removeOverrideRule(provider: string, ruleId: number, signal: AbortSignal): Promise<void>;
   getNameRules(signal: AbortSignal): Promise<TransactionNameRule[]>;
-  updateDescriptionOverride(provider: string, transactionId: number, request: UpdateDescriptionOverrideRequest, signal: AbortSignal): Promise<void>;
-  removeDescriptionOverride(provider: string, transactionId: number, applyToMatchingTransactions: boolean, signal: AbortSignal): Promise<void>;
+  updateDescriptionOverride(provider: string, transactionId: number, request: UpdateDescriptionOverrideRequest, signal: AbortSignal): Promise<TransactionRecord>;
+  removeDescriptionOverride(provider: string, transactionId: number, applyToMatchingTransactions: boolean, signal: AbortSignal): Promise<TransactionRecord>;
   updateName(provider: string, transactionId: number, request: UpdateNameRequest, signal: AbortSignal): Promise<void>;
-  updateCategoryOverride(provider: string, transactionId: number, request: UpdateCategoryOverrideRequest, signal: AbortSignal): Promise<void>;
-  removeCategoryOverride(provider: string, transactionId: number, applyToMatchingTransactions: boolean, signal: AbortSignal): Promise<void>;
+  updateCategoryOverride(provider: string, transactionId: number, request: UpdateCategoryOverrideRequest, signal: AbortSignal): Promise<TransactionRecord>;
+  removeCategoryOverride(provider: string, transactionId: number, applyToMatchingTransactions: boolean, signal: AbortSignal): Promise<TransactionRecord>;
   saveSplit(provider: string, transactionId: number, request: SaveSplitRequest, signal: AbortSignal): Promise<void>;
+  updateSplitLine(provider: string, transactionId: number, request: SaveSplitChildRequest, signal: AbortSignal): Promise<TransactionRecord>;
   removeSplit(provider: string, transactionId: number, signal: AbortSignal): Promise<void>;
   getCategories(signal: AbortSignal): Promise<TransactionCategory[]>;
+  createGroupingCategory(request: SaveGroupingCategoryRequest, signal: AbortSignal): Promise<TransactionCategory>;
+  updateGroupingCategory(id: number, request: SaveGroupingCategoryRequest, signal: AbortSignal): Promise<TransactionCategory>;
+  deleteGroupingCategory(id: number, signal: AbortSignal): Promise<void>;
+  getGroupingCategoryRules(id: number, signal: AbortSignal): Promise<GroupingCategoryRule[]>;
+  queryGroupingCategory(id: number, filter: TransactionFilter, signal: AbortSignal): Promise<TransactionQueryResult>;
   getCategoryRuleOptions(signal: AbortSignal): Promise<TransactionCategoryRuleOptions[]>;
   getCustomCategories(signal: AbortSignal): Promise<CustomTransactionCategory[]>;
   createCustomCategory(name: string, signal: AbortSignal): Promise<CustomTransactionCategory>;

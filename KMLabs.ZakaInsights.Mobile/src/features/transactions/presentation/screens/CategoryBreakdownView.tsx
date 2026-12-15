@@ -1,32 +1,114 @@
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { Pressable, Text, View } from 'react-native';
+import { useCallback } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
+import { Panel } from '../../../../shared/components/Panel';
+import { Screen } from '../../../../shared/components/Screen';
+import { ScreenHeader } from '../../../../shared/components/ScreenHeader';
+import { SegmentedTabs } from '../../../../shared/components/SegmentedTabs';
+import { LoadBoundary } from '../../../../shared/feedback/LoadBoundary';
+import { useLoadRefreshControl } from '../../../../shared/feedback/useLoadRefreshControl';
 import { useAppTheme } from '../../../../theme/AppThemeProvider';
+import { spacing, typography } from '../../../../theme/layoutTokens';
+import type { TransactionRecord } from '../../models/TransactionApiTypes';
 import { TransactionStackParamList } from '../../models/TransactionNavigation';
 import { ITransactionsApiClient } from '../../services/ITransactionsApiClient';
-import { useCategoryBreakdownViewModel } from '../../viewmodels/useCategoryBreakdownViewModel';
+import { ledgerRowKey } from '../../viewmodels/transactionLedgerPresentation';
 import { formatMoney, formatMonth } from '../../viewmodels/transactionFormatting';
-import { TransactionRow } from '../components/TransactionRow';
-import { TransactionScreenLayout } from '../components/TransactionScreenLayout';
-import { TransactionState } from '../components/TransactionState';
-import { TransactionTabs } from '../components/TransactionTabs';
-import { createTransactionStyles } from '../transactionStyles';
+import { useCategoryBreakdownViewModel } from '../../viewmodels/useCategoryBreakdownViewModel';
+import { useTransactionActionSheet } from '../../viewmodels/useTransactionActionSheet';
+import { TransactionChangeKind, useTransactionChangeListener } from '../TransactionChanges';
+import { DerivedCategoryBreakdownChart } from '../components/DerivedCategoryBreakdownChart';
+import { LedgerTransactionRow } from '../components/LedgerTransactionRow';
+import { TransactionActionSheet } from '../components/TransactionActionSheet';
 
 interface CategoryBreakdownViewProps {
   client: ITransactionsApiClient;
   navigation: NativeStackNavigationProp<TransactionStackParamList, 'CategoryBreakdown'>;
   category: string;
   month: string;
+  routeKey: string;
 }
 
-export function CategoryBreakdownView({ client, navigation, category, month }: CategoryBreakdownViewProps) {
+const sections = [{ value: 'breakdown', label: 'Breakdown' }, { value: 'transactions', label: 'Transactions' }] as const;
+const charts = [{ value: 'bars', label: 'Bars' }, { value: 'pie', label: 'Pie chart' }] as const;
+const summaryLabels: Record<string, string> = { IN: 'Money in', OUT: 'Money out', FEES: 'Fees' };
+
+export function CategoryBreakdownView({ client, navigation, category, month, routeKey }: CategoryBreakdownViewProps) {
   const { colors } = useAppTheme();
-  const styles = createTransactionStyles(colors);
   const viewModel = useCategoryBreakdownViewModel(client, category, month);
-  return <TransactionScreenLayout title={category} subtitle={formatMonth(month)} onBack={() => navigation.goBack()} headerAction={{ label: '⋯', onPress: () => undefined }}>
-    <View style={styles.section}><TransactionTabs styles={styles} active="categories" onChange={(tab) => { if (tab === 'transactions') navigation.replace('Ledger'); if (tab === 'overrides') navigation.replace('FutureOverrides'); }} /></View>
-    <View style={styles.summaryRow}><View style={styles.summaryCard}><Text style={styles.summaryLabel}>IN</Text><Text style={styles.summaryValue}>{formatMoney(viewModel.transactions.reduce((sum, item) => sum + (item.moneyIn ?? 0), 0))}</Text></View><View style={styles.summaryCard}><Text style={styles.summaryLabel}>OUT</Text><Text style={styles.summaryValue}>{formatMoney(viewModel.transactions.reduce((sum, item) => sum + (item.moneyOut ?? 0), 0))}</Text></View><View style={styles.summaryCard}><Text style={styles.summaryLabel}>FEES</Text><Text style={styles.summaryValue}>{formatMoney(viewModel.transactions.reduce((sum, item) => sum + (item.fee ?? 0), 0))}</Text></View></View>
-    <View style={styles.section}><View style={styles.tabRow}><Pressable onPress={() => viewModel.setMode('breakdown')} style={[styles.tab, viewModel.mode === 'breakdown' && styles.tabActive]}><Text style={[styles.tabText, viewModel.mode === 'breakdown' && styles.tabTextActive]}>Breakdown</Text></Pressable><Pressable onPress={() => viewModel.setMode('transactions')} style={[styles.tab, viewModel.mode === 'transactions' && styles.tabActive]}><Text style={[styles.tabText, viewModel.mode === 'transactions' && styles.tabTextActive]}>Transactions</Text></Pressable></View></View>
-    <Text style={[styles.sectionTitle, { marginTop: 22 }]}>Total {formatMoney(viewModel.total)}</Text>
-    {viewModel.isLoading || viewModel.error ? <TransactionState emptyTitle="No category data" emptyCopy="Transactions assigned to this category will appear here." error={viewModel.error} isLoading={viewModel.isLoading} onRetry={viewModel.reload} styles={styles} /> : viewModel.mode === 'breakdown' ? <View>{viewModel.breakdown.map((item) => <View key={item.name} style={styles.breakdownRow}><View style={styles.breakdownTop}><Text style={styles.breakdownName}>{item.name}</Text><Text style={styles.breakdownValue}>{formatMoney(item.amount)}</Text></View><View style={styles.breakdownBarTrack}><View style={[styles.breakdownBar, { width: `${Math.max(item.percentage * 100, item.amount > 0 ? 2 : 0)}%` }]} /></View></View>)}</View> : <View style={styles.section}>{viewModel.transactions.map((transaction) => <TransactionRow key={`${transaction.provider}-${transaction.id}`} onPress={() => navigation.navigate('Actions', { transaction })} styles={styles} transaction={transaction} />)}</View>}
-  </TransactionScreenLayout>;
+  const { state, transactions, summaries, mode, items, chart, reload, updateTransaction } = viewModel;
+  const sheet = useTransactionActionSheet();
+  const handleChange = useCallback((transaction: TransactionRecord, kind: TransactionChangeKind) => {
+    if (kind === 'category') {
+      reload();
+    } else {
+      updateTransaction(transaction);
+    }
+  }, [reload, updateTransaction]);
+  useTransactionChangeListener(routeKey, handleChange, reload);
+  const refreshControl = useLoadRefreshControl(state.activity, reload);
+
+  return (
+    <Screen header={<ScreenHeader eyebrow="Transactions" title={category} subtitle={formatMonth(month) + ' · Derived category'}
+      onBack={() => navigation.goBack()} />} refreshControl={refreshControl}>
+      <LoadBoundary state={state} loadingLabel="Loading category breakdown" failureTitle="Couldn’t load category"
+        empty={transactions.length === 0} emptyTitle="No matching transactions"
+        emptyMessage="Transactions assigned to this category for the selected month will appear here."
+        onRetry={reload} refreshingLabel="Refreshing category…">
+        <View style={styles.stack}>
+          <View style={styles.summaries}>
+            {summaries.map((summary) => (
+              <Panel key={summary.name} style={styles.summary}>
+                <Text style={[typography.caption, { color: colors.muted }]}>{summaryLabels[summary.name] ?? summary.name}</Text>
+                <Text style={[styles.amount, { color: colors.text }]}>{formatMoney(summary.total)}</Text>
+              </Panel>
+            ))}
+          </View>
+          <SegmentedTabs label="Category detail views" options={[...sections]} value={mode} onChange={viewModel.setMode} />
+          {mode === 'breakdown' ? (
+            <>
+              <SegmentedTabs label="Breakdown chart" options={[...charts]} value={chart} onChange={viewModel.setChart} />
+              <DerivedCategoryBreakdownChart items={items} mode={chart} />
+            </>
+          ) : (
+            <>
+              <Text accessibilityRole="header" style={[typography.contentHeading, { color: colors.text }]}>
+                {transactions.length} matching {transactions.length === 1 ? 'transaction' : 'transactions'}
+              </Text>
+              <View style={styles.rows}>
+                {transactions.map((transaction) => (
+                  <LedgerTransactionRow key={ledgerRowKey(transaction)} transaction={transaction} showDate
+                    rowRef={(row) => sheet.registerRow(ledgerRowKey(transaction), row)}
+                    onPress={() => sheet.open(transaction)} />
+                ))}
+              </View>
+            </>
+          )}
+        </View>
+      </LoadBoundary>
+      {sheet.transaction ? <TransactionActionSheet key={ledgerRowKey(sheet.transaction)} client={client} transaction={sheet.transaction}
+        onClose={() => sheet.close()} onNavigate={(route, transaction) => {
+          sheet.close(false);
+          if (route === 'EditDescription' || route === 'ChangeCategory' || route === 'Split') {
+            navigation.navigate(route, { transaction, originRouteKey: routeKey });
+          } else {
+            navigation.navigate(route, { transaction });
+          }
+        }}
+        onUpdated={(updated, kind) => {
+          if (kind !== 'category') {
+            viewModel.updateTransaction(updated);
+          }
+          viewModel.reload();
+        }} /> : null}
+    </Screen>
+  );
 }
+
+const styles = StyleSheet.create({
+  stack: { gap: spacing.md },
+  summaries: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  summary: { flexGrow: 1, flexBasis: 85, gap: spacing.xs },
+  amount: { ...typography.body, fontWeight: '800' },
+  rows: { gap: spacing.sm },
+});

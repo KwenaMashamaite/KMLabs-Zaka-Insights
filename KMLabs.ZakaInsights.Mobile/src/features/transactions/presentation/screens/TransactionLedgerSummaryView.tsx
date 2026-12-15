@@ -12,7 +12,7 @@ import { spacing, typography } from '../../../../theme/layoutTokens';
 import { TransactionFilterState, TransactionSummary } from '../../models/TransactionApiTypes';
 import { TransactionStackParamList } from '../../models/TransactionNavigation';
 import { ITransactionsApiClient } from '../../services/ITransactionsApiClient';
-import { formatMoney, formatMonth } from '../../viewmodels/transactionFormatting';
+import { formatMoney, formatTransactionPeriod } from '../../viewmodels/transactionFormatting';
 import { ledgerSummary } from '../../viewmodels/transactionLedgerPresentation';
 import { loadTransactionLedger } from '../../viewmodels/loadTransactionLedger';
 
@@ -38,7 +38,7 @@ export function TransactionLedgerSummaryView({ client, navigation, filter, summa
   const categories = [...(moneyOut?.items ?? [])].sort((a, b) => Math.abs(b.amount) - Math.abs(a.amount)).slice(0, 3);
 
   return (
-    <Screen backdrop="home" header={<ScreenHeader title="Summary" subtitle={formatMonth(filter.month) + ' · Active ledger filters'} onBack={() => navigation.goBack()} />} refreshControl={refreshControl}>
+    <Screen backdrop="home" header={<ScreenHeader title="Summary" subtitle={formatTransactionPeriod(filter, true) + ' · Active ledger filters'} onBack={() => navigation.goBack()} />} refreshControl={refreshControl}>
       <LoadBoundary state={state} empty={currentSummaries.length === 0}
         loadingLabel="Loading summary" failureTitle="Couldn’t load summary"
         emptyTitle="No summary available" emptyMessage="Choose a period with imported transactions to see its summary."
@@ -75,10 +75,10 @@ export function TransactionLedgerSummaryView({ client, navigation, filter, summa
 const styles = StyleSheet.create({
   content: { gap: spacing.md },
   total: { gap: spacing.xs },
-  value: { ...typography.heading, fontSize: 24, lineHeight: 30 },
+  value: { ...typography.bodyLarge },
   categories: { gap: spacing.sm },
-  heading: { ...typography.body, fontWeight: '800' },
+  heading: { ...typography.contentHeading },
   category: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, borderTopWidth: StyleSheet.hairlineWidth, paddingTop: spacing.sm },
   categoryName: { ...typography.body, flex: 1 },
-  categoryValue: { ...typography.body, fontWeight: '800' },
+  categoryValue: { ...typography.contentHeading },
 });

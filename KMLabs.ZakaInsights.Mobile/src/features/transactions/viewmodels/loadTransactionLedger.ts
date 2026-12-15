@@ -21,7 +21,7 @@ export async function loadTransactionLedger(
     month: latestStatementMonth(accounts) ?? defaults.month,
   };
   const providers = filter.providers.length ? filter.providers : uniqueProviders(accounts);
-  const queries = buildProviderTransactionQueries(accounts, providers, dateRangeFilter(filter));
+  const queries = buildProviderTransactionQueries(accounts, providers, dateRangeFilter(filter), filter.accountSelections);
   if (queries.length === 0) {
     return { accounts, filter, transactions: [], summaries: [] };
   }

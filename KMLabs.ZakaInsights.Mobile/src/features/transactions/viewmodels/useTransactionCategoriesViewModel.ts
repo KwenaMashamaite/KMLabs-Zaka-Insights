@@ -1,59 +1,26 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { CustomTransactionCategory, TransactionCategory } from '../models/TransactionApiTypes';
+import { useCallback, useMemo, useState } from 'react';
+import { useLoadBoundary } from '../../../shared/feedback/useLoadBoundary';
+import { TransactionCategory } from '../models/TransactionApiTypes';
 import { ITransactionsApiClient } from '../services/ITransactionsApiClient';
-import { useTransactionRequestState } from './useTransactionRequestState';
+import { filterGroupingCategories } from './groupingCategoryDraft';
+import { latestStatementMonth, monthKey } from './transactionFormatting';
 
-export interface TransactionCategoriesViewModel {
-  categories: TransactionCategory[];
-  customCategories: CustomTransactionCategory[];
-  search: string;
-  newCategoryName: string;
-  isLoading: boolean;
-  error: string | null;
-  setSearch: (value: string) => void;
-  setNewCategoryName: (value: string) => void;
-  createCategory: () => Promise<boolean>;
-  reload: () => void;
-}
-
-export function useTransactionCategoriesViewModel(client: ITransactionsApiClient): TransactionCategoriesViewModel {
-  const [categories, setCategories] = useState<TransactionCategory[]>([]);
-  const [customCategories, setCustomCategories] = useState<CustomTransactionCategory[]>([]);
+export function useTransactionCategoriesViewModel(client: ITransactionsApiClient, initialMonth?: string) {
   const [search, setSearch] = useState('');
-  const [newCategoryName, setNewCategoryName] = useState('');
-  const request = useTransactionRequestState();
-
-  const load = useCallback(async () => {
-    const result = await request.run(async (signal) => {
-      const [loadedCategories, loadedCustomCategories] = await Promise.all([client.getCategories(signal), client.getCustomCategories(signal)]);
-      setCategories(loadedCategories);
-      setCustomCategories(loadedCustomCategories);
-      return loadedCategories;
-    });
-    return result;
-  }, [client, request.run]);
-
-  useEffect(() => {
-    void load();
-  }, [load]);
-
-  const createCategory = useCallback(async () => {
-    if (!newCategoryName.trim()) {
-      return false;
+  const load = useCallback(async (signal: AbortSignal, previous: { month: string } | undefined) => {
+    const [categories, labels, accounts] = await Promise.all([
+      client.getCategories(signal), client.getCustomCategories(signal), client.getAccounts(signal),
+    ]);
+    if (!Array.isArray(categories) || !Array.isArray(labels)) {
+      throw new Error('The category response is incomplete.');
     }
-
-    const created = await request.run((signal) => client.createCustomCategory(newCategoryName.trim(), signal));
-    if (created) {
-      setCustomCategories((current) => [...current, created]);
-      setNewCategoryName('');
-      return true;
-    }
-
-    return false;
-  }, [client, newCategoryName, request.run]);
-
-  const filteredCategories = useMemo(() => categories.filter((category) => category.name.toLowerCase().includes(search.trim().toLowerCase())), [categories, search]);
-  const filteredCustomCategories = useMemo(() => customCategories.filter((category) => category.name.toLowerCase().includes(search.trim().toLowerCase())), [customCategories, search]);
-
-  return { categories: filteredCategories, customCategories: filteredCustomCategories, search, newCategoryName, isLoading: request.isLoading, error: request.error, setSearch, setNewCategoryName, createCategory, reload: () => void load() };
+    return { categories, labels, month: initialMonth ?? previous?.month ?? latestStatementMonth(accounts) ?? monthKey(new Date()) };
+  }, [client, initialMonth]);
+  const state = useLoadBoundary(initialMonth ?? 'managed-categories', load);
+  const items = useMemo(() => filterGroupingCategories(state.data?.categories ?? [], search), [search, state.data]);
+  function updateCategory(created: TransactionCategory) {
+    state.updateData((data) => ({ ...data, categories: [...data.categories.filter((item) => item.id !== created.id), created]
+      .sort((left, right) => left.name.localeCompare(right.name)) }));
+  }
+  return { state, items, search, setSearch, updateCategory };
 }

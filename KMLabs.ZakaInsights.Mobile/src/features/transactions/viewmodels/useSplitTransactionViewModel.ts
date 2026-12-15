@@ -1,265 +1,152 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { SaveSplitRequest, SplitChildInput, TransactionRecord } from '../models/TransactionApiTypes';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { classifyLoadFailure, LoadFailure } from '../../../shared/feedback/LoadController';
+import { TransactionRecord } from '../models/TransactionApiTypes';
 import { ITransactionsApiClient } from '../services/ITransactionsApiClient';
+import { providerCategoryOptions } from './transactionCategoryOperations';
 import { absoluteAmountFor, monthEnd, monthStart } from './transactionFormatting';
+import { newSplitLine, removeSplitLine, replaceSplitLine, splitBalance, splitDraftRequest, splitLineRequest, SplitDraftLine } from './transactionSplitDraft';
 import { useTransactionRequestState } from './useTransactionRequestState';
 
-export interface SplitTransactionViewModel {
-  parentTransaction: TransactionRecord | null;
+interface LoadedSplit {
+  parent: TransactionRecord;
   categoryOptions: string[];
-  children: SplitChildInput[];
-  parentAmount: number;
-  childrenTotal: number;
-  isBalanced: boolean;
-  isLoading: boolean;
-  error: string | null;
-  setChild: (index: number, child: SplitChildInput) => void;
-  setChildAmount: (index: number, amount: string) => void;
-  addChild: () => void;
-  removeChild: (index: number) => void;
-  revert: () => Promise<boolean>;
-  save: () => Promise<boolean>;
+  existing: SplitDraftLine[];
 }
 
-function amountFromInput(value: string): number | null {
-  const normalized = value.replace(',', '.').trim();
-  if (!normalized) {
-    return null;
+export function useSplitTransactionViewModel(client: ITransactionsApiClient, transaction: TransactionRecord) {
+  const [loaded, setLoaded] = useState<LoadedSplit | null>(null);
+  const [children, setChildren] = useState<SplitDraftLine[]>([]);
+  const [loadFailure, setLoadFailure] = useState<LoadFailure | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [writeFailure, setWriteFailure] = useState<LoadFailure | null>(null);
+  const load = useTransactionRequestState();
+  const write = useTransactionRequestState();
+  const nextDraftKey = useRef(0);
+  const writing = useRef(false);
+  const parent = loaded?.parent;
+  const parentAmount = absoluteAmountFor(parent ?? transaction);
+  const balance = splitBalance(children, parentAmount);
+  const request = splitDraftRequest(children, parentAmount);
+
+  const reload = useCallback(async () => {
+    setLoadError(null);
+    setLoadFailure(null);
+    await load.run(async (signal) => {
+      try {
+        const [result, ruleOptions] = await Promise.all([
+          client.queryTransactions([{
+            provider: transaction.provider,
+            filter: {
+              accountNumbers: [transaction.accountNumber],
+              fromDate: monthStart(transaction.date.slice(0, 7)),
+              toDate: monthEnd(transaction.date.slice(0, 7)),
+              sort: { sortBy: 1, direction: 1 },
+            },
+          }], signal),
+          client.getCategoryRuleOptions(signal),
+        ]);
+        if (signal.aborted) {
+          return;
+        }
+
+        const records = result.transactions.filter((item) =>
+          item.provider.toLowerCase() === transaction.provider.toLowerCase() && item.accountNumber === transaction.accountNumber);
+        const selectedParentId = transaction.parentTransactionId ?? transaction.id;
+        const selectedParent = records.find((item) => item.id === selectedParentId && item.parentTransactionId == null)
+          ?? (!transaction.isSplitParent && transaction.parentTransactionId == null ? transaction : undefined);
+        if (!selectedParent) {
+          setLoadError('The imported parent transaction could not be found.');
+          return;
+        }
+        const existing = records
+          .filter((item) => item.parentTransactionId === selectedParent.id)
+          .sort((left, right) => left.id - right.id)
+          .map((item): SplitDraftLine => ({
+            key: 'saved-' + item.id, transactionId: item.id,
+            description: item.descriptionOverride || item.description,
+            amount: absoluteAmountFor(item).toFixed(2),
+            category: item.categoryOverride || item.category,
+          }));
+        if ((transaction.parentTransactionId != null && !existing.some((line) => line.transactionId === transaction.id))
+          || (selectedParent.isSplitParent && existing.length < 2)) {
+          setLoadError('The saved split lines could not be loaded.');
+          return;
+        }
+        if (!selectedParent.isSplitParent && existing.length === 0 && absoluteAmountFor(selectedParent) < 0.02) {
+          setLoadError('This transaction is too small to split into two positive amounts.');
+          return;
+        }
+        const categoryOptions = [...new Set([
+          ...providerCategoryOptions(selectedParent.provider, ruleOptions),
+          selectedParent.category,
+          ...existing.map((line) => line.category),
+        ].filter((value) => typeof value === 'string' && value.trim() && value.trim().toLowerCase() !== 'no category'))].sort((a, b) => a.localeCompare(b));
+        setLoaded({ parent: selectedParent, categoryOptions, existing });
+        setChildren(existing.length ? existing : [newSplitLine('draft-1'), newSplitLine('draft-2')]);
+        nextDraftKey.current = 3;
+      } catch (error) {
+        if (!signal.aborted) {
+          setLoadFailure(classifyLoadFailure(error));
+        }
+        throw error;
+      }
+    });
+  }, [client, load.run, transaction]);
+
+  useEffect(() => { void reload(); }, [reload]);
+
+  async function runWrite(operation: (signal: AbortSignal) => Promise<unknown>): Promise<boolean> {
+    if (writing.current) {
+      return false;
+    }
+    writing.current = true;
+    setWriteFailure(null);
+    try {
+      return await write.run(async (signal) => {
+        try {
+          await operation(signal);
+          return !signal.aborted;
+        } catch (error) {
+          if (!signal.aborted) {
+            setWriteFailure(classifyLoadFailure(error));
+          }
+          throw error;
+        }
+      }) === true;
+    } finally {
+      writing.current = false;
+    }
   }
 
-  const amount = Number(normalized);
-  return Number.isFinite(amount) ? amount : null;
-}
-
-function cents(value: number): number {
-  return Math.round(value * 100);
-}
-
-function amountText(value: number): string {
-  return value.toFixed(2);
-}
-
-function providerCategoryOptions(
-  options: Array<{ provider: string; transactionTypes: string[] }>,
-  provider: string,
-): string[] {
-  const values = options
-    .filter((option) => option.provider.toLowerCase() === provider.toLowerCase())
-    .flatMap((option) => option.transactionTypes)
-    .map((value) => value.trim())
-    .filter((value) => value && value.toLowerCase() !== 'no category');
-
-  return Array.from(new Set(values)).sort((left, right) => left.localeCompare(right));
-}
-
-export function useSplitTransactionViewModel(client: ITransactionsApiClient, transaction: TransactionRecord): SplitTransactionViewModel {
-  const [parentTransaction, setParentTransaction] = useState<TransactionRecord | null>(transaction);
-  const [categoryOptions, setCategoryOptions] = useState<string[]>([]);
-  const [children, setChildren] = useState<SplitChildInput[]>([]);
-  const [validationError, setValidationError] = useState<string | null>(null);
-  const request = useTransactionRequestState();
-  const parentAmount = parentTransaction ? absoluteAmountFor(parentTransaction) : 0;
-  const childrenTotal = useMemo(
-    () => children.reduce((total, child) => total + (amountFromInput(child.amount) ?? 0), 0),
-    [children],
-  );
-  const isBalanced = children.length >= 2 && cents(childrenTotal) === cents(parentAmount);
-
-  useEffect(() => {
-    void request.run(async (signal) => {
-      const [result, ruleOptions] = await Promise.all([
-        client.queryTransactions([{
-          provider: transaction.provider,
-          filter: {
-            accountNumbers: [transaction.accountNumber],
-            fromDate: monthStart(transaction.date.slice(0, 7)),
-            toDate: monthEnd(transaction.date.slice(0, 7)),
-            sort: { sortBy: 1, direction: 1 },
-          },
-        }], signal),
-        client.getCategoryRuleOptions(signal),
-      ]);
-
-      const selectedParent = transaction.parentTransactionId
-        ? result.transactions.find((item) => item.id === transaction.parentTransactionId && item.provider.toLowerCase() === transaction.provider.toLowerCase())
-        : result.transactions.find((item) => item.id === transaction.id && item.provider.toLowerCase() === transaction.provider.toLowerCase()) ?? transaction;
-
-      if (!selectedParent || selectedParent.parentTransactionId) {
-        setParentTransaction(null);
-        setChildren([]);
-        setValidationError('The imported parent transaction could not be found in the current view.');
-        return null;
-      }
-
-      const existingChildren = result.transactions
-        .filter((item) => item.parentTransactionId === selectedParent.id && item.provider.toLowerCase() === selectedParent.provider.toLowerCase())
-        .sort((left, right) => left.id - right.id)
-        .map((item) => ({
-          description: item.description,
-          amount: amountText(absoluteAmountFor(item)),
-          category: item.category,
-        }));
-
-      const selectedParentAmount = absoluteAmountFor(selectedParent);
-      if (existingChildren.length === 0 && selectedParentAmount < 0.02) {
-        setParentTransaction(null);
-        setChildren([]);
-        setValidationError('This transaction is too small to split into two positive amounts.');
-        return null;
-      }
-
-      const initialChildren = existingChildren.length > 0
-        ? existingChildren
-        : (() => {
-          const firstAmount = Math.floor((selectedParentAmount / 2) * 100) / 100;
-          return [
-            { description: selectedParent.description, amount: amountText(firstAmount), category: selectedParent.category },
-            { description: selectedParent.description, amount: amountText(selectedParentAmount - firstAmount), category: selectedParent.category },
-          ];
-        })();
-
-      setParentTransaction(selectedParent);
-      setChildren(initialChildren);
-      setCategoryOptions(Array.from(new Set([
-        selectedParent.category,
-        ...initialChildren.map((child) => child.category),
-        ...providerCategoryOptions(ruleOptions, selectedParent.provider),
-      ].filter(Boolean))).sort((left, right) => left.localeCompare(right)));
-      setValidationError(null);
-      return initialChildren;
-    });
-  }, [client, request.run, transaction.accountNumber, transaction.date, transaction.id, transaction.parentTransactionId, transaction.provider]);
-
-  const setChild = useCallback((index: number, child: SplitChildInput) => {
-    setValidationError(null);
-    setChildren((current) => current.map((item, itemIndex) => itemIndex === index ? child : item));
-  }, []);
-
-  const setChildAmount = useCallback((index: number, amount: string) => {
-    setValidationError(null);
-    setChildren((current) => {
-      const next = current.map((item, itemIndex) => itemIndex === index ? { ...item, amount } : item);
-      const enteredAmount = amountFromInput(amount);
-      const parent = parentTransaction ? absoluteAmountFor(parentTransaction) : 0;
-      const maximumChildAmount = parent - 0.01;
-
-      if (next.length === 2 && enteredAmount != null && enteredAmount >= 0.01 && enteredAmount <= maximumChildAmount) {
-        const otherIndex = index === 0 ? 1 : 0;
-        next[otherIndex] = { ...next[otherIndex], amount: amountText(parent - Math.round(enteredAmount * 100) / 100) };
-        next[index] = { ...next[index], amount: amountText(Math.round(enteredAmount * 100) / 100) };
-      }
-
-      return next;
-    });
-  }, [parentTransaction]);
-
-  const addChild = useCallback(() => {
-    if (!parentTransaction) {
-      return;
-    }
-
-    setValidationError(null);
-    setChildren((current) => [...current, {
-      description: parentTransaction.description,
-      amount: '0.00',
-      category: parentTransaction.category,
-    }]);
-  }, [parentTransaction]);
-
-  const removeChild = useCallback((index: number) => {
-    setChildren((current) => current.length > 2 ? current.filter((_, itemIndex) => itemIndex !== index) : current);
-    setValidationError(null);
-  }, []);
-
-  const toRequest = useCallback((): SaveSplitRequest | null => {
-    if (!parentTransaction || children.length < 2) {
-      return null;
-    }
-
-    if (children.some((child) => !child.description.trim() || !child.category.trim() || (amountFromInput(child.amount) ?? 0) <= 0)) {
-      return null;
-    }
-
-    if (cents(childrenTotal) !== cents(parentAmount)) {
-      return null;
-    }
-
-    return {
-      children: children.map((child) => ({
-        description: child.description.trim(),
-        amount: Math.round((amountFromInput(child.amount) ?? 0) * 100) / 100,
-        category: child.category.trim(),
-      })),
-    };
-  }, [children, childrenTotal, parentAmount, parentTransaction]);
-
-  const save = useCallback(async () => {
-    if (!parentTransaction) {
-      return false;
-    }
-
-    if (children.length < 2) {
-      setValidationError('Add at least two child transactions.');
-      return false;
-    }
-
-    if (children.some((child) => !child.description.trim() || !child.category.trim() || (amountFromInput(child.amount) ?? 0) <= 0)) {
-      setValidationError('Each child needs a description, category and positive amount.');
-      return false;
-    }
-
-    if (cents(childrenTotal) !== cents(parentAmount)) {
-      setValidationError(`Child amounts must total ${formatCurrency(parentAmount)} exactly.`);
-      return false;
-    }
-
-    const payload = toRequest();
-    if (!payload) {
-      return false;
-    }
-
-    setValidationError(null);
-    const result = await request.run(async (signal) => {
-      await client.saveSplit(parentTransaction.provider, parentTransaction.id, payload, signal);
-      return true;
-    });
-    return result === true;
-  }, [children, childrenTotal, client, parentAmount, parentTransaction, request.run, toRequest]);
-
-  const revert = useCallback(async () => {
-    if (!parentTransaction?.isSplitParent) {
-      return false;
-    }
-
-    setValidationError(null);
-    const result = await request.run(async (signal) => {
-      await client.removeSplit(parentTransaction.provider, parentTransaction.id, signal);
-      return true;
-    });
-    if (result) {
-      setChildren([]);
-    }
-    return result === true;
-  }, [client, parentTransaction, request.run]);
+  function changedLineFits(line: SplitDraftLine): boolean {
+    return Boolean(loaded && loaded.existing.some((item) => item.key === line.key && item.transactionId === line.transactionId)
+      && splitDraftRequest(loaded.existing.map((item) => item.key === line.key ? line : item), parentAmount));
+  }
 
   return {
-    parentTransaction,
-    categoryOptions,
-    children,
-    parentAmount,
-    childrenTotal,
-    isBalanced,
-    isLoading: request.isLoading,
-    error: validationError ?? request.error,
-    setChild,
-    setChildAmount,
-    addChild,
-    removeChild,
-    revert,
-    save,
+    parent, parentAmount, balance, children, categoryOptions: loaded?.categoryOptions ?? [],
+    isLoading: load.isLoading || (!loaded && !loadFailure && !loadError),
+    isSaving: write.isLoading, canSave: Boolean(parent && request),
+    loadFailure, loadError, writeFailure, reload, changedLineFits,
+    clearWriteFailure: () => setWriteFailure(null),
+    addChild: () => {
+      const key = 'draft-' + nextDraftKey.current++;
+      setChildren((current) => [...current, newSplitLine(key)]);
+    },
+    removeChild: (key: string) => setChildren((current) => removeSplitLine(current, key)),
+    setChild: (line: SplitDraftLine) => setChildren((current) => replaceSplitLine(current, line, parentAmount)),
+    save: () => parent && request
+      ? runWrite((signal) => client.saveSplit(parent.provider, parent.id, request, signal))
+      : Promise.resolve(false),
+    saveLine: (line: SplitDraftLine) => {
+      const values = splitLineRequest(line);
+      const id = line.transactionId;
+      return parent && id != null && values && changedLineFits(line)
+        ? runWrite((signal) => client.updateSplitLine(parent.provider, id, values, signal))
+        : Promise.resolve(false);
+    },
+    revert: () => parent?.isSplitParent
+      ? runWrite((signal) => client.removeSplit(parent.provider, parent.id, signal))
+      : Promise.resolve(false),
   };
-}
-
-function formatCurrency(amount: number): string {
-  return new Intl.NumberFormat('en-ZA', { style: 'currency', currency: 'ZAR', maximumFractionDigits: 2 }).format(amount);
 }

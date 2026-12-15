@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useAppTheme } from '../../theme/AppThemeProvider';
 import { spacing, typography } from '../../theme/layoutTokens';
 import { ControlIcon } from './ControlIcon';
@@ -7,12 +7,13 @@ import { Panel } from './Panel';
 
 interface SelectablePanelProps {
   label: string;
+  description?: string;
   selected: boolean;
   onPress: () => void;
   multiple?: boolean;
 }
 
-export function SelectablePanel({ label, selected, onPress, multiple = false }: SelectablePanelProps) {
+export function SelectablePanel({ label, description, selected, onPress, multiple = false }: SelectablePanelProps) {
   const { colors } = useAppTheme();
   const [focused, setFocused] = useState(false);
 
@@ -26,7 +27,10 @@ export function SelectablePanel({ label, selected, onPress, multiple = false }: 
       style={({ pressed }) => [styles.option, pressed && styles.pressed]}
     >
       <Panel variant={selected ? 'selected' : 'default'} style={[styles.panel, focused && { borderColor: colors.text, borderWidth: 2 }]}>
-        <Text style={[styles.label, { color: colors.text }]}>{label}</Text>
+        <View style={styles.copy}>
+          <Text style={[styles.label, { color: colors.text }]}>{label}</Text>
+          {description ? <Text style={[typography.body, { color: colors.muted }]}>{description}</Text> : null}
+        </View>
         {selected ? <ControlIcon name="check" color={colors.text} /> : null}
       </Panel>
     </Pressable>
@@ -36,6 +40,7 @@ export function SelectablePanel({ label, selected, onPress, multiple = false }: 
 const styles = StyleSheet.create({
   option: { marginBottom: spacing.xs },
   panel: { alignItems: 'center', flexDirection: 'row', gap: spacing.sm, minHeight: 48, paddingVertical: spacing.sm },
-  label: { ...typography.body, flex: 1, fontWeight: '700' },
+  copy: { flex: 1 },
+  label: { ...typography.segment } ,
   pressed: { opacity: 0.78 },
 });

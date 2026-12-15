@@ -29,5 +29,5 @@ export function useLoadBoundary<T>(key: string, load: LoadOperation<T>) {
     };
   }, [controller]));
 
-  return { ...snapshot, refresh: controller.refresh };
+  return { ...snapshot, refresh: controller.refresh, updateData: controller.updateData };
 }

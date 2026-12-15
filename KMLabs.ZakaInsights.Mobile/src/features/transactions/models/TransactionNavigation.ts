@@ -1,19 +1,21 @@
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { TransactionFilterState, TransactionRecord, TransactionSummary } from './TransactionApiTypes';
+import { TransactionFilterState, TransactionOverrideRule, TransactionRecord, TransactionSummary } from './TransactionApiTypes';
 
 export type TransactionStackParamList = {
   Ledger: { filter?: TransactionFilterState } | undefined;
   Filters: { filter: TransactionFilterState };
   Summary: { filter: TransactionFilterState; summaries: TransactionSummary[]; searchActive: boolean };
-  Actions: { transaction: TransactionRecord };
-  ChangeCategory: { transaction: TransactionRecord };
-  EditDescription: { transaction: TransactionRecord };
-  Split: { transaction: TransactionRecord };
+  Details: { transaction: TransactionRecord };
+  ChangeCategory: { transaction: TransactionRecord; originRouteKey: string };
+  EditDescription: { transaction: TransactionRecord; originRouteKey: string };
+  Split: { transaction: TransactionRecord; originRouteKey: string };
   OverrideHistory: { transaction: TransactionRecord };
   DerivedCategories: undefined;
   CategoryBreakdown: { category: string; month: string };
-  TransactionCategories: undefined;
-  FutureOverrides: undefined;
+  TransactionCategories: { month?: string } | undefined;
+  GroupingCategory: { categoryId: number; month: string };
+  FutureOverrides: { cancelledRule?: Pick<TransactionOverrideRule, 'provider' | 'id'> } | undefined;
+  FutureOverrideDetail: { rule: TransactionOverrideRule };
 };
 
 export type TransactionScreenProps<RouteName extends keyof TransactionStackParamList> = NativeStackScreenProps<

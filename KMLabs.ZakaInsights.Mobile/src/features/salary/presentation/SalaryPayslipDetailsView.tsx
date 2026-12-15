@@ -1,3 +1,4 @@
+import { typography } from '../../../theme/layoutTokens';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useState } from 'react';
 import { Pressable, ScrollView, StatusBar, Text, View } from 'react-native';
@@ -46,9 +47,9 @@ export function SalaryPayslipDetailsView({ client, navigation, paySlip }: Salary
       <StatusBar backgroundColor={colors.background} barStyle={themeMode === 'dark' ? 'light-content' : 'dark-content'} />
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         <View style={styles.detailHeader}>
-          <View style={styles.detailHeaderSide}><Pressable accessibilityLabel="Back" onPress={() => navigation.goBack()}><Text style={{ color: colors.text, fontSize: 28 }}>←</Text></Pressable></View>
+          <View style={styles.detailHeaderSide}><Pressable accessibilityLabel="Back" onPress={() => navigation.goBack()}><Text style={{ ...typography.subtitle, color: colors.text }}>←</Text></Pressable></View>
           <View><Text style={styles.detailHeaderEyebrow}>{paySlip.provider.toUpperCase()} PAYSLIP</Text><Text style={styles.detailHeaderTitle}>{formatSalaryMonth(paySlip.salaryMonth)}</Text></View>
-          <View style={styles.detailHeaderSideRight}><Pressable accessibilityLabel="Payslip actions" onPress={viewModel.openActions}><Text style={{ color: colors.text, fontSize: 25 }}>⋮</Text></Pressable></View>
+          <View style={styles.detailHeaderSideRight}><Pressable accessibilityLabel="Payslip actions" onPress={viewModel.openActions}><Text style={{ ...typography.subtitle, color: colors.text }}>⋮</Text></Pressable></View>
         </View>
 
         <View style={styles.summaryGrid}>

@@ -1,3 +1,4 @@
+import { Ref } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { TransactionRecord } from '../../models/TransactionApiTypes';
 import { absoluteAmountFor, formatMoney, formatShortDate } from '../../viewmodels/transactionFormatting';
@@ -8,15 +9,16 @@ interface TransactionRowProps {
   transaction: TransactionRecord;
   onPress: () => void;
   onSplit?: () => void;
+  rowRef?: Ref<View>;
 }
 
-export function TransactionRow({ styles, transaction, onPress, onSplit }: TransactionRowProps) {
+export function TransactionRow({ styles, transaction, onPress, onSplit, rowRef }: TransactionRowProps) {
   const isMoneyIn = (transaction.moneyIn ?? 0) > 0;
-  const description = transaction.nameOverride || transaction.description;
+  const description = transaction.nameOverride || transaction.descriptionOverride || transaction.description;
   const category = transaction.categoryOverride || transaction.category;
-  return <Pressable accessibilityRole="button" onPress={onPress} style={styles.transactionCard}>
+  return <Pressable ref={rowRef} accessibilityRole="button" onPress={onPress} style={styles.transactionCard}>
     <View style={styles.transactionCardHeader}>
-      <Text numberOfLines={2} style={styles.transactionDescription}>{description}</Text>
+      <Text style={styles.transactionDescription}>{description}</Text>
       <Text style={[styles.transactionAmount, isMoneyIn && styles.positiveValue]}>{isMoneyIn ? '+' : '−'}{formatMoney(absoluteAmountFor(transaction))}</Text>
     </View>
     <Text style={styles.transactionMeta}>{category} · {transaction.provider} · {formatShortDate(transaction.date)}</Text>

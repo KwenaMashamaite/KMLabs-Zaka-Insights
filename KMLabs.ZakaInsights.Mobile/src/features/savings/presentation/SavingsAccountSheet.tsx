@@ -78,6 +78,6 @@ const styles = StyleSheet.create({
   options: { gap: spacing.xs },
   option: { alignItems: 'center', flexDirection: 'row', gap: spacing.sm, minHeight: 52, padding: spacing.md },
   copy: { flex: 1, gap: spacing.xs, minWidth: 0 },
-  title: { ...typography.body, fontWeight: '800' },
+  title: { ...typography.contentHeading },
   pressed: { opacity: 0.78 },
 });

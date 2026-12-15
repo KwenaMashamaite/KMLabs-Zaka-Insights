@@ -1,3 +1,9 @@
+export const sheetMotion = {
+  dismissDistance: 110,
+  dismissVelocity: 0.9,
+  exitDuration: 160,
+} as const;
+
 export interface SheetDrag {
   dx: number;
   dy: number;
@@ -12,8 +18,7 @@ export function shouldStartSheetDrag(dx: number, dy: number, dismissible: boolea
 }
 
 export function shouldDismissSheetDrag(drag: SheetDrag): boolean {
-  return drag.dy > Math.abs(drag.dx)
-    && (drag.dy >= 72 || (drag.dy >= 20 && drag.vy >= 0.8));
+  return drag.dy > Math.abs(drag.dx) && (drag.dy > sheetMotion.dismissDistance || drag.vy > sheetMotion.dismissVelocity);
 }
 
 export function getSheetDismissal(

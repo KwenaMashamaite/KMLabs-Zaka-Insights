@@ -141,7 +141,7 @@ const local = StyleSheet.create({
   forgot: { alignSelf: 'flex-end', marginTop: -spacing.sm },
   divider: { alignItems: 'center', flexDirection: 'row', gap: spacing.md },
   line: { flex: 1, height: 1 },
-  googleMark: { color: '#4285F4', fontSize: 19, fontWeight: '900', left: spacing.lg, position: 'absolute', top: 10 },
+  googleMark: { color: '#4285F4', fontSize: 19, fontWeight: '800', left: spacing.lg, position: 'absolute', top: 10 },
   footer: { alignItems: 'center', gap: spacing.xs, marginTop: spacing.lg },
   register: { ...typography.body, fontWeight: '800' },
 });

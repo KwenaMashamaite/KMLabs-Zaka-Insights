@@ -1,0 +1,178 @@
+import { useRef, useState } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
+import { ActionButton } from '../../../../shared/components/ActionButton';
+import { BottomSheet } from '../../../../shared/components/BottomSheet';
+import { ConfirmationSheet } from '../../../../shared/components/ConfirmationSheet';
+import { ConfirmationActions } from '../../../../shared/components/ConfirmationActions';
+import { Panel } from '../../../../shared/components/Panel';
+import { SheetAction } from '../../../../shared/components/SheetAction';
+import { FeedbackNotice } from '../../../../shared/feedback/FeedbackNotice';
+import { useAppTheme } from '../../../../theme/AppThemeProvider';
+import { spacing, typography } from '../../../../theme/layoutTokens';
+import { TransactionRecord } from '../../models/TransactionApiTypes';
+import { ITransactionsApiClient } from '../../services/ITransactionsApiClient';
+import { availableTransactionActions, loadTransactionSplitLines, transactionActionDestination, TransactionAction, TransactionActionRoute } from '../../viewmodels/transactionActions';
+import { useTransactionActionsViewModel } from '../../viewmodels/useTransactionActionsViewModel';
+import { useTransactionRequestState } from '../../viewmodels/useTransactionRequestState';
+import { formatDate, formatMoney } from '../../viewmodels/transactionFormatting';
+import { ledgerAccountSuffix, ledgerAmount, ledgerRowKey } from '../../viewmodels/transactionLedgerPresentation';
+import { SelectablePanel } from '../../../../shared/components/SelectablePanel';
+import type { TransactionChangeKind } from '../TransactionChanges';
+
+interface TransactionActionSheetProps {
+  client: ITransactionsApiClient;
+  transaction: TransactionRecord;
+  onClose: () => void;
+  onNavigate: (route: TransactionActionRoute, transaction: TransactionRecord) => void;
+  onUpdated: (transaction: TransactionRecord, kind: TransactionChangeKind) => void;
+}
+
+type SheetPage = 'actions' | 'lines' | 'revertDescription' | 'revertCategory';
+
+export function TransactionActionSheet({ client, transaction, onClose, onNavigate, onUpdated }: TransactionActionSheetProps) {
+  const { colors } = useAppTheme();
+  const [selected, setSelected] = useState(transaction);
+  const [page, setPage] = useState<SheetPage>('actions');
+  const [matching, setMatching] = useState(false);
+  const [lines, setLines] = useState<TransactionRecord[]>([]);
+  const request = useTransactionRequestState();
+  const viewModel = useTransactionActionsViewModel(client, selected);
+  const busy = useRef(false);
+  const name = selected.nameOverride || selected.descriptionOverride || selected.description;
+  const amount = ledgerAmount(selected);
+  const signedAmount = amount.amount == null ? '—' : (amount.direction === 'in' ? '+' : amount.direction === 'out' ? '−' : '') + formatMoney(amount.amount);
+  const isRevert = page === 'revertDescription' || page === 'revertCategory';
+  const isBusy = viewModel.isLoading || request.isLoading;
+
+  const openLines = async () => {
+    if (busy.current) {
+      return;
+    }
+    busy.current = true;
+    setPage('lines');
+    const result = await request.run((signal) => loadTransactionSplitLines(client, selected, signal));
+    if (result) {
+      setLines(result);
+    }
+    busy.current = false;
+  };
+
+  const handleAction = (action: TransactionAction) => {
+    const destination = transactionActionDestination(action, selected);
+    if (destination) {
+      onNavigate(destination.route, destination.transaction);
+    } else if (action === 'splitLines') {
+      void openLines();
+
+    } else if (action === 'revertDescription' || action === 'revertCategory') {
+      setMatching(false);
+      setPage(action);
+    }
+  };
+
+  const confirmRevert = async () => {
+    if (busy.current || !isRevert) {
+      return;
+    }
+    busy.current = true;
+    try {
+      const kind = page === 'revertDescription' ? 'description' : 'category';
+      const updated = await (kind === 'description'
+        ? viewModel.revertDescription(matching)
+        : viewModel.revertCategory(matching));
+      if (updated) {
+        onUpdated(updated, kind);
+        onClose();
+      }
+    } finally {
+      busy.current = false;
+    }
+  };
+
+  const backToActions = () => setPage('actions');
+
+  if (page === 'revertCategory') {
+    const cancel = () => {
+      if (!busy.current) {
+        onClose();
+      }
+    };
+    return (
+      <ConfirmationSheet
+        visible title="Revert category?" subtitle={name + ' · ' + selected.provider + '\nRestore the original provider category.'}
+        confirmLabel="Revert category" danger busy={isBusy} onCancel={cancel} onConfirm={() => void confirmRevert()}
+      >
+        <SelectablePanel multiple label="Also revert matching transactions"
+          description="Leave off to change only this transaction."
+          selected={matching} onPress={() => { if (!busy.current) setMatching(!matching); }} />
+        {viewModel.error ? <FeedbackNotice title="Couldn’t revert the category" message="Please try again." /> : null}
+      </ConfirmationSheet>
+    );
+  }
+  const title = page === 'lines' ? 'Split lines'
+    : page === 'revertDescription' ? 'Revert description?'
+    : 'Transaction actions';
+
+  return (
+    <BottomSheet visible title={title} dismissible={!isBusy}
+      onClose={() => { if (page === 'lines') { backToActions(); } else { onClose(); } }}
+      subtitle={page === 'revertDescription' ? name + ' · ' + selected.provider + '\nRestore the original bank description.'
+        : undefined}
+      footer={isRevert ? (
+        <ConfirmationActions busy={isBusy} confirmLabel="Revert description" danger onCancel={onClose} onConfirm={() => void confirmRevert()} />
+      ) : page !== 'actions' ? <ActionButton label="Back to actions" variant="secondary" onPress={backToActions} /> : undefined}
+    >
+      {page === 'actions' ? (
+        <>
+          <Panel style={layout.summary}>
+            <View style={layout.summaryRow}>
+              <Text style={[layout.name, { color: colors.text }]}>{name}</Text>
+              <Text style={[layout.amount, { color: amount.direction === 'in' ? colors.positive : colors.text }]}>{signedAmount}</Text>
+            </View>
+            <Text style={[typography.caption, { color: colors.muted }]}>{formatDate(selected.date)} · {selected.provider} · {ledgerAccountSuffix(selected.accountNumber)}</Text>
+            {selected.fee != null ? <Text style={[typography.caption, { color: colors.muted }]}>Fee {formatMoney(selected.fee)}</Text> : null}
+            {selected.balance != null && selected.accountNumber ? <Text style={[typography.caption, { color: colors.muted }]}>Balance {formatMoney(selected.balance)}</Text> : null}
+          </Panel>
+          {availableTransactionActions(selected).map((action) => (
+            <SheetAction key={action} {...actionLabels[action]} label={action === 'split' && selected.isSplitParent ? 'Manage split' : actionLabels[action].label} onPress={() => handleAction(action)} />
+          ))}
+          {selected !== transaction ? <ActionButton label="Back to split parent" variant="secondary" onPress={() => setSelected(transaction)} /> : null}
+        </>
+      ) : page === 'lines' ? (
+        <>
+          {request.isLoading ? <Text style={[typography.body, { color: colors.muted }]}>Loading split lines…</Text> : null}
+          {request.error ? <FeedbackNotice title="Couldn’t load split lines" message="Check your connection and try again." actionLabel="Try again" onAction={() => void openLines()} /> : null}
+          {!request.isLoading && !request.error && lines.length === 0 ? <Text style={[typography.body, { color: colors.muted }]}>No split lines were found.</Text> : null}
+          {!request.isLoading && !request.error ? lines.map((line) => (
+            <SheetAction key={ledgerRowKey(line)} icon="receipt" label={line.nameOverride || line.descriptionOverride || line.description}
+              hint={formatMoney(ledgerAmount(line).amount)} onPress={() => { setSelected(line); backToActions(); }} />
+          )) : null}
+        </>
+      ) : (
+        <SelectablePanel multiple label="Also revert matching transactions"
+          description="Leave off to revert only this transaction. Matches use the original description and category."
+          selected={matching} onPress={() => setMatching(!matching)} />
+      )}
+      {isRevert && viewModel.error ? <FeedbackNotice title="Couldn’t revert the override" message="Please try again." /> : null}
+    </BottomSheet>
+  );
+}
+
+const actionLabels = {
+  split: { icon: 'split', label: 'Split transaction' },
+  editSplitLine: { icon: 'edit', label: 'Edit split line' },
+  splitLines: { icon: 'receipt', label: 'Open a split line' },
+  description: { icon: 'edit', label: 'Edit description' },
+  category: { icon: 'category', label: 'Edit category' },
+  history: { icon: 'history', label: 'Override history' },
+  details: { icon: 'info', label: 'Transaction details' },
+  revertDescription: { icon: 'undo', label: 'Revert description' },
+  revertCategory: { icon: 'undo', label: 'Revert category' },
+} as const;
+
+const layout = StyleSheet.create({
+  summary: { marginBottom: spacing.md, gap: spacing.xs },
+  summaryRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', gap: spacing.sm },
+  name: { ...typography.contentHeading, flexGrow: 1, flexShrink: 1 },
+  amount: { ...typography.contentHeading },
+});

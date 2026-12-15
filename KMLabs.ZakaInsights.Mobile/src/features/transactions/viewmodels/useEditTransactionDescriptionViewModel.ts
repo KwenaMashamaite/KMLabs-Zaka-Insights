@@ -2,6 +2,7 @@ import { useCallback, useRef, useState } from 'react';
 import { classifyLoadFailure, LoadFailure } from '../../../shared/feedback/LoadController';
 import { TransactionRecord } from '../models/TransactionApiTypes';
 import { ITransactionsApiClient } from '../services/ITransactionsApiClient';
+import { saveTransactionDescription } from './transactionDescriptionOperations';
 import { useTransactionRequestState } from './useTransactionRequestState';
 
 export interface EditTransactionDescriptionViewModel {
@@ -12,11 +13,11 @@ export interface EditTransactionDescriptionViewModel {
   failure: LoadFailure | null;
   setDescription: (value: string) => void;
   setApplyToMatching: (value: boolean) => void;
-  save: () => Promise<boolean>;
+  save: () => Promise<TransactionRecord | undefined>;
 }
 
 export function useEditTransactionDescriptionViewModel(client: ITransactionsApiClient, transaction: TransactionRecord): EditTransactionDescriptionViewModel {
-  const [description, setDescription] = useState(transaction.descriptionOverride || transaction.nameOverride || transaction.description);
+  const [description, setDescription] = useState(transaction.descriptionOverride || transaction.description);
   const [applyToMatching, setApplyToMatching] = useState(false);
   const [validationError, setValidationError] = useState<string | null>(null);
   const [failure, setFailure] = useState<LoadFailure | null>(null);
@@ -25,13 +26,13 @@ export function useEditTransactionDescriptionViewModel(client: ITransactionsApiC
 
   const save = useCallback(async () => {
     if (saving.current) {
-      return false;
+      return undefined;
     }
 
     setFailure(null);
     if (!description.trim()) {
       setValidationError('Description is required.');
-      return false;
+      return undefined;
     }
 
     setValidationError(null);
@@ -39,11 +40,7 @@ export function useEditTransactionDescriptionViewModel(client: ITransactionsApiC
     try {
       const result = await request.run(async (signal) => {
         try {
-          await client.updateDescriptionOverride(transaction.provider, transaction.id, {
-            description: description.trim(),
-            applyToMatchingTransactions: applyToMatching,
-          }, signal);
-          return true;
+          return await saveTransactionDescription(client, transaction, description, applyToMatching, signal);
         } catch (error) {
           if (!signal.aborted) {
             setFailure(classifyLoadFailure(error));
@@ -51,11 +48,11 @@ export function useEditTransactionDescriptionViewModel(client: ITransactionsApiC
           throw error;
         }
       });
-      return result === true;
+      return result;
     } finally {
       saving.current = false;
     }
-  }, [applyToMatching, client, description, request.run, transaction.id, transaction.provider]);
+  }, [applyToMatching, client, description, request.run, transaction]);
 
   return {
     description,

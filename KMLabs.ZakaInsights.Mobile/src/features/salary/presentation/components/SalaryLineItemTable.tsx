@@ -15,7 +15,7 @@ export function SalaryLineItemTable({ items, styles }: SalaryLineItemTableProps)
       {items.length === 0 ? <Text style={[styles.emptyCopy, { padding: 16 }]}>No line items are available for this section.</Text> : null}
       {items.map((item, index) => (
         <View key={`${item.id}-${item.name}`} style={[styles.lineItem, index === items.length - 1 && styles.lineItemLast]}>
-          <Text numberOfLines={1} style={styles.lineItemName}>{item.name}</Text>
+          <Text style={styles.lineItemName}>{item.name}</Text>
           <Text style={styles.lineItemAmount}>{formatCurrency(item.amount)}</Text>
         </View>
       ))}

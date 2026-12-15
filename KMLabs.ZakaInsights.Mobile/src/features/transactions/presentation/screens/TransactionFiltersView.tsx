@@ -1,20 +1,31 @@
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { ActionButton } from '../../../../shared/components/ActionButton';
 import { Screen } from '../../../../shared/components/Screen';
 import { ScreenHeader } from '../../../../shared/components/ScreenHeader';
 import { SegmentedTabs } from '../../../../shared/components/SegmentedTabs';
+import { SelectField } from '../../../../shared/components/SelectField';
 import { TextField } from '../../../../shared/components/TextField';
+import { FeedbackNotice, loadFailureCopy } from '../../../../shared/feedback/FeedbackNotice';
+import { LoadingSkeleton } from '../../../../shared/feedback/LoadingSkeleton';
+import { useLoadRefreshControl } from '../../../../shared/feedback/useLoadRefreshControl';
 import { useAppTheme } from '../../../../theme/AppThemeProvider';
-import { spacing } from '../../../../theme/layoutTokens';
+import { spacing, typography } from '../../../../theme/layoutTokens';
 import { TransactionFlow, TransactionFilterState } from '../../models/TransactionApiTypes';
 import { TransactionStackParamList } from '../../models/TransactionNavigation';
 import { ITransactionsApiClient } from '../../services/ITransactionsApiClient';
 import { useTransactionFiltersViewModel } from '../../viewmodels/useTransactionFiltersViewModel';
-import { formatMonth } from '../../viewmodels/transactionFormatting';
-import { TransactionDropdownField, TransactionDropdownOption } from '../components/TransactionDropdownField';
-import { TransactionState } from '../components/TransactionState';
-import { createTransactionStyles } from '../transactionStyles';
+import {
+  accountKey, availableAccounts, measureBounds, MeasureField, selectedAccountKeys,
+  transactionMonthOptions, withAccountKeys, withProviders,
+} from '../../viewmodels/transactionFilterDraft';
+import { formatTransactionPeriod } from '../../viewmodels/transactionFormatting';
+import { ledgerSortLabel } from '../../viewmodels/transactionLedgerPresentation';
+import { TransactionAmountBounds } from '../components/TransactionAmountBounds';
+import { TransactionFilterSelectionSheet } from '../components/TransactionFilterSelectionSheet';
+import { TransactionPeriodSheet } from '../components/TransactionPeriodSheet';
+import { TransactionSortSheet } from '../components/TransactionSortSheet';
 
 interface TransactionFiltersViewProps {
   client: ITransactionsApiClient;
@@ -28,97 +39,126 @@ const flowOptions: Array<{ value: 'All' | TransactionFlow; label: string }> = [
   { value: 'MoneyOut', label: 'Money out' },
 ];
 
+type FilterSheet = 'banks' | 'accounts' | 'period' | 'sort';
+
 export function TransactionFiltersView({ client, navigation, filter }: TransactionFiltersViewProps) {
   const { colors } = useAppTheme();
-  const styles = createTransactionStyles(colors);
   const viewModel = useTransactionFiltersViewModel(client, filter);
-  const update = (change: Partial<TransactionFilterState>) => viewModel.setFilter({ ...viewModel.filter, ...change });
-  const accountOptions = viewModel.accounts
-    .filter((account) => !viewModel.filter.providers.length || viewModel.filter.providers.includes(account.provider))
-    .map((account) => ({ label: `${account.name || account.accountNumber} · ${account.provider}`, value: account.accountNumber }));
-  const monthOptions = buildMonthOptions(viewModel.accounts, viewModel.filter.month);
+  const [sheet, setSheet] = useState<FilterSheet | null>(null);
+  const [advanced, setAdvanced] = useState(false);
+  const [scopeNotice, setScopeNotice] = useState(false);
+  const draft = viewModel.filter;
+  const refreshControl = useLoadRefreshControl(viewModel.state.activity, () => void viewModel.refresh());
+  const ready = viewModel.state.data !== undefined;
+  const accountKeys = selectedAccountKeys(viewModel.accounts, draft);
+  const bankOptions = viewModel.providers.map((provider) => ({
+    value: provider, label: provider,
+    description: viewModel.accounts.filter((account) => account.provider === provider).length + ' imported accounts',
+  }));
+  const accountOptions = availableAccounts(viewModel.accounts, draft.providers).map((account) => ({
+    value: accountKey(account),
+    label: account.provider + ' · •••• ' + account.accountNumber.slice(-4),
+    description: [account.name, account.accountType].filter(Boolean).join(' · '),
+  }));
+  const update = (change: Partial<TransactionFilterState>) => viewModel.setFilter({ ...draft, ...change });
+  const changeMeasure = (field: MeasureField, value: string) => update({ [field]: value });
+  const closeSheet = () => setSheet(null);
+  const apply = () => {
+    const next = viewModel.apply();
+    if (next) {
+      navigation.popTo('Ledger', { filter: next });
+    }
+  };
+  const clearBalance = () => update({
+    minimumBalance: '', maximumBalance: '',
+    sort: draft.sort.sortBy === 7 ? { sortBy: 1, direction: 2 } : draft.sort,
+  });
+  const advancedErrors = measureBounds.slice(1).some(([min, max]) => viewModel.errors[min] || viewModel.errors[max]);
 
   return (
-    <Screen
-      header={<ScreenHeader
-        eyebrow="Transactions"
-        title="Filters"
-        onBack={() => navigation.goBack()}
-        action={<ActionButton label="Clear" variant="text" onPress={viewModel.clear} />}
-      />}
+    <Screen backdrop="home" refreshControl={refreshControl}
+      header={<ScreenHeader eyebrow="Transactions" title="Filter transactions" subtitle="Changes apply when you tap Apply filters." onBack={() => navigation.goBack()} />}
       footer={
-        <View style={layout.actions}>
-          <ActionButton label="Clear" variant="secondary" onPress={viewModel.clear} style={layout.secondary} />
-          <ActionButton label="Apply filters" onPress={() => navigation.replace('Ledger', { filter: viewModel.apply() })} style={layout.primary} />
+        <View style={styles.actions}>
+          <ActionButton label="Cancel" variant="secondary" onPress={() => navigation.goBack()} style={styles.secondary} />
+          <ActionButton label="Apply filters" disabled={!ready || Object.keys(viewModel.errors).length > 0} onPress={apply} style={styles.primary} />
         </View>
-      }
-    >
-      {viewModel.isLoading && viewModel.accounts.length === 0 ? (
-        <TransactionState
-          emptyTitle="No accounts available"
-          emptyCopy="Connect or import an account before filtering transactions."
-          error={viewModel.error}
-          isLoading={viewModel.isLoading}
-          styles={styles}
-        />
-      ) : null}
-      <View style={layout.fields}>
-        <TransactionDropdownField
-          sharedControls
-          label="Banks"
-          options={viewModel.providers.map((provider) => ({ label: provider, value: provider }))}
-          selectedValues={viewModel.filter.providers}
-          value={viewModel.filter.providers.length ? viewModel.filter.providers.join(', ') : 'All banks'}
-          multiple
-          onChange={(providers) => update({ providers })}
-          styles={styles}
-        />
-        <TransactionDropdownField
-          sharedControls
-          label="Accounts"
-          options={accountOptions}
-          selectedValues={viewModel.filter.accountNumbers}
-          value={viewModel.filter.accountNumbers.length ? `${viewModel.filter.accountNumbers.length} selected` : 'All accounts'}
-          multiple
-          onChange={(accountNumbers) => update({ accountNumbers })}
-          styles={styles}
-        />
-        <TransactionDropdownField
-          sharedControls
-          label="Month"
-          options={monthOptions}
-          selectedValues={[viewModel.filter.month]}
-          value={formatMonth(viewModel.filter.month)}
-          onChange={(values) => update({ month: values[0] ?? viewModel.filter.month })}
-          styles={styles}
-        />
-        <Text style={styles.helper}>Defaults to the current month. Choose a month from your imported statement history.</Text>
-        <TextField label="Category" leadingIcon="search" placeholder="Search categories" value={viewModel.filter.category} onChangeText={(category) => update({ category })} />
-        <TextField label="Description" leadingIcon="search" placeholder="Search descriptions" value={viewModel.filter.description} onChangeText={(description) => update({ description })} />
-        <View style={layout.fields}>
-          <Text style={styles.sectionTitle}>Flow</Text>
-          <SegmentedTabs
-            label="Flow"
-            options={flowOptions}
-            value={viewModel.filter.flow ?? 'All'}
-            onChange={(flow) => update({ flow: flow === 'All' ? undefined : flow })}
-          />
+      }>
+      <View style={styles.fields}>
+        {!ready && !viewModel.state.failure ? <LoadingSkeleton label="Loading banks and accounts" rows={1} /> : null}
+        {viewModel.state.failure ? (
+          <FeedbackNotice title={viewModel.state.failure.kind === 'connection' ? 'Connection unavailable' : ready ? 'Couldn’t refresh' : 'Couldn’t load filter choices'}
+            message={loadFailureCopy(viewModel.state.failure, ready)} tone={ready ? 'warning' : 'error'} actionLabel="Try again" onAction={() => void viewModel.refresh()} />
+        ) : null}
+        <SelectField label="Banks" disabled={!ready} value={draft.providers.length ? draft.providers.join(', ') : 'All banks'} onPress={() => setSheet('banks')} />
+        <SelectField label="Accounts" disabled={!ready} value={accountKeys.length ? accountKeys.length + (accountKeys.length === 1 ? ' account selected' : ' accounts selected') : 'All accounts'} onPress={() => setSheet('accounts')} />
+        {scopeNotice ? <Text style={[typography.caption, { color: colors.muted }]}>Account selections were updated for the selected banks.</Text> : null}
+        <SelectField label="Period" disabled={!ready} value={formatTransactionPeriod(draft, true)} error={viewModel.errors.period} onPress={() => setSheet('period')} />
+        <TextField label="Category" leadingIcon="search" placeholder="Any category" value={draft.category} onChangeText={(category) => update({ category })} />
+        <TextField label="Description" placeholder="Any description" value={draft.description} onChangeText={(description) => update({ description })} />
+        <View style={styles.fieldGroup}>
+          <Text style={[typography.compactLabel, { color: colors.muted }]}>Flow</Text>
+          <SegmentedTabs label="Flow" options={flowOptions} value={draft.flow ?? 'All'}
+            onChange={(flow) => update({ flow: flow === 'All' ? undefined : flow })} />
         </View>
-        <TextField label="Min amount" placeholder="R0" value={viewModel.filter.minimumAmount} onChangeText={(minimumAmount) => update({ minimumAmount })} />
-        <TextField label="Max amount" placeholder="Any" value={viewModel.filter.maximumAmount} onChangeText={(maximumAmount) => update({ maximumAmount })} />
-        <Text style={styles.helper}>Current range · {formatMonth(viewModel.filter.month)}</Text>
+        <TransactionAmountBounds label="Amount" minimum="minimumAmount" maximum="maximumAmount"
+          values={draft} errors={viewModel.errors} onChange={changeMeasure} />
+        <View style={styles.actions}>
+          <ActionButton label={advanced || advancedErrors ? 'Hide advanced' : 'Advanced'} variant="secondary" style={styles.secondary}
+            onPress={() => setAdvanced(!(advanced || advancedErrors))} disabled={advancedErrors} />
+          <ActionButton label="Clear draft" variant="secondary" style={styles.secondary} onPress={() => {
+            viewModel.clear();
+            setScopeNotice(false);
+            setAdvanced(false);
+          }} />
+        </View>
+        {viewModel.errors.scope ? (
+          <FeedbackNotice title="Check the account selection" message={viewModel.errors.scope} tone="warning"
+            actionLabel={draft.minimumBalance || draft.maximumBalance || draft.sort.sortBy === 7 ? 'Clear balance filters' : undefined}
+            onAction={clearBalance} />
+        ) : null}
+        {advanced || advancedErrors ? (
+          <View style={styles.fields}>
+            <Text accessibilityRole="header" style={[typography.compactLabel, { color: colors.muted }]}>Advanced filters</Text>
+            <SelectField label="Sort transactions" value={ledgerSortLabel(draft.sort)} onPress={() => setSheet('sort')} />
+            {measureBounds.slice(1).map(([minimum, maximum, label]) =>
+              label !== 'Balance' || viewModel.singleAccount || draft.minimumBalance || draft.maximumBalance ? (
+                <TransactionAmountBounds key={minimum} label={label} minimum={minimum} maximum={maximum}
+                  values={draft} errors={viewModel.errors} onChange={changeMeasure} />
+              ) : null)}
+            {!viewModel.singleAccount ? <Text style={[typography.caption, { color: colors.muted }]}>Balance is available when one account is selected.</Text> : null}
+          </View>
+        ) : null}
       </View>
+      {sheet === 'banks' ? (
+        <TransactionFilterSelectionSheet title="Select banks" subtitle="Choose one or more banks." options={bankOptions}
+          selected={draft.providers} allLabel="All banks" onClose={closeSheet} onConfirm={(providers) => {
+            const next = withProviders(draft, viewModel.accounts, providers);
+            setScopeNotice(accountKeys.some((key) => !selectedAccountKeys(viewModel.accounts, next).includes(key)));
+            viewModel.setFilter(next);
+            closeSheet();
+          }} />
+      ) : null}
+      {sheet === 'accounts' ? (
+        <TransactionFilterSelectionSheet title="Select accounts" subtitle="Only accounts for the selected banks are shown."
+          options={accountOptions} selected={accountKeys} allLabel="All accounts" searchable onClose={closeSheet}
+          onConfirm={(keys) => {
+            viewModel.setFilter(withAccountKeys(draft, viewModel.accounts, keys));
+            setScopeNotice(false);
+            closeSheet();
+          }} />
+      ) : null}
+      {sheet === 'period' ? <TransactionPeriodSheet filter={draft} months={transactionMonthOptions(viewModel.accounts, draft)}
+        onClose={closeSheet} onConfirm={(next) => { viewModel.setFilter(next); closeSheet(); }} /> : null}
+      {sheet === 'sort' ? <TransactionSortSheet sort={draft.sort} singleAccount={viewModel.singleAccount}
+        onClose={closeSheet} onConfirm={(sort) => { update({ sort }); closeSheet(); }} /> : null}
     </Screen>
   );
 }
 
-function buildMonthOptions(accounts: Array<{ statementMonths: string[] }>, selectedMonth: string): TransactionDropdownOption[] {
-  const months = Array.from(new Set([...accounts.flatMap((account) => account.statementMonths ?? []).map((value) => value.slice(0, 7)), selectedMonth])).filter(Boolean).sort((left, right) => right.localeCompare(left));
-  return months.map((month) => ({ label: formatMonth(month), value: month }));
-}
-
-const layout = StyleSheet.create({
-  fields: { gap: spacing.md, marginTop: spacing.md },
+const styles = StyleSheet.create({
+  fields: { gap: spacing.md },
+  fieldGroup: { gap: spacing.xs },
   actions: { flexDirection: 'row', gap: spacing.sm },
   secondary: { flex: 1 },
   primary: { flex: 2 },
