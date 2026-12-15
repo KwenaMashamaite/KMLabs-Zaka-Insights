@@ -36,6 +36,21 @@ Google sign-in also requires an Android OAuth client ID in `.env`; the buttons r
 
 The production Android build is the APK published by the mobile CI workflow. It talks to the deployed API, which is described in the repository README.
 
+### Expo build target
+
+The mobile CI reads the repository Actions variable `EXPO_BUILD_TARGET`:
+
+| Value | Expo project | EAS project ID |
+| --- | --- | --- |
+| `mokwenathecroco` (default) | `@mokwenathecroco/zakainsights` | `17d76ffe-c574-4462-abb9-77442a74a0e7` |
+| `zakainsights` | `@zakainsights/zakainsights` | `e61f0075-0324-460b-bfac-99bba733cbb0` |
+
+Set the variable under **Settings → Secrets and variables → Actions → Variables**. The existing `EXPO_TOKEN` repository secret must authorize builds for the selected Expo project. Configure Android build credentials and the production environment variables in each target project before building.
+
+The workflow changes the Expo owner and EAS project ID in the CI checkout only; the tracked `app.json`, application identity and APK release process remain unchanged. Unsupported target values fail before the EAS build starts.
+
+The API, web and mobile workflows ignore changes limited to `README.md` and `AGENTS.md` in their push path filters. Code or workflow changes still trigger the applicable CI on `master`. Manual dispatch and existing version-tag triggers are unchanged.
+
 ### API URL
 
 The API URL is injected at build time through `EXPO_PUBLIC_API_BASE_URL`. It is not stored in the repository and the app has no fallback value. Expo inlines `EXPO_PUBLIC_*` values into the app bundle, so the value is public. Never put secrets in it.

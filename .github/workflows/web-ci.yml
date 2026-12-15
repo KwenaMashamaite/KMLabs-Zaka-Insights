@@ -16,6 +16,8 @@ on:
       - 'NuGet.Config'
       - 'global.json'
       - '.github/workflows/web-ci.yml'
+      - '!**/README.md'
+      - '!**/AGENTS.md'
   workflow_dispatch:
 
 permissions:
