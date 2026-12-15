@@ -1,22 +1,82 @@
-import { Line, Polyline, Rect, Svg } from 'react-native-svg';
-import { Pressable, Text, View } from 'react-native';
-import { AppColors } from '../../../../theme/appTheme';
-import { BudgetChartType } from '../../models/BudgetChartType';
+import { useState } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
+import Svg, { Circle, Line, Polyline, Rect } from 'react-native-svg';
+import { ActionButton } from '../../../../shared/components/ActionButton';
+import { Panel } from '../../../../shared/components/Panel';
+import { SegmentedTabs } from '../../../../shared/components/SegmentedTabs';
+import { SelectField } from '../../../../shared/components/SelectField';
+import { FeedbackNotice } from '../../../../shared/feedback/FeedbackNotice';
+import { useAppTheme } from '../../../../theme/AppThemeProvider';
+import { spacing, typography } from '../../../../theme/layoutTokens';
 import { BudgetDailySpendPoint } from '../../models/BudgetDailySpendPoint';
 import { formatCurrency, formatShortDate } from '../../viewmodels/budgetFormatting';
-import { BudgetStyles } from '../budgetStyles';
+import { BudgetChoiceSheet } from './BudgetChoiceSheet';
+
+export type DailySpendMode = 'bars' | 'movement';
 
 interface BudgetDailySpendViewProps {
-  chartType: BudgetChartType;
-  colors: AppColors;
-  onChartTypeChange: (value: BudgetChartType) => void;
+  mode: DailySpendMode;
+  onModeChange: (mode: DailySpendMode) => void;
+  group?: string;
+  groups: string[];
+  onGroupChange: (group?: string) => void;
   points: BudgetDailySpendPoint[];
-  styles: BudgetStyles;
   total: number;
-  transactionCount: number;
+  count: number;
 }
 
-export function BudgetDailySpendView({ chartType, colors, onChartTypeChange, points, styles, total, transactionCount }: BudgetDailySpendViewProps) {
+export function BudgetDailySpendView({ mode, onModeChange, group, groups, onGroupChange, points, total, count }: BudgetDailySpendViewProps) {
+  const { colors } = useAppTheme();
+  const [choosing, setChoosing] = useState(false);
+  const [showValues, setShowValues] = useState(false);
   const max = Math.max(1, ...points.map((point) => point.amount));
-  return <View style={styles.bodyGap}><View style={styles.chartSwitch}>{(['bar', 'pie'] as BudgetChartType[]).map((value) => <Pressable key={value} onPress={() => onChartTypeChange(value)} style={[styles.chartSwitchItem, chartType === value && styles.chartSwitchItemActive]}><Text style={[styles.chartSwitchText, chartType === value && styles.chartSwitchTextActive]}>{value === 'bar' ? 'Bar graph' : 'Movement'}</Text></Pressable>)}</View>{points.length === 0 ? <View style={styles.emptyPanel}><Text style={styles.emptyTitle}>No matching transactions</Text><Text style={styles.emptyCopy}>Adjust the budget rules or date range to include spending.</Text></View> : <View style={styles.chartCard}><View style={styles.chartHeader}><View><Text style={styles.chartEyebrow}>DAILY SPEND</Text><Text style={styles.chartTotal}>{formatCurrency(total)}</Text></View><Text style={styles.chartMeta}>{transactionCount} transactions</Text></View><View style={styles.chartPlot}><Text style={[styles.chartAxis, styles.chartAxisTop]}>{formatCurrency(max)}</Text><Text style={[styles.chartAxis, styles.chartAxisBottom]}>R0</Text><Svg height="190" viewBox="0 0 340 190" width="100%"><Line stroke={colors.border} strokeWidth="1" x1="18" x2="320" y1="30" y2="30" /><Line stroke={colors.border} strokeWidth="1" x1="18" x2="320" y1="100" y2="100" /><Line stroke={colors.border} strokeWidth="1" x1="18" x2="320" y1="170" y2="170" />{chartType === 'bar' ? points.map((point, index) => <Rect fill={colors.action} height={(point.amount / max) * 140} key={point.date} rx="4" width={Math.max(12, 260 / Math.max(1, points.length))} x={20 + (index / Math.max(1, points.length - 1)) * 280} y={170 - (point.amount / max) * 140} />) : <Polyline fill="none" points={points.map((point, index) => `${20 + (index / Math.max(1, points.length - 1)) * 280},${170 - (point.amount / max) * 140}`).join(' ')} stroke={colors.action} strokeLinecap="round" strokeLinejoin="round" strokeWidth="3" />}</Svg><View style={styles.chartLabels}>{points.filter((_, index) => index === 0 || index === points.length - 1 || index % Math.max(1, Math.floor(points.length / 4)) === 0).map((point) => <Text key={point.date} style={styles.chartLabel}>{formatShortDate(point.date)}</Text>)}</View></View></View>}</View>;
+  const gap = 290 / Math.max(1, points.length);
+  const x = (index: number) => 20 + gap * (index + 0.5);
+  const y = (amount: number) => 160 - amount / max * 130;
+  const bar = Math.min(36, gap * 0.65);
+
+  return (
+    <View style={styles.stack}>
+      <SegmentedTabs label="Daily spend chart" value={mode} onChange={onModeChange}
+        options={[{ value: 'bars', label: 'Daily spend' }, { value: 'movement', label: 'Movement' }]} />
+      <SelectField label="Composition" value={group ?? 'All breakdowns'} onPress={() => setChoosing(true)} expanded={choosing}
+        disabled={groups.length === 0 && group === undefined} />
+      {points.length ? (
+        <Panel style={styles.stack}>
+          <Text accessibilityRole="header" style={[typography.contentHeading, { color: colors.text }]}>{formatCurrency(total)} · {count} {count === 1 ? 'transaction' : 'transactions'}</Text>
+          <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+            <Svg height={160} width="100%" viewBox="0 0 330 175">
+              {[30, 95, 160].map((row) => <Line key={row} x1={20} x2={310} y1={row} y2={row} stroke={colors.softBorder} strokeWidth={1} />)}
+              {mode === 'bars' ? points.map((point, index) => (
+                <Rect key={point.date} x={x(index) - bar / 2} y={y(point.amount)} width={bar} height={160 - y(point.amount)} rx={2} fill={colors.positive} />
+              )) : <>
+                <Polyline points={points.map((point, index) => `${x(index)},${y(point.amount)}`).join(' ')}
+                  fill="none" stroke={colors.positive} strokeWidth={2} />
+                {points.map((point, index) => <Circle key={point.date} cx={x(index)} cy={y(point.amount)} r={3} fill={colors.positive} />)}
+              </>}
+            </Svg>
+          </View>
+          <View style={styles.labels}>
+            <Text style={[typography.caption, { color: colors.muted }]}>{formatShortDate(points[0].date)}</Text>
+            {points.length > 1 ? <Text style={[typography.caption, { color: colors.muted }]}>{formatShortDate(points[points.length - 1].date)}</Text> : null}
+          </View>
+          <ActionButton label={showValues ? 'Hide daily values' : 'View daily values'} variant="text" onPress={() => setShowValues(!showValues)} />
+          {showValues ? points.map((point) => (
+            <View key={point.date} style={styles.labels}>
+              <Text style={[typography.body, { color: colors.text }]}>{formatShortDate(point.date)}</Text>
+              <Text style={[typography.body, { color: colors.text }]}>{formatCurrency(point.amount)}</Text>
+            </View>
+          )) : null}
+        </Panel>
+      ) : <FeedbackNotice title="No matching transactions" message={group ? 'Try changing the composition filter.' : 'No daily spend is available for this item.'} variant="panel" tone="info" />}
+      {choosing ? <BudgetChoiceSheet title="Filter spend composition" searchable options={[0, ...groups.map((_, index) => index + 1)]}
+        selected={group ? groups.indexOf(group) + 1 : 0} labelFor={(choice) => choice ? groups[choice - 1] : 'All breakdowns'}
+        onSelect={(choice) => onGroupChange(choice ? groups[choice - 1] : undefined)} onClose={() => setChoosing(false)} /> : null}
+    </View>
+  );
 }
+
+const styles = StyleSheet.create({
+  stack: { gap: spacing.sm },
+  labels: { flexDirection: 'row', justifyContent: 'space-between', gap: spacing.sm },
+});
