@@ -34,7 +34,8 @@
     "android": "expo start --android",
     "ios": "expo start --ios",
     "web": "expo start --web",
-    "test:sheets": "node --test tests/sheetDismissal.test.mjs"
+    "test:sheets": "node --test tests/sheetDismissal.test.mjs",
+    "test:feedback": "node --test tests/loadController.test.mjs"
   },
   "private": true
 }

@@ -2,6 +2,7 @@ import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Pressable, Text, View } from 'react-native';
 import { Screen } from '../../../../shared/components/Screen';
 import { ScreenHeader } from '../../../../shared/components/ScreenHeader';
+import { FeedbackNotice, loadFailureCopy } from '../../../../shared/feedback/FeedbackNotice';
 import { useAppTheme } from '../../../../theme/AppThemeProvider';
 import { TransactionRecord } from '../../models/TransactionApiTypes';
 import { TransactionStackParamList } from '../../models/TransactionNavigation';
@@ -71,7 +72,12 @@ export function EditTransactionDescriptionView({ client, navigation, transaction
         value={viewModel.applyToMatching}
         onChange={viewModel.setApplyToMatching}
       />
-      {viewModel.error ? <Text style={[styles.helper, styles.errorCopy]}>{viewModel.error}</Text> : null}
+      {viewModel.validationError ? <FeedbackNotice title={viewModel.validationError} /> : null}
+      {viewModel.failure ? (
+        <View style={styles.section}>
+          <FeedbackNotice title="Couldn’t save this change" message={loadFailureCopy(viewModel.failure, false)} />
+        </View>
+      ) : null}
     </Screen>
   );
 }
