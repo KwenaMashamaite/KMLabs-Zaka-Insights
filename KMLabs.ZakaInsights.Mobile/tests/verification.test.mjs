@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   normalizeVerificationCode, VerificationRequestGate, VerificationSession, VerificationSessionError,
-  verificationExpiryTime, verificationFailure, verificationHasExpired,
+  verificationExpiryTime, verificationFailure, verificationHasExpired, updateSignInVerificationChallenge,
 } from '../src/features/auth/services/verificationCode.ts';
 
 const token = {
@@ -80,4 +80,23 @@ test('a local session failure retries without verifying a consumed code again', 
   assert.match(verificationFailure('verify-sign-in', undefined, true).message, /code was accepted/);
   await session.complete(verify, verified, async (value) => { events.push(['authenticated', value]); });
   assert.deepEqual(events, ['verify', 'verified', ['authenticated', token]]);
+});
+
+test('a successful resend replaces the challenge and retains omitted display details', () => {
+  const current = {
+    otpChallengeId: 'old-challenge', otpCodeLength: 6,
+    otpExpiresAt: '2030-01-01T00:00:00Z', maskedEmail: 'a***@example.test',
+  };
+  const response = {
+    requiresOtp: true, otpChallengeId: 'new-challenge', otpCodeLength: 8,
+    otpExpiresAt: '2030-01-01T00:05:00Z', maskedEmail: 'b***@example.test',
+  };
+  assert.deepEqual(updateSignInVerificationChallenge(current, response), {
+    otpChallengeId: 'new-challenge', otpCodeLength: 8,
+    otpExpiresAt: '2030-01-01T00:05:00Z', maskedEmail: 'b***@example.test',
+  });
+  assert.deepEqual(updateSignInVerificationChallenge(current, {
+    requiresOtp: true, otpChallengeId: null, otpCodeLength: 0, maskedEmail: '',
+  }), { ...current, otpExpiresAt: null });
+  assert.equal(current.otpChallengeId, 'old-challenge');
 });

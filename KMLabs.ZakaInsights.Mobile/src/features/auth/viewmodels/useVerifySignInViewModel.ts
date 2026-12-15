@@ -4,7 +4,7 @@ import { AuthTokenResponse } from '../models/AuthApiTypes';
 import { authApiClient } from '../services/AuthApiClient';
 import { biometricAuthService } from '../services/BiometricAuthService';
 import { completeAuthenticatedSignIn } from '../services/loginBiometricPreference';
-import { normalizeVerificationCode, VerificationFeedback, VerificationSession } from '../services/verificationCode';
+import { normalizeVerificationCode, updateSignInVerificationChallenge, VerificationFeedback, VerificationSession } from '../services/verificationCode';
 import { notifyBiometricPreferenceError } from './notifyBiometricPreferenceError';
 import { AuthRequestState } from './useAuthRequestState';
 import { defaultOtpCodeLength } from './authValidation';
@@ -47,10 +47,13 @@ export function useVerifySignInViewModel({
   onAuthenticated,
 }: UseVerifySignInViewModelOptions): VerifySignInViewModel {
   const [code, setCodeState] = useState('');
-  const [otpChallengeId, setOtpChallengeId] = useState(initialChallengeId);
-  const [otpCodeLength, setOtpCodeLength] = useState(initialCodeLength || defaultOtpCodeLength);
-  const [otpExpiresAt, setOtpExpiresAt] = useState(initialExpiresAt);
-  const [currentMaskedEmail, setCurrentMaskedEmail] = useState(maskedEmail);
+  const [challenge, setChallenge] = useState({
+    otpChallengeId: initialChallengeId,
+    otpCodeLength: initialCodeLength || defaultOtpCodeLength,
+    otpExpiresAt: initialExpiresAt,
+    maskedEmail,
+  });
+  const { otpChallengeId, otpCodeLength, otpExpiresAt } = challenge;
   const [codeVerified, setCodeVerified] = useState(false);
   const [session] = useState(() => new VerificationSession());
   const expired = useVerificationExpiry(otpExpiresAt);
@@ -99,18 +102,16 @@ export function useVerifySignInViewModel({
 
     await requests.run('resend-sign-in', async (signal) => {
       const result = await authApiClient.resendSignInOtp({ otpChallengeId }, signal);
-      setOtpChallengeId(result.otpChallengeId ?? otpChallengeId);
-      setOtpExpiresAt(result.otpExpiresAt ?? null);
-      setOtpCodeLength(result.otpCodeLength || defaultOtpCodeLength);
-      setCurrentMaskedEmail(result.maskedEmail || currentMaskedEmail);
+      setChallenge((current) => updateSignInVerificationChallenge(current, result));
+
       setCodeState('');
       requests.showNotice('Check your email for the latest code.');
     });
-  }, [codeVerified, currentMaskedEmail, otpChallengeId, requests.run, requests.showNotice, restartRequired]);
+  }, [codeVerified, otpChallengeId, requests.run, requests.showNotice, restartRequired]);
 
   return {
     ...requests,
-    maskedEmail: currentMaskedEmail,
+    maskedEmail: challenge.maskedEmail,
     code,
     otpCodeLength,
     otpExpiresAt,

@@ -1,5 +1,24 @@
-import type { AuthTokenResponse } from '../models/AuthApiTypes';
+import type { AuthSignInResponse, AuthTokenResponse } from '../models/AuthApiTypes';
 
+export interface SignInVerificationChallenge {
+  otpChallengeId: string;
+  otpCodeLength: number;
+  otpExpiresAt: string | null;
+  maskedEmail: string;
+}
+
+/** Applies a successful resend while retaining challenge details omitted by the server. */
+export function updateSignInVerificationChallenge(
+  current: SignInVerificationChallenge,
+  response: AuthSignInResponse,
+): SignInVerificationChallenge {
+  return {
+    otpChallengeId: response.otpChallengeId ?? current.otpChallengeId,
+    otpCodeLength: response.otpCodeLength || current.otpCodeLength,
+    otpExpiresAt: response.otpExpiresAt ?? null,
+    maskedEmail: response.maskedEmail || current.maskedEmail,
+  };
+}
 export type VerificationOperation = 'verify-email' | 'verify-sign-in' | 'resend-sign-in';
 
 export interface VerificationFeedback {
