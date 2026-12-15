@@ -9,6 +9,7 @@ export const uploadProviders: Record<UploadMode, UploadProviderOption[]> = {
   transactions: [
     { id: 'discovery', name: 'Discovery Bank', mode: 'transactions' },
   ],
+  benefits: [{ id: 'StandardBank', name: 'Standard Bank', mode: 'benefits' }],
   payslips: [
     { id: 'Sage', name: 'Sage', mode: 'payslips' },
   ],
@@ -23,9 +24,22 @@ export const uploadTypeDetails: Record<UploadMode, { format: string; providerLab
   statements: { format: 'PDF bank statements', providerLabel: 'Bank', chooserTitle: 'Choose a bank', mimeTypes: ['application/pdf'] },
   transactions: { format: 'CSV transaction exports', providerLabel: 'Transaction provider', chooserTitle: 'Transaction provider',
     mimeTypes: ['text/csv', 'text/comma-separated-values', 'application/vnd.ms-excel'] },
+  benefits: { format: 'PDF petrol-card benefit statements', providerLabel: 'Card provider', chooserTitle: 'Choose card provider', mimeTypes: ['application/pdf'] },
   payslips: { format: 'PDF payslips', providerLabel: 'Payslip provider', chooserTitle: 'Payslip provider', mimeTypes: ['application/pdf'] },
 };
 
 export function supportsUploadProvider(mode: UploadMode, providerId: string): boolean {
   return uploadProviders[mode].some((provider) => provider.id === providerId);
+}
+
+/** Resolve only supported mode and provider pairs to their actual import route. */
+export function uploadImportPath(mode: UploadMode, providerId: string): string | undefined {
+  if (!supportsUploadProvider(mode, providerId)) return undefined;
+  const provider = encodeURIComponent(providerId);
+  switch (mode) {
+    case 'statements': return '/api/' + provider + '-bank/statements/import/pdf';
+    case 'transactions': return '/api/' + provider + '-bank/transactions/import/csv';
+    case 'payslips': return '/api/salary/payslips/import/' + provider;
+    case 'benefits': return '/api/benefits/PetrolCard/import/' + provider;
+  }
 }
