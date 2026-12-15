@@ -65,8 +65,7 @@ export function TransactionCategoriesView({ client, navigation, initialMonth }: 
               onPress={() => { if (month) navigation.navigate('GroupingCategory', { categoryId: category.id, month }); }} />;
           })}
           <Text accessibilityRole="header" style={[typography.contentHeading, { color: colors.text }]}>Transaction labels</Text>
-          <GroupingCategoryRow label="Bank and custom labels" description="Used when categorising individual transactions. Labels are separate from grouping categories." />
-          {snapshot?.labels.map((label) => <GroupingCategoryRow key={label.id} label={label.name} description="Custom transaction label" />)}
+          <GroupingCategoryRow label="Bank and custom labels" description="Browse supplied labels and manage your own labels for individual transactions." onPress={() => navigation.navigate('TransactionLabels')} />
         </LoadBoundary>
       </View>
       {adding && snapshot ? <GroupingCategoryEditor client={client} categories={snapshot.categories}
