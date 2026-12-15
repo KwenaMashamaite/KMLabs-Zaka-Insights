@@ -39,6 +39,11 @@ export function LedgerTransactionRow({ transaction, onPress, rowRef, showBalance
             <Text style={[styles.title, { color: colors.text }]}>{description}</Text>
             <Text style={[styles.amount, { color: direction === 'in' ? colors.positive : colors.text }]}>{sign}{formatMoney(amount)}</Text>
           </View>
+          {transaction.nameOverride && transaction.nameOverride !== (transaction.descriptionOverride || transaction.description) ? (
+            <Text style={[typography.caption, { color: colors.muted }]}>
+              Description · {transaction.descriptionOverride || transaction.description}
+            </Text>
+          ) : null}
           <Text style={[typography.caption, { color: colors.muted }]}>{metadata}</Text>
           {showDate ? <Text style={[typography.caption, { color: colors.muted }]}>{ledgerDateLabel(transaction.date.slice(0, 10))}</Text> : null}
           {showBalance && transaction.balance != null ? (

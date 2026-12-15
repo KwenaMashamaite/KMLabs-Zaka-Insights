@@ -66,6 +66,15 @@ export class LoadController<T> {
     }
   }
 
+  public updateData = (update: (data: T) => T): void => {
+    if (this.snapshot.data !== undefined) {
+      const flight = this.flight;
+      this.flight = null;
+      flight?.controller.abort();
+      this.publish({ data: update(this.snapshot.data), failure: null, activity: 'idle' });
+    }
+  };
+
   public refresh = (): Promise<void> => {
     if (!this.active) {
       return Promise.resolve();

@@ -14,7 +14,7 @@ interface TransactionRowProps {
 
 export function TransactionRow({ styles, transaction, onPress, onSplit, rowRef }: TransactionRowProps) {
   const isMoneyIn = (transaction.moneyIn ?? 0) > 0;
-  const description = transaction.nameOverride || transaction.description;
+  const description = transaction.nameOverride || transaction.descriptionOverride || transaction.description;
   const category = transaction.categoryOverride || transaction.category;
   return <Pressable ref={rowRef} accessibilityRole="button" onPress={onPress} style={styles.transactionCard}>
     <View style={styles.transactionCardHeader}>

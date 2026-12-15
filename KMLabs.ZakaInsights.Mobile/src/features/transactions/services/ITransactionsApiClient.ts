@@ -11,6 +11,7 @@ import {
   TransactionOverrideHistoryEntry,
   TransactionOverrideRule,
   TransactionQueryResult,
+  TransactionRecord,
   UpdateCategoryOverrideRequest,
   UpdateDescriptionOverrideRequest,
   UpdateNameRequest,
@@ -24,8 +25,8 @@ export interface ITransactionsApiClient {
   getOverrideRules(signal: AbortSignal): Promise<TransactionOverrideRule[]>;
   removeOverrideRule(provider: string, ruleId: number, signal: AbortSignal): Promise<void>;
   getNameRules(signal: AbortSignal): Promise<TransactionNameRule[]>;
-  updateDescriptionOverride(provider: string, transactionId: number, request: UpdateDescriptionOverrideRequest, signal: AbortSignal): Promise<void>;
-  removeDescriptionOverride(provider: string, transactionId: number, applyToMatchingTransactions: boolean, signal: AbortSignal): Promise<void>;
+  updateDescriptionOverride(provider: string, transactionId: number, request: UpdateDescriptionOverrideRequest, signal: AbortSignal): Promise<TransactionRecord>;
+  removeDescriptionOverride(provider: string, transactionId: number, applyToMatchingTransactions: boolean, signal: AbortSignal): Promise<TransactionRecord>;
   updateName(provider: string, transactionId: number, request: UpdateNameRequest, signal: AbortSignal): Promise<void>;
   updateCategoryOverride(provider: string, transactionId: number, request: UpdateCategoryOverrideRequest, signal: AbortSignal): Promise<void>;
   removeCategoryOverride(provider: string, transactionId: number, applyToMatchingTransactions: boolean, signal: AbortSignal): Promise<void>;

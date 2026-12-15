@@ -4,14 +4,14 @@ export function ledgerRowKey(transaction: TransactionRecord): string {
   return JSON.stringify([transaction.provider, transaction.id]);
 }
 
-export function searchLedger(transactions: TransactionRecord[], search: string): TransactionRecord[] {
+export function searchLedger(transactions: TransactionRecord[], search: string, retainedKey?: string): TransactionRecord[] {
   const query = search.trim().toLowerCase();
   if (!query) {
     return transactions;
   }
 
   return transactions.filter((transaction) =>
-    [transaction.description, transaction.nameOverride, transaction.descriptionOverride]
+    ledgerRowKey(transaction) === retainedKey || [transaction.description, transaction.originalDescription, transaction.nameOverride, transaction.descriptionOverride]
       .some((value) => value?.toLowerCase().includes(query)));
 }
 

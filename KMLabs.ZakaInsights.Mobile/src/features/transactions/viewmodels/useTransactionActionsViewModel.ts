@@ -1,6 +1,7 @@
 import { useCallback, useMemo } from 'react';
 import { TransactionRecord } from '../models/TransactionApiTypes';
 import { ITransactionsApiClient } from '../services/ITransactionsApiClient';
+import { revertTransactionDescription } from './transactionDescriptionOperations';
 import { useTransactionRequestState } from './useTransactionRequestState';
 
 export interface TransactionActionsViewModel {
@@ -10,7 +11,7 @@ export interface TransactionActionsViewModel {
   amount: number;
   isLoading: boolean;
   error: string | null;
-  revertDescription: (applyToMatchingTransactions: boolean) => Promise<boolean>;
+  revertDescription: (applyToMatchingTransactions: boolean) => Promise<TransactionRecord | undefined>;
   revertCategory: (applyToMatchingTransactions: boolean) => Promise<boolean>;
 }
 
@@ -18,11 +19,10 @@ export function useTransactionActionsViewModel(client: ITransactionsApiClient, t
   const request = useTransactionRequestState();
   const revertDescription = useCallback(async (applyToMatchingTransactions: boolean) => {
     const result = await request.run(async (signal) => {
-      await client.removeDescriptionOverride(transaction.provider, transaction.id, applyToMatchingTransactions, signal);
-      return true;
+      return revertTransactionDescription(client, transaction, applyToMatchingTransactions, signal);
     });
-    return result === true;
-  }, [client, request.run, transaction.id, transaction.provider]);
+    return result;
+  }, [client, request.run, transaction]);
   const revertCategory = useCallback(async (applyToMatchingTransactions: boolean) => {
     const result = await request.run(async (signal) => {
       await client.removeCategoryOverride(transaction.provider, transaction.id, applyToMatchingTransactions, signal);

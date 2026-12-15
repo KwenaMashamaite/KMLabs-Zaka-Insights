@@ -16,6 +16,7 @@ import { useTransactionRequestState } from '../../viewmodels/useTransactionReque
 import { formatDate, formatMoney } from '../../viewmodels/transactionFormatting';
 import { ledgerAccountSuffix, ledgerAmount, ledgerRowKey } from '../../viewmodels/transactionLedgerPresentation';
 import { TransactionCheckBox } from './TransactionCheckBox';
+import { SelectablePanel } from '../../../../shared/components/SelectablePanel';
 import { createTransactionStyles } from '../transactionStyles';
 
 interface TransactionActionSheetProps {
@@ -23,7 +24,7 @@ interface TransactionActionSheetProps {
   transaction: TransactionRecord;
   onClose: () => void;
   onNavigate: (route: TransactionActionRoute, transaction: TransactionRecord) => void;
-  onUpdated: () => void;
+  onUpdated: (transaction?: TransactionRecord) => void;
 }
 
 type SheetPage = 'actions' | 'lines' | 'revertDescription' | 'revertCategory';
@@ -75,13 +76,20 @@ export function TransactionActionSheet({ client, transaction, onClose, onNavigat
       return;
     }
     busy.current = true;
-    const succeeded = page === 'revertDescription'
-      ? await viewModel.revertDescription(matching)
-      : await viewModel.revertCategory(matching);
-    busy.current = false;
-    if (succeeded) {
-      onUpdated();
-      onClose();
+    if (page === 'revertDescription') {
+      const updated = await viewModel.revertDescription(matching);
+      busy.current = false;
+      if (updated) {
+        onUpdated(updated);
+        onClose();
+      }
+    } else {
+      const succeeded = await viewModel.revertCategory(matching);
+      busy.current = false;
+      if (succeeded) {
+        onUpdated();
+        onClose();
+      }
     }
   };
 
@@ -93,11 +101,11 @@ export function TransactionActionSheet({ client, transaction, onClose, onNavigat
 
   return (
     <BottomSheet visible title={title} dismissible={!isBusy}
-      onClose={() => { if (isRevert || page === 'lines') { backToActions(); } else { onClose(); } }}
-      subtitle={page === 'revertDescription' ? 'The original bank description will be restored.'
+      onClose={() => { if (page === 'revertCategory' || page === 'lines') { backToActions(); } else { onClose(); } }}
+      subtitle={page === 'revertDescription' ? name + ' · ' + selected.provider + '\nRestore the original bank description.'
         : page === 'revertCategory' ? 'The provider category will be restored.' : undefined}
       footer={isRevert ? (
-        <ConfirmationActions busy={isBusy} confirmLabel="Revert" danger onCancel={backToActions} onConfirm={() => void confirmRevert()} />
+        <ConfirmationActions busy={isBusy} confirmLabel={page === 'revertDescription' ? 'Revert description' : 'Revert'} danger onCancel={page === 'revertDescription' ? onClose : backToActions} onConfirm={() => void confirmRevert()} />
       ) : page !== 'actions' ? <ActionButton label="Back to actions" variant="secondary" onPress={backToActions} /> : undefined}
     >
       {page === 'actions' ? (
@@ -126,6 +134,10 @@ export function TransactionActionSheet({ client, transaction, onClose, onNavigat
               hint={formatMoney(ledgerAmount(line).amount)} onPress={() => { setSelected(line); backToActions(); }} />
           )) : null}
         </>
+      ) : page === 'revertDescription' ? (
+        <SelectablePanel multiple label="Also revert matching transactions"
+          description="Leave off to revert only this transaction. Matches use the original description and category."
+          selected={matching} onPress={() => setMatching(!matching)} />
       ) : (
         <TransactionCheckBox label="Apply to all matching transactions" onChange={setMatching} styles={styles} value={matching} />
       )}
