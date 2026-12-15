@@ -2,6 +2,8 @@ import { useCallback, useRef, useState } from 'react';
 import { useLoadBoundary } from '../../../shared/feedback/useLoadBoundary';
 import { PaySlip, SalaryBreakdownBasis, SalaryLineItemView } from '../models/SalaryApiTypes';
 import { ISalaryApiClient } from '../services/ISalaryApiClient';
+import { createPayslipRemoval } from './payslipRemoval';
+import { classifyLoadFailure } from '../../../shared/feedback/LoadController';
 import { exactPayslip } from './salaryPayslipDetails';
 
 export function useSalaryPayslipDetailsViewModel(client: ISalaryApiClient, selected: PaySlip) {
@@ -9,6 +11,7 @@ export function useSalaryPayslipDetailsViewModel(client: ISalaryApiClient, selec
   const [breakdownBasis, setBreakdownBasis] = useState<SalaryBreakdownBasis>('ctc');
   const [isDeleting, setDeleting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const removal = useRef(createPayslipRemoval());
   const deleting = useRef(false);
   const { id, provider, salaryMonth } = selected;
   const load = useCallback(async (signal: AbortSignal) =>
@@ -22,10 +25,11 @@ export function useSalaryPayslipDetailsViewModel(client: ISalaryApiClient, selec
     setDeleting(true);
     setError(null);
     try {
-      await client.deletePaySlip(id, new AbortController().signal);
-      return true;
-    } catch {
-      setError('Couldn’t delete the payslip. Try again.');
+      return await removal.current(selected, state.data, (recordId, signal) => client.deletePaySlip(recordId, signal));
+    } catch (failure) {
+      setError(classifyLoadFailure(failure).kind === 'connection'
+        ? 'Connection unavailable. Refresh the payslip before trying again.'
+        : 'Couldn’t confirm that the payslip was deleted. Refresh or try again.');
       return false;
     } finally {
       deleting.current = false;

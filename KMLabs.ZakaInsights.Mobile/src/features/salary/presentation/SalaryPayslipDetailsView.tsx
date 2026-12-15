@@ -28,6 +28,7 @@ interface SalaryPayslipDetailsViewProps {
   client: ISalaryApiClient;
   navigation: NativeStackNavigationProp<SalaryStackParamList, 'PayslipDetails'>;
   paySlip: PaySlip;
+  onDeleted: (record: PaySlip) => void;
 }
 
 const options: Array<{ value: SalaryLineItemView; label: string }> = [
@@ -35,7 +36,7 @@ const options: Array<{ value: SalaryLineItemView; label: string }> = [
   { value: 'deductions', label: 'Deductions' }, { value: 'breakdown', label: 'Breakdown' },
 ];
 
-export function SalaryPayslipDetailsView({ client, navigation, paySlip }: SalaryPayslipDetailsViewProps) {
+export function SalaryPayslipDetailsView({ client, navigation, paySlip, onDeleted }: SalaryPayslipDetailsViewProps) {
   const { colors } = useAppTheme();
   const model = useSalaryPayslipDetailsViewModel(client, paySlip);
   const [sheet, setSheet] = useState<'basis' | 'actions' | 'delete' | null>(null);
@@ -52,7 +53,7 @@ export function SalaryPayslipDetailsView({ client, navigation, paySlip }: Salary
   useEffect(() => { if (deleted && !isDeleting) navigation.goBack(); }, [deleted, isDeleting, navigation]);
 
   return (
-    <Screen refreshControl={refreshControl} header={<ScreenHeader title={title} subtitle={`${paySlip.provider} payslip`}
+    <Screen refreshControl={isDeleting ? undefined : refreshControl} header={<ScreenHeader title={title} subtitle={`${paySlip.provider} payslip`}
       eyebrow="Salary" onBack={isDeleting ? undefined : navigation.goBack}
       action={record ? <ActionButton label="Actions" variant="secondary" disabled={isDeleting}
         onPress={() => { model.clearError(); setSheet('actions'); }} /> : undefined} />}>
@@ -84,8 +85,8 @@ export function SalaryPayslipDetailsView({ client, navigation, paySlip }: Salary
         onCancel={close} onDelete={() => setSheet('delete')}
         onViewDocument={hasPayslipDocument(record) ? () => { close(); navigation.navigate('PayslipDocument', { paySlip: record }); } : undefined} /> : null}
       {sheet === 'delete' && record ? <SalaryActionSheet visible showDeleteConfirmation paySlipMonth={title} provider={record.provider}
-        deleting={isDeleting} deleteError={model.error} onCancel={close}
-        onDelete={async () => { if (await model.deletePaySlip()) { close(); setDeleted(true); } }} /> : null}
+        hasRetainedPdf={hasPayslipDocument(record)} deleting={isDeleting} deleteError={model.error} onCancel={close}
+        onDelete={async () => { if (await model.deletePaySlip()) { onDeleted(record); close(); setDeleted(true); } }} /> : null}
       <SalaryChoiceSheet title="Breakdown basis" labelFor={(value) => value === 'ctc' ? 'Cost to company' : 'Gross pay'}
         visible={sheet === 'basis'} onClose={close}
         onSelect={(value) => { if (value === 'ctc' || value === 'gross') model.setBreakdownBasis(value); }}

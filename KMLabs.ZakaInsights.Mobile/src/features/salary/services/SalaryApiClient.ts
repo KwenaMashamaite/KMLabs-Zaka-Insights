@@ -28,7 +28,7 @@ export class SalaryApiClient implements ISalaryApiClient {
   }
 
   public async deletePaySlip(id: number, signal: AbortSignal): Promise<string> {
-    return (await this.request<unknown>(`/api/salary/payslips/${id}`, 'DELETE', undefined, signal)).message;
+    return (await this.request<unknown>(`/api/salary/payslips/${id}`, 'DELETE', undefined, signal, true)).message;
   }
 
   public async getPaySlipDocument(documentId: number, signal: AbortSignal): Promise<ArrayBuffer> {
@@ -60,11 +60,14 @@ export class SalaryApiClient implements ISalaryApiClient {
     }
   }
 
-  private async request<T>(path: string, method: 'DELETE' | 'GET', body: unknown, signal: AbortSignal): Promise<SalaryApiResponse<T>> {
+  private async request<T>(path: string, method: 'DELETE' | 'GET', body: unknown, signal: AbortSignal, requireAcknowledgement = false): Promise<SalaryApiResponse<T>> {
     try {
       const response = await this.httpClient.request(path, method, body, signal);
       const payload = this.readResponse<T>(response);
 
+      if (requireAcknowledgement && (!response.body.trim() || payload.success !== true || typeof payload.message !== 'string' || !payload.message.trim())) {
+        throw new SalaryApiError('Deletion was not confirmed by the API.', response.status);
+      }
       if (!response.ok || !payload.success) {
         throw new SalaryApiError(payload.message || 'The salary request could not be completed.', response.status);
       }
