@@ -1,84 +1,49 @@
-import { Text, View } from 'react-native';
-import { Circle, Svg } from 'react-native-svg';
-import { AppColors } from '../../../../theme/appTheme';
-import { SalaryBreakdownBasis, SalaryBreakdownItem, PaySlip } from '../../models/SalaryApiTypes';
-import { formatCurrency } from '../../viewmodels/useSalaryPayslipsViewModel';
-import { SalaryStyles } from '../salaryStyles';
+import { StyleSheet, Text, View } from 'react-native';
+import { Panel } from '../../../../shared/components/Panel';
+import { useAppTheme } from '../../../../theme/AppThemeProvider';
+import { radius, spacing, typography } from '../../../../theme/layoutTokens';
+import { PaySlip, SalaryBreakdownBasis } from '../../models/SalaryApiTypes';
+import { payslipBreakdown } from '../../viewmodels/salaryPayslipDetails';
+import { formatCurrency } from '../../viewmodels/salaryPayslipList';
 
 interface SalaryBreakdownProps {
   basis: SalaryBreakdownBasis;
-  colors: AppColors;
   paySlip: PaySlip;
-  styles: SalaryStyles;
 }
 
-export function SalaryBreakdown({ basis, colors, paySlip, styles }: SalaryBreakdownProps) {
-  const items = getBreakdownItems(paySlip, basis);
-  const total = items.reduce((sum, item) => sum + item.amount, 0);
-  const size = 166;
-  const radius = 61;
-  const circumference = 2 * Math.PI * radius;
-  let offset = 0;
+export function SalaryBreakdown({ basis, paySlip }: SalaryBreakdownProps) {
+  const { colors } = useAppTheme();
+  const { total, entries } = payslipBreakdown(paySlip, basis);
+  const parts = entries.reduce((sum, item) => sum + item.amount, 0);
+  const palette = [colors.positive, colors.informationText];
 
   return (
-    <View style={styles.breakdownCard}>
-      <View style={styles.breakdownRing}>
-        <Svg height={size} rotation={-90} viewBox={`0 0 ${size} ${size}`} width={size}>
-          <Circle cx={size / 2} cy={size / 2} fill="none" r={radius} stroke={colors.surface} strokeWidth={42} />
-          {items.map((item, index) => {
-            const length = total > 0 ? (item.amount / total) * circumference : 0;
-            const circle = (
-              <Circle
-                cx={size / 2}
-                cy={size / 2}
-                fill="none"
-                key={item.name}
-                r={radius}
-                stroke={getBreakdownColor(index, colors)}
-                strokeDasharray={`${length} ${circumference - length}`}
-                strokeDashoffset={-offset}
-                strokeLinecap="butt"
-                strokeWidth={42}
-              />
-            );
-            offset += length;
-            return circle;
-          })}
-        </Svg>
-        <View style={styles.breakdownRingCenter}>
-          <Text style={styles.breakdownRingLabel}>{basis === 'ctc' ? 'CTC total' : 'Gross total'}</Text>
-          <Text style={styles.breakdownRingTotal}>{formatCurrency(total)}</Text>
-        </View>
-      </View>
-      <View style={styles.breakdownLegend}>
-        {items.map((item, index) => (
-          <View key={item.name} style={styles.breakdownLegendRow}>
-            <View style={[styles.breakdownLegendDot, { backgroundColor: getBreakdownColor(index, colors) }]} />
-            <Text style={styles.breakdownLegendName}>{item.name}</Text>
-            <Text style={styles.breakdownLegendAmount}>{formatCurrency(item.amount)}</Text>
+    <Panel style={styles.stack}>
+      <Text accessibilityRole="header" style={[typography.contentHeading, { color: colors.text }]}>{basis === 'ctc' ? 'CTC total' : 'Gross total'}</Text>
+      <Text style={[typography.sectionTitle, { color: colors.text }]}>{formatCurrency(total)}</Text>
+      {parts > 0 ? (
+        <>
+          <View style={styles.bar} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+            {entries.map((item, index) => <View key={item.name} style={{ flex: item.amount / parts, backgroundColor: palette[index] }} />)}
           </View>
-        ))}
-      </View>
-    </View>
+          {entries.map((item, index) => (
+            <View key={item.name} style={styles.row}>
+              <View style={[styles.dot, { backgroundColor: palette[index] }]} />
+              <Text style={[typography.body, styles.copy, { color: colors.text }]}>{item.name}</Text>
+              <Text style={[typography.body, { color: colors.text }]}>{formatCurrency(item.amount)}</Text>
+            </View>
+          ))}
+          {Math.abs(parts - total) >= 0.01 ? <Text style={[typography.caption, { color: colors.muted }]}>The listed portions differ from the imported total.</Text> : null}
+        </>
+      ) : <Text style={[typography.body, { color: colors.muted }]}>No breakdown amounts are available for this basis.</Text>}
+    </Panel>
   );
 }
 
-function getBreakdownItems(paySlip: PaySlip, basis: SalaryBreakdownBasis): SalaryBreakdownItem[] {
-  if (basis === 'gross') {
-    return [
-      { amount: Math.max(0, paySlip.totalDeductions), name: 'Employee deductions' },
-      { amount: Math.max(0, paySlip.nettPay), name: 'Nett pay' },
-    ].filter((item) => item.amount > 0);
-  }
-
-  const ctc = Math.max(0, paySlip.costToCompany);
-  const employerContributions = Math.min(ctc, Math.max(0, paySlip.costToCompanyItems.reduce((sum, item) => sum + item.amount, 0)));
-  return [
-    { amount: employerContributions, name: 'Employer contributions' },
-    { amount: Math.max(0, ctc - employerContributions), name: 'Salary package' },
-  ].filter((item) => item.amount > 0);
-}
-
-function getBreakdownColor(index: number, colors: AppColors): string {
-  return index === 0 ? colors.text : index === 1 ? colors.muted : colors.border;
-}
+const styles = StyleSheet.create({
+  stack: { gap: spacing.sm },
+  bar: { flexDirection: 'row', height: 18, borderRadius: radius.round, overflow: 'hidden' },
+  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  dot: { width: 8, height: 8, borderRadius: radius.round },
+  copy: { flex: 1 },
+});

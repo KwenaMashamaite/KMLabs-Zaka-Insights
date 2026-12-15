@@ -1,24 +1,45 @@
-import { Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
+import { Panel } from '../../../../shared/components/Panel';
+import { FeedbackNotice } from '../../../../shared/feedback/FeedbackNotice';
+import { useAppTheme } from '../../../../theme/AppThemeProvider';
+import { spacing, typography } from '../../../../theme/layoutTokens';
 import { PaySlipItem } from '../../models/SalaryApiTypes';
-import { formatCurrency } from '../../viewmodels/useSalaryPayslipsViewModel';
-import { SalaryStyles } from '../salaryStyles';
+import { formatCurrency } from '../../viewmodels/salaryPayslipList';
 
 interface SalaryLineItemTableProps {
   items: PaySlipItem[];
-  styles: SalaryStyles;
+  title: string;
 }
 
-export function SalaryLineItemTable({ items, styles }: SalaryLineItemTableProps) {
+export function SalaryLineItemTable({ items, title }: SalaryLineItemTableProps) {
+  const { colors } = useAppTheme();
+
+  if (!items.length) return <FeedbackNotice title={`No ${title.toLowerCase()} line items`}
+    message="This payslip has no imported line items for this section." tone="info" variant="panel" />;
+
   return (
-    <View style={styles.lineItemCard}>
-      <View style={styles.lineItemHeading}><Text style={styles.lineItemHeadingText}>Description</Text><Text style={styles.lineItemHeadingText}>Amount</Text></View>
-      {items.length === 0 ? <Text style={[styles.emptyCopy, { padding: 16 }]}>No line items are available for this section.</Text> : null}
+    <Panel style={styles.stack}>
+      <Text accessibilityRole="header" style={[typography.contentHeading, { color: colors.text }]}>{title}</Text>
+      <View style={styles.row}>
+        <Text style={[typography.compactLabel, styles.name, { color: colors.muted }]}>Description</Text>
+        <Text style={[typography.compactLabel, { color: colors.muted }]}>Amount</Text>
+      </View>
       {items.map((item, index) => (
-        <View key={`${item.id}-${item.name}`} style={[styles.lineItem, index === items.length - 1 && styles.lineItemLast]}>
-          <Text style={styles.lineItemName}>{item.name}</Text>
-          <Text style={styles.lineItemAmount}>{formatCurrency(item.amount)}</Text>
+        <View key={`${item.id}:${index}`} style={[styles.row, styles.line, { borderTopColor: colors.softBorder }]}>
+          <View style={styles.name}>
+            <Text style={[typography.body, { color: colors.text }]}>{item.name}</Text>
+            {item.description && item.description !== item.name ? <Text style={[typography.caption, { color: colors.muted }]}>{item.description}</Text> : null}
+          </View>
+          <Text style={[typography.body, { color: colors.text }]}>{formatCurrency(item.amount)}</Text>
         </View>
       ))}
-    </View>
+    </Panel>
   );
 }
+
+const styles = StyleSheet.create({
+  stack: { gap: spacing.sm },
+  row: { flexDirection: 'row', alignItems: 'baseline', gap: spacing.sm },
+  line: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: spacing.sm },
+  name: { flex: 1 },
+});

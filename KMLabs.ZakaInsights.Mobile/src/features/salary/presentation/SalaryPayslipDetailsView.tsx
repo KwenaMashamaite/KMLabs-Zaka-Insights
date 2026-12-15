@@ -1,19 +1,28 @@
-import { typography } from '../../../theme/layoutTokens';
+import { usePreventRemove } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { useState } from 'react';
-import { Pressable, ScrollView, StatusBar, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useEffect, useState } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
+import { ActionButton } from '../../../shared/components/ActionButton';
+import { Panel } from '../../../shared/components/Panel';
+import { Screen } from '../../../shared/components/Screen';
+import { ScreenHeader } from '../../../shared/components/ScreenHeader';
+import { SegmentedTabs } from '../../../shared/components/SegmentedTabs';
+import { SelectField } from '../../../shared/components/SelectField';
+import { LoadBoundary } from '../../../shared/feedback/LoadBoundary';
+import { useLoadRefreshControl } from '../../../shared/feedback/useLoadRefreshControl';
 import { useAppTheme } from '../../../theme/AppThemeProvider';
-import { SalaryBreakdownBasis, SalaryLineItemView, PaySlip } from '../models/SalaryApiTypes';
+import { spacing, typography } from '../../../theme/layoutTokens';
+import { PaySlip, SalaryLineItemView } from '../models/SalaryApiTypes';
 import { ISalaryApiClient } from '../services/ISalaryApiClient';
+import { hasPayslipDocument, payslipBonus, payslipLines } from '../viewmodels/salaryPayslipDetails';
+import { formatCurrency, formatSalaryMonth } from '../viewmodels/salaryPayslipList';
+import { useSalaryPayslipDetailsViewModel } from '../viewmodels/useSalaryPayslipDetailsViewModel';
 import { SalaryStackParamList } from './SalaryNavigation';
 import { SalaryActionSheet } from './components/SalaryActionSheet';
 import { SalaryBreakdown } from './components/SalaryBreakdown';
 import { SalaryChoiceSheet } from './components/SalaryChoiceSheet';
 import { SalaryLineItemTable } from './components/SalaryLineItemTable';
 import { createSalaryStyles } from './salaryStyles';
-import { formatCurrency, formatSalaryMonth } from '../viewmodels/useSalaryPayslipsViewModel';
-import { useSalaryPayslipDetailsViewModel } from '../viewmodels/useSalaryPayslipDetailsViewModel';
 
 interface SalaryPayslipDetailsViewProps {
   client: ISalaryApiClient;
@@ -21,92 +30,82 @@ interface SalaryPayslipDetailsViewProps {
   paySlip: PaySlip;
 }
 
-const lineItemTabs: Array<{ id: SalaryLineItemView; label: string }> = [
-  { id: 'ctc', label: 'Cost to company' },
-  { id: 'earnings', label: 'Earnings' },
-  { id: 'deductions', label: 'Deductions' },
-  { id: 'breakdown', label: 'Breakdown' },
+const options: Array<{ value: SalaryLineItemView; label: string }> = [
+  { value: 'ctc', label: 'CTC' }, { value: 'earnings', label: 'Earnings' },
+  { value: 'deductions', label: 'Deductions' }, { value: 'breakdown', label: 'Breakdown' },
 ];
 
 export function SalaryPayslipDetailsView({ client, navigation, paySlip }: SalaryPayslipDetailsViewProps) {
-  const { colors, themeMode } = useAppTheme();
-  const styles = createSalaryStyles(colors);
-  const viewModel = useSalaryPayslipDetailsViewModel(client, paySlip);
-  const [basisSheetVisible, setBasisSheetVisible] = useState(false);
-  const bonus = paySlip.earnings.filter((item) => item.amount !== 0 && `${item.name} ${item.description ?? ''}`.toLowerCase().includes('bonus')).reduce((sum, item) => sum + item.amount, 0);
+  const { colors } = useAppTheme();
+  const model = useSalaryPayslipDetailsViewModel(client, paySlip);
+  const [sheet, setSheet] = useState<'basis' | 'actions' | 'delete' | null>(null);
+  const [deleted, setDeleted] = useState(false);
+  const { isDeleting } = model;
+  const record = model.state.data;
+  const refresh = () => { void model.state.refresh(); };
+  const refreshControl = useLoadRefreshControl(model.state.activity, refresh);
+  const close = () => { setSheet(null); model.clearError(); };
+  const title = formatSalaryMonth(paySlip.salaryMonth);
+  const bonus = record ? payslipBonus(record) : 0;
 
-  const handleDelete = async () => {
-    if (await viewModel.deletePaySlip()) {
-      viewModel.closeDelete();
-      navigation.goBack();
-    }
-  };
+  usePreventRemove(isDeleting, () => {});
+  useEffect(() => { if (deleted && !isDeleting) navigation.goBack(); }, [deleted, isDeleting, navigation]);
 
   return (
-    <SafeAreaView edges={['top']} style={{ backgroundColor: colors.background, flex: 1 }}>
-      <StatusBar backgroundColor={colors.background} barStyle={themeMode === 'dark' ? 'light-content' : 'dark-content'} />
-      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-        <View style={styles.detailHeader}>
-          <View style={styles.detailHeaderSide}><Pressable accessibilityLabel="Back" onPress={() => navigation.goBack()}><Text style={{ ...typography.subtitle, color: colors.text }}>←</Text></Pressable></View>
-          <View><Text style={styles.detailHeaderEyebrow}>{paySlip.provider.toUpperCase()} PAYSLIP</Text><Text style={styles.detailHeaderTitle}>{formatSalaryMonth(paySlip.salaryMonth)}</Text></View>
-          <View style={styles.detailHeaderSideRight}><Pressable accessibilityLabel="Payslip actions" onPress={viewModel.openActions}><Text style={{ ...typography.subtitle, color: colors.text }}>⋮</Text></Pressable></View>
-        </View>
-
-        <View style={styles.summaryGrid}>
-          <Summary label="Cost to company" value={paySlip.costToCompany} styles={styles} />
-          {bonus !== 0 ? <Summary label="Bonus" value={bonus} styles={styles} /> : null}
-          <Summary label="Gross pay" value={paySlip.grossPay} styles={styles} />
-          <Summary label="Total deductions" value={paySlip.totalDeductions} styles={styles} />
-          <Summary label="Nett pay" value={paySlip.nettPay} styles={styles} />
-        </View>
-
-        <View style={styles.detailTabs}>
-          {lineItemTabs.map((tab) => (
-            <Pressable key={tab.id} onPress={() => viewModel.setLineItemView(tab.id)} style={[styles.detailTab, viewModel.activeLineItemView === tab.id && styles.detailTabActive]}>
-              <Text style={[styles.detailTabText, viewModel.activeLineItemView === tab.id && styles.detailTabTextActive]}>{tab.label}</Text>
-            </Pressable>
-          ))}
-        </View>
-
-        {viewModel.activeLineItemView === 'breakdown' ? (
-          <>
-            <View style={styles.breakdownControl}><Text style={styles.breakdownControlLabel}>Basis</Text><Pressable onPress={() => setBasisSheetVisible(true)} style={styles.breakdownControlButton}><Text style={styles.breakdownControlText}>{viewModel.breakdownBasis === 'ctc' ? 'CTC' : 'Gross'}</Text><Text style={styles.providerChevron}>⌄</Text></Pressable></View>
-            <SalaryBreakdown basis={viewModel.breakdownBasis} colors={colors} paySlip={paySlip} styles={styles} />
-          </>
-        ) : <SalaryLineItemTable items={getLineItems(paySlip, viewModel.activeLineItemView)} styles={styles} />}
-      </ScrollView>
-
-      <SalaryActionSheet
-        onCancel={viewModel.closeActions}
-        onDelete={viewModel.openDelete}
-        onViewDocument={() => {
-          viewModel.closeActions();
-          navigation.navigate('PayslipDocument', { paySlip });
-        }}
-        paySlipMonth={formatSalaryMonth(paySlip.salaryMonth)}
-        provider={paySlip.provider}
-        showViewDocument={paySlip.documentId != null}
-        styles={styles}
-        visible={viewModel.isActionsVisible}
-      />
-      <SalaryActionSheet deleteError={viewModel.error} deleting={viewModel.isDeleting} onCancel={viewModel.closeDelete} onDelete={() => void handleDelete()} paySlipMonth={formatSalaryMonth(paySlip.salaryMonth)} provider={paySlip.provider} showDeleteConfirmation showViewDocument={false} styles={styles} visible={viewModel.isDeleteVisible} />
-      <SalaryChoiceSheet labelFor={(value) => value === 'ctc' ? 'CTC' : 'Gross'} onClose={() => setBasisSheetVisible(false)} onSelect={(value) => viewModel.setBreakdownBasis(value as SalaryBreakdownBasis)} options={['ctc', 'gross']} selected={viewModel.breakdownBasis} styles={styles} visible={basisSheetVisible} />
-    </SafeAreaView>
+    <Screen refreshControl={refreshControl} header={<ScreenHeader title={title} subtitle={`${paySlip.provider} payslip`}
+      eyebrow="Salary" onBack={isDeleting ? undefined : navigation.goBack}
+      action={record ? <ActionButton label="Actions" variant="secondary" disabled={isDeleting}
+        onPress={() => { model.clearError(); setSheet('actions'); }} /> : undefined} />}>
+      <LoadBoundary state={model.state} loadingLabel="Loading payslip" failureTitle="Couldn’t load the payslip"
+        empty={record === null} emptyTitle="Payslip unavailable" emptyMessage="This payslip is no longer available for the selected provider and month."
+        onRetry={refresh}>
+        {record ? (
+          <View style={styles.stack}>
+            <View style={styles.grid}>
+              <Summary label="Cost to company" value={record.costToCompany} />
+              {bonus !== 0 ? <Summary label="Bonus" value={bonus} /> : null}
+              <Summary label="Gross pay" value={record.grossPay} />
+              <Summary label="Total deductions" value={record.totalDeductions} />
+              <Summary label="Nett pay" value={record.nettPay} />
+            </View>
+            <SegmentedTabs compact label="Payslip line items" value={model.activeLineItemView} options={options} onChange={model.setLineItemView} />
+            {model.activeLineItemView === 'breakdown' ? (
+              <>
+                <SelectField label="Breakdown basis" value={model.breakdownBasis === 'ctc' ? 'Cost to company' : 'Gross pay'}
+                  expanded={sheet === 'basis'} onPress={() => setSheet('basis')} />
+                <SalaryBreakdown basis={model.breakdownBasis} paySlip={record} />
+              </>
+            ) : <SalaryLineItemTable items={payslipLines(record, model.activeLineItemView)}
+              title={model.activeLineItemView === 'ctc' ? 'Cost to company' : model.activeLineItemView === 'earnings' ? 'Earnings' : 'Deductions'} />}
+          </View>
+        ) : null}
+      </LoadBoundary>
+      {sheet === 'actions' && record ? <SalaryActionSheet visible paySlipMonth={title} provider={record.provider}
+        onCancel={close} onDelete={() => setSheet('delete')}
+        onViewDocument={hasPayslipDocument(record) ? () => { close(); navigation.navigate('PayslipDocument', { paySlip: record }); } : undefined} /> : null}
+      {sheet === 'delete' && record ? <SalaryActionSheet visible showDeleteConfirmation paySlipMonth={title} provider={record.provider}
+        deleting={isDeleting} deleteError={model.error} onCancel={close}
+        onDelete={async () => { if (await model.deletePaySlip()) { close(); setDeleted(true); } }} /> : null}
+      <SalaryChoiceSheet title="Breakdown basis" labelFor={(value) => value === 'ctc' ? 'Cost to company' : 'Gross pay'}
+        visible={sheet === 'basis'} onClose={close}
+        onSelect={(value) => { if (value === 'ctc' || value === 'gross') model.setBreakdownBasis(value); }}
+        options={['ctc', 'gross']} selected={model.breakdownBasis} styles={createSalaryStyles(colors)} />
+    </Screen>
   );
 }
 
-function Summary({ label, styles, value }: { label: string; styles: ReturnType<typeof createSalaryStyles>; value: number }) {
-  return <View style={styles.summaryCard}><Text style={styles.summaryLabel}>{label}</Text><Text style={styles.summaryValue}>{formatCurrency(value)}</Text></View>;
+function Summary({ label, value }: { label: string; value: number }) {
+  const { colors } = useAppTheme();
+  return (
+    <Panel style={styles.summary}>
+      <Text style={[typography.caption, { color: colors.muted }]}>{label}</Text>
+      <Text style={[typography.contentHeading, { color: colors.text }]}>{formatCurrency(value)}</Text>
+    </Panel>
+  );
 }
 
-function getLineItems(paySlip: PaySlip, view: SalaryLineItemView) {
-  if (view === 'earnings') {
-    return paySlip.earnings;
-  }
-
-  if (view === 'deductions') {
-    return paySlip.deductions;
-  }
-
-  return paySlip.costToCompanyItems;
-}
+const styles = StyleSheet.create({
+  stack: { gap: spacing.md },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  summary: { flexBasis: 132, flexGrow: 1, gap: spacing.xs },
+});
