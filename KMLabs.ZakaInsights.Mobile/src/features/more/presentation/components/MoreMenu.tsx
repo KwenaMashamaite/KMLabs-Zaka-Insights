@@ -1,100 +1,129 @@
-import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useEffect, useState } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { BottomSheet } from '../../../../shared/components/BottomSheet';
 import { useAppTheme } from '../../../../theme/AppThemeProvider';
-import { AppColors } from '../../../../theme/appTheme';
-import { MoreMenuOption, MoreMenuOptionId } from '../../models/MoreMenuOption';
+import { radius, spacing, typography } from '../../../../theme/layoutTokens';
+import { MoreDestinationId, MoreMenuAction, MoreMenuOption } from '../../models/MoreMenuOption';
+import { morePreferencesOptions, moreWorkspaceOptions } from '../../models/moreMenuOptions';
 import { MoreMenuIcon } from './MoreMenuIcon';
 
 interface MoreMenuProps {
-  activeOption?: MoreMenuOptionId;
+  activeOption?: MoreDestinationId;
   onClose: () => void;
-  onSelect: (option: MoreMenuOptionId) => void;
-  options: MoreMenuOption[];
+  onSelect: (option: MoreMenuAction) => void;
   visible: boolean;
 }
 
-export function MoreMenu({ activeOption, onClose, onSelect, options, visible }: MoreMenuProps) {
+export function MoreMenu({ activeOption, onClose, onSelect, visible }: MoreMenuProps) {
   const { colors } = useAppTheme();
-  const insets = useSafeAreaInsets();
-  const styles = createStyles(colors, insets.bottom);
+  const [showPreferences, setShowPreferences] = useState(false);
+
+  useEffect(() => {
+    if (!visible) {
+      setShowPreferences(false);
+    }
+  }, [visible]);
+
+  const close = () => {
+    setShowPreferences(false);
+    onClose();
+  };
+
+  const select = (option: MoreMenuOption) => {
+    if (option.kind === 'group') {
+      setShowPreferences(true);
+    } else if (option.kind === 'destination' || option.kind === 'action') {
+      setShowPreferences(false);
+      onSelect(option.id);
+    }
+  };
+
+  const options = showPreferences ? morePreferencesOptions : moreWorkspaceOptions;
 
   return (
-    <Modal
-      animationType="fade"
-      onRequestClose={onClose}
-      statusBarTranslucent
-      transparent
+    <BottomSheet
+      onClose={close}
+      subtitle={showPreferences ? 'Account and app options.' : 'Choose a workspace.'}
+      title={showPreferences ? 'Preferences & app' : 'More'}
       visible={visible}
     >
-      <Pressable accessibilityLabel="Close More menu" style={styles.backdrop} onPress={onClose}>
-        <Pressable style={styles.panel} onPress={() => undefined}>
-          {options.map((option) => (
-            <Pressable
-              accessibilityRole="menuitem"
-              key={option.id}
-              onPress={() => onSelect(option.id)}
-              style={({ pressed }) => [
-                styles.option,
-                option.id === activeOption && styles.optionActive,
-                pressed && styles.optionPressed,
-              ]}
-            >
-              <MoreMenuIcon color={option.id === 'signout' ? colors.error : colors.text} option={option.id} />
-              <Text style={[styles.optionLabel, option.id === 'signout' && styles.optionDestructive]}>{option.label}</Text>
-            </Pressable>
-          ))}
+      {showPreferences ? (
+        <Pressable accessibilityRole="button" onPress={() => setShowPreferences(false)} style={styles.back}>
+          <Text style={[styles.backLabel, { color: colors.muted }]}>‹ More</Text>
         </Pressable>
-      </Pressable>
-    </Modal>
+      ) : null}
+      {options.map((option) => {
+        const active = option.id === activeOption;
+        const unavailable = option.kind === 'unavailable';
+        const content = (
+          <>
+            <View style={[
+              styles.icon,
+              { backgroundColor: active ? colors.tabSelectedSurface : colors.surfaceRaised },
+            ]}>
+              <MoreMenuIcon color={active ? colors.tabSelectedIcon : colors.muted} option={option.id} />
+            </View>
+            <View style={styles.copy}>
+              <Text style={[styles.label, { color: unavailable ? colors.muted : colors.text }]}>{option.label}</Text>
+              {active || unavailable ? (
+                <Text style={[styles.hint, { color: colors.muted }]}>
+                  {active ? 'Current destination' : 'Not available yet'}
+                </Text>
+              ) : null}
+            </View>
+            {!unavailable ? <Text accessibilityElementsHidden importantForAccessibility="no" style={[styles.arrow, { color: colors.muted }]}>›</Text> : null}
+          </>
+        );
+
+        if (unavailable) {
+          return (
+            <View
+              accessible
+              accessibilityLabel={`${option.label}, not available yet`}
+              key={option.id}
+              style={[styles.row, { backgroundColor: colors.surface, borderColor: colors.softBorder }]}
+            >
+              {content}
+            </View>
+          );
+        }
+
+        return (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ selected: active }}
+            key={option.id}
+            onPress={() => select(option)}
+            style={({ pressed }) => [
+              styles.row,
+              { backgroundColor: pressed ? colors.surfaceRaised : colors.surface, borderColor: active ? colors.border : colors.softBorder },
+            ]}
+          >
+            {content}
+          </Pressable>
+        );
+      })}
+    </BottomSheet>
   );
 }
 
-function createStyles(colors: AppColors, bottomInset: number) {
-  return StyleSheet.create({
-    backdrop: {
-      backgroundColor: 'transparent',
-      flex: 1,
-      justifyContent: 'flex-end',
-    },
-    option: {
-      alignItems: 'center',
-      borderRadius: 7,
-      flexDirection: 'row',
-      gap: 12,
-      minHeight: 48,
-      paddingHorizontal: 14,
-    },
-    optionLabel: {
-      color: colors.text,
-      fontSize: 14,
-      fontWeight: '800',
-    },
-    optionDestructive: {
-      color: colors.error,
-    },
-    optionPressed: {
-      backgroundColor: colors.surfaceRaised,
-    },
-    optionActive: {
-      backgroundColor: colors.surfaceRaised,
-      borderLeftColor: colors.text,
-      borderLeftWidth: 3,
-    },
-    panel: {
-      backgroundColor: colors.surface,
-      borderColor: colors.border,
-      borderRadius: 10,
-      borderWidth: 2,
-      bottom: bottomInset + 66,
-      elevation: 12,
-      padding: 6,
-      position: 'absolute',
-      right: 12,
-      shadowColor: '#000000',
-      shadowOffset: { height: 8, width: 0 },
-      shadowOpacity: 0.2,
-      shadowRadius: 12,
-      width: 210,
-    },
-  });
-}
+const styles = StyleSheet.create({
+  back: { alignSelf: 'flex-start', justifyContent: 'center', minHeight: 44, paddingRight: spacing.md },
+  backLabel: { ...typography.body, fontWeight: '700' },
+  row: {
+    alignItems: 'center',
+    borderRadius: radius.md,
+    borderWidth: 1,
+    flexDirection: 'row',
+    gap: spacing.md,
+    marginBottom: spacing.xs,
+    minHeight: 56,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+  },
+  icon: { alignItems: 'center', borderRadius: radius.sm, height: 36, justifyContent: 'center', width: 36 },
+  copy: { flex: 1 },
+  label: { ...typography.body, fontWeight: '800' },
+  hint: typography.caption,
+  arrow: { fontSize: 24 },
+});

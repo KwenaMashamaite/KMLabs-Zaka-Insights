@@ -4,7 +4,6 @@ import { Alert } from 'react-native';
 import { AuthSession } from '../../features/auth/models/AuthSession';
 import { BudgetsView } from '../../features/budgets/presentation/BudgetsView';
 import { HomeView, useHomeViewModel } from '../../features/home';
-import { MoreMenuOptionId } from '../../features/more/models/MoreMenuOption';
 import { MoreNavigator } from '../../features/more/presentation/MoreNavigator';
 import { SignOutConfirmationModal } from '../../features/more/presentation/components/SignOutConfirmationModal';
 import { useMoreMenuViewModel } from '../../features/more/viewmodels/useMoreMenuViewModel';
@@ -35,20 +34,6 @@ export function MainTabNavigator({ onSignOut, session }: MainTabNavigatorProps) 
     }
   };
 
-  const handleMoreOption = (option: MoreMenuOptionId) => {
-    moreMenuViewModel.close();
-
-    if (option === 'signout') {
-      setIsSignOutConfirmationVisible(true);
-      return;
-    }
-
-    if (option !== 'uploads' && option !== 'salary') {
-      const label = option[0].toUpperCase() + option.slice(1);
-      Alert.alert(label, `${label} is not available in the mobile app yet.`);
-    }
-  };
-
   return (
     <>
       <Tab.Navigator
@@ -58,7 +43,7 @@ export function MainTabNavigator({ onSignOut, session }: MainTabNavigatorProps) 
             isMoreMenuOpen={moreMenuViewModel.isOpen}
             onCloseMore={moreMenuViewModel.close}
             onMorePress={moreMenuViewModel.open}
-            onSelectMoreOption={handleMoreOption}
+            onSignOutPress={() => setIsSignOutConfirmationVisible(true)}
           />
         )}
         screenOptions={{ headerShown: false }}
