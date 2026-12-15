@@ -1,81 +1,102 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { AuthStackNavigation } from '../models/AuthNavigation';
 import { authApiClient } from '../services/AuthApiClient';
-import { AuthRequestState, useAuthRequestState } from './useAuthRequestState';
-import { defaultOtpCodeLength, isValidPassword } from './authValidation';
+import { resetPasswordAccount } from '../services/passwordRecovery';
+import { defaultOtpCodeLength, maskEmail, normalizePasswordResetCode, PasswordResetErrors, validatePasswordReset } from './authValidation';
+import { usePasswordRecoveryRequests } from './usePasswordRecoveryRequests';
 
 interface UseResetPasswordViewModelOptions {
   email: string;
   navigation: AuthStackNavigation;
 }
 
-export interface ResetPasswordViewModel extends AuthRequestState {
-  email: string;
-  code: string;
-  password: string;
-  confirmPassword: string;
-  isPasswordVisible: boolean;
-  isConfirmPasswordVisible: boolean;
-  setCode: (value: string) => void;
-  setPassword: (value: string) => void;
-  setConfirmPassword: (value: string) => void;
-  togglePasswordVisibility: () => void;
-  toggleConfirmPasswordVisibility: () => void;
-  submit: () => Promise<void>;
-  goBack: () => void;
-}
-
-export function useResetPasswordViewModel({ email, navigation }: UseResetPasswordViewModelOptions): ResetPasswordViewModel {
+export function useResetPasswordViewModel({ email, navigation }: UseResetPasswordViewModelOptions) {
   const [code, setCodeState] = useState('');
   const [password, setPasswordState] = useState('');
   const [confirmPassword, setConfirmPasswordState] = useState('');
   const [isPasswordVisible, setIsPasswordVisible] = useState(false);
   const [isConfirmPasswordVisible, setIsConfirmPasswordVisible] = useState(false);
-  const requestState = useAuthRequestState();
+  const [errors, setErrors] = useState<PasswordResetErrors>({});
+  const [codeRejected, setCodeRejected] = useState(false);
+  const [succeeded, setSucceeded] = useState(false);
+  const requests = usePasswordRecoveryRequests();
+
+  useEffect(() => {
+    if (requests.feedback?.codeInvalid) {
+      setCodeRejected(true);
+    }
+  }, [requests.feedback]);
 
   const setCode = useCallback((value: string) => {
-    setCodeState(value.replace(/\D/g, '').slice(0, defaultOtpCodeLength));
-    requestState.clearMessages();
-  }, [requestState.clearMessages]);
+    setCodeState(normalizePasswordResetCode(value));
+    setCodeRejected(false);
+    setErrors((current) => ({ ...current, code: undefined }));
+    requests.clearFeedback();
+  }, [requests.clearFeedback]);
 
   const setPassword = useCallback((value: string) => {
     setPasswordState(value);
-    requestState.clearMessages();
-  }, [requestState.clearMessages]);
+    setErrors((current) => ({ ...current, password: undefined, confirmPassword: undefined }));
+    if (!codeRejected) {
+      requests.clearFeedback();
+    }
+  }, [codeRejected, requests.clearFeedback]);
 
   const setConfirmPassword = useCallback((value: string) => {
     setConfirmPasswordState(value);
-    requestState.clearMessages();
-  }, [requestState.clearMessages]);
+    setErrors((current) => ({ ...current, confirmPassword: undefined }));
+    if (!codeRejected) {
+      requests.clearFeedback();
+    }
+  }, [codeRejected, requests.clearFeedback]);
 
   const submit = useCallback(async () => {
-    if (code.length !== defaultOtpCodeLength) {
-      requestState.showErrorMessage(`Enter the ${defaultOtpCodeLength}-digit reset code.`);
+    if (codeRejected || succeeded) {
       return;
     }
 
-    if (!isValidPassword(password)) {
-      requestState.showErrorMessage('Use at least 8 characters with letters and numbers.');
+    const nextErrors = validatePasswordReset(code, password, confirmPassword);
+    setErrors(nextErrors);
+    if (Object.keys(nextErrors).length) {
       return;
     }
 
-    if (password !== confirmPassword) {
-      requestState.showErrorMessage('Your passwords do not match.');
-      return;
-    }
-
-    await requestState.runRequest(async (signal) => {
-      await authApiClient.resetPassword({ email, code, password }, signal);
-      navigation.replace('Login');
+    await requests.run('reset-password', async (signal) => {
+      await resetPasswordAccount(
+        { email, code, password }, signal,
+        (body, requestSignal) => authApiClient.resetPassword(body, requestSignal),
+        () => {
+          setCodeState('');
+          setPasswordState('');
+          setConfirmPasswordState('');
+          setIsPasswordVisible(false);
+          setIsConfirmPasswordVisible(false);
+          setSucceeded(true);
+        },
+      );
     });
-  }, [code, confirmPassword, email, navigation, password, requestState, requestState.runRequest, requestState.showNotice]);
+  }, [code, codeRejected, confirmPassword, email, password, requests.run, succeeded]);
+
+  const requestNewCode = useCallback(async () => {
+    await requests.run('request-code', async (signal) => {
+      await authApiClient.requestPasswordReset({ email }, signal);
+      setCodeState('');
+      setCodeRejected(false);
+      setErrors((current) => ({ ...current, code: undefined }));
+      requests.setNotice('If an account matches, a new code will be sent.');
+    });
+  }, [email, requests.run, requests.setNotice]);
 
   return {
-    ...requestState,
-    email,
+    ...requests,
+    maskedEmail: maskEmail(email),
     code,
     password,
     confirmPassword,
+    errors,
+    codeInvalid: !!errors.code || codeRejected,
+    canSubmit: code.length === defaultOtpCodeLength && !!password && !!confirmPassword && !codeRejected && !succeeded,
+    succeeded,
     isPasswordVisible,
     isConfirmPasswordVisible,
     setCode,
@@ -84,6 +105,14 @@ export function useResetPasswordViewModel({ email, navigation }: UseResetPasswor
     togglePasswordVisibility: () => setIsPasswordVisible((visible) => !visible),
     toggleConfirmPasswordVisibility: () => setIsConfirmPasswordVisible((visible) => !visible),
     submit,
-    goBack: () => navigation.replace('ResetCodeSent', { email }),
+    requestNewCode,
+    goBack: () => {
+      if (succeeded) {
+        navigation.replace('Login');
+      } else {
+        navigation.replace('ResetCodeSent', { email });
+      }
+    },
+    goToLogin: () => navigation.replace('Login'),
   };
 }

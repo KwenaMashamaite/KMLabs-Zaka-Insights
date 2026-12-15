@@ -63,3 +63,34 @@ export function buildRegistrationRequest(values: RegistrationFormValues): Omit<R
     password: values.password,
   };
 }
+
+export interface PasswordResetErrors {
+  code?: string;
+  password?: string;
+  confirmPassword?: string;
+}
+
+export function validatePasswordReset(code: string, password: string, confirmPassword: string): PasswordResetErrors {
+  const errors: PasswordResetErrors = {};
+  if (code.length !== defaultOtpCodeLength) {
+    errors.code = 'Enter the ' + defaultOtpCodeLength + '-digit reset code.';
+  }
+
+  if (!isValidPassword(password)) {
+    errors.password = 'Use at least 8 characters with letters and numbers.';
+  }
+
+  if (!confirmPassword) {
+    errors.confirmPassword = 'Repeat your new password.';
+  } else if (password !== confirmPassword) {
+    errors.confirmPassword = 'Your passwords do not match.';
+  }
+
+  return errors;
+}
+
+
+/** Accepts pasted reset codes while retaining only the required digits. */
+export function normalizePasswordResetCode(value: string): string {
+  return value.replace(/\D/g, '').slice(0, defaultOtpCodeLength);
+}
