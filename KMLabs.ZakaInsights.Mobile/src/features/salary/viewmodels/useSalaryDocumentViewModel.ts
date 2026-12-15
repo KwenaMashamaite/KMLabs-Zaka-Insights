@@ -1,81 +1,51 @@
-import { useCallback, useEffect, useState } from 'react';
-import { ISalaryApiClient } from '../services/ISalaryApiClient';
+import { useCallback, useRef, useState } from 'react';
+import { useLoadBoundary } from '../../../shared/feedback/useLoadBoundary';
 import { PaySlip } from '../models/SalaryApiTypes';
+import { ISalaryApiClient } from '../services/ISalaryApiClient';
+import { shareNativePayslipPdf } from '../services/nativePayslipShare';
+import { SalaryApiError } from '../services/SalaryApiClient';
 
-export interface SalaryDocumentViewModel {
-  error: string | null;
-  isLoading: boolean;
-  isDownloading: boolean;
-  document: ArrayBuffer | null;
-  download: () => Promise<string | null>;
-}
+type DocumentState =
+  | { kind: 'ready'; bytes: ArrayBuffer }
+  | { kind: 'missing' | 'denied' | 'password' };
 
-export function useSalaryDocumentViewModel(client: ISalaryApiClient, paySlip: PaySlip): SalaryDocumentViewModel {
-  const [document, setDocument] = useState<ArrayBuffer | null>(null);
-  const [isLoading, setLoading] = useState(paySlip.documentId != null);
-  const [isDownloading, setDownloading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+export function useSalaryDocumentViewModel(client: ISalaryApiClient, paySlip: PaySlip) {
+  const sharing = useRef(false);
+  const [isSharing, setSharing] = useState(false);
+  const [shareError, setShareError] = useState<string | null>(null);
+  const { id, provider, salaryMonth, documentId } = paySlip;
 
-  useEffect(() => {
-    if (paySlip.documentId == null) {
-      setLoading(false);
-      return;
-    }
-
-    const controller = new AbortController();
-    setLoading(true);
-    setError(null);
-
-    void client.getPaySlipDocument(paySlip.documentId, controller.signal)
-      .then(setDocument)
-      .catch((requestError: unknown) => {
-        if (requestError instanceof Error && requestError.name === 'AbortError') {
-          return;
-        }
-
-        setError(requestError instanceof Error ? requestError.message : 'The payslip document could not be loaded.');
-      })
-      .finally(() => setLoading(false));
-
-    return () => controller.abort();
-  }, [client, paySlip.documentId]);
-
-  const download = useCallback(async () => {
-    if (!document) {
-      return null;
-    }
-
-    setDownloading(true);
-    setError(null);
-
+  const load = useCallback(async (signal: AbortSignal): Promise<DocumentState> => {
+    if (documentId === null || !Number.isSafeInteger(documentId) || documentId < 1) return { kind: 'missing' };
     try {
-      return arrayBufferToBase64(document);
-    } catch (downloadError) {
-      setError(downloadError instanceof Error ? downloadError.message : 'The payslip could not be prepared for download.');
-      return null;
-    } finally {
-      setDownloading(false);
+      return { kind: 'ready', bytes: await client.getPaySlipDocument(documentId, signal) };
+    } catch (error) {
+      if (error instanceof SalaryApiError) {
+        if (error.statusCode === 404) return { kind: 'missing' };
+        if (error.statusCode === 401 || error.statusCode === 403) return { kind: 'denied' };
+        if (error.documentPasswordRequired) return { kind: 'password' };
+      }
+      throw error;
     }
-  }, [document]);
+  }, [client, documentId]);
 
-  return { document, download, error, isDownloading, isLoading };
-}
+  const state = useLoadBoundary(`salary-document:${provider}:${id}:${salaryMonth}:${documentId}`, load);
+  const canShare = state.data?.kind === 'ready' && state.activity === 'idle' && state.failure === null && !isSharing;
 
-function arrayBufferToBase64(buffer: ArrayBuffer): string {
-  const bytes = new Uint8Array(buffer);
-  const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
-  let result = '';
-
-  for (let index = 0; index < bytes.length; index += 3) {
-    const first = bytes[index];
-    const second = bytes[index + 1];
-    const third = bytes[index + 2];
-    const combined = (first << 16) | ((second ?? 0) << 8) | (third ?? 0);
-    result += alphabet[(combined >> 18) & 63];
-    result += alphabet[(combined >> 12) & 63];
-    result += second === undefined ? '=' : alphabet[(combined >> 6) & 63];
-    result += third === undefined ? '=' : alphabet[combined & 63];
+  async function share() {
+    if (!canShare || sharing.current || state.data?.kind !== 'ready') return;
+    sharing.current = true;
+    setSharing(true);
+    setShareError(null);
+    try {
+      const result = await shareNativePayslipPdf(state.data.bytes);
+      if (result === 'unsupported') setShareError('Sharing isn’t available on this device.');
+      if (result === 'failed') setShareError('Couldn’t share the original PDF. Try again.');
+    } finally {
+      sharing.current = false;
+      setSharing(false);
+    }
   }
 
-  return result;
+  return { state, isSharing, shareError, clearShareError: () => setShareError(null), canShare, share };
 }

@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react';
 import { AuthSession } from '../../auth/models/AuthSession';
 import { createAuthenticatedApiHttpClient } from '../../../shared/http/apiHttpClientFactory';
 import { initialSalaryHistoryFilters } from '../viewmodels/salaryHistorySeries';
+import { UploadsApiClient } from '../../uploads/services/UploadsApiClient';
 import { SalaryApiClient } from '../services/SalaryApiClient';
 import { SalaryDocumentView } from './SalaryDocumentView';
 import { SalaryHistoryView } from './SalaryHistoryView';
@@ -20,17 +21,17 @@ interface SalaryNavigatorProps {
 export function SalaryNavigator({ session }: SalaryNavigatorProps) {
   const [historyFilters, setHistoryFilters] = useState(initialSalaryHistoryFilters);
   const reducedMotion = useReducedMotion();
-  const client = useMemo(
-    () => new SalaryApiClient(createAuthenticatedApiHttpClient(session.accessToken)),
-    [session.accessToken],
-  );
+  const { client, passwordClient } = useMemo(() => {
+    const httpClient = createAuthenticatedApiHttpClient(session.accessToken);
+    return { client: new SalaryApiClient(httpClient), passwordClient: new UploadsApiClient(httpClient) };
+  }, [session.accessToken]);
 
   return (
     <Stack.Navigator initialRouteName="Payslips" screenOptions={{ animation: reducedMotion ? 'none' : 'slide_from_right', headerShown: false }}>
       <Stack.Screen name="Payslips">{({ navigation }) => <SalaryPayslipsView client={client} navigation={navigation} />}</Stack.Screen>
       <Stack.Screen name="History">{({ navigation }) => <SalaryHistoryView client={client} navigation={navigation} filters={historyFilters} setFilters={setHistoryFilters} />}</Stack.Screen>
       <Stack.Screen name="PayslipDetails">{({ navigation, route }) => <SalaryPayslipDetailsView client={client} navigation={navigation} paySlip={route.params.paySlip} />}</Stack.Screen>
-      <Stack.Screen name="PayslipDocument">{({ navigation, route }) => <SalaryDocumentView client={client} navigation={navigation} paySlip={route.params.paySlip} session={session} />}</Stack.Screen>
+      <Stack.Screen name="PayslipDocument">{({ navigation, route }) => <SalaryDocumentView client={client} navigation={navigation} paySlip={route.params.paySlip} passwordClient={passwordClient} />}</Stack.Screen>
     </Stack.Navigator>
   );
 }
