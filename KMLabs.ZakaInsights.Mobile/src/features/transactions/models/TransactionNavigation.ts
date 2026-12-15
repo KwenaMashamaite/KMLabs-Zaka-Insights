@@ -1,9 +1,10 @@
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { TransactionFilterState, TransactionRecord } from './TransactionApiTypes';
+import { TransactionFilterState, TransactionRecord, TransactionSummary } from './TransactionApiTypes';
 
 export type TransactionStackParamList = {
   Ledger: { filter?: TransactionFilterState } | undefined;
   Filters: { filter: TransactionFilterState };
+  Summary: { filter: TransactionFilterState; summaries: TransactionSummary[]; searchActive: boolean };
   Actions: { transaction: TransactionRecord };
   ChangeCategory: { transaction: TransactionRecord };
   EditDescription: { transaction: TransactionRecord };

@@ -1,21 +1,24 @@
 import { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { Text, View } from 'react-native';
+import { useMemo } from 'react';
+import { SectionList, StyleSheet, Text, View } from 'react-native';
 import { MainTabParamList } from '../../../../application/navigation/navigationTypes';
 import { ActionButton } from '../../../../shared/components/ActionButton';
 import { Screen } from '../../../../shared/components/Screen';
 import { ScreenHeader } from '../../../../shared/components/ScreenHeader';
 import { SearchField } from '../../../../shared/components/SearchField';
-import { useLoadRefreshControl } from '../../../../shared/feedback/useLoadRefreshControl';
 import { LoadBoundary } from '../../../../shared/feedback/LoadBoundary';
+import { FeedbackNotice, loadFailureCopy } from '../../../../shared/feedback/FeedbackNotice';
+import { useLoadRefreshControl } from '../../../../shared/feedback/useLoadRefreshControl';
 import { useAppTheme } from '../../../../theme/AppThemeProvider';
-import { TransactionFilterState } from '../../models/TransactionApiTypes';
+import { spacing, typography } from '../../../../theme/layoutTokens';
+import { TransactionFilterState, TransactionRecord } from '../../models/TransactionApiTypes';
 import { TransactionStackParamList } from '../../models/TransactionNavigation';
 import { ITransactionsApiClient } from '../../services/ITransactionsApiClient';
 import { useTransactionLedgerViewModel } from '../../viewmodels/useTransactionLedgerViewModel';
-import { dateLabel, formatMonth, formatMonthRange, groupByDate } from '../../viewmodels/transactionFormatting';
-import { TransactionRow } from '../components/TransactionRow';
-import { TransactionSummaryCards } from '../components/TransactionSummaryCards';
+import { formatMonth, formatMonthRange } from '../../viewmodels/transactionFormatting';
+import { groupLedgerByDate, ledgerDateLabel, ledgerRowKey, ledgerSortLabel } from '../../viewmodels/transactionLedgerPresentation';
+import { LedgerTransactionRow } from '../components/LedgerTransactionRow';
 import { TransactionTabs } from '../components/TransactionTabs';
 import { createTransactionStyles } from '../transactionStyles';
 
@@ -30,77 +33,95 @@ export function TransactionsLedgerView({ client, navigation, filter }: Transacti
   const styles = createTransactionStyles(colors);
   const viewModel = useTransactionLedgerViewModel(client, filter);
   const refreshControl = useLoadRefreshControl(viewModel.state.activity, () => void viewModel.refresh());
-  const groupedTransactions = groupByDate(viewModel.visibleTransactions);
+  const sections = useMemo(() => groupLedgerByDate(viewModel.visibleTransactions), [viewModel.visibleTransactions]);
   const searching = Boolean(viewModel.search.trim());
-  const noAccounts = viewModel.accounts.length === 0;
+  const noAccounts = viewModel.state.data !== undefined && viewModel.accounts.length === 0;
   const openUploads = () => {
     navigation.getParent<BottomTabNavigationProp<MainTabParamList>>()?.navigate('More', { screen: 'Uploads' });
   };
 
   return (
-    <Screen
-      edges={['top', 'right', 'left']}
+    <Screen edges={['top', 'right', 'left']} backdrop="home" scroll={false} contentStyle={local.listFrame}
       header={
-        <ScreenHeader
-          title="Transactions"
-          subtitle={viewModel.state.data
-            ? `${viewModel.visibleTransactions.length} entries · ${formatMonthRange(viewModel.filter.month)}`
-            : formatMonthRange(viewModel.filter.month)}
+        <ScreenHeader showBrand title="Transactions"
+          subtitle={viewModel.state.data ? viewModel.visibleTransactions.length + ' entries · ' + formatMonthRange(viewModel.filter.month) : formatMonthRange(viewModel.filter.month)}
           titleAction={<ActionButton label="Filters" variant="secondary" onPress={() => navigation.navigate('Filters', { filter: viewModel.filter })} />}
         />
-      }
-      refreshControl={refreshControl}
-    >
-      <View style={styles.section}>
-        <TransactionTabs sharedControls styles={styles} active="transactions" onChange={(tab) => {
-          if (tab === 'categories') {
-            navigation.replace('DerivedCategories');
-          } else if (tab === 'overrides') {
-            navigation.replace('FutureOverrides');
-          }
-        }} />
-      </View>
-      <View style={styles.section}>
-        <SearchField accessibilityLabel="Search descriptions" onChangeText={viewModel.setSearch} placeholder="Search descriptions" value={viewModel.search} />
-      </View>
-      <View style={[styles.sectionHeader, { marginTop: 20 }]}>
-        <Text style={styles.sectionTitle}>{formatMonth(viewModel.filter.month)}</Text>
-        <Text style={styles.sectionCaption}>Date ↓</Text>
-      </View>
-      <LoadBoundary
-        empty={groupedTransactions.length === 0}
-        emptyActionLabel={searching ? 'Clear search' : noAccounts ? 'Go to Uploads' : undefined}
-        emptyMessage={searching ? 'Try another description.' : noAccounts ? 'Import a bank statement to see your transactions here.' : 'Imported transactions matching this month and filter will appear here.'}
-        emptyTitle={searching ? 'No matching transactions' : noAccounts ? 'No transactions yet' : 'No transactions for this period'}
-        failureTitle="Couldn’t load transactions"
-        loadingLabel="Loading transactions"
-        onEmptyAction={searching ? () => viewModel.setSearch('') : noAccounts ? openUploads : undefined}
-        onRetry={() => void viewModel.refresh()}
-        refreshingLabel="Refreshing transactions…"
-        state={viewModel.state}
-      >
-        {groupedTransactions.map((group) => (
-          <View key={group.date} style={{ marginBottom: 8 }}>
-            <Text style={styles.dateHeading}>{dateLabel(group.date)}</Text>
-            {group.items.map((transaction) => (
-              <TransactionRow
-                key={`${transaction.provider}-${transaction.id}`}
-                onPress={() => navigation.navigate('Actions', { transaction })}
-                onSplit={() => navigation.navigate('Split', { transaction })}
-                styles={styles}
-                transaction={transaction}
-              />
-            ))}
+      }>
+      <SectionList<TransactionRecord, { date: string; data: TransactionRecord[] }>
+        sections={sections}
+        keyExtractor={ledgerRowKey}
+        stickySectionHeadersEnabled={false}
+        alwaysBounceVertical
+        overScrollMode="always"
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+        refreshControl={refreshControl}
+        contentContainerStyle={local.content}
+        renderSectionHeader={({ section }) => (
+          <Text accessibilityRole="header" style={[local.date, { color: colors.muted }]}>{ledgerDateLabel(section.date)}</Text>
+        )}
+        renderItem={({ item }) => (
+          <View style={local.row}>
+            <LedgerTransactionRow transaction={item}
+              onPress={() => navigation.navigate('Actions', { transaction: item })}
+              onSplit={() => navigation.navigate('Split', { transaction: item })}
+            />
           </View>
-        ))}
-        <Text style={[styles.sectionCaption, { textAlign: 'center' }]}>
-          {viewModel.visibleTransactions.length} of {viewModel.transactions.length} {formatMonth(viewModel.filter.month)} transactions shown
-        </Text>
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Summary</Text>
-          <View style={{ marginTop: 11 }}><TransactionSummaryCards sharedPanels styles={styles} summaries={viewModel.summaries} /></View>
-        </View>
-      </LoadBoundary>
+        )}
+        ListHeaderComponent={
+          <View style={local.header}>
+            <TransactionTabs sharedControls styles={styles} active="transactions" onChange={(tab) => {
+              if (tab === 'categories') {
+                navigation.replace('DerivedCategories');
+              } else if (tab === 'overrides') {
+                navigation.replace('FutureOverrides');
+              }
+            }} />
+            <SearchField accessibilityLabel="Search descriptions" onChangeText={viewModel.setSearch} placeholder="Search descriptions" value={viewModel.search} />
+            <View style={local.toolbar}>
+              <View style={local.period}>
+                <Text style={[local.month, { color: colors.text }]}>{formatMonth(viewModel.filter.month)}</Text>
+                <Text style={[typography.caption, { color: colors.muted }]}>{ledgerSortLabel(viewModel.filter.sort)}</Text>
+              </View>
+              <ActionButton label="Summary" icon="chart" variant="secondary" disabled={!viewModel.state.data}
+                onPress={() => navigation.navigate('Summary', { filter: viewModel.filter, summaries: viewModel.summaries, searchActive: searching })} />
+            </View>
+            {sections.length > 0 && viewModel.state.failure ? (
+              <FeedbackNotice title={viewModel.state.failure.kind === 'connection' ? 'Connection unavailable' : 'Couldn’t refresh'}
+                message={loadFailureCopy(viewModel.state.failure, true)} tone="warning" actionLabel="Try again" onAction={() => void viewModel.refresh()} />
+            ) : null}
+          </View>
+        }
+        ListEmptyComponent={
+          <LoadBoundary state={viewModel.state} empty
+            loadingLabel="Loading transactions" failureTitle="Couldn’t load transactions"
+            emptyTitle={searching ? 'No matching transactions' : noAccounts ? 'No transactions yet' : 'No transactions for this period'}
+            emptyMessage={searching ? 'Try another description or clear your search.' : noAccounts ? 'Import a bank statement to see your transactions here.' : 'Try a different period or adjust your filters.'}
+            emptyActionLabel={searching ? 'Clear search' : noAccounts ? 'Go to Uploads' : undefined}
+            onEmptyAction={searching ? () => viewModel.setSearch('') : noAccounts ? openUploads : undefined}
+            onRetry={() => void viewModel.refresh()} refreshingLabel="Refreshing transactions…">
+            <View />
+          </LoadBoundary>
+        }
+        ListFooterComponent={viewModel.state.data && sections.length > 0 ? (
+          <Text style={[local.footer, { color: colors.muted }]}>
+            {viewModel.visibleTransactions.length} of {viewModel.transactions.length} transactions shown
+          </Text>
+        ) : null}
+      />
     </Screen>
   );
 }
+
+const local = StyleSheet.create({
+  listFrame: { paddingBottom: 0 },
+  content: { flexGrow: 1, paddingBottom: spacing.xxl },
+  header: { gap: spacing.lg, paddingBottom: spacing.md },
+  toolbar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: spacing.sm },
+  period: { flexDirection: 'row', alignItems: 'baseline', flexWrap: 'wrap', flexShrink: 1, gap: spacing.sm },
+  month: { ...typography.body, fontWeight: '800' },
+  date: { ...typography.label, marginTop: spacing.sm, marginBottom: spacing.sm },
+  row: { marginBottom: spacing.sm },
+  footer: { ...typography.caption, textAlign: 'center', marginTop: spacing.md },
+});
