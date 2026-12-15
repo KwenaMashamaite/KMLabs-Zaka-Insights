@@ -6,7 +6,7 @@ export const moreWorkspaceOptions: MoreMenuOption[] = [
   { id: 'insights', label: 'Insights', kind: 'destination' },
   { id: 'reports', label: 'Reports', kind: 'destination' },
   { id: 'documents', label: 'Documents', kind: 'unavailable' },
-  { id: 'accounts', label: 'Accounts', kind: 'unavailable' },
+  { id: 'accounts', label: 'Accounts', kind: 'destination' },
   { id: 'preferences', label: 'Preferences & app', kind: 'group' },
 ];
 
