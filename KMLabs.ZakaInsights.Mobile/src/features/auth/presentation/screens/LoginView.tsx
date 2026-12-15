@@ -64,7 +64,7 @@ export function LoginView({ colors, styles, themeMode, onAuthenticated }: Authen
           keyboardType="email-address"
           label="Email"
           onChangeText={viewModel.setEmail}
-          placeholder="you@example.com"
+          placeholder="Your email"
           textContentType="username"
           value={viewModel.email}
         />

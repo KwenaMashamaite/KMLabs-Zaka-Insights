@@ -1,4 +1,6 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
+import { useLoadBoundary } from '../../../shared/feedback/useLoadBoundary';
+import { resolveBudgetAmount, roundBudgetAmount, validateItemDates } from './budgetItemFormRules';
 import { Budget } from '../models/Budget';
 import { BudgetAmountEntryMode } from '../models/BudgetAmountEntryMode';
 import { BudgetIconOption } from '../models/BudgetIconOption';
@@ -25,65 +27,7 @@ export const budgetIconOptions: BudgetIconOption[] = [
   { glyph: '◆', key: 'shopping', label: 'Shopping' },
 ];
 
-export interface BudgetItemFormViewModel {
-  amount: string;
-  amountEntryMode: BudgetAmountEntryMode;
-  availableComponents: BudgetItem[];
-  categories: BudgetTransactionCategory[];
-  categoryId: number | null;
-  componentBudgetIds: number[];
-  descriptionMatchType: DescriptionMatchType | null;
-  descriptionSearch: string;
-  error: string | null;
-  excludedComponentBudgetItemIds: number[];
-  fromDate: string;
-  icon: string;
-  iconSearch: string;
-  isLoadingOptions: boolean;
-  isSaving: boolean;
-  isMinimumAmount: boolean;
-  isRecurring: boolean;
-  name: string;
-  percentage: string;
-  ruleCategory: string;
-  ruleName: string;
-  ruleOptions: BudgetRuleOptions[];
-  ruleProviders: string[];
-  rules: CreateBudgetRuleRequest[];
-  toDate: string;
-  filteredCategories: string[];
-  filteredDescriptions: string[];
-  filteredIcons: BudgetIconOption[];
-  isSaveDisabled: boolean;
-  providers: string[];
-  resolvedAmount: number;
-  addRule: () => void;
-  editRule: (index: number) => void;
-  removeRule: (index: number) => void;
-  ruleDescription: string;
-  save: () => Promise<BudgetItem | null>;
-  setAmount: (value: string) => void;
-  setAmountEntryMode: (value: BudgetAmountEntryMode) => void;
-  setCategoryId: (value: number | null) => void;
-  setComponentBudgetIds: (value: number[]) => void;
-  setDescriptionMatchType: (value: DescriptionMatchType | null) => void;
-  setDescriptionSearch: (value: string) => void;
-  setExcludedComponentBudgetItemIds: (value: number[]) => void;
-  setFromDate: (value: string) => void;
-  setIcon: (value: string) => void;
-  setIconSearch: (value: string) => void;
-  setIsMinimumAmount: (value: boolean) => void;
-  setIsRecurring: (value: boolean) => void;
-  setName: (value: string) => void;
-  setPercentage: (value: string) => void;
-  setRuleCategory: (value: string) => void;
-  setRuleDescription: (value: string) => void;
-  setRuleName: (value: string) => void;
-  setRuleProviders: (value: string[]) => void;
-  setToDate: (value: string) => void;
-}
-
-export function useBudgetItemFormViewModel(client: IBudgetsApiClient, budget: Budget, availableItems: BudgetItem[], initialItem?: BudgetItem): BudgetItemFormViewModel {
+export function useBudgetItemFormViewModel(client: IBudgetsApiClient, budget: Budget, availableItems: BudgetItem[], initialItem?: BudgetItem) {
   const [name, setName] = useState(initialItem?.name ?? '');
   const [amount, setAmount] = useState(initialItem ? String(initialItem.amount) : '');
   const [percentage, setPercentage] = useState('');
@@ -98,9 +42,8 @@ export function useBudgetItemFormViewModel(client: IBudgetsApiClient, budget: Bu
   const [componentBudgetIds, setComponentBudgetIds] = useState<number[]>(initialItem?.components.filter((component) => !component.isExcluded).map((component) => component.budgetItemId) ?? []);
   const [excludedComponentBudgetItemIds, setExcludedComponentBudgetItemIds] = useState<number[]>(initialItem?.components.filter((component) => component.isExcluded).map((component) => component.budgetItemId) ?? []);
   const [rules, setRules] = useState<CreateBudgetRuleRequest[]>(initialItem?.rules.map(toCreateRule) ?? []);
-  const [ruleOptions, setRuleOptions] = useState<BudgetRuleOptions[]>([]);
-  const [categories, setCategories] = useState<BudgetTransactionCategory[]>([]);
-  const [isLoadingOptions, setIsLoadingOptions] = useState(true);
+
+  const saving = useRef(false);
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [ruleName, setRuleName] = useState('');
@@ -111,43 +54,36 @@ export function useBudgetItemFormViewModel(client: IBudgetsApiClient, budget: Bu
   const [descriptionSearch, setDescriptionSearch] = useState('');
   const [editingRuleIndex, setEditingRuleIndex] = useState<number | null>(null);
 
-  useEffect(() => {
-    const controller = new AbortController();
-    setIsLoadingOptions(true);
-    Promise.all([client.getRuleOptions(controller.signal), client.getTransactionCategories(controller.signal)])
-      .then(([options, transactionCategories]) => {
-        setRuleOptions(options);
-        setCategories(transactionCategories);
-      })
-      .catch((requestError: unknown) => {
-        if (requestError instanceof Error && requestError.name === 'AbortError') {
-          return;
-        }
-        setError(requestError instanceof Error ? requestError.message : 'Budget form options could not be loaded.');
-      })
-      .finally(() => setIsLoadingOptions(false));
-    return () => controller.abort();
+  const loadOptions = useCallback(async (signal: AbortSignal) => {
+    const [ruleOptions, categories] = await Promise.all([client.getRuleOptions(signal), client.getTransactionCategories(signal)]);
+    return { ruleOptions, categories };
   }, [client]);
+  const options = useLoadBoundary(`budget-item-options:${budget.id}:${budget.month}`, loadOptions);
+  const ruleOptions: BudgetRuleOptions[] = options.data?.ruleOptions ?? [];
+  const categories: BudgetTransactionCategory[] = options.data?.categories ?? [];
+  const providers = unique(ruleOptions.map((option) => option.provider));
+  const filteredCategories = unique(ruleOptions.filter((option) => ruleProviders.includes(option.provider)).flatMap((option) => option.categories));
+  const filteredDescriptions = unique(ruleOptions.filter((option) => ruleProviders.includes(option.provider)).flatMap((option) => {
+    if (!ruleCategory) return option.descriptions;
+    return option.descriptionsByCategory.filter((group) => group.category.toLowerCase() === ruleCategory.toLowerCase()).flatMap((group) => group.descriptions);
+  }));
 
-  const providers = useMemo(() => ruleOptions.map((option) => option.provider).sort(), [ruleOptions]);
-  const filteredCategories = useMemo(() => unique(
-    ruleOptions.filter((option) => ruleProviders.includes(option.provider)).flatMap((option) => option.categories),
-  ).filter((value) => value.toLowerCase().includes(ruleCategory.toLowerCase())), [ruleCategory, ruleOptions, ruleProviders]);
-  const filteredDescriptions = useMemo(() => unique(
-    ruleOptions.filter((option) => ruleProviders.includes(option.provider)).flatMap((option) => {
-      if (!ruleCategory) {
-        return option.descriptions;
-      }
-      return option.descriptionsByCategory.filter((group) => group.category.toLowerCase() === ruleCategory.toLowerCase()).flatMap((group) => group.descriptions);
-    }),
-  ).filter((value) => value.toLowerCase().includes(descriptionSearch.toLowerCase())), [descriptionSearch, ruleCategory, ruleOptions, ruleProviders]);
   const filteredIcons = useMemo(() => budgetIconOptions.filter((option) => option.label.toLowerCase().includes(iconSearch.trim().toLowerCase())), [iconSearch]);
 
-  const resolvedAmount = amountEntryMode === 'percentage'
-    ? round((Number(percentage) || 0) * budget.availableAmount / 100)
-    : Number(amount) || 0;
-  const selectedComponentTotal = availableItems.filter((item) => componentBudgetIds.includes(item.id)).reduce((total, item) => total + item.amount, 0);
-  const isSaveDisabled = isLoadingOptions || isSaving || !name.trim() || resolvedAmount <= 0 || (amountEntryMode === 'percentage' && ((Number(percentage) || 0) <= 0 || (Number(percentage) || 0) > 100)) || (!categoryId && rules.length === 0 && componentBudgetIds.length === 0 && excludedComponentBudgetItemIds.length === 0) || selectedComponentTotal > resolvedAmount;
+  const resolvedAmount = resolveBudgetAmount(amountEntryMode, amount, percentage, budget.availableAmount);
+  const selectedComponentTotal = roundBudgetAmount(availableItems.filter((item) => componentBudgetIds.includes(item.id)).reduce((total, item) => total + item.amount, 0));
+  const datesError = validateItemDates(fromDate, toDate, budget.periodStartDate, budget.periodEndDate);
+  const selectedIds = new Set([...componentBudgetIds, ...excludedComponentBudgetItemIds]);
+  const componentDatesValid = (item: BudgetItem) => !!item.fromDate && !!item.toDate &&
+    item.fromDate.slice(0, 10) >= fromDate && item.toDate.slice(0, 10) <= toDate;
+  const componentDatesError = availableItems.some((item) => selectedIds.has(item.id) && !componentDatesValid(item))
+    ? 'Selected components must fall within this item’s dates.' : undefined;
+  const readOnly = budget.isFinalized || !!initialItem?.isSystemGenerated;
+  const isSaveDisabled = readOnly || !options.data || isSaving || !name.trim() || resolvedAmount <= 0 || !!datesError || !!componentDatesError ||
+    (!categoryId && rules.length === 0 && componentBudgetIds.length === 0 && excludedComponentBudgetItemIds.length === 0) ||
+    selectedComponentTotal > resolvedAmount;
+  const canAddRule = ruleProviders.length > 0 && (!!ruleCategory.trim() || !!ruleDescription.trim()) &&
+    (!ruleDescription.trim() || descriptionMatchType !== null);
 
   const resetRule = useCallback(() => {
     setRuleName('');
@@ -162,8 +98,7 @@ export function useBudgetItemFormViewModel(client: IBudgetsApiClient, budget: Bu
   const addRule = useCallback(() => {
     const value = ruleDescription.trim();
     if (ruleProviders.length === 0 || (!ruleCategory.trim() && !value) || (value && !descriptionMatchType)) {
-      setError('Choose at least one provider and a category or description. A description match type is required when using a description.');
-      return;
+      return false;
     }
 
     const newRules = [...ruleProviders].sort().map((provider) => ({
@@ -180,7 +115,7 @@ export function useBudgetItemFormViewModel(client: IBudgetsApiClient, budget: Bu
       return current.flatMap((rule, index) => index === editingRuleIndex ? newRules : [rule]);
     });
     resetRule();
-    setError(null);
+    return true;
   }, [descriptionMatchType, editingRuleIndex, resetRule, ruleCategory, ruleDescription, ruleName, ruleProviders]);
 
   const editRule = useCallback((index: number) => {
@@ -200,14 +135,13 @@ export function useBudgetItemFormViewModel(client: IBudgetsApiClient, budget: Bu
   const removeRule = useCallback((index: number) => setRules((current) => current.filter((_, itemIndex) => itemIndex !== index)), []);
 
   const save = useCallback(async () => {
-    if (isSaveDisabled) {
-      setError('Complete the required budget item fields before saving.');
+    if (isSaveDisabled || saving.current) {
       return null;
     }
 
     const controller = new AbortController();
     const request: CreateBudgetItemRequest = {
-      amount: round(resolvedAmount),
+      amount: roundBudgetAmount(resolvedAmount),
       budgetId: budget.id,
       budgetMonth: monthInputDate(budget.month),
       componentBudgetItemIds: componentBudgetIds,
@@ -222,6 +156,7 @@ export function useBudgetItemFormViewModel(client: IBudgetsApiClient, budget: Bu
       transactionCategoryId: categoryId,
     };
 
+    saving.current = true;
     setIsSaving(true);
     setError(null);
     try {
@@ -229,18 +164,28 @@ export function useBudgetItemFormViewModel(client: IBudgetsApiClient, budget: Bu
         ? await client.updateBudgetItem(initialItem.id, request, controller.signal)
         : await client.createBudgetItem(request, controller.signal);
     } catch (requestError) {
-      setError(requestError instanceof Error ? requestError.message : 'The budget item could not be saved.');
+      const message = requestError instanceof Error ? requestError.message.toLowerCase() : '';
+      setError(message.includes('overlap') ? 'This item overlaps another budget item’s transaction matching rules.'
+        : message.includes('finalized') || message.includes('system-generated') ? 'This budget item is read-only.'
+        : message.includes('exceed') ? 'The allocation is too high for the selected budget or items.'
+        : 'Couldn’t save the budget item. Check the details and try again.');
       return null;
     } finally {
+      saving.current = false;
       setIsSaving(false);
     }
   }, [amountEntryMode, budget, categoryId, client, componentBudgetIds, excludedComponentBudgetItemIds, fromDate, icon, initialItem, isMinimumAmount, isRecurring, isSaveDisabled, name, resolvedAmount, rules, toDate]);
 
   return {
     addRule,
+    canAddRule,
+    datesError,
+    editingRuleIndex,
     amount,
     amountEntryMode,
-    availableComponents: availableItems.filter((item) => item.id !== initialItem?.id && !item.isSystemGenerated && !item.isComponent),
+    availableComponents: availableItems.filter((item) => item.id !== initialItem?.id && !item.isSystemGenerated &&
+      (selectedIds.has(item.id) || (componentDatesValid(item) && !item.components.some((component) => !component.isExcluded)))),
+    componentDatesError,
     categories,
     categoryId,
     componentBudgetIds,
@@ -255,7 +200,10 @@ export function useBudgetItemFormViewModel(client: IBudgetsApiClient, budget: Bu
     fromDate,
     icon,
     iconSearch,
-    isLoadingOptions,
+    options,
+    readOnly,
+    resetRule,
+    selectedComponentTotal,
     isMinimumAmount,
     isRecurring,
     isSaveDisabled,
@@ -290,6 +238,7 @@ export function useBudgetItemFormViewModel(client: IBudgetsApiClient, budget: Bu
     setRuleDescription,
     setRuleName,
     setRuleProviders,
+    setRules,
     setToDate,
     toDate,
   };
@@ -309,6 +258,5 @@ function unique(values: string[]): string[] {
   return Array.from(new Set(values.filter((value) => value.trim()))).sort((left, right) => left.localeCompare(right));
 }
 
-function round(value: number): number {
-  return Math.round((value + Number.EPSILON) * 100) / 100;
-}
+
+export type BudgetItemFormViewModel = ReturnType<typeof useBudgetItemFormViewModel>;

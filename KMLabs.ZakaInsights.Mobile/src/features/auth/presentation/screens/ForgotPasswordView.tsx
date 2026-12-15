@@ -35,7 +35,7 @@ export function ForgotPasswordView({ colors, styles, themeMode }: AuthScreenProp
           label="Email"
           onChangeText={viewModel.setEmail}
           onSubmitEditing={() => { if (!viewModel.isBusy) { void viewModel.submit(); } }}
-          placeholder="you@example.com"
+          placeholder="Your email"
           returnKeyType="go"
           textContentType="emailAddress"
           value={viewModel.email}

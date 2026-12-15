@@ -1,15 +1,23 @@
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { useFocusEffect } from '@react-navigation/native';
-import { useCallback, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StatusBar, Text, TextInput, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { SalaryStackParamList } from './SalaryNavigation';
+import { useState } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { ControlIcon } from '../../../shared/components/ControlIcon';
+import { Panel } from '../../../shared/components/Panel';
+import { Screen } from '../../../shared/components/Screen';
+import { ScreenHeader } from '../../../shared/components/ScreenHeader';
+import { SearchField } from '../../../shared/components/SearchField';
+import { SelectField } from '../../../shared/components/SelectField';
+import { FeedbackNotice } from '../../../shared/feedback/FeedbackNotice';
+import { LoadBoundary } from '../../../shared/feedback/LoadBoundary';
+import { useLoadRefreshControl } from '../../../shared/feedback/useLoadRefreshControl';
 import { useAppTheme } from '../../../theme/AppThemeProvider';
+import { spacing, typography } from '../../../theme/layoutTokens';
+import { ISalaryApiClient } from '../services/ISalaryApiClient';
+import { allSalaryProviders, formatCurrency, formatSalaryMonth } from '../viewmodels/salaryPayslipList';
+import { useSalaryPayslipsViewModel } from '../viewmodels/useSalaryPayslipsViewModel';
+import { SalaryStackParamList } from './SalaryNavigation';
 import { SalaryProviderSheet } from './components/SalaryProviderSheet';
 import { SalaryWorkspaceTabs } from './components/SalaryWorkspaceTabs';
-import { createSalaryStyles } from './salaryStyles';
-import { formatCurrency, formatSalaryMonth, useSalaryPayslipsViewModel } from '../viewmodels/useSalaryPayslipsViewModel';
-import { ISalaryApiClient } from '../services/ISalaryApiClient';
 
 interface SalaryPayslipsViewProps {
   client: ISalaryApiClient;
@@ -17,57 +25,65 @@ interface SalaryPayslipsViewProps {
 }
 
 export function SalaryPayslipsView({ client, navigation }: SalaryPayslipsViewProps) {
-  const { colors, themeMode } = useAppTheme();
-  const styles = createSalaryStyles(colors);
-  const viewModel = useSalaryPayslipsViewModel(client);
-  const [providerSheetVisible, setProviderSheetVisible] = useState(false);
-
-  useFocusEffect(useCallback(() => {
-    void viewModel.reload();
-  }, [viewModel.reload]));
+  const { colors } = useAppTheme();
+  const model = useSalaryPayslipsViewModel(client);
+  const [choosingProvider, setChoosingProvider] = useState(false);
+  const refresh = () => { void model.state.refresh(); };
+  const refreshControl = useLoadRefreshControl(model.state.activity, refresh);
+  const filtered = model.search.trim() !== '' || model.selectedProvider !== allSalaryProviders;
+  const hasPayslips = (model.state.data?.length ?? 0) > 0;
 
   return (
-    <SafeAreaView edges={['top']} style={{ backgroundColor: colors.background, flex: 1 }}>
-      <StatusBar backgroundColor={colors.background} barStyle={themeMode === 'dark' ? 'light-content' : 'dark-content'} />
-      <View style={{ backgroundColor: colors.background, flex: 1 }}>
-        <View style={styles.header}>
-          <Text style={styles.headerTitle}>Salary</Text>
-          <Pressable accessibilityRole="button" onPress={() => setProviderSheetVisible(true)} style={styles.providerButton}>
-            <Text style={styles.providerButtonText}>{viewModel.selectedProvider === 'All' ? 'All providers' : viewModel.selectedProvider}</Text>
-            <Text style={styles.providerChevron}>⌄</Text>
-          </Pressable>
-        </View>
-        <SalaryWorkspaceTabs active="payslips" onChange={(value) => { if (value === 'history') navigation.replace('History'); }} styles={styles} />
-        {viewModel.error ? <Text style={styles.errorMessage}>{viewModel.error}</Text> : null}
-        {viewModel.isLoading ? <View style={{ alignItems: 'center', paddingTop: 28 }}><ActivityIndicator color={colors.text} /></View> : (
-          <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-            <View style={styles.listToolbar}>
-              <View style={styles.searchBox}>
-                <Text style={styles.searchIcon}>⌕</Text>
-                <TextInput accessibilityLabel="Search payslips" onChangeText={viewModel.setSearch} placeholder="Search payslips" placeholderTextColor={colors.quiet} style={styles.searchInput} value={viewModel.search} />
-              </View>
-              <Text style={styles.countText}>{viewModel.filteredPaySlips.length} total</Text>
-            </View>
-            {viewModel.filteredPaySlips.length === 0 ? (
-              <View style={styles.emptyPanel}>
-                <Text style={styles.emptyTitle}>No payslips found</Text>
-                <Text style={styles.emptyCopy}>Import payslips from the uploads page or adjust the filters.</Text>
-              </View>
-            ) : (
-              <View style={styles.list}>
-                {viewModel.filteredPaySlips.map((paySlip, index) => (
-                  <Pressable key={paySlip.id} onPress={() => navigation.navigate('PayslipDetails', { paySlip })} style={({ pressed }) => [styles.listRow, index === viewModel.filteredPaySlips.length - 1 && styles.listRowLast, pressed && styles.listRowPressed]}>
-                    <View style={styles.documentIcon}><Text style={styles.documentIconText}>▤</Text></View>
-                    <View style={styles.listRowCopy}><Text style={styles.listRowTitle}>{formatSalaryMonth(paySlip.salaryMonth)}</Text><Text style={styles.listRowProvider}>{paySlip.provider}</Text></View>
-                    <View style={styles.listRowAmount}><Text style={styles.listRowAmountLabel}>Nett pay</Text><Text style={styles.listRowAmountValue}>{formatCurrency(paySlip.nettPay)}</Text></View>
+    <Screen header={<ScreenHeader title="Salary" eyebrow="Payslips and salary history" onBack={navigation.getParent() ? () => navigation.getParent()?.goBack() : undefined} />}
+      refreshControl={refreshControl}>
+      <View style={styles.stack}>
+        <SalaryWorkspaceTabs active="payslips" onChange={(value) => { if (value === 'history') navigation.navigate('History'); }} />
+        <SelectField label="Provider" value={model.selectedProvider === allSalaryProviders ? 'All providers' : model.selectedProvider}
+          onPress={() => setChoosingProvider(true)} expanded={choosingProvider} disabled={!hasPayslips && !filtered} />
+        <SearchField label="Search payslips" placeholder="Month, provider or line item" value={model.search} onChangeText={model.setSearch} />
+        <LoadBoundary state={model.state} loadingLabel="Loading payslips" failureTitle="Couldn’t load payslips" empty={!hasPayslips}
+          emptyTitle="No payslips yet" emptyMessage="Import a payslip from Uploads to see it here." onRetry={refresh}>
+          {model.filteredPaySlips.length === 0 ? (
+            <FeedbackNotice title="No payslips match" message="Try a different search or provider." tone="info" variant="panel"
+              actionLabel="Clear filters" onAction={() => { model.setSearch(''); model.setSelectedProvider(allSalaryProviders); }} />
+          ) : (
+            <View style={styles.stack}>
+              <Text accessibilityRole="header" style={[typography.contentHeading, { color: colors.text }]}>Imported payslips</Text>
+              {model.filteredPaySlips.map((paySlip) => {
+                const month = formatSalaryMonth(paySlip.salaryMonth);
+                const amount = formatCurrency(paySlip.nettPay);
+                return (
+                  <Pressable key={`${paySlip.provider}:${paySlip.id}:${paySlip.salaryMonth}`} accessibilityRole="button"
+                    accessibilityLabel={`${month}, ${paySlip.provider}, nett pay ${amount}`}
+                    onPress={() => navigation.navigate('PayslipDetails', { paySlip })}
+                    style={({ pressed }) => pressed ? { opacity: 0.72 } : undefined}>
+                    <Panel style={styles.row}>
+                      <ControlIcon name="receipt" color={colors.muted} />
+                      <View style={styles.copy}>
+                        <Text style={[typography.contentHeading, { color: colors.text }]}>{month}</Text>
+                        <Text style={[typography.caption, { color: colors.muted }]}>{paySlip.provider}</Text>
+                      </View>
+                      <View style={styles.amount}>
+                        <Text style={[typography.caption, { color: colors.muted }]}>Nett pay</Text>
+                        <Text style={[typography.compactLabel, { color: colors.text }]}>{amount}</Text>
+                      </View>
+                    </Panel>
                   </Pressable>
-                ))}
-              </View>
-            )}
-          </ScrollView>
-        )}
+                );
+              })}
+            </View>
+          )}
+        </LoadBoundary>
       </View>
-      <SalaryProviderSheet label="Payslip provider" onClose={() => setProviderSheetVisible(false)} onSelect={viewModel.setSelectedProvider} providers={viewModel.providers} selectedProvider={viewModel.selectedProvider} styles={styles} visible={providerSheetVisible} />
-    </SafeAreaView>
+      {choosingProvider ? <SalaryProviderSheet label="Choose provider" providers={model.providers} selectedProvider={model.selectedProvider}
+        onSelect={model.setSelectedProvider} onClose={() => setChoosingProvider(false)} /> : null}
+    </Screen>
   );
 }
+
+const styles = StyleSheet.create({
+  stack: { gap: spacing.md },
+  row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm },
+  copy: { flexGrow: 1, flexShrink: 1, flexBasis: 120 },
+  amount: { flexShrink: 1, alignItems: 'flex-end' },
+});

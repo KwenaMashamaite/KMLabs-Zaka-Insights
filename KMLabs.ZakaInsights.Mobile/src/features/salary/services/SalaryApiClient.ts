@@ -3,11 +3,12 @@ import { ApiHttpError } from '../../../shared/http/ApiHttpError';
 import { ApiHttpResponse } from '../../../shared/http/models/ApiHttpResponse';
 import { PaySlip, SalaryApiResponse } from '../models/SalaryApiTypes';
 import { ISalaryApiClient } from './ISalaryApiClient';
+import { isDocumentPasswordRequired, isPayslipPdf } from './payslipPdf';
 
 export class SalaryApiError extends Error {
   public readonly statusCode: number;
 
-  public constructor(message: string, statusCode: number) {
+  public constructor(message: string, statusCode: number, public readonly documentPasswordRequired = false) {
     super(message);
     this.name = 'SalaryApiError';
     this.statusCode = statusCode;
@@ -34,9 +35,13 @@ export class SalaryApiClient implements ISalaryApiClient {
     try {
       const response = await this.httpClient.requestBytes(`/api/documents/stored/${documentId}`, signal);
       if (!response.ok) {
-        throw new SalaryApiError(`The payslip document could not be loaded (HTTP ${response.status}).`, response.status);
+        throw new SalaryApiError('The payslip document could not be loaded.', response.status,
+          isDocumentPasswordRequired(response.status, response.contentType, response.body));
       }
 
+      if (!isPayslipPdf(response.body)) {
+        throw new SalaryApiError('The stored file is not a readable PDF.', response.status);
+      }
       return response.body;
     } catch (error) {
       if (error instanceof Error && error.name === 'AbortError') {

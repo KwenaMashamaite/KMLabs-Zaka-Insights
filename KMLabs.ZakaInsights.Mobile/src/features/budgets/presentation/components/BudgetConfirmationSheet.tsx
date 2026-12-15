@@ -1,9 +1,14 @@
+import type { ReactNode } from 'react';
 import { Text, View } from 'react-native';
+import { FeedbackNotice } from '../../../../shared/feedback/FeedbackNotice';
 import { ConfirmationSheet } from '../../../../shared/components/ConfirmationSheet';
 import { BudgetStyles } from '../budgetStyles';
 
 interface BudgetConfirmationSheetProps {
   busy?: boolean;
+  error?: string | null;
+  pendingTitle?: string;
+  children?: ReactNode;
   confirmLabel?: string;
   copy: string;
   eyebrow: string;
@@ -16,10 +21,12 @@ interface BudgetConfirmationSheetProps {
   danger?: boolean;
 }
 
-export function BudgetConfirmationSheet({ busy = false, confirmLabel, copy, danger = false, eyebrow, onCancel, onConfirm, summary, title, styles, visible }: BudgetConfirmationSheetProps) {
+export function BudgetConfirmationSheet({ busy = false, confirmLabel, copy, danger = false, error, pendingTitle, children, eyebrow, onCancel, onConfirm, summary, title, styles, visible }: BudgetConfirmationSheetProps) {
   return (
-    <ConfirmationSheet visible={visible} title={title} eyebrow={eyebrow} subtitle={copy}
+    <ConfirmationSheet visible={visible} title={title} eyebrow={eyebrow}
       busy={busy} danger={danger} confirmLabel={confirmLabel ?? title} onCancel={onCancel} onConfirm={onConfirm}>
+      <FeedbackNotice title="This change can’t be undone" message={copy} tone="warning" compact />
+      {children}
       {summary ? (
         <View style={styles.periodSummary}>
           {summary.map((item) => (
@@ -30,6 +37,8 @@ export function BudgetConfirmationSheet({ busy = false, confirmLabel, copy, dang
           ))}
         </View>
       ) : null}
+      {busy ? <FeedbackNotice title={pendingTitle ?? "Saving changes…"} tone="info" compact /> : null}
+      {error ? <FeedbackNotice title={error} compact /> : null}
     </ConfirmationSheet>
   );
 }

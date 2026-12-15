@@ -1,19 +1,34 @@
-import { typography } from '../../../theme/layoutTokens';
+import { usePreventRemove } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StatusBar, Text, TextInput, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useEffect, useState } from 'react';
+import { BackHandler, Keyboard, StyleSheet, Text, View } from 'react-native';
+import { ActionButton } from '../../../shared/components/ActionButton';
+import { BottomSheet } from '../../../shared/components/BottomSheet';
+import { ConfirmationSheet } from '../../../shared/components/ConfirmationSheet';
+import { Panel } from '../../../shared/components/Panel';
+import { Screen } from '../../../shared/components/Screen';
+import { ScreenHeader } from '../../../shared/components/ScreenHeader';
+import { SegmentedTabs } from '../../../shared/components/SegmentedTabs';
+import { SelectField } from '../../../shared/components/SelectField';
+import { SheetAction } from '../../../shared/components/SheetAction';
+import { TextField } from '../../../shared/components/TextField';
+import { Toggle } from '../../../shared/components/Toggle';
+import { FeedbackNotice } from '../../../shared/feedback/FeedbackNotice';
+import { LoadBoundary } from '../../../shared/feedback/LoadBoundary';
+import { useLoadRefreshControl } from '../../../shared/feedback/useLoadRefreshControl';
 import { useAppTheme } from '../../../theme/AppThemeProvider';
-import { BudgetAmountEntryMode } from '../models/BudgetAmountEntryMode';
+import { spacing, typography } from '../../../theme/layoutTokens';
 import { Budget } from '../models/Budget';
 import { BudgetItem } from '../models/BudgetItem';
-import { DescriptionMatchType } from '../models/DescriptionMatchType';
+import { CreateBudgetRuleRequest } from '../models/CreateBudgetRuleRequest';
 import { IBudgetsApiClient } from '../services/IBudgetsApiClient';
-import { useBudgetItemFormViewModel } from '../viewmodels/useBudgetItemFormViewModel';
-import { formatCurrency, formatDate } from '../viewmodels/budgetFormatting';
+import { formatCurrency, formatDayMonth, formatLongMonth } from '../viewmodels/budgetFormatting';
+import { applyComponentTreatment, ComponentTreatment } from '../viewmodels/budgetItemFormRules';
+import { budgetIconOptions, useBudgetItemFormViewModel } from '../viewmodels/useBudgetItemFormViewModel';
+import { getBudgetKey } from '../viewmodels/useBudgetsOverviewViewModel';
 import { BudgetStackParamList } from './BudgetNavigation';
-import { createBudgetStyles } from './budgetStyles';
 import { BudgetChoiceSheet } from './components/BudgetChoiceSheet';
+import { BudgetItemDatePicker } from './components/BudgetItemDatePicker';
 import { BudgetRuleSheet } from './components/BudgetRuleSheet';
 
 interface BudgetItemFormViewProps {
@@ -24,28 +39,191 @@ interface BudgetItemFormViewProps {
   navigation: NativeStackNavigationProp<BudgetStackParamList, 'BudgetItemForm'>;
 }
 
+type FormSection = 'item' | 'classification' | 'components';
+type Overlay = 'icon' | 'category' | 'from' | 'to' | 'rule' | 'ruleActions' | 'removeRule' | 'component' | null;
+type ComponentDraft = { included: number[]; excluded: number[] };
+type ClassificationDraft = ComponentDraft & { categoryId: number | null; rules: CreateBudgetRuleRequest[] };
+const componentTreatments: ComponentTreatment[] = ['include', 'exclude', 'neither'];
+const componentLabels = { include: 'Include in this item', exclude: 'Exclude from this item', neither: 'Neither' };
+
 export function BudgetItemFormView({ budget, budgetItem, client, items, navigation }: BudgetItemFormViewProps) {
-  const { colors, themeMode } = useAppTheme();
-  const styles = createBudgetStyles(colors);
-  const viewModel = useBudgetItemFormViewModel(client, budget, items, budgetItem);
-  const [amountModeVisible, setAmountModeVisible] = useState(false);
-  const [categoryVisible, setCategoryVisible] = useState(false);
-  const [ruleVisible, setRuleVisible] = useState(false);
-  const [iconVisible, setIconVisible] = useState(false);
+  const { colors } = useAppTheme();
+  const model = useBudgetItemFormViewModel(client, budget, items, budgetItem);
+  const [section, setSection] = useState<FormSection>('item');
+  const [overlay, setOverlay] = useState<Overlay>(null);
+  const [ruleIndex, setRuleIndex] = useState<number | null>(null);
+  const [componentId, setComponentId] = useState<number | null>(null);
+  const [classificationDraft, setClassificationDraft] = useState<ClassificationDraft | null>(null);
+  const [componentDraft, setComponentDraft] = useState<ComponentDraft | null>(null);
+  const [saved, setSaved] = useState<BudgetItem | null>(null);
+  const { isSaving, options } = model;
+  const refresh = () => { void options.refresh(); };
+  const refreshControl = useLoadRefreshControl(options.activity, refresh);
+  usePreventRemove(isSaving, () => {});
+  useEffect(() => {
+    if (saved && !isSaving) navigation.popTo('Overview', { savedItemId: saved.id, savedItemName: saved.name, itemBudgetKey: getBudgetKey(budget) });
+  }, [budget, isSaving, navigation, saved]);
 
-  const save = async () => {
-    if (await viewModel.save()) {
-      navigation.goBack();
-    }
-  };
+  function componentState(): ComponentDraft {
+    return { included: model.componentBudgetIds, excluded: model.excludedComponentBudgetItemIds };
+  }
+  function applyComponents(value: ComponentDraft) {
+    model.setComponentBudgetIds(value.included);
+    model.setExcludedComponentBudgetItemIds(value.excluded);
+  }
+  function goBack() {
+    if (section === 'components') {
+      if (componentDraft) applyComponents(componentDraft);
+      setSection('classification');
+    } else if (section === 'classification') {
+      if (classificationDraft) {
+        applyComponents(classificationDraft);
+        model.setCategoryId(classificationDraft.categoryId);
+        model.setRules(classificationDraft.rules);
+      }
+      setSection('item');
+    } else navigation.goBack();
+  }
+  useEffect(() => {
+    if (section === 'item') return;
+    const back = BackHandler.addEventListener('hardwareBackPress', () => { goBack(); return true; });
+    return () => back.remove();
+  });
 
-  return <SafeAreaView edges={['top']} style={{ backgroundColor: colors.background, flex: 1 }}><StatusBar backgroundColor={colors.background} barStyle={themeMode === 'dark' ? 'light-content' : 'dark-content'} /><View style={{ flex: 1 }}><ScrollView contentContainerStyle={styles.formBody} showsVerticalScrollIndicator={false}><View style={styles.formTitleHeader}><Pressable onPress={() => navigation.goBack()}><Text style={styles.backButton}>←</Text></Pressable><View style={styles.formTitleCopy}><Text style={styles.headerEyebrow}>BUDGET ITEM</Text><Text style={styles.headerTitle}>{budgetItem ? 'Edit budget item' : 'New budget item'}</Text></View></View><View style={styles.currentPeriod}><View><Text style={styles.currentPeriodLabel}>Current salary period</Text><Text style={styles.currentPeriodCopy}>{formatDate(budget.periodStartDate)} – {formatDate(budget.periodEndDate)}</Text></View><Text style={styles.currentPeriodTitle}>{new Date(budget.month).toLocaleDateString('en-ZA', { month: 'short', year: 'numeric' })}</Text></View>{viewModel.error ? <Text style={styles.errorMessage}>{viewModel.error}</Text> : null}{viewModel.isLoadingOptions ? <View style={{ alignItems: 'center', paddingTop: 22 }}><ActivityIndicator color={colors.text} /></View> : <><View style={styles.fieldSection}><Text style={styles.fieldSectionTitle}>BUDGET ITEM</Text><Field label="Budget item name" onChangeText={viewModel.setName} styles={styles} value={viewModel.name} /><View style={styles.fieldRow}><View style={styles.fieldWrap}><Text style={styles.fieldLabel}>Salary slice type</Text><Pressable onPress={() => setAmountModeVisible(true)} style={[styles.field, { justifyContent: 'center' }]}><Text style={{ ...typography.caption, color: colors.text }}>{viewModel.amountEntryMode === 'amount' ? 'Amount' : 'Percentage'}</Text></Pressable></View><View style={styles.fieldWrap}><Field keyboardType="decimal-pad" label={viewModel.amountEntryMode === 'amount' ? 'Salary slice' : 'Salary percentage'} onChangeText={viewModel.amountEntryMode === 'amount' ? viewModel.setAmount : viewModel.setPercentage} styles={styles} value={viewModel.amountEntryMode === 'amount' ? viewModel.amount : viewModel.percentage} suffix={viewModel.amountEntryMode === 'percentage' ? '%' : undefined} /></View></View>{viewModel.amountEntryMode === 'percentage' && viewModel.percentage ? <Text style={styles.currentPeriodCopy}>Resolved amount: {formatCurrency(viewModel.resolvedAmount)}</Text> : null}<View style={styles.fieldRow}><View style={styles.fieldWrap}><Field label="From" onChangeText={viewModel.setFromDate} styles={styles} value={viewModel.fromDate} /></View><View style={styles.fieldWrap}><Field label="To" onChangeText={viewModel.setToDate} styles={styles} value={viewModel.toDate} /></View></View><Text style={styles.fieldLabel}>Icon</Text><Pressable onPress={() => setIconVisible(!iconVisible)} style={styles.fieldRow}><View style={styles.selectedIcon}><Text style={styles.selectedIconText}>{viewModel.filteredIcons.find((option) => option.key === viewModel.icon)?.glyph ?? '▣'}</Text></View><Text style={[styles.field, { flex: 1, paddingTop: 12 }]}>{viewModel.filteredIcons.find((option) => option.key === viewModel.icon)?.label ?? viewModel.icon}</Text></Pressable>{iconVisible ? <><TextInput onChangeText={viewModel.setIconSearch} placeholder="Search icons" placeholderTextColor={colors.quiet} style={styles.field} value={viewModel.iconSearch} /><View style={styles.iconGrid}>{viewModel.filteredIcons.map((option) => <Pressable key={option.key} onPress={() => { viewModel.setIcon(option.key); setIconVisible(false); }} style={[styles.iconOption, viewModel.icon === option.key && styles.iconOptionActive]}><Text style={[styles.iconOptionText, viewModel.icon === option.key && styles.iconOptionTextActive]}>{option.glyph}</Text></Pressable>)}</View></> : null}</View><View style={styles.fieldSection}><Text style={styles.fieldSectionTitle}>TARGET BEHAVIOUR</Text><ToggleRow description="Off means this amount is a maximum limit." onPress={() => viewModel.setIsMinimumAmount(!viewModel.isMinimumAmount)} styles={styles} title="Minimum amount target" value={viewModel.isMinimumAmount} /><ToggleRow description="Add this item to the next salary month." onPress={() => viewModel.setIsRecurring(!viewModel.isRecurring)} styles={styles} title="Recurring budget item" value={viewModel.isRecurring} /></View><View style={styles.fieldSection}><Text style={styles.fieldSectionTitle}>CLASSIFICATION</Text><Text style={styles.fieldLabel}>Category</Text><Pressable onPress={() => setCategoryVisible(true)} style={[styles.field, { justifyContent: 'center' }]}><Text style={{ ...typography.caption, color: viewModel.categoryId ? colors.text : colors.muted }}>{viewModel.categories.find((category) => category.id === viewModel.categoryId)?.name ?? 'Choose a category'}</Text></Pressable>{viewModel.categories.length === 0 ? <Text style={styles.currentPeriodCopy}>No transaction categories are available yet.</Text> : null}<View style={styles.componentRow}><View style={styles.componentCopy}><Text style={styles.componentName}>Budget items</Text><Text style={styles.componentMeta}>{viewModel.componentBudgetIds.length} included · {viewModel.excludedComponentBudgetItemIds.length} excluded</Text></View><Text style={styles.componentMeta}>{viewModel.availableComponents.length} available</Text></View>{viewModel.availableComponents.map((component) => <View key={component.id} style={styles.componentRow}><View style={styles.componentCopy}><Text style={styles.componentName}>{component.name}</Text><Text style={styles.componentMeta}>{formatCurrency(component.amount)}</Text></View><Pressable onPress={() => viewModel.setComponentBudgetIds(viewModel.componentBudgetIds.includes(component.id) ? viewModel.componentBudgetIds.filter((id) => id !== component.id) : [...viewModel.componentBudgetIds, component.id])} style={[styles.componentButton, viewModel.componentBudgetIds.includes(component.id) && styles.componentButtonActive]}><Text style={[styles.componentButtonText, viewModel.componentBudgetIds.includes(component.id) && styles.componentButtonTextActive]}>Include</Text></Pressable><Pressable onPress={() => viewModel.setExcludedComponentBudgetItemIds(viewModel.excludedComponentBudgetItemIds.includes(component.id) ? viewModel.excludedComponentBudgetItemIds.filter((id) => id !== component.id) : [...viewModel.excludedComponentBudgetItemIds, component.id])} style={[styles.componentButton, viewModel.excludedComponentBudgetItemIds.includes(component.id) && styles.componentButtonExcluded]}><Text style={styles.componentButtonText}>Exclude</Text></Pressable></View>)}<View style={styles.componentRow}><View style={styles.componentCopy}><Text style={styles.componentName}>Rules</Text><Text style={styles.componentMeta}>{viewModel.rules.length} rule{viewModel.rules.length === 1 ? '' : 's'}</Text></View><Pressable onPress={() => setRuleVisible(true)} style={styles.componentButton}><Text style={styles.componentButtonText}>Add rule</Text></Pressable></View>{viewModel.rules.map((rule, index) => <View key={`${rule.provider}-${rule.category}-${index}`} style={styles.ruleChip}><Text style={styles.ruleChipText}>{rule.provider ?? 'Any provider'} · {rule.category ?? 'Any category'}{rule.descriptionValue ? ` · ${rule.descriptionValue}` : ''}</Text><Pressable onPress={() => viewModel.removeRule(index)}><Text style={styles.ruleChipRemove}>×</Text></Pressable></View>)}</View></>}</ScrollView><View style={styles.formFooter}><Pressable onPress={() => navigation.goBack()} style={[styles.formButton, styles.formButtonSecondary]}><Text style={styles.formButtonSecondaryText}>Cancel</Text></Pressable><Pressable disabled={viewModel.isSaveDisabled || viewModel.isSaving} onPress={() => void save()} style={[styles.formButton, styles.formButtonPrimary, viewModel.isSaveDisabled && { opacity: 0.45 }]}>{viewModel.isSaving ? <ActivityIndicator animating color={colors.actionText} /> : null}<Text style={styles.formButtonText}>{viewModel.isSaving ? 'Saving…' : budgetItem ? 'Update budget item' : 'Create budget item'}</Text></Pressable></View></View><BudgetChoiceSheet labelFor={(value) => value === 'amount' ? 'Amount' : 'Percentage'} onClose={() => setAmountModeVisible(false)} onSelect={(value) => viewModel.setAmountEntryMode(value as BudgetAmountEntryMode)} options={['amount', 'percentage']} selected={viewModel.amountEntryMode} styles={styles} title="Salary slice type" visible={amountModeVisible} /><BudgetChoiceSheet labelFor={(value) => viewModel.categories.find((category) => category.id === value)?.name ?? String(value)} onClose={() => setCategoryVisible(false)} onSelect={(value) => viewModel.setCategoryId(Number(value))} options={viewModel.categories.map((category) => category.id)} selected={viewModel.categoryId} styles={styles} title="Choose category" visible={categoryVisible} /><BudgetRuleSheet onClose={() => setRuleVisible(false)} styles={styles} viewModel={viewModel} visible={ruleVisible} /></SafeAreaView>;
+  const selectedRule = ruleIndex === null ? null : model.rules[ruleIndex];
+  const selectedComponent = model.availableComponents.find((component) => component.id === componentId);
+  const currentTreatment = (id: number): ComponentTreatment => model.componentBudgetIds.includes(id) ? 'include'
+    : model.excludedComponentBudgetItemIds.includes(id) ? 'exclude' : 'neither';
+  const tooMuch = model.selectedComponentTotal > model.resolvedAmount;
+  const close = () => setOverlay(null);
+  const amountInput = model.amountEntryMode === 'amount' ? model.amount : model.percentage;
+  const categoryName = model.categories.find(({ id }) => id === model.categoryId)?.name
+    ?? (model.categoryId !== null ? budgetItem?.transactionCategoryName ?? 'Selected category' : 'None selected');
+  const title = section === 'components' ? 'Budget components' : section === 'classification' ? 'Classification'
+    : budgetItem ? 'Edit budget item' : 'New budget item';
+
+  return (
+    <Screen header={<ScreenHeader title={title} eyebrow="Budgets"
+      subtitle={section === 'item' ? formatLongMonth(budget.month) : model.name || 'Budget item'}
+      onBack={isSaving ? undefined : goBack} />}
+      refreshControl={refreshControl}
+      footer={model.readOnly ? undefined : (
+        <View style={styles.actions}>
+          <ActionButton label="Cancel" variant="secondary" disabled={isSaving} onPress={goBack} />
+          {section === 'item' ? (
+            <ActionButton style={styles.fill} label={budgetItem ? 'Update item' : 'Create budget item'}
+              busy={isSaving} disabled={model.isSaveDisabled || !!saved} onPress={async () => {
+                Keyboard.dismiss();
+                const result = await model.save();
+                if (result) setSaved(result);
+              }} />
+          ) : <ActionButton label="Done" style={styles.fill} disabled={section === 'components' && tooMuch}
+            onPress={() => setSection(section === 'components' ? 'classification' : 'item')} />}
+        </View>
+      )}>
+      {model.readOnly ? <FeedbackNotice title="Budget item is read-only" message="System-managed items and finalized budgets can’t be edited." tone="info" /> : (
+        <LoadBoundary state={options} loadingLabel="Loading matching options" failureTitle="Couldn’t load matching options"
+          empty={false} emptyTitle="" emptyMessage="" onRetry={refresh}>
+          {section === 'item' ? (
+            <View style={styles.stack}>
+              <TextField label="Budget item name" placeholder="Enter a name" value={model.name} onChangeText={model.setName} editable={!isSaving} />
+              <SegmentedTabs label="Salary slice type" value={model.amountEntryMode} onChange={model.setAmountEntryMode}
+                options={[{ value: 'amount', label: 'Amount', disabled: isSaving }, { value: 'percentage', label: 'Percentage', disabled: isSaving }]} />
+              <TextField key={model.amountEntryMode} label={model.amountEntryMode === 'amount' ? 'Salary slice' : 'Salary percentage'}
+                keyboardType="decimal-pad" value={amountInput} placeholder={model.amountEntryMode === 'amount' ? 'Enter an amount' : 'Enter a percentage'}
+                onChangeText={model.amountEntryMode === 'amount' ? model.setAmount : model.setPercentage} editable={!isSaving}
+                error={amountInput && model.resolvedAmount <= 0 ? (model.amountEntryMode === 'amount' ? 'Enter an amount greater than zero.' : 'Choose a positive percentage up to 100%.') : undefined} />
+              {model.amountEntryMode === 'percentage' && model.resolvedAmount > 0 ? (
+                <FeedbackNotice title={`Resolved amount: ${formatCurrency(model.resolvedAmount)}`} message="Calculated from the available budget amount." tone="success" compact />
+              ) : null}
+              <SelectField label="From date" value={formatDayMonth(model.fromDate)} disabled={isSaving} onPress={() => setOverlay('from')} />
+              <SelectField label="To date" value={formatDayMonth(model.toDate)} disabled={isSaving} onPress={() => setOverlay('to')} />
+              {model.datesError ? <FeedbackNotice title={model.datesError} compact /> : null}
+              <SelectField label="Icon" value={budgetIconOptions.find(({ key }) => key === model.icon)?.label ?? model.icon}
+                disabled={isSaving} onPress={() => setOverlay('icon')} />
+              <ToggleRow label="Minimum amount target" description="Off means this amount is a maximum limit."
+                enabled={model.isMinimumAmount} disabled={isSaving} onChange={model.setIsMinimumAmount} />
+              <ToggleRow label="Recurring budget item" description="Add this item to the next salary month."
+                enabled={model.isRecurring} disabled={isSaving} onChange={model.setIsRecurring} />
+              {!isSaving ? <SheetAction icon="category" label="Classification and matching"
+                hint={`${categoryName} · ${model.rules.length} matching rules`}
+                onPress={() => { setClassificationDraft({ ...componentState(), categoryId: model.categoryId, rules: model.rules }); setSection('classification'); }} /> : null}
+              {!model.categoryId && !model.rules.length && !model.componentBudgetIds.length && !model.excludedComponentBudgetItemIds.length ? (
+                <Text style={[typography.body, { color: colors.muted }]}>Choose a category, component, or matching rule before saving.</Text>
+              ) : null}
+              {tooMuch ? <FeedbackNotice title="Included items exceed the parent slice" /> : null}
+              {model.componentDatesError ? <FeedbackNotice title={model.componentDatesError} /> : null}
+              {model.error ? <FeedbackNotice title={model.error} message="Your draft is still here." /> : null}
+            </View>
+          ) : section === 'classification' ? (
+            <View style={styles.stack}>
+              <SelectField label="Transaction category" value={categoryName} onPress={() => setOverlay('category')} />
+              <SheetAction icon="budgets" label="Budget components"
+                hint={`${model.componentBudgetIds.length} included · ${model.excludedComponentBudgetItemIds.length} excluded`}
+                onPress={() => { setComponentDraft(componentState()); setSection('components'); }} />
+              <View style={styles.actions}>
+                <Text accessibilityRole="header" style={[typography.contentHeading, styles.fill, { color: colors.text }]}>Matching rules</Text>
+                <ActionButton label="Add rule" variant="secondary" onPress={() => { model.resetRule(); setOverlay('rule'); }} />
+              </View>
+              {model.rules.map((rule, index) => (
+                <SheetAction key={index} icon="category" label={rule.name || rule.category || rule.descriptionValue || 'Matching rule'}
+                  hint={[rule.provider, rule.category, rule.descriptionValue].filter(Boolean).join(' · ')}
+                  onPress={() => { setRuleIndex(index); setOverlay('ruleActions'); }} />
+              ))}
+            </View>
+          ) : (
+            <View style={styles.stack}>
+              {model.availableComponents.length ? model.availableComponents.map((component) => (
+                <SheetAction key={component.id} icon="budgets" label={component.name}
+                  hint={`${formatCurrency(component.amount)} · ${{ include: 'Included', exclude: 'Excluded', neither: 'Not selected' }[currentTreatment(component.id)]}`}
+                  onPress={() => { setComponentId(component.id); setOverlay('component'); }} />
+              )) : <FeedbackNotice title="No other budget items" message="There are no eligible components for this budget item." tone="info" variant="panel" />}
+              <Panel>
+                <Text style={[typography.body, { color: colors.text }]}>Parent slice: {formatCurrency(model.resolvedAmount)}</Text>
+                <Text style={[typography.body, { color: colors.text }]}>Included total: {formatCurrency(model.selectedComponentTotal)}</Text>
+              </Panel>
+              {tooMuch ? <FeedbackNotice title="Included items exceed the parent slice" message="Remove a component or increase the parent amount." /> : null}
+            </View>
+          )}
+        </LoadBoundary>
+      )}
+      {overlay === 'icon' ? <BudgetChoiceSheet title="Choose an icon" searchable options={budgetIconOptions.map(({ key }) => key)}
+        labelFor={(key) => { const option = budgetIconOptions.find((item) => item.key === key); return option ? `${option.glyph}  ${option.label}` : key; }}
+        selected={model.icon} onSelect={model.setIcon} onClose={close} /> : null}
+      {overlay === 'category' ? <BudgetChoiceSheet title="Choose category" searchable options={[0, ...model.categories.map(({ id }) => id)]}
+        labelFor={(id) => id === 0 ? 'None' : model.categories.find((entry) => entry.id === id)?.name ?? String(id)}
+        selected={model.categoryId ?? 0} onSelect={(id) => model.setCategoryId(id || null)} onClose={close} /> : null}
+      {overlay === 'from' || overlay === 'to' ? <BudgetItemDatePicker value={overlay === 'from' ? model.fromDate : model.toDate}
+        start={budget.periodStartDate} end={budget.periodEndDate} onClose={close} onSelect={overlay === 'from' ? model.setFromDate : model.setToDate} /> : null}
+      {overlay === 'component' && selectedComponent ? <BudgetChoiceSheet title="Component treatment" options={selectedComponent.parentBudgetItemId && selectedComponent.parentBudgetItemId !== budgetItem?.id
+          ? componentTreatments.filter((choice) => choice !== 'include') : componentTreatments}
+        labelFor={(option) => componentLabels[option]} selected={currentTreatment(selectedComponent.id)} onClose={close}
+        onSelect={(treatment) => applyComponents(applyComponentTreatment(selectedComponent.id, treatment, model.componentBudgetIds, model.excludedComponentBudgetItemIds))} /> : null}
+      {overlay === 'rule' ? <BudgetRuleSheet model={model} onClose={() => { model.resetRule(); close(); }} /> : null}
+      {overlay === 'ruleActions' && selectedRule ? <BottomSheet visible title="Matching rule actions" onClose={close}>
+        <View style={styles.stack}>
+          <SheetAction icon="edit" label="Edit rule" onPress={() => { if (ruleIndex !== null) model.editRule(ruleIndex); setOverlay('rule'); }} />
+          <SheetAction icon="close" label="Remove rule" hint="Remove from this draft only" onPress={() => setOverlay('removeRule')} />
+        </View>
+      </BottomSheet> : null}
+      <ConfirmationSheet visible={overlay === 'removeRule'} title="Remove this rule?"
+        subtitle="This removes it from the draft. Save the budget item to apply the change." danger
+        confirmLabel="Remove rule" onCancel={close} onConfirm={() => { if (ruleIndex !== null) model.removeRule(ruleIndex); close(); }} />
+    </Screen>
+  );
 }
 
-function Field({ keyboardType, label, onChangeText, styles, suffix, value }: { keyboardType?: 'decimal-pad' | 'numeric'; label: string; onChangeText: (value: string) => void; styles: ReturnType<typeof createBudgetStyles>; suffix?: string; value: string }) {
-  return <View><Text style={styles.fieldLabel}>{label}</Text><View style={{ position: 'relative' }}><TextInput keyboardType={keyboardType} onChangeText={onChangeText} placeholder={label} placeholderTextColor="#858585" style={[styles.field, suffix ? { paddingRight: 30 } : null]} value={value} />{suffix ? <Text style={{ color: '#858585', position: 'absolute', right: 11, top: 12 }}>{suffix}</Text> : null}</View></View>;
+function ToggleRow({ label, description, enabled, disabled, onChange }: {
+  label: string; description: string; enabled: boolean; disabled: boolean; onChange: (value: boolean) => void;
+}) {
+  const { colors } = useAppTheme();
+  return <Panel><View style={styles.actions}>
+    <View style={styles.fill}>
+      <Text style={[typography.contentHeading, { color: colors.text }]}>{label}</Text>
+      <Text style={[typography.caption, { color: colors.muted }]}>{description}</Text>
+    </View>
+    <Toggle accessibilityLabel={label} accessibilityHint={description} value={enabled} disabled={disabled} onValueChange={onChange} />
+  </View></Panel>;
 }
 
-function ToggleRow({ description, onPress, styles, title, value }: { description: string; onPress: () => void; styles: ReturnType<typeof createBudgetStyles>; title: string; value: boolean }) {
-  return <Pressable onPress={onPress} style={styles.switchRow}><View style={styles.switchCopy}><Text style={styles.switchTitle}>{title}</Text><Text style={styles.switchDescription}>{description}</Text></View><View style={[styles.switch, value && styles.switchOn]}><View style={[styles.switchThumb, value && styles.switchThumbOn]} /></View></Pressable>;
-}
+const styles = StyleSheet.create({ stack: { gap: spacing.md }, actions: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm }, fill: { flex: 1 } });

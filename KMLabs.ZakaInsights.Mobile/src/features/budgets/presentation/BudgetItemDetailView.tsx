@@ -1,19 +1,28 @@
+import { usePreventRemove } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StatusBar, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useEffect, useState } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
+import { ActionButton } from '../../../shared/components/ActionButton';
+import { Panel } from '../../../shared/components/Panel';
+import { Screen } from '../../../shared/components/Screen';
+import { ScreenHeader } from '../../../shared/components/ScreenHeader';
+import { SheetAction } from '../../../shared/components/SheetAction';
+import { FeedbackNotice } from '../../../shared/feedback/FeedbackNotice';
+import { LoadBoundary } from '../../../shared/feedback/LoadBoundary';
+import { useLoadRefreshControl } from '../../../shared/feedback/useLoadRefreshControl';
 import { useAppTheme } from '../../../theme/AppThemeProvider';
-import { BudgetChartType } from '../models/BudgetChartType';
-import { BudgetDetailView } from '../models/BudgetDetailView';
-import { BudgetItem } from '../models/BudgetItem';
+import { radius, spacing, typography } from '../../../theme/layoutTokens';
 import { Budget } from '../models/Budget';
+import { BudgetChartType } from '../models/BudgetChartType';
+import { BudgetItem } from '../models/BudgetItem';
 import { IBudgetsApiClient } from '../services/IBudgetsApiClient';
+import { clampPercentage, formatCurrency, formatDayMonth, formatLongMonth } from '../viewmodels/budgetFormatting';
 import { useBudgetItemDetailsViewModel } from '../viewmodels/useBudgetItemDetailsViewModel';
-import { formatCurrency, formatDayMonth, formatDate } from '../viewmodels/budgetFormatting';
 import { BudgetStackParamList } from './BudgetNavigation';
-import { createBudgetStyles } from './budgetStyles';
+import { getBudgetKey } from '../viewmodels/useBudgetsOverviewViewModel';
 import { BudgetConfirmationSheet } from './components/BudgetConfirmationSheet';
-import { BudgetDailySpendView } from './components/BudgetDailySpendView';
+import { createBudgetStyles } from './budgetStyles';
+import { BudgetDailySpendView, DailySpendMode } from './components/BudgetDailySpendView';
 import { BudgetDetailTabs } from './components/BudgetDetailTabs';
 import { BudgetItemActionSheet } from './components/BudgetItemActionSheet';
 import { BudgetItemBreakdownView } from './components/BudgetItemBreakdownView';
@@ -23,36 +32,134 @@ interface BudgetItemDetailViewProps {
   budget: Budget;
   budgetItem: BudgetItem;
   client: IBudgetsApiClient;
-  items: BudgetItem[];
   navigation: NativeStackNavigationProp<BudgetStackParamList, 'BudgetItemDetail'>;
 }
 
-export function BudgetItemDetailView({ budget, budgetItem, client, items, navigation }: BudgetItemDetailViewProps) {
-  const { colors, themeMode } = useAppTheme();
-  const styles = createBudgetStyles(colors);
-  const viewModel = useBudgetItemDetailsViewModel(client, budgetItem);
+export function BudgetItemDetailView({ budget, budgetItem, client, navigation }: BudgetItemDetailViewProps) {
+  const { colors } = useAppTheme();
+  const model = useBudgetItemDetailsViewModel(client, budget, budgetItem);
   const [actionsVisible, setActionsVisible] = useState(false);
   const [deleteVisible, setDeleteVisible] = useState(false);
-  const [dailyChartType, setDailyChartType] = useState<BudgetChartType>('bar');
-  const [breakdownChartType, setBreakdownChartType] = useState<BudgetChartType>('pie');
-  const progress = budgetItem.amount > 0 ? Math.min(100, budgetItem.spentAmount / budgetItem.amount * 100) : 0;
-  const over = !budgetItem.isMinimumAmount && budgetItem.spentAmount > budgetItem.amount;
-  const status = over ? `${formatCurrency(budgetItem.spentAmount - budgetItem.amount)} over budget` : budgetItem.isMinimumAmount && budgetItem.spentAmount < budgetItem.amount ? `${formatCurrency(budgetItem.amount - budgetItem.spentAmount)} below minimum` : `${formatCurrency(Math.max(0, budgetItem.amount - budgetItem.spentAmount))} remaining`;
-  const editable = !budgetItem.isSystemGenerated && !budget.isFinalized;
+  const [removed, setRemoved] = useState(false);
+  const [dailyMode, setDailyMode] = useState<DailySpendMode>('bars');
+  const [breakdownMode, setBreakdownMode] = useState<BudgetChartType>('bar');
+  const item = model.data?.item ?? budgetItem;
+  const period = model.data?.budget ?? budget;
+  const { isDeleting } = model;
+  const refresh = () => { void model.state.refresh(); };
+  const refreshControl = useLoadRefreshControl(model.state.activity, refresh);
+  const budgetStyles = createBudgetStyles(colors);
+  usePreventRemove(isDeleting, () => {});
+  useEffect(() => {
+    if (removed && !isDeleting) navigation.popTo('Overview', { itemBudgetKey: getBudgetKey(period), removedItemName: item.name });
+  }, [isDeleting, item.name, navigation, period, removed]);
 
-  const handleDelete = async () => {
-    if (await viewModel.deleteItem()) {
-      setDeleteVisible(false);
-      navigation.goBack();
-    }
-  };
-
-  return <SafeAreaView edges={['top']} style={{ backgroundColor: colors.background, flex: 1 }}><StatusBar backgroundColor={colors.background} barStyle={themeMode === 'dark' ? 'light-content' : 'dark-content'} /><ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-    <View style={styles.detailHeader}><View style={styles.detailHeaderSide}><Pressable accessibilityLabel="Back" onPress={() => navigation.goBack()}><Text style={styles.backButton}>←</Text></Pressable></View><View style={styles.detailHeaderCenter}><Text style={styles.detailHeaderEyebrow}>{formatDate(budget.month).toUpperCase()}</Text><Text style={styles.detailHeaderTitle}>Budget item</Text></View><View style={styles.detailHeaderSide}>{editable ? <Pressable accessibilityLabel="Budget item actions" onPress={() => setActionsVisible(true)} style={styles.detailHeaderAction}><Text style={styles.detailHeaderActionText}>⋮</Text></Pressable> : null}</View></View>
-    <View style={styles.hero}><View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><View><Text style={styles.heroPeriod}>{formatDayMonth(budget.periodStartDate).toUpperCase()} – {formatDayMonth(budget.periodEndDate).toUpperCase()}</Text><Text style={styles.heroName}>{budgetItem.name}</Text></View></View><View style={styles.heroSpendRow}><View><Text style={styles.heroSpendLabel}>{budgetItem.isSystemGenerated ? 'Amount' : 'Spent'}</Text><Text style={styles.heroSpendTarget}>{budgetItem.isSystemGenerated ? 'System budget item' : `of ${formatCurrency(budgetItem.amount)} target`}</Text></View><Text style={styles.heroSpendValue}>{formatCurrency(budgetItem.spentAmount)}</Text></View>{!budgetItem.isSystemGenerated ? <><View style={styles.progress}><View style={[styles.progressFill, over && styles.progressFillOver, { width: `${progress}%` }]} /></View><Text style={[styles.statusText, over && styles.statusTextOver]}>{status}</Text></> : null}<View style={styles.summaryFacts}><View style={styles.summaryFact}><Text style={styles.summaryFactLabel}>Transactions</Text><Text style={styles.summaryFactValue}>{budgetItem.transactionCount}</Text></View>{!budgetItem.isSystemGenerated ? <View style={styles.summaryFact}><Text style={styles.summaryFactLabel}>Target type</Text><Text style={styles.summaryFactValue}>{budgetItem.isMinimumAmount ? 'Minimum' : 'Maximum'}</Text></View> : null}</View></View>
-    <View style={styles.ruleCard}><View style={styles.ruleCardHeader}><View><Text style={styles.ruleCardLabel}>{budgetItem.parentBudgetItemId ? 'PARENT BUDGET ITEM' : 'CATEGORY'}</Text><Text style={styles.ruleCardTitle}>{budgetItem.parentBudgetItemName ?? budgetItem.transactionCategoryName ?? (budgetItem.rules.length ? 'Rules' : 'No matching rule')}</Text></View><Pressable onPress={() => viewModel.setRulesVisible(!viewModel.isRulesVisible)} style={styles.ruleCardButton}><Text style={styles.ruleCardButtonText}>{viewModel.isRulesVisible ? 'Hide' : 'View'}</Text></Pressable></View><Text style={styles.ruleCardMeta}>{budgetItem.parentBudgetItemId ? 'Included component' : `${budgetItem.rules.length} rule${budgetItem.rules.length === 1 ? '' : 's'} · ${budgetItem.isRecurring ? 'Recurring' : 'Not recurring'}`}</Text>{viewModel.isRulesVisible ? <View style={{ gap: 7 }}>{budgetItem.transactionCategoryName ? <Text style={styles.ruleCardMeta}>Category · {budgetItem.transactionCategoryName}</Text> : null}{budgetItem.rules.map((rule) => <Text key={`${rule.id}-${rule.provider}-${rule.category}`} style={styles.ruleCardMeta}>{rule.provider ?? 'Any provider'} · {rule.category ?? 'Any category'}{rule.descriptionValue ? ` · ${rule.descriptionValue}` : ''}</Text>)}{budgetItem.components.map((component) => <Text key={component.budgetItemId} style={styles.ruleCardMeta}>{component.isExcluded ? 'Excluded' : 'Included'} · {component.name} · {formatCurrency(component.amount)}</Text>)}</View> : null}</View>
-    <BudgetDetailTabs active={viewModel.detailView} onChange={(value: BudgetDetailView) => viewModel.setDetailView(value)} styles={styles} />
-    {viewModel.error ? <Text style={styles.errorMessage}>{viewModel.error}</Text> : null}
-    {viewModel.isLoading ? <View style={{ alignItems: 'center', paddingTop: 28 }}><ActivityIndicator color={colors.text} /></View> : viewModel.detailView === 'transactions' ? <><Text style={styles.analysisSummary}>{viewModel.transactions.length} transactions · <Text style={styles.analysisSummaryStrong}>{formatCurrency(viewModel.totalSpend)} total spend</Text></Text><BudgetTransactionList styles={styles} transactions={viewModel.transactions} /></> : viewModel.detailView === 'daily' ? <BudgetDailySpendView chartType={dailyChartType} colors={colors} onChartTypeChange={setDailyChartType} points={viewModel.dailySpendPoints} styles={styles} total={viewModel.totalSpend} transactionCount={viewModel.transactions.length} /> : <BudgetItemBreakdownView chartType={breakdownChartType} colors={colors} entries={viewModel.breakdownEntries} onChartTypeChange={setBreakdownChartType} styles={styles} total={viewModel.totalSpend} />}
-  </ScrollView><BudgetItemActionSheet onCancel={() => setActionsVisible(false)} onDelete={() => { setActionsVisible(false); setDeleteVisible(true); }} onEdit={() => { setActionsVisible(false); navigation.navigate('BudgetItemForm', { budget, budgetItem, items }); }} styles={styles} title={budgetItem.name} visible={actionsVisible} /><BudgetItemActionSheet deleteError={viewModel.actionError} deleting={viewModel.isDeleting} onCancel={() => setDeleteVisible(false)} onDelete={() => void handleDelete()} showDeleteConfirmation styles={styles} title={budgetItem.name} visible={deleteVisible} /></SafeAreaView>;
+  return (
+    <Screen refreshControl={refreshControl} header={<ScreenHeader title={item.name} eyebrow="Budgets"
+      subtitle={`${formatLongMonth(period.month)} · ${formatDayMonth(item.fromDate ?? period.periodStartDate)} – ${formatDayMonth(item.toDate ?? period.periodEndDate)}`}
+      onBack={isDeleting ? undefined : navigation.goBack}
+      action={model.editable ? <ActionButton label="Actions" variant="secondary" disabled={isDeleting} onPress={() => setActionsVisible(true)} /> : undefined} />}>
+      <View style={styles.stack}>
+        {model.state.data !== null ? <ItemSummary item={item} /> : null}
+        {model.state.data !== null && item.isSystemGenerated ? (
+          <FeedbackNotice title="Managed by ZakaInsights" message="This item can’t be edited or removed." tone="info" compact />
+        ) : model.state.data !== null && period.isFinalized ? (
+          <FeedbackNotice title="Finalized budget" message="Budget item changes are unavailable." tone="info" compact />
+        ) : null}
+        {model.data && !item.isSystemGenerated ? (
+          <SheetAction icon="category" label="Rules & relationships"
+            hint={item.parentBudgetItemName ?? `${item.transactionCategoryName || 'No category'} · ${item.rules.length} ${item.rules.length === 1 ? 'rule' : 'rules'}`}
+            onPress={() => navigation.push('BudgetItemRelationships', { budget: period, item, items: model.data?.items ?? [] })} />
+        ) : null}
+        <BudgetDetailTabs active={model.detailView} onChange={model.setDetailView} />
+        <LoadBoundary state={model.state} loadingLabel="Loading budget item transactions" failureTitle="Couldn’t load transactions"
+          empty={model.state.data === null} emptyTitle="Budget item unavailable"
+          emptyMessage="This item is no longer available for the selected period." onRetry={refresh} emptyActionLabel="Back to budgets" onEmptyAction={navigation.goBack}>
+          {model.data ? (
+            model.detailView === 'transactions' ? (
+              <View style={styles.stack}>
+                <Text accessibilityRole="header" style={[typography.contentHeading, { color: colors.text }]}>Matching transactions</Text>
+                <Text style={[typography.caption, { color: colors.muted }]}>
+                  {model.series.count} {model.series.count === 1 ? 'transaction' : 'transactions'} · {formatCurrency(model.series.total)} total
+                </Text>
+                <BudgetTransactionList transactions={model.data.transactions}
+                  onOpen={(transaction) => navigation.push('BudgetTransactionDetail', { transaction, itemName: item.name })} />
+              </View>
+            ) : model.detailView === 'daily' ? (
+              <BudgetDailySpendView mode={dailyMode} onModeChange={setDailyMode}
+                group={model.group} groups={model.series.breakdown.map(({ name }) => name)} onGroupChange={model.setGroup}
+                points={model.composition.points} count={model.composition.count} total={model.composition.total} />
+            ) : (
+              <BudgetItemBreakdownView chartType={breakdownMode} onChartTypeChange={setBreakdownMode}
+                entries={model.series.breakdown} total={model.series.total} />
+            )
+          ) : null}
+        </LoadBoundary>
+      </View>
+      <BudgetItemActionSheet visible={actionsVisible && model.editable} title={item.name}
+        onCancel={() => setActionsVisible(false)} onEdit={() => {
+          setActionsVisible(false);
+          if (model.data && model.editable) navigation.navigate('BudgetItemForm', { budget: period, budgetItem: item, items: model.data.items });
+        }} onDelete={() => { model.clearActionError(); setActionsVisible(false); setDeleteVisible(true); }} />
+      <BudgetConfirmationSheet visible={deleteVisible && model.editable} title="Remove budget item" styles={budgetStyles}
+        eyebrow={item.name} copy="The budget item and its rules are removed. Imported transactions are not removed."
+        busy={isDeleting} error={model.actionError} pendingTitle="Removing budget item…" danger confirmLabel="Remove budget item"
+        onCancel={() => { setDeleteVisible(false); model.clearActionError(); }}
+        onConfirm={async () => { if (await model.deleteItem(item.id)) { setDeleteVisible(false); setRemoved(true); } }} />
+    </Screen>
+  );
 }
+
+function ItemSummary({ item }: { item: BudgetItem }) {
+  const { colors } = useAppTheme();
+  const under = item.isMinimumAmount && item.spentAmount < item.amount;
+  const over = !item.isMinimumAmount && item.spentAmount > item.amount;
+  const percent = item.amount > 0 ? clampPercentage(item.spentAmount / item.amount * 100) : 0;
+  const statusText = over ? 'Over this maximum' : under ? 'Below minimum target' : 'Remaining';
+  const difference = over ? item.spentAmount - item.amount : Math.max(0, item.amount - item.spentAmount);
+
+  return (
+    <View style={styles.stack}>
+      <Panel style={styles.stack}>
+        <View style={styles.stats}>
+          <Stat label={item.isSystemGenerated ? 'Amount' : 'Spent'} value={formatCurrency(item.spentAmount)} />
+          {item.isSystemGenerated ? <Stat label="Transactions" value={String(item.transactionCount)} /> : (
+            <>
+              <Stat label={item.isMinimumAmount ? 'Minimum target' : 'Maximum target'} value={formatCurrency(item.amount)} />
+              <Stat label={statusText} value={formatCurrency(difference)} warning={over || under} />
+            </>
+          )}
+        </View>
+        {!item.isSystemGenerated ? (
+          <View accessibilityRole="progressbar" accessibilityLabel="Spend toward target"
+            accessibilityValue={{ min: 0, max: 100, now: Math.round(percent) }}
+            style={[styles.track, { backgroundColor: colors.surfaceRaised }]}>
+            <View style={[styles.track, { width: `${percent}%`, backgroundColor: over ? colors.error : colors.positive }]} />
+          </View>
+        ) : null}
+      </Panel>
+      {over && !item.isSystemGenerated ? (
+        <FeedbackNotice title="Over this maximum" message={`Spending is ${formatCurrency(difference)} above the item’s limit.`} tone="warning" compact />
+      ) : under && !item.isSystemGenerated ? (
+        <FeedbackNotice title="Below minimum target" message={`${formatCurrency(difference)} is still needed to reach the target.`} tone="warning" compact />
+      ) : null}
+    </View>
+  );
+}
+
+function Stat({ label, value, warning }: { label: string; value: string; warning?: boolean }) {
+  const { colors } = useAppTheme();
+  return (
+    <View style={styles.stat}>
+      <Text style={[typography.caption, { color: colors.muted }]}>{label}</Text>
+      <Text style={[typography.contentHeading, { color: warning ? colors.error : colors.text }]}>{value}</Text>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  stack: { gap: spacing.md },
+  stats: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  stat: { flexGrow: 1, flexBasis: 99, gap: spacing.xs },
+  track: { height: 6, borderRadius: radius.round },
+});

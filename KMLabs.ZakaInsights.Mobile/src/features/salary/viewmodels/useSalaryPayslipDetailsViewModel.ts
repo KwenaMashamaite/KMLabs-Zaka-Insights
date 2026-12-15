@@ -1,76 +1,38 @@
-import { useCallback, useState } from 'react';
-import { SalaryBreakdownBasis, SalaryLineItemView } from '../models/SalaryApiTypes';
-import { PaySlip } from '../models/SalaryApiTypes';
+import { useCallback, useRef, useState } from 'react';
+import { useLoadBoundary } from '../../../shared/feedback/useLoadBoundary';
+import { PaySlip, SalaryBreakdownBasis, SalaryLineItemView } from '../models/SalaryApiTypes';
 import { ISalaryApiClient } from '../services/ISalaryApiClient';
+import { exactPayslip } from './salaryPayslipDetails';
 
-export interface SalaryPayslipDetailsViewModel {
-  activeLineItemView: SalaryLineItemView;
-  breakdownBasis: SalaryBreakdownBasis;
-  error: string | null;
-  isActionsVisible: boolean;
-  isDeleteVisible: boolean;
-  isDeleting: boolean;
-  closeActions: () => void;
-  closeDelete: () => void;
-  deletePaySlip: () => Promise<boolean>;
-  openActions: () => void;
-  openDelete: () => void;
-  setBreakdownBasis: (basis: SalaryBreakdownBasis) => void;
-  setLineItemView: (view: SalaryLineItemView) => void;
-}
-
-export function useSalaryPayslipDetailsViewModel(client: ISalaryApiClient, paySlip: PaySlip): SalaryPayslipDetailsViewModel {
+export function useSalaryPayslipDetailsViewModel(client: ISalaryApiClient, selected: PaySlip) {
   const [activeLineItemView, setLineItemView] = useState<SalaryLineItemView>('ctc');
   const [breakdownBasis, setBreakdownBasis] = useState<SalaryBreakdownBasis>('ctc');
-  const [isActionsVisible, setActionsVisible] = useState(false);
-  const [isDeleteVisible, setDeleteVisible] = useState(false);
   const [isDeleting, setDeleting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const deleting = useRef(false);
+  const { id, provider, salaryMonth } = selected;
+  const load = useCallback(async (signal: AbortSignal) =>
+    exactPayslip(await client.getPaySlips(signal), { id, provider, salaryMonth }), [client, id, provider, salaryMonth]);
+  const state = useLoadBoundary(`payslip:${provider}:${id}:${salaryMonth}`, load);
 
-  const deletePaySlip = useCallback(async () => {
-    if (isDeleting) {
-      return false;
-    }
+  async function deletePaySlip() {
+    if (!state.data || state.data.id !== id || deleting.current) return false;
 
+    deleting.current = true;
     setDeleting(true);
     setError(null);
-
     try {
-      await client.deletePaySlip(paySlip.id, new AbortController().signal);
+      await client.deletePaySlip(id, new AbortController().signal);
       return true;
-    } catch (requestError) {
-      setError(requestError instanceof Error ? requestError.message : 'The payslip could not be deleted.');
+    } catch {
+      setError('Couldn’t delete the payslip. Try again.');
       return false;
     } finally {
+      deleting.current = false;
       setDeleting(false);
     }
-  }, [client, isDeleting, paySlip.id]);
+  }
 
-  const closeActions = useCallback(() => setActionsVisible(false), []);
-  const closeDelete = useCallback(() => setDeleteVisible(false), []);
-  const openActions = useCallback(() => {
-    setError(null);
-    setActionsVisible(true);
-  }, []);
-  const openDelete = useCallback(() => {
-    setError(null);
-    setActionsVisible(false);
-    setDeleteVisible(true);
-  }, []);
-
-  return {
-    activeLineItemView,
-    breakdownBasis,
-    closeActions,
-    closeDelete,
-    deletePaySlip,
-    error,
-    isActionsVisible,
-    isDeleteVisible,
-    isDeleting,
-    openActions,
-    openDelete,
-    setBreakdownBasis,
-    setLineItemView,
-  };
+  return { state, activeLineItemView, breakdownBasis, deletePaySlip, error, clearError: () => setError(null),
+    isDeleting, setBreakdownBasis, setLineItemView };
 }

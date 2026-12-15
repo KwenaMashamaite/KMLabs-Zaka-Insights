@@ -1,15 +1,26 @@
+import { usePreventRemove } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StatusBar, Text, TextInput, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useEffect, useState } from 'react';
+import { Keyboard, StyleSheet, Text, View } from 'react-native';
+import { ActionButton } from '../../../shared/components/ActionButton';
+import { ConfirmationSheet } from '../../../shared/components/ConfirmationSheet';
+import { Panel } from '../../../shared/components/Panel';
+import { Screen } from '../../../shared/components/Screen';
+import { ScreenHeader } from '../../../shared/components/ScreenHeader';
+import { SelectField } from '../../../shared/components/SelectField';
+import { TextField } from '../../../shared/components/TextField';
+import { FeedbackNotice } from '../../../shared/feedback/FeedbackNotice';
+import { LoadBoundary } from '../../../shared/feedback/LoadBoundary';
+import { useLoadRefreshControl } from '../../../shared/feedback/useLoadRefreshControl';
 import { useAppTheme } from '../../../theme/AppThemeProvider';
+import { spacing, typography } from '../../../theme/layoutTokens';
 import { Budget } from '../models/Budget';
 import { IBudgetsApiClient } from '../services/IBudgetsApiClient';
+import { formatCurrency, formatDate, formatLongMonth } from '../viewmodels/budgetFormatting';
 import { useBudgetPeriodViewModel } from '../viewmodels/useBudgetPeriodViewModel';
-import { formatCurrency, formatMonth } from '../viewmodels/budgetFormatting';
+import { getBudgetKey } from '../viewmodels/useBudgetsOverviewViewModel';
 import { BudgetStackParamList } from './BudgetNavigation';
-import { createBudgetStyles } from './budgetStyles';
-import { BudgetConfirmationSheet } from './components/BudgetConfirmationSheet';
+import { BudgetMonthPicker } from './components/BudgetMonthPicker';
 
 interface BudgetPeriodFormViewProps {
   budget?: Budget;
@@ -19,30 +30,125 @@ interface BudgetPeriodFormViewProps {
 }
 
 export function BudgetPeriodFormView({ budget, budgets, client, navigation }: BudgetPeriodFormViewProps) {
-  const { colors, themeMode } = useAppTheme();
-  const styles = createBudgetStyles(colors);
-  const viewModel = useBudgetPeriodViewModel(client, budget, budgets);
-  const [saveRequested, setSaveRequested] = useState(false);
+  const { colors } = useAppTheme();
+  const model = useBudgetPeriodViewModel(client, budgets, budget);
+  const [monthPicker, setMonthPicker] = useState<'from' | 'until' | null>(null);
+  const [confirm, setConfirm] = useState(false);
+  const [saved, setSaved] = useState<Budget | null>(null);
+  const { isSaving, proposal } = model;
+  const refresh = () => { void proposal.refresh(); };
+  const refreshControl = useLoadRefreshControl(proposal.activity, refresh);
+  usePreventRemove(isSaving, () => {});
+  useEffect(() => {
+    if (saved && !isSaving) navigation.popTo('Overview', { savedBudgetKey: getBudgetKey(saved), savedBudgetMonth: saved.month, editedBudget: !!budget });
+  }, [budget, isSaving, navigation, saved]);
+
+  const openMonth = (field: 'from' | 'until') => {
+    Keyboard.dismiss();
+    setMonthPicker(field);
+  };
 
   const save = async () => {
-    const result = await viewModel.save();
+    const result = await model.save(confirm);
     if (result) {
-      navigation.goBack();
+      setConfirm(false);
+      setSaved(result);
     }
   };
 
-  const continueOrSave = () => {
-    if (budget) {
-      void save();
-      return;
-    }
-    setSaveRequested(true);
-    viewModel.continueToConfirmation();
-  };
+  if (budget && model.readOnly) {
+    return (
+      <Screen header={<ScreenHeader title="Budget period" eyebrow="Budgets" subtitle={formatLongMonth(budget.month)} onBack={navigation.goBack} />}>
+        <View style={styles.stack}>
+          <PeriodSummary amount={budget.amount} payDay={budget.payDay} />
+          <FeedbackNotice title={budget.isFinalized ? 'Budget finalized' : 'Budget period committed'}
+            message="This period’s amount and dates can’t be edited." tone="info" />
+          <Panel>
+            <Text style={[typography.contentHeading, { color: colors.text }]}>Current dates</Text>
+            <Text style={[typography.body, { color: colors.muted }]}>{formatDate(budget.periodStartDate)} – {formatDate(budget.periodEndDate)}</Text>
+          </Panel>
+          <ActionButton label="Set up next budget period" variant="secondary" onPress={() => navigation.replace('BudgetPeriodForm', { budgets })} />
+        </View>
+      </Screen>
+    );
+  }
 
-  return <SafeAreaView edges={['top']} style={{ backgroundColor: colors.background, flex: 1 }}><StatusBar backgroundColor={colors.background} barStyle={themeMode === 'dark' ? 'light-content' : 'dark-content'} /><View style={{ flex: 1 }}><ScrollView contentContainerStyle={styles.formBody} showsVerticalScrollIndicator={false}><View style={styles.formTitleHeader}><Pressable onPress={() => navigation.goBack()}><Text style={styles.backButton}>←</Text></Pressable><View style={styles.formTitleCopy}><Text style={styles.headerEyebrow}>SALARY</Text><Text style={styles.headerTitle}>{budget ? 'Edit budget period' : 'New budget period'}</Text></View></View><View style={styles.currentPeriod}><View><Text style={styles.currentPeriodLabel}>{budget ? 'Budget month' : 'Created from salary income'}</Text><Text style={styles.currentPeriodCopy}>{budget ? formatMonth(budget.month) : 'A new salary-backed budget period'}</Text></View><Text style={styles.currentPeriodTitle}>{viewModel.fromMonth ? formatMonth(viewModel.fromMonth) : 'Loading…'}</Text></View>{viewModel.error ? <Text style={styles.errorMessage}>{viewModel.error}</Text> : null}{viewModel.isLoadingProposal ? <View style={{ alignItems: 'center', paddingTop: 28 }}><ActivityIndicator color={colors.text} /></View> : <><View style={styles.fieldSection}><Text style={styles.fieldSectionTitle}>BUDGET PERIOD</Text><Field label="Budget amount" keyboardType="decimal-pad" onChangeText={viewModel.setAmount} styles={styles} value={viewModel.amount} /><Field label="Pay day" keyboardType="numeric" onChangeText={viewModel.setPayDay} styles={styles} value={viewModel.payDay} /><View style={styles.infoCard}><Text style={styles.infoTitle}>DEFAULT AMOUNT</Text><Text style={styles.infoCopy}>Your salary income is used as the starting budget amount. You can adjust it before continuing.</Text></View></View><View style={styles.fieldSection}><Text style={styles.fieldSectionTitle}>COVERAGE</Text><View style={styles.fieldRow}><View style={styles.fieldWrap}><Field label="From month" onChangeText={viewModel.setFromMonth} styles={styles} value={viewModel.fromMonth} /></View><View style={styles.fieldWrap}><Field label="Until month" onChangeText={viewModel.setToMonth} styles={styles} value={viewModel.toMonth} /></View></View><Text style={styles.currentPeriodCopy}>Use YYYY-MM-01 for the salary months. A committed period creates its protected unallocated transactions item when the period starts.</Text></View></>}</ScrollView><View style={styles.formFooter}><Pressable onPress={() => navigation.goBack()} style={[styles.formButton, styles.formButtonSecondary]}><Text style={styles.formButtonSecondaryText}>Cancel</Text></Pressable><Pressable disabled={!viewModel.canSave || viewModel.isSaving} onPress={continueOrSave} style={[styles.formButton, styles.formButtonPrimary, !viewModel.canSave && { opacity: 0.45 }]}>{viewModel.isSaving ? <ActivityIndicator animating color={colors.actionText} /> : null}<Text style={styles.formButtonText}>{viewModel.isSaving ? 'Saving…' : budget ? 'Update budget period' : 'Continue'}</Text></Pressable></View></View><BudgetConfirmationSheet busy={viewModel.isSaving} confirmLabel="Confirm and save" copy="Once saved, this period cannot be changed. The unallocated transactions item is created when the period starts." eyebrow="BUDGET PERIOD CONFIRMATION" onCancel={() => { viewModel.closeConfirmation(); setSaveRequested(false); }} onConfirm={() => void save()} summary={[{ label: 'Budget amount', value: formatCurrency(Number(viewModel.amount) || 0) }, { label: 'Pay day', value: viewModel.payDay || '—' }]} title={`Confirm ${viewModel.fromMonth ? formatMonth(viewModel.fromMonth) : 'budget'} budget?`} styles={styles} visible={viewModel.isConfirmationVisible && saveRequested} /></SafeAreaView>;
+  const form = (
+    <View style={styles.stack}>
+      <TextField label="Budget amount" accessibilityLabel="Budget amount in rand" placeholder="Enter an amount" keyboardType="decimal-pad"
+        value={model.amount} onChangeText={model.setAmount} editable={!isSaving} error={model.amount ? model.validation.amount ?? undefined : undefined} />
+      <TextField label="Pay day" placeholder="Choose a day from 1 to 31" keyboardType="number-pad" value={model.payDay}
+        onChangeText={model.setPayDay} editable={!isSaving} error={model.payDay ? model.validation.payDay ?? undefined : undefined} />
+      {budget ? <>
+        <SelectField label="From month" value={formatLongMonth(model.fromMonth)} disabled={isSaving} onPress={() => openMonth('from')} />
+        <SelectField label="Until month" value={formatLongMonth(model.toMonth)} disabled={isSaving} onPress={() => openMonth('until')} />
+      </> : null}
+      {model.validation.months ? <FeedbackNotice title={model.validation.months} /> : null}
+      {model.error && !confirm ? <FeedbackNotice title={model.error} /> : null}
+      <FeedbackNotice title="Period starts on pay day" message="The budget runs from the previous month’s pay day to the day before this month’s pay day." tone="info" compact />
+    </View>
+  );
+
+  return (
+    <Screen header={<ScreenHeader title={budget ? 'Edit budget period' : 'New budget period'} eyebrow="Budgets"
+      subtitle={formatLongMonth(model.fromMonth)} onBack={isSaving ? undefined : navigation.goBack} />}
+      refreshControl={budget ? undefined : refreshControl}
+      footer={<View style={styles.actions}>
+        <ActionButton label="Cancel" variant="secondary" disabled={isSaving} onPress={navigation.goBack} />
+        <ActionButton label={budget ? 'Save changes' : 'Continue'} style={styles.submit}
+          busy={isSaving && !confirm} disabled={!model.canSave || !!saved}
+          onPress={() => { Keyboard.dismiss(); if (budget) void save(); else setConfirm(true); }} />
+      </View>}>
+      <View style={styles.stack}>
+        {!budget ? <>
+          <SelectField label="Budget month" value={formatLongMonth(model.fromMonth)} disabled={isSaving} onPress={() => openMonth('from')} />
+          <LoadBoundary state={proposal} loadingLabel="Loading your budget proposal" failureTitle="Couldn’t load the budget proposal"
+            empty={false} emptyTitle="" emptyMessage="" onRetry={refresh}>
+            {proposal.data ? form : null}
+          </LoadBoundary>
+          {proposal.failure && !proposal.data ? (
+            <FeedbackNotice title="Check the previous month’s payslip" message="This budget uses salary from the previous month. Upload that payslip if it’s missing, or choose another month." tone="info" compact />
+          ) : null}
+          {model.validation.months && !proposal.data ? <FeedbackNotice title={model.validation.months} /> : null}
+        </> : form}
+      </View>
+      {monthPicker ? <BudgetMonthPicker value={monthPicker === 'from' ? model.fromMonth : model.toMonth}
+        onCancel={() => setMonthPicker(null)} onSelect={(value) => {
+          if (monthPicker === 'from') model.setFromMonth(value); else model.setToMonth(value);
+          setMonthPicker(null);
+        }} /> : null}
+      <ConfirmationSheet visible={confirm} title="Confirm budget period" subtitle={formatLongMonth(model.fromMonth)}
+        busy={isSaving} confirmLabel="Confirm and create" onCancel={() => setConfirm(false)} onConfirm={() => { void save(); }}>
+        <View style={styles.stack}>
+          <PeriodSummary amount={Number(model.amount)} payDay={Number(model.payDay)} />
+          <FeedbackNotice title="This period can’t be changed once saved" message="The unallocated transactions item is added when the period starts." tone="warning" />
+          {model.error ? <FeedbackNotice title={model.error} /> : null}
+        </View>
+      </ConfirmationSheet>
+    </Screen>
+  );
 }
 
-function Field({ keyboardType, label, onChangeText, styles, value }: { keyboardType?: 'decimal-pad' | 'numeric'; label: string; onChangeText: (value: string) => void; styles: ReturnType<typeof createBudgetStyles>; value: string }) {
-  return <View><Text style={styles.fieldLabel}>{label}</Text><TextInput keyboardType={keyboardType} onChangeText={onChangeText} placeholder={label} placeholderTextColor="#858585" style={styles.field} value={value} /></View>;
+function PeriodSummary({ amount, payDay }: { amount: number; payDay: number }) {
+  const { colors } = useAppTheme();
+  return (
+    <Panel>
+      <View style={styles.actions}>
+        <View style={styles.submit}>
+          <Text style={[typography.caption, { color: colors.muted }]}>Budget amount</Text>
+          <Text style={[typography.contentHeading, { color: colors.text }]}>{formatCurrency(amount)}</Text>
+        </View>
+        <View style={styles.submit}>
+          <Text style={[typography.caption, { color: colors.muted }]}>Pay day</Text>
+          <Text style={[typography.contentHeading, { color: colors.text }]}>{payDay}</Text>
+        </View>
+      </View>
+    </Panel>
+  );
 }
+
+const styles = StyleSheet.create({
+  stack: { gap: spacing.md },
+  actions: { alignItems: 'center', flexDirection: 'row', gap: spacing.sm },
+  submit: { flex: 1 },
+});
