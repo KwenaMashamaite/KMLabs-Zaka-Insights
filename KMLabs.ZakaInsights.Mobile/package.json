@@ -26,6 +26,7 @@
     "react-native-web": "^0.21.2"
   },
   "devDependencies": {
+    "@react-navigation/routers": "7.6.4",
     "@types/react": "~19.2.2",
     "typescript": "~6.0.3"
   },
@@ -35,6 +36,8 @@
     "ios": "expo start --ios",
     "web": "expo start --web",
     "test:sheets": "node --test tests/sheetDismissal.test.mjs",
+    "test:tabs": "node --test tests/mainTabSelection.test.mjs",
+    "test:signout": "node --test tests/signOutConfirmation.test.mjs",
     "test:feedback": "node --test tests/loadController.test.mjs"
   },
   "private": true

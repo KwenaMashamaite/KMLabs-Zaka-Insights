@@ -1,5 +1,6 @@
 import * as LocalAuthentication from 'expo-local-authentication';
 import * as SecureStore from 'expo-secure-store';
+import { runAuthCleanup } from './authCleanup';
 import { BiometricAvailability, BiometricKind } from '../models/BiometricAvailability';
 import { BiometricCredential } from '../models/BiometricCredential';
 
@@ -152,10 +153,10 @@ export class BiometricAuthService implements IBiometricAuthService {
   public async clearAll(): Promise<void> {
     this.clearPendingCredential();
 
-    await Promise.all([
-      SecureStore.deleteItemAsync(credentialKey, unprotectedDeleteOptions),
-      SecureStore.deleteItemAsync(enabledKey, unprotectedDeleteOptions),
-      SecureStore.deleteItemAsync(accountMarkerKey, unprotectedDeleteOptions),
+    await runAuthCleanup([
+      () => SecureStore.deleteItemAsync(credentialKey, unprotectedDeleteOptions),
+      () => SecureStore.deleteItemAsync(enabledKey, unprotectedDeleteOptions),
+      () => SecureStore.deleteItemAsync(accountMarkerKey, unprotectedDeleteOptions),
     ]);
   }
 
