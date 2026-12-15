@@ -1,6 +1,7 @@
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActionButton } from '../../../shared/components/ActionButton';
 import { ControlIcon } from '../../../shared/components/ControlIcon';
 import { Panel } from '../../../shared/components/Panel';
 import { Screen } from '../../../shared/components/Screen';
@@ -34,7 +35,8 @@ export function SalaryPayslipsView({ client, navigation }: SalaryPayslipsViewPro
   const hasPayslips = (model.state.data?.length ?? 0) > 0;
 
   return (
-    <Screen header={<ScreenHeader title="Salary" eyebrow="Payslips and salary history" onBack={navigation.getParent() ? () => navigation.getParent()?.goBack() : undefined} />}
+    <Screen header={<ScreenHeader title="Salary" eyebrow="Payslips and salary history"
+        titleAction={<ActionButton label="Benefits" variant="secondary" onPress={() => navigation.navigate('Benefits')} />} onBack={navigation.getParent() ? () => navigation.getParent()?.goBack() : undefined} />}
       refreshControl={refreshControl}>
       <View style={styles.stack}>
         <SalaryWorkspaceTabs active="payslips" onChange={(value) => { if (value === 'history') navigation.navigate('History'); }} />
