@@ -1,12 +1,16 @@
 import { Text, View } from 'react-native';
 import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
-import { AuthButton } from '../components/AuthButton';
-import { AuthField } from '../components/AuthField';
-import { AuthMessage } from '../components/AuthMessage';
+import { ActionButton } from '../../../../shared/components/ActionButton';
+import { TextField } from '../../../../shared/components/TextField';
+import { FeedbackNotice } from '../../../../shared/feedback/FeedbackNotice';
+import { typography } from '../../../../theme/layoutTokens';
 import { AuthScreenLayout } from '../components/AuthScreenLayout';
-import { OtpInput } from '../components/OtpInput';
+import { PasswordRecoveryHeader } from '../components/PasswordRecoveryHeader';
+import { PasswordVisibilityButton } from '../components/PasswordVisibilityButton';
+import { VerificationCodeInput } from '../components/VerificationCodeInput';
 import { AuthScreenProps } from './AuthScreenProps';
 import { AuthStackNavigation, AuthStackParamList } from '../../models/AuthNavigation';
+import { defaultOtpCodeLength } from '../../viewmodels/authValidation';
 import { useResetPasswordViewModel } from '../../viewmodels/useResetPasswordViewModel';
 
 export function ResetPasswordView({ colors, styles, themeMode }: AuthScreenProps) {
@@ -14,24 +18,108 @@ export function ResetPasswordView({ colors, styles, themeMode }: AuthScreenProps
   const route = useRoute<RouteProp<AuthStackParamList, 'ResetPassword'>>();
   const viewModel = useResetPasswordViewModel({ email: route.params.email, navigation });
 
+  if (viewModel.succeeded) {
+    return (
+      <AuthScreenLayout colors={colors} styles={styles} themeMode={themeMode} showHeader={false}>
+        <PasswordRecoveryHeader
+          colors={colors}
+          styles={styles}
+          icon="check"
+          title="Password updated"
+          subtitle="Your new password is ready to use. Sign in to continue."
+          onBack={viewModel.goToLogin}
+          busy={false}
+        />
+        <View style={styles.form}>
+          <ActionButton label="Back to sign in" onPress={viewModel.goToLogin} />
+        </View>
+      </AuthScreenLayout>
+    );
+  }
+
   return (
-    <AuthScreenLayout colors={colors} headerRight={<Text style={styles.stepCount}>2 OF 2</Text>} styles={styles} themeMode={themeMode} onBack={viewModel.goBack}>
-      <View style={styles.iconTile}><Text style={styles.iconTileText}>*</Text></View>
-      <Text style={styles.title}>Choose a new{`\n`}password.</Text>
-      <Text style={styles.subtitle}>Create a new password for {viewModel.email}.</Text>
+    <AuthScreenLayout colors={colors} styles={styles} themeMode={themeMode} showHeader={false}>
+      <PasswordRecoveryHeader
+        colors={colors}
+        styles={styles}
+        icon="lock"
+        title="Set a new password"
+        subtitle={'Resetting the password for ' + viewModel.maskedEmail + '.'}
+        onBack={viewModel.goBack}
+        busy={viewModel.isBusy}
+      />
       <View style={styles.form}>
-        <Text style={styles.fieldLabel}>Reset code</Text>
-        <OtpInput colors={colors} length={6} onChangeText={viewModel.setCode} styles={styles} value={viewModel.code} />
-        <AuthField colors={colors} isVisible={viewModel.isPasswordVisible} label="New password" onChangeText={viewModel.setPassword} onToggleVisibility={viewModel.togglePasswordVisibility} placeholder="At least 8 characters" secureTextEntry styles={styles} value={viewModel.password} />
-        <AuthField colors={colors} isVisible={viewModel.isConfirmPasswordVisible} label="Confirm password" onChangeText={viewModel.setConfirmPassword} onToggleVisibility={viewModel.toggleConfirmPasswordVisibility} placeholder="Repeat your password" secureTextEntry styles={styles} value={viewModel.confirmPassword} />
-        <Text style={styles.codeHint}>Use 8+ characters with a mix of letters and numbers.</Text>
-        <AuthMessage message={viewModel.errorMessage} styles={styles} type="error" />
-        <AuthMessage message={viewModel.noticeMessage} styles={styles} type="notice" />
-        <AuthButton colors={colors} disabled={viewModel.isBusy} label={viewModel.isBusy ? 'Updating...' : 'Update password'} onPress={() => { void viewModel.submit(); }} styles={styles} />
-      </View>
-      <View style={styles.securityCard}>
-        <Text style={styles.securityTitle}>Your security matters</Text>
-        <Text style={styles.securityCopy}>Choose a password you do not use anywhere else.</Text>
+        <VerificationCodeInput
+          autoFocus={false}
+          length={defaultOtpCodeLength}
+          value={viewModel.code}
+          onChangeText={viewModel.setCode}
+          disabled={viewModel.isBusy}
+          invalid={viewModel.codeInvalid}
+        />
+        {viewModel.errors.code ? <FeedbackNotice title="Check the code" message={viewModel.errors.code} compact /> : null}
+        <TextField
+          autoCapitalize="none"
+          autoComplete="new-password"
+          autoCorrect={false}
+          editable={!viewModel.isBusy}
+          error={viewModel.errors.password}
+          label="New password"
+          onChangeText={viewModel.setPassword}
+          placeholder="At least 8 characters"
+          secureTextEntry={!viewModel.isPasswordVisible}
+          textContentType="newPassword"
+          value={viewModel.password}
+          trailing={
+            <PasswordVisibilityButton
+              color={colors.muted}
+              visible={viewModel.isPasswordVisible}
+              onPress={viewModel.togglePasswordVisibility}
+              subject="new password"
+            />
+          }
+        />
+        <TextField
+          autoCapitalize="none"
+          autoComplete="new-password"
+          autoCorrect={false}
+          editable={!viewModel.isBusy}
+          error={viewModel.errors.confirmPassword}
+          label="Confirm new password"
+          onChangeText={viewModel.setConfirmPassword}
+          onSubmitEditing={() => { if (!viewModel.isBusy && viewModel.canSubmit) { void viewModel.submit(); } }}
+          placeholder="Repeat your password"
+          returnKeyType="go"
+          secureTextEntry={!viewModel.isConfirmPasswordVisible}
+          textContentType="newPassword"
+          value={viewModel.confirmPassword}
+          trailing={
+            <PasswordVisibilityButton
+              color={colors.muted}
+              visible={viewModel.isConfirmPasswordVisible}
+              onPress={viewModel.toggleConfirmPasswordVisibility}
+              subject="confirmed password"
+            />
+          }
+        />
+        {viewModel.feedback ? (
+          <FeedbackNotice title={viewModel.feedback.title} message={viewModel.feedback.message} compact />
+        ) : null}
+        {viewModel.notice ? <FeedbackNotice title="Code requested" message={viewModel.notice} tone="success" compact /> : null}
+        <ActionButton
+          label={viewModel.operation === 'reset-password' ? 'Updating password…' : 'Update password'}
+          busy={viewModel.operation === 'reset-password'}
+          disabled={viewModel.isBusy || !viewModel.canSubmit}
+          onPress={() => { void viewModel.submit(); }}
+        />
+        <ActionButton
+          label={viewModel.operation === 'request-code' ? 'Requesting code…' : 'Request a new code'}
+          variant="text"
+          busy={viewModel.operation === 'request-code'}
+          disabled={viewModel.isBusy}
+          onPress={() => { void viewModel.requestNewCode(); }}
+        />
+        <Text style={[typography.caption, { color: colors.muted }]}>Use at least 8 characters with letters and numbers.</Text>
       </View>
     </AuthScreenLayout>
   );

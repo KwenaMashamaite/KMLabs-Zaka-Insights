@@ -1,42 +1,41 @@
 import { useCallback, useState } from 'react';
 import { AuthStackNavigation } from '../models/AuthNavigation';
 import { authApiClient } from '../services/AuthApiClient';
-import { AuthRequestState, useAuthRequestState } from './useAuthRequestState';
+import { requestPasswordResetCode } from '../services/passwordRecovery';
 import { isValidEmail, normalizeEmail } from './authValidation';
+import { usePasswordRecoveryRequests } from './usePasswordRecoveryRequests';
 
-export interface ForgotPasswordViewModel extends AuthRequestState {
-  email: string;
-  setEmail: (value: string) => void;
-  submit: () => Promise<void>;
-  goBack: () => void;
-}
-
-export function useForgotPasswordViewModel(navigation: AuthStackNavigation): ForgotPasswordViewModel {
+export function useForgotPasswordViewModel(navigation: AuthStackNavigation) {
   const [email, setEmailState] = useState('');
-  const requestState = useAuthRequestState();
+  const [emailError, setEmailError] = useState<string>();
+  const requests = usePasswordRecoveryRequests();
 
   const setEmail = useCallback((value: string) => {
     setEmailState(value);
-    requestState.clearMessages();
-  }, [requestState.clearMessages]);
+    setEmailError(undefined);
+    requests.clearFeedback();
+  }, [requests.clearFeedback]);
 
   const submit = useCallback(async () => {
     const normalizedEmail = normalizeEmail(email);
-
     if (!isValidEmail(normalizedEmail)) {
-      requestState.showErrorMessage('Enter the email address for your account.');
+      setEmailError('Enter a valid email address.');
       return;
     }
 
-    await requestState.runRequest(async (signal) => {
-      await authApiClient.requestPasswordReset({ email: normalizedEmail }, signal);
-      navigation.replace('ResetCodeSent', { email: normalizedEmail });
+    await requests.run('request-code', async (signal) => {
+      await requestPasswordResetCode(
+        normalizedEmail, signal,
+        (body, requestSignal) => authApiClient.requestPasswordReset(body, requestSignal),
+        (params) => navigation.replace('ResetCodeSent', params),
+      );
     });
-  }, [email, navigation, requestState, requestState.runRequest, requestState.showNotice]);
+  }, [email, navigation, requests.run]);
 
   return {
-    ...requestState,
+    ...requests,
     email,
+    emailError,
     setEmail,
     submit,
     goBack: () => navigation.replace('Login'),

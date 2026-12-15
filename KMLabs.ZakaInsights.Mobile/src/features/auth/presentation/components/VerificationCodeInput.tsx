@@ -9,11 +9,12 @@ interface VerificationCodeInputProps {
   onChangeText: (value: string) => void;
   disabled: boolean;
   invalid: boolean;
+  autoFocus?: boolean;
 }
 
-export function VerificationCodeInput({ length, value, onChangeText, disabled, invalid }: VerificationCodeInputProps) {
+export function VerificationCodeInput({ length, value, onChangeText, disabled, invalid, autoFocus = true }: VerificationCodeInputProps) {
   const { colors } = useAppTheme();
-  const [focused, setFocused] = useState(true);
+  const [focused, setFocused] = useState(autoFocus);
   const activeIndex = Math.min(value.length, length - 1);
 
   return (
@@ -40,7 +41,7 @@ export function VerificationCodeInput({ length, value, onChangeText, disabled, i
         <TextInput
           accessibilityLabel={`${length}-digit verification code`}
           autoComplete="one-time-code"
-          autoFocus
+          autoFocus={autoFocus}
           caretHidden
           editable={!disabled}
           keyboardType="number-pad"

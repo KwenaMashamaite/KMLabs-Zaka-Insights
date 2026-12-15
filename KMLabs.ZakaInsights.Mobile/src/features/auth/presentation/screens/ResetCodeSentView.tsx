@@ -1,8 +1,10 @@
 import { Text, View } from 'react-native';
 import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
-import { AuthButton } from '../components/AuthButton';
-import { AuthMessage } from '../components/AuthMessage';
+import { ActionButton } from '../../../../shared/components/ActionButton';
+import { FeedbackNotice } from '../../../../shared/feedback/FeedbackNotice';
+import { spacing, typography } from '../../../../theme/layoutTokens';
 import { AuthScreenLayout } from '../components/AuthScreenLayout';
+import { PasswordRecoveryHeader } from '../components/PasswordRecoveryHeader';
 import { AuthScreenProps } from './AuthScreenProps';
 import { AuthStackNavigation, AuthStackParamList } from '../../models/AuthNavigation';
 import { useResetCodeSentViewModel } from '../../viewmodels/useResetCodeSentViewModel';
@@ -13,22 +15,41 @@ export function ResetCodeSentView({ colors, styles, themeMode }: AuthScreenProps
   const viewModel = useResetCodeSentViewModel({ email: route.params.email, navigation });
 
   return (
-    <AuthScreenLayout colors={colors} styles={styles} themeMode={themeMode} onBack={viewModel.goBack}>
-      <View style={styles.centeredBody}>
-        <View style={styles.successMark}><Text style={styles.successMarkText}>✓</Text></View>
-        <Text style={[styles.title, styles.centeredText]}>Check your inbox.</Text>
-        <Text style={[styles.subtitle, styles.centeredText]}>We sent a password reset code to {viewModel.email}.</Text>
-        <View style={[styles.form, { width: '100%' }]}>
-          <AuthMessage message={viewModel.errorMessage} styles={styles} type="error" />
-          <AuthMessage message={viewModel.noticeMessage} styles={styles} type="notice" />
-          <AuthButton colors={colors} disabled={viewModel.isBusy} label="Open email app" onPress={viewModel.openResetPassword} styles={styles} />
-          <AuthButton colors={colors} disabled={viewModel.isBusy} label="Resend code" onPress={() => { void viewModel.resend(); }} styles={styles} variant="secondary" />
+    <AuthScreenLayout colors={colors} styles={styles} themeMode={themeMode} showHeader={false}>
+      <PasswordRecoveryHeader
+        colors={colors}
+        styles={styles}
+        icon="mail"
+        title="Check your inbox"
+        subtitle={'If an account matches ' + viewModel.maskedEmail + ', you’ll receive a reset code.'}
+        onBack={viewModel.changeEmail}
+        busy={viewModel.isBusy}
+      />
+      <View style={styles.form}>
+        {viewModel.feedback ? (
+          <FeedbackNotice title={viewModel.feedback.title} message={viewModel.feedback.message} compact />
+        ) : null}
+        {viewModel.notice ? <FeedbackNotice title="Code requested" message={viewModel.notice} tone="success" compact /> : null}
+        <ActionButton label="Enter reset code" disabled={viewModel.isBusy} onPress={viewModel.openResetPassword} />
+        <ActionButton
+          label={viewModel.operation === 'open-email' ? 'Opening email…' : 'Open email app'}
+          icon="mail"
+          variant="secondary"
+          busy={viewModel.operation === 'open-email'}
+          disabled={viewModel.isBusy}
+          onPress={() => { void viewModel.openEmail(); }}
+        />
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: spacing.sm }}>
+          <ActionButton
+            label={viewModel.operation === 'request-code' ? 'Requesting code…' : 'Resend code'}
+            variant="text"
+            busy={viewModel.operation === 'request-code'}
+            disabled={viewModel.isBusy}
+            onPress={() => { void viewModel.resend(); }}
+          />
+          <ActionButton label="Change email" variant="text" disabled={viewModel.isBusy} onPress={viewModel.changeEmail} />
         </View>
-        <View style={[styles.securityCard, { width: '100%' }]}>
-          <Text style={styles.securityTitle}>Keep your account secure</Text>
-          <Text style={styles.securityCopy}>Only use the latest code sent to your inbox. Never share it with anyone.</Text>
-        </View>
-        <Text onPress={viewModel.goToLogin} style={[styles.mutedLink, { marginTop: 22 }]}>Back to sign in</Text>
+        <Text style={[typography.caption, { color: colors.muted }]}>Check your spam folder if you don’t see the email.</Text>
       </View>
     </AuthScreenLayout>
   );
