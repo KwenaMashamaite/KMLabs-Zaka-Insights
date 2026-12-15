@@ -1,7 +1,7 @@
 import { View } from 'react-native';
 import { Path, Svg } from 'react-native-svg';
 
-export type ControlIconName = 'search' | 'chevron-down' | 'check' | 'close' | 'split' | 'history' | 'edit' | 'undo' | 'category' | 'info' | 'alert' | 'refresh' | 'inbox' | 'mail' | 'lock' | 'upload' | 'budgets' | 'chevron-right' | 'wallet' | 'chart' | 'receipt';
+export type ControlIconName = 'search' | 'chevron-down' | 'check' | 'close' | 'split' | 'history' | 'edit' | 'undo' | 'category' | 'info' | 'alert' | 'refresh' | 'inbox' | 'mail' | 'lock' | 'upload' | 'budgets' | 'chevron-right' | 'wallet' | 'chart' | 'receipt' | 'bank';
 
 interface ControlIconProps {
   name: ControlIconName;
@@ -32,6 +32,7 @@ const paths: Record<ControlIconName, string> = {
   refresh: 'M20 7v5h-5M4 17v-5h5M5.5 9a7 7 0 0 1 12-3L20 9M4 15l2.5 3a7 7 0 0 0 12-3',
   inbox: 'M4 13l3-8h10l3 8v6H4zM4 13h5l1 3h4l1-3h5',
   mail: 'M3 6h18v12H3zM3 7l9 7 9-7',
+  bank: 'M3 9 12 4l9 5H3zM5 19h14M4 21h16M7 11v6m5-6v6m5-6v6',
   wallet: 'M4 7h15v12H4zM4 7V5h13v2M15 12h6v4h-6z',
   chart: 'M4 20h16M7 16v-5m5 5V5m5 11V8',
   receipt: 'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6m-6 4h6',
