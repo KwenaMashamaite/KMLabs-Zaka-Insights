@@ -1,5 +1,7 @@
 import { useCallback, useRef, useState } from 'react';
 import { useLoadBoundary } from '../../../shared/feedback/useLoadBoundary';
+import { readProtectedDocument } from '../../documents/services/documentAccess';
+import type { IUploadsApiClient } from '../../uploads/services/IUploadsApiClient';
 import { PaySlip } from '../models/SalaryApiTypes';
 import { ISalaryApiClient } from '../services/ISalaryApiClient';
 import { shareNativePayslipPdf } from '../services/nativePayslipShare';
@@ -9,7 +11,7 @@ type DocumentState =
   | { kind: 'ready'; bytes: ArrayBuffer }
   | { kind: 'missing' | 'denied' | 'password' };
 
-export function useSalaryDocumentViewModel(client: ISalaryApiClient, paySlip: PaySlip) {
+export function useSalaryDocumentViewModel(client: ISalaryApiClient, paySlip: PaySlip, passwordClient: Pick<IUploadsApiClient, 'getDocumentPasswordStatus'>) {
   const sharing = useRef(false);
   const [isSharing, setSharing] = useState(false);
   const [shareError, setShareError] = useState<string | null>(null);
@@ -18,7 +20,8 @@ export function useSalaryDocumentViewModel(client: ISalaryApiClient, paySlip: Pa
   const load = useCallback(async (signal: AbortSignal): Promise<DocumentState> => {
     if (documentId === null || !Number.isSafeInteger(documentId) || documentId < 1) return { kind: 'missing' };
     try {
-      return { kind: 'ready', bytes: await client.getPaySlipDocument(documentId, signal) };
+      const result = await readProtectedDocument(passwordClient, signal, () => client.getPaySlipDocument(documentId, signal));
+      return result.kind === 'ready' ? { kind: 'ready', bytes: result.data } : result;
     } catch (error) {
       if (error instanceof SalaryApiError) {
         if (error.statusCode === 404) return { kind: 'missing' };
@@ -27,7 +30,7 @@ export function useSalaryDocumentViewModel(client: ISalaryApiClient, paySlip: Pa
       }
       throw error;
     }
-  }, [client, documentId]);
+  }, [client, documentId, passwordClient]);
 
   const state = useLoadBoundary(`salary-document:${provider}:${id}:${salaryMonth}:${documentId}`, load);
   const canShare = state.data?.kind === 'ready' && state.activity === 'idle' && state.failure === null && !isSharing;
