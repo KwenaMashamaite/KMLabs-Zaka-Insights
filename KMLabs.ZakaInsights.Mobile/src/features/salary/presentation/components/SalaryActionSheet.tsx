@@ -1,42 +1,38 @@
-import { Text } from 'react-native';
 import { ActionButton } from '../../../../shared/components/ActionButton';
 import { BottomSheet } from '../../../../shared/components/BottomSheet';
-import { ConfirmationActions } from '../../../../shared/components/ConfirmationActions';
+import { ConfirmationSheet } from '../../../../shared/components/ConfirmationSheet';
 import { SheetAction } from '../../../../shared/components/SheetAction';
-import { SalaryStyles } from '../salaryStyles';
+import { FeedbackNotice } from '../../../../shared/feedback/FeedbackNotice';
 
 interface SalaryActionSheetProps {
   deleteError?: string | null;
   deleting?: boolean;
   onCancel: () => void;
-  onDelete?: () => void;
+  onDelete: () => void;
   onViewDocument?: () => void;
   paySlipMonth: string;
   provider: string;
   showDeleteConfirmation?: boolean;
-  showViewDocument: boolean;
-  styles: SalaryStyles;
   visible: boolean;
 }
 
-export function SalaryActionSheet({
-  deleteError, deleting = false, onCancel, onDelete, onViewDocument, paySlipMonth, provider,
-  showDeleteConfirmation = false, showViewDocument, styles, visible,
-}: SalaryActionSheetProps) {
+export function SalaryActionSheet({ deleteError, deleting, onCancel, onDelete, onViewDocument,
+  paySlipMonth, provider, showDeleteConfirmation, visible }: SalaryActionSheetProps) {
+  const subtitle = `${provider} · ${paySlipMonth}`;
+
+  if (showDeleteConfirmation) return (
+    <ConfirmationSheet visible={visible} eyebrow="Payslip" title="Delete payslip?" subtitle={subtitle}
+      danger busy={deleting} confirmLabel="Delete payslip" onCancel={onCancel} onConfirm={onDelete}>
+      <FeedbackNotice title="This can’t be undone" message="The imported payslip and any retained PDF will be removed." tone="warning" compact />
+      {deleteError ? <FeedbackNotice title={deleteError} compact /> : null}
+    </ConfirmationSheet>
+  );
+
   return (
-    <BottomSheet visible={visible} dismissible={!deleting} onClose={onCancel} eyebrow="Payslip"
-      title={showDeleteConfirmation ? 'Delete payslip?' : paySlipMonth}
-      subtitle={showDeleteConfirmation ? paySlipMonth + ' from ' + provider + ' will be permanently deleted.' : provider}
-      footer={showDeleteConfirmation && onDelete ? (
-        <ConfirmationActions busy={deleting} danger confirmLabel="Delete payslip" onCancel={onCancel} onConfirm={onDelete} />
-      ) : <ActionButton label="Cancel" variant="secondary" onPress={onCancel} />}>
-      {deleteError ? <Text style={styles.errorMessage}>{deleteError}</Text> : null}
-      {!showDeleteConfirmation && showViewDocument && onViewDocument ? (
-        <SheetAction icon="receipt" label="View document" hint="Open the stored payslip PDF" onPress={onViewDocument} />
-      ) : null}
-      {!showDeleteConfirmation && onDelete ? (
-        <SheetAction icon="undo" label="Delete payslip" hint="Permanently remove this import" onPress={onDelete} />
-      ) : null}
+    <BottomSheet visible={visible} title="Payslip actions" subtitle={subtitle} onClose={onCancel}
+      footer={<ActionButton label="Close" variant="secondary" onPress={onCancel} />}>
+      {onViewDocument ? <SheetAction icon="receipt" label="View payslip PDF" hint="Open the retained payslip document" onPress={onViewDocument} /> : null}
+      <SheetAction icon="close" label="Delete payslip" hint="Permanently remove this import" onPress={onDelete} />
     </BottomSheet>
   );
 }

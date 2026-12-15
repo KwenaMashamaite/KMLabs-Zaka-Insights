@@ -5,16 +5,17 @@ import { radius, spacing, typography } from '../../theme/layoutTokens';
 
 interface SegmentedTabsProps<T extends string> {
   label: string;
+  compact?: boolean;
   options: Array<{ value: T; label: string; disabled?: boolean }>;
   value: T;
   onChange: (value: T) => void;
   style?: StyleProp<ViewStyle>;
 }
 
-export function SegmentedTabs<T extends string>({ label, options, value, onChange, style }: SegmentedTabsProps<T>) {
+export function SegmentedTabs<T extends string>({ label, options, value, onChange, style, compact = false }: SegmentedTabsProps<T>) {
   const { colors } = useAppTheme();
   const { fontScale, width } = useWindowDimensions();
-  const stacked = fontScale >= 1.4 || width / fontScale < options.length * 100;
+  const stacked = fontScale >= 1.4 || width / fontScale < options.length * (compact ? 82 : 100);
   const [focused, setFocused] = useState<T | null>(null);
 
   return (
@@ -43,7 +44,7 @@ export function SegmentedTabs<T extends string>({ label, options, value, onChang
               pressed && styles.pressed,
             ]}
           >
-            <Text style={[styles.label, selected && styles.selectedLabel, { color: selected ? colors.text : colors.muted }]}>{option.label}</Text>
+            <Text style={[styles.label, compact && { fontSize: typography.body.fontSize }, selected && styles.selectedLabel, { color: selected ? colors.text : colors.muted }]}>{option.label}</Text>
           </Pressable>
         );
       })}
