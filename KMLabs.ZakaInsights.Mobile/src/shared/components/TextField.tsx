@@ -1,4 +1,4 @@
-import { ReactNode, useState } from 'react';
+import { ReactNode, Ref, useState } from 'react';
 import { StyleProp, StyleSheet, TextInput, TextInputProps, TextStyle } from 'react-native';
 import { useAppTheme } from '../../theme/AppThemeProvider';
 import { typography } from '../../theme/layoutTokens';
@@ -12,11 +12,12 @@ interface TextFieldProps extends Omit<TextInputProps, 'style'> {
   leadingIcon?: ControlIconName;
   trailing?: ReactNode;
   inputStyle?: StyleProp<TextStyle>;
+  inputRef?: Ref<TextInput>;
 }
 
 export function TextField({
   label, error, disabled = false, leadingIcon, trailing, inputStyle, editable = true,
-  onFocus, onBlur, accessibilityLabel, multiline, ...inputProps
+  onFocus, onBlur, accessibilityLabel, multiline, inputRef, ...inputProps
 }: TextFieldProps) {
   const { colors } = useAppTheme();
   const [focused, setFocused] = useState(false);
@@ -27,6 +28,7 @@ export function TextField({
       {leadingIcon ? <ControlIcon name={leadingIcon} color={colors.muted} /> : null}
       <TextInput
         {...inputProps}
+        ref={inputRef}
         accessibilityLabel={accessibilityLabel ?? label}
         accessibilityState={{ disabled: unavailable }}
         editable={!unavailable}

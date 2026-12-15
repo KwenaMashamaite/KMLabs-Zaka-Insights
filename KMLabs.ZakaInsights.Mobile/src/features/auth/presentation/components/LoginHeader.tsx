@@ -6,14 +6,17 @@ import { radius, spacing } from '../../../../theme/layoutTokens';
 interface LoginHeaderProps {
   colors: AppColors;
   onBack: () => void;
+  disabled?: boolean;
 }
 
-export function LoginHeader({ colors, onBack }: LoginHeaderProps) {
+export function LoginHeader({ colors, onBack, disabled = false }: LoginHeaderProps) {
   return (
     <View style={styles.header}>
       <Pressable
         accessibilityLabel="Go back"
         accessibilityRole="button"
+        accessibilityState={{ disabled }}
+        disabled={disabled}
         onPress={onBack}
         style={({ pressed }) => [
           styles.back,
