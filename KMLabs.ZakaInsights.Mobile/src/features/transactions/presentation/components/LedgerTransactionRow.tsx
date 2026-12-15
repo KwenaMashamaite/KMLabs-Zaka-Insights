@@ -6,15 +6,17 @@ import { useAppTheme } from '../../../../theme/AppThemeProvider';
 import { radius, spacing, typography } from '../../../../theme/layoutTokens';
 import { TransactionRecord } from '../../models/TransactionApiTypes';
 import { formatMoney } from '../../viewmodels/transactionFormatting';
-import { ledgerAccountSuffix, ledgerAmount } from '../../viewmodels/transactionLedgerPresentation';
+import { ledgerAccountSuffix, ledgerAmount, ledgerDateLabel } from '../../viewmodels/transactionLedgerPresentation';
 
 interface LedgerTransactionRowProps {
   transaction: TransactionRecord;
   onPress: () => void;
   rowRef?: Ref<View>;
+  showBalance?: boolean;
+  showDate?: boolean;
 }
 
-export function LedgerTransactionRow({ transaction, onPress, rowRef }: LedgerTransactionRowProps) {
+export function LedgerTransactionRow({ transaction, onPress, rowRef, showBalance = false, showDate = false }: LedgerTransactionRowProps) {
   const { colors } = useAppTheme();
   const { amount, direction } = ledgerAmount(transaction);
   const description = transaction.nameOverride || transaction.descriptionOverride || transaction.description;
@@ -38,6 +40,10 @@ export function LedgerTransactionRow({ transaction, onPress, rowRef }: LedgerTra
             <Text style={[styles.amount, { color: direction === 'in' ? colors.positive : colors.text }]}>{sign}{formatMoney(amount)}</Text>
           </View>
           <Text style={[typography.caption, { color: colors.muted }]}>{metadata}</Text>
+          {showDate ? <Text style={[typography.caption, { color: colors.muted }]}>{ledgerDateLabel(transaction.date.slice(0, 10))}</Text> : null}
+          {showBalance && transaction.balance != null ? (
+            <Text style={[typography.caption, { color: colors.muted }]}>Balance · {formatMoney(transaction.balance)}</Text>
+          ) : null}
           {flags.length ? (
             <View style={styles.flags}>
               {flags.map((flag) => <Text key={flag} style={[styles.flag, { color: colors.muted, backgroundColor: colors.surfaceRaised }]}>{flag}</Text>)}

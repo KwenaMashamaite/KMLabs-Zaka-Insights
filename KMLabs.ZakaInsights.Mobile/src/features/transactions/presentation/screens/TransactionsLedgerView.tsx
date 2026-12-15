@@ -17,7 +17,8 @@ import { TransactionStackParamList } from '../../models/TransactionNavigation';
 import { ITransactionsApiClient } from '../../services/ITransactionsApiClient';
 import { useTransactionActionSheet } from '../../viewmodels/useTransactionActionSheet';
 import { useTransactionLedgerViewModel } from '../../viewmodels/useTransactionLedgerViewModel';
-import { formatMonth, formatMonthRange } from '../../viewmodels/transactionFormatting';
+import { formatTransactionPeriod } from '../../viewmodels/transactionFormatting';
+import { hasSingleAccountScope } from '../../viewmodels/transactionFilterDraft';
 import { groupLedgerByDate, ledgerDateLabel, ledgerRowKey, ledgerSortLabel } from '../../viewmodels/transactionLedgerPresentation';
 import { TransactionActionSheet } from '../components/TransactionActionSheet';
 import { LedgerTransactionRow } from '../components/LedgerTransactionRow';
@@ -36,7 +37,10 @@ export function TransactionsLedgerView({ client, navigation, filter }: Transacti
   const viewModel = useTransactionLedgerViewModel(client, filter);
   const sheet = useTransactionActionSheet();
   const refreshControl = useLoadRefreshControl(viewModel.state.activity, () => void viewModel.refresh());
-  const sections = useMemo(() => groupLedgerByDate(viewModel.visibleTransactions), [viewModel.visibleTransactions]);
+  const byDate = viewModel.filter.sort.sortBy === 1;
+  const sections = useMemo(() => byDate ? groupLedgerByDate(viewModel.visibleTransactions) :
+    viewModel.visibleTransactions.length ? [{ date: '', data: viewModel.visibleTransactions }] : [], [byDate, viewModel.visibleTransactions]);
+  const singleAccount = hasSingleAccountScope(viewModel.accounts, viewModel.filter);
   const searching = Boolean(viewModel.search.trim());
   const noAccounts = viewModel.state.data !== undefined && viewModel.accounts.length === 0;
   const openUploads = () => {
@@ -47,7 +51,7 @@ export function TransactionsLedgerView({ client, navigation, filter }: Transacti
     <Screen edges={['top', 'right', 'left']} backdrop="home" scroll={false} contentStyle={local.listFrame}
       header={
         <ScreenHeader showBrand title="Transactions"
-          subtitle={viewModel.state.data ? viewModel.visibleTransactions.length + ' entries · ' + formatMonthRange(viewModel.filter.month) : formatMonthRange(viewModel.filter.month)}
+          subtitle={viewModel.state.data ? viewModel.visibleTransactions.length + ' entries · ' + formatTransactionPeriod(viewModel.filter) : formatTransactionPeriod(viewModel.filter)}
           titleAction={<ActionButton label="Filters" variant="secondary" onPress={() => navigation.navigate('Filters', { filter: viewModel.filter })} />}
         />
       }>
@@ -62,11 +66,11 @@ export function TransactionsLedgerView({ client, navigation, filter }: Transacti
         refreshControl={refreshControl}
         contentContainerStyle={local.content}
         renderSectionHeader={({ section }) => (
-          <Text accessibilityRole="header" style={[local.date, { color: colors.muted }]}>{ledgerDateLabel(section.date)}</Text>
+          section.date ? <Text accessibilityRole="header" style={[local.date, { color: colors.muted }]}>{ledgerDateLabel(section.date)}</Text> : null
         )}
         renderItem={({ item }) => (
           <View style={local.row}>
-            <LedgerTransactionRow transaction={item}
+            <LedgerTransactionRow transaction={item} showBalance={singleAccount} showDate={!byDate}
               rowRef={(row) => { sheet.registerRow(ledgerRowKey(item), row); }}
               onPress={() => sheet.open(item)}
             />
@@ -84,7 +88,7 @@ export function TransactionsLedgerView({ client, navigation, filter }: Transacti
             <SearchField accessibilityLabel="Search descriptions" onChangeText={viewModel.setSearch} placeholder="Search descriptions" value={viewModel.search} />
             <View style={local.toolbar}>
               <View style={local.period}>
-                <Text style={[local.month, { color: colors.text }]}>{formatMonth(viewModel.filter.month)}</Text>
+                <Text style={[local.month, { color: colors.text }]}>{formatTransactionPeriod(viewModel.filter, true)}</Text>
                 <Text style={[typography.caption, { color: colors.muted }]}>{ledgerSortLabel(viewModel.filter.sort)}</Text>
               </View>
               <ActionButton label="Summary" icon="chart" variant="secondary" disabled={!viewModel.state.data}
