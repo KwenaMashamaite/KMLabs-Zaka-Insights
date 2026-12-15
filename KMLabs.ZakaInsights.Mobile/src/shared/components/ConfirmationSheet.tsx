@@ -14,17 +14,18 @@ interface ConfirmationSheetProps {
   danger?: boolean;
   busy?: boolean;
   confirmDisabled?: boolean;
+  hideActionsWhenBusy?: boolean;
 }
 
 export function ConfirmationSheet({
   visible, title, eyebrow, subtitle, confirmLabel, onCancel, onConfirm, children,
-  danger = false, busy = false, confirmDisabled = false,
+  danger = false, busy = false, confirmDisabled = false, hideActionsWhenBusy = false,
 }: ConfirmationSheetProps) {
   return (
     <BottomSheet
       dismissible={!busy}
       eyebrow={eyebrow}
-      footer={
+      footer={hideActionsWhenBusy && busy ? undefined : (
         <ConfirmationActions
           busy={busy}
           confirmDisabled={confirmDisabled}
@@ -33,7 +34,7 @@ export function ConfirmationSheet({
           onCancel={onCancel}
           onConfirm={onConfirm}
         />
-      }
+      )}
       onClose={onCancel}
       subtitle={subtitle}
       title={title}
