@@ -1,3 +1,4 @@
+import type { UpdateNameRuleRequest } from '../models/UpdateNameRuleRequest';
 import type { PersonalTransferRule } from '../models/PersonalTransferRule';
 import type { SystemTransferRule } from '../models/SystemTransferRule';
 import {
@@ -32,6 +33,8 @@ export interface ITransactionsApiClient {
   getOverrideHistory(provider: string, transactionId: number, signal: AbortSignal): Promise<TransactionOverrideHistoryEntry[]>;
   getOverrideRules(signal: AbortSignal): Promise<TransactionOverrideRule[]>;
   removeOverrideRule(provider: string, ruleId: number, signal: AbortSignal): Promise<void>;
+  updateNameRule(provider: string, id: number, request: UpdateNameRuleRequest, signal: AbortSignal): Promise<void>;
+  deleteNameRule(provider: string, id: number, signal: AbortSignal): Promise<void>;
   getNameRules(signal: AbortSignal): Promise<TransactionNameRule[]>;
   updateDescriptionOverride(provider: string, transactionId: number, request: UpdateDescriptionOverrideRequest, signal: AbortSignal): Promise<TransactionRecord>;
   removeDescriptionOverride(provider: string, transactionId: number, applyToMatchingTransactions: boolean, signal: AbortSignal): Promise<TransactionRecord>;

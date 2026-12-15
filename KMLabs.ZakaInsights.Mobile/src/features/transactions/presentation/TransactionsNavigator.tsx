@@ -23,6 +23,9 @@ import { TransactionFiltersView } from './screens/TransactionFiltersView';
 import { TransactionsLedgerView } from './screens/TransactionsLedgerView';
 import { TransactionLedgerSummaryView } from './screens/TransactionLedgerSummaryView';
 
+import { EditTransactionNameView } from './screens/EditTransactionNameView';
+import { TransactionNamesView } from './screens/TransactionNamesView';
+
 const Stack = createNativeStackNavigator<TransactionStackParamList>();
 
 interface TransactionsNavigatorProps {
@@ -42,6 +45,8 @@ export function TransactionsNavigator({ session }: TransactionsNavigatorProps) {
     <Stack.Screen name="Filters">{({ navigation, route }) => <TransactionFiltersView client={client} filter={route.params.filter} navigation={navigation} />}</Stack.Screen>
     <Stack.Screen name="Details">{({ navigation, route }) => <TransactionDetailsView navigation={navigation} transaction={route.params.transaction} />}</Stack.Screen>
     <Stack.Screen name="ChangeCategory">{({ navigation, route }) => <ChangeTransactionCategoryView client={client} navigation={navigation} transaction={route.params.transaction} originRouteKey={route.params.originRouteKey} />}</Stack.Screen>
+    <Stack.Screen name="EditName">{({ navigation, route }) => <EditTransactionNameView client={client} onBack={navigation.goBack} transaction={route.params.transaction} originRouteKey={route.params.originRouteKey} />}</Stack.Screen>
+    <Stack.Screen name="TransactionNames">{({ navigation, route }) => <TransactionNamesView client={client} onBack={navigation.goBack} originRouteKey={route.params.originRouteKey} />}</Stack.Screen>
     <Stack.Screen name="EditDescription">{({ navigation, route }) => <EditTransactionDescriptionView client={client} navigation={navigation} transaction={route.params.transaction} originRouteKey={route.params.originRouteKey} />}</Stack.Screen>
     <Stack.Screen name="Split">{({ navigation, route }) => <SplitTransactionView client={client} navigation={navigation} transaction={route.params.transaction} originRouteKey={route.params.originRouteKey} />}</Stack.Screen>
     <Stack.Screen name="OverrideHistory">{({ navigation, route }) => <OverrideHistoryView client={client} navigation={navigation} transaction={route.params.transaction} />}</Stack.Screen>

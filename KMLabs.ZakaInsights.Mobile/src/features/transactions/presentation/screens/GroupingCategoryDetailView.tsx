@@ -182,7 +182,7 @@ export function GroupingCategoryDetailView({ client, navigation, categoryId, mon
         <TransactionActionSheet key={ledgerRowKey(actionSheet.transaction)} client={client} transaction={actionSheet.transaction}
           onClose={() => actionSheet.close()} onNavigate={(route, transaction) => {
             actionSheet.close(false);
-            if (route === 'EditDescription' || route === 'ChangeCategory' || route === 'Split') {
+            if (route === 'EditName' || route === 'EditDescription' || route === 'ChangeCategory' || route === 'Split') {
               navigation.navigate(route, { transaction, originRouteKey: routeKey });
             } else {
               navigation.navigate(route, { transaction });
