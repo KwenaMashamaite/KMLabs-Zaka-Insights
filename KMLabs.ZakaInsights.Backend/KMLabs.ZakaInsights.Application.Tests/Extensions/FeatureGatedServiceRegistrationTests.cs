@@ -1,4 +1,3 @@
-using KMLabs.Notifications.Services;
 using KMLabs.ZakaInsights.Application.Extensions;
 using KMLabs.ZakaInsights.Application.Services;
 using KMLabs.ZakaInsights.DTOs.Features;
@@ -32,8 +31,8 @@ internal sealed class FeatureGatedServiceRegistrationTests
         Assert.Multiple(() =>
         {
             Assert.That(
-                hostedServiceTypes.Contains(typeof(QueuedEmailDeliveryHostedService)),
-                Is.EqualTo(emailQueueEnabled));
+                hostedServiceTypes.Count(type => type == typeof(EmailDeliveryWorker)),
+                Is.EqualTo(emailQueueEnabled ? 1 : 0));
             Assert.That(
                 hostedServiceTypes.Contains(typeof(BudgetFinalizationWorker)),
                 Is.EqualTo(budgetQueueEnabled));
