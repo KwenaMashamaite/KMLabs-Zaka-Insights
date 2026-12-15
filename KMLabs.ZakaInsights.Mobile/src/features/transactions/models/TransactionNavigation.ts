@@ -1,5 +1,5 @@
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { TransactionFilterState, TransactionRecord, TransactionSummary } from './TransactionApiTypes';
+import { TransactionFilterState, TransactionOverrideRule, TransactionRecord, TransactionSummary } from './TransactionApiTypes';
 
 export type TransactionStackParamList = {
   Ledger: { filter?: TransactionFilterState } | undefined;
@@ -14,7 +14,8 @@ export type TransactionStackParamList = {
   CategoryBreakdown: { category: string; month: string };
   TransactionCategories: { month?: string } | undefined;
   GroupingCategory: { categoryId: number; month: string };
-  FutureOverrides: undefined;
+  FutureOverrides: { cancelledRule?: Pick<TransactionOverrideRule, 'provider' | 'id'> } | undefined;
+  FutureOverrideDetail: { rule: TransactionOverrideRule };
 };
 
 export type TransactionScreenProps<RouteName extends keyof TransactionStackParamList> = NativeStackScreenProps<
