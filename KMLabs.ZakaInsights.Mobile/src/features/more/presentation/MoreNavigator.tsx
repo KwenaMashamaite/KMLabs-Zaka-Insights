@@ -10,6 +10,7 @@ import { ProfileView } from '../../auth/presentation/ProfileView';
 import { ProfileApiClient } from '../../auth/services/ProfileApiClient';
 import { AccountsPortfolioView } from '../../accounts/presentation/AccountsPortfolioView';
 import { TransactionsApiClient } from '../../transactions/services/TransactionsApiClient';
+import { BudgetReportHistoryView } from '../../reports/presentation/BudgetReportHistoryView';
 import { BudgetReportSnapshotView } from '../../reports/presentation/BudgetReportSnapshotView';
 import { BudgetReportsClient } from '../../reports/services/BudgetReportsClient';
 import { BudgetsApiClient } from '../../budgets/services/BudgetsApiClient';
@@ -54,9 +55,15 @@ export function MoreNavigator({ session, onProfileSaved }: MoreNavigatorProps) {
       <Stack.Screen name="Chat">{({ navigation }) => <FinancialChatView client={chatClient} onBack={navigation.goBack} />}</Stack.Screen>
       <Stack.Screen name="Documents">{({ navigation }) => <DocumentAccessView client={passwordClient} onBack={navigation.goBack} />}</Stack.Screen>
       <Stack.Screen name="Accounts">{({ navigation }) => <AccountsPortfolioView client={accountsClient} onBack={navigation.goBack} />}</Stack.Screen>
+      <Stack.Screen name="BudgetReportHistory">{({ navigation }) => {
+        const tabs = navigation.getParent() as BottomTabNavigationProp<MainTabParamList> | undefined;
+        return <BudgetReportHistoryView client={reportsClient} budgets={budgetClient} onBack={navigation.goBack}
+          onOpen={(budget) => tabs?.navigate('Budgets', { screen: 'ManagedBudgetItems', params: { budget }, initial: false })} />;
+      }}</Stack.Screen>
       <Stack.Screen name="Reports">{({ navigation }) => {
         const tabs = navigation.getParent() as BottomTabNavigationProp<MainTabParamList> | undefined;
         return <BudgetReportSnapshotView client={reportsClient} budgets={budgetClient} onBack={navigation.goBack}
+          onHistory={() => navigation.navigate('BudgetReportHistory')}
           onOpenBudget={(budget, item) => {
             if (item) tabs?.navigate('Budgets', { screen: 'BudgetItemDetail', params: { budget, budgetItem: item }, initial: false });
             else tabs?.navigate('Budgets', { screen: 'ManagedBudgetItems', params: { budget }, initial: false });

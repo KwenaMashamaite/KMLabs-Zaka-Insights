@@ -25,6 +25,7 @@ interface BudgetReportSnapshotViewProps {
   client: BudgetReportsClient;
   budgets: Pick<IBudgetsApiClient, 'getBudgets' | 'getBudgetItems'>;
   onBack: () => void;
+  onHistory: () => void;
   onOpenBudget: (budget: Budget, item?: BudgetItem) => void;
 }
 
@@ -33,7 +34,7 @@ const month = new Intl.DateTimeFormat('en-ZA', { month: 'long', year: 'numeric',
 const monthLabel = (date: string) => month.format(new Date(date.slice(0, 7) + '-01T12:00:00Z'));
 const periodLabel = ({ periodStartDate, periodEndDate }: ReportPeriod) => periodStartDate.slice(0, 10) + ' to ' + periodEndDate.slice(0, 10);
 
-export function BudgetReportSnapshotView({ client, budgets, onBack, onOpenBudget }: BudgetReportSnapshotViewProps) {
+export function BudgetReportSnapshotView({ client, budgets, onBack, onHistory, onOpenBudget }: BudgetReportSnapshotViewProps) {
   const { colors } = useAppTheme();
   const requested = useRef<ReportPeriod | undefined>(undefined);
   const [picker, setPicker] = useState<'month' | 'period'>();
@@ -88,7 +89,8 @@ export function BudgetReportSnapshotView({ client, budgets, onBack, onOpenBudget
   }
 
   return (
-    <Screen backdrop="home" header={<ScreenHeader title="Budget reports" subtitle="Monthly snapshot" onBack={onBack} />} refreshControl={refreshControl}>
+    <Screen backdrop="home" header={<ScreenHeader title="Budget reports" subtitle="Monthly snapshot" onBack={onBack}
+      action={<ActionButton label="History" variant="secondary" onPress={onHistory} />} />} refreshControl={refreshControl}>
       <View style={styles.stack}>
         <SelectField label="Report month" value={selected ? monthLabel(selected.month) : 'No report month'} expanded={picker === 'month'}
           disabled={!months.length || state.activity !== 'idle' || opening !== undefined} onPress={() => setPicker('month')} />
