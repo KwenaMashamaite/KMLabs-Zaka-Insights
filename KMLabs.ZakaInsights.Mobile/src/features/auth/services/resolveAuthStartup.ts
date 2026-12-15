@@ -9,21 +9,16 @@ export interface AuthStartupDependencies {
 
 export type AuthStartupDecision = 'restored' | 'biometric' | 'login' | 'welcome';
 
-/** Restores the session before checking whether a native biometric prompt is appropriate. */
+/** Requires biometric sign-in before any session restoration when the user has opted in. */
 export async function resolveAuthStartup(dependencies: AuthStartupDependencies): Promise<AuthStartupDecision> {
+  if (await dependencies.isBiometricEnabled()) {
+    const availability = await dependencies.getAvailability();
+    return availability.isAvailable ? 'biometric' : 'login';
+  }
+
   if (await dependencies.restoreSession()) {
     return 'restored';
   }
 
-  const [availability, enabled, hasAccount] = await Promise.all([
-    dependencies.getAvailability(),
-    dependencies.isBiometricEnabled(),
-    dependencies.hasAccountData(),
-  ]);
-
-  if (availability.isAvailable && enabled) {
-    return 'biometric';
-  }
-
-  return enabled || hasAccount ? 'login' : 'welcome';
+  return await dependencies.hasAccountData() ? 'login' : 'welcome';
 }

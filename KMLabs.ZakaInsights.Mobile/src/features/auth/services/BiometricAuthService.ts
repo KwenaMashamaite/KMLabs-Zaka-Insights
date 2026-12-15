@@ -24,6 +24,13 @@ export class BiometricAuthenticationCancelledError extends Error {
   }
 }
 
+export class BiometricPreferenceReadError extends Error {
+  public constructor() {
+    super('Secure sign-in preferences could not be read.');
+    this.name = 'BiometricPreferenceReadError';
+  }
+}
+
 function isCancellationError(error: unknown): boolean {
   return error instanceof Error && /user[_ ]?cancel|cancelled|canceled/i.test(error.message);
 }
@@ -55,6 +62,7 @@ function getBiometricLabel(types: LocalAuthentication.AuthenticationType[]): { k
 export interface IBiometricAuthService {
   getAvailability(): Promise<BiometricAvailability>;
   isEnabled(): Promise<boolean>;
+  isEnabledForStartup(): Promise<boolean>;
   hasAccountData(): Promise<boolean>;
   rememberAccount(): Promise<void>;
   saveCredential(credential: BiometricCredential): Promise<void>;
@@ -85,9 +93,17 @@ export class BiometricAuthService implements IBiometricAuthService {
     }
   }
 
-  public async isEnabled(): Promise<boolean> {
+  public async isEnabledForStartup(): Promise<boolean> {
     try {
       return (await SecureStore.getItemAsync(enabledKey)) === 'true';
+    } catch {
+      throw new BiometricPreferenceReadError();
+    }
+  }
+
+  public async isEnabled(): Promise<boolean> {
+    try {
+      return await this.isEnabledForStartup();
     } catch {
       return false;
     }
