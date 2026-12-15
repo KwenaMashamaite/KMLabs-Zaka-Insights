@@ -41,7 +41,8 @@
     "test:feedback": "node --test tests/loadController.test.mjs",
     "test:more": "node --test tests/moreMenuNavigation.test.mjs",
     "test:startup": "node --test tests/authStartup.test.mjs",
-    "test:intro": "node --test tests/introWalkthrough.test.mjs"
+    "test:intro": "node --test tests/introWalkthrough.test.mjs",
+    "test:login": "node --test tests/loginSignIn.test.mjs"
   },
   "private": true
 }
