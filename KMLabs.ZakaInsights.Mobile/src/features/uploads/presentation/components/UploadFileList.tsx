@@ -1,26 +1,61 @@
-import { Pressable, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
+import { ActionButton } from '../../../../shared/components/ActionButton';
+import { ControlIcon } from '../../../../shared/components/ControlIcon';
+import { Panel } from '../../../../shared/components/Panel';
+import { FeedbackNotice } from '../../../../shared/feedback/FeedbackNotice';
+import { useAppTheme } from '../../../../theme/AppThemeProvider';
+import { spacing, typography } from '../../../../theme/layoutTokens';
 import { UploadFile, UploadMode } from '../../models/UploadApiTypes';
-import { UploadGlyph } from './UploadGlyph';
-import { UploadStyles } from '../uploadStyles';
+import { maxUploadFiles } from '../../models/uploadQueue';
 
 interface UploadFileListProps {
   files: UploadFile[];
   mode: UploadMode;
   onAddMore: () => void;
   onClear: () => void;
-  onRemove: (index: number) => void;
-  styles: UploadStyles;
+  onRemove: (file: UploadFile) => void;
+  busy?: boolean;
+  disabled?: boolean;
 }
 
 function formatSize(size?: number | null): string {
-  if (!size || size < 1024) {
-    return size ? `${size} B` : 'Size unavailable';
-  }
-
+  if (size == null || !Number.isFinite(size)) return 'Size unavailable';
+  if (size < 1024) return `${size} B`;
   return size < 1024 * 1024 ? `${Math.round(size / 1024)} KB` : `${(size / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-export function UploadFileList({ files, mode, onAddMore, onClear, onRemove, styles }: UploadFileListProps) {
-  const type = mode === 'transactions' ? 'CSV' : 'PDF';
-  return <View style={styles.fileList}><View style={styles.fileListHeader}><Text style={styles.fileListTitle}>{files.length} {files.length === 1 ? 'file' : 'files'} selected</Text><Pressable onPress={onClear}><Text style={styles.clearText}>Clear</Text></Pressable></View>{files.map((file, index) => <View key={`${file.uri}-${index}`} style={styles.fileRow}><View style={styles.fileType}><Text style={styles.fileTypeText}>{type}</Text></View><View style={styles.fileCopy}><Text style={styles.fileName}>{file.name}</Text><Text style={styles.fileMeta}>{type} · {formatSize(file.size)}</Text></View><Pressable accessibilityLabel={`Remove ${file.name}`} onPress={() => onRemove(index)} style={styles.removeFile}><Text style={styles.removeFileText}>×</Text></Pressable></View>)}<Pressable onPress={onAddMore} style={styles.addMore}><UploadGlyph size={17} styles={styles} /><Text style={styles.addMoreText}>{mode === 'transactions' ? 'Add another CSV file' : mode === 'statements' ? 'Add more PDF statements' : 'Add more PDF payslips'}</Text></Pressable></View>;
+export function UploadFileList({ files, mode, onAddMore, onClear, onRemove, busy, disabled }: UploadFileListProps) {
+  const { colors } = useAppTheme();
+  const format = mode === 'transactions' ? 'CSV' : 'PDF';
+  const limit = files.length >= maxUploadFiles;
+
+  return (
+    <View style={styles.list}>
+      {limit ? <FeedbackNotice title="20-file limit reached" message="Remove a file before adding another." tone="warning" compact /> : null}
+      <View style={styles.heading}>
+        <Text accessibilityRole="header" style={[typography.contentHeading, styles.copy, { color: colors.text }]}>Selected files · {files.length}</Text>
+        <ActionButton label="Clear all" variant="text" onPress={onClear} disabled={disabled || busy} />
+      </View>
+      {files.map((file) => (
+        <Panel key={file.uri} style={styles.row}>
+          <ControlIcon name="receipt" color={colors.muted} />
+          <View style={styles.copy}>
+            <Text style={[typography.bodyLarge, { color: colors.text }]}>{file.name}</Text>
+            <Text style={[typography.caption, { color: colors.muted }]}>{format} · {formatSize(file.size)}</Text>
+          </View>
+          <ActionButton label="Remove" accessibilityLabel={`Remove ${file.name}`} onPress={() => onRemove(file)}
+            variant="text" disabled={disabled || busy} />
+        </Panel>
+      ))}
+      <ActionButton label={busy ? 'Opening file picker…' : 'Add more files'} icon="upload" onPress={onAddMore}
+        variant="secondary" busy={busy} disabled={disabled || limit} />
+    </View>
+  );
 }
+
+const styles = StyleSheet.create({
+  list: { gap: spacing.sm },
+  heading: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm },
+  copy: { flexGrow: 1, flexShrink: 1, flexBasis: 96 },
+});

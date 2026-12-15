@@ -1,42 +1,35 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
+import { ActionButton } from '../../../../shared/components/ActionButton';
+import { ControlIcon } from '../../../../shared/components/ControlIcon';
 import { Panel } from '../../../../shared/components/Panel';
-import { spacing } from '../../../../theme/layoutTokens';
+import { useAppTheme } from '../../../../theme/AppThemeProvider';
+import { radius, spacing, typography } from '../../../../theme/layoutTokens';
 import { UploadMode } from '../../models/UploadApiTypes';
-import { UploadGlyph } from './UploadGlyph';
-import { UploadStyles } from '../uploadStyles';
+import { uploadTypeDetails } from '../../models/uploadOptions';
+import { maxUploadFiles } from '../../models/uploadQueue';
 
 interface UploadDropZoneProps {
   mode: UploadMode;
   onPress: () => void;
-  compact?: boolean;
-  styles: UploadStyles;
+  busy?: boolean;
+  disabled?: boolean;
 }
 
-function titleFor(mode: UploadMode): string {
-  return mode === 'statements' ? 'Choose statements' : mode === 'transactions' ? 'Choose transactions CSV' : 'Choose payslips';
-}
-
-function helpFor(mode: UploadMode): string {
-  return mode === 'transactions' ? 'CSV transaction files · Up to 20 files' : 'PDF ' + (mode === 'statements' ? 'statements' : 'payslips') + ' · Up to 20 files';
-}
-
-export function UploadDropZone({ mode, onPress, compact = false, styles }: UploadDropZoneProps) {
-  if (compact) {
-    return <Pressable accessibilityRole="button" onPress={onPress} style={styles.compactDropZone}><View style={styles.uploadAvatar}><UploadGlyph size={19} styles={styles} /></View><View style={styles.compactDropCopy}><Text style={styles.compactDropTitle}>{titleFor(mode)}</Text><Text style={styles.dropHelp}>{helpFor(mode)}</Text></View></Pressable>;
-  }
+export function UploadDropZone({ mode, onPress, busy, disabled }: UploadDropZoneProps) {
+  const { colors } = useAppTheme();
 
   return (
-    <Pressable accessibilityRole="button" onPress={onPress}>
-      <Panel variant="dashed" style={layout.dropZone}>
-        <View style={styles.uploadAvatar}><UploadGlyph styles={styles} /></View>
-        <Text style={styles.dropTitle}>{titleFor(mode)}</Text>
-        <Text style={styles.dropHelp}>{helpFor(mode)}</Text>
-        <View style={styles.browseButton}><Text style={styles.browseButtonText}>Browse files</Text></View>
-      </Panel>
-    </Pressable>
+    <Panel style={styles.panel}>
+      <View style={[styles.icon, { backgroundColor: colors.surfaceRaised }]}><ControlIcon name="upload" color={colors.text} /></View>
+      <Text accessibilityRole="header" style={[typography.contentHeading, { color: colors.text }]}>Choose files</Text>
+      <Text style={[typography.body, { color: colors.muted }]}>{uploadTypeDetails[mode].format} from the selected provider. Add up to {maxUploadFiles} files.</Text>
+      <ActionButton label={busy ? 'Opening file picker…' : 'Browse files'} onPress={onPress} busy={busy} disabled={disabled} variant="secondary" style={styles.button} />
+    </Panel>
   );
 }
 
-const layout = StyleSheet.create({
-  dropZone: { alignItems: 'center', justifyContent: 'center', minHeight: 268, padding: spacing.xl },
+const styles = StyleSheet.create({
+  panel: { gap: spacing.sm },
+  icon: { height: 38, width: 38, borderRadius: radius.sm, alignItems: 'center', justifyContent: 'center' },
+  button: { alignSelf: 'flex-start' },
 });

@@ -3,6 +3,7 @@ import { ApiHttpError } from '../../../shared/http/ApiHttpError';
 import { ApiHttpResponse } from '../../../shared/http/models/ApiHttpResponse';
 import { DocumentPasswordStatus, UpdateDocumentPasswordRequest, UploadApiResponse, UploadFile, UploadFileResult, UploadMode } from '../models/UploadApiTypes';
 import { IUploadsApiClient } from './IUploadsApiClient';
+import { queueFileType } from '../models/uploadQueue';
 import { supportsUploadProvider } from '../models/uploadOptions';
 
 export class UploadsApiError extends Error {
@@ -32,11 +33,13 @@ export class UploadsApiClient implements IUploadsApiClient {
 
   public async uploadFile(mode: UploadMode, providerId: string, file: UploadFile, signal: AbortSignal): Promise<UploadFileResult> {
     if (!supportsUploadProvider(mode, providerId)) throw new UploadsApiError('This provider does not support the selected upload type.', 400);
+    const type = queueFileType(mode, file);
+    if (!type) throw new UploadsApiError('This file format is not supported for the selected upload type.', 400);
     const formData = new FormData();
     formData.append('file', {
       uri: file.uri,
       name: file.name,
-      type: file.mimeType || (mode === 'transactions' ? 'text/csv' : 'application/pdf'),
+      type,
     } as unknown as Blob);
 
     const response = await this.requestMultipart(this.getUploadPath(mode, providerId), formData, signal);
