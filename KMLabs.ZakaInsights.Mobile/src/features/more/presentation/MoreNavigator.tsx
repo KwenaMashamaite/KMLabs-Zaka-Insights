@@ -1,3 +1,7 @@
+import { useMemo } from 'react';
+import { createAuthenticatedApiHttpClient } from '../../../shared/http/apiHttpClientFactory';
+import { SettingsSection, SettingsWorkspace } from '../../settings/presentation/SettingsWorkspace';
+import { SettingsReadClient } from '../../settings/services/SettingsReadClient';
 import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import type { MainTabParamList } from '../../../application/navigation/navigationTypes';
 import { InsightsOverviewView } from '../../insights/presentation/InsightsOverviewView';
@@ -16,6 +20,7 @@ interface MoreNavigatorProps {
 }
 
 export function MoreNavigator({ session }: MoreNavigatorProps) {
+  const settingsClient = useMemo(() => new SettingsReadClient(createAuthenticatedApiHttpClient(session.accessToken)), [session.accessToken]);
   const reducedMotion = useReducedMotion();
   return (
     <Stack.Navigator initialRouteName="Uploads" screenOptions={{ animation: reducedMotion ? 'none' : 'slide_from_right', headerShown: false }}>
@@ -25,6 +30,10 @@ export function MoreNavigator({ session }: MoreNavigatorProps) {
       <Stack.Screen name="Salary">
         {() => <SalaryNavigator session={session} />}
       </Stack.Screen>
+      <Stack.Screen name="Settings">{({ navigation }) => <SettingsWorkspace client={settingsClient} onBack={navigation.goBack}
+        onOpen={(id, featureNames) => navigation.navigate('SettingsSection', { id, featureNames })} />}</Stack.Screen>
+      <Stack.Screen name="SettingsSection">{({ navigation, route }) => <SettingsSection client={settingsClient}
+        id={route.params.id} featureNames={route.params.featureNames} onBack={navigation.goBack} />}</Stack.Screen>
       <Stack.Screen name="Insights">
         {({ navigation }) => {
           const tabs = navigation.getParent() as BottomTabNavigationProp<MainTabParamList> | undefined;

@@ -9,7 +9,7 @@ const tabOptions = {
   routeParamList: {},
   routeGetIdList: {},
 };
-const stackOptions = { routeNames: ['Uploads', 'Salary', 'Insights'], routeParamList: {}, routeGetIdList: {} };
+const stackOptions = { routeNames: ['Uploads', 'Salary', 'Insights', 'Settings', 'SettingsSection'], routeParamList: {}, routeGetIdList: {} };
 
 test('highlights the actual More destination including nested salary screens', () => {
   const tabs = TabRouter({ initialRouteName: 'Home' });
@@ -54,9 +54,10 @@ test('only working destinations have routes and unavailable entries remain infor
     ['salary', 'Salary'],
     ['uploads', 'Uploads'],
     ['insights', 'Insights'],
+    ['settings', 'Settings'],
   ]);
   assert.deepEqual(options.filter((option) => option.kind === 'unavailable').map((option) => option.id), [
-    'documents', 'accounts', 'profile', 'settings', 'about',
+    'documents', 'accounts', 'profile', 'about',
   ]);
   assert.deepEqual(options.filter((option) => option.kind === 'action').map((option) => option.id), ['signout']);
 });
@@ -64,7 +65,7 @@ test('opens all registered stack routes from the menu destinations', () => {
   const stack = StackRouter({ initialRouteName: 'Uploads' });
   let state = stack.getInitialState(stackOptions);
 
-  for (const destination of ['salary', 'uploads', 'insights']) {
+  for (const destination of ['salary', 'uploads', 'insights', 'settings']) {
     const screen = getMoreDestinationRoute(destination);
     state = stack.getStateForAction(state, CommonActions.navigate(screen, undefined, { pop: true }), stackOptions);
     assert.equal(state.routes[state.index].name, screen);
@@ -73,4 +74,8 @@ test('opens all registered stack routes from the menu destinations', () => {
       routes: [{ name: 'More', state }],
     }), destination);
   }
+});
+
+test('keeps Settings active on a section route', () => {
+  assert.equal(getActiveMoreDestination({ index: 0, routes: [{ name: 'More', state: { routes: [{ name: 'SettingsSection' }] } }] }), 'settings');
 });

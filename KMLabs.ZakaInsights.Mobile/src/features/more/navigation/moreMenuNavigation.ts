@@ -1,10 +1,11 @@
 import type { MoreDestinationId } from '../models/MoreMenuOption';
 import type { MoreStackParamList } from './MoreNavigation';
 
-const destinationRoutes: Record<MoreDestinationId, keyof MoreStackParamList> = {
+const destinationRoutes: Record<MoreDestinationId, Exclude<keyof MoreStackParamList, 'SettingsSection'>> = {
   salary: 'Salary',
   uploads: 'Uploads',
   insights: 'Insights',
+  settings: 'Settings',
 };
 
 interface TabRoute {
@@ -27,6 +28,8 @@ export function getActiveMoreDestination(state: { index: number; routes: readonl
     return 'salary';
   }
 
+  if (name === 'Settings' || name === 'SettingsSection') return 'settings';
+
   if (name === 'Insights') return 'insights';
 
   if (name === 'Uploads') {
@@ -36,6 +39,6 @@ export function getActiveMoreDestination(state: { index: number; routes: readonl
   return undefined;
 }
 
-export function getMoreDestinationRoute(destination: MoreDestinationId): keyof MoreStackParamList {
+export function getMoreDestinationRoute(destination: MoreDestinationId): Exclude<keyof MoreStackParamList, 'SettingsSection'> {
   return destinationRoutes[destination];
 }
