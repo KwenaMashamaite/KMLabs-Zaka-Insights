@@ -11,6 +11,7 @@ import { CategoryBreakdownView } from './screens/CategoryBreakdownView';
 import { DerivedCategoriesView } from './screens/DerivedCategoriesView';
 import { EditTransactionDescriptionView } from './screens/EditTransactionDescriptionView';
 import { GroupingCategoryDetailView } from './screens/GroupingCategoryDetailView';
+import { FutureOverrideDetailView } from './screens/FutureOverrideDetailView';
 import { FutureOverridesView } from './screens/FutureOverridesView';
 import { OverrideHistoryView } from './screens/OverrideHistoryView';
 import { SplitTransactionView } from './screens/SplitTransactionView';
@@ -46,6 +47,7 @@ export function TransactionsNavigator({ session }: TransactionsNavigatorProps) {
     <Stack.Screen name="CategoryBreakdown">{({ navigation, route }) => <CategoryBreakdownView category={route.params.category} client={client} month={route.params.month} navigation={navigation} routeKey={route.key} />}</Stack.Screen>
     <Stack.Screen name="TransactionCategories">{({ navigation, route }) => <TransactionCategoriesView client={client} navigation={navigation} initialMonth={route.params?.month} />}</Stack.Screen>
     <Stack.Screen name="GroupingCategory">{({ navigation, route }) => <GroupingCategoryDetailView client={client} navigation={navigation} categoryId={route.params.categoryId} month={route.params.month} routeKey={route.key} />}</Stack.Screen>
-    <Stack.Screen name="FutureOverrides">{({ navigation }) => <FutureOverridesView client={client} navigation={navigation} />}</Stack.Screen>
+    <Stack.Screen name="FutureOverrides">{({ navigation, route }) => <FutureOverridesView client={client} navigation={navigation} cancelledRule={route.params?.cancelledRule} />}</Stack.Screen>
+    <Stack.Screen name="FutureOverrideDetail">{({ navigation, route }) => <FutureOverrideDetailView client={client} navigation={navigation} rule={route.params.rule} />}</Stack.Screen>
   </Stack.Navigator></TransactionChangesProvider>;
 }
