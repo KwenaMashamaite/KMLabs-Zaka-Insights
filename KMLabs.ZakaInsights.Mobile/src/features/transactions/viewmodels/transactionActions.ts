@@ -2,8 +2,8 @@ import type { TransactionRecord } from '../models/TransactionApiTypes';
 import type { ITransactionsApiClient } from '../services/ITransactionsApiClient';
 import { absoluteAmountFor, monthEnd, monthStart } from './transactionFormatting';
 
-export type TransactionAction = 'split' | 'splitLines' | 'editSplitLine' | 'description' | 'category' | 'history' | 'details' | 'revertDescription' | 'revertCategory';
-export type TransactionActionRoute = 'Split' | 'EditDescription' | 'ChangeCategory' | 'OverrideHistory' | 'Details';
+export type TransactionAction = 'split' | 'splitLines' | 'editSplitLine' | 'description' | 'name' | 'category' | 'history' | 'details' | 'revertDescription' | 'revertCategory';
+export type TransactionActionRoute = 'Split' | 'EditDescription' | 'EditName' | 'ChangeCategory' | 'OverrideHistory' | 'Details';
 
 export function availableTransactionActions(transaction: TransactionRecord): TransactionAction[] {
   const actions: TransactionAction[] = [];
@@ -15,7 +15,7 @@ export function availableTransactionActions(transaction: TransactionRecord): Tra
     } else if (absoluteAmountFor(transaction) >= 0.02) {
       actions.push('split');
     }
-    actions.push('description', 'category');
+    actions.push('description', 'name', 'category');
     if (transaction.descriptionOverride?.trim()) {
       actions.push('revertDescription');
     }
@@ -32,6 +32,7 @@ function actionRoute(action: TransactionAction): TransactionActionRoute | undefi
     case 'split':
     case 'editSplitLine': return 'Split';
     case 'description': return 'EditDescription';
+    case 'name': return 'EditName';
     case 'category': return 'ChangeCategory';
     case 'history': return 'OverrideHistory';
     case 'details': return 'Details';

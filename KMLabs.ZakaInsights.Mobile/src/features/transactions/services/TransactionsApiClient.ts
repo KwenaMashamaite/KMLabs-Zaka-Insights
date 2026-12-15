@@ -1,3 +1,4 @@
+import type { UpdateNameRuleRequest } from '../models/UpdateNameRuleRequest';
 import type { PersonalTransferRule } from '../models/PersonalTransferRule';
 import type { SystemTransferRule } from '../models/SystemTransferRule';
 import { ApiHttpClient } from '../../../shared/http/ApiHttpClient';
@@ -75,8 +76,16 @@ export class TransactionsApiClient implements ITransactionsApiClient {
     await this.mutate(`/api/financial-data/providers/${encodeURIComponent(provider)}/transaction-override-rules/${ruleId}`, 'DELETE', undefined, signal);
   }
 
+  public async updateNameRule(provider: string, id: number, request: UpdateNameRuleRequest, signal: AbortSignal): Promise<void> {
+    await this.mutate(`/api/financial-data/providers/${encodeURIComponent(provider)}/transaction-name-rules/${id}`, 'PUT', request, signal);
+  }
+
+  public async deleteNameRule(provider: string, id: number, signal: AbortSignal): Promise<void> {
+    await this.mutate(`/api/financial-data/providers/${encodeURIComponent(provider)}/transaction-name-rules/${id}`, 'DELETE', undefined, signal);
+  }
+
   public async getNameRules(signal: AbortSignal): Promise<TransactionNameRule[]> {
-    return this.requireData(await this.request<TransactionNameRule[]>('/api/financial-data/transaction-name-rules', 'GET', undefined, signal), 'Description rules were not returned by the API.');
+    return this.requireData(await this.request<TransactionNameRule[]>('/api/financial-data/transaction-name-rules', 'GET', undefined, signal), 'Transaction name rules were not returned by the API.');
   }
 
   public async updateDescriptionOverride(provider: string, transactionId: number, request: UpdateDescriptionOverrideRequest, signal: AbortSignal): Promise<TransactionRecord> {

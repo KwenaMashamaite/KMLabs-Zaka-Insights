@@ -89,7 +89,7 @@ export function CategoryBreakdownView({ client, navigation, category, month, rou
       {sheet.transaction ? <TransactionActionSheet key={ledgerRowKey(sheet.transaction)} client={client} transaction={sheet.transaction}
         onClose={() => sheet.close()} onNavigate={(route, transaction) => {
           sheet.close(false);
-          if (route === 'EditDescription' || route === 'ChangeCategory' || route === 'Split') {
+          if (route === 'EditName' || route === 'EditDescription' || route === 'ChangeCategory' || route === 'Split') {
             navigation.navigate(route, { transaction, originRouteKey: routeKey });
           } else {
             navigation.navigate(route, { transaction });

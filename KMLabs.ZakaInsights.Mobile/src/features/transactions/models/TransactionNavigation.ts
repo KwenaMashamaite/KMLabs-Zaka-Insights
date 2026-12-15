@@ -9,6 +9,8 @@ export type TransactionStackParamList = {
   Summary: { filter: TransactionFilterState; summaries: TransactionSummary[]; searchActive: boolean };
   Details: { transaction: TransactionRecord };
   ChangeCategory: { transaction: TransactionRecord; originRouteKey: string };
+  TransactionNames: { originRouteKey: string };
+  EditName: { transaction: TransactionRecord; originRouteKey: string };
   EditDescription: { transaction: TransactionRecord; originRouteKey: string };
   Split: { transaction: TransactionRecord; originRouteKey: string };
   OverrideHistory: { transaction: TransactionRecord };
