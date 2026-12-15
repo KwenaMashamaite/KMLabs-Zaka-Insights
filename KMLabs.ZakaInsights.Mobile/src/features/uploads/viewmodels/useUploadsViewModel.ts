@@ -1,19 +1,23 @@
 import * as DocumentPicker from 'expo-document-picker';
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { UploadFile, UploadFileResult, UploadMode } from '../models/UploadApiTypes';
-import { defaultProviderId, uploadProviders } from '../models/uploadOptions';
+import { useCallback, useMemo, useState } from 'react';
+import { useLoadBoundary } from '../../../shared/feedback/useLoadBoundary';
+import type { LoadSnapshot } from '../../../shared/feedback/LoadController';
+import { DocumentPasswordStatus, UploadFile, UploadFileResult, UploadMode } from '../models/UploadApiTypes';
+import { defaultProviderId, supportsUploadProvider, uploadProviders, uploadTypeDetails } from '../models/uploadOptions';
 import { IUploadsApiClient } from '../services/IUploadsApiClient';
 import { useUploadRequestState } from './useUploadRequestState';
 
 export interface UploadsViewModel {
   mode: UploadMode;
   providerId: string;
-  providerLabel: string;
+  passwordStatus: LoadSnapshot<DocumentPasswordStatus>;
+  refreshPasswordStatus: () => Promise<void>;
   providers: typeof uploadProviders[UploadMode];
   files: UploadFile[];
   fileResults: UploadFileResult[];
   isLoadingPasswordStatus: boolean;
   isPasswordRequired: boolean;
+  canUpload: boolean;
   isUploading: boolean;
   error: string | null;
   statusMessage: string | null;
@@ -27,10 +31,6 @@ export interface UploadsViewModel {
 }
 
 const MAX_FILE_COUNT = 20;
-
-function acceptedTypes(mode: UploadMode): string[] {
-  return mode === 'transactions' ? ['text/csv', 'text/comma-separated-values', 'application/vnd.ms-excel'] : ['application/pdf'];
-}
 
 function uploadFailureMessage(mode: UploadMode, importedCount: number, failedCount: number, totalCount: number): string {
   const singular = mode === 'statements' ? 'statement' : mode === 'transactions' ? 'transaction file' : 'payslip';
@@ -52,23 +52,19 @@ export function useUploadsViewModel(client: IUploadsApiClient): UploadsViewModel
   const [providerId, setProviderId] = useState(defaultProviderId('statements'));
   const [files, setFiles] = useState<UploadFile[]>([]);
   const [fileResults, setFileResults] = useState<UploadFileResult[]>([]);
-  const [isLoadingPasswordStatus, setIsLoadingPasswordStatus] = useState(true);
-  const [isPasswordRequired, setIsPasswordRequired] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [selectionError, setSelectionError] = useState<string | null>(null);
   const request = useUploadRequestState();
 
-  useEffect(() => {
-    setIsLoadingPasswordStatus(true);
-    void request.run(async (signal) => {
-      const status = await client.getDocumentPasswordStatus(signal);
-      setIsPasswordRequired(!status.isSet);
-      return status;
-    }).finally(() => setIsLoadingPasswordStatus(false));
-  }, [client, request.run]);
+  const loadPasswordStatus = useCallback((signal: AbortSignal) => client.getDocumentPasswordStatus(signal), [client]);
+  const passwordStatus = useLoadBoundary('uploads-password-status', loadPasswordStatus);
+  const isLoadingPasswordStatus = passwordStatus.activity !== 'idle';
+  const isPasswordRequired = passwordStatus.data?.isSet === false && passwordStatus.failure === null;
+  const canUpload = passwordStatus.data?.isSet === true && !isLoadingPasswordStatus && !passwordStatus.failure &&
+    !request.isLoading && files.length > 0 && supportsUploadProvider(mode, providerId);
 
   const setMode = useCallback((nextMode: UploadMode) => {
-    if (nextMode === mode) {
+    if (nextMode === mode || request.isLoading) {
       return;
     }
 
@@ -78,10 +74,10 @@ export function useUploadsViewModel(client: IUploadsApiClient): UploadsViewModel
     setFileResults([]);
     setStatusMessage(null);
     setSelectionError(null);
-  }, [mode]);
+  }, [mode, request.isLoading]);
 
   const setProvider = useCallback((nextProviderId: string) => {
-    if (nextProviderId === providerId) {
+    if (nextProviderId === providerId || request.isLoading || !supportsUploadProvider(mode, nextProviderId)) {
       return;
     }
 
@@ -90,7 +86,7 @@ export function useUploadsViewModel(client: IUploadsApiClient): UploadsViewModel
     setFileResults([]);
     setStatusMessage(null);
     setSelectionError(null);
-  }, [providerId]);
+  }, [mode, providerId, request.isLoading]);
 
   const pickFiles = useCallback(async () => {
     setSelectionError(null);
@@ -99,7 +95,7 @@ export function useUploadsViewModel(client: IUploadsApiClient): UploadsViewModel
       const result = await DocumentPicker.getDocumentAsync({
         copyToCacheDirectory: true,
         multiple: true,
-        type: acceptedTypes(mode),
+        type: uploadTypeDetails[mode].mimeTypes,
       });
 
       if (result.canceled) {
@@ -135,15 +131,7 @@ export function useUploadsViewModel(client: IUploadsApiClient): UploadsViewModel
   }, []);
 
   const upload = useCallback(async () => {
-    if (isPasswordRequired) {
-      setStatusMessage('Set a document password before uploading documents.');
-      return false;
-    }
-
-    if (files.length === 0) {
-      setStatusMessage('Choose at least one document before uploading.');
-      return false;
-    }
+    if (!canUpload) return false;
 
     setStatusMessage(null);
     setSelectionError(null);
@@ -178,19 +166,21 @@ export function useUploadsViewModel(client: IUploadsApiClient): UploadsViewModel
     });
 
     return Boolean(result?.some((item) => item.success));
-  }, [client, files, isPasswordRequired, mode, providerId, request.run]);
+  }, [canUpload, client, files, mode, providerId, request.run]);
 
   const providers = uploadProviders[mode];
   return useMemo(() => ({
     mode,
     providerId,
-    providerLabel: mode === 'payslips' ? 'Provider' : 'Bank',
+    passwordStatus,
+    refreshPasswordStatus: passwordStatus.refresh,
+    canUpload,
     providers,
     files,
     fileResults,
     isLoadingPasswordStatus,
     isPasswordRequired,
-    isUploading: request.isLoading && !isLoadingPasswordStatus,
+    isUploading: request.isLoading,
     error: selectionError ?? request.error,
     statusMessage,
     setMode,
@@ -199,6 +189,6 @@ export function useUploadsViewModel(client: IUploadsApiClient): UploadsViewModel
     removeFile,
     clearFiles,
     upload,
-    markPasswordConfigured: () => { setIsPasswordRequired(false); },
-  }), [fileResults, files, isLoadingPasswordStatus, isPasswordRequired, mode, pickFiles, providerId, providers, removeFile, request.error, request.isLoading, selectionError, setMode, setProvider, statusMessage, upload, clearFiles]);
+    markPasswordConfigured: () => { void passwordStatus.refresh(); },
+  }), [canUpload, passwordStatus, fileResults, files, isLoadingPasswordStatus, isPasswordRequired, mode, pickFiles, providerId, providers, removeFile, request.error, request.isLoading, selectionError, setMode, setProvider, statusMessage, upload, clearFiles]);
 }

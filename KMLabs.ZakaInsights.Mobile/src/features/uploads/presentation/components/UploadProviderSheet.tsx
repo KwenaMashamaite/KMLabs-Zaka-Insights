@@ -1,34 +1,55 @@
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { ActionButton } from '../../../../shared/components/ActionButton';
 import { BottomSheet } from '../../../../shared/components/BottomSheet';
-import { UploadProviderOption } from '../../models/UploadApiTypes';
-import { UploadStyles } from '../uploadStyles';
+import { ControlIcon } from '../../../../shared/components/ControlIcon';
+import { useAppTheme } from '../../../../theme/AppThemeProvider';
+import { radius, spacing, typography } from '../../../../theme/layoutTokens';
+import { UploadMode, UploadProviderOption } from '../../models/UploadApiTypes';
+import { uploadTypeDetails } from '../../models/uploadOptions';
 
 interface UploadProviderSheetProps {
   visible: boolean;
+  mode: UploadMode;
   selectedProviderId: string;
   providers: UploadProviderOption[];
-  label: string;
   onClose: () => void;
   onSelect: (providerId: string) => void;
-  styles: UploadStyles;
 }
 
-export function UploadProviderSheet({ visible, selectedProviderId, providers, label, onClose, onSelect, styles }: UploadProviderSheetProps) {
+export function UploadProviderSheet({ visible, mode, selectedProviderId, providers, onClose, onSelect }: UploadProviderSheetProps) {
+  const { colors } = useAppTheme();
+  const details = uploadTypeDetails[mode];
+
   return (
-    <BottomSheet visible={visible} title="Choose a provider" eyebrow={label} onClose={onClose}
-      footer={<ActionButton label="Cancel" variant="secondary" onPress={onClose} />}>
-      {providers.map((provider, index) => {
-        const selected = provider.id === selectedProviderId;
-        return (
-          <Pressable key={provider.id} accessibilityRole="radio" accessibilityState={{ checked: selected }}
-            onPress={() => { onSelect(provider.id); onClose(); }}
-            style={[styles.providerOption, selected && styles.providerOptionSelected, index === providers.length - 1 && styles.providerOptionLast]}>
-            <Text style={styles.providerOptionText}>{provider.name}</Text>
-            {selected ? <View style={styles.providerOptionCheck}><Text style={styles.providerOptionCheckText}>✓</Text></View> : null}
-          </Pressable>
-        );
-      })}
+    <BottomSheet visible={visible} title={details.chooserTitle} subtitle="Supported for this upload type." onClose={onClose}
+      footer={<ActionButton label="Close" variant="secondary" onPress={onClose} />}>
+      <View style={styles.list}>
+        {providers.map((provider) => {
+          const selected = provider.id === selectedProviderId;
+          return (
+            <Pressable key={provider.id} accessibilityRole="radio" accessibilityState={{ checked: selected }}
+              accessibilityLabel={`${provider.name}, ${details.format}`}
+              onPress={() => { onClose(); if (!selected) onSelect(provider.id); }}
+              style={({ pressed }) => [styles.row, {
+                backgroundColor: pressed || selected ? colors.surfaceRaised : colors.surface,
+                borderColor: selected ? colors.border : colors.softBorder,
+              }]}>
+              <ControlIcon name={mode === 'payslips' ? 'receipt' : 'bank'} color={colors.muted} />
+              <View style={styles.copy}>
+                <Text style={[typography.contentHeading, { color: colors.text }]}>{provider.name}</Text>
+                <Text style={[typography.caption, { color: colors.muted }]}>{details.format}</Text>
+              </View>
+              <ControlIcon name={selected ? 'check' : 'chevron-right'} color={colors.muted} />
+            </Pressable>
+          );
+        })}
+      </View>
     </BottomSheet>
   );
 }
+
+const styles = StyleSheet.create({
+  list: { gap: spacing.sm },
+  row: { borderRadius: radius.md, borderWidth: 1, minHeight: 54, padding: spacing.md, flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  copy: { flex: 1 },
+});

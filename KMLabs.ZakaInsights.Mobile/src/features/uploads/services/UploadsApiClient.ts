@@ -3,6 +3,7 @@ import { ApiHttpError } from '../../../shared/http/ApiHttpError';
 import { ApiHttpResponse } from '../../../shared/http/models/ApiHttpResponse';
 import { DocumentPasswordStatus, UpdateDocumentPasswordRequest, UploadApiResponse, UploadFile, UploadFileResult, UploadMode } from '../models/UploadApiTypes';
 import { IUploadsApiClient } from './IUploadsApiClient';
+import { supportsUploadProvider } from '../models/uploadOptions';
 
 export class UploadsApiError extends Error {
   public readonly statusCode: number;
@@ -30,6 +31,7 @@ export class UploadsApiClient implements IUploadsApiClient {
   }
 
   public async uploadFile(mode: UploadMode, providerId: string, file: UploadFile, signal: AbortSignal): Promise<UploadFileResult> {
+    if (!supportsUploadProvider(mode, providerId)) throw new UploadsApiError('This provider does not support the selected upload type.', 400);
     const formData = new FormData();
     formData.append('file', {
       uri: file.uri,
