@@ -40,7 +40,8 @@
     "test:signout": "node --test tests/signOutConfirmation.test.mjs",
     "test:feedback": "node --test tests/loadController.test.mjs",
     "test:more": "node --test tests/moreMenuNavigation.test.mjs",
-    "test:startup": "node --test tests/authStartup.test.mjs"
+    "test:startup": "node --test tests/authStartup.test.mjs",
+    "test:intro": "node --test tests/introWalkthrough.test.mjs"
   },
   "private": true
 }
