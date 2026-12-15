@@ -1,6 +1,9 @@
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
+export type IntroDestination = 'Welcome' | 'Login';
+
 export type AuthStackParamList = {
+  Intro: { destination: IntroDestination };
   Welcome: undefined;
   Login: undefined;
   Register: undefined;

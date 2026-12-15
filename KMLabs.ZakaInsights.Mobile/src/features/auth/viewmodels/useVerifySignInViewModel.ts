@@ -3,8 +3,13 @@ import { AuthStackNavigation } from '../models/AuthNavigation';
 import { AuthTokenResponse } from '../models/AuthApiTypes';
 import { authApiClient } from '../services/AuthApiClient';
 import { biometricAuthService } from '../services/BiometricAuthService';
-import { AuthRequestState, useAuthRequestState } from './useAuthRequestState';
+import { completeAuthenticatedSignIn } from '../services/loginBiometricPreference';
+import { normalizeVerificationCode, updateSignInVerificationChallenge, VerificationFeedback, VerificationSession } from '../services/verificationCode';
+import { notifyBiometricPreferenceError } from './notifyBiometricPreferenceError';
+import { AuthRequestState } from './useAuthRequestState';
 import { defaultOtpCodeLength } from './authValidation';
+import { useVerificationExpiry } from './useVerificationExpiry';
+import { useVerificationRequestState } from './useVerificationRequestState';
 
 interface UseVerifySignInViewModelOptions {
   email: string;
@@ -21,6 +26,12 @@ export interface VerifySignInViewModel extends AuthRequestState {
   code: string;
   otpCodeLength: number;
   otpExpiresAt: string | null;
+  codeVerified: boolean;
+  verifying: boolean;
+  resending: boolean;
+  canVerify: boolean;
+  restartRequired: boolean;
+  feedback?: VerificationFeedback;
   setCode: (value: string) => void;
   verify: () => Promise<void>;
   resend: () => Promise<void>;
@@ -28,72 +39,88 @@ export interface VerifySignInViewModel extends AuthRequestState {
 }
 
 export function useVerifySignInViewModel({
-  email,
-  maskedEmail,
   otpChallengeId: initialChallengeId,
+  maskedEmail,
   otpCodeLength: initialCodeLength,
   otpExpiresAt: initialExpiresAt,
   navigation,
   onAuthenticated,
 }: UseVerifySignInViewModelOptions): VerifySignInViewModel {
   const [code, setCodeState] = useState('');
-  const [otpChallengeId, setOtpChallengeId] = useState(initialChallengeId);
-  const [otpCodeLength, setOtpCodeLength] = useState(initialCodeLength || defaultOtpCodeLength);
-  const [otpExpiresAt, setOtpExpiresAt] = useState(initialExpiresAt);
-  const [currentMaskedEmail, setCurrentMaskedEmail] = useState(maskedEmail);
-  const requestState = useAuthRequestState();
+  const [challenge, setChallenge] = useState({
+    otpChallengeId: initialChallengeId,
+    otpCodeLength: initialCodeLength || defaultOtpCodeLength,
+    otpExpiresAt: initialExpiresAt,
+    maskedEmail,
+  });
+  const { otpChallengeId, otpCodeLength, otpExpiresAt } = challenge;
+  const [codeVerified, setCodeVerified] = useState(false);
+  const [session] = useState(() => new VerificationSession());
+  const expired = useVerificationExpiry(otpExpiresAt);
+  const requests = useVerificationRequestState();
+  const restartRequired = !codeVerified && (expired || !otpChallengeId || !!requests.feedback?.restartRequired);
+  const expiryFeedback: VerificationFeedback | undefined = restartRequired
+    ? { title: 'This sign-in code has expired', message: 'Sign in again to request a new code.', restartRequired: true, codeInvalid: true }
+    : undefined;
 
   const setCode = useCallback((value: string) => {
-    setCodeState(value.replace(/\D/g, '').slice(0, otpCodeLength));
-    requestState.clearMessages();
-  }, [otpCodeLength, requestState.clearMessages]);
+    setCodeState(normalizeVerificationCode(value, otpCodeLength));
+    requests.clearFeedback();
+  }, [otpCodeLength, requests.clearFeedback]);
 
   const verify = useCallback(async () => {
-    if (!otpChallengeId) {
-      requestState.showErrorMessage('This sign-in challenge has expired. Please sign in again.');
+    if (!codeVerified && restartRequired) {
       return;
     }
 
-    if (code.length !== otpCodeLength) {
-      requestState.showErrorMessage(`Enter the ${otpCodeLength}-digit code from your email.`);
+    if (!codeVerified && code.length !== otpCodeLength) {
+      requests.showFeedback({
+        title: 'Enter the verification code',
+        message: `Enter the ${otpCodeLength}-digit code from your email.`,
+      });
       return;
     }
 
-    await requestState.runRequest(async (signal) => {
-      const token = await authApiClient.verifySignInOtp({ otpChallengeId, code }, signal);
-      try {
-        await biometricAuthService.finalizePendingCredential();
-      } catch {
-        requestState.showNotice('You are signed in, but biometric sign-in could not be enabled on this phone.');
-      }
-      await biometricAuthService.rememberAccount();
-      await onAuthenticated(token);
+    await requests.run('verify-sign-in', async (signal) => {
+      await session.complete(
+        () => authApiClient.verifySignInOtp({ otpChallengeId, code }, signal),
+        () => setCodeVerified(true),
+        (token) => completeAuthenticatedSignIn(token, {
+          rememberAccount: () => biometricAuthService.rememberAccount(),
+          authenticate: onAuthenticated,
+          applyPreference: () => biometricAuthService.finalizePendingPreference(),
+          onPreferenceError: notifyBiometricPreferenceError,
+        }),
+      );
     });
-  }, [code, onAuthenticated, otpChallengeId, otpCodeLength, requestState, requestState.runRequest, requestState.showNotice]);
+  }, [code, codeVerified, onAuthenticated, otpChallengeId, otpCodeLength, restartRequired, requests.run, requests.showFeedback, session]);
 
   const resend = useCallback(async () => {
-    if (!otpChallengeId) {
-      requestState.showErrorMessage('This sign-in challenge has expired. Please sign in again.');
+    if (restartRequired || codeVerified) {
       return;
     }
 
-    await requestState.runRequest(async (signal) => {
+    await requests.run('resend-sign-in', async (signal) => {
       const result = await authApiClient.resendSignInOtp({ otpChallengeId }, signal);
-      setOtpChallengeId(result.otpChallengeId ?? otpChallengeId);
-      setOtpExpiresAt(result.otpExpiresAt ?? null);
-      setOtpCodeLength(result.otpCodeLength || defaultOtpCodeLength);
-      setCurrentMaskedEmail(result.maskedEmail || currentMaskedEmail);
+      setChallenge((current) => updateSignInVerificationChallenge(current, result));
+
       setCodeState('');
-      requestState.showNotice('A new verification code was sent.');
+      requests.showNotice('Check your email for the latest code.');
     });
-  }, [currentMaskedEmail, otpChallengeId, requestState, requestState.runRequest, requestState.showNotice]);
+  }, [codeVerified, otpChallengeId, requests.run, requests.showNotice, restartRequired]);
 
   return {
-    ...requestState,
-    maskedEmail: currentMaskedEmail,
+    ...requests,
+    maskedEmail: challenge.maskedEmail,
     code,
     otpCodeLength,
     otpExpiresAt,
+    codeVerified,
+    verifying: requests.activeOperation === 'verify-sign-in',
+    resending: requests.activeOperation === 'resend-sign-in',
+    canVerify: codeVerified || (!restartRequired && code.length === otpCodeLength),
+    restartRequired,
+    feedback: restartRequired ? (requests.feedback?.restartRequired ? requests.feedback : expiryFeedback) : requests.feedback,
     setCode,
     verify,
     resend,

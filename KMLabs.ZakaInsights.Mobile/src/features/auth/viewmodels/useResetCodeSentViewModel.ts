@@ -1,37 +1,38 @@
 import { useCallback } from 'react';
+import { Linking } from 'react-native';
 import { AuthStackNavigation } from '../models/AuthNavigation';
 import { authApiClient } from '../services/AuthApiClient';
-import { AuthRequestState, useAuthRequestState } from './useAuthRequestState';
+import { maskEmail } from './authValidation';
+import { usePasswordRecoveryRequests } from './usePasswordRecoveryRequests';
 
 interface UseResetCodeSentViewModelOptions {
   email: string;
   navigation: AuthStackNavigation;
 }
 
-export interface ResetCodeSentViewModel extends AuthRequestState {
-  email: string;
-  openResetPassword: () => void;
-  resend: () => Promise<void>;
-  goBack: () => void;
-  goToLogin: () => void;
-}
-
-export function useResetCodeSentViewModel({ email, navigation }: UseResetCodeSentViewModelOptions): ResetCodeSentViewModel {
-  const requestState = useAuthRequestState();
+export function useResetCodeSentViewModel({ email, navigation }: UseResetCodeSentViewModelOptions) {
+  const requests = usePasswordRecoveryRequests();
 
   const resend = useCallback(async () => {
-    await requestState.runRequest(async (signal) => {
+    await requests.run('request-code', async (signal) => {
       await authApiClient.requestPasswordReset({ email }, signal);
-      requestState.showNotice('A new reset code was sent to your email.');
+      requests.setNotice('If an account matches, a new code will be sent.');
     });
-  }, [email, requestState, requestState.runRequest, requestState.showNotice]);
+  }, [email, requests.run, requests.setNotice]);
+
+  const openEmail = useCallback(async () => {
+    await requests.run('open-email', async () => {
+      await Linking.openURL('mailto:');
+    });
+  }, [requests.run]);
 
   return {
-    ...requestState,
-    email,
+    ...requests,
+    maskedEmail: maskEmail(email),
     openResetPassword: () => navigation.replace('ResetPassword', { email }),
     resend,
-    goBack: () => navigation.replace('ForgotPassword'),
+    openEmail,
+    changeEmail: () => navigation.replace('ForgotPassword'),
     goToLogin: () => navigation.replace('Login'),
   };
 }

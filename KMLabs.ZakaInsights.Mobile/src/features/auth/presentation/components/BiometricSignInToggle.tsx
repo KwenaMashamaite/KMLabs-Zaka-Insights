@@ -1,29 +1,50 @@
-import { Pressable, Text, View } from 'react-native';
-import { AuthStyles } from '../authStyles';
+import { StyleSheet, Switch, Text, View } from 'react-native';
+import { useAppTheme } from '../../../../theme/AppThemeProvider';
+import { radius, spacing, typography } from '../../../../theme/layoutTokens';
 
 interface BiometricSignInToggleProps {
   label: string;
   selected: boolean;
-  onToggle: () => void;
-  styles: AuthStyles;
+  disabled: boolean;
+  onToggle: (selected: boolean) => void;
 }
 
-export function BiometricSignInToggle({ label, selected, onToggle, styles }: BiometricSignInToggleProps) {
+export function BiometricSignInToggle({ label, selected, disabled, onToggle }: BiometricSignInToggleProps) {
+  const { colors } = useAppTheme();
+
   return (
-    <Pressable
-      accessibilityLabel={`Use ${label} for future sign-ins`}
-      accessibilityRole="checkbox"
-      accessibilityState={{ checked: selected }}
-      onPress={onToggle}
-      style={styles.biometricOption}
-    >
-      <View style={[styles.biometricCheckbox, selected && styles.biometricCheckboxSelected]}>
-        {selected ? <Text style={styles.biometricCheckboxText}>✓</Text> : null}
+    <View style={[styles.panel, { backgroundColor: colors.surface, borderColor: colors.softBorder }]}>
+      <View style={styles.copy}>
+        <Text style={[styles.title, { color: colors.text }]}>Enable biometric sign-in</Text>
+        <Text style={[typography.caption, { color: colors.muted }]}>
+          Use your password to enable it for the next launch.
+        </Text>
       </View>
-      <View style={styles.biometricCopy}>
-        <Text style={styles.biometricTitle}>Use {label} for future sign-ins</Text>
-        <Text style={styles.biometricSubtitle}>Protected by your phone's screen lock.</Text>
-      </View>
-    </Pressable>
+      <Switch
+        accessibilityLabel={`Enable biometric sign-in with ${label}`}
+        accessibilityHint="Applies after successful password sign-in."
+        accessibilityRole="switch"
+        disabled={disabled}
+        onValueChange={onToggle}
+        thumbColor={selected ? colors.positive : colors.surfaceRaised}
+        trackColor={{ false: colors.offset, true: colors.noticeSurface }}
+        value={selected}
+      />
+    </View>
   );
 }
+
+const styles = StyleSheet.create({
+  panel: {
+    alignItems: 'center',
+    borderRadius: radius.md,
+    borderWidth: 1,
+    flexDirection: 'row',
+    gap: spacing.md,
+    minHeight: 62,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+  },
+  copy: { flex: 1, gap: spacing.xs },
+  title: { ...typography.label, fontSize: 14 },
+});

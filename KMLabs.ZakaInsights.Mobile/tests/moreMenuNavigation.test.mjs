@@ -1,0 +1,75 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { CommonActions, StackActions, StackRouter, TabRouter } from '@react-navigation/routers';
+import { morePreferencesOptions, moreWorkspaceOptions } from '../src/features/more/models/moreMenuOptions.ts';
+import { getActiveMoreDestination, getMoreDestinationRoute } from '../src/features/more/navigation/moreMenuNavigation.ts';
+
+const tabOptions = {
+  routeNames: ['Home', 'Transactions', 'Budgets', 'Savings', 'More'],
+  routeParamList: {},
+  routeGetIdList: {},
+};
+const stackOptions = { routeNames: ['Uploads', 'Salary'], routeParamList: {}, routeGetIdList: {} };
+
+test('highlights the actual More destination including nested salary screens', () => {
+  const tabs = TabRouter({ initialRouteName: 'Home' });
+  const stack = StackRouter({ initialRouteName: 'Uploads' });
+  let tabState = tabs.getInitialState(tabOptions);
+  let stackState = stack.getInitialState(stackOptions);
+  assert.equal(getActiveMoreDestination(tabState), undefined);
+
+  tabState = tabs.getStateForAction(tabState, CommonActions.navigate('More'), tabOptions);
+  tabState = {
+    ...tabState,
+    routes: tabState.routes.map((route) => route.name === 'More' ? { ...route, state: stackState } : route),
+  };
+  assert.equal(getActiveMoreDestination(tabState), 'uploads');
+
+  stackState = stack.getStateForAction(stackState, StackActions.push('Salary'), stackOptions);
+  tabState = {
+    ...tabState,
+    routes: tabState.routes.map((route) => route.name === 'More' ? { ...route, state: stackState } : route),
+  };
+  assert.equal(getActiveMoreDestination(tabState), 'salary');
+
+  tabState = tabs.getStateForAction(tabState, CommonActions.navigate('Home'), tabOptions);
+  assert.equal(getActiveMoreDestination(tabState), undefined);
+  tabState = tabs.getStateForAction(tabState, CommonActions.navigate('More'), tabOptions);
+  assert.equal(getActiveMoreDestination(tabState), 'salary');
+});
+
+test('uses the nested route before a stale navigation parameter', () => {
+  const state = {
+    index: 0,
+    routes: [{ name: 'More', params: { screen: 'Uploads' }, state: { index: 1, routes: [{ name: 'Uploads' }, { name: 'Salary' }] } }],
+  };
+  assert.equal(getActiveMoreDestination(state), 'salary');
+  assert.equal(getActiveMoreDestination({ index: 0, routes: [{ name: 'More', params: { screen: 'Salary' } }] }), 'salary');
+  assert.equal(getActiveMoreDestination({ index: 0, routes: [{ name: 'More', state: { routes: [{ name: 'Unknown' }] } }] }), undefined);
+});
+
+test('only working destinations have routes and unavailable entries remain informational', () => {
+  const options = [...moreWorkspaceOptions, ...morePreferencesOptions];
+  assert.deepEqual(options.filter((option) => option.kind === 'destination').map((option) => [option.id, getMoreDestinationRoute(option.id)]), [
+    ['salary', 'Salary'],
+    ['uploads', 'Uploads'],
+  ]);
+  assert.deepEqual(options.filter((option) => option.kind === 'unavailable').map((option) => option.id), [
+    'documents', 'accounts', 'profile', 'settings', 'about',
+  ]);
+  assert.deepEqual(options.filter((option) => option.kind === 'action').map((option) => option.id), ['signout']);
+});
+test('opens both registered stack routes from the menu destinations', () => {
+  const stack = StackRouter({ initialRouteName: 'Uploads' });
+  let state = stack.getInitialState(stackOptions);
+
+  for (const destination of ['salary', 'uploads']) {
+    const screen = getMoreDestinationRoute(destination);
+    state = stack.getStateForAction(state, CommonActions.navigate(screen, undefined, { pop: true }), stackOptions);
+    assert.equal(state.routes[state.index].name, screen);
+    assert.equal(getActiveMoreDestination({
+      index: 0,
+      routes: [{ name: 'More', state }],
+    }), destination);
+  }
+});

@@ -1,7 +1,9 @@
 import * as LocalAuthentication from 'expo-local-authentication';
 import * as SecureStore from 'expo-secure-store';
+import { runAuthCleanup } from './authCleanup';
 import { BiometricAvailability, BiometricKind } from '../models/BiometricAvailability';
 import { BiometricCredential } from '../models/BiometricCredential';
+import { BiometricSignInPreference } from '../models/BiometricSignInPreference';
 
 const credentialKey = 'zaka-insights.auth.biometric.credential';
 const enabledKey = 'zaka-insights.auth.biometric.enabled';
@@ -20,6 +22,13 @@ export class BiometricAuthenticationCancelledError extends Error {
   public constructor() {
     super('Biometric authentication was cancelled.');
     this.name = 'BiometricAuthenticationCancelledError';
+  }
+}
+
+export class BiometricPreferenceReadError extends Error {
+  public constructor() {
+    super('Secure sign-in preferences could not be read.');
+    this.name = 'BiometricPreferenceReadError';
   }
 }
 
@@ -54,6 +63,7 @@ function getBiometricLabel(types: LocalAuthentication.AuthenticationType[]): { k
 export interface IBiometricAuthService {
   getAvailability(): Promise<BiometricAvailability>;
   isEnabled(): Promise<boolean>;
+  isEnabledForStartup(): Promise<boolean>;
   hasAccountData(): Promise<boolean>;
   rememberAccount(): Promise<void>;
   saveCredential(credential: BiometricCredential): Promise<void>;
@@ -61,12 +71,14 @@ export interface IBiometricAuthService {
   clearCredential(): Promise<void>;
   clearAll(): Promise<void>;
   setPendingCredential(credential: BiometricCredential): void;
-  finalizePendingCredential(): Promise<void>;
+  setPendingPreference(preference: BiometricSignInPreference): void;
+  applyPreference(preference: BiometricSignInPreference): Promise<void>;
+  finalizePendingPreference(): Promise<void>;
   clearPendingCredential(): void;
 }
 
 export class BiometricAuthService implements IBiometricAuthService {
-  private pendingCredential: BiometricCredential | null = null;
+  private pendingPreference: BiometricSignInPreference | null = null;
 
   public async getAvailability(): Promise<BiometricAvailability> {
     try {
@@ -84,9 +96,17 @@ export class BiometricAuthService implements IBiometricAuthService {
     }
   }
 
-  public async isEnabled(): Promise<boolean> {
+  public async isEnabledForStartup(): Promise<boolean> {
     try {
       return (await SecureStore.getItemAsync(enabledKey)) === 'true';
+    } catch {
+      throw new BiometricPreferenceReadError();
+    }
+  }
+
+  public async isEnabled(): Promise<boolean> {
+    try {
+      return await this.isEnabledForStartup();
     } catch {
       return false;
     }
@@ -152,28 +172,40 @@ export class BiometricAuthService implements IBiometricAuthService {
   public async clearAll(): Promise<void> {
     this.clearPendingCredential();
 
-    await Promise.all([
-      SecureStore.deleteItemAsync(credentialKey, unprotectedDeleteOptions),
-      SecureStore.deleteItemAsync(enabledKey, unprotectedDeleteOptions),
-      SecureStore.deleteItemAsync(accountMarkerKey, unprotectedDeleteOptions),
+    await runAuthCleanup([
+      () => SecureStore.deleteItemAsync(credentialKey, unprotectedDeleteOptions),
+      () => SecureStore.deleteItemAsync(enabledKey, unprotectedDeleteOptions),
+      () => SecureStore.deleteItemAsync(accountMarkerKey, unprotectedDeleteOptions),
     ]);
   }
 
   public setPendingCredential(credential: BiometricCredential): void {
-    this.pendingCredential = credential;
+    this.setPendingPreference({ kind: 'enable', credential });
   }
 
-  public async finalizePendingCredential(): Promise<void> {
-    const credential = this.pendingCredential;
-    this.pendingCredential = null;
+  public setPendingPreference(preference: BiometricSignInPreference): void {
+    this.pendingPreference = preference;
+  }
 
-    if (credential) {
-      await this.saveCredential(credential);
+  public async applyPreference(preference: BiometricSignInPreference): Promise<void> {
+    if (preference.kind === 'enable') {
+      await this.saveCredential(preference.credential);
+    } else if (preference.kind === 'disable') {
+      await this.clearCredential();
+    }
+  }
+
+  public async finalizePendingPreference(): Promise<void> {
+    const preference = this.pendingPreference;
+    this.pendingPreference = null;
+
+    if (preference) {
+      await this.applyPreference(preference);
     }
   }
 
   public clearPendingCredential(): void {
-    this.pendingCredential = null;
+    this.pendingPreference = null;
   }
 }
 

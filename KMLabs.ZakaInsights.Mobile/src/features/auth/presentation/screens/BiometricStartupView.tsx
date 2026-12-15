@@ -1,8 +1,7 @@
 import { useEffect } from 'react';
-import { StatusBar, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import { AuthScreenProps } from './AuthScreenProps';
-import { LogoMark } from '../components/LogoMark';
+import { StartupLayout } from '../components/StartupLayout';
+import { StartupProgress } from '../components/StartupProgress';
 import { useBiometricStartupViewModel } from '../../viewmodels/useBiometricStartupViewModel';
 import { AuthStackParamList } from '../../models/AuthNavigation';
 import { AuthTokenResponse } from '../../models/AuthApiTypes';
@@ -15,7 +14,6 @@ interface BiometricStartupViewProps extends AuthScreenProps {
 
 export function BiometricStartupView({
   colors,
-  styles,
   themeMode,
   onAuthenticated,
   onCancelled,
@@ -28,14 +26,8 @@ export function BiometricStartupView({
   }, [viewModel.authenticate]);
 
   return (
-    <SafeAreaView style={styles.safeArea}>
-      <StatusBar backgroundColor={colors.background} barStyle={themeMode === 'dark' ? 'light-content' : 'dark-content'} />
-      <View style={styles.splash}>
-        <LogoMark colors={colors} styles={styles} large />
-        <Text style={styles.splashTitle}>ZakaInsights</Text>
-        <Text style={styles.splashCaption}>{viewModel.isBusy ? 'Confirm your identity to continue.' : 'Returning you to your account.'}</Text>
-        <Text style={styles.splashTrust}>PRIVATE · SECURE · YOURS</Text>
-      </View>
-    </SafeAreaView>
+    <StartupLayout colors={colors} themeMode={themeMode}>
+      <StartupProgress colors={colors} />
+    </StartupLayout>
   );
 }

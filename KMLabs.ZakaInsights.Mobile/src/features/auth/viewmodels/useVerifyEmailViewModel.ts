@@ -3,8 +3,10 @@ import { AuthStackNavigation } from '../models/AuthNavigation';
 import { AuthTokenResponse } from '../models/AuthApiTypes';
 import { authApiClient } from '../services/AuthApiClient';
 import { biometricAuthService } from '../services/BiometricAuthService';
-import { AuthRequestState, useAuthRequestState } from './useAuthRequestState';
-import { defaultOtpCodeLength } from './authValidation';
+import { normalizeVerificationCode, VerificationFeedback, VerificationSession } from '../services/verificationCode';
+import { AuthRequestState } from './useAuthRequestState';
+import { defaultOtpCodeLength, maskEmail } from './authValidation';
+import { useVerificationRequestState } from './useVerificationRequestState';
 
 interface UseVerifyEmailViewModelOptions {
   email: string;
@@ -13,8 +15,13 @@ interface UseVerifyEmailViewModelOptions {
 }
 
 export interface VerifyEmailViewModel extends AuthRequestState {
-  email: string;
+  maskedEmail: string;
   code: string;
+  codeLength: number;
+  codeVerified: boolean;
+  verifying: boolean;
+  canVerify: boolean;
+  feedback?: VerificationFeedback;
   setCode: (value: string) => void;
   verify: () => Promise<void>;
   goBack: () => void;
@@ -22,30 +29,44 @@ export interface VerifyEmailViewModel extends AuthRequestState {
 
 export function useVerifyEmailViewModel({ email, navigation, onAuthenticated }: UseVerifyEmailViewModelOptions): VerifyEmailViewModel {
   const [code, setCodeState] = useState('');
-  const requestState = useAuthRequestState();
+  const [codeVerified, setCodeVerified] = useState(false);
+  const [session] = useState(() => new VerificationSession());
+  const requests = useVerificationRequestState();
 
   const setCode = useCallback((value: string) => {
-    setCodeState(value.replace(/\D/g, '').slice(0, defaultOtpCodeLength));
-    requestState.clearMessages();
-  }, [requestState.clearMessages]);
+    setCodeState(normalizeVerificationCode(value, defaultOtpCodeLength));
+    requests.clearFeedback();
+  }, [requests.clearFeedback]);
 
   const verify = useCallback(async () => {
-    if (code.length !== defaultOtpCodeLength) {
-      requestState.showErrorMessage(`Enter the ${defaultOtpCodeLength}-digit code from your email.`);
+    if (!codeVerified && code.length !== defaultOtpCodeLength) {
+      requests.showFeedback({
+        title: 'Enter the verification code',
+        message: `Enter the ${defaultOtpCodeLength}-digit code from your email.`,
+      });
       return;
     }
 
-    await requestState.runRequest(async (signal) => {
-      const token = await authApiClient.verifyEmail({ email, code }, signal);
-      await biometricAuthService.rememberAccount();
-      await onAuthenticated(token);
+    await requests.run('verify-email', async (signal) => {
+      await session.complete(
+        () => authApiClient.verifyEmail({ email, code }, signal),
+        () => setCodeVerified(true),
+        async (token) => {
+          await biometricAuthService.rememberAccount();
+          await onAuthenticated(token);
+        },
+      );
     });
-  }, [code, email, onAuthenticated, requestState, requestState.runRequest, requestState.showNotice]);
+  }, [code, codeVerified, email, onAuthenticated, requests.run, requests.showFeedback, session]);
 
   return {
-    ...requestState,
-    email,
+    ...requests,
+    maskedEmail: maskEmail(email),
     code,
+    codeLength: defaultOtpCodeLength,
+    codeVerified,
+    verifying: requests.activeOperation === 'verify-email',
+    canVerify: codeVerified || code.length === defaultOtpCodeLength,
     setCode,
     verify,
     goBack: () => navigation.replace('Register'),

@@ -17,6 +17,10 @@ export interface AppColors {
   error: string;
   errorSurface: string;
   noticeSurface: string;
+  tabSelectedSurface: string;
+  tabSelectedIcon: string;
+  informationSurface: string;
+  informationText: string;
 }
 
 const darkColors: AppColors = {
@@ -36,6 +40,10 @@ const darkColors: AppColors = {
   error: '#ff8f8f',
   errorSurface: 'rgba(185, 54, 54, 0.18)',
   noticeSurface: 'rgba(49, 155, 117, 0.16)',
+  tabSelectedSurface: '#382b22',
+  tabSelectedIcon: '#e0c6a9',
+  informationSurface: '#382b22',
+  informationText: '#e0c6a9',
 };
 
 const lightColors: AppColors = {
@@ -55,6 +63,10 @@ const lightColors: AppColors = {
   error: '#b3261e',
   errorSurface: 'rgba(179, 38, 30, 0.10)',
   noticeSurface: 'rgba(34, 122, 91, 0.12)',
+  tabSelectedSurface: '#eee5da',
+  tabSelectedIcon: '#594331',
+  informationSurface: '#eee5da',
+  informationText: '#594331',
 };
 
 export function getAppColors(themeMode: ThemeMode): AppColors {

@@ -1,12 +1,15 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { AuthStackNavigation } from '../models/AuthNavigation';
 import { AuthSignInResponse, AuthTokenResponse } from '../models/AuthApiTypes';
 import { BiometricAvailability } from '../models/BiometricAvailability';
 import { BiometricCredential } from '../models/BiometricCredential';
 import { AuthApiError, authApiClient } from '../services/AuthApiClient';
 import { biometricAuthService } from '../services/BiometricAuthService';
+import { completeAuthenticatedSignIn, resolveBiometricPreference } from '../services/loginBiometricPreference';
+import { resolveLoginResult } from '../services/resolveLoginResult';
 import { AuthRequestState, useAuthRequestState } from './useAuthRequestState';
 import { defaultOtpCodeLength, isValidEmail, normalizeEmail } from './authValidation';
+import { notifyBiometricPreferenceError } from './notifyBiometricPreferenceError';
 
 interface UseLoginViewModelOptions {
   navigation: AuthStackNavigation;
@@ -23,8 +26,10 @@ export interface LoginViewModel extends AuthRequestState {
   submit: () => Promise<void>;
   signInWithGoogle: (idToken: string) => Promise<void>;
   continueWithGoogle: () => void;
+  reportGoogleFailure: () => void;
   biometricLabel: string;
   isBiometricAvailable: boolean;
+  isBiometricReady: boolean;
   useBiometricSignIn: boolean;
   setUseBiometricSignIn: (value: boolean) => void;
   goBack: () => void;
@@ -36,27 +41,33 @@ export function useLoginViewModel({ navigation, onAuthenticated }: UseLoginViewM
   const [email, setEmailState] = useState('');
   const [password, setPasswordState] = useState('');
   const [isPasswordVisible, setIsPasswordVisible] = useState(false);
-  const [biometricAvailability, setBiometricAvailability] = useState<BiometricAvailability>({ isAvailable: false, kind: 'biometric', label: 'biometrics' });
-  const [isBiometricEnabled, setIsBiometricEnabled] = useState(false);
+  const [availability, setAvailability] = useState<BiometricAvailability>({
+    isAvailable: false, kind: 'biometric', label: 'biometrics',
+  });
+  const [wasBiometricEnabled, setWasBiometricEnabled] = useState(false);
+  const [isBiometricReady, setIsBiometricReady] = useState(false);
   const [useBiometricSignIn, setUseBiometricSignIn] = useState(false);
+  const requestActive = useRef(false);
   const requestState = useAuthRequestState();
 
   useEffect(() => {
     let isMounted = true;
 
-    void Promise.all([biometricAuthService.getAvailability(), biometricAuthService.isEnabled()]).then(([availability, enabled]) => {
+    void Promise.all([
+      biometricAuthService.getAvailability(),
+      biometricAuthService.isEnabled(),
+    ]).then(([nextAvailability, enabled]) => {
       if (!isMounted) {
         return;
       }
 
-      setBiometricAvailability(availability);
-      setIsBiometricEnabled(enabled);
+      setAvailability(nextAvailability);
+      setWasBiometricEnabled(enabled);
       setUseBiometricSignIn(enabled);
+      setIsBiometricReady(true);
     });
 
-    return () => {
-      isMounted = false;
-    };
+    return () => { isMounted = false; };
   }, []);
 
   const setEmail = useCallback((value: string) => {
@@ -69,55 +80,51 @@ export function useLoginViewModel({ navigation, onAuthenticated }: UseLoginViewM
     requestState.clearMessages();
   }, [requestState.clearMessages]);
 
-  const setBiometricSignIn = useCallback((value: boolean) => {
-    setUseBiometricSignIn(value);
+  const completeSignIn = useCallback(async (
+    result: AuthSignInResponse,
+    fallbackEmail: string,
+    credential: BiometricCredential | null,
+  ) => {
+    const preference = credential && !availability.isAvailable
+      ? { kind: 'unchanged' } as const
+      : resolveBiometricPreference(useBiometricSignIn, wasBiometricEnabled, credential);
 
-    if (!value && isBiometricEnabled) {
-      setIsBiometricEnabled(false);
-      void biometricAuthService.clearCredential().catch(() => {
-        setIsBiometricEnabled(true);
-        setUseBiometricSignIn(true);
-        requestState.showNotice('Biometric sign-in could not be disabled on this phone.');
-      });
+    const outcome = resolveLoginResult(result, fallbackEmail, defaultOtpCodeLength);
+    if (outcome.kind === 'invalid-challenge') {
+      throw new AuthApiError('The sign-in challenge was not created. Please try again.', 200);
     }
-  }, [isBiometricEnabled, requestState.showNotice]);
 
-  const completeSignIn = useCallback(async (result: AuthSignInResponse, fallbackEmail: string, biometricCredential?: BiometricCredential) => {
-    if (result.requiresOtp) {
-      if (!result.otpChallengeId) {
-        throw new AuthApiError('The sign-in challenge was not created. Please try again.', 200);
-      }
-
-      if (biometricCredential && useBiometricSignIn) {
-        biometricAuthService.setPendingCredential(biometricCredential);
-      }
-
-      navigation.replace('VerifySignIn', {
-        email: fallbackEmail,
-        maskedEmail: result.maskedEmail || fallbackEmail,
-        otpChallengeId: result.otpChallengeId,
-        otpCodeLength: result.otpCodeLength || defaultOtpCodeLength,
-        otpExpiresAt: result.otpExpiresAt ?? null,
-      });
+    if (outcome.kind === 'verification') {
+      biometricAuthService.setPendingPreference(preference);
+      navigation.replace('VerifySignIn', outcome.params);
       return;
     }
 
-    if (!result.token) {
+    if (outcome.kind === 'invalid-session') {
       throw new AuthApiError('Sign-in did not return a valid session.', 200);
     }
 
-    if (biometricCredential && useBiometricSignIn) {
-      try {
-        await biometricAuthService.saveCredential(biometricCredential);
-        setIsBiometricEnabled(true);
-      } catch {
-        requestState.showNotice('You are signed in, but biometric sign-in could not be enabled on this phone.');
-      }
+    biometricAuthService.clearPendingCredential();
+    await completeAuthenticatedSignIn(outcome.token, {
+      rememberAccount: () => biometricAuthService.rememberAccount(),
+      authenticate: onAuthenticated,
+      applyPreference: () => biometricAuthService.applyPreference(preference),
+      onPreferenceError: notifyBiometricPreferenceError,
+    });
+  }, [availability.isAvailable, navigation, onAuthenticated, useBiometricSignIn, wasBiometricEnabled]);
+
+  const runSignIn = useCallback(async (request: (signal: AbortSignal) => Promise<void>) => {
+    if (requestActive.current || !isBiometricReady) {
+      return;
     }
 
-    await biometricAuthService.rememberAccount();
-    await onAuthenticated(result.token);
-  }, [navigation, onAuthenticated, requestState.showNotice, useBiometricSignIn]);
+    requestActive.current = true;
+    try {
+      await requestState.runRequest(request);
+    } finally {
+      requestActive.current = false;
+    }
+  }, [isBiometricReady, requestState.runRequest]);
 
   const submit = useCallback(async () => {
     const normalizedEmail = normalizeEmail(email);
@@ -132,23 +139,33 @@ export function useLoginViewModel({ navigation, onAuthenticated }: UseLoginViewM
       return;
     }
 
-    await requestState.runRequest(async (signal) => {
-      const result = await authApiClient.login({ email: normalizedEmail, password }, signal);
+    await runSignIn(async (signal) => {
+      let result: AuthSignInResponse;
+      try {
+        result = await authApiClient.login({ email: normalizedEmail, password }, signal);
+      } catch (error) {
+        if (error instanceof AuthApiError && error.statusCode === 401) {
+          throw new AuthApiError('Sign-in details do not match. Check your email and password.', 401);
+        }
+
+        throw error;
+      }
+
       await completeSignIn(result, normalizedEmail, { email: normalizedEmail, password });
     });
-  }, [completeSignIn, email, password, requestState, requestState.runRequest]);
+  }, [completeSignIn, email, password, requestState.showErrorMessage, runSignIn]);
 
   const signInWithGoogle = useCallback(async (idToken: string) => {
     if (!idToken) {
-      requestState.showNotice('Google did not return an identity token. Please try again.');
+      requestState.showErrorMessage('Google did not return an identity token. Please try again.');
       return;
     }
 
-    await requestState.runRequest(async (signal) => {
+    await runSignIn(async (signal) => {
       const result = await authApiClient.googleLogin({ idToken }, signal);
-      await completeSignIn(result, result.maskedEmail || 'your verified Google account');
+      await completeSignIn(result, result.maskedEmail || 'your verified Google account', null);
     });
-  }, [completeSignIn, requestState, requestState.runRequest, requestState.showNotice]);
+  }, [completeSignIn, requestState.showErrorMessage, runSignIn]);
 
   return {
     ...requestState,
@@ -160,11 +177,17 @@ export function useLoginViewModel({ navigation, onAuthenticated }: UseLoginViewM
     togglePasswordVisibility: () => setIsPasswordVisible((visible) => !visible),
     submit,
     signInWithGoogle,
-    continueWithGoogle: () => requestState.showNotice('Google sign-in needs a configured Google identity provider before it can be used.'),
-    biometricLabel: biometricAvailability.label,
-    isBiometricAvailable: biometricAvailability.isAvailable,
+    continueWithGoogle: () => requestState.showErrorMessage(
+      'Google sign-in is unavailable right now. You can still sign in with your password.',
+    ),
+    reportGoogleFailure: () => requestState.showErrorMessage(
+      'Google sign-in could not be completed. Try again or sign in with your password.',
+    ),
+    biometricLabel: availability.label,
+    isBiometricAvailable: availability.isAvailable,
+    isBiometricReady,
     useBiometricSignIn,
-    setUseBiometricSignIn: setBiometricSignIn,
+    setUseBiometricSignIn,
     goBack: () => navigation.replace('Welcome'),
     goToRegister: () => navigation.replace('Register'),
     goToForgotPassword: () => navigation.replace('ForgotPassword'),

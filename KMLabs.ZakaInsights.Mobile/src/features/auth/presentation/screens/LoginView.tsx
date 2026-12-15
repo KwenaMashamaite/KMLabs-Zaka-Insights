@@ -1,11 +1,14 @@
-import { useEffect, useState } from 'react';
-import { Text, View } from 'react-native';
+import { useRef, useState } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
-import { AuthButton } from '../components/AuthButton';
-import { AuthField } from '../components/AuthField';
+import { ActionButton } from '../../../../shared/components/ActionButton';
+import { TextField } from '../../../../shared/components/TextField';
+import { spacing, typography } from '../../../../theme/layoutTokens';
 import { AuthMessage } from '../components/AuthMessage';
 import { AuthScreenLayout } from '../components/AuthScreenLayout';
 import { BiometricSignInToggle } from '../components/BiometricSignInToggle';
+import { LoginHeader } from '../components/LoginHeader';
+import { PasswordVisibilityButton } from '../components/PasswordVisibilityButton';
 import { AuthenticatedScreenProps } from './AuthScreenProps';
 import { AuthStackNavigation } from '../../models/AuthNavigation';
 import { useGoogleAuth } from '../../viewmodels/useGoogleAuth';
@@ -15,56 +18,130 @@ export function LoginView({ colors, styles, themeMode, onAuthenticated }: Authen
   const navigation = useNavigation<AuthStackNavigation>();
   const viewModel = useLoginViewModel({ navigation, onAuthenticated });
   const googleAuth = useGoogleAuth();
-  const [googleIntent, setGoogleIntent] = useState(false);
+  const [googleBusy, setGoogleBusy] = useState(false);
+  const googleActive = useRef(false);
+  const busy = viewModel.isBusy || googleBusy || !viewModel.isBiometricReady;
 
-  useEffect(() => {
-    if (googleAuth.idToken && googleIntent) {
-      setGoogleIntent(false);
-      void viewModel.signInWithGoogle(googleAuth.idToken);
+  async function signInWithGoogle() {
+    if (googleActive.current || viewModel.isBusy || !viewModel.isBiometricReady) {
+      return;
     }
-  }, [googleAuth.idToken, googleIntent, viewModel.signInWithGoogle]);
+
+    if (!googleAuth.isConfigured) {
+      viewModel.continueWithGoogle();
+      return;
+    }
+
+    googleActive.current = true;
+    setGoogleBusy(true);
+
+    try {
+      const response = await googleAuth.promptAsync();
+      if (response.type === 'success') {
+        await viewModel.signInWithGoogle(response.params.id_token || response.authentication?.idToken || '');
+      } else if (response.type === 'error') {
+        viewModel.reportGoogleFailure();
+      }
+    } catch {
+      viewModel.reportGoogleFailure();
+    } finally {
+      googleActive.current = false;
+      setGoogleBusy(false);
+    }
+  }
 
   return (
-    <AuthScreenLayout colors={colors} styles={styles} themeMode={themeMode} onBack={viewModel.goBack}>
-      <Text style={styles.title}>Welcome back.</Text>
-      <Text style={styles.subtitle}>Sign in to continue to your money workspace.</Text>
+    <AuthScreenLayout colors={colors} styles={styles} themeMode={themeMode} showHeader={false}>
+      <LoginHeader colors={colors} onBack={viewModel.goBack} />
+      <Text accessibilityRole="header" style={styles.title}>Sign in</Text>
+      <Text style={styles.subtitle}>Pick up where you left off.</Text>
       <View style={styles.form}>
-        <AuthField autoCapitalize="none" colors={colors} keyboardType="email-address" label="Email" onChangeText={viewModel.setEmail} placeholder="you@example.com" styles={styles} value={viewModel.email} />
-        <AuthField colors={colors} isVisible={viewModel.isPasswordVisible} label="Password" onChangeText={viewModel.setPassword} onToggleVisibility={viewModel.togglePasswordVisibility} placeholder="Your password" secureTextEntry styles={styles} value={viewModel.password} />
+        <TextField
+          autoCapitalize="none"
+          autoComplete="username"
+          autoCorrect={false}
+          editable={!busy}
+          keyboardType="email-address"
+          label="Email"
+          onChangeText={viewModel.setEmail}
+          placeholder="you@example.com"
+          textContentType="username"
+          value={viewModel.email}
+        />
+        <TextField
+          autoCapitalize="none"
+          autoComplete="current-password"
+          editable={!busy}
+          label="Password"
+          onChangeText={viewModel.setPassword}
+          onSubmitEditing={() => { if (!busy) { void viewModel.submit(); } }}
+          placeholder="Your password"
+          returnKeyType="go"
+          secureTextEntry={!viewModel.isPasswordVisible}
+          textContentType="password"
+          value={viewModel.password}
+          trailing={
+            <PasswordVisibilityButton
+              color={colors.muted}
+              onPress={viewModel.togglePasswordVisibility}
+              visible={viewModel.isPasswordVisible}
+            />
+          }
+        />
+        <Text
+          accessibilityRole="link"
+          onPress={busy ? undefined : viewModel.goToForgotPassword}
+          style={[styles.link, local.forgot, { color: colors.text }]}
+        >
+          Forgot password?
+        </Text>
         {viewModel.isBiometricAvailable ? (
           <BiometricSignInToggle
+            disabled={busy}
             label={viewModel.biometricLabel}
-            onToggle={() => viewModel.setUseBiometricSignIn(!viewModel.useBiometricSignIn)}
+            onToggle={viewModel.setUseBiometricSignIn}
             selected={viewModel.useBiometricSignIn}
-            styles={styles}
           />
         ) : null}
-        <View style={styles.inlineActions}>
-          <Text />
-          <Text accessibilityRole="link" onPress={viewModel.goToForgotPassword} style={styles.mutedLink}>Forgot password?</Text>
-        </View>
         <AuthMessage message={viewModel.errorMessage} styles={styles} type="error" />
         <AuthMessage message={viewModel.noticeMessage} styles={styles} type="notice" />
-        <AuthButton colors={colors} disabled={viewModel.isBusy} label={viewModel.isBusy ? 'Signing in...' : 'Sign in'} onPress={() => { void viewModel.submit(); }} styles={styles} />
-        <View style={styles.dividerRow}><View style={styles.divider} /><Text style={styles.dividerText}>OR</Text><View style={styles.divider} /></View>
-        <AuthButton
-          colors={colors}
-          disabled={viewModel.isBusy || (googleAuth.isConfigured && !googleAuth.isReady)}
-          label="Continue with Google"
-          onPress={() => {
-            if (!googleAuth.isConfigured) {
-              viewModel.continueWithGoogle();
-              return;
-            }
-
-            setGoogleIntent(true);
-            void googleAuth.promptAsync();
-          }}
-          styles={styles}
-          variant="secondary"
+        <ActionButton
+          busy={viewModel.isBusy && !googleBusy}
+          disabled={googleBusy || !viewModel.isBiometricReady}
+          label={viewModel.isBusy && !googleBusy ? 'Signing in...' : 'Sign in'}
+          onPress={() => { void viewModel.submit(); }}
         />
+        <View style={local.divider}>
+          <View style={[local.line, { backgroundColor: colors.softBorder }]} />
+          <Text style={[typography.caption, { color: colors.quiet }]}>or</Text>
+          <View style={[local.line, { backgroundColor: colors.softBorder }]} />
+        </View>
+        <View>
+          <ActionButton
+            busy={googleBusy}
+            disabled={viewModel.isBusy || !viewModel.isBiometricReady || (googleAuth.isConfigured && !googleAuth.isReady)}
+            label="Continue with Google"
+            onPress={() => { void signInWithGoogle(); }}
+            variant="secondary"
+          />
+          {!googleBusy ? <Text accessibilityElementsHidden importantForAccessibility="no" pointerEvents="none" style={local.googleMark}>G</Text> : null}
+        </View>
       </View>
-      <Text style={[styles.footerText, { marginTop: 26 }]}>New to ZakaInsights? <Text onPress={viewModel.goToRegister} style={styles.footerLink}>Create an account</Text></Text>
+      <View style={local.footer}>
+        <Text style={[typography.caption, { color: colors.muted }]}>New to ZakaInsights?</Text>
+        <Text accessibilityRole="link" onPress={busy ? undefined : viewModel.goToRegister} style={[styles.footerLink, local.register, { color: colors.text }]}>
+          Create an account
+        </Text>
+      </View>
     </AuthScreenLayout>
   );
 }
+
+const local = StyleSheet.create({
+  forgot: { alignSelf: 'flex-end', marginTop: -spacing.sm },
+  divider: { alignItems: 'center', flexDirection: 'row', gap: spacing.md },
+  line: { flex: 1, height: 1 },
+  googleMark: { color: '#4285F4', fontSize: 19, fontWeight: '900', left: spacing.lg, position: 'absolute', top: 10 },
+  footer: { alignItems: 'center', gap: spacing.xs, marginTop: spacing.lg },
+  register: { ...typography.body, fontWeight: '800' },
+});

@@ -1,9 +1,9 @@
-import { Text, View } from 'react-native';
+import { Text } from 'react-native';
 import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
-import { AuthButton } from '../components/AuthButton';
-import { AuthMessage } from '../components/AuthMessage';
 import { AuthScreenLayout } from '../components/AuthScreenLayout';
-import { OtpInput } from '../components/OtpInput';
+import { VerificationActions } from '../components/VerificationActions';
+import { VerificationForm } from '../components/VerificationForm';
+import { VerificationHeader } from '../components/VerificationHeader';
 import { AuthenticatedScreenProps } from './AuthScreenProps';
 import { AuthStackNavigation, AuthStackParamList } from '../../models/AuthNavigation';
 import { useVerifySignInViewModel } from '../../viewmodels/useVerifySignInViewModel';
@@ -14,19 +14,42 @@ export function VerifySignInView({ colors, styles, themeMode, onAuthenticated }:
   const viewModel = useVerifySignInViewModel({ ...route.params, navigation, onAuthenticated });
 
   return (
-    <AuthScreenLayout colors={colors} styles={styles} themeMode={themeMode} onBack={viewModel.goBack}>
-      <View style={styles.iconTile}><Text style={styles.iconTileText}>@</Text></View>
-      <Text style={styles.title}>Confirm it's you.</Text>
-      <Text style={styles.subtitle}>Enter the code we sent to {viewModel.maskedEmail}.</Text>
-      <Text style={styles.timer}>{viewModel.otpExpiresAt ? 'CODE EXPIRES SOON' : 'CHECK YOUR INBOX'}</Text>
-      <View style={styles.form}>
-        <OtpInput colors={colors} length={viewModel.otpCodeLength} onChangeText={viewModel.setCode} styles={styles} value={viewModel.code} />
-        <AuthMessage message={viewModel.errorMessage} styles={styles} type="error" />
-        <AuthMessage message={viewModel.noticeMessage} styles={styles} type="notice" />
-        <AuthButton colors={colors} disabled={viewModel.isBusy} label={viewModel.isBusy ? 'Verifying...' : 'Verify sign in'} onPress={() => { void viewModel.verify(); }} styles={styles} />
-        <Text style={[styles.mutedLink, styles.centeredText]}>Didn't receive a code? <Text onPress={() => { void viewModel.resend(); }} style={styles.link}>Resend code</Text></Text>
-      </View>
-      <Text style={[styles.codeHint, { marginTop: 24 }]}>Having trouble? Go back and check that your email address is correct.</Text>
+    <AuthScreenLayout colors={colors} styles={styles} themeMode={themeMode} showHeader={false}>
+      <VerificationHeader
+        colors={colors}
+        styles={styles}
+        title="Confirm it’s you"
+        subtitle={`Enter the code sent to ${viewModel.maskedEmail}.`}
+        onBack={viewModel.goBack}
+        busy={viewModel.isBusy}
+      />
+      <VerificationForm
+        length={viewModel.otpCodeLength}
+        code={viewModel.code}
+        onChangeCode={viewModel.setCode}
+        onVerify={() => { void viewModel.verify(); }}
+        verifyLabel="Verify sign-in"
+        busy={viewModel.isBusy}
+        verifying={viewModel.verifying}
+        canVerify={viewModel.canVerify}
+        codeVerified={viewModel.codeVerified}
+        feedback={viewModel.feedback}
+        notice={viewModel.noticeMessage}
+      >
+        {viewModel.codeVerified ? null : viewModel.restartRequired ? (
+          <VerificationActions primaryLabel="Sign in again" onPrimary={viewModel.goBack} disabled={viewModel.isBusy} />
+        ) : (
+          <VerificationActions
+            primaryLabel={viewModel.resending ? 'Requesting code…' : 'Resend code'}
+            primaryBusy={viewModel.resending}
+            onPrimary={() => { void viewModel.resend(); }}
+            secondaryLabel="Use another email"
+            onSecondary={viewModel.goBack}
+            disabled={viewModel.isBusy}
+          />
+        )}
+      </VerificationForm>
+      <Text style={styles.securityCopy}>Use the latest code and never share it with anyone.</Text>
     </AuthScreenLayout>
   );
 }

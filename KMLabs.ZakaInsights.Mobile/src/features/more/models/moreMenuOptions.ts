@@ -1,10 +1,16 @@
-import { MoreMenuOption } from './MoreMenuOption';
+import type { MoreMenuOption } from './MoreMenuOption';
 
-export const moreMenuOptions: MoreMenuOption[] = [
-  { id: 'salary', label: 'Salary' },
-  { id: 'documents', label: 'Documents' },
-  { id: 'accounts', label: 'Accounts' },
-  { id: 'uploads', label: 'Uploads' },
-  { id: 'about', label: 'About' },
-  { id: 'signout', label: 'Sign out' },
+export const moreWorkspaceOptions: MoreMenuOption[] = [
+  { id: 'salary', label: 'Salary', kind: 'destination' },
+  { id: 'uploads', label: 'Uploads', kind: 'destination' },
+  { id: 'documents', label: 'Documents', kind: 'unavailable' },
+  { id: 'accounts', label: 'Accounts', kind: 'unavailable' },
+  { id: 'preferences', label: 'Preferences & app', kind: 'group' },
+];
+
+export const morePreferencesOptions: MoreMenuOption[] = [
+  { id: 'profile', label: 'Profile', kind: 'unavailable' },
+  { id: 'settings', label: 'Settings', kind: 'unavailable' },
+  { id: 'about', label: 'About', kind: 'unavailable' },
+  { id: 'signout', label: 'Sign out', kind: 'action' },
 ];

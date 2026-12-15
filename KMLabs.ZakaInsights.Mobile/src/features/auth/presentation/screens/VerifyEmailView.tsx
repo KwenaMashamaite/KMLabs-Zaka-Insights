@@ -1,9 +1,9 @@
-import { Text, View } from 'react-native';
-import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
-import { AuthButton } from '../components/AuthButton';
-import { AuthMessage } from '../components/AuthMessage';
+import { Text } from 'react-native';
+import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
 import { AuthScreenLayout } from '../components/AuthScreenLayout';
-import { OtpInput } from '../components/OtpInput';
+import { VerificationActions } from '../components/VerificationActions';
+import { VerificationForm } from '../components/VerificationForm';
+import { VerificationHeader } from '../components/VerificationHeader';
 import { AuthenticatedScreenProps } from './AuthScreenProps';
 import { AuthStackNavigation, AuthStackParamList } from '../../models/AuthNavigation';
 import { useVerifyEmailViewModel } from '../../viewmodels/useVerifyEmailViewModel';
@@ -14,21 +14,30 @@ export function VerifyEmailView({ colors, styles, themeMode, onAuthenticated }: 
   const viewModel = useVerifyEmailViewModel({ email: route.params.email, navigation, onAuthenticated });
 
   return (
-    <AuthScreenLayout colors={colors} styles={styles} themeMode={themeMode} onBack={viewModel.goBack}>
-      <View style={styles.iconTile}><Text style={styles.iconTileText}>@</Text></View>
-      <Text style={styles.title}>Verify your email.</Text>
-      <Text style={styles.subtitle}>We sent a 6-digit code to {viewModel.email}.</Text>
-      <View style={styles.form}>
-        <OtpInput colors={colors} length={6} onChangeText={viewModel.setCode} styles={styles} value={viewModel.code} />
-        <AuthMessage message={viewModel.errorMessage} styles={styles} type="error" />
-        <AuthMessage message={viewModel.noticeMessage} styles={styles} type="notice" />
-        <AuthButton colors={colors} disabled={viewModel.isBusy} label={viewModel.isBusy ? 'Verifying...' : 'Verify email'} onPress={() => { void viewModel.verify(); }} styles={styles} />
-        <Text style={[styles.mutedLink, styles.centeredText]}>Didn't receive it? <Text style={styles.link}>Resend code</Text></Text>
-      </View>
-      <View style={styles.securityCard}>
-        <Text style={styles.securityTitle}>Your security matters</Text>
-        <Text style={styles.securityCopy}>Never share your verification code. ZakaInsights will never ask for it outside the app.</Text>
-      </View>
+    <AuthScreenLayout colors={colors} styles={styles} themeMode={themeMode} showHeader={false}>
+      <VerificationHeader
+        colors={colors}
+        styles={styles}
+        title="Verify your email"
+        subtitle={`Enter the code sent to ${viewModel.maskedEmail}.`}
+        onBack={viewModel.goBack}
+        busy={viewModel.isBusy}
+      />
+      <VerificationForm
+        length={viewModel.codeLength}
+        code={viewModel.code}
+        onChangeCode={viewModel.setCode}
+        onVerify={() => { void viewModel.verify(); }}
+        verifyLabel="Verify email"
+        busy={viewModel.isBusy}
+        verifying={viewModel.verifying}
+        canVerify={viewModel.canVerify}
+        codeVerified={viewModel.codeVerified}
+        feedback={viewModel.feedback}
+      >
+        <VerificationActions primaryLabel="Check email address" onPrimary={viewModel.goBack} disabled={viewModel.isBusy} />
+      </VerificationForm>
+      <Text style={styles.securityCopy}>Use the latest code and never share it with anyone.</Text>
     </AuthScreenLayout>
   );
 }
