@@ -6,7 +6,7 @@ import { HomeView } from '../../features/home';
 import { navigateToHomeQuickAction } from '../../features/home/navigation/homeQuickActions';
 import { MoreNavigator } from '../../features/more/presentation/MoreNavigator';
 import { useMoreMenuViewModel } from '../../features/more/viewmodels/useMoreMenuViewModel';
-import { SavingsView } from '../../features/savings/presentation/SavingsView';
+import { SavingsNavigator } from '../../features/savings/presentation/SavingsNavigator';
 import { TransactionsNavigator } from '../../features/transactions/presentation/TransactionsNavigator';
 import { MainTabBar } from './MainTabBar';
 import { MainTabParamList } from './navigationTypes';
@@ -54,7 +54,9 @@ function MainTabs({ session }: { session: AuthSession }) {
       <Tab.Screen name="Budgets">
         {() => <BudgetsView session={session} />}
       </Tab.Screen>
-      <Tab.Screen component={SavingsView} name="Savings" />
+      <Tab.Screen name="Savings">
+        {({ navigation }) => <SavingsNavigator session={session} onOpenUploads={() => navigation.navigate('More', { screen: 'Uploads', pop: true })} />}
+      </Tab.Screen>
       <Tab.Screen name="More">
         {() => <MoreNavigator session={session} />}
       </Tab.Screen>
