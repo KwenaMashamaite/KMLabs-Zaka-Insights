@@ -15,18 +15,19 @@ const Tab = createBottomTabNavigator<MainTabParamList>();
 
 interface MainTabNavigatorProps {
   onSignOut: () => Promise<void>;
+  onProfileSaved: (profile: AuthSession['profile']) => void;
   session: AuthSession;
 }
 
-export function MainTabNavigator({ onSignOut, session }: MainTabNavigatorProps) {
+export function MainTabNavigator({ onSignOut, session, onProfileSaved }: MainTabNavigatorProps) {
   return (
     <SignOutConfirmationProvider onSignOut={onSignOut}>
-      <MainTabs session={session} />
+      <MainTabs session={session} onProfileSaved={onProfileSaved} />
     </SignOutConfirmationProvider>
   );
 }
 
-function MainTabs({ session }: { session: AuthSession }) {
+function MainTabs({ session, onProfileSaved }: Pick<MainTabNavigatorProps, 'session' | 'onProfileSaved'>) {
   const moreMenuViewModel = useMoreMenuViewModel();
   const requestSignOut = useSignOutConfirmation();
 
@@ -58,7 +59,7 @@ function MainTabs({ session }: { session: AuthSession }) {
         {({ navigation }) => <SavingsNavigator session={session} onOpenUploads={() => navigation.navigate('More', { screen: 'Uploads', pop: true })} />}
       </Tab.Screen>
       <Tab.Screen name="More">
-        {() => <MoreNavigator session={session} />}
+        {() => <MoreNavigator session={session} onProfileSaved={onProfileSaved} />}
       </Tab.Screen>
     </Tab.Navigator>
   );

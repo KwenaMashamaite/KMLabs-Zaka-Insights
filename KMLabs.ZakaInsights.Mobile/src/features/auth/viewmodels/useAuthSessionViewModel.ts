@@ -14,6 +14,7 @@ export interface AuthSessionViewModel {
   completeSplash: () => Promise<boolean>;
   authenticate: (token: AuthTokenResponse) => Promise<void>;
   signOut: () => Promise<void>;
+  updateProfile: (profile: AuthSession['profile']) => void;
 }
 
 function toSession(token: AuthTokenResponse): AuthSession {
@@ -70,5 +71,6 @@ export function useAuthSessionViewModel(): AuthSessionViewModel {
     completeSplash,
     authenticate,
     signOut,
+    updateProfile: (profile) => setSession((active) => active?.profile.id === profile.id ? { ...active, profile } : active),
   };
 }
