@@ -1,5 +1,7 @@
 import { useMemo } from 'react';
 import { createAuthenticatedApiHttpClient } from '../../../shared/http/apiHttpClientFactory';
+import { AccountsPortfolioView } from '../../accounts/presentation/AccountsPortfolioView';
+import { TransactionsApiClient } from '../../transactions/services/TransactionsApiClient';
 import { BudgetReportSnapshotView } from '../../reports/presentation/BudgetReportSnapshotView';
 import { BudgetReportsClient } from '../../reports/services/BudgetReportsClient';
 import { BudgetsApiClient } from '../../budgets/services/BudgetsApiClient';
@@ -23,9 +25,9 @@ interface MoreNavigatorProps {
 }
 
 export function MoreNavigator({ session }: MoreNavigatorProps) {
-  const { settingsClient, reportsClient, budgetClient } = useMemo(() => {
+  const { settingsClient, reportsClient, budgetClient, accountsClient } = useMemo(() => {
     const http = createAuthenticatedApiHttpClient(session.accessToken);
-    return { settingsClient: new SettingsReadClient(http), reportsClient: new BudgetReportsClient(http), budgetClient: new BudgetsApiClient(http) };
+    return { settingsClient: new SettingsReadClient(http), reportsClient: new BudgetReportsClient(http), budgetClient: new BudgetsApiClient(http), accountsClient: new TransactionsApiClient(http) };
   }, [session.accessToken]);
   const reducedMotion = useReducedMotion();
   return (
@@ -36,6 +38,7 @@ export function MoreNavigator({ session }: MoreNavigatorProps) {
       <Stack.Screen name="Salary">
         {() => <SalaryNavigator session={session} />}
       </Stack.Screen>
+      <Stack.Screen name="Accounts">{({ navigation }) => <AccountsPortfolioView client={accountsClient} onBack={navigation.goBack} />}</Stack.Screen>
       <Stack.Screen name="Reports">{({ navigation }) => {
         const tabs = navigation.getParent() as BottomTabNavigationProp<MainTabParamList> | undefined;
         return <BudgetReportSnapshotView client={reportsClient} budgets={budgetClient} onBack={navigation.goBack}
