@@ -25,6 +25,7 @@ import type { GroupingCategoryRule } from '../models/GroupingCategoryRule';
 import type { SaveGroupingCategoryRequest } from '../models/SaveGroupingCategoryRequest';
 
 export interface ITransactionsApiClient {
+  deletePersonalTransferRule(ruleId: number, signal: AbortSignal): Promise<void>;
   getPersonalTransferRules(signal: AbortSignal): Promise<PersonalTransferRule[]>;
   getSystemTransferRules(signal: AbortSignal): Promise<SystemTransferRule[]>;
   getAccounts(signal: AbortSignal): Promise<TransactionAccount[]>;
