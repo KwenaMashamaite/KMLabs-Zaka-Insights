@@ -3,6 +3,7 @@ import { BudgetItem } from '../models/BudgetItem';
 import { BudgetTransaction } from '../models/BudgetTransaction';
 
 export type BudgetStackParamList = {
+  RecurringHistory: { budget: Budget; item: BudgetItem };
   BudgetItemDetail: { budget: Budget; budgetItem: BudgetItem };
   BudgetItemRelationships: { budget: Budget; item: BudgetItem; items: BudgetItem[] };
   BudgetReference: { title: string; subtitle: string; facts: Array<{ label: string; value: string }> };

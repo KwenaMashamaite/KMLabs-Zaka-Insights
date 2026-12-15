@@ -71,6 +71,8 @@ export function BudgetItemDetailView({ budget, budgetItem, client, navigation }:
             hint={item.parentBudgetItemName ?? `${item.transactionCategoryName || 'No category'} · ${item.rules.length} ${item.rules.length === 1 ? 'rule' : 'rules'}`}
             onPress={() => navigation.push('BudgetItemRelationships', { budget: period, item, items: model.data?.items ?? [] })} />
         ) : null}
+        {model.data && item.isRecurring ? <SheetAction icon="history" label="Spending history" hint="View this recurring item across periods"
+          onPress={() => navigation.push('RecurringHistory', { budget: period, item })} /> : null}
         <BudgetDetailTabs active={model.detailView} onChange={model.setDetailView} />
         <LoadBoundary state={model.state} loadingLabel="Loading budget item transactions" failureTitle="Couldn’t load transactions"
           empty={model.state.data === null} emptyTitle="Budget item unavailable"
