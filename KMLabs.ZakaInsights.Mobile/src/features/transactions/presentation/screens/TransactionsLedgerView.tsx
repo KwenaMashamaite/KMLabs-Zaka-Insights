@@ -15,9 +15,11 @@ import { spacing, typography } from '../../../../theme/layoutTokens';
 import { TransactionFilterState, TransactionRecord } from '../../models/TransactionApiTypes';
 import { TransactionStackParamList } from '../../models/TransactionNavigation';
 import { ITransactionsApiClient } from '../../services/ITransactionsApiClient';
+import { useTransactionActionSheet } from '../../viewmodels/useTransactionActionSheet';
 import { useTransactionLedgerViewModel } from '../../viewmodels/useTransactionLedgerViewModel';
 import { formatMonth, formatMonthRange } from '../../viewmodels/transactionFormatting';
 import { groupLedgerByDate, ledgerDateLabel, ledgerRowKey, ledgerSortLabel } from '../../viewmodels/transactionLedgerPresentation';
+import { TransactionActionSheet } from '../components/TransactionActionSheet';
 import { LedgerTransactionRow } from '../components/LedgerTransactionRow';
 import { TransactionTabs } from '../components/TransactionTabs';
 import { createTransactionStyles } from '../transactionStyles';
@@ -32,6 +34,7 @@ export function TransactionsLedgerView({ client, navigation, filter }: Transacti
   const { colors } = useAppTheme();
   const styles = createTransactionStyles(colors);
   const viewModel = useTransactionLedgerViewModel(client, filter);
+  const sheet = useTransactionActionSheet();
   const refreshControl = useLoadRefreshControl(viewModel.state.activity, () => void viewModel.refresh());
   const sections = useMemo(() => groupLedgerByDate(viewModel.visibleTransactions), [viewModel.visibleTransactions]);
   const searching = Boolean(viewModel.search.trim());
@@ -64,8 +67,8 @@ export function TransactionsLedgerView({ client, navigation, filter }: Transacti
         renderItem={({ item }) => (
           <View style={local.row}>
             <LedgerTransactionRow transaction={item}
-              onPress={() => navigation.navigate('Actions', { transaction: item })}
-              onSplit={() => navigation.navigate('Split', { transaction: item })}
+              rowRef={(row) => { sheet.registerRow(ledgerRowKey(item), row); }}
+              onPress={() => sheet.open(item)}
             />
           </View>
         )}
@@ -110,6 +113,12 @@ export function TransactionsLedgerView({ client, navigation, filter }: Transacti
           </Text>
         ) : null}
       />
+      {sheet.transaction ? (
+        <TransactionActionSheet key={ledgerRowKey(sheet.transaction)} client={client} transaction={sheet.transaction}
+          onClose={() => sheet.close()}
+          onNavigate={(route, transaction) => { sheet.close(false); navigation.navigate(route, { transaction }); }}
+          onUpdated={() => void viewModel.refresh()} />
+      ) : null}
     </Screen>
   );
 }
