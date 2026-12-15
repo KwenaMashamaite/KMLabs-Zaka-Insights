@@ -6,6 +6,7 @@ export type MoreStackParamList = {
   Insights: undefined;
   Settings: undefined;
   Reports: undefined;
+  BudgetReportHistory: undefined;
   Accounts: undefined;
   Documents: undefined;
   Profile: undefined;
