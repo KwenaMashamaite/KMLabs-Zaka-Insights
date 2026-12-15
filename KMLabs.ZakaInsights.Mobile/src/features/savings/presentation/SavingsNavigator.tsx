@@ -1,0 +1,44 @@
+import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import { useMemo } from 'react';
+import { createAuthenticatedApiHttpClient } from '../../../shared/http/apiHttpClientFactory';
+import type { AuthSession } from '../../auth/models/AuthSession';
+import { SavingsApiClient } from '../services/SavingsApiClient';
+import { useSavingsAccounts } from '../viewmodels/useSavingsAccounts';
+import { SavingsBalanceBreakdownView } from './SavingsBalanceBreakdownView';
+import type { SavingsStackParamList } from './SavingsNavigation';
+import { SavingsView } from './SavingsView';
+
+const Stack = createNativeStackNavigator<SavingsStackParamList>();
+
+export function SavingsNavigator({ session, onOpenUploads }: { session: AuthSession; onOpenUploads: () => void }) {
+  const client = useMemo(
+    () => new SavingsApiClient(createAuthenticatedApiHttpClient(session.accessToken)),
+    [session.accessToken],
+  );
+
+  const accounts = useSavingsAccounts(client);
+
+  return (
+    <Stack.Navigator initialRouteName="Current" screenOptions={{ headerShown: false, animation: 'slide_from_right' }}>
+      <Stack.Screen name="Current">
+        {({ navigation }) => (
+          <SavingsView
+            accounts={accounts}
+            onOpenUploads={onOpenUploads}
+            onBreakdown={(accountKey) => navigation.navigate('BalanceBreakdown', { accountKey })}
+          />
+        )}
+      </Stack.Screen>
+      <Stack.Screen name="BalanceBreakdown">
+        {({ navigation, route }) => (
+          <SavingsBalanceBreakdownView
+            accountKey={route.params.accountKey}
+            accounts={accounts}
+            onBack={() => navigation.goBack()}
+            onOpenUploads={onOpenUploads}
+          />
+        )}
+      </Stack.Screen>
+    </Stack.Navigator>
+  );
+}
