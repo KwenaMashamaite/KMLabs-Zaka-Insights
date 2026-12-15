@@ -43,7 +43,8 @@
     "test:startup": "node --test tests/authStartup.test.mjs",
     "test:intro": "node --test tests/introWalkthrough.test.mjs",
     "test:login": "node --test tests/loginSignIn.test.mjs",
-    "test:register": "node --test tests/registration.test.mjs"
+    "test:register": "node --test tests/registration.test.mjs",
+    "test:verification": "node --test tests/verification.test.mjs"
   },
   "private": true
 }
