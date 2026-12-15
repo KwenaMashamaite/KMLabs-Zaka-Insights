@@ -11,12 +11,13 @@ interface ActionButtonProps {
   onPress: () => void;
   variant?: 'primary' | 'secondary' | 'text' | 'danger';
   icon?: ControlIconName;
+  trailingIcon?: ControlIconName;
   disabled?: boolean;
   busy?: boolean;
   style?: StyleProp<ViewStyle>;
 }
 
-export function ActionButton({ label, accessibilityLabel, onPress, variant = 'primary', icon, disabled = false, busy = false, style }: ActionButtonProps) {
+export function ActionButton({ label, accessibilityLabel, onPress, variant = 'primary', icon, trailingIcon, disabled = false, busy = false, style }: ActionButtonProps) {
   const { colors } = useAppTheme();
   const styles = createStyles(colors);
   const [focused, setFocused] = useState(false);
@@ -43,6 +44,7 @@ export function ActionButton({ label, accessibilityLabel, onPress, variant = 'pr
     >
       {busy ? <ActivityIndicator color={color} /> : icon ? <ControlIcon name={icon} color={color} /> : null}
       <Text style={[styles.label, { color }]}>{label}</Text>
+      {trailingIcon ? <ControlIcon name={trailingIcon} color={color} size={16} /> : null}
     </Pressable>
   );
 }

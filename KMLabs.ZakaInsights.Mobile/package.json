@@ -45,7 +45,8 @@
     "test:login": "node --test tests/loginSignIn.test.mjs",
     "test:register": "node --test tests/registration.test.mjs",
     "test:verification": "node --test tests/verification.test.mjs",
-    "test:password-recovery": "node --test tests/passwordRecovery.test.mjs"
+    "test:password-recovery": "node --test tests/passwordRecovery.test.mjs",
+    "test:home": "node --test tests/homeQuickActions.test.mjs"
   },
   "private": true
 }

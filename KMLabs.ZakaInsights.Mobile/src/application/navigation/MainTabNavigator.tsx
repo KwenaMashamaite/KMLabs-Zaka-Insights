@@ -3,6 +3,7 @@ import { AuthSession } from '../../features/auth/models/AuthSession';
 import { SignOutConfirmationProvider, useSignOutConfirmation } from '../../features/auth/presentation/SignOutConfirmationProvider';
 import { BudgetsView } from '../../features/budgets/presentation/BudgetsView';
 import { HomeView, useHomeViewModel } from '../../features/home';
+import { navigateToHomeQuickAction } from '../../features/home/navigation/homeQuickActions';
 import { MoreNavigator } from '../../features/more/presentation/MoreNavigator';
 import { useMoreMenuViewModel } from '../../features/more/viewmodels/useMoreMenuViewModel';
 import { SavingsView } from '../../features/savings/presentation/SavingsView';
@@ -44,7 +45,9 @@ function MainTabs({ session }: { session: AuthSession }) {
       screenOptions={{ headerShown: false }}
     >
       <Tab.Screen name="Home">
-        {() => <HomeView viewModel={homeViewModel} />}
+        {({ navigation }) => (
+          <HomeView viewModel={homeViewModel} onQuickAction={(action) => navigateToHomeQuickAction(action, navigation)} />
+        )}
       </Tab.Screen>
       <Tab.Screen name="Transactions">
         {() => <TransactionsNavigator session={session} />}
