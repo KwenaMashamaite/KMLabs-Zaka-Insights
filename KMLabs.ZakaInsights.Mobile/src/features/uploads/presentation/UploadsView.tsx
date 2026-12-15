@@ -1,5 +1,6 @@
-import { useMemo, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { useFocusEffect, usePreventRemove } from '@react-navigation/native';
+import { useCallback, useMemo, useState } from 'react';
+import { BackHandler, StyleSheet, Text, View } from 'react-native';
 import { ConfirmationSheet } from '../../../shared/components/ConfirmationSheet';
 import { ActionButton } from '../../../shared/components/ActionButton';
 import { Screen } from '../../../shared/components/Screen';
@@ -11,6 +12,7 @@ import { useLoadRefreshControl } from '../../../shared/feedback/useLoadRefreshCo
 import { spacing } from '../../../theme/layoutTokens';
 import { createAuthenticatedApiHttpClient } from '../../../shared/http/apiHttpClientFactory';
 import { useAppTheme } from '../../../theme/AppThemeProvider';
+import { UploadOutcome } from '../models/UploadOutcome';
 import { AuthSession } from '../../auth/models/AuthSession';
 import { uploadTypeDetails } from '../models/uploadOptions';
 import { UploadFile, UploadMode } from '../models/UploadApiTypes';
@@ -22,7 +24,6 @@ import { UploadProgress } from './components/UploadProgress';
 import { UploadProviderSheet } from './components/UploadProviderSheet';
 import { UploadResults } from './components/UploadResults';
 import { UploadTabs } from './components/UploadTabs';
-import { createUploadStyles } from './uploadStyles';
 import { useUploadsViewModel } from '../viewmodels/useUploadsViewModel';
 
 type QueueChange = { kind: 'mode'; mode: UploadMode } | { kind: 'provider'; provider: string }
@@ -34,18 +35,19 @@ interface UploadsViewProps {
 
 export function UploadsView({ session }: UploadsViewProps) {
   const { colors } = useAppTheme();
-  const styles = createUploadStyles(colors);
   const client = useMemo(
     () => new UploadsApiClient(createAuthenticatedApiHttpClient(session.accessToken)),
     [session.accessToken],
   );
   const viewModel = useUploadsViewModel(client);
   const [providerSheetVisible, setProviderSheetVisible] = useState(false);
+  const [resultsVisible, setResultsVisible] = useState(false);
+  const [resultDetail, setResultDetail] = useState<UploadOutcome | null>(null);
   const [showPassword, setShowPassword] = useState(false);
   const [queueChange, setQueueChange] = useState<QueueChange | null>(null);
   const refresh = useLoadRefreshControl(viewModel.passwordStatus.activity, () => { void viewModel.refreshPasswordStatus(); });
   const selectedProvider = viewModel.providers.find((provider) => provider.id === viewModel.providerId) ?? viewModel.providers[0];
-  const showResults = viewModel.fileResults.length > 0;
+  const hasResults = viewModel.fileResults.length > 0;
   const showWorkspace = viewModel.passwordStatus.data?.isSet === true;
   const busy = viewModel.isUploading || viewModel.isPicking;
   const count = viewModel.files.length;
@@ -66,12 +68,45 @@ export function UploadsView({ session }: UploadsViewProps) {
     setQueueChange(null);
   }
 
+  usePreventRemove(viewModel.isUploading, () => {});
+  useFocusEffect(useCallback(() => {
+    if (!resultsVisible) return;
+    const back = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (resultDetail) setResultDetail(null);
+      else setResultsVisible(false);
+      return true;
+    });
+    return () => back.remove();
+  }, [resultDetail, resultsVisible]));
+
+  if (resultsVisible && resultDetail) {
+    const row = resultDetail;
+    const title = row.state === 'imported' ? 'File imported' : row.state === 'uncertain' ? 'Import not confirmed'
+      : row.state === 'not-started' ? 'File not sent' : 'File not imported';
+    return <Screen header={<ScreenHeader title={title} eyebrow="Uploads" subtitle={row.fileName} onBack={() => setResultDetail(null)} />}
+      footer={<ActionButton label="Back to results" onPress={() => setResultDetail(null)} />}>
+      <FeedbackNotice title={title} message={row.message} tone={row.state === 'imported' ? 'success' : row.state === 'failed' ? 'error' : 'warning'} />
+    </Screen>;
+  }
+
+  if (resultsVisible) {
+    const back = () => setResultsVisible(false);
+    return <Screen header={<ScreenHeader title="Import results" eyebrow="Uploads" onBack={back}
+      subtitle={`${uploadTypeDetails[viewModel.mode].format} · ${selectedProvider?.name ?? ''}`} />}
+      footer={<View style={layout.row}>
+        <ActionButton label={count > 0 ? 'Done' : 'Back to Uploads'} variant={count > 0 ? 'secondary' : 'primary'} style={layout.fill} onPress={back} />
+        {count > 0 ? <ActionButton label="Review selected files" onPress={back} style={layout.fill} /> : null}
+      </View>}>
+      <UploadResults results={viewModel.fileResults} onOpen={setResultDetail} />
+    </Screen>;
+  }
+
   return <>
     <Screen
       edges={['top', 'right', 'left']}
       refreshControl={busy ? undefined : refresh}
       header={<ScreenHeader title="Uploads" showBrand subtitle="Import statements, transactions and payslips." />}
-      footer={<ActionButton busy={viewModel.isUploading} disabled={busy || !viewModel.canUpload} label={buttonText} onPress={() => void viewModel.upload()} />}
+      footer={<ActionButton busy={viewModel.isUploading} disabled={busy || !viewModel.canUpload} label={buttonText} onPress={async () => { if (await viewModel.upload()) setResultsVisible(true); }} />}
     >
       <View style={layout.stack}>
         {viewModel.passwordGate === 'checking' && !showWorkspace ? <LoadingSkeleton label="Checking document security" /> : null}
@@ -82,25 +117,25 @@ export function UploadsView({ session }: UploadsViewProps) {
           message="A separate password protects the documents you upload." variant="panel" tone="info"
           actionLabel="Set password" onAction={() => setShowPassword(true)} /> : null}
         {showWorkspace ? <>
-        <UploadTabs active={viewModel.mode} onChange={(mode) => changeDestination({ kind: 'mode', mode })} disabled={busy} />
-        <SelectField
-          label={uploadTypeDetails[viewModel.mode].providerLabel}
-          disabled={busy}
-          onPress={() => setProviderSheetVisible(true)}
-          expanded={providerSheetVisible}
-          value={selectedProvider?.name ?? 'Choose provider'}
-        />
+          <UploadTabs active={viewModel.mode} onChange={(mode) => changeDestination({ kind: 'mode', mode })} disabled={busy} />
+          <SelectField
+            label={uploadTypeDetails[viewModel.mode].providerLabel}
+            disabled={busy}
+            onPress={() => setProviderSheetVisible(true)}
+            expanded={providerSheetVisible}
+            value={selectedProvider?.name ?? 'Choose provider'}
+          />
 
-        {viewModel.error ? <FeedbackNotice title={viewModel.error} compact /> : null}
-        {viewModel.statusMessage ? <FeedbackNotice title={viewModel.statusMessage} tone="info" compact /> : null}
-        {count > 0 ? (
-          <UploadFileList files={viewModel.files} mode={viewModel.mode} onAddMore={viewModel.pickFiles} busy={viewModel.isPicking}
-            disabled={viewModel.isUploading} onClear={() => setQueueChange({ kind: 'clear' })}
-            onRemove={(file) => setQueueChange({ kind: 'remove', file })} />
-        ) : <UploadDropZone mode={viewModel.mode} onPress={viewModel.pickFiles} busy={viewModel.isPicking} disabled={viewModel.isUploading} />}
-        {viewModel.isUploading ? <UploadProgress mode={viewModel.mode} styles={styles} /> : null}
-        {showResults ? <UploadResults mode={viewModel.mode} results={viewModel.fileResults} styles={styles} /> : null}
+          {viewModel.error ? <FeedbackNotice title={viewModel.error} compact /> : null}
+          {viewModel.statusMessage ? <FeedbackNotice title={viewModel.statusMessage} tone="info" compact /> : null}
+          {!viewModel.isUploading ? (count > 0 ? (
+            <UploadFileList files={viewModel.files} mode={viewModel.mode} onAddMore={viewModel.pickFiles} busy={viewModel.isPicking}
+              disabled={viewModel.isUploading} onClear={() => setQueueChange({ kind: 'clear' })}
+              onRemove={(file) => setQueueChange({ kind: 'remove', file })} />
+          ) : <UploadDropZone mode={viewModel.mode} onPress={viewModel.pickFiles} busy={viewModel.isPicking} disabled={viewModel.isUploading} />) : null}
         </> : null}
+        {viewModel.isUploading ? <UploadProgress outcomes={viewModel.progress} /> : null}
+        {hasResults && !viewModel.isUploading ? <ActionButton label="View import results" variant="secondary" onPress={() => setResultsVisible(true)} /> : null}
       </View>
     </Screen>
     <UploadProviderSheet mode={viewModel.mode} visible={providerSheetVisible} selectedProviderId={viewModel.providerId} providers={viewModel.providers} onClose={() => setProviderSheetVisible(false)} onSelect={(provider) => changeDestination({ kind: 'provider', provider })} />
@@ -119,4 +154,4 @@ export function UploadsView({ session }: UploadsViewProps) {
   </>;
 }
 
-const layout = StyleSheet.create({ stack: { gap: spacing.md } });
+const layout = StyleSheet.create({ stack: { gap: spacing.md }, row: { flexDirection: 'row', gap: spacing.sm }, fill: { flex: 1 } });

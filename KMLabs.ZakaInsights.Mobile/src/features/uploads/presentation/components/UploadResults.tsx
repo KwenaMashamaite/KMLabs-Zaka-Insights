@@ -1,17 +1,36 @@
-import { Text, View } from 'react-native';
-import { UploadFileResult, UploadMode } from '../../models/UploadApiTypes';
-import { UploadStyles } from '../uploadStyles';
+import { StyleSheet, View } from 'react-native';
+import { SheetAction } from '../../../../shared/components/SheetAction';
+import { FeedbackNotice } from '../../../../shared/feedback/FeedbackNotice';
+import { spacing } from '../../../../theme/layoutTokens';
+import { UploadOutcome } from '../../models/UploadOutcome';
 
 interface UploadResultsProps {
-  mode: UploadMode;
-  results: UploadFileResult[];
-  styles: UploadStyles;
+  results: UploadOutcome[];
+  onOpen: (outcome: UploadOutcome) => void;
 }
 
-export function UploadResults({ mode, results, styles }: UploadResultsProps) {
-  const importedCount = results.filter((item) => item.success).length;
-  const partial = importedCount !== results.length;
-  const plural = mode === 'statements' ? 'statements' : mode === 'transactions' ? 'transactions' : 'payslips';
-  const title = partial ? `${importedCount} of ${results.length} ${plural} imported` : mode === 'statements' ? `${results.length} ${plural} imported` : mode === 'transactions' ? 'Transactions imported' : 'Payslip imported';
-  return <View style={styles.resultsCard}><View style={styles.resultsHeader}><View style={[styles.resultIcon, partial && styles.resultWarning]}><Text style={[styles.resultIconText, partial && styles.resultWarningText]}>{partial ? '!' : '✓'}</Text></View><View style={styles.resultSummaryCopy}><Text style={styles.resultTitle}>{title}</Text><Text style={styles.resultCopy}>{partial ? `${results.length - importedCount} files need attention.` : 'Your records are ready.'}</Text></View></View>{results.map((result, index) => <View key={`${result.fileName}-${index}`} style={[styles.resultRow, index === results.length - 1 && styles.resultRowLast]}><View style={[styles.resultRowIcon, !result.success && styles.resultRowError]}><Text style={[styles.resultRowIconText, !result.success && styles.resultRowErrorText]}>{result.success ? '✓' : '!'}</Text></View><View style={styles.resultRowCopy}><Text style={styles.resultRowName}>{result.fileName}</Text><Text style={styles.resultRowMessage}>{result.message}</Text></View></View>)}</View>;
+export function UploadResults({ results, onOpen }: UploadResultsProps) {
+  const imported = results.filter((result) => result.state === 'imported').length;
+  const uncertain = results.filter((result) => result.state === 'uncertain').length;
+  const notStarted = results.filter((result) => result.state === 'not-started').length;
+  const attention = results.length - imported;
+  const title = uncertain ? 'Import interrupted'
+    : attention === 0 ? `${imported} ${imported === 1 ? 'file' : 'files'} imported`
+    : imported > 0 ? `${imported} imported · ${attention} need attention` : 'No files imported';
+  const detail = uncertain ? `${imported} confirmed. Check your records for unconfirmed files before trying again.`
+    : notStarted ? `${notStarted} ${notStarted === 1 ? 'file was' : 'files were'} not sent.`
+    : attention ? 'Review the selected files before trying again.' : 'The server confirmed every import.';
+
+  return (
+    <View style={styles.stack}>
+      <FeedbackNotice title={title} message={detail} tone={attention === 0 ? 'success' : imported || uncertain ? 'warning' : 'error'} />
+      {results.map((outcome) => (
+        <SheetAction key={outcome.key} icon={outcome.state === 'imported' ? 'check' : outcome.state === 'not-started' ? 'receipt' : 'alert'}
+          label={outcome.fileName} hint={outcome.state === 'imported' ? 'Imported' : outcome.state === 'uncertain' ? 'Not confirmed'
+            : outcome.state === 'not-started' ? 'Not sent' : 'Not imported'} onPress={() => onOpen(outcome)} />
+      ))}
+    </View>
+  );
 }
+
+const styles = StyleSheet.create({ stack: { gap: spacing.md } });

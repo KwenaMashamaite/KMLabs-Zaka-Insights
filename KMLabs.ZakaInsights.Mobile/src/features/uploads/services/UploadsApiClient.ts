@@ -3,6 +3,7 @@ import { ApiHttpError } from '../../../shared/http/ApiHttpError';
 import { ApiHttpResponse } from '../../../shared/http/models/ApiHttpResponse';
 import { DocumentPasswordStatus, UpdateDocumentPasswordRequest, UploadApiResponse, UploadFile, UploadFileResult, UploadMode } from '../models/UploadApiTypes';
 import { IUploadsApiClient } from './IUploadsApiClient';
+import { parseUploadAcknowledgement } from './uploadBatch';
 import { queueFileType } from '../models/uploadQueue';
 import { supportsUploadProvider } from '../models/uploadOptions';
 
@@ -88,10 +89,12 @@ export class UploadsApiClient implements IUploadsApiClient {
   private async requestMultipart(path: string, body: FormData, signal: AbortSignal): Promise<UploadApiResponse<unknown>> {
     try {
       const response = await this.httpClient.requestMultipart(path, body, signal);
-      const payload = await this.readResponse<unknown>(response);
-
-      if (!response.ok || !payload.success) {
-        throw new UploadsApiError(payload.message || 'The file could not be imported.', response.status);
+      const payload = parseUploadAcknowledgement(response.body);
+      if (!response.ok) {
+        throw new UploadsApiError(payload?.message || 'The server did not acknowledge the import.', response.status);
+      }
+      if (!payload) {
+        throw new UploadsApiError('The server did not confirm the import.', response.status);
       }
 
       return payload;
