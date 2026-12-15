@@ -1,3 +1,4 @@
+import type { SaveSavingsGoalRequest } from '../models/SaveSavingsGoalRequest';
 import type { SavingsContribution } from '../models/SavingsContribution';
 import type { SavingsGoal } from '../models/SavingsGoal';
 import { ApiHttpClient } from '../../../shared/http/ApiHttpClient';
@@ -12,6 +13,17 @@ interface SavingsAccountsResponse {
 
 export class SavingsApiClient implements ISavingsApiClient {
   public constructor(private readonly http: ApiHttpClient) {}
+
+  public async saveGoal(accountNumber: string, id: number | undefined, request: SaveSavingsGoalRequest, signal: AbortSignal): Promise<SavingsGoal> {
+    const path = '/api/savings/goals' + (id === undefined ? '' : '/' + id);
+    const response = await this.http.request(path, id === undefined ? 'POST' : 'PUT', id === undefined ? { ...request, accountNumber } : request, signal);
+    if (!response.ok) throw new ApiHttpError('Savings goal could not be saved.', response.status);
+    const body: { success?: boolean; data?: SavingsGoal } = JSON.parse(response.body.replace(/^\uFEFF/, ''));
+    const goal = body?.data;
+    if (body?.success !== true || !goal || !Number.isInteger(goal.id) || goal.id < 1 || goal.accountNumber !== accountNumber
+      || (id !== undefined && goal.id !== id) || !Array.isArray(goal.targets)) throw new Error('Savings goal update was not confirmed.');
+    return goal;
+  }
 
   public async getGoals(signal: AbortSignal): Promise<SavingsGoal[]> {
     const reply = await this.http.request('/api/savings/goals', 'GET', undefined, signal);
