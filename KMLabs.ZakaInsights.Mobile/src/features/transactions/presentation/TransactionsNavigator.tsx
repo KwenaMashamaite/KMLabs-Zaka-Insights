@@ -3,7 +3,7 @@ import { useMemo } from 'react';
 import { createAuthenticatedApiHttpClient } from '../../../shared/http/apiHttpClientFactory';
 import { AuthSession } from '../../auth/models/AuthSession';
 import { TransactionStackParamList } from '../models/TransactionNavigation';
-import { TransactionDescriptionChangesProvider } from './TransactionDescriptionChanges';
+import { TransactionChangesProvider } from './TransactionChanges';
 import { TransactionsApiClient } from '../services/TransactionsApiClient';
 import { ChangeTransactionCategoryView } from './screens/ChangeTransactionCategoryView';
 import { CategoryBreakdownView } from './screens/CategoryBreakdownView';
@@ -30,12 +30,12 @@ export function TransactionsNavigator({ session }: TransactionsNavigatorProps) {
     [session.accessToken],
   );
 
-  return <TransactionDescriptionChangesProvider><Stack.Navigator initialRouteName="Ledger" screenOptions={{ headerShown: false, animation: 'slide_from_right' }}>
+  return <TransactionChangesProvider><Stack.Navigator initialRouteName="Ledger" screenOptions={{ headerShown: false, animation: 'slide_from_right' }}>
     <Stack.Screen name="Ledger">{({ navigation, route }) => <TransactionsLedgerView client={client} filter={route.params?.filter} navigation={navigation} routeKey={route.key} />}</Stack.Screen>
     <Stack.Screen name="Summary">{({ navigation, route }) => <TransactionLedgerSummaryView client={client} navigation={navigation} filter={route.params.filter} summaries={route.params.summaries} searchActive={route.params.searchActive} />}</Stack.Screen>
     <Stack.Screen name="Filters">{({ navigation, route }) => <TransactionFiltersView client={client} filter={route.params.filter} navigation={navigation} />}</Stack.Screen>
     <Stack.Screen name="Details">{({ navigation, route }) => <TransactionDetailsView navigation={navigation} transaction={route.params.transaction} />}</Stack.Screen>
-    <Stack.Screen name="ChangeCategory">{({ navigation, route }) => <ChangeTransactionCategoryView client={client} navigation={navigation} transaction={route.params.transaction} />}</Stack.Screen>
+    <Stack.Screen name="ChangeCategory">{({ navigation, route }) => <ChangeTransactionCategoryView client={client} navigation={navigation} transaction={route.params.transaction} originRouteKey={route.params.originRouteKey} />}</Stack.Screen>
     <Stack.Screen name="EditDescription">{({ navigation, route }) => <EditTransactionDescriptionView client={client} navigation={navigation} transaction={route.params.transaction} originRouteKey={route.params.originRouteKey} />}</Stack.Screen>
     <Stack.Screen name="Split">{({ navigation, route }) => <SplitTransactionView client={client} navigation={navigation} transaction={route.params.transaction} />}</Stack.Screen>
     <Stack.Screen name="OverrideHistory">{({ navigation, route }) => <OverrideHistoryView client={client} navigation={navigation} transaction={route.params.transaction} />}</Stack.Screen>
@@ -43,5 +43,5 @@ export function TransactionsNavigator({ session }: TransactionsNavigatorProps) {
     <Stack.Screen name="CategoryBreakdown">{({ navigation, route }) => <CategoryBreakdownView category={route.params.category} client={client} month={route.params.month} navigation={navigation} routeKey={route.key} />}</Stack.Screen>
     <Stack.Screen name="TransactionCategories">{({ navigation }) => <TransactionCategoriesView client={client} navigation={navigation} />}</Stack.Screen>
     <Stack.Screen name="FutureOverrides">{({ navigation }) => <FutureOverridesView client={client} navigation={navigation} />}</Stack.Screen>
-  </Stack.Navigator></TransactionDescriptionChangesProvider>;
+  </Stack.Navigator></TransactionChangesProvider>;
 }

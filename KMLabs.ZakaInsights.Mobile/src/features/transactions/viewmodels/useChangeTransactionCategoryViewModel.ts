@@ -1,59 +1,82 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { classifyLoadFailure, LoadFailure } from '../../../shared/feedback/LoadController';
 import { TransactionRecord } from '../models/TransactionApiTypes';
 import { ITransactionsApiClient } from '../services/ITransactionsApiClient';
+import { providerCategoryOptions, saveTransactionCategory, selectedProviderCategory } from './transactionCategoryOperations';
 import { useTransactionRequestState } from './useTransactionRequestState';
 
-export interface ChangeTransactionCategoryViewModel {
-  categoryOptions: string[];
-  category: string;
-  applyToMatching: boolean;
-  applyToFuture: boolean;
-  isLoading: boolean;
-  error: string | null;
-  setCategory: (category: string) => void;
-  setApplyToMatching: (value: boolean) => void;
-  setApplyToFuture: (value: boolean) => void;
-  save: () => Promise<boolean>;
-}
-
-export function useChangeTransactionCategoryViewModel(client: ITransactionsApiClient, transaction: TransactionRecord): ChangeTransactionCategoryViewModel {
+export function useChangeTransactionCategoryViewModel(client: ITransactionsApiClient, transaction: TransactionRecord) {
   const [categoryOptions, setCategoryOptions] = useState<string[]>([]);
-  const currentCategory = transaction.categoryOverride || transaction.category;
-  const [category, setCategory] = useState(currentCategory);
+  const [categoriesLoaded, setCategoriesLoaded] = useState(false);
+  const [draft, setDraft] = useState(transaction.categoryOverride || transaction.category);
   const [applyToMatching, setApplyToMatching] = useState(false);
   const [applyToFuture, setApplyToFuture] = useState(false);
   const [validationError, setValidationError] = useState<string | null>(null);
-  const request = useTransactionRequestState();
+  const [loadFailure, setLoadFailure] = useState<LoadFailure | null>(null);
+  const [saveFailure, setSaveFailure] = useState<LoadFailure | null>(null);
+  const loadRequest = useTransactionRequestState();
+  const saveRequest = useTransactionRequestState();
+  const saving = useRef(false);
+  const category = selectedProviderCategory(draft, categoryOptions);
 
-  useEffect(() => {
-    void request.run(async (signal) => {
-      const options = await client.getCategoryRuleOptions(signal);
-      const providerOptions = options
-        .filter((option) => option.provider.toLowerCase() === transaction.provider.toLowerCase())
-        .flatMap((option) => option.transactionTypes)
-        .filter((value) => value.trim() && value.toLowerCase() !== 'no category');
-      setCategoryOptions(Array.from(new Set([currentCategory, ...providerOptions])).sort((left, right) => left.localeCompare(right)));
-      return options;
+  const loadCategories = useCallback(async () => {
+    setLoadFailure(null);
+    await loadRequest.run(async (signal) => {
+      try {
+        const options = await client.getCategoryRuleOptions(signal);
+        if (!signal.aborted) {
+          setCategoryOptions(providerCategoryOptions(transaction.provider, options));
+          setCategoriesLoaded(true);
+        }
+      } catch (error) {
+        if (!signal.aborted) {
+          setLoadFailure(classifyLoadFailure(error));
+        }
+        throw error;
+      }
     });
-  }, [client, currentCategory, request.run, transaction.provider]);
+  }, [client, loadRequest.run, transaction.provider]);
 
-  const save = useCallback(async () => {
-    if (!category.trim()) {
-      setValidationError('Category is required.');
-      return false;
+  useEffect(() => { void loadCategories(); }, [loadCategories]);
+
+  const save = async () => {
+    if (saving.current || !categoriesLoaded || loadRequest.isLoading || loadFailure) {
+      return undefined;
+    }
+    if (!category) {
+      setValidationError('Choose a category available for this provider.');
+      return undefined;
     }
 
+    saving.current = true;
     setValidationError(null);
-    const result = await request.run(async (signal) => {
-      await client.updateCategoryOverride(transaction.provider, transaction.id, {
-        category: category.trim(),
-        applyToMatchingTransactions: applyToMatching,
-        applyToFutureTransactions: applyToFuture,
-      }, signal);
-      return true;
-    });
-    return result === true;
-  }, [applyToFuture, applyToMatching, category, client, request.run, transaction.id, transaction.provider]);
+    setSaveFailure(null);
+    try {
+      return await saveRequest.run(async (signal) => {
+        try {
+          const updated = await saveTransactionCategory(client, transaction, category, categoryOptions, applyToMatching, applyToFuture, signal);
+          return signal.aborted ? undefined : updated;
+        } catch (error) {
+          if (!signal.aborted) {
+            setSaveFailure(classifyLoadFailure(error));
+          }
+          throw error;
+        }
+      });
+    } finally {
+      saving.current = false;
+    }
+  };
 
-  return useMemo(() => ({ categoryOptions, category, applyToMatching, applyToFuture, isLoading: request.isLoading, error: validationError ?? request.error, setCategory: (value: string) => { setValidationError(null); setCategory(value); }, setApplyToMatching, setApplyToFuture, save }), [applyToFuture, applyToMatching, category, categoryOptions, request.error, request.isLoading, save, validationError]);
+  return {
+    category, categoryOptions, categoriesLoaded, applyToMatching, applyToFuture,
+    isLoadingCategories: loadRequest.isLoading, isSaving: saveRequest.isLoading,
+    loadFailure, saveFailure, validationError,
+    loadCategories, setApplyToMatching, setApplyToFuture, save,
+    setCategory: (value: string) => {
+      setValidationError(null);
+      setSaveFailure(null);
+      setDraft(value);
+    },
+  };
 }

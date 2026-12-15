@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { ActionButton } from '../../../../shared/components/ActionButton';
 import { BottomSheet } from '../../../../shared/components/BottomSheet';
+import { ConfirmationSheet } from '../../../../shared/components/ConfirmationSheet';
 import { ConfirmationActions } from '../../../../shared/components/ConfirmationActions';
 import { Panel } from '../../../../shared/components/Panel';
 import { SheetAction } from '../../../../shared/components/SheetAction';
@@ -15,16 +16,15 @@ import { useTransactionActionsViewModel } from '../../viewmodels/useTransactionA
 import { useTransactionRequestState } from '../../viewmodels/useTransactionRequestState';
 import { formatDate, formatMoney } from '../../viewmodels/transactionFormatting';
 import { ledgerAccountSuffix, ledgerAmount, ledgerRowKey } from '../../viewmodels/transactionLedgerPresentation';
-import { TransactionCheckBox } from './TransactionCheckBox';
 import { SelectablePanel } from '../../../../shared/components/SelectablePanel';
-import { createTransactionStyles } from '../transactionStyles';
+import type { TransactionChangeKind } from '../TransactionChanges';
 
 interface TransactionActionSheetProps {
   client: ITransactionsApiClient;
   transaction: TransactionRecord;
   onClose: () => void;
   onNavigate: (route: TransactionActionRoute, transaction: TransactionRecord) => void;
-  onUpdated: (transaction?: TransactionRecord) => void;
+  onUpdated: (transaction: TransactionRecord, kind: TransactionChangeKind) => void;
 }
 
 type SheetPage = 'actions' | 'lines' | 'revertDescription' | 'revertCategory';
@@ -38,7 +38,6 @@ export function TransactionActionSheet({ client, transaction, onClose, onNavigat
   const request = useTransactionRequestState();
   const viewModel = useTransactionActionsViewModel(client, selected);
   const busy = useRef(false);
-  const styles = createTransactionStyles(colors);
   const name = selected.nameOverride || selected.descriptionOverride || selected.description;
   const amount = ledgerAmount(selected);
   const signedAmount = amount.amount == null ? '—' : (amount.direction === 'in' ? '+' : amount.direction === 'out' ? '−' : '') + formatMoney(amount.amount);
@@ -76,36 +75,51 @@ export function TransactionActionSheet({ client, transaction, onClose, onNavigat
       return;
     }
     busy.current = true;
-    if (page === 'revertDescription') {
-      const updated = await viewModel.revertDescription(matching);
-      busy.current = false;
+    try {
+      const kind = page === 'revertDescription' ? 'description' : 'category';
+      const updated = await (kind === 'description'
+        ? viewModel.revertDescription(matching)
+        : viewModel.revertCategory(matching));
       if (updated) {
-        onUpdated(updated);
+        onUpdated(updated, kind);
         onClose();
       }
-    } else {
-      const succeeded = await viewModel.revertCategory(matching);
+    } finally {
       busy.current = false;
-      if (succeeded) {
-        onUpdated();
-        onClose();
-      }
     }
   };
 
   const backToActions = () => setPage('actions');
+
+  if (page === 'revertCategory') {
+    const cancel = () => {
+      if (!busy.current) {
+        onClose();
+      }
+    };
+    return (
+      <ConfirmationSheet
+        visible title="Revert category?" subtitle={name + ' · ' + selected.provider + '\nRestore the original provider category.'}
+        confirmLabel="Revert category" danger busy={isBusy} onCancel={cancel} onConfirm={() => void confirmRevert()}
+      >
+        <SelectablePanel multiple label="Also revert matching transactions"
+          description="Leave off to change only this transaction."
+          selected={matching} onPress={() => { if (!busy.current) setMatching(!matching); }} />
+        {viewModel.error ? <FeedbackNotice title="Couldn’t revert the category" message="Please try again." /> : null}
+      </ConfirmationSheet>
+    );
+  }
   const title = page === 'lines' ? 'Split lines'
     : page === 'revertDescription' ? 'Revert description?'
-    : page === 'revertCategory' ? 'Revert category?'
     : 'Transaction actions';
 
   return (
     <BottomSheet visible title={title} dismissible={!isBusy}
-      onClose={() => { if (page === 'revertCategory' || page === 'lines') { backToActions(); } else { onClose(); } }}
+      onClose={() => { if (page === 'lines') { backToActions(); } else { onClose(); } }}
       subtitle={page === 'revertDescription' ? name + ' · ' + selected.provider + '\nRestore the original bank description.'
-        : page === 'revertCategory' ? 'The provider category will be restored.' : undefined}
+        : undefined}
       footer={isRevert ? (
-        <ConfirmationActions busy={isBusy} confirmLabel={page === 'revertDescription' ? 'Revert description' : 'Revert'} danger onCancel={page === 'revertDescription' ? onClose : backToActions} onConfirm={() => void confirmRevert()} />
+        <ConfirmationActions busy={isBusy} confirmLabel="Revert description" danger onCancel={onClose} onConfirm={() => void confirmRevert()} />
       ) : page !== 'actions' ? <ActionButton label="Back to actions" variant="secondary" onPress={backToActions} /> : undefined}
     >
       {page === 'actions' ? (
@@ -134,12 +148,10 @@ export function TransactionActionSheet({ client, transaction, onClose, onNavigat
               hint={formatMoney(ledgerAmount(line).amount)} onPress={() => { setSelected(line); backToActions(); }} />
           )) : null}
         </>
-      ) : page === 'revertDescription' ? (
+      ) : (
         <SelectablePanel multiple label="Also revert matching transactions"
           description="Leave off to revert only this transaction. Matches use the original description and category."
           selected={matching} onPress={() => setMatching(!matching)} />
-      ) : (
-        <TransactionCheckBox label="Apply to all matching transactions" onChange={setMatching} styles={styles} value={matching} />
       )}
       {isRevert && viewModel.error ? <FeedbackNotice title="Couldn’t revert the override" message="Please try again." /> : null}
     </BottomSheet>
