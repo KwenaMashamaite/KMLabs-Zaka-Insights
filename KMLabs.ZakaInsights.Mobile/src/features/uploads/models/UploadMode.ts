@@ -1,1 +1,1 @@
-export type UploadMode = 'statements' | 'transactions' | 'payslips';
+export type UploadMode = 'statements' | 'transactions' | 'payslips' | 'benefits';

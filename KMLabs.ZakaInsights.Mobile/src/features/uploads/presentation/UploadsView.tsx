@@ -105,7 +105,7 @@ export function UploadsView({ session }: UploadsViewProps) {
     <Screen
       edges={['top', 'right', 'left']}
       refreshControl={busy ? undefined : refresh}
-      header={<ScreenHeader title="Uploads" showBrand subtitle="Import statements, transactions and payslips." />}
+      header={<ScreenHeader title="Uploads" showBrand subtitle="Import statements, transactions, payslips and benefits." />}
       footer={<ActionButton busy={viewModel.isUploading} disabled={busy || !viewModel.canUpload} label={buttonText} onPress={async () => { if (await viewModel.upload()) setResultsVisible(true); }} />}
     >
       <View style={layout.stack}>
@@ -119,7 +119,7 @@ export function UploadsView({ session }: UploadsViewProps) {
         {showWorkspace ? <>
           <UploadTabs active={viewModel.mode} onChange={(mode) => changeDestination({ kind: 'mode', mode })} disabled={busy} />
           <SelectField
-            label={uploadTypeDetails[viewModel.mode].providerLabel}
+            label={viewModel.mode === 'benefits' ? 'Petrol-card provider' : uploadTypeDetails[viewModel.mode].providerLabel}
             disabled={busy}
             onPress={() => setProviderSheetVisible(true)}
             expanded={providerSheetVisible}
