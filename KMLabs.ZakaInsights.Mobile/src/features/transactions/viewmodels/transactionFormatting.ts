@@ -42,14 +42,21 @@ export function dateRangeFilter(filter: TransactionFilterState): TransactionFilt
     category: filter.category.trim() || null,
     description: filter.description.trim() || null,
     flow: filter.flow === 'MoneyIn' ? 1 : filter.flow === 'MoneyOut' ? 2 : null,
-    fromDate: monthStart(filter.month),
-    toDate: monthEnd(filter.month),
+    fromDate: filter.fromDate ? filter.fromDate + 'T00:00:00.000Z' : monthStart(filter.month),
+    toDate: filter.toDate ? filter.toDate + 'T23:59:59.999Z' : monthEnd(filter.month),
     minimumAmount: parseOptionalNumber(filter.minimumAmount),
     maximumAmount: parseOptionalNumber(filter.maximumAmount),
+    ...(filter.minimumMoneyIn?.trim() ? { minimumMoneyIn: parseOptionalNumber(filter.minimumMoneyIn) } : {}),
+    ...(filter.maximumMoneyIn?.trim() ? { maximumMoneyIn: parseOptionalNumber(filter.maximumMoneyIn) } : {}),
+    ...(filter.minimumMoneyOut?.trim() ? { minimumMoneyOut: parseOptionalNumber(filter.minimumMoneyOut) } : {}),
+    ...(filter.maximumMoneyOut?.trim() ? { maximumMoneyOut: parseOptionalNumber(filter.maximumMoneyOut) } : {}),
+    ...(filter.minimumFee?.trim() ? { minimumFee: parseOptionalNumber(filter.minimumFee) } : {}),
+    ...(filter.maximumFee?.trim() ? { maximumFee: parseOptionalNumber(filter.maximumFee) } : {}),
+    ...(filter.minimumBalance?.trim() ? { minimumBalance: parseOptionalNumber(filter.minimumBalance) } : {}),
+    ...(filter.maximumBalance?.trim() ? { maximumBalance: parseOptionalNumber(filter.maximumBalance) } : {}),
     sort: filter.sort,
   };
 }
-
 export function parseOptionalNumber(value: string): number | null {
   const parsed = Number(value.replace(',', '.').trim());
   if (!value.trim() || !Number.isFinite(parsed)) {
@@ -115,10 +122,10 @@ export function uniqueProviders(accounts: Array<{ provider: string }>): string[]
   return Array.from(new Set(accounts.map((account) => account.provider).filter(Boolean)));
 }
 
-export function buildProviderTransactionQueries(accounts: TransactionAccount[], providers: string[], filter: TransactionFilter): ProviderTransactionQuery[] {
+export function buildProviderTransactionQueries(accounts: TransactionAccount[], providers: string[], filter: TransactionFilter, selections?: TransactionFilterState['accountSelections']): ProviderTransactionQuery[] {
   const queries: Array<ProviderTransactionQuery | null> = providers.map((provider) => {
     const providerAccountNumbers = accounts
-      .filter((account) => account.provider === provider)
+      .filter((account) => account.provider === provider && (!selections?.length || selections.some((selection) => selection.provider === provider && selection.accountNumber === account.accountNumber)))
       .map((account) => account.accountNumber)
       .filter((accountNumber) => !filter.accountNumbers?.length || filter.accountNumbers.includes(accountNumber));
 
@@ -151,4 +158,12 @@ export function groupByDate(transactions: TransactionRecord[]): Array<{ date: st
 
 export function dateLabel(date: string): string {
   return new Intl.DateTimeFormat('en-ZA', { weekday: 'short', day: '2-digit', month: 'short' }).format(new Date(`${date}T12:00:00`));
+}
+
+export function formatTransactionPeriod(filter: TransactionFilterState, compact = false): string {
+  if (filter.fromDate && filter.toDate) {
+    const formatter = new Intl.DateTimeFormat('en-ZA', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'UTC' });
+    return formatter.format(new Date(filter.fromDate + 'T12:00:00Z')) + ' – ' + formatter.format(new Date(filter.toDate + 'T12:00:00Z'));
+  }
+  return compact ? formatMonth(filter.month) : formatMonthRange(filter.month);
 }
