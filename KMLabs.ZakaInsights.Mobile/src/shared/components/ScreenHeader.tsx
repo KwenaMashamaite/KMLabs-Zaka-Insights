@@ -1,0 +1,72 @@
+import { ReactNode } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useAppTheme } from '../../theme/AppThemeProvider';
+import { radius, spacing, typography } from '../../theme/layoutTokens';
+
+interface ScreenHeaderProps {
+  title: string;
+  eyebrow?: string;
+  subtitle?: string;
+  showBrand?: boolean;
+  onBack?: () => void;
+  action?: ReactNode;
+}
+
+export function ScreenHeader({ title, eyebrow, subtitle, showBrand = false, onBack, action }: ScreenHeaderProps) {
+  const { colors } = useAppTheme();
+
+  return (
+    <View style={styles.header}>
+      {showBrand || onBack || action ? (
+        <View style={styles.navigation}>
+          <View style={styles.leading}>
+            {onBack ? (
+              <Pressable
+                accessibilityLabel="Go back"
+                accessibilityRole="button"
+                onPress={onBack}
+                style={[styles.backButton, { borderColor: colors.softBorder, backgroundColor: colors.surface }]}
+              >
+                <Text accessible={false} style={[styles.backGlyph, { color: colors.text }]}>‹</Text>
+              </Pressable>
+            ) : null}
+            {showBrand ? <Text style={[styles.brand, { color: colors.text }]}>ZakaInsights</Text> : null}
+          </View>
+          {action}
+        </View>
+      ) : null}
+      {eyebrow ? <Text style={[styles.eyebrow, { color: colors.muted }]}>{eyebrow}</Text> : null}
+      <Text accessibilityRole="header" style={[styles.title, { color: colors.text }]}>{title}</Text>
+      {subtitle ? <Text style={[styles.subtitle, { color: colors.muted }]}>{subtitle}</Text> : null}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  header: {
+    paddingHorizontal: spacing.screen,
+    paddingTop: spacing.md,
+    paddingBottom: spacing.md,
+  },
+  navigation: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginBottom: spacing.lg,
+    gap: spacing.sm,
+  },
+  leading: { alignItems: 'center', flex: 1, flexDirection: 'row', gap: spacing.sm },
+  backButton: {
+    alignItems: 'center',
+    borderRadius: radius.md,
+    borderWidth: 1,
+    height: 44,
+    justifyContent: 'center',
+    width: 44,
+  },
+  backGlyph: { fontSize: 28, lineHeight: 32 },
+  brand: { ...typography.label, fontSize: 14 },
+  eyebrow: { ...typography.label, marginBottom: spacing.xs },
+  title: typography.heading,
+  subtitle: { ...typography.caption, marginTop: spacing.xs },
+});
