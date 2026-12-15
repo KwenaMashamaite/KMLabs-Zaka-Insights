@@ -1,3 +1,4 @@
+import type { SavingsContribution } from '../models/SavingsContribution';
 import type { SavingsGoal } from '../models/SavingsGoal';
 import { ApiHttpClient } from '../../../shared/http/ApiHttpClient';
 import { ApiHttpError } from '../../../shared/http/ApiHttpError';
@@ -25,6 +26,19 @@ export class SavingsApiClient implements ISavingsApiClient {
     } catch {
       throw new ApiHttpError('Savings goals could not be loaded.', reply.status);
     }
+  }
+
+  public async getContributions(signal: AbortSignal): Promise<SavingsContribution[]> {
+    const response = await this.http.request('/api/savings/contributions', 'GET', undefined, signal);
+    if (!response.ok) throw new ApiHttpError('Savings contributions could not be loaded.', response.status);
+    const payload: { success?: boolean; data?: SavingsContribution[] } = JSON.parse(response.body.replace(/^\uFEFF/, ''));
+    if (payload?.success !== true || !Array.isArray(payload.data) || payload.data.some((row) =>
+      !row || typeof row.accountNumber !== 'string' || !row.accountNumber || typeof row.accountName !== 'string'
+      || typeof row.date !== 'string' || !Number.isFinite(Date.parse(row.date)) || !Number.isFinite(row.amount)
+      || row.amount <= 0 || !Number.isSafeInteger(Math.round(row.amount * 100)))) {
+      throw new ApiHttpError('Savings contributions were not returned by the API.', response.status);
+    }
+    return payload.data;
   }
 
   public async getAccounts(signal: AbortSignal): Promise<SavingsAccount[]> {
