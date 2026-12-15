@@ -1,8 +1,6 @@
 import type { AuthStartupRoute } from '../models/AuthStartupRoute';
 import type { IntroDestination } from '../models/AuthNavigation';
 
-export type IntroExit = 'continue' | 'sign-in';
-
 export class IntroPreferenceError extends Error {
   public constructor() {
     super('The walkthrough preference could not be saved or read.');
@@ -27,8 +25,7 @@ export async function resolveIntroRoute(
 export async function completeIntro(
   markSeen: () => Promise<void>,
   destination: IntroDestination,
-  exit: IntroExit,
 ): Promise<IntroDestination> {
   await markSeen();
-  return exit === 'sign-in' ? 'Login' : destination;
+  return destination;
 }

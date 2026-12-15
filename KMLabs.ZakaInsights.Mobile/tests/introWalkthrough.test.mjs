@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { introPageAtOffset, introSlides } from '../src/features/auth/models/introSlides.ts';
+import { getIntroPageControls, introExamples, introPageAtOffset, introSlides } from '../src/features/auth/models/introSlides.ts';
 import { completeIntro, resolveIntroRoute } from '../src/features/auth/services/introPreference.ts';
 import { resolveAuthStartup } from '../src/features/auth/services/resolveAuthStartup.ts';
 import { completeSignOut } from '../src/features/auth/services/authCleanup.ts';
@@ -10,6 +10,26 @@ test('the walkthrough contains the three ordered slides and clamps swipe positio
   assert.deepEqual([-50, 0, 149, 150, 300, 600, 950].map((offset) => introPageAtOffset(offset, 300)), [0, 0, 0, 1, 1, 2, 2]);
   assert.equal(introPageAtOffset(20, 0), 0);
   assert.equal(introPageAtOffset(NaN, 300), 0);
+});
+
+test('the three slides contain the approved illustrative content', () => {
+  assert.deepEqual(introExamples.transactions, {
+    title: 'Bank statement', caption: 'Imported transactions', category: 'Groceries', amount: '−R 842.60',
+  });
+  assert.deepEqual(introExamples.budgets, {
+    title: 'December budget', remaining: 'R 4,850 left', category: 'Groceries', spent: 'R 2,408 spent',
+  });
+  assert.equal(introExamples.insights.title, 'December cash flow');
+  assert.equal(introExamples.insights.caption, 'Illustrative monthly overview');
+  assert.equal(introExamples.insights.bars.length, 4);
+});
+
+test('arrows stay within the carousel and only the last slide offers Get started', () => {
+  assert.deepEqual(introSlides.map((_, page) => getIntroPageControls(page)), [
+    { previous: null, next: 1, showGetStarted: false },
+    { previous: 0, next: 2, showGetStarted: false },
+    { previous: 1, next: null, showGetStarted: true },
+  ]);
 });
 
 test('an unseen signed-out installation opens the intro with its original destination', async () => {
@@ -42,32 +62,27 @@ test('restored sessions and biometric prompts take precedence over signed-out ro
   }
 });
 
-for (const [exit, destination, expected] of [
-  ['continue', 'Welcome', 'Welcome'],
-  ['continue', 'Login', 'Login'],
-  ['sign-in', 'Welcome', 'Login'],
-  ['sign-in', 'Login', 'Login'],
-]) {
-  test(exit + ' persists the installation flag before navigating to ' + expected, async () => {
+for (const destination of ['Welcome', 'Login']) {
+  test('Get started persists the installation flag before navigating to ' + destination, async () => {
     let seen = false;
-    const next = await completeIntro(async () => { seen = true; }, destination, exit);
+    const next = await completeIntro(async () => { seen = true; }, destination);
     assert.equal(seen, true);
-    assert.equal(next, expected);
+    assert.equal(next, destination);
     assert.deepEqual(await resolveIntroRoute(destination, false, async () => seen), { name: destination });
   });
 }
 
 test('a failed save does not return a destination and can be retried', async () => {
   let seen = false;
-  await assert.rejects(completeIntro(async () => { throw new Error('storage'); }, 'Welcome', 'sign-in'), /storage/);
+  await assert.rejects(completeIntro(async () => { throw new Error('storage'); }, 'Welcome'), /storage/);
   assert.equal(seen, false);
-  assert.equal(await completeIntro(async () => { seen = true; }, 'Welcome', 'sign-in'), 'Login');
+  assert.equal(await completeIntro(async () => { seen = true; }, 'Welcome'), 'Welcome');
   assert.equal(seen, true);
 });
 
 test('sign-out and a new launch leave the separate intro preference intact', async () => {
   let seen = false;
-  await completeIntro(async () => { seen = true; }, 'Welcome', 'continue');
+  await completeIntro(async () => { seen = true; }, 'Welcome');
   const events = [];
   await completeSignOut(
     async () => { events.push('session'); },

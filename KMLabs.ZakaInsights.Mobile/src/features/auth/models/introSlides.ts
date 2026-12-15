@@ -28,3 +28,40 @@ export function introPageAtOffset(offset: number, width: number): number {
 
   return Math.max(0, Math.min(introSlides.length - 1, Math.round(offset / width)));
 }
+
+/** Fictional preview content, used only by the first-launch illustrations. */
+export const introExamples = {
+  transactions: {
+    title: 'Bank statement',
+    caption: 'Imported transactions',
+    category: 'Groceries',
+    amount: '−R 842.60',
+  },
+  budgets: {
+    title: 'December budget',
+    remaining: 'R 4,850 left',
+    category: 'Groceries',
+    spent: 'R 2,408 spent',
+  },
+  insights: {
+    title: 'December cash flow',
+    income: 'Money in',
+    expense: 'Money out',
+    caption: 'Illustrative monthly overview',
+    bars: [
+      { income: '62%', expense: '40%' },
+      { income: '45%', expense: '28%' },
+      { income: '88%', expense: '63%' },
+      { income: '70%', expense: '49%' },
+    ],
+  },
+} as const;
+
+export function getIntroPageControls(page: number) {
+  const last = introSlides.length - 1;
+  return {
+    previous: page > 0 ? page - 1 : null,
+    next: page < last ? page + 1 : null,
+    showGetStarted: page === last,
+  };
+}
