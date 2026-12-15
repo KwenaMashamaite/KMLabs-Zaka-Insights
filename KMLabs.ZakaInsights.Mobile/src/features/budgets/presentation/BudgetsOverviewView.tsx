@@ -37,12 +37,13 @@ export function BudgetsOverviewView({ client, navigation, savedPeriod }: Budgets
   const [finalizeVisible, setFinalizeVisible] = useState(false);
   const [spendView, setSpendView] = useState<SpendView>('budgeted');
   const [chartType, setChartType] = useState<BudgetChartType>('bar');
-  const model = useBudgetsOverviewViewModel(client, savedPeriod?.savedBudgetKey);
+  const model = useBudgetsOverviewViewModel(client, savedPeriod?.savedBudgetKey ?? savedPeriod?.itemBudgetKey);
   const { state, selectedBudget: budget } = model;
   const refresh = () => { void state.refresh(); };
   const refreshControl = useLoadRefreshControl(state.activity, refresh);
   const budgets = state.data?.budgets ?? [];
-  const items = state.data?.items ?? [];
+  const allItems = state.data?.items ?? [];
+  const items = allItems.filter((item) => !item.isComponent);
   const list = filterBudgetItems(items, model.search);
   const managed = items.some((item) => item.isSystemGenerated);
   const canFinalize = budget && !budget.isFinalized && new Date(budget.periodEndDate) < new Date();
@@ -50,7 +51,7 @@ export function BudgetsOverviewView({ client, navigation, savedPeriod }: Budgets
   const budgetStyles = createBudgetStyles(colors);
   const addPeriod = () => navigation.navigate('BudgetPeriodForm', { budgets });
   const addItem = () => {
-    if (budget && !budget.isFinalized) navigation.navigate('BudgetItemForm', { budget, items });
+    if (budget && !budget.isFinalized) navigation.navigate('BudgetItemForm', { budget, items: allItems });
   };
 
   return (
@@ -69,6 +70,14 @@ export function BudgetsOverviewView({ client, navigation, savedPeriod }: Budgets
             {savedPeriod?.savedBudgetKey === getBudgetKey(budget) && savedPeriod?.savedBudgetMonth ? (
               <FeedbackNotice title={savedPeriod.editedBudget ? 'Budget period updated' : 'Budget period created'}
                 message={formatLongMonth(savedPeriod.savedBudgetMonth)} tone="success" compact />
+            ) : null}
+            {savedPeriod?.itemBudgetKey === getBudgetKey(budget) && savedPeriod.savedItemId && savedPeriod.savedItemName ? (
+              <FeedbackNotice title="Budget item saved" message={savedPeriod.savedItemName} tone="success" compact
+                actionLabel={items.some((item) => item.id === savedPeriod.savedItemId) ? 'View spending' : undefined}
+                onAction={() => {
+                  const item = items.find((entry) => entry.id === savedPeriod.savedItemId);
+                  if (item) navigation.navigate('BudgetItemDetail', { budget, budgetItem: item, items: allItems });
+                }} />
             ) : null}
             <ActionButton label="Period details" variant="text" onPress={() => navigation.navigate('BudgetPeriodForm', { budget, budgets })} />
             {model.workspaceView === 'breakdown' ? (
@@ -99,7 +108,7 @@ export function BudgetsOverviewView({ client, navigation, savedPeriod }: Budgets
                   <SheetAction key={item.id} icon={item.isMinimumAmount ? 'wallet' : 'category'}
                     label={`${item.name} · ${formatCurrency(item.amount)}`}
                     hint={`${formatCurrency(item.spentAmount)} spent · ${item.transactionCount} ${item.transactionCount === 1 ? 'transaction' : 'transactions'}${item.isRecurring ? ' · Recurring' : ''}${item.isMinimumAmount ? ' · Minimum target' : ''}`}
-                    onPress={() => navigation.navigate('BudgetItemDetail', { budget, budgetItem: item, items })} />
+                    onPress={() => navigation.navigate('BudgetItemDetail', { budget, budgetItem: item, items: allItems })} />
                 ))}
               </>
             )}

@@ -1,27 +1,101 @@
-import { Pressable, Text, TextInput, View } from 'react-native';
+import { useState } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
 import { ActionButton } from '../../../../shared/components/ActionButton';
 import { BottomSheet } from '../../../../shared/components/BottomSheet';
+import { SearchField } from '../../../../shared/components/SearchField';
+import { SelectField } from '../../../../shared/components/SelectField';
+import { TextField } from '../../../../shared/components/TextField';
+import { useAppTheme } from '../../../../theme/AppThemeProvider';
+import { spacing, typography } from '../../../../theme/layoutTokens';
 import { descriptionMatchTypes } from '../../models/DescriptionMatchType';
 import { BudgetItemFormViewModel } from '../../viewmodels/useBudgetItemFormViewModel';
-import { BudgetStyles } from '../budgetStyles';
 
-interface BudgetRuleSheetProps {
-  onClose: () => void;
-  styles: BudgetStyles;
-  viewModel: BudgetItemFormViewModel;
-  visible: boolean;
-}
+type RuleStage = 'rule' | 'providers' | 'category' | 'match' | 'description';
+const titles = { providers: 'Choose providers', category: 'Find a provider category', match: 'Choose description match', description: 'Find an imported description' };
 
-export function BudgetRuleSheet({ onClose, styles, viewModel, visible }: BudgetRuleSheetProps) {
-  const canAddRule = viewModel.ruleProviders.length > 0 && (viewModel.ruleCategory.trim() !== '' || viewModel.ruleDescription.trim() !== '') && (!viewModel.ruleDescription.trim() || viewModel.descriptionMatchType != null);
+export function BudgetRuleSheet({ model, onClose }: { model: BudgetItemFormViewModel; onClose: () => void }) {
+  const { colors } = useAppTheme();
+  const [stage, setStage] = useState<RuleStage>('rule');
+  const [selection, setSelection] = useState<string[]>([]);
+  const [query, setQuery] = useState('');
+  const close = () => { if (stage === 'rule') onClose(); else setStage('rule'); };
+  const open = (next: RuleStage, selected: string[]) => {
+    setQuery('');
+    setSelection(selected);
+    setStage(next);
+  };
+  const edit = model.editingRuleIndex !== null;
+  const matchLabel = descriptionMatchTypes.find((choice) => choice.value === model.descriptionMatchType)?.label;
+  const options = stage === 'providers' ? [...new Set([...model.providers, ...model.ruleProviders])].map((value) => ({ value, label: value }))
+    : stage === 'category' ? [...new Set(['', ...model.filteredCategories, model.ruleCategory])].map((value) => ({ value, label: value || 'Any category' }))
+    : stage === 'match' ? [{ value: '', label: 'Optional' }, ...descriptionMatchTypes.map((match) => ({ value: String(match.value), label: match.label }))]
+    : stage === 'description' ? [...new Set([...model.filteredDescriptions, model.ruleDescription].filter(Boolean))].map((value) => ({ value, label: value }))
+    : [];
+  const matches = options.filter(({ label }) => label.toLowerCase().includes(query.trim().toLowerCase()));
+
+  function applyChoice() {
+    if (stage === 'providers') model.setRuleProviders(selection);
+    if (stage === 'category') model.setRuleCategory(selection[0] ?? '');
+    if (stage === 'description') model.setRuleDescription(selection[0] ?? '');
+    if (stage === 'match') {
+      const match = descriptionMatchTypes.find(({ value }) => String(value) === selection[0]);
+      model.setDescriptionMatchType(match?.value ?? null);
+      if (!match || (match.value === 1 && !model.filteredDescriptions.includes(model.ruleDescription))) model.setRuleDescription('');
+    }
+    setStage('rule');
+  }
+
   return (
-    <BottomSheet visible={visible} eyebrow="Budget rule" title={viewModel.rules.length ? 'Add or edit rule' : 'Add rule'}
-      subtitle="Match imported transactions to this budget item." onClose={onClose}
-      footer={<View style={styles.sheetActions}>
-        <ActionButton label="Cancel" variant="secondary" onPress={onClose} style={{ flex: 1 }} />
-        <ActionButton label={viewModel.rules.length ? 'Save rule' : 'Add rule'} disabled={!canAddRule} onPress={() => { viewModel.addRule(); if (canAddRule) { onClose(); } }} style={{ flex: 1 }} />
+    <BottomSheet visible title={stage === 'rule' ? (edit ? 'Edit matching rule' : 'Add matching rule') : titles[stage]}
+      subtitle={stage === 'rule' ? 'Match imported transactions to this budget item.' : undefined} onClose={close}
+      footer={<View style={styles.actions}>
+        <ActionButton label="Cancel" variant="secondary" onPress={close} />
+        {stage === 'rule' ? (
+          <ActionButton label={edit ? 'Save rule' : 'Add rule'} style={styles.fill} disabled={!model.canAddRule}
+            onPress={() => { if (model.addRule()) onClose(); }} />
+        ) : <ActionButton label="Done" style={styles.fill} onPress={applyChoice}
+          disabled={stage === 'description' && !selection.length} />}
       </View>}>
-      <View style={styles.sheetFields}><View><Text style={styles.fieldLabel}>Rule name (optional)</Text><TextInput onChangeText={viewModel.setRuleName} placeholder="Groceries" placeholderTextColor="#858585" style={styles.field} value={viewModel.ruleName} /></View><Text style={styles.fieldLabel}>Providers</Text><View style={styles.iconGrid}>{viewModel.providers.map((provider) => { const active = viewModel.ruleProviders.includes(provider); return <Pressable key={provider} onPress={() => viewModel.setRuleProviders(active ? viewModel.ruleProviders.filter((value) => value !== provider) : [...viewModel.ruleProviders, provider])} style={[styles.componentButton, active && styles.componentButtonActive]}><Text style={[styles.componentButtonText, active && styles.componentButtonTextActive]}>{provider}</Text></Pressable>; })}</View><View><Text style={styles.fieldLabel}>Category</Text><TextInput onChangeText={viewModel.setRuleCategory} placeholder="Search categories" placeholderTextColor="#858585" style={styles.field} value={viewModel.ruleCategory} />{viewModel.ruleProviders.length > 0 ? <View style={styles.sheetFields}>{viewModel.filteredCategories.slice(0, 10).map((category) => <Pressable key={category} onPress={() => viewModel.setRuleCategory(category)} style={styles.option}><Text style={styles.optionText}>{category}</Text></Pressable>)}</View> : null}</View><View><Text style={styles.fieldLabel}>Description match</Text><View style={styles.iconGrid}>{descriptionMatchTypes.map((match) => <Pressable key={match.value} onPress={() => viewModel.setDescriptionMatchType(match.value)} style={[styles.componentButton, viewModel.descriptionMatchType === match.value && styles.componentButtonActive]}><Text style={[styles.componentButtonText, viewModel.descriptionMatchType === match.value && styles.componentButtonTextActive]}>{match.label}</Text></Pressable>)}</View></View><View><Text style={styles.fieldLabel}>Description text {viewModel.descriptionMatchType === 1 ? '(choose exact value)' : ''}</Text><TextInput onChangeText={(value) => { viewModel.setDescriptionSearch(value); viewModel.setRuleDescription(value); }} placeholder="Checkers" placeholderTextColor="#858585" style={styles.field} value={viewModel.ruleDescription} />{viewModel.descriptionMatchType === 1 && viewModel.ruleProviders.length > 0 ? <View style={styles.sheetFields}>{viewModel.filteredDescriptions.slice(0, 10).map((description) => <Pressable key={description} onPress={() => { viewModel.setRuleDescription(description); viewModel.setDescriptionSearch(description); }} style={styles.option}><Text style={styles.optionText}>{description}</Text></Pressable>)}</View> : null}</View></View>
+      <View style={styles.stack}>
+        {stage === 'rule' ? (
+          <>
+            <TextField label="Rule name (optional)" placeholder="Enter a rule name" value={model.ruleName} onChangeText={model.setRuleName} />
+            <SelectField label="Providers" value={model.ruleProviders.join(', ') || 'Choose providers'}
+              onPress={() => open('providers', model.ruleProviders)} />
+            <SelectField label="Provider category" value={model.ruleCategory || 'Any category'}
+              disabled={!model.ruleProviders.length} onPress={() => open('category', [model.ruleCategory])} />
+            <SelectField label="Description match" value={matchLabel ?? 'Optional'}
+              onPress={() => open('match', [model.descriptionMatchType ? String(model.descriptionMatchType) : ''])} />
+            {model.descriptionMatchType === 1 ? (
+              <SelectField label="Imported description" value={model.ruleDescription || 'Choose an imported description'}
+                disabled={!model.ruleProviders.length} onPress={() => open('description', model.ruleDescription ? [model.ruleDescription] : [])} />
+            ) : model.descriptionMatchType !== null ? (
+              <TextField label="Description text" placeholder="Enter text to match" value={model.ruleDescription} onChangeText={model.setRuleDescription} />
+            ) : null}
+            {!model.canAddRule ? (
+              <Text style={[typography.body, { color: colors.muted }]}>
+                Choose at least one provider and a category or description.
+              </Text>
+            ) : null}
+          </>
+        ) : (
+          <>
+            {stage !== 'match' ? <SearchField placeholder="Search options" value={query} onChangeText={setQuery} /> : null}
+            {matches.length ? matches.map(({ value, label }) => {
+              const selected = selection.includes(value);
+              return <ActionButton key={value} label={label} accessibilityLabel={`${label}${selected ? ', selected' : ''}`}
+                variant={selected ? 'primary' : 'secondary'} onPress={() => setSelection((previous) => stage === 'providers'
+                  ? (selected ? previous.filter((entry) => entry !== value) : [...previous, value]) : [value])} />;
+            }) : <Text style={[typography.body, { color: colors.muted }]}>{query.trim() ? 'No matching options.' : 'No options available.'}</Text>}
+          </>
+        )}
+      </View>
     </BottomSheet>
   );
 }
+
+const styles = StyleSheet.create({
+  stack: { gap: spacing.sm },
+  actions: { flexDirection: 'row', gap: spacing.sm },
+  fill: { flex: 1 },
+});
