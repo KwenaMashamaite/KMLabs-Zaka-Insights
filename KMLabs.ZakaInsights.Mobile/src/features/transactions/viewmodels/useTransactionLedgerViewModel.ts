@@ -3,14 +3,9 @@ import { LoadSnapshot } from '../../../shared/feedback/LoadController';
 import { useLoadBoundary } from '../../../shared/feedback/useLoadBoundary';
 import { ITransactionsApiClient } from '../services/ITransactionsApiClient';
 import { TransactionAccount, TransactionFilterState, TransactionRecord, TransactionSummary } from '../models/TransactionApiTypes';
-import { buildProviderTransactionQueries, createTransactionFilter, dateRangeFilter, deriveSummaries, latestStatementMonth, uniqueProviders } from './transactionFormatting';
-
-interface LedgerData {
-  accounts: TransactionAccount[];
-  filter: TransactionFilterState;
-  transactions: TransactionRecord[];
-  summaries: TransactionSummary[];
-}
+import { LedgerData, loadTransactionLedger } from './loadTransactionLedger';
+import { createTransactionFilter } from './transactionFormatting';
+import { searchLedger } from './transactionLedgerPresentation';
 
 export interface TransactionLedgerViewModel {
   state: LoadSnapshot<LedgerData>;
@@ -28,29 +23,13 @@ export function useTransactionLedgerViewModel(client: ITransactionsApiClient, in
   const [search, setSearch] = useState('');
   const filterKey = JSON.stringify(initialFilter ?? null);
   const route = useMemo(() => ({ filter: initialFilter, defaults: createTransactionFilter() }), [filterKey]);
-
-  const load = useCallback(async (signal: AbortSignal, previous: LedgerData | undefined): Promise<LedgerData> => {
-    const accounts = await client.getAccounts(signal);
-    const filter = route.filter ?? previous?.filter ?? {
-      ...route.defaults,
-      month: latestStatementMonth(accounts) ?? route.defaults.month,
-    };
-    const providers = filter.providers.length ? filter.providers : uniqueProviders(accounts);
-    const queries = buildProviderTransactionQueries(accounts, providers, dateRangeFilter(filter));
-    if (queries.length === 0) {
-      return { accounts, filter, transactions: [], summaries: deriveSummaries([]) };
-    }
-
-    const result = await client.queryTransactions(queries, signal);
-    const transactions = result.transactions ?? [];
-    const summaries = result.summaries?.length ? result.summaries : deriveSummaries(transactions);
-
-    return { accounts, filter, transactions, summaries };
-  }, [client, route]);
-
+  const load = useCallback(
+    (signal: AbortSignal, previous: LedgerData | undefined) => loadTransactionLedger(client, route.filter, route.defaults, signal, previous),
+    [client, route],
+  );
   const { refresh, ...state } = useLoadBoundary(filterKey, load);
   const transactions = state.data?.transactions ?? [];
-  const normalizedSearch = search.trim().toLowerCase();
+  const visibleTransactions = useMemo(() => searchLedger(transactions, search), [transactions, search]);
 
   return {
     state,
@@ -59,8 +38,7 @@ export function useTransactionLedgerViewModel(client: ITransactionsApiClient, in
     transactions,
     summaries: state.data?.summaries ?? [],
     search,
-    visibleTransactions: transactions.filter((transaction) =>
-      `${transaction.description} ${transaction.nameOverride ?? ''}`.toLowerCase().includes(normalizedSearch)),
+    visibleTransactions,
     setSearch,
     refresh,
   };
