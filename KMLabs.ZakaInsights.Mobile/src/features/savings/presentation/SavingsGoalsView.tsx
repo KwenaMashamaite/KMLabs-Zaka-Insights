@@ -1,5 +1,7 @@
 import { useCallback, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+import { ActionButton } from '../../../shared/components/ActionButton';
+import { isEditableGoal } from '../viewmodels/savingsGoalDraft';
 import { Panel } from '../../../shared/components/Panel';
 import { Screen } from '../../../shared/components/Screen';
 import { ScreenHeader } from '../../../shared/components/ScreenHeader';
@@ -21,8 +23,8 @@ import { SavingsAccountSheet } from './SavingsAccountSheet';
 const money = (amount: number) => `R${amount.toLocaleString('en-ZA', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const date = (value: string) => new Date(value).toLocaleDateString('en-ZA', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
 
-export function SavingsGoalsView({ client, initialAccountKey, onOpen, onBack }: {
-  client: ISavingsApiClient; initialAccountKey: string | null; onOpen: (id: number, accountKey: string | null) => void; onBack: () => void;
+export function SavingsGoalsView({ client, initialAccountKey, onOpen, onCreate, onBack }: {
+  client: ISavingsApiClient; initialAccountKey: string | null; onCreate: (key: string | null) => void; onOpen: (id: number, accountKey: string | null) => void; onBack: () => void;
 }) {
   const { colors } = useAppTheme();
   const [accountKey, setAccountKey] = useState(initialAccountKey);
@@ -39,7 +41,8 @@ export function SavingsGoalsView({ client, initialAccountKey, onOpen, onBack }: 
   const account = accounts.find((item) => savingsAccountKey(item) === accountKey);
   const rows = filterSavingsGoals(state.data?.goals ?? [], accounts, accountKey, search);
   return (
-    <Screen header={<ScreenHeader title="Savings goals" eyebrow="Savings" onBack={onBack} />} refreshControl={refreshControl}>
+    <Screen header={<ScreenHeader title="Savings goals" eyebrow="Savings" onBack={onBack}
+      titleAction={accounts.length ? <ActionButton label="Add goal" onPress={() => onCreate(accountKey)} /> : undefined} />} refreshControl={refreshControl}>
       <View style={styles.stack}>
         <SelectField label="Account" value={account ? `${savingsAccountLabel(account)} · ${account.accountNumber.slice(-4)}`
           : accountKey ? 'Selected account unavailable' : 'All savings accounts'}
@@ -64,8 +67,8 @@ export function SavingsGoalsView({ client, initialAccountKey, onOpen, onBack }: 
   );
 }
 
-export function SavingsGoalDetailView({ client, id, accountKey, onBack }: {
-  client: ISavingsApiClient; id: number; accountKey: string | null; onBack: () => void;
+export function SavingsGoalDetailView({ client, id, accountKey, onEdit, onBack }: {
+  client: ISavingsApiClient; id: number; accountKey: string | null; onEdit: (goal: SavingsGoal) => void; onBack: () => void;
 }) {
   const { colors } = useAppTheme();
   const load = useCallback(async (signal: AbortSignal) => {
@@ -78,7 +81,8 @@ export function SavingsGoalDetailView({ client, id, accountKey, onBack }: {
   const goal = state.data;
 
   return (
-    <Screen header={<ScreenHeader title={goal?.name ?? 'Savings goal'} eyebrow="Savings" subtitle={goal?.accountName} onBack={onBack} />}
+    <Screen header={<ScreenHeader title={goal?.name ?? 'Savings goal'} eyebrow="Savings" subtitle={goal?.accountName} onBack={onBack}
+      action={goal && isEditableGoal(goal) ? <ActionButton label="Edit goal" variant="secondary" onPress={() => onEdit(goal)} /> : undefined} />}
       refreshControl={refreshControl}>
       <LoadBoundary state={state} loadingLabel="Loading this savings goal" failureTitle="Couldn’t load this goal"
         empty={goal === null} emptyTitle="Savings goal unavailable" emptyMessage="This goal is no longer available in the selected account scope." onRetry={refresh}>
