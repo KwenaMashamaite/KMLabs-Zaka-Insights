@@ -1,3 +1,5 @@
+import type { TransactionRecord } from '../../models/TransactionApiTypes';
+import { useCallback } from 'react';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Pressable, Text, View } from 'react-native';
 import { useAppTheme } from '../../../../theme/AppThemeProvider';
@@ -7,7 +9,7 @@ import { useTransactionActionSheet } from '../../viewmodels/useTransactionAction
 import { ledgerRowKey } from '../../viewmodels/transactionLedgerPresentation';
 import { useCategoryBreakdownViewModel } from '../../viewmodels/useCategoryBreakdownViewModel';
 import { formatMoney, formatMonth } from '../../viewmodels/transactionFormatting';
-import { useTransactionDescriptionListener } from '../TransactionDescriptionChanges';
+import { TransactionChangeKind, useTransactionChangeListener } from '../TransactionChanges';
 import { FeedbackNotice, loadFailureCopy } from '../../../../shared/feedback/FeedbackNotice';
 import { TransactionActionSheet } from '../components/TransactionActionSheet';
 import { TransactionRow } from '../components/TransactionRow';
@@ -29,7 +31,14 @@ export function CategoryBreakdownView({ client, navigation, category, month, rou
   const styles = createTransactionStyles(colors);
   const viewModel = useCategoryBreakdownViewModel(client, category, month);
   const sheet = useTransactionActionSheet();
-  useTransactionDescriptionListener(routeKey, viewModel.updateTransaction);
+  const handleChange = useCallback((transaction: TransactionRecord, kind: TransactionChangeKind) => {
+    if (kind === 'category') {
+      viewModel.reload();
+    } else {
+      viewModel.updateTransaction(transaction);
+    }
+  }, [viewModel.reload, viewModel.updateTransaction]);
+  useTransactionChangeListener(routeKey, handleChange);
   return <TransactionScreenLayout title={category} subtitle={formatMonth(month)} onBack={() => navigation.goBack()} headerAction={{ label: '⋯', onPress: () => undefined }}>
     <View style={styles.section}><TransactionTabs styles={styles} active="categories" onChange={(tab) => { if (tab === 'transactions') navigation.replace('Ledger'); if (tab === 'overrides') navigation.replace('FutureOverrides'); }} /></View>
     <View style={styles.summaryRow}><View style={styles.summaryCard}><Text style={styles.summaryLabel}>IN</Text><Text style={styles.summaryValue}>{formatMoney(viewModel.transactions.reduce((sum, item) => sum + (item.moneyIn ?? 0), 0))}</Text></View><View style={styles.summaryCard}><Text style={styles.summaryLabel}>OUT</Text><Text style={styles.summaryValue}>{formatMoney(viewModel.transactions.reduce((sum, item) => sum + (item.moneyOut ?? 0), 0))}</Text></View><View style={styles.summaryCard}><Text style={styles.summaryLabel}>FEES</Text><Text style={styles.summaryValue}>{formatMoney(viewModel.transactions.reduce((sum, item) => sum + (item.fee ?? 0), 0))}</Text></View></View>
@@ -40,14 +49,14 @@ export function CategoryBreakdownView({ client, navigation, category, month, rou
     {sheet.transaction ? <TransactionActionSheet key={ledgerRowKey(sheet.transaction)} client={client} transaction={sheet.transaction}
       onClose={() => sheet.close()} onNavigate={(route, transaction) => {
         sheet.close(false);
-        if (route === 'EditDescription') {
+        if (route === 'EditDescription' || route === 'ChangeCategory') {
           navigation.navigate(route, { transaction, originRouteKey: routeKey });
         } else {
           navigation.navigate(route, { transaction });
         }
       }}
-      onUpdated={(updated) => {
-        if (updated) {
+      onUpdated={(updated, kind) => {
+        if (kind !== 'category') {
           viewModel.updateTransaction(updated);
         }
         viewModel.reload();

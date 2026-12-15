@@ -1,98 +1,136 @@
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { useEffect, useRef } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { ActionButton } from '../../../../shared/components/ActionButton';
+import { ConfirmationActions } from '../../../../shared/components/ConfirmationActions';
+import { Panel } from '../../../../shared/components/Panel';
 import { Screen } from '../../../../shared/components/Screen';
 import { ScreenHeader } from '../../../../shared/components/ScreenHeader';
+import { SelectablePanel } from '../../../../shared/components/SelectablePanel';
+import { FeedbackNotice, loadFailureCopy } from '../../../../shared/feedback/FeedbackNotice';
 import { useAppTheme } from '../../../../theme/AppThemeProvider';
-import { spacing } from '../../../../theme/layoutTokens';
+import { spacing, typography } from '../../../../theme/layoutTokens';
 import { TransactionRecord } from '../../models/TransactionApiTypes';
 import { TransactionStackParamList } from '../../models/TransactionNavigation';
 import { ITransactionsApiClient } from '../../services/ITransactionsApiClient';
+import { formatDate, formatMoney } from '../../viewmodels/transactionFormatting';
+import { ledgerAccountSuffix, ledgerAmount } from '../../viewmodels/transactionLedgerPresentation';
 import { useChangeTransactionCategoryViewModel } from '../../viewmodels/useChangeTransactionCategoryViewModel';
-import { TransactionDropdownField } from '../components/TransactionDropdownField';
-import { TransactionEditSummaryCard } from '../components/TransactionEditSummaryCard';
-import { TransactionScopeOption } from '../components/TransactionScopeOption';
-import { createTransactionStyles } from '../transactionStyles';
+import { ProviderCategorySelector } from '../components/ProviderCategorySelector';
+import { useTransactionChanges } from '../TransactionChanges';
 
 interface ChangeTransactionCategoryViewProps {
   client: ITransactionsApiClient;
   navigation: NativeStackNavigationProp<TransactionStackParamList, 'ChangeCategory'>;
   transaction: TransactionRecord;
+  originRouteKey: string;
 }
 
-export function ChangeTransactionCategoryView({ client, navigation, transaction }: ChangeTransactionCategoryViewProps) {
+export function ChangeTransactionCategoryView({ client, navigation, transaction, originRouteKey }: ChangeTransactionCategoryViewProps) {
   const { colors } = useAppTheme();
-  const styles = createTransactionStyles(colors);
   const viewModel = useChangeTransactionCategoryViewModel(client, transaction);
-  const options = viewModel.categoryOptions.map((option) => ({ label: option, value: option }));
-  const currentDescription = transaction.descriptionOverride || transaction.nameOverride || transaction.description;
-  const currentCategory = transaction.categoryOverride || transaction.category;
+  const { publish } = useTransactionChanges();
+  const saving = useRef(false);
+  const name = transaction.nameOverride || transaction.descriptionOverride || transaction.description;
+  const amount = ledgerAmount(transaction);
+  const signedAmount = amount.amount == null ? '—'
+    : (amount.direction === 'in' ? '+' : amount.direction === 'out' ? '−' : '') + formatMoney(amount.amount);
+
+  useEffect(() => navigation.addListener('beforeRemove', (event) => {
+    if (saving.current) {
+      event.preventDefault();
+    }
+  }), [navigation]);
+
+  const goBack = () => {
+    if (!saving.current) {
+      navigation.goBack();
+    }
+  };
+
+  const save = async () => {
+    if (saving.current) {
+      return;
+    }
+    saving.current = true;
+    try {
+      const updated = await viewModel.save();
+      if (updated) {
+        publish(originRouteKey, updated, 'category');
+        saving.current = false;
+        navigation.goBack();
+      }
+    } finally {
+      saving.current = false;
+    }
+  };
 
   return (
     <Screen
-      header={<ScreenHeader eyebrow={transaction.provider} onBack={() => navigation.goBack()} title="Change category" />}
-      footer={
-        <View style={layout.actions}>
-          <ActionButton label="Cancel" variant="secondary" onPress={() => navigation.goBack()} style={layout.action} />
-          <ActionButton
-            label="Save category"
-            busy={viewModel.isLoading}
-            onPress={async () => {
-              if (await viewModel.save()) {
-                navigation.popToTop();
-              }
-            }}
-            style={layout.action}
-          />
-        </View>
-      }
+      header={<ScreenHeader eyebrow="Transactions" title="Change category" subtitle={name + ' · ' + transaction.provider} onBack={goBack} />}
+      footer={<ConfirmationActions
+        confirmLabel="Save category" busy={viewModel.isSaving}
+        confirmDisabled={!viewModel.categoriesLoaded || viewModel.isLoadingCategories || Boolean(viewModel.loadFailure) || viewModel.categoryOptions.length === 0}
+        onCancel={goBack} onConfirm={() => void save()}
+      />}
     >
-      <TransactionEditSummaryCard
-        sharedPanel
-        styles={styles}
-        fields={[
-          { label: 'Description', value: currentDescription },
-          { label: 'Current category', value: currentCategory },
-        ]}
-      />
-      <View style={styles.section}>
-        <TransactionDropdownField
-          sharedControls
-          searchable
-          searchPlaceholder="Search categories"
-          label="New category"
-          styles={styles}
-          value={viewModel.category || 'Choose a category'}
-          selectedValues={viewModel.category ? [viewModel.category] : []}
-          options={options}
-          onChange={(values) => viewModel.setCategory(values[0] ?? '')}
-          emptyLabel={viewModel.isLoading ? 'Loading provider categories…' : 'No provider categories available'}
+      <Panel style={styles.summary}>
+        <View style={styles.summaryRow}>
+          <Text style={[styles.name, { color: colors.text }]}>{name}</Text>
+          <Text style={[styles.amount, { color: amount.direction === 'in' ? colors.positive : colors.text }]}>{signedAmount}</Text>
+        </View>
+        <Text style={[typography.caption, { color: colors.muted }]}>
+          {[formatDate(transaction.date), transaction.provider, ledgerAccountSuffix(transaction.accountNumber)].filter(Boolean).join(' · ')}
+        </Text>
+      </Panel>
+      <View style={styles.group}>
+        {[
+          ['Original description', transaction.originalDescription || transaction.description],
+          ['Current category', transaction.categoryOverride || transaction.category || 'Uncategorised'],
+        ].map(([label, value]) => (
+          <View key={label} style={styles.detailRow}>
+            <Text style={[typography.caption, { color: colors.muted }]}>{label}</Text>
+            <Text style={[styles.detailValue, { color: colors.text }]}>{value}</Text>
+          </View>
+        ))}
+      </View>
+      <View style={styles.group}>
+        <ProviderCategorySelector
+          category={viewModel.category}
+          provider={transaction.provider}
+          options={viewModel.categoryOptions}
+          disabled={!viewModel.categoriesLoaded || viewModel.isLoadingCategories || Boolean(viewModel.loadFailure) || viewModel.isSaving}
+          valueWhenEmpty={viewModel.loadFailure ? 'Categories unavailable'
+            : !viewModel.categoriesLoaded ? 'Loading categories…' : 'Choose a category'}
+          error={viewModel.validationError ?? undefined}
+          onChange={viewModel.setCategory}
         />
+        {viewModel.loadFailure ? (
+          <FeedbackNotice title="Couldn’t load provider categories" message={loadFailureCopy(viewModel.loadFailure, false)}
+            actionLabel="Try again" onAction={() => void viewModel.loadCategories()} />
+        ) : null}
+        {viewModel.categoriesLoaded && !viewModel.isLoadingCategories && !viewModel.loadFailure && viewModel.categoryOptions.length === 0 ? (
+          <Text accessibilityLiveRegion="polite" style={[typography.caption, { color: colors.muted }]}>
+            No categories are available for this provider.
+          </Text>
+        ) : null}
+        <SelectablePanel multiple label="Matching existing transactions"
+          description="Apply this category to matching transactions already imported."
+          selected={viewModel.applyToMatching} onPress={() => { if (!saving.current) viewModel.setApplyToMatching(!viewModel.applyToMatching); }} />
+        <SelectablePanel multiple label="Matching future transactions"
+          description="Use this category for matching future imports."
+          selected={viewModel.applyToFuture} onPress={() => { if (!saving.current) viewModel.setApplyToFuture(!viewModel.applyToFuture); }} />
+        {viewModel.saveFailure ? <FeedbackNotice title="Couldn’t save the category" message={loadFailureCopy(viewModel.saveFailure, false)} /> : null}
       </View>
-      <TransactionScopeOption
-        styles={styles}
-        title="Apply to all transactions"
-        helper="Update matching existing transactions."
-        value={viewModel.applyToMatching}
-        onChange={viewModel.setApplyToMatching}
-      />
-      <TransactionScopeOption
-        styles={styles}
-        title="Apply to future transactions"
-        helper="Automatically update matching transactions after future imports."
-        value={viewModel.applyToFuture}
-        onChange={viewModel.setApplyToFuture}
-      />
-      <View style={styles.infoCard}>
-        <Text style={styles.infoCardTitle}>SCOPE</Text>
-        <Text style={styles.infoCardText}>The selected transaction is always updated. Matching and future updates remain explicit choices.</Text>
-      </View>
-      {viewModel.error ? <Text style={[styles.helper, styles.errorCopy]}>{viewModel.error}</Text> : null}
     </Screen>
   );
 }
 
-const layout = StyleSheet.create({
-  actions: { flexDirection: 'row', gap: spacing.sm },
-  action: { flex: 1 },
+const styles = StyleSheet.create({
+  summary: { gap: spacing.xs },
+  summaryRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', gap: spacing.sm },
+  name: { ...typography.contentHeading, flexGrow: 1, flexShrink: 1 },
+  amount: { ...typography.contentHeading },
+  group: { gap: spacing.sm, marginTop: spacing.md },
+  detailRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: spacing.sm },
+  detailValue: { ...typography.body, flexShrink: 1, fontWeight: '700' },
 });

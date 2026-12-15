@@ -15,7 +15,7 @@ import { ITransactionsApiClient } from '../../services/ITransactionsApiClient';
 import { formatDate, formatMoney } from '../../viewmodels/transactionFormatting';
 import { ledgerAccountSuffix, ledgerAmount } from '../../viewmodels/transactionLedgerPresentation';
 import { useEditTransactionDescriptionViewModel } from '../../viewmodels/useEditTransactionDescriptionViewModel';
-import { useTransactionDescriptionChanges } from '../TransactionDescriptionChanges';
+import { useTransactionChanges } from '../TransactionChanges';
 import { SelectablePanel } from '../../../../shared/components/SelectablePanel';
 
 interface EditTransactionDescriptionViewProps {
@@ -28,7 +28,7 @@ interface EditTransactionDescriptionViewProps {
 export function EditTransactionDescriptionView({ client, navigation, transaction, originRouteKey }: EditTransactionDescriptionViewProps) {
   const { colors } = useAppTheme();
   const viewModel = useEditTransactionDescriptionViewModel(client, transaction);
-  const { publish } = useTransactionDescriptionChanges();
+  const { publish } = useTransactionChanges();
   const saving = useRef(false);
   const amount = ledgerAmount(transaction);
   const signedAmount = amount.amount == null ? '—'

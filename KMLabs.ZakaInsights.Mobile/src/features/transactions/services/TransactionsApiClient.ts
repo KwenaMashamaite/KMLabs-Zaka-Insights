@@ -84,12 +84,18 @@ export class TransactionsApiClient implements ITransactionsApiClient {
     await this.mutate(`/api/financial-data/providers/${encodeURIComponent(provider)}/transactions/${transactionId}/name`, 'PUT', request, signal);
   }
 
-  public async updateCategoryOverride(provider: string, transactionId: number, request: UpdateCategoryOverrideRequest, signal: AbortSignal): Promise<void> {
-    await this.mutate(`/api/financial-data/providers/${encodeURIComponent(provider)}/transactions/${transactionId}/category-override`, 'PUT', request, signal);
+  public async updateCategoryOverride(provider: string, transactionId: number, request: UpdateCategoryOverrideRequest, signal: AbortSignal): Promise<TransactionRecord> {
+    return this.requireData(
+      await this.request<TransactionRecord>(`/api/financial-data/providers/${encodeURIComponent(provider)}/transactions/${transactionId}/category-override`, 'PUT', request, signal),
+      'The updated transaction was not returned by the API.',
+    );
   }
 
-  public async removeCategoryOverride(provider: string, transactionId: number, applyToMatchingTransactions: boolean, signal: AbortSignal): Promise<void> {
-    await this.mutate(`/api/financial-data/providers/${encodeURIComponent(provider)}/transactions/${transactionId}/category-override?applyToMatchingTransactions=${applyToMatchingTransactions}`, 'DELETE', undefined, signal);
+  public async removeCategoryOverride(provider: string, transactionId: number, applyToMatchingTransactions: boolean, signal: AbortSignal): Promise<TransactionRecord> {
+    return this.requireData(
+      await this.request<TransactionRecord>(`/api/financial-data/providers/${encodeURIComponent(provider)}/transactions/${transactionId}/category-override?applyToMatchingTransactions=${applyToMatchingTransactions}`, 'DELETE', undefined, signal),
+      'The restored transaction was not returned by the API.',
+    );
   }
 
   public async saveSplit(provider: string, transactionId: number, request: SaveSplitRequest, signal: AbortSignal): Promise<void> {

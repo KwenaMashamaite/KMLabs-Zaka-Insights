@@ -1,3 +1,4 @@
+import { useCallback } from 'react';
 import { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useMemo } from 'react';
@@ -20,7 +21,7 @@ import { useTransactionLedgerViewModel } from '../../viewmodels/useTransactionLe
 import { formatTransactionPeriod } from '../../viewmodels/transactionFormatting';
 import { hasSingleAccountScope } from '../../viewmodels/transactionFilterDraft';
 import { groupLedgerByDate, ledgerDateLabel, ledgerRowKey, ledgerSortLabel } from '../../viewmodels/transactionLedgerPresentation';
-import { useTransactionDescriptionListener } from '../TransactionDescriptionChanges';
+import { TransactionChangeKind, useTransactionChangeListener } from '../TransactionChanges';
 import { TransactionActionSheet } from '../components/TransactionActionSheet';
 import { LedgerTransactionRow } from '../components/LedgerTransactionRow';
 import { TransactionTabs } from '../components/TransactionTabs';
@@ -38,7 +39,13 @@ export function TransactionsLedgerView({ client, navigation, filter, routeKey }:
   const styles = createTransactionStyles(colors);
   const viewModel = useTransactionLedgerViewModel(client, filter);
   const sheet = useTransactionActionSheet();
-  useTransactionDescriptionListener(routeKey, viewModel.updateTransaction);
+  const handleChange = useCallback((transaction: TransactionRecord, kind: TransactionChangeKind) => {
+    viewModel.updateTransaction(transaction);
+    if (kind === 'category') {
+      void viewModel.refresh();
+    }
+  }, [viewModel.refresh, viewModel.updateTransaction]);
+  useTransactionChangeListener(routeKey, handleChange);
   const refreshControl = useLoadRefreshControl(viewModel.state.activity, () => void viewModel.refresh());
   const byDate = viewModel.filter.sort.sortBy === 1;
   const sections = useMemo(() => byDate ? groupLedgerByDate(viewModel.visibleTransactions) :
@@ -126,7 +133,7 @@ export function TransactionsLedgerView({ client, navigation, filter, routeKey }:
           onClose={() => sheet.close()}
           onNavigate={(route, transaction) => {
             sheet.close(false);
-            if (route === 'EditDescription') {
+            if (route === 'EditDescription' || route === 'ChangeCategory') {
               navigation.navigate(route, { transaction, originRouteKey: routeKey });
             } else {
               navigation.navigate(route, { transaction });
