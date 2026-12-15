@@ -1,7 +1,7 @@
 import type { MoreDestinationId } from '../models/MoreMenuOption';
 import type { MoreStackParamList } from './MoreNavigation';
 
-const destinationRoutes: Record<MoreDestinationId, Exclude<keyof MoreStackParamList, 'SettingsSection'>> = {
+const destinationRoutes: Record<MoreDestinationId, Exclude<keyof MoreStackParamList, 'SettingsSection' | 'HowItWorks'>> = {
   salary: 'Salary',
   uploads: 'Uploads',
   insights: 'Insights',
@@ -10,6 +10,7 @@ const destinationRoutes: Record<MoreDestinationId, Exclude<keyof MoreStackParamL
   documents: 'Documents',
   profile: 'Profile',
   chat: 'Chat',
+  about: 'About',
   settings: 'Settings',
 };
 
@@ -41,6 +42,7 @@ export function getActiveMoreDestination(state: { index: number; routes: readonl
   if (name === 'Documents') return 'documents';
   if (name === 'Profile') return 'profile';
   if (name === 'Chat') return 'chat';
+  if (name === 'About' || name === 'HowItWorks') return 'about';
 
   if (name === 'Uploads') {
     return 'uploads';
@@ -49,6 +51,6 @@ export function getActiveMoreDestination(state: { index: number; routes: readonl
   return undefined;
 }
 
-export function getMoreDestinationRoute(destination: MoreDestinationId): Exclude<keyof MoreStackParamList, 'SettingsSection'> {
+export function getMoreDestinationRoute(destination: MoreDestinationId): Exclude<keyof MoreStackParamList, 'SettingsSection' | 'HowItWorks'> {
   return destinationRoutes[destination];
 }

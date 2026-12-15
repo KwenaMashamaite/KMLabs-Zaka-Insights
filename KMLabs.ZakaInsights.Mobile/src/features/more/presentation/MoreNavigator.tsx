@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { createAuthenticatedApiHttpClient } from '../../../shared/http/apiHttpClientFactory';
+import { AboutView, HowItWorksView } from '../../about/presentation/AboutView';
 import { FinancialChatView } from '../../chat/presentation/FinancialChatView';
 import { FinancialChatClient } from '../../chat/services/FinancialChatClient';
 import { DocumentAccessView } from '../../documents/presentation/DocumentAccessView';
@@ -47,6 +48,9 @@ export function MoreNavigator({ session, onProfileSaved }: MoreNavigatorProps) {
         {() => <SalaryNavigator session={session} />}
       </Stack.Screen>
       <Stack.Screen name="Profile">{({ navigation }) => <ProfileView client={profileClient} onBack={navigation.goBack} onProfileSaved={onProfileSaved} />}</Stack.Screen>
+      <Stack.Screen name="About">{({ navigation }) => <AboutView onBack={navigation.goBack}
+        onHowItWorks={() => navigation.navigate('HowItWorks')} />}</Stack.Screen>
+      <Stack.Screen name="HowItWorks">{({ navigation }) => <HowItWorksView onBack={navigation.goBack} />}</Stack.Screen>
       <Stack.Screen name="Chat">{({ navigation }) => <FinancialChatView client={chatClient} onBack={navigation.goBack} />}</Stack.Screen>
       <Stack.Screen name="Documents">{({ navigation }) => <DocumentAccessView client={passwordClient} onBack={navigation.goBack} />}</Stack.Screen>
       <Stack.Screen name="Accounts">{({ navigation }) => <AccountsPortfolioView client={accountsClient} onBack={navigation.goBack} />}</Stack.Screen>

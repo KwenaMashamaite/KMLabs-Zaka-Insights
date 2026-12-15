@@ -14,6 +14,6 @@ export const moreWorkspaceOptions: MoreMenuOption[] = [
 export const morePreferencesOptions: MoreMenuOption[] = [
   { id: 'profile', label: 'Profile', kind: 'destination' },
   { id: 'settings', label: 'Settings', kind: 'destination' },
-  { id: 'about', label: 'About', kind: 'unavailable' },
+  { id: 'about', label: 'About', kind: 'destination' },
   { id: 'signout', label: 'Sign out', kind: 'action' },
 ];
