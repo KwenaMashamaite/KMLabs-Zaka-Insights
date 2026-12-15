@@ -40,5 +40,5 @@ export function SelectField({ label, value, onPress, disabled = false, expanded 
 
 const styles = StyleSheet.create({
   valueRow: { alignItems: 'center', flex: 1, flexDirection: 'row', gap: 8, paddingVertical: 10 },
-  value: { ...typography.body, flex: 1, flexShrink: 1 },
+  value: { ...typography.input, flex: 1, flexShrink: 1 },
 });

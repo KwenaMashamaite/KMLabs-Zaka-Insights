@@ -1,6 +1,6 @@
 import { Image, StyleSheet, Text, View } from 'react-native';
 import { AppColors } from '../../../../theme/appTheme';
-import { spacing } from '../../../../theme/layoutTokens';
+import { spacing, typography } from '../../../../theme/layoutTokens';
 
 interface IntroHeaderProps {
   colors: AppColors;
@@ -18,5 +18,5 @@ export function IntroHeader({ colors }: IntroHeaderProps) {
 const styles = StyleSheet.create({
   header: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingHorizontal: spacing.screen },
   mark: { height: 32, width: 32 },
-  name: { fontSize: 16, fontWeight: '900', letterSpacing: -0.4, flexShrink: 1 },
+  name: { ...typography.contentHeading, flexShrink: 1 },
 });

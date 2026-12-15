@@ -36,7 +36,7 @@ export function ChangeTransactionCategoryView({ client, navigation, transaction 
           <ActionButton label="Cancel" variant="secondary" onPress={() => navigation.goBack()} style={layout.action} />
           <ActionButton
             label="Save category"
-            disabled={viewModel.isLoading}
+            busy={viewModel.isLoading}
             onPress={async () => {
               if (await viewModel.save()) {
                 navigation.popToTop();

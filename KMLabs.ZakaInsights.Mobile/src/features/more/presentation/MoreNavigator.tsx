@@ -1,3 +1,4 @@
+import { useReducedMotion } from '../../../shared/motion/useReducedMotion';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { AuthSession } from '../../auth/models/AuthSession';
 import { SalaryNavigator } from '../../salary/presentation/SalaryNavigator';
@@ -11,8 +12,9 @@ interface MoreNavigatorProps {
 }
 
 export function MoreNavigator({ session }: MoreNavigatorProps) {
+  const reducedMotion = useReducedMotion();
   return (
-    <Stack.Navigator initialRouteName="Uploads" screenOptions={{ animation: 'slide_from_right', headerShown: false }}>
+    <Stack.Navigator initialRouteName="Uploads" screenOptions={{ animation: reducedMotion ? 'none' : 'slide_from_right', headerShown: false }}>
       <Stack.Screen name="Uploads">
         {() => <UploadsView session={session} />}
       </Stack.Screen>

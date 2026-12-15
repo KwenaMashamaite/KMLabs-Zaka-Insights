@@ -27,6 +27,6 @@ const styles = StyleSheet.create({
   row: { alignItems: 'center', flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, padding: spacing.md },
   icon: { alignItems: 'center', borderRadius: radius.sm, height: 36, justifyContent: 'center', width: 36 },
   copy: { flexGrow: 1, flexShrink: 1, gap: spacing.xs, minWidth: 100 },
-  title: { ...typography.body, fontWeight: '800' },
-  amount: { ...typography.body, flexShrink: 1, fontWeight: '800' },
+  title: { ...typography.contentHeading },
+  amount: { ...typography.contentHeading, flexShrink: 1 },
 });

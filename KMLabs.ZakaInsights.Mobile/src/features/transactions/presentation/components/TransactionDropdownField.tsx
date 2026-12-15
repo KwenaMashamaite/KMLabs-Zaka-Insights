@@ -1,5 +1,7 @@
 import { ReactNode, useState } from 'react';
-import { Modal, Pressable, ScrollView, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
+import { ActionButton } from '../../../../shared/components/ActionButton';
+import { BottomSheet } from '../../../../shared/components/BottomSheet';
 import { SelectablePanel } from '../../../../shared/components/SelectablePanel';
 import { SearchField } from '../../../../shared/components/SearchField';
 import { SelectField } from '../../../../shared/components/SelectField';
@@ -63,47 +65,32 @@ export function TransactionDropdownField({
         <View style={styles.fieldGroup}>
           <Text style={styles.fieldLabel}>{label}</Text>
           <Pressable accessibilityRole="button" onPress={() => setVisible(true)} style={styles.fieldShell}>
-            <Text numberOfLines={1} style={styles.fieldValue}>{value}</Text>
+            <Text style={styles.fieldValue}>{value}</Text>
             {trailing ?? <Text style={styles.fieldIcon}>⌄</Text>}
           </Pressable>
         </View>
       )}
-      <Modal animationType="slide" onRequestClose={close} transparent visible={isVisible}>
-        <Pressable onPress={close} style={styles.modalBackdrop}>
-          <Pressable onPress={(event) => event.stopPropagation()} style={styles.dropdownSheet}>
-            <View style={styles.dropdownHeader}>
-              <Text style={styles.dropdownTitle}>{label}</Text>
-              {multiple ? (
-                <Pressable accessibilityRole="button" onPress={close}><Text style={styles.headerActionText}>Done</Text></Pressable>
-              ) : <Text style={styles.sectionCaption}>{selectedValues.length} selected</Text>}
-            </View>
-            {searchable ? (
-              <View style={{ marginBottom: spacing.sm }}>
-                <SearchField accessibilityLabel={searchPlaceholder} onChangeText={setSearch} placeholder={searchPlaceholder} value={search} />
-              </View>
-            ) : null}
-            <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
-              {visibleOptions.length ? visibleOptions.map((option) => {
-                const selected = selectedValues.includes(option.value);
-                return sharedControls ? (
-                  <SelectablePanel
-                    key={option.value}
-                    label={option.label}
-                    multiple={multiple}
-                    onPress={() => select(option)}
-                    selected={selected}
-                  />
-                ) : (
-                  <Pressable key={option.value} onPress={() => select(option)} style={styles.dropdownOption}>
-                    <Text style={styles.dropdownOptionText}>{option.label}</Text>
-                    {selected ? <Text style={styles.dropdownOptionSelected}>✓</Text> : null}
-                  </Pressable>
-                );
-              }) : <Text style={styles.stateCopy}>{search.trim() ? 'No matching options' : emptyLabel}</Text>}
-            </ScrollView>
-          </Pressable>
-        </Pressable>
-      </Modal>
+      <BottomSheet visible={isVisible} title={label} onClose={close}
+        subtitle={multiple ? selectedValues.length + ' selected' : undefined}
+        footer={multiple ? <ActionButton label="Done" onPress={close} /> : undefined}>
+        {searchable ? (
+          <View style={{ marginBottom: spacing.sm }}>
+            <SearchField accessibilityLabel={searchPlaceholder} onChangeText={setSearch} placeholder={searchPlaceholder} value={search} />
+          </View>
+        ) : null}
+        {visibleOptions.length ? visibleOptions.map((option) => {
+          const selected = selectedValues.includes(option.value);
+          return sharedControls ? (
+            <SelectablePanel key={option.value} label={option.label} multiple={multiple} onPress={() => select(option)} selected={selected} />
+          ) : (
+            <Pressable key={option.value} accessibilityRole={multiple ? 'checkbox' : 'radio'}
+              accessibilityState={{ checked: selected }} onPress={() => select(option)} style={styles.dropdownOption}>
+              <Text style={styles.dropdownOptionText}>{option.label}</Text>
+              {selected ? <Text style={styles.dropdownOptionSelected}>✓</Text> : null}
+            </Pressable>
+          );
+        }) : <Text style={styles.stateCopy}>{search.trim() ? 'No matching options' : emptyLabel}</Text>}
+      </BottomSheet>
     </>
   );
 }

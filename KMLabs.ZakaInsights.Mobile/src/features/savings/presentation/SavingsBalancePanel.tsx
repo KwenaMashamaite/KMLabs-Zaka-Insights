@@ -16,7 +16,7 @@ export function SavingsBalancePanel({ total, count, illustration = false }: {
   return (
     <Panel style={styles.panel}>
       <View style={styles.copy}>
-        <Text style={[typography.label, { color: colors.muted }]}>Total savings</Text>
+        <Text style={[typography.compactLabel, { color: colors.muted }]}>Total savings</Text>
         <Text accessibilityRole="header" style={[styles.amount, { color: colors.text }]}>{formatMoney(total)}</Text>
         <Text style={[typography.caption, { color: colors.muted }]}>
           {count} {count === 1 ? 'savings account' : 'savings accounts'}
@@ -38,6 +38,6 @@ export function SavingsBalancePanel({ total, count, illustration = false }: {
 const styles = StyleSheet.create({
   panel: { alignItems: 'center', borderRadius: radius.xl, flexDirection: 'row', gap: spacing.sm, minHeight: 112 },
   copy: { flex: 1, gap: spacing.xs, minWidth: 0 },
-  amount: { fontSize: 26, fontWeight: '900', letterSpacing: -0.6 },
+  amount: { ...typography.contentHeading },
   image: { height: 76, width: 76 },
 });

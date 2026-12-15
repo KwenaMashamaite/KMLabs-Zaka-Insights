@@ -1,6 +1,6 @@
 import { Image, StyleSheet, Text, View } from 'react-native';
 import { AppColors } from '../../../../theme/appTheme';
-import { spacing } from '../../../../theme/layoutTokens';
+import { spacing, typography } from '../../../../theme/layoutTokens';
 
 interface StartupBrandProps {
   colors: AppColors;
@@ -29,7 +29,7 @@ const styles = StyleSheet.create({
   centered: { alignItems: 'center' },
   mark: { height: 108, width: 108 },
   smallMark: { height: 44, width: 44 },
-  name: { fontSize: 26, fontWeight: '900', letterSpacing: -0.8 },
-  smallName: { fontSize: 17, fontWeight: '900', letterSpacing: -0.4 },
-  caption: { fontSize: 14, marginTop: spacing.xs },
+  name: { ...typography.subtitle },
+  smallName: { ...typography.contentHeading },
+  caption: { ...typography.caption, marginTop: spacing.xs },
 });

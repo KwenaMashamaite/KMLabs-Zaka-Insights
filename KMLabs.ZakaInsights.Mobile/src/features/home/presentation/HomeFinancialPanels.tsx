@@ -49,7 +49,7 @@ function EmptyPanel({ icon, title, description }: { icon: ControlIconName; title
         </View>
         <View style={styles.emptyCopy}>
           <Text style={[styles.emptyTitle, { color: colors.text }]}>{title}</Text>
-          <Text style={[typography.caption, { color: colors.muted }]}>{description}</Text>
+          <Text style={[typography.body, { color: colors.muted }]}>{description}</Text>
         </View>
       </View>
     </Panel>
@@ -72,7 +72,7 @@ export function HomeBalancePanel({ state, onRetry }: { state: LoadSnapshot<HomeB
             <View style={[styles.balanceIcon, { backgroundColor: colors.informationSurface }]}>
               <ControlIcon name={content.icon} color={colors.informationText} size={16} />
             </View>
-            <Text style={[typography.label, { color: colors.muted }]}>
+            <Text style={[typography.compactLabel, { color: colors.muted }]}>
               {balance.total !== null && balance.reportedCount < balance.accountCount ? 'Latest reported balance' : content.label}
             </Text>
           </View>
@@ -184,18 +184,18 @@ const styles = StyleSheet.create({
   balancePanel: { borderRadius: radius.xl, gap: spacing.sm, padding: spacing.screen },
   balanceHeading: { alignItems: 'center', flexDirection: 'row', gap: spacing.sm },
   balanceIcon: { alignItems: 'center', borderRadius: radius.sm, height: 30, justifyContent: 'center', width: 30 },
-  balanceTitle: { fontSize: 24, fontWeight: '900', letterSpacing: -0.5, lineHeight: 30 },
+  balanceTitle: typography.subtitle,
   section: { gap: spacing.md, marginTop: spacing.xl },
-  sectionTitle: { fontSize: 17, fontWeight: '900' },
+  sectionTitle: { ...typography.sectionTitle },
   emptyRow: { alignItems: 'flex-start', flexDirection: 'row', gap: spacing.md },
   emptyIcon: { alignItems: 'center', borderRadius: radius.md, height: 36, justifyContent: 'center', width: 36 },
   emptyCopy: { flex: 1, gap: spacing.xs, minWidth: 0 },
-  emptyTitle: { ...typography.body, fontWeight: '800' },
+  emptyTitle: { ...typography.contentHeading },
   metrics: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md },
   metric: { flexGrow: 1, flexShrink: 1, minWidth: 100, gap: spacing.xs },
-  metricValue: { ...typography.body, fontWeight: '800' },
+  metricValue: { ...typography.contentHeading },
   net: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: spacing.sm },
   activityRow: { alignItems: 'center', flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   divider: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: spacing.sm },
-  amount: { ...typography.body, flexShrink: 1, fontWeight: '800' },
+  amount: { ...typography.contentHeading, flexShrink: 1 },
 });

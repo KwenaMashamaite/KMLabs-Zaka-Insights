@@ -1,4 +1,8 @@
-import { Modal, Pressable, Text, View } from 'react-native';
+import { Text } from 'react-native';
+import { ActionButton } from '../../../../shared/components/ActionButton';
+import { BottomSheet } from '../../../../shared/components/BottomSheet';
+import { ConfirmationActions } from '../../../../shared/components/ConfirmationActions';
+import { SheetAction } from '../../../../shared/components/SheetAction';
 import { SalaryStyles } from '../salaryStyles';
 
 interface SalaryActionSheetProps {
@@ -16,48 +20,23 @@ interface SalaryActionSheetProps {
 }
 
 export function SalaryActionSheet({
-  deleteError,
-  deleting = false,
-  onCancel,
-  onDelete,
-  onViewDocument,
-  paySlipMonth,
-  provider,
-  showDeleteConfirmation = false,
-  showViewDocument,
-  styles,
-  visible,
+  deleteError, deleting = false, onCancel, onDelete, onViewDocument, paySlipMonth, provider,
+  showDeleteConfirmation = false, showViewDocument, styles, visible,
 }: SalaryActionSheetProps) {
   return (
-    <Modal animationType="fade" onRequestClose={onCancel} transparent visible={visible}>
-      <View style={styles.actionBackdrop}>
-        <View style={styles.actionPanel}>
-          <Text style={styles.actionPanelEyebrow}>PAYSLIP</Text>
-          <Text style={styles.actionPanelTitle}>{showDeleteConfirmation ? 'Delete payslip?' : paySlipMonth}</Text>
-          <Text style={styles.actionPanelCopy}>
-            {showDeleteConfirmation ? `${paySlipMonth} from ${provider} will be permanently deleted.` : provider}
-          </Text>
-          {deleteError ? <Text style={styles.errorMessage}>{deleteError}</Text> : null}
-          {!showDeleteConfirmation && showViewDocument ? (
-            <Pressable onPress={onViewDocument} style={styles.actionItem}>
-              <View style={styles.actionItemIcon}><Text style={styles.actionItemIconText}>▣</Text></View>
-              <View style={styles.actionItemCopy}><Text style={styles.actionItemTitle}>View document</Text><Text style={styles.actionItemDescription}>Open the stored payslip PDF</Text></View>
-              <Text style={styles.actionItemArrow}>›</Text>
-            </Pressable>
-          ) : null}
-          {!showDeleteConfirmation ? (
-            <Pressable onPress={onDelete} style={styles.actionItem}>
-              <View style={styles.actionItemIcon}><Text style={styles.actionItemIconText}>×</Text></View>
-              <View style={styles.actionItemCopy}><Text style={styles.actionItemTitle}>Delete payslip</Text><Text style={styles.actionItemDescription}>Permanently remove this import</Text></View>
-              <Text style={styles.actionItemArrow}>›</Text>
-            </Pressable>
-          ) : null}
-          <View style={styles.actionPanelButtons}>
-            <Pressable disabled={deleting} onPress={onCancel} style={styles.actionButton}><Text style={styles.actionButtonText}>Cancel</Text></Pressable>
-            {showDeleteConfirmation ? <Pressable disabled={deleting} onPress={onDelete} style={[styles.actionButton, styles.actionButtonDanger]}><Text style={styles.actionButtonDangerText}>{deleting ? 'Deleting…' : 'Delete payslip'}</Text></Pressable> : null}
-          </View>
-        </View>
-      </View>
-    </Modal>
+    <BottomSheet visible={visible} dismissible={!deleting} onClose={onCancel} eyebrow="Payslip"
+      title={showDeleteConfirmation ? 'Delete payslip?' : paySlipMonth}
+      subtitle={showDeleteConfirmation ? paySlipMonth + ' from ' + provider + ' will be permanently deleted.' : provider}
+      footer={showDeleteConfirmation && onDelete ? (
+        <ConfirmationActions busy={deleting} danger confirmLabel="Delete payslip" onCancel={onCancel} onConfirm={onDelete} />
+      ) : <ActionButton label="Cancel" variant="secondary" onPress={onCancel} />}>
+      {deleteError ? <Text style={styles.errorMessage}>{deleteError}</Text> : null}
+      {!showDeleteConfirmation && showViewDocument && onViewDocument ? (
+        <SheetAction icon="receipt" label="View document" hint="Open the stored payslip PDF" onPress={onViewDocument} />
+      ) : null}
+      {!showDeleteConfirmation && onDelete ? (
+        <SheetAction icon="undo" label="Delete payslip" hint="Permanently remove this import" onPress={onDelete} />
+      ) : null}
+    </BottomSheet>
   );
 }

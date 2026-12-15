@@ -32,7 +32,7 @@ export function IntroSlide({ slide, index, width, height, active, colors, themeM
         <Text style={[styles.eyebrow, { color: colors.muted }]}>
           {String(index + 1).padStart(2, '0')} / 03 · {slide.label.toUpperCase()}
         </Text>
-        <Text accessibilityRole="header" style={[typography.heading, { color: colors.text }]}>{slide.title}</Text>
+        <Text accessibilityRole="header" style={[typography.screenTitle, { color: colors.text }]}>{slide.title}</Text>
         <Text style={[typography.body, { color: colors.muted }]}>{slide.description}</Text>
       </View>
     </ScrollView>
@@ -42,5 +42,5 @@ export function IntroSlide({ slide, index, width, height, active, colors, themeM
 const styles = StyleSheet.create({
   content: { paddingHorizontal: spacing.screen, paddingTop: spacing.sm, paddingBottom: spacing.lg },
   copy: { gap: spacing.sm, marginTop: spacing.xl },
-  eyebrow: { fontSize: 11, fontWeight: '800', letterSpacing: 1.3 },
+  eyebrow: { ...typography.compactLabel, letterSpacing: 1.3 },
 });

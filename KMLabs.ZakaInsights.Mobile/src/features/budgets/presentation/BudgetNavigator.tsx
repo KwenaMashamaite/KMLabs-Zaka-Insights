@@ -1,3 +1,4 @@
+import { useReducedMotion } from '../../../shared/motion/useReducedMotion';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { useMemo } from 'react';
 import { AuthSession } from '../../auth/models/AuthSession';
@@ -16,9 +17,10 @@ interface BudgetNavigatorProps {
 }
 
 export function BudgetNavigator({ session }: BudgetNavigatorProps) {
+  const reducedMotion = useReducedMotion();
   const client = useMemo(() => new BudgetsApiClient(createAuthenticatedApiHttpClient(session.accessToken)), [session.accessToken]);
 
-  return <Stack.Navigator initialRouteName="Overview" screenOptions={{ animation: 'slide_from_right', headerShown: false }}>
+  return <Stack.Navigator initialRouteName="Overview" screenOptions={{ animation: reducedMotion ? 'none' : 'slide_from_right', headerShown: false }}>
     <Stack.Screen name="Overview">{({ navigation }) => <BudgetsOverviewView client={client} navigation={navigation} />}</Stack.Screen>
     <Stack.Screen name="BudgetItemDetail">{({ navigation, route }) => <BudgetItemDetailView budget={route.params.budget} budgetItem={route.params.budgetItem} client={client} items={route.params.items} navigation={navigation} />}</Stack.Screen>
     <Stack.Screen name="BudgetItemForm">{({ navigation, route }) => <BudgetItemFormView budget={route.params.budget} budgetItem={route.params.budgetItem} client={client} items={route.params.items} navigation={navigation} />}</Stack.Screen>

@@ -13,8 +13,8 @@ interface SegmentedTabsProps<T extends string> {
 
 export function SegmentedTabs<T extends string>({ label, options, value, onChange, style }: SegmentedTabsProps<T>) {
   const { colors } = useAppTheme();
-  const { fontScale } = useWindowDimensions();
-  const stacked = fontScale >= 1.6;
+  const { fontScale, width } = useWindowDimensions();
+  const stacked = fontScale >= 1.4 || width / fontScale < options.length * 100;
   const [focused, setFocused] = useState<T | null>(null);
 
   return (
@@ -36,13 +36,14 @@ export function SegmentedTabs<T extends string>({ label, options, value, onChang
             onPress={() => onChange(option.value)}
             style={({ pressed }) => [
               styles.tab,
+              stacked && styles.stackedTab,
               selected && { backgroundColor: colors.surfaceRaised, borderColor: colors.border },
               focused === option.value && { borderColor: colors.text, borderWidth: 2 },
               option.disabled && styles.disabled,
               pressed && styles.pressed,
             ]}
           >
-            <Text style={[styles.label, { color: selected ? colors.text : colors.muted }]}>{option.label}</Text>
+            <Text style={[styles.label, selected && styles.selectedLabel, { color: selected ? colors.text : colors.muted }]}>{option.label}</Text>
           </Pressable>
         );
       })}
@@ -54,7 +55,9 @@ const styles = StyleSheet.create({
   container: { borderRadius: radius.md, borderWidth: 1, flexDirection: 'row', gap: spacing.xs, padding: spacing.xs },
   stacked: { flexDirection: 'column' },
   tab: { alignItems: 'center', borderColor: 'transparent', borderRadius: radius.sm, borderWidth: 1, flex: 1, justifyContent: 'center', minHeight: 44, paddingHorizontal: spacing.xs, paddingVertical: spacing.xs },
-  label: { ...typography.label, textAlign: 'center' },
+  stackedTab: { flex: 0 },
+  label: { ...typography.segment, textAlign: 'center' },
+  selectedLabel: typography.segmentSelected,
   disabled: { opacity: 0.5 },
   pressed: { opacity: 0.78 },
 });

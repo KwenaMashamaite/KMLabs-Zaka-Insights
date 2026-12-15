@@ -17,7 +17,7 @@ export function StartupErrorView({ colors, themeMode, onRetry, reason }: Startup
         <View style={[styles.icon, { backgroundColor: colors.informationSurface }]}>
           <ControlIcon name="alert" color={colors.informationText} />
         </View>
-        <Text accessibilityRole="header" style={[typography.heading, { color: colors.text }]}>{reason === 'connection' ? 'Can’t connect' : reason === 'secure-storage' ? 'Can’t verify sign-in' : 'Can’t load walkthrough'}</Text>
+        <Text accessibilityRole="header" style={[typography.screenTitle, { color: colors.text }]}>{reason === 'connection' ? 'Can’t connect' : reason === 'secure-storage' ? 'Can’t verify sign-in' : 'Can’t load walkthrough'}</Text>
         <Text style={[typography.body, { color: colors.muted }]}>
           {reason === 'connection' ? 'Check your connection and try again.' : reason === 'secure-storage' ? 'Your secure sign-in settings couldn’t be read. Try again.' : 'Your walkthrough preference couldn’t be read. Try again.'}
         </Text>

@@ -11,12 +11,15 @@ import {
   StyleSheet,
   Text,
   View,
+  useWindowDimensions,
+  Easing,
 } from 'react-native';
+import { useReducedMotion } from '../motion/useReducedMotion';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppTheme } from '../../theme/AppThemeProvider';
 import { radius, spacing, typography } from '../../theme/layoutTokens';
 import { ControlIcon } from './ControlIcon';
-import { getSheetDismissal, SheetDismissalSource, SheetDrag, shouldStartSheetDrag } from './sheetDismissal';
+import { getSheetDismissal, sheetMotion, SheetDismissalSource, SheetDrag, shouldStartSheetDrag } from './sheetDismissal';
 
 interface BottomSheetProps {
   visible: boolean;
@@ -35,21 +38,45 @@ export function BottomSheet({
   const { colors } = useAppTheme();
   const insets = useSafeAreaInsets();
   const offset = useRef(new Animated.Value(0)).current;
+  const { height } = useWindowDimensions();
+  const reduced = useReducedMotion();
+  const exit = useRef<Animated.CompositeAnimation | null>(null);
+  const closing = useRef(false);
+  const canDismiss = useRef(dismissible);
+  const close = useRef(onClose);
+  canDismiss.current = dismissible;
+  close.current = onClose;
 
   const requestClose = useCallback((source: SheetDismissalSource, drag?: SheetDrag) => {
     const result = getSheetDismissal(source, dismissible, Keyboard.isVisible(), drag);
     if (result === 'hide-keyboard') {
       Keyboard.dismiss();
-    } else if (result === 'close') {
+    } else if (result === 'close' && !closing.current) {
+      closing.current = true;
       Keyboard.dismiss();
-      onClose();
+      if (source === 'drag' && !reduced) {
+        exit.current = Animated.timing(offset, {
+          toValue: height, duration: sheetMotion.exitDuration, easing: Easing.in(Easing.cubic), useNativeDriver: true,
+        });
+        exit.current.start(({ finished }) => {
+          if (finished && canDismiss.current) {
+            close.current();
+          }
+        });
+      } else {
+        close.current();
+      }
     }
     return result;
-  }, [dismissible, onClose]);
+  }, [dismissible, height, offset, reduced]);
 
   const drag = useMemo(() => {
     const reset = () => {
-      Animated.spring(offset, { toValue: 0, useNativeDriver: true, bounciness: 0 }).start();
+      if (reduced) {
+        offset.setValue(0);
+      } else {
+        Animated.spring(offset, { toValue: 0, useNativeDriver: true, bounciness: 0 }).start();
+      }
     };
 
     return PanResponder.create({
@@ -65,17 +92,23 @@ export function BottomSheet({
       },
       onPanResponderTerminate: reset,
     });
-  }, [dismissible, offset, requestClose]);
+  }, [dismissible, offset, reduced, requestClose]);
 
   useEffect(() => {
-    if (!visible) {
+    if (!visible || !dismissible) {
+      exit.current?.stop();
+      exit.current = null;
+      closing.current = false;
       offset.setValue(0);
     }
-  }, [offset, visible]);
+    return () => {
+      exit.current?.stop();
+    };
+  }, [dismissible, offset, visible]);
 
   return (
     <Modal
-      animationType="slide"
+      animationType={reduced ? 'none' : 'fade'}
       navigationBarTranslucent
       onRequestClose={() => { requestClose('back'); }}
       statusBarTranslucent
@@ -162,9 +195,9 @@ const styles = StyleSheet.create({
   handle: { alignSelf: 'center', borderRadius: radius.round, height: 4, marginBottom: spacing.md, width: 38 },
   headingRow: { alignItems: 'flex-start', flexDirection: 'row', gap: spacing.md },
   headingCopy: { flex: 1 },
-  eyebrow: { ...typography.label, marginBottom: spacing.xs },
-  title: { ...typography.heading, fontSize: 22, lineHeight: 28, letterSpacing: -0.4 },
-  subtitle: { ...typography.caption, marginTop: spacing.xs },
+  eyebrow: { ...typography.compactLabel, marginBottom: spacing.xs },
+  title: typography.sheetTitle,
+  subtitle: { ...typography.confirmation, marginTop: spacing.xs },
   close: { alignItems: 'center', borderRadius: radius.round, height: 44, justifyContent: 'center', width: 44 },
   body: { flexGrow: 0, flexShrink: 1 },
   bodyContent: { paddingHorizontal: spacing.screen, paddingBottom: spacing.md },
