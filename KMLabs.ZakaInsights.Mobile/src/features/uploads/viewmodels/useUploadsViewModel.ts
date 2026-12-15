@@ -4,6 +4,7 @@ import { useLoadBoundary } from '../../../shared/feedback/useLoadBoundary';
 import type { LoadSnapshot } from '../../../shared/feedback/LoadController';
 import { DocumentPasswordStatus, UploadFile, UploadFileResult, UploadMode } from '../models/UploadApiTypes';
 import { defaultProviderId, supportsUploadProvider, uploadProviders, uploadTypeDetails } from '../models/uploadOptions';
+import { documentPasswordGate } from './documentPasswordRules';
 import { addPickedUploadFiles, maxUploadFiles, queueFileType } from '../models/uploadQueue';
 import { IUploadsApiClient } from '../services/IUploadsApiClient';
 import { useUploadRequestState } from './useUploadRequestState';
@@ -16,8 +17,7 @@ export interface UploadsViewModel {
   providers: typeof uploadProviders[UploadMode];
   files: UploadFile[];
   fileResults: UploadFileResult[];
-  isLoadingPasswordStatus: boolean;
-  isPasswordRequired: boolean;
+  passwordGate: ReturnType<typeof documentPasswordGate>;
   canUpload: boolean;
   isUploading: boolean;
   isPicking: boolean;
@@ -61,9 +61,8 @@ export function useUploadsViewModel(client: IUploadsApiClient): UploadsViewModel
 
   const loadPasswordStatus = useCallback((signal: AbortSignal) => client.getDocumentPasswordStatus(signal), [client]);
   const passwordStatus = useLoadBoundary('uploads-password-status', loadPasswordStatus);
-  const isLoadingPasswordStatus = passwordStatus.activity !== 'idle';
-  const isPasswordRequired = passwordStatus.data?.isSet === false && passwordStatus.failure === null;
-  const canUpload = passwordStatus.data?.isSet === true && !isLoadingPasswordStatus && !passwordStatus.failure &&
+  const passwordGate = documentPasswordGate(passwordStatus);
+  const canUpload = passwordGate === 'ready' &&
     !request.isLoading && !isPicking && files.length > 0 && files.length <= maxUploadFiles &&
     files.every((file) => queueFileType(mode, file) !== null) && supportsUploadProvider(mode, providerId);
 
@@ -181,8 +180,7 @@ export function useUploadsViewModel(client: IUploadsApiClient): UploadsViewModel
     providers,
     files,
     fileResults,
-    isLoadingPasswordStatus,
-    isPasswordRequired,
+    passwordGate,
     isUploading: request.isLoading,
     isPicking,
     error: selectionError ?? request.error,
@@ -194,5 +192,5 @@ export function useUploadsViewModel(client: IUploadsApiClient): UploadsViewModel
     clearFiles,
     upload,
     markPasswordConfigured: () => { void passwordStatus.refresh(); },
-  }), [canUpload, passwordStatus, fileResults, files, isLoadingPasswordStatus, isPasswordRequired, isPicking, mode, pickFiles, providerId, providers, removeFile, request.error, request.isLoading, selectionError, setMode, setProvider, statusMessage, upload, clearFiles]);
+  }), [canUpload, passwordStatus, fileResults, files, passwordGate, isPicking, mode, pickFiles, providerId, providers, removeFile, request.error, request.isLoading, selectionError, setMode, setProvider, statusMessage, upload, clearFiles]);
 }
