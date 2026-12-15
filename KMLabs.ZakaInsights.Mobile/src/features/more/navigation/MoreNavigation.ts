@@ -9,5 +9,6 @@ export type MoreStackParamList = {
   Accounts: undefined;
   Documents: undefined;
   Profile: undefined;
+  Chat: undefined;
   SettingsSection: { id: SettingsSectionId; featureNames: string[] };
 };
