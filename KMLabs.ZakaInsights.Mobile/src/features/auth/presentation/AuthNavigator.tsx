@@ -9,6 +9,7 @@ import { RegisterView } from './screens/RegisterView';
 import { ResetCodeSentView } from './screens/ResetCodeSentView';
 import { ResetPasswordView } from './screens/ResetPasswordView';
 import { SplashView } from './screens/SplashView';
+import { StartupErrorView } from './screens/StartupErrorView';
 import { BiometricStartupView } from './screens/BiometricStartupView';
 import { VerifyEmailView } from './screens/VerifyEmailView';
 import { VerifySignInView } from './screens/VerifySignInView';
@@ -31,6 +32,10 @@ export function AuthNavigator({ onSplashComplete, onAuthenticated, skipStartup }
 
   if (startupViewModel.phase === 'splash') {
     return <SplashView colors={colors} onComplete={startupViewModel.completeSplash} styles={styles} themeMode={themeMode} />;
+  }
+
+  if (startupViewModel.phase === 'error') {
+    return <StartupErrorView colors={colors} styles={styles} themeMode={themeMode} onRetry={startupViewModel.retryStartup} />;
   }
 
   if (startupViewModel.phase === 'biometric') {

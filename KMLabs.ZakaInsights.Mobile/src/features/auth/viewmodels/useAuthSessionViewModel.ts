@@ -3,6 +3,8 @@ import { AuthTokenResponse } from '../models/AuthApiTypes';
 import { AuthSession } from '../models/AuthSession';
 import { biometricAuthService } from '../services/BiometricAuthService';
 import { authTokenStore } from '../services/AuthTokenStore';
+import { restoreSavedSession } from '../services/AuthSessionRestorer';
+import { AuthApiError } from '../services/AuthApiClient';
 import { completeSignOut } from '../services/authCleanup';
 
 export interface AuthSessionViewModel {
@@ -27,12 +29,25 @@ export function useAuthSessionViewModel(): AuthSessionViewModel {
   const [showWelcomeAfterSignOut, setShowWelcomeAfterSignOut] = useState(false);
 
   const completeSplash = useCallback(async () => {
-    await authTokenStore.clear();
+    const restored = await restoreSavedSession();
+
+    if (restored) {
+      setSession(restored);
+      return true;
+    }
+
     return false;
   }, []);
 
   const authenticate = useCallback(async (token: AuthTokenResponse) => {
     const nextSession = toSession(token);
+
+    try {
+      await authTokenStore.write(nextSession);
+    } catch {
+      throw new AuthApiError('Your session could not be saved on this phone. Please try signing in again.', 0);
+    }
+
     setShowWelcomeAfterSignOut(false);
     setSession(nextSession);
   }, []);
