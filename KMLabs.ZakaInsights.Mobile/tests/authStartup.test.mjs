@@ -85,24 +85,41 @@ function startup(restored, available, enabled, account) {
   };
 }
 
-test('restored sessions bypass every signed-out and biometric check', async () => {
-  const { calls, dependencies } = startup(true, true, true, true);
-  assert.equal(await resolveAuthStartup(dependencies), 'restored');
-  assert.deepEqual(calls, ['restore']);
+test('opted-in launches require the native prompt even with a valid saved session', async () => {
+  for (const savedSession of [true, false]) {
+    const { calls, dependencies } = startup(savedSession, true, true, true);
+    assert.equal(await resolveAuthStartup(dependencies), 'biometric');
+    assert.deepEqual(calls, ['enabled', 'availability']);
+  }
 });
 
-for (const [available, enabled, account, expected] of [
-  [true, true, true, 'biometric'],
-  [false, true, true, 'login'],
-  [true, false, true, 'login'],
-  [true, false, false, 'welcome'],
-]) {
-  test('signed-out startup selects ' + expected + ' for ' + [available, enabled, account].join('/'), async () => {
-    const { calls, dependencies } = startup(false, available, enabled, account);
+test('unavailable biometrics route to sign in without restoring a valid session', async () => {
+  const { calls, dependencies } = startup(true, false, true, true);
+  assert.equal(await resolveAuthStartup(dependencies), 'login');
+  assert.deepEqual(calls, ['enabled', 'availability']);
+});
+
+test('a failed biometric preference read never restores a session', async () => {
+  const { calls, dependencies } = startup(true, true, false, true);
+  dependencies.isBiometricEnabled = async () => { calls.push('enabled'); throw new Error('storage'); };
+  await assert.rejects(resolveAuthStartup(dependencies), /storage/);
+  assert.deepEqual(calls, ['enabled']);
+});
+
+test('a valid session can be restored when biometrics are not enabled', async () => {
+  const { calls, dependencies } = startup(true, true, false, true);
+  assert.equal(await resolveAuthStartup(dependencies), 'restored');
+  assert.deepEqual(calls, ['enabled', 'restore']);
+});
+
+for (const [account, expected] of [[true, 'login'], [false, 'welcome']]) {
+  test('without a saved session or biometric opt-in, route to ' + expected, async () => {
+    const { calls, dependencies } = startup(false, true, false, account);
     assert.equal(await resolveAuthStartup(dependencies), expected);
-    assert.equal(calls[0], 'restore');
+    assert.deepEqual(calls, ['enabled', 'restore', 'account']);
   });
 }
+
 
 function biometric(overrides = {}) {
   const events = [];

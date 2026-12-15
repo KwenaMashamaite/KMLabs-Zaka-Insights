@@ -35,7 +35,7 @@ export function AuthNavigator({ onSplashComplete, onAuthenticated, skipStartup }
   }
 
   if (startupViewModel.phase === 'error') {
-    return <StartupErrorView colors={colors} styles={styles} themeMode={themeMode} onRetry={startupViewModel.retryStartup} />;
+    return <StartupErrorView colors={colors} styles={styles} themeMode={themeMode} onRetry={startupViewModel.retryStartup} reason={startupViewModel.errorReason} />;
   }
 
   if (startupViewModel.phase === 'biometric') {
