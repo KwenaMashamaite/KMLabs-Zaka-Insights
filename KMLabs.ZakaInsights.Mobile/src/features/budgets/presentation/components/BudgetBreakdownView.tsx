@@ -1,45 +1,125 @@
-import { Circle, Line, Polyline, Svg } from 'react-native-svg';
-import { Pressable, Text, View } from 'react-native';
-import { AppColors } from '../../../../theme/appTheme';
-import { BudgetBreakdownEntry } from '../../models/BudgetBreakdownEntry';
+import { useState } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
+import Svg, { Circle } from 'react-native-svg';
+import { ActionButton } from '../../../../shared/components/ActionButton';
+import { BottomSheet } from '../../../../shared/components/BottomSheet';
+import { Panel } from '../../../../shared/components/Panel';
+import { SegmentedTabs } from '../../../../shared/components/SegmentedTabs';
+import { SelectField } from '../../../../shared/components/SelectField';
+import { FeedbackNotice } from '../../../../shared/feedback/FeedbackNotice';
+import { useAppTheme } from '../../../../theme/AppThemeProvider';
+import { radius, spacing, typography } from '../../../../theme/layoutTokens';
+import { Budget } from '../../models/Budget';
 import { BudgetChartType } from '../../models/BudgetChartType';
-import { formatCurrency, clampPercentage } from '../../viewmodels/budgetFormatting';
-import { BudgetStyles } from '../budgetStyles';
+import { BudgetItem } from '../../models/BudgetItem';
+import { formatCurrency } from '../../viewmodels/budgetFormatting';
+import { budgetAmounts, budgetSpendRows, SpendView } from '../../viewmodels/budgetWorkspaceData';
+
+const labels: Record<SpendView, string> = {
+  budgeted: 'Budgeted spend',
+  actual: 'Actual spend',
+  expectations: 'Budget expectations',
+};
 
 interface BudgetBreakdownViewProps {
-  entries: BudgetBreakdownEntry[];
+  budget: Budget;
+  items: BudgetItem[];
+  mode: SpendView;
   chartType: BudgetChartType;
-  colors: AppColors;
+  onModeChange: (mode: SpendView) => void;
   onChartTypeChange: (value: BudgetChartType) => void;
-  title: string;
-  total: number;
-  styles: BudgetStyles;
+  onShowItems: () => void;
 }
 
-export function BudgetBreakdownView({ chartType, colors, entries, onChartTypeChange, styles, title, total }: BudgetBreakdownViewProps) {
-  const visibleEntries = entries.slice(0, 12);
-  if (visibleEntries.length === 0) {
-    return <View style={styles.emptyPanel}><Text style={styles.emptyTitle}>No salary allocation yet</Text><Text style={styles.emptyCopy}>Add budget items or import transactions so ZakaInsights can show how this salary is being used.</Text></View>;
-  }
+export function BudgetBreakdownView({ budget, items, mode, chartType, onModeChange, onChartTypeChange, onShowItems }: BudgetBreakdownViewProps) {
+  const { colors } = useAppTheme();
+  const [draft, setDraft] = useState<SpendView | null>(null);
+  const amounts = budgetAmounts(budget, items);
+  const rows = budgetSpendRows(items, mode, amounts.remaining);
+  const total = mode === 'budgeted' ? budget.amount : rows.reduce((sum, row) => sum + row.amount, 0);
+  const max = Math.max(1, ...rows.map((row) => Math.max(row.amount, row.target ?? 0)));
+  const ringTotal = rows.reduce((sum, row) => sum + row.amount, 0);
+  const ringLength = 2 * Math.PI * 48;
+  const palette = [colors.positive, colors.informationText, colors.text, colors.border, colors.muted];
+  let drawn = 0;
+  const pie = chartType === 'pie' && mode !== 'expectations';
 
-  return <View style={styles.bodyGap}>
-    <View style={styles.breakdownHeader}><View style={{ flex: 1, marginLeft: 20 }}><Text style={styles.breakdownEyebrow}>{title}</Text><Text style={styles.breakdownTotal}>{formatCurrency(total)}</Text></View></View>
-    <View style={styles.chartSwitch}>{(['pie', 'bar'] as BudgetChartType[]).map((value) => <Pressable key={value} onPress={() => onChartTypeChange(value)} style={[styles.chartSwitchItem, chartType === value && styles.chartSwitchItemActive]}><Text style={[styles.chartSwitchText, chartType === value && styles.chartSwitchTextActive]}>{value === 'pie' ? 'Pie' : 'Bar'}</Text></Pressable>)}</View>
-    {chartType === 'pie' ? <PieBreakdown colors={colors} entries={visibleEntries} styles={styles} total={total} /> : <BarBreakdown colors={colors} entries={visibleEntries} styles={styles} total={total} />}
-  </View>;
+  return (
+    <View style={styles.stack}>
+      <SelectField label="Spend view" value={labels[mode]} expanded={draft !== null} onPress={() => setDraft(mode)} />
+      {mode !== 'expectations' ? <SegmentedTabs label="Chart type" value={chartType} onChange={onChartTypeChange}
+        options={[{ value: 'bar', label: 'Bar graph' }, { value: 'pie', label: 'Pie chart' }]} /> : null}
+      {rows.length === 0 ? (
+        <FeedbackNotice title="No salary allocation yet" message="Add items or import transactions for this period."
+          tone="info" variant="panel" actionLabel="View budget items" onAction={onShowItems} />
+      ) : (
+        <>
+          <Text accessibilityRole="header" style={[typography.contentHeading, { color: colors.text }]}>
+            {labels[mode]}{mode !== 'expectations' ? ` · ${formatCurrency(total)}` : ''}
+          </Text>
+          <Panel style={styles.stack}>
+            {pie ? (
+              <View style={styles.ring} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+                <Svg height={120} width={120}>
+                  {rows.map((row, index) => {
+                    const length = row.amount / ringTotal * ringLength;
+                    const offset = -drawn;
+                    drawn += length;
+                    return <Circle key={row.key} cx={60} cy={60} r={48} fill="none"
+                      stroke={palette[index % palette.length]} strokeWidth={18}
+                      strokeDasharray={[length, ringLength]} strokeDashoffset={offset} rotation={-90} originX={60} originY={60} />;
+                  })}
+                </Svg>
+              </View>
+            ) : null}
+            {rows.map((row, index) => (
+              <View key={row.key} style={styles.entry} accessible accessibilityLabel={`${row.name}, ${formatCurrency(row.amount)}${mode === 'expectations' && row.target !== null ? `, target ${formatCurrency(row.target)}` : ''}`}>
+                <View style={styles.row}>
+                  {pie ? <View style={[styles.dot, { backgroundColor: palette[index % palette.length] }]} /> : null}
+                  <Text style={[typography.body, styles.label, { color: colors.text }]}>{row.name}</Text>
+                  <Text style={[typography.compactLabel, { color: colors.text }]}>{formatCurrency(row.amount)}</Text>
+                </View>
+                {!pie ? (
+                  <View style={[styles.track, { backgroundColor: colors.surfaceRaised }]}>
+                    <View style={[styles.fill, { backgroundColor: colors.positive, width: `${row.amount / max * 100}%` }]} />
+                    {mode === 'expectations' && row.target !== null ? (
+                      <View style={[styles.marker, { backgroundColor: colors.text, left: `${Math.min(99, row.target / max * 100)}%` }]} />
+                    ) : null}
+                  </View>
+                ) : null}
+              </View>
+            ))}
+            {mode === 'expectations' ? <Text style={[typography.caption, { color: colors.muted }]}>Actual spend · Target marker</Text> : null}
+          </Panel>
+          {pie && amounts.unallocated > 0 ? <Text style={[typography.body, { color: colors.muted }]}>Unallocated included: {formatCurrency(amounts.unallocated)}</Text> : null}
+          {pie && mode === 'actual' ? <Text style={[typography.body, { color: colors.muted }]}>Remaining salary is not included in actual spend.</Text> : null}
+        </>
+      )}
+      <BottomSheet visible={draft !== null} title="Choose a spend view" onClose={() => setDraft(null)}
+        footer={<View style={styles.row}>
+          <ActionButton label="Cancel" variant="secondary" onPress={() => setDraft(null)} />
+          <ActionButton label="Done" style={styles.label} onPress={() => {
+            if (draft !== null) onModeChange(draft);
+            setDraft(null);
+          }} />
+        </View>}>
+        <View style={styles.stack}>
+          <SegmentedTabs label="Spend view choices" value={draft ?? mode} onChange={setDraft}
+            options={(Object.keys(labels) as SpendView[]).map((value) => ({ value, label: labels[value] }))} />
+        </View>
+      </BottomSheet>
+    </View>
+  );
 }
 
-function PieBreakdown({ colors, entries, styles, total }: { colors: AppColors; entries: BudgetBreakdownEntry[]; styles: BudgetStyles; total: number }) {
-  const size = 164;
-  const radius = 64;
-  const circumference = 2 * Math.PI * radius;
-  return <View style={styles.breakdownCard}><View style={styles.breakdownRing}><Svg height={size} width={size}><Circle cx={size / 2} cy={size / 2} fill="none" r={radius} stroke={colors.surfaceRaised} strokeWidth="24" /><Circle cx={size / 2} cy={size / 2} fill="none" r={radius} rotation="-90" stroke={colors.action} strokeDasharray={`${circumference} ${circumference}`} strokeDashoffset={0} strokeWidth="24" /></Svg><View style={styles.breakdownRingCenter}><Text style={styles.breakdownRingCount}>{entries.length}</Text><Text style={styles.breakdownRingLabel}>items</Text></View></View><View style={styles.breakdownList}>{entries.map((entry, index) => { const percentage = total > 0 ? entry.amount / total : 0; return <View key={entry.name} style={styles.breakdownRow}><View style={styles.breakdownRowHeader}><Text style={styles.breakdownRowName}>{entry.name}</Text><Text style={styles.breakdownRowAmount}>{formatCurrency(entry.amount)}</Text></View><View style={styles.breakdownRowBar}><View style={[styles.breakdownRowBarFill, { opacity: Math.max(0.35, 1 - index * 0.045), width: `${clampPercentage(percentage * 100)}%` }]} /></View><Text style={styles.breakdownRowMeta}>{(percentage * 100).toFixed(1)}% of salary{entry.transactionCount > 0 ? ` · ${entry.transactionCount} transactions` : ''}</Text></View>; })}</View></View>;
-}
-
-function BarBreakdown({ colors, entries, styles, total }: { colors: AppColors; entries: BudgetBreakdownEntry[]; styles: BudgetStyles; total: number }) {
-  const max = Math.max(1, ...entries.map((entry) => entry.amount));
-  const chartWidth = 340;
-  const chartHeight = 190;
-  const points = entries.map((entry, index) => `${20 + (index / Math.max(1, entries.length - 1)) * 300},${170 - (entry.amount / max) * 140}`).join(' ');
-  return <View style={styles.chartCard}><View style={styles.chartHeader}><View><Text style={styles.chartEyebrow}>BUDGETED SPEND</Text><Text style={styles.chartTotal}>{formatCurrency(total)}</Text></View><Text style={styles.chartMeta}>{entries.length} items</Text></View><View style={styles.chartPlot}><Text style={[styles.chartAxis, styles.chartAxisTop]}>{formatCurrency(max)}</Text><Text style={[styles.chartAxis, styles.chartAxisBottom]}>R0</Text><Svg height="190" viewBox={`0 0 ${chartWidth} ${chartHeight}`} width="100%"><Line stroke={colors.border} strokeWidth="1" x1="20" x2="320" y1="30" y2="30" /><Line stroke={colors.border} strokeWidth="1" x1="20" x2="320" y1="100" y2="100" /><Line stroke={colors.border} strokeWidth="1" x1="20" x2="320" y1="170" y2="170" /><Polyline fill="none" points={points} stroke={colors.action} strokeWidth="3" /></Svg><View style={styles.chartLabels}>{entries.slice(0, 5).map((entry) => <Text key={entry.name} style={styles.chartLabel}>{entry.name}</Text>)}</View></View></View>;
-}
+const styles = StyleSheet.create({
+  stack: { gap: spacing.md },
+  entry: { gap: spacing.xs },
+  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  label: { flex: 1 },
+  track: { height: 7, borderRadius: radius.round, justifyContent: 'center' },
+  fill: { height: 5, borderRadius: radius.round },
+  marker: { width: 2, height: 13, position: 'absolute' },
+  ring: { alignItems: 'center' },
+  dot: { height: 8, width: 8, borderRadius: radius.round },
+});
