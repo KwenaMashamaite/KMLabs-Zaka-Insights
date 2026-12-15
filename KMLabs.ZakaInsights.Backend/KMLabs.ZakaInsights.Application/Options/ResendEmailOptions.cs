@@ -1,7 +1,13 @@
-namespace KMLabs.ZakaInsights.Application.Options;
-
-/// <summary>Resend-only configuration bound from the shared Email section.</summary>
-public sealed class ResendEmailOptions
+namespace KMLabs.ZakaInsights.Application.Options
 {
-    public string ResendApiKey { get; set; } = string.Empty;
+    /// <summary>
+    /// Configures Resend API access for email delivery.
+    /// </summary>
+    public sealed class ResendEmailOptions
+    {
+        /// <summary>
+        /// Gets or sets the API key used when Resend is the configured provider.
+        /// </summary>
+        public string ResendApiKey { get; set; } = string.Empty;
+    }
 }
