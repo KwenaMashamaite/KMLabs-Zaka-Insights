@@ -1,5 +1,7 @@
 import { useMemo } from 'react';
 import { createAuthenticatedApiHttpClient } from '../../../shared/http/apiHttpClientFactory';
+import { FinancialChatView } from '../../chat/presentation/FinancialChatView';
+import { FinancialChatClient } from '../../chat/services/FinancialChatClient';
 import { DocumentAccessView } from '../../documents/presentation/DocumentAccessView';
 import { UploadsApiClient } from '../../uploads/services/UploadsApiClient';
 import type { AuthProfile } from '../../auth/models/AuthApiTypes';
@@ -31,9 +33,9 @@ interface MoreNavigatorProps {
 }
 
 export function MoreNavigator({ session, onProfileSaved }: MoreNavigatorProps) {
-  const { settingsClient, reportsClient, budgetClient, accountsClient, profileClient, passwordClient } = useMemo(() => {
+  const { settingsClient, reportsClient, budgetClient, accountsClient, profileClient, passwordClient, chatClient } = useMemo(() => {
     const http = createAuthenticatedApiHttpClient(session.accessToken);
-    return { settingsClient: new SettingsReadClient(http), reportsClient: new BudgetReportsClient(http), budgetClient: new BudgetsApiClient(http), accountsClient: new TransactionsApiClient(http), profileClient: new ProfileApiClient(http, session.profile.id), passwordClient: new UploadsApiClient(http) };
+    return { settingsClient: new SettingsReadClient(http), reportsClient: new BudgetReportsClient(http), budgetClient: new BudgetsApiClient(http), accountsClient: new TransactionsApiClient(http), profileClient: new ProfileApiClient(http, session.profile.id), passwordClient: new UploadsApiClient(http), chatClient: new FinancialChatClient(http) };
   }, [session.accessToken, session.profile.id]);
   const reducedMotion = useReducedMotion();
   return (
@@ -45,6 +47,7 @@ export function MoreNavigator({ session, onProfileSaved }: MoreNavigatorProps) {
         {() => <SalaryNavigator session={session} />}
       </Stack.Screen>
       <Stack.Screen name="Profile">{({ navigation }) => <ProfileView client={profileClient} onBack={navigation.goBack} onProfileSaved={onProfileSaved} />}</Stack.Screen>
+      <Stack.Screen name="Chat">{({ navigation }) => <FinancialChatView client={chatClient} onBack={navigation.goBack} />}</Stack.Screen>
       <Stack.Screen name="Documents">{({ navigation }) => <DocumentAccessView client={passwordClient} onBack={navigation.goBack} />}</Stack.Screen>
       <Stack.Screen name="Accounts">{({ navigation }) => <AccountsPortfolioView client={accountsClient} onBack={navigation.goBack} />}</Stack.Screen>
       <Stack.Screen name="Reports">{({ navigation }) => {
