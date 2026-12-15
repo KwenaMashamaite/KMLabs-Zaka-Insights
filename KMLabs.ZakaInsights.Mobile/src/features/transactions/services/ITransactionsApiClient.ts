@@ -18,6 +18,9 @@ import {
   UpdateNameRequest,
 } from '../models/TransactionApiTypes';
 
+import type { GroupingCategoryRule } from '../models/GroupingCategoryRule';
+import type { SaveGroupingCategoryRequest } from '../models/SaveGroupingCategoryRequest';
+
 export interface ITransactionsApiClient {
   getAccounts(signal: AbortSignal): Promise<TransactionAccount[]>;
   queryTransactions(queries: ProviderTransactionQuery[], signal: AbortSignal): Promise<TransactionQueryResult>;
@@ -35,6 +38,11 @@ export interface ITransactionsApiClient {
   updateSplitLine(provider: string, transactionId: number, request: SaveSplitChildRequest, signal: AbortSignal): Promise<TransactionRecord>;
   removeSplit(provider: string, transactionId: number, signal: AbortSignal): Promise<void>;
   getCategories(signal: AbortSignal): Promise<TransactionCategory[]>;
+  createGroupingCategory(request: SaveGroupingCategoryRequest, signal: AbortSignal): Promise<TransactionCategory>;
+  updateGroupingCategory(id: number, request: SaveGroupingCategoryRequest, signal: AbortSignal): Promise<TransactionCategory>;
+  deleteGroupingCategory(id: number, signal: AbortSignal): Promise<void>;
+  getGroupingCategoryRules(id: number, signal: AbortSignal): Promise<GroupingCategoryRule[]>;
+  queryGroupingCategory(id: number, filter: TransactionFilter, signal: AbortSignal): Promise<TransactionQueryResult>;
   getCategoryRuleOptions(signal: AbortSignal): Promise<TransactionCategoryRuleOptions[]>;
   getCustomCategories(signal: AbortSignal): Promise<CustomTransactionCategory[]>;
   createCustomCategory(name: string, signal: AbortSignal): Promise<CustomTransactionCategory>;

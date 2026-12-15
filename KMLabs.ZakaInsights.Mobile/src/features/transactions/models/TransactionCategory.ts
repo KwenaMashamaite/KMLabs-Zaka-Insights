@@ -1,3 +1,6 @@
+import type { GroupingCategoryComponent } from './GroupingCategoryComponent';
+import type { GroupingCategoryRule } from './GroupingCategoryRule';
+
 export interface TransactionCategory {
   id: number;
   name: string;
@@ -5,8 +8,8 @@ export interface TransactionCategory {
   createdAtUtc: string;
   parentCategoryId?: number | null;
   parentCategoryName?: string | null;
-  rules?: unknown[];
-  components?: unknown[];
-  parents?: unknown[];
-  subcategories?: TransactionCategory[];
+  rules?: GroupingCategoryRule[];
+  components?: GroupingCategoryComponent[];
+  parents?: GroupingCategoryComponent[];
+  subcategories?: GroupingCategoryComponent[];
 }

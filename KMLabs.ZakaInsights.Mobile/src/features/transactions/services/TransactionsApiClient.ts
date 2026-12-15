@@ -21,6 +21,8 @@ import {
   UpdateDescriptionOverrideRequest,
   UpdateNameRequest,
 } from '../models/TransactionApiTypes';
+import type { GroupingCategoryRule } from '../models/GroupingCategoryRule';
+import type { SaveGroupingCategoryRequest } from '../models/SaveGroupingCategoryRequest';
 import { ITransactionsApiClient } from './ITransactionsApiClient';
 
 export class TransactionsApiError extends Error {
@@ -116,6 +118,26 @@ export class TransactionsApiClient implements ITransactionsApiClient {
 
   public async getCategories(signal: AbortSignal): Promise<TransactionCategory[]> {
     return this.requireData(await this.request<TransactionCategory[]>('/api/transaction-categories', 'GET', undefined, signal), 'Transaction categories were not returned by the API.');
+  }
+
+  public async createGroupingCategory(request: SaveGroupingCategoryRequest, signal: AbortSignal): Promise<TransactionCategory> {
+    return this.requireData(await this.request<TransactionCategory>('/api/transaction-categories', 'POST', request, signal), 'The grouping category was not created.');
+  }
+
+  public async updateGroupingCategory(id: number, request: SaveGroupingCategoryRequest, signal: AbortSignal): Promise<TransactionCategory> {
+    return this.requireData(await this.request<TransactionCategory>(`/api/transaction-categories/${id}`, 'PUT', request, signal), 'The grouping category was not updated.');
+  }
+
+  public async deleteGroupingCategory(id: number, signal: AbortSignal): Promise<void> {
+    await this.mutate(`/api/transaction-categories/${id}`, 'DELETE', undefined, signal);
+  }
+
+  public async getGroupingCategoryRules(id: number, signal: AbortSignal): Promise<GroupingCategoryRule[]> {
+    return this.requireData(await this.request<GroupingCategoryRule[]>(`/api/transaction-categories/${id}/effective-rules`, 'GET', undefined, signal), 'Effective rules were not returned by the API.');
+  }
+
+  public async queryGroupingCategory(id: number, filter: TransactionFilter, signal: AbortSignal): Promise<TransactionQueryResult> {
+    return this.requireData(await this.request<TransactionQueryResult>(`/api/transaction-categories/${id}/transactions/query`, 'POST', filter, signal), 'Grouping category transactions were not returned by the API.');
   }
 
   public async getCategoryRuleOptions(signal: AbortSignal): Promise<TransactionCategoryRuleOptions[]> {
