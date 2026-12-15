@@ -52,6 +52,12 @@ export class TransactionsApiClient implements ITransactionsApiClient {
     );
   }
 
+  public async deletePersonalTransferRule(ruleId: number, signal: AbortSignal): Promise<void> {
+    if (!Number.isInteger(ruleId) || ruleId <= 0) throw new Error('Invalid transfer rule.');
+    const result = await this.request<object>('/api/financial-data/transfer-rules/' + ruleId, 'DELETE', undefined, signal);
+    this.requireData(result, 'Transfer rule deletion was not confirmed.');
+  }
+
   public async getPersonalTransferRules(signal: AbortSignal): Promise<PersonalTransferRule[]> {
     return this.requireData(await this.request<PersonalTransferRule[]>('/api/financial-data/transfer-rules', 'GET', undefined, signal), 'Transfer rules were not returned by the API.');
   }
