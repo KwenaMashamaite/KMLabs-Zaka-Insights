@@ -39,7 +39,7 @@ export function TransactionsNavigator({ session }: TransactionsNavigatorProps) {
     <Stack.Screen name="Details">{({ navigation, route }) => <TransactionDetailsView navigation={navigation} transaction={route.params.transaction} />}</Stack.Screen>
     <Stack.Screen name="ChangeCategory">{({ navigation, route }) => <ChangeTransactionCategoryView client={client} navigation={navigation} transaction={route.params.transaction} originRouteKey={route.params.originRouteKey} />}</Stack.Screen>
     <Stack.Screen name="EditDescription">{({ navigation, route }) => <EditTransactionDescriptionView client={client} navigation={navigation} transaction={route.params.transaction} originRouteKey={route.params.originRouteKey} />}</Stack.Screen>
-    <Stack.Screen name="Split">{({ navigation, route }) => <SplitTransactionView client={client} navigation={navigation} transaction={route.params.transaction} />}</Stack.Screen>
+    <Stack.Screen name="Split">{({ navigation, route }) => <SplitTransactionView client={client} navigation={navigation} transaction={route.params.transaction} originRouteKey={route.params.originRouteKey} />}</Stack.Screen>
     <Stack.Screen name="OverrideHistory">{({ navigation, route }) => <OverrideHistoryView client={client} navigation={navigation} transaction={route.params.transaction} />}</Stack.Screen>
     <Stack.Screen name="DerivedCategories">{({ navigation }) => <DerivedCategoriesView client={client} navigation={navigation} />}</Stack.Screen>
     <Stack.Screen name="CategoryBreakdown">{({ navigation, route }) => <CategoryBreakdownView category={route.params.category} client={client} month={route.params.month} navigation={navigation} routeKey={route.key} />}</Stack.Screen>

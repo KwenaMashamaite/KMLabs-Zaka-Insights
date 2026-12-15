@@ -3,6 +3,7 @@ import {
   ProviderCategory,
   ProviderTransactionQuery,
   SaveSplitRequest,
+  SaveSplitChildRequest,
   TransactionAccount,
   TransactionCategory,
   TransactionCategoryRuleOptions,
@@ -31,6 +32,7 @@ export interface ITransactionsApiClient {
   updateCategoryOverride(provider: string, transactionId: number, request: UpdateCategoryOverrideRequest, signal: AbortSignal): Promise<TransactionRecord>;
   removeCategoryOverride(provider: string, transactionId: number, applyToMatchingTransactions: boolean, signal: AbortSignal): Promise<TransactionRecord>;
   saveSplit(provider: string, transactionId: number, request: SaveSplitRequest, signal: AbortSignal): Promise<void>;
+  updateSplitLine(provider: string, transactionId: number, request: SaveSplitChildRequest, signal: AbortSignal): Promise<TransactionRecord>;
   removeSplit(provider: string, transactionId: number, signal: AbortSignal): Promise<void>;
   getCategories(signal: AbortSignal): Promise<TransactionCategory[]>;
   getCategoryRuleOptions(signal: AbortSignal): Promise<TransactionCategoryRuleOptions[]>;

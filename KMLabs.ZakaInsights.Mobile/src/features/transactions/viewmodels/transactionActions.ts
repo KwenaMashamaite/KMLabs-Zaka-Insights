@@ -2,7 +2,7 @@ import type { TransactionRecord } from '../models/TransactionApiTypes';
 import type { ITransactionsApiClient } from '../services/ITransactionsApiClient';
 import { absoluteAmountFor, monthEnd, monthStart } from './transactionFormatting';
 
-export type TransactionAction = 'split' | 'splitLines' | 'description' | 'category' | 'history' | 'details' | 'revertDescription' | 'revertCategory';
+export type TransactionAction = 'split' | 'splitLines' | 'editSplitLine' | 'description' | 'category' | 'history' | 'details' | 'revertDescription' | 'revertCategory';
 export type TransactionActionRoute = 'Split' | 'EditDescription' | 'ChangeCategory' | 'OverrideHistory' | 'Details';
 
 export function availableTransactionActions(transaction: TransactionRecord): TransactionAction[] {
@@ -10,7 +10,9 @@ export function availableTransactionActions(transaction: TransactionRecord): Tra
   if (transaction.isSplitParent) {
     actions.push('split', 'splitLines');
   } else {
-    if (transaction.parentTransactionId == null && absoluteAmountFor(transaction) >= 0.02) {
+    if (transaction.parentTransactionId != null) {
+      actions.push('editSplitLine');
+    } else if (absoluteAmountFor(transaction) >= 0.02) {
       actions.push('split');
     }
     actions.push('description', 'category');
@@ -27,7 +29,8 @@ export function availableTransactionActions(transaction: TransactionRecord): Tra
 
 function actionRoute(action: TransactionAction): TransactionActionRoute | undefined {
   switch (action) {
-    case 'split': return 'Split';
+    case 'split':
+    case 'editSplitLine': return 'Split';
     case 'description': return 'EditDescription';
     case 'category': return 'ChangeCategory';
     case 'history': return 'OverrideHistory';

@@ -10,6 +10,7 @@ import { filterProviderCategories } from '../../viewmodels/transactionCategoryOp
 
 interface ProviderCategorySelectorProps {
   provider: string;
+  label?: string;
   options: readonly string[];
   category?: string;
   disabled: boolean;
@@ -19,7 +20,7 @@ interface ProviderCategorySelectorProps {
 }
 
 export function ProviderCategorySelector({
-  provider, options, category, disabled, valueWhenEmpty, error, onChange,
+  provider, options, category, disabled, valueWhenEmpty, error, onChange, label = 'New category',
 }: ProviderCategorySelectorProps) {
   const { colors } = useAppTheme();
   const [open, setOpen] = useState(false);
@@ -36,7 +37,7 @@ export function ProviderCategorySelector({
   return (
     <>
       <SelectField
-        label="New category"
+        label={label}
         value={category ?? valueWhenEmpty}
         disabled={disabled}
         expanded={open}

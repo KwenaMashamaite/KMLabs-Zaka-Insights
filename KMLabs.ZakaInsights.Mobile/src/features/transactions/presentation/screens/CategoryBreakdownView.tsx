@@ -38,7 +38,7 @@ export function CategoryBreakdownView({ client, navigation, category, month, rou
       viewModel.updateTransaction(transaction);
     }
   }, [viewModel.reload, viewModel.updateTransaction]);
-  useTransactionChangeListener(routeKey, handleChange);
+  useTransactionChangeListener(routeKey, handleChange, viewModel.reload);
   return <TransactionScreenLayout title={category} subtitle={formatMonth(month)} onBack={() => navigation.goBack()} headerAction={{ label: '⋯', onPress: () => undefined }}>
     <View style={styles.section}><TransactionTabs styles={styles} active="categories" onChange={(tab) => { if (tab === 'transactions') navigation.replace('Ledger'); if (tab === 'overrides') navigation.replace('FutureOverrides'); }} /></View>
     <View style={styles.summaryRow}><View style={styles.summaryCard}><Text style={styles.summaryLabel}>IN</Text><Text style={styles.summaryValue}>{formatMoney(viewModel.transactions.reduce((sum, item) => sum + (item.moneyIn ?? 0), 0))}</Text></View><View style={styles.summaryCard}><Text style={styles.summaryLabel}>OUT</Text><Text style={styles.summaryValue}>{formatMoney(viewModel.transactions.reduce((sum, item) => sum + (item.moneyOut ?? 0), 0))}</Text></View><View style={styles.summaryCard}><Text style={styles.summaryLabel}>FEES</Text><Text style={styles.summaryValue}>{formatMoney(viewModel.transactions.reduce((sum, item) => sum + (item.fee ?? 0), 0))}</Text></View></View>
@@ -49,7 +49,7 @@ export function CategoryBreakdownView({ client, navigation, category, month, rou
     {sheet.transaction ? <TransactionActionSheet key={ledgerRowKey(sheet.transaction)} client={client} transaction={sheet.transaction}
       onClose={() => sheet.close()} onNavigate={(route, transaction) => {
         sheet.close(false);
-        if (route === 'EditDescription' || route === 'ChangeCategory') {
+        if (route === 'EditDescription' || route === 'ChangeCategory' || route === 'Split') {
           navigation.navigate(route, { transaction, originRouteKey: routeKey });
         } else {
           navigation.navigate(route, { transaction });

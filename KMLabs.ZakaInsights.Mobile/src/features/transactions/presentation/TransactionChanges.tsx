@@ -6,25 +6,30 @@ export type TransactionChangeKind = 'description' | 'category';
 type Listener = (transaction: TransactionRecord, kind: TransactionChangeKind) => void;
 
 interface TransactionChanges {
-  subscribe: (routeKey: string, listener: Listener) => () => void;
+  subscribe: (routeKey: string, listener: Listener, refresh?: () => void) => () => void;
+  refreshOrigin: (routeKey: string) => void;
   publish: (routeKey: string, transaction: TransactionRecord, kind?: TransactionChangeKind) => void;
 }
 
 const Context = createContext<TransactionChanges | null>(null);
 
 export function TransactionChangesProvider({ children }: { children: ReactNode }) {
-  const listeners = useRef(new Map<string, Listener>());
+  const listeners = useRef(new Map<string, { listener: Listener; refresh?: () => void }>());
   const changes = useMemo<TransactionChanges>(() => ({
-    subscribe(routeKey, listener) {
-      listeners.current.set(routeKey, listener);
+    subscribe(routeKey, listener, refresh) {
+      const subscription = { listener, refresh };
+      listeners.current.set(routeKey, subscription);
       return () => {
-        if (listeners.current.get(routeKey) === listener) {
+        if (listeners.current.get(routeKey) === subscription) {
           listeners.current.delete(routeKey);
         }
       };
     },
+    refreshOrigin(routeKey) {
+      listeners.current.get(routeKey)?.refresh?.();
+    },
     publish(routeKey, transaction, kind = 'description') {
-      listeners.current.get(routeKey)?.(transaction, kind);
+      listeners.current.get(routeKey)?.listener(transaction, kind);
     },
   }), []);
 
@@ -39,7 +44,7 @@ export function useTransactionChanges(): TransactionChanges {
   return changes;
 }
 
-export function useTransactionChangeListener(routeKey: string, listener: Listener) {
+export function useTransactionChangeListener(routeKey: string, listener: Listener, refresh?: () => void) {
   const { subscribe } = useTransactionChanges();
-  useEffect(() => subscribe(routeKey, listener), [listener, routeKey, subscribe]);
+  useEffect(() => subscribe(routeKey, listener, refresh), [listener, refresh, routeKey, subscribe]);
 }

@@ -6,6 +6,7 @@ import {
   ProviderCategory,
   ProviderTransactionQuery,
   SaveSplitRequest,
+  SaveSplitChildRequest,
   TransactionAccount,
   TransactionCategory,
   TransactionCategoryRuleOptions,
@@ -100,6 +101,13 @@ export class TransactionsApiClient implements ITransactionsApiClient {
 
   public async saveSplit(provider: string, transactionId: number, request: SaveSplitRequest, signal: AbortSignal): Promise<void> {
     await this.mutate(`/api/financial-data/providers/${encodeURIComponent(provider)}/transactions/${transactionId}/split`, 'PUT', request, signal);
+  }
+
+  public async updateSplitLine(provider: string, transactionId: number, request: SaveSplitChildRequest, signal: AbortSignal): Promise<TransactionRecord> {
+    return this.requireData(
+      await this.request<TransactionRecord>(`/api/financial-data/providers/${encodeURIComponent(provider)}/transactions/${transactionId}/split-child`, 'PUT', request, signal),
+      'The updated split line was not returned by the API.',
+    );
   }
 
   public async removeSplit(provider: string, transactionId: number, signal: AbortSignal): Promise<void> {
