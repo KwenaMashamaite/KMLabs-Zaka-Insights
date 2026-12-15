@@ -33,7 +33,7 @@ export function SalaryHistoryView({ client, navigation }: SalaryHistoryViewProps
           <View><Text style={styles.headerEyebrow}>SALARY</Text><Text style={styles.headerTitle}>Salary history</Text></View>
           <Pressable accessibilityRole="button" onPress={() => setProviderSheetVisible(true)} style={styles.providerButton}><Text style={styles.providerButtonText}>{viewModel.selectedProvider === 'All' ? 'All providers' : viewModel.selectedProvider}</Text><Text style={styles.providerChevron}>⌄</Text></Pressable>
         </View>
-        <SalaryWorkspaceTabs active="history" onChange={(value) => { if (value === 'payslips') navigation.replace('Payslips'); }} styles={styles} />
+        <SalaryWorkspaceTabs active="history" onChange={(value) => { if (value === 'payslips') navigation.popTo('Payslips'); }} />
         {viewModel.error ? <Text style={styles.errorMessage}>{viewModel.error}</Text> : null}
         {viewModel.isLoading ? <View style={{ alignItems: 'center', paddingTop: 28 }}><ActivityIndicator color={colors.text} /></View> : (
           <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
@@ -58,7 +58,7 @@ export function SalaryHistoryView({ client, navigation }: SalaryHistoryViewProps
           </ScrollView>
         )}
       </View>
-      <SalaryProviderSheet label="History provider" onClose={() => setProviderSheetVisible(false)} onSelect={viewModel.setSelectedProvider} providers={viewModel.providers} selectedProvider={viewModel.selectedProvider} styles={styles} visible={providerSheetVisible} />
+      {providerSheetVisible ? <SalaryProviderSheet label="History provider" onClose={() => setProviderSheetVisible(false)} onSelect={viewModel.setSelectedProvider} providers={viewModel.providers} selectedProvider={viewModel.selectedProvider} /> : null}
       <SalaryChoiceSheet labelFor={(value) => salaryHistoryPeriods.find((option) => option.id === value)?.label ?? value} onClose={() => setPeriodSheetVisible(false)} onSelect={(value) => viewModel.setPeriod(value as SalaryHistoryPeriod)} options={salaryHistoryPeriods.map((option) => option.id)} selected={viewModel.period} styles={styles} visible={periodSheetVisible} />
     </SafeAreaView>
   );
