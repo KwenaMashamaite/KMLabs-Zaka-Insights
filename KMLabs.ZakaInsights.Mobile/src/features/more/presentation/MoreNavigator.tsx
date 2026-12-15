@@ -1,5 +1,8 @@
 import { useMemo } from 'react';
 import { createAuthenticatedApiHttpClient } from '../../../shared/http/apiHttpClientFactory';
+import { BudgetReportSnapshotView } from '../../reports/presentation/BudgetReportSnapshotView';
+import { BudgetReportsClient } from '../../reports/services/BudgetReportsClient';
+import { BudgetsApiClient } from '../../budgets/services/BudgetsApiClient';
 import { SettingsSection, SettingsWorkspace } from '../../settings/presentation/SettingsWorkspace';
 import { SettingsReadClient } from '../../settings/services/SettingsReadClient';
 import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
@@ -20,7 +23,10 @@ interface MoreNavigatorProps {
 }
 
 export function MoreNavigator({ session }: MoreNavigatorProps) {
-  const settingsClient = useMemo(() => new SettingsReadClient(createAuthenticatedApiHttpClient(session.accessToken)), [session.accessToken]);
+  const { settingsClient, reportsClient, budgetClient } = useMemo(() => {
+    const http = createAuthenticatedApiHttpClient(session.accessToken);
+    return { settingsClient: new SettingsReadClient(http), reportsClient: new BudgetReportsClient(http), budgetClient: new BudgetsApiClient(http) };
+  }, [session.accessToken]);
   const reducedMotion = useReducedMotion();
   return (
     <Stack.Navigator initialRouteName="Uploads" screenOptions={{ animation: reducedMotion ? 'none' : 'slide_from_right', headerShown: false }}>
@@ -30,6 +36,14 @@ export function MoreNavigator({ session }: MoreNavigatorProps) {
       <Stack.Screen name="Salary">
         {() => <SalaryNavigator session={session} />}
       </Stack.Screen>
+      <Stack.Screen name="Reports">{({ navigation }) => {
+        const tabs = navigation.getParent() as BottomTabNavigationProp<MainTabParamList> | undefined;
+        return <BudgetReportSnapshotView client={reportsClient} budgets={budgetClient} onBack={navigation.goBack}
+          onOpenBudget={(budget, item) => {
+            if (item) tabs?.navigate('Budgets', { screen: 'BudgetItemDetail', params: { budget, budgetItem: item }, initial: false });
+            else tabs?.navigate('Budgets', { screen: 'ManagedBudgetItems', params: { budget }, initial: false });
+          }} />;
+      }}</Stack.Screen>
       <Stack.Screen name="Settings">{({ navigation }) => <SettingsWorkspace client={settingsClient} onBack={navigation.goBack}
         onOpen={(id, featureNames) => navigation.navigate('SettingsSection', { id, featureNames })} />}</Stack.Screen>
       <Stack.Screen name="SettingsSection">{({ navigation, route }) => <SettingsSection client={settingsClient}
