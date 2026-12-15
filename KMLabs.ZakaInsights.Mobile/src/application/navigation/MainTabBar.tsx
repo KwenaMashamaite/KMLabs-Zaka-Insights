@@ -1,5 +1,5 @@
 import { BottomTabBarProps } from '@react-navigation/bottom-tabs';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MoreMenuAction } from '../../features/more/models/MoreMenuOption';
 import { getActiveMoreDestination, getMoreDestinationRoute } from '../../features/more/navigation/moreMenuNavigation';
@@ -7,7 +7,7 @@ import { MoreMenu } from '../../features/more/presentation/components/MoreMenu';
 import { BottomTabIcon, BottomTabIconName } from '../../shared/components/BottomTabIcon';
 import { useAppTheme } from '../../theme/AppThemeProvider';
 import { AppColors } from '../../theme/appTheme';
-import { radius, spacing } from '../../theme/layoutTokens';
+import { radius, spacing, typography } from '../../theme/layoutTokens';
 import { getFocusedTabKey } from './mainTabSelection';
 import { MainTabParamList } from './navigationTypes';
 
@@ -37,6 +37,8 @@ interface MainTabBarProps extends BottomTabBarProps {
 export function MainTabBar({ descriptors, isMoreMenuOpen, navigation, onCloseMore, onMorePress, onSignOutPress, state }: MainTabBarProps) {
   const { colors } = useAppTheme();
   const insets = useSafeAreaInsets();
+  const { fontScale } = useWindowDimensions();
+  const stacked = fontScale >= 1.35;
   const styles = createStyles(colors, insets);
   const focusedKey = getFocusedTabKey(state);
 
@@ -57,7 +59,7 @@ export function MainTabBar({ descriptors, isMoreMenuOpen, navigation, onCloseMor
 
   return (
     <>
-      <View style={styles.container}>
+      <View style={[styles.container, stacked && styles.wrappedContainer]}>
         {state.routes.map((route) => {
           const routeName = route.name as keyof MainTabParamList;
           const isFocused = focusedKey === route.key;
@@ -90,16 +92,12 @@ export function MainTabBar({ descriptors, isMoreMenuOpen, navigation, onCloseMor
               key={route.key}
               onLongPress={() => navigation.emit({ target: route.key, type: 'tabLongPress' })}
               onPress={onPress}
-              style={styles.item}
+              style={[styles.item, routeName === 'Transactions' && styles.wideItem, stacked && styles.wrappedItem]}
             >
               <View style={[styles.iconContainer, isFocused && styles.selectedIcon]}>
                 <BottomTabIcon color={isFocused ? colors.tabSelectedIcon : colors.muted} name={iconNames[routeName]} size={20} />
               </View>
               <Text
-                adjustsFontSizeToFit
-                maxFontSizeMultiplier={1.4}
-                minimumFontScale={0.8}
-                numberOfLines={1}
                 style={[styles.label, isFocused && styles.selectedLabel]}
               >
                 {label}
@@ -131,6 +129,7 @@ function createStyles(colors: AppColors, insets: { bottom: number; left: number;
       paddingRight: insets.right,
       paddingTop: spacing.xs,
     },
+    wrappedContainer: { flexWrap: 'wrap' },
     item: {
       alignItems: 'center',
       flex: 1,
@@ -140,6 +139,8 @@ function createStyles(colors: AppColors, insets: { bottom: number; left: number;
       minWidth: 0,
       paddingHorizontal: 2,
     },
+    wideItem: { flex: 1.5 },
+    wrappedItem: { flexBasis: '30%', flexGrow: 1, flexShrink: 1 },
     iconContainer: {
       alignItems: 'center',
       borderRadius: radius.round,
@@ -149,14 +150,7 @@ function createStyles(colors: AppColors, insets: { bottom: number; left: number;
       width: 46,
     },
     selectedIcon: { backgroundColor: colors.tabSelectedSurface },
-    label: {
-      color: colors.muted,
-      fontSize: 11,
-      fontWeight: '500',
-      includeFontPadding: false,
-      textAlign: 'center',
-      width: '100%',
-    },
-    selectedLabel: { color: colors.text, fontWeight: '700' },
+    label: { ...typography.compactTab, color: colors.muted, includeFontPadding: false, textAlign: 'center', width: '100%' },
+    selectedLabel: { ...typography.compactTabSelected, color: colors.text },
   });
 }

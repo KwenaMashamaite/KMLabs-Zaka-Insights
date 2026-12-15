@@ -1,5 +1,6 @@
-import { StyleSheet, View } from 'react-native';
+import { Animated, StyleSheet, View } from 'react-native';
 import { Panel } from '../components/Panel';
+import { usePulseOpacity } from '../motion/usePulseOpacity';
 import { useAppTheme } from '../../theme/AppThemeProvider';
 import { radius, spacing } from '../../theme/layoutTokens';
 
@@ -10,20 +11,22 @@ interface LoadingSkeletonProps {
 
 export function LoadingSkeleton({ label, rows = 5 }: LoadingSkeletonProps) {
   const { colors } = useAppTheme();
+  const opacity = usePulseOpacity();
   const placeholder = { backgroundColor: colors.surfaceRaised };
 
   return (
     <View accessibilityLabel={label} accessibilityRole="progressbar" accessibilityState={{ busy: true }} style={styles.list}>
       {Array.from({ length: rows }, (_, index) => (
         <Panel key={index} style={styles.panel}>
-          <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={styles.row}>
+          <Animated.View accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
+            style={[styles.row, { opacity }]}>
             <View style={[styles.icon, placeholder]} />
             <View style={styles.lines}>
               <View style={[styles.line, styles.long, placeholder]} />
               <View style={[styles.line, styles.short, placeholder]} />
             </View>
             <View style={[styles.amount, placeholder]} />
-          </View>
+          </Animated.View>
         </Panel>
       ))}
     </View>

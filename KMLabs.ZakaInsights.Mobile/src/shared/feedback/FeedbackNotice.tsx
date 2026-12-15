@@ -62,7 +62,7 @@ const styles = StyleSheet.create({
   icon: { alignItems: 'center', borderRadius: radius.sm, height: 32, justifyContent: 'center', marginBottom: spacing.xs, width: 32 },
   compactIcon: { backgroundColor: 'transparent', height: 20, marginBottom: 0, width: 20 },
   copyGroup: { flexShrink: 1, gap: spacing.xs },
-  title: { ...typography.body, fontWeight: '800' },
-  copy: typography.caption,
+  title: { ...typography.contentHeading },
+  copy: typography.body,
   action: { alignSelf: 'flex-start', marginTop: spacing.sm },
 });

@@ -1,3 +1,4 @@
+import { typography } from '../../theme/layoutTokens';
 import { StyleSheet, Text, View } from 'react-native';
 import { useAppTheme } from '../../theme/AppThemeProvider';
 
@@ -20,7 +21,7 @@ export function FeaturePlaceholderView({ feature, description }: FeaturePlacehol
 
 const styles = StyleSheet.create({
   container: { flex: 1, justifyContent: 'center', padding: 28 },
-  eyebrow: { fontSize: 12, fontWeight: '800', letterSpacing: 1, textTransform: 'uppercase' },
-  title: { fontSize: 30, fontWeight: '900', marginTop: 12 },
-  description: { fontSize: 15, lineHeight: 23, marginTop: 12, maxWidth: 340 },
+  eyebrow: { ...typography.compactLabel, letterSpacing: 1, textTransform: 'uppercase' },
+  title: { ...typography.contentHeading, marginTop: 12 },
+  description: { ...typography.body, marginTop: 12, maxWidth: 340 },
 });

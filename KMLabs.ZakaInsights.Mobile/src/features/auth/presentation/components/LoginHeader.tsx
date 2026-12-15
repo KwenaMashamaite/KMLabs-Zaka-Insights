@@ -1,7 +1,7 @@
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { AppColors } from '../../../../theme/appTheme';
-import { radius, spacing } from '../../../../theme/layoutTokens';
+import { radius, spacing, typography } from '../../../../theme/layoutTokens';
 
 interface LoginHeaderProps {
   colors: AppColors;
@@ -44,6 +44,6 @@ const styles = StyleSheet.create({
   header: { alignItems: 'center', flexDirection: 'row', gap: spacing.sm, marginBottom: spacing.xl },
   back: { alignItems: 'center', borderRadius: radius.md, borderWidth: 1, height: 44, justifyContent: 'center', width: 44 },
   logo: { height: 30, width: 30 },
-  brand: { fontSize: 17, fontWeight: '900', letterSpacing: -0.4 },
+  brand: { ...typography.contentHeading },
   pressed: { opacity: 0.75 },
 });

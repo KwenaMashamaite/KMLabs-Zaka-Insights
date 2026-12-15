@@ -150,7 +150,7 @@ const local = StyleSheet.create({
   toolbar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: spacing.sm },
   period: { flexDirection: 'row', alignItems: 'baseline', flexWrap: 'wrap', flexShrink: 1, gap: spacing.sm },
   month: { ...typography.body, fontWeight: '800' },
-  date: { ...typography.label, marginTop: spacing.sm, marginBottom: spacing.sm },
+  date: { ...typography.compactLabel, marginTop: spacing.sm, marginBottom: spacing.sm },
   row: { marginBottom: spacing.sm },
   footer: { ...typography.caption, textAlign: 'center', marginTop: spacing.md },
 });

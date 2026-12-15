@@ -1,3 +1,4 @@
+import { typography } from '../../../theme/layoutTokens';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Alert, ActivityIndicator, Pressable, ScrollView, StatusBar, StyleSheet, Text, View } from 'react-native';
 import * as FileSystem from 'expo-file-system/legacy';
@@ -30,7 +31,7 @@ export function SalaryDocumentView({ client, navigation, paySlip, session }: Sal
       <StatusBar backgroundColor={colors.background} barStyle={themeMode === 'dark' ? 'light-content' : 'dark-content'} />
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         <View style={styles.detailHeader}>
-          <View style={styles.detailHeaderSide}><Pressable accessibilityLabel="Close document" onPress={() => navigation.goBack()}><Text style={{ color: colors.text, fontSize: 28 }}>×</Text></Pressable></View>
+          <View style={styles.detailHeaderSide}><Pressable accessibilityLabel="Close document" onPress={() => navigation.goBack()}><Text style={{ ...typography.subtitle, color: colors.text }}>×</Text></Pressable></View>
           <View><Text style={styles.detailHeaderEyebrow}>PAYSLIP</Text><Text style={styles.detailHeaderTitle}>{formatSalaryMonth(paySlip.salaryMonth)}</Text></View><View style={styles.detailHeaderSideRight} />
         </View>
         {viewModel.isLoading ? <View style={{ alignItems: 'center', paddingVertical: 24 }}><ActivityIndicator color={colors.text} /></View> : null}
@@ -41,7 +42,7 @@ export function SalaryDocumentView({ client, navigation, paySlip, session }: Sal
           <View style={{ flexDirection: 'row', gap: 8, paddingTop: 13 }}><PreviewTotal label="Gross pay" value={paySlip.grossPay} styles={styles} /><PreviewTotal label="Deductions" value={paySlip.totalDeductions} styles={styles} /><PreviewTotal label="Nett pay" value={paySlip.nettPay} styles={styles} /></View>
           {items.map((item) => <View key={`${item.id}-${item.name}`} style={{ borderBottomColor: colors.softBorder, borderBottomWidth: StyleSheet.hairlineWidth, flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 12 }}><Text style={styles.listRowProvider}>{item.name}</Text><Text style={styles.lineItemAmount}>{formatCurrency(item.amount)}</Text></View>)}
         </View>
-        <View style={styles.actionPanelButtons}><Pressable onPress={() => navigation.goBack()} style={styles.actionButton}><Text style={styles.actionButtonText}>Close</Text></Pressable><Pressable disabled={viewModel.isDownloading || viewModel.isLoading || viewModel.document == null} onPress={() => void handleDownload(viewModel.download)} style={[styles.actionButton, { backgroundColor: colors.action, borderColor: colors.action }, (viewModel.isDownloading || viewModel.isLoading || viewModel.document == null) && { opacity: 0.5 }]}><Text style={{ color: colors.actionText, fontSize: 13, fontWeight: '800' }}>{viewModel.isDownloading ? 'Preparing…' : '↓ Download'}</Text></Pressable></View>
+        <View style={styles.actionPanelButtons}><Pressable onPress={() => navigation.goBack()} style={styles.actionButton}><Text style={styles.actionButtonText}>Close</Text></Pressable><Pressable disabled={viewModel.isDownloading || viewModel.isLoading || viewModel.document == null} onPress={() => void handleDownload(viewModel.download)} style={[styles.actionButton, { backgroundColor: colors.action, borderColor: colors.action }, (viewModel.isDownloading || viewModel.isLoading || viewModel.document == null) && { opacity: 0.5 }]}><Text style={{ ...typography.contentHeading, color: colors.actionText }}>{viewModel.isDownloading ? 'Preparing…' : '↓ Download'}</Text></Pressable></View>
       </ScrollView>
     </SafeAreaView>
   );

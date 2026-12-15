@@ -67,8 +67,8 @@ const styles = StyleSheet.create({
   icon: { alignItems: 'center', justifyContent: 'center', width: 38, height: 38, borderRadius: radius.md },
   copy: { flex: 1, gap: spacing.xs },
   titleRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: spacing.sm },
-  title: { ...typography.body, fontWeight: '800', flexGrow: 1, flexShrink: 1 },
-  amount: { ...typography.body, fontWeight: '800' },
+  title: { ...typography.contentHeading, flexGrow: 1, flexShrink: 1 },
+  amount: { ...typography.contentHeading },
   flags: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
-  flag: { ...typography.label, borderRadius: radius.sm, paddingHorizontal: spacing.sm, paddingVertical: 2 },
+  flag: { ...typography.compactLabel, borderRadius: radius.sm, paddingHorizontal: spacing.sm, paddingVertical: 2 },
 });

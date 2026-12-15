@@ -123,7 +123,7 @@ const styles = StyleSheet.create({
   },
   icon: { alignItems: 'center', borderRadius: radius.sm, height: 36, justifyContent: 'center', width: 36 },
   copy: { flex: 1 },
-  label: { ...typography.body, fontWeight: '800' },
+  label: { ...typography.compactLabel },
   hint: typography.caption,
   arrow: { fontSize: 24 },
 });

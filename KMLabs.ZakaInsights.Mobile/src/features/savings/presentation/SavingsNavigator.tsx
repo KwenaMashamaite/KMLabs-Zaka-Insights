@@ -1,3 +1,4 @@
+import { useReducedMotion } from '../../../shared/motion/useReducedMotion';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { useMemo } from 'react';
 import { createAuthenticatedApiHttpClient } from '../../../shared/http/apiHttpClientFactory';
@@ -11,6 +12,7 @@ import { SavingsView } from './SavingsView';
 const Stack = createNativeStackNavigator<SavingsStackParamList>();
 
 export function SavingsNavigator({ session, onOpenUploads }: { session: AuthSession; onOpenUploads: () => void }) {
+  const reducedMotion = useReducedMotion();
   const client = useMemo(
     () => new SavingsApiClient(createAuthenticatedApiHttpClient(session.accessToken)),
     [session.accessToken],
@@ -19,7 +21,7 @@ export function SavingsNavigator({ session, onOpenUploads }: { session: AuthSess
   const accounts = useSavingsAccounts(client);
 
   return (
-    <Stack.Navigator initialRouteName="Current" screenOptions={{ headerShown: false, animation: 'slide_from_right' }}>
+    <Stack.Navigator initialRouteName="Current" screenOptions={{ headerShown: false, animation: reducedMotion ? 'none' : 'slide_from_right' }}>
       <Stack.Screen name="Current">
         {({ navigation }) => (
           <SavingsView

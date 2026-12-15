@@ -75,10 +75,10 @@ export function TransactionLedgerSummaryView({ client, navigation, filter, summa
 const styles = StyleSheet.create({
   content: { gap: spacing.md },
   total: { gap: spacing.xs },
-  value: { ...typography.heading, fontSize: 24, lineHeight: 30 },
+  value: { ...typography.bodyLarge },
   categories: { gap: spacing.sm },
-  heading: { ...typography.body, fontWeight: '800' },
+  heading: { ...typography.contentHeading },
   category: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, borderTopWidth: StyleSheet.hairlineWidth, paddingTop: spacing.sm },
   categoryName: { ...typography.body, flex: 1 },
-  categoryValue: { ...typography.body, fontWeight: '800' },
+  categoryValue: { ...typography.contentHeading },
 });

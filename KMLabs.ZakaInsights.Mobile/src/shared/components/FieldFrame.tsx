@@ -30,7 +30,7 @@ export function FieldFrame({ children, label, error, focused = false, disabled =
 function createStyles(colors: AppColors) {
   return StyleSheet.create({
     group: { gap: spacing.xs },
-    label: { ...typography.label, color: colors.muted },
+    label: { ...typography.compactLabel, color: colors.muted },
     shell: {
       alignItems: 'center',
       backgroundColor: colors.surface,

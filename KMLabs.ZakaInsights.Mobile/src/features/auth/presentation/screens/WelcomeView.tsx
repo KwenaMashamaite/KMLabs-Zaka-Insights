@@ -42,7 +42,7 @@ export function WelcomeView({ colors, themeMode }: AuthScreenProps) {
 const styles = StyleSheet.create({
   content: { flexGrow: 1, paddingHorizontal: spacing.screen, paddingTop: spacing.sm, paddingBottom: spacing.xl },
   copy: { gap: spacing.md },
-  title: { ...typography.heading, maxWidth: 260 },
+  title: { ...typography.screenTitle, maxWidth: 260 },
   subtitle: { ...typography.body },
   actions: { gap: spacing.sm, marginTop: 'auto', paddingTop: spacing.xxl },
 });

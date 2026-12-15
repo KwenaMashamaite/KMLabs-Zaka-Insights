@@ -1,3 +1,4 @@
+import { useReducedMotion } from '../../shared/motion/useReducedMotion';
 import { DarkTheme, DefaultTheme, NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { AuthNavigator, useAuthSessionViewModel } from '../../features/auth';
@@ -8,6 +9,7 @@ import { useAppTheme } from '../../theme/AppThemeProvider';
 const Stack = createNativeStackNavigator<RootStackParamList>();
 
 export function RootNavigator() {
+  const reducedMotion = useReducedMotion();
   const authSessionViewModel = useAuthSessionViewModel();
   const { colors, themeMode } = useAppTheme();
   const navigationTheme = themeMode === 'dark' ? DarkTheme : DefaultTheme;
@@ -27,7 +29,7 @@ export function RootNavigator() {
         },
       }}
     >
-      <Stack.Navigator key={authSessionViewModel.isAuthenticated ? 'signed-in' : 'signed-out'} screenOptions={{ headerShown: false }}>
+      <Stack.Navigator key={authSessionViewModel.isAuthenticated ? 'signed-in' : 'signed-out'} screenOptions={{ headerShown: false, animation: reducedMotion ? 'none' : 'default' }}>
         {authSessionViewModel.isAuthenticated && authSessionViewModel.session ? (
           <Stack.Screen name="Main">
             {() => <MainTabNavigator onSignOut={authSessionViewModel.signOut} session={authSessionViewModel.session!} />}

@@ -42,7 +42,7 @@ export function ActionButton({ label, accessibilityLabel, onPress, variant = 'pr
         style,
       ]}
     >
-      {busy ? <ActivityIndicator color={color} /> : icon ? <ControlIcon name={icon} color={color} /> : null}
+      {busy ? <ActivityIndicator animating color={color} /> : icon ? <ControlIcon name={icon} color={color} /> : null}
       <Text style={[styles.label, { color }]}>{label}</Text>
       {trailingIcon ? <ControlIcon name={trailingIcon} color={color} size={16} /> : null}
     </Pressable>
@@ -69,6 +69,6 @@ function createStyles(colors: AppColors) {
     focused: { borderColor: colors.border, borderWidth: 2 },
     pressed: { opacity: 0.78 },
     disabled: { opacity: 0.5 },
-    label: { ...typography.label, flexShrink: 1, textAlign: 'center' },
+    label: { ...typography.button, flexShrink: 1, textAlign: 'center' },
   });
 }
