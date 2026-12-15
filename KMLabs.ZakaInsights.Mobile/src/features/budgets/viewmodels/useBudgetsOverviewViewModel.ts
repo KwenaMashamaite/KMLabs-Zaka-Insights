@@ -25,7 +25,7 @@ export function useBudgetsOverviewViewModel(client: IBudgetsApiClient, savedBudg
       ?? budgets.find((item) => new Date(item.periodStartDate) <= today && today <= new Date(item.periodEndDate))
       ?? budgets[0] ?? null;
     const items = budget ? (await client.getBudgetItems(monthInputDate(budget.month), undefined, signal))
-      .filter((item) => !item.isComponent && item.budgetId === budget.id && monthKey(item.budgetMonth ?? '') === monthKey(budget.month))
+      .filter((item) => item.budgetId === budget.id && monthKey(item.budgetMonth ?? '') === monthKey(budget.month))
       .sort((a, b) => a.name.localeCompare(b.name)) : [];
     if (!signal.aborted) requestedKey.current = budget ? getBudgetKey(budget) : '';
     return { budgets, budget, items };
