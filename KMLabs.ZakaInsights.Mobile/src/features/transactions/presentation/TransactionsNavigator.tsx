@@ -15,6 +15,7 @@ import { TransactionActionsView } from './screens/TransactionActionsView';
 import { TransactionCategoriesView } from './screens/TransactionCategoriesView';
 import { TransactionFiltersView } from './screens/TransactionFiltersView';
 import { TransactionsLedgerView } from './screens/TransactionsLedgerView';
+import { TransactionLedgerSummaryView } from './screens/TransactionLedgerSummaryView';
 
 const Stack = createNativeStackNavigator<TransactionStackParamList>();
 
@@ -30,6 +31,7 @@ export function TransactionsNavigator({ session }: TransactionsNavigatorProps) {
 
   return <Stack.Navigator initialRouteName="Ledger" screenOptions={{ headerShown: false, animation: 'slide_from_right' }}>
     <Stack.Screen name="Ledger">{({ navigation, route }) => <TransactionsLedgerView client={client} filter={route.params?.filter} navigation={navigation} />}</Stack.Screen>
+    <Stack.Screen name="Summary">{({ navigation, route }) => <TransactionLedgerSummaryView client={client} navigation={navigation} filter={route.params.filter} summaries={route.params.summaries} searchActive={route.params.searchActive} />}</Stack.Screen>
     <Stack.Screen name="Filters">{({ navigation, route }) => <TransactionFiltersView client={client} filter={route.params.filter} navigation={navigation} />}</Stack.Screen>
     <Stack.Screen name="Actions" options={{ presentation: 'transparentModal', animation: 'fade' }}>{({ navigation, route }) => <TransactionActionsView client={client} navigation={navigation} transaction={route.params.transaction} />}</Stack.Screen>
     <Stack.Screen name="ChangeCategory">{({ navigation, route }) => <ChangeTransactionCategoryView client={client} navigation={navigation} transaction={route.params.transaction} />}</Stack.Screen>
