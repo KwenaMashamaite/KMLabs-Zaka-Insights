@@ -1,50 +1,49 @@
 import { useCallback, useState } from 'react';
 import { AuthStackNavigation } from '../models/AuthNavigation';
 import { AuthSignInResponse, AuthTokenResponse } from '../models/AuthApiTypes';
+import { RegistrationErrors, RegistrationField, RegistrationFormValues } from '../models/RegistrationForm';
 import { AuthApiError, authApiClient } from '../services/AuthApiClient';
 import { biometricAuthService } from '../services/BiometricAuthService';
+import { RegistrationSubmission, registerPasswordAccount, registrationErrorMessage } from '../services/RegistrationSubmission';
 import { AuthRequestState, useAuthRequestState } from './useAuthRequestState';
-import { defaultOtpCodeLength, isValidEmail, isValidPassword, normalizeEmail } from './authValidation';
+import { buildRegistrationRequest, defaultOtpCodeLength, validateRegistration } from './authValidation';
 
 interface UseRegisterViewModelOptions {
   navigation: AuthStackNavigation;
   onAuthenticated: (token: AuthTokenResponse) => Promise<void>;
 }
 
-export interface RegisterViewModel extends AuthRequestState {
-  name: string;
-  surname: string;
-  email: string;
-  password: string;
-  confirmPassword: string;
+export interface RegisterViewModel extends AuthRequestState, RegistrationFormValues {
+  errors: RegistrationErrors;
+  canSubmit: boolean;
   isPasswordVisible: boolean;
   isConfirmPasswordVisible: boolean;
-  setName: (value: string) => void;
-  setSurname: (value: string) => void;
-  setEmail: (value: string) => void;
-  setPassword: (value: string) => void;
-  setConfirmPassword: (value: string) => void;
+  setField: (field: RegistrationField, value: string) => void;
   togglePasswordVisibility: () => void;
   toggleConfirmPasswordVisibility: () => void;
-  submit: () => Promise<void>;
+  submit: () => Promise<RegistrationField | null>;
   registerWithGoogle: (idToken: string) => Promise<void>;
   continueWithGoogle: () => void;
+  reportGoogleFailure: () => void;
   goBack: () => void;
   goToLogin: () => void;
 }
 
+const emptyForm: RegistrationFormValues = {
+  name: '', surname: '', email: '', password: '', confirmPassword: '',
+};
+
 export function useRegisterViewModel({ navigation, onAuthenticated }: UseRegisterViewModelOptions): RegisterViewModel {
-  const [name, setNameState] = useState('');
-  const [surname, setSurnameState] = useState('');
-  const [email, setEmailState] = useState('');
-  const [password, setPasswordState] = useState('');
-  const [confirmPassword, setConfirmPasswordState] = useState('');
+  const [values, setValues] = useState<RegistrationFormValues>(emptyForm);
+  const [hasSubmitted, setHasSubmitted] = useState(false);
   const [isPasswordVisible, setIsPasswordVisible] = useState(false);
   const [isConfirmPasswordVisible, setIsConfirmPasswordVisible] = useState(false);
+  const [submission] = useState(() => new RegistrationSubmission());
   const requestState = useAuthRequestState();
+  const errors = hasSubmitted ? validateRegistration(values) : {};
 
-  const setField = useCallback((setter: (value: string) => void, value: string) => {
-    setter(value);
+  const setField = useCallback((field: RegistrationField, value: string) => {
+    setValues((current) => ({ ...current, [field]: value }));
     requestState.clearMessages();
   }, [requestState.clearMessages]);
 
@@ -72,69 +71,76 @@ export function useRegisterViewModel({ navigation, onAuthenticated }: UseRegiste
     await onAuthenticated(result.token);
   }, [navigation, onAuthenticated]);
 
-  const submit = useCallback(async () => {
-    const normalizedEmail = normalizeEmail(email);
-
-    if (!name.trim() || !surname.trim()) {
-      requestState.showErrorMessage('Enter your name and surname.');
-      return;
+  const submit = useCallback(async (): Promise<RegistrationField | null> => {
+    setHasSubmitted(true);
+    const validation = validateRegistration(values);
+    const firstError = (Object.keys(validation) as RegistrationField[])[0];
+    if (firstError) {
+      return firstError;
     }
 
-    if (!isValidEmail(normalizedEmail)) {
-      requestState.showErrorMessage('Enter a valid email address.');
-      return;
-    }
+    await submission.run(() => requestState.runRequest(async (signal) => {
+      try {
+        await registerPasswordAccount(
+          buildRegistrationRequest(values),
+          signal,
+          (request, requestSignal) => authApiClient.register(request, requestSignal),
+          (params) => navigation.replace('VerifyEmail', params),
+        );
+      } catch (error) {
+        if (error instanceof Error && error.name === 'AbortError') {
+          throw error;
+        }
 
-    if (!isValidPassword(password)) {
-      requestState.showErrorMessage('Use at least 8 characters with letters and numbers.');
-      return;
-    }
+        throw new AuthApiError(registrationErrorMessage(error instanceof AuthApiError ? error.statusCode : 0),
+          error instanceof AuthApiError ? error.statusCode : 0);
+      }
+    }));
 
-    if (password !== confirmPassword) {
-      requestState.showErrorMessage('Your passwords do not match.');
-      return;
-    }
-
-    await requestState.runRequest(async (signal) => {
-      await authApiClient.register(
-        { name: name.trim(), surname: surname.trim(), email: normalizedEmail, password },
-        signal,
-      );
-      navigation.replace('VerifyEmail', { email: normalizedEmail });
-    });
-  }, [confirmPassword, email, name, navigation, password, requestState, requestState.runRequest, requestState.showNotice, surname]);
+    return null;
+  }, [navigation, requestState.runRequest, submission, values]);
 
   const registerWithGoogle = useCallback(async (idToken: string) => {
     if (!idToken) {
-      requestState.showNotice('Google did not return an identity token. Please try again.');
+      requestState.showErrorMessage('Google did not return an identity token. Please try again.');
       return;
     }
 
-    await requestState.runRequest(async (signal) => {
-      const result = await authApiClient.googleRegister({ idToken }, signal);
+    await submission.run(() => requestState.runRequest(async (signal) => {
+      let result: AuthSignInResponse;
+      try {
+        result = await authApiClient.googleRegister({ idToken }, signal);
+      } catch (error) {
+        if (error instanceof Error && error.name === 'AbortError') {
+          throw error;
+        }
+
+        const status = error instanceof AuthApiError ? error.statusCode : 0;
+        throw new AuthApiError(registrationErrorMessage(status), status);
+      }
+
       await completeGoogleRegistration(result);
-    });
-  }, [completeGoogleRegistration, requestState, requestState.runRequest, requestState.showNotice]);
+    }));
+  }, [completeGoogleRegistration, requestState.runRequest, requestState.showErrorMessage, submission]);
 
   return {
     ...requestState,
-    name,
-    surname,
-    email,
-    password,
-    confirmPassword,
+    ...values,
+    errors,
+    canSubmit: Object.keys(errors).length === 0,
     isPasswordVisible,
     isConfirmPasswordVisible,
-    setName: (value) => setField(setNameState, value),
-    setSurname: (value) => setField(setSurnameState, value),
-    setEmail: (value) => setField(setEmailState, value),
-    setPassword: (value) => setField(setPasswordState, value),
-    setConfirmPassword: (value) => setField(setConfirmPasswordState, value),
+    setField,
     togglePasswordVisibility: () => setIsPasswordVisible((visible) => !visible),
     toggleConfirmPasswordVisibility: () => setIsConfirmPasswordVisible((visible) => !visible),
     submit,
     registerWithGoogle,
-    continueWithGoogle: () => requestState.showNotice('Google sign-up needs a configured Google identity provider before it can be used.'),
+    continueWithGoogle: () => requestState.showErrorMessage(
+      'Google sign-up is unavailable right now. You can still create an account with your email.',
+    ),
+    reportGoogleFailure: () => requestState.showErrorMessage(
+      'Google sign-up could not be completed. Try again or create an account with your email.',
+    ),
     goBack: () => navigation.replace('Welcome'),
     goToLogin: () => navigation.replace('Login'),
   };

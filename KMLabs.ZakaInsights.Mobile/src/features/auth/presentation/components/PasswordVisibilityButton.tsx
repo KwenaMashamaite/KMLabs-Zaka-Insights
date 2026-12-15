@@ -5,12 +5,13 @@ interface PasswordVisibilityButtonProps {
   color: string;
   visible: boolean;
   onPress: () => void;
+  subject?: string;
 }
 
-export function PasswordVisibilityButton({ color, visible, onPress }: PasswordVisibilityButtonProps) {
+export function PasswordVisibilityButton({ color, visible, onPress, subject = 'password' }: PasswordVisibilityButtonProps) {
   return (
     <Pressable
-      accessibilityLabel={visible ? 'Hide password' : 'Show password'}
+      accessibilityLabel={`${visible ? 'Hide' : 'Show'} ${subject}`}
       accessibilityRole="button"
       onPress={onPress}
       style={({ pressed }) => [styles.button, pressed && styles.pressed]}
