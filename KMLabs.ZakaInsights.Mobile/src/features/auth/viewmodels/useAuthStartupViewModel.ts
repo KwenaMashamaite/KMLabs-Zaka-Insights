@@ -1,6 +1,7 @@
 import { useCallback, useRef, useState } from 'react';
 import { AuthStartupRoute } from '../models/AuthStartupRoute';
 import { biometricAuthService } from '../services/BiometricAuthService';
+import { resolveAuthStartup } from '../services/resolveAuthStartup';
 
 interface UseAuthStartupViewModelOptions {
   onSplashComplete: () => Promise<boolean>;
@@ -8,9 +9,10 @@ interface UseAuthStartupViewModelOptions {
 }
 
 export interface AuthStartupViewModel {
-  phase: 'splash' | 'biometric' | 'auth';
+  phase: 'splash' | 'biometric' | 'auth' | 'error';
   initialRoute: AuthStartupRoute;
   completeSplash: () => Promise<void>;
+  retryStartup: () => void;
   continueWithPassword: () => void;
   continueToVerification: (route: AuthStartupRoute) => void;
 }
@@ -26,30 +28,36 @@ export function useAuthStartupViewModel({ onSplashComplete, skipStartup }: UseAu
     }
 
     hasCompletedSplash.current = true;
-    const restoredSession = await onSplashComplete();
 
-    if (restoredSession) {
-      return;
+    try {
+      const decision = await resolveAuthStartup({
+        restoreSession: onSplashComplete,
+        getAvailability: () => biometricAuthService.getAvailability(),
+        isBiometricEnabled: () => biometricAuthService.isEnabled(),
+        hasAccountData: () => biometricAuthService.hasAccountData(),
+      });
+
+      if (decision === 'restored') {
+        return;
+      }
+
+      if (decision === 'biometric') {
+        setPhase('biometric');
+        return;
+      }
+
+      setInitialRoute(decision === 'login' ? { name: 'Login' } : { name: 'Welcome' });
+      setPhase('auth');
+    } catch {
+      hasCompletedSplash.current = false;
+      setPhase('error');
     }
-
-    const [availability, biometricEnabled, hasAccountData] = await Promise.all([
-      biometricAuthService.getAvailability(),
-      biometricAuthService.isEnabled(),
-      biometricAuthService.hasAccountData(),
-    ]);
-
-    if (availability.isAvailable && biometricEnabled) {
-      setPhase('biometric');
-      return;
-    }
-
-    if (biometricEnabled || hasAccountData) {
-      setInitialRoute({ name: 'Login' });
-    } else {
-      setInitialRoute({ name: 'Welcome' });
-    }
-    setPhase('auth');
   }, [onSplashComplete]);
+
+  const retryStartup = useCallback(() => {
+    setPhase('splash');
+    void completeSplash();
+  }, [completeSplash]);
 
   const continueWithPassword = useCallback(() => {
     setInitialRoute({ name: 'Login' });
@@ -65,6 +73,7 @@ export function useAuthStartupViewModel({ onSplashComplete, skipStartup }: UseAu
     phase,
     initialRoute,
     completeSplash,
+    retryStartup,
     continueWithPassword,
     continueToVerification,
   };
