@@ -152,6 +152,14 @@ export class TransactionsApiClient implements ITransactionsApiClient {
     return this.requireData(await this.request<CustomTransactionCategory>('/api/transaction-categories/custom', 'POST', { name }, signal), 'The custom category was not created.');
   }
 
+  public async renameCustomCategory(id: number, name: string, signal: AbortSignal): Promise<CustomTransactionCategory> {
+    return this.requireData(await this.request<CustomTransactionCategory>(`/api/transaction-categories/custom/${id}`, 'PUT', { name }, signal), 'The custom category was not renamed.');
+  }
+
+  public async deleteCustomCategory(id: number, signal: AbortSignal): Promise<void> {
+    await this.mutate(`/api/transaction-categories/custom/${id}`, 'DELETE', undefined, signal);
+  }
+
   private async mutate(path: string, method: 'PUT' | 'DELETE', body: unknown, signal: AbortSignal): Promise<void> {
     await this.request<unknown>(path, method, body, signal);
   }
