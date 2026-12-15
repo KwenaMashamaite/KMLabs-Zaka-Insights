@@ -133,7 +133,7 @@ export function RegisterView({ colors, styles, themeMode, onAuthenticated }: Aut
           textContentType="emailAddress"
           keyboardType="email-address"
           label="Email"
-          placeholder="you@example.com"
+          placeholder="Your email"
           value={viewModel.email}
           error={viewModel.errors.email}
           editable={!busy}

@@ -1,4 +1,5 @@
-import { StyleSheet, Switch, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
+import { Toggle } from '../../../../shared/components/Toggle';
 import { useAppTheme } from '../../../../theme/AppThemeProvider';
 import { radius, spacing, typography } from '../../../../theme/layoutTokens';
 
@@ -20,14 +21,11 @@ export function BiometricSignInToggle({ label, selected, disabled, onToggle }: B
           Use your password to enable it for the next launch.
         </Text>
       </View>
-      <Switch
+      <Toggle
         accessibilityLabel={`Enable biometric sign-in with ${label}`}
         accessibilityHint="Applies after successful password sign-in."
-        accessibilityRole="switch"
         disabled={disabled}
         onValueChange={onToggle}
-        thumbColor={selected ? colors.positive : colors.surfaceRaised}
-        trackColor={{ false: colors.offset, true: colors.noticeSurface }}
         value={selected}
       />
     </View>
