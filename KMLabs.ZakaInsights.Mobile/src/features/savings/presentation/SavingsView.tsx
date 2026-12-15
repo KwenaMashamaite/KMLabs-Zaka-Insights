@@ -18,10 +18,11 @@ import { SavingsBalancePanel } from './SavingsBalancePanel';
 interface SavingsViewProps {
   accounts: ReturnType<typeof useSavingsAccounts>;
   onOpenUploads: () => void;
+  onGoals: (accountKey: string | null) => void;
   onBreakdown: (accountKey: string | null) => void;
 }
 
-export function SavingsView({ accounts: accountState, onOpenUploads, onBreakdown }: SavingsViewProps) {
+export function SavingsView({ accounts: accountState, onOpenUploads, onBreakdown, onGoals }: SavingsViewProps) {
   const { colors } = useAppTheme();
   const { refresh, ...state } = accountState;
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
@@ -73,6 +74,7 @@ export function SavingsView({ accounts: accountState, onOpenUploads, onBreakdown
           <View style={styles.list}>
             {balances.accounts.map(({ account, key }) => <SavingsAccountRow key={key} account={account} />)}
           </View>
+          <ActionButton label="Savings goals" icon="budgets" variant="secondary" onPress={() => onGoals(effectiveKey)} />
           <ActionButton label="Balance breakdown" icon="chart" variant="secondary" onPress={() => onBreakdown(effectiveKey)} />
         </View>
       </LoadBoundary>

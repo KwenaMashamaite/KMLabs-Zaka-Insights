@@ -1,0 +1,126 @@
+import { useCallback, useState } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
+import { Panel } from '../../../shared/components/Panel';
+import { Screen } from '../../../shared/components/Screen';
+import { ScreenHeader } from '../../../shared/components/ScreenHeader';
+import { SearchField } from '../../../shared/components/SearchField';
+import { SelectField } from '../../../shared/components/SelectField';
+import { SheetAction } from '../../../shared/components/SheetAction';
+import { FeedbackNotice } from '../../../shared/feedback/FeedbackNotice';
+import { LoadBoundary } from '../../../shared/feedback/LoadBoundary';
+import { useLoadBoundary } from '../../../shared/feedback/useLoadBoundary';
+import { useLoadRefreshControl } from '../../../shared/feedback/useLoadRefreshControl';
+import { useAppTheme } from '../../../theme/AppThemeProvider';
+import { radius, spacing, typography } from '../../../theme/layoutTokens';
+import { SavingsGoal } from '../models/SavingsGoal';
+import { ISavingsApiClient } from '../services/ISavingsApiClient';
+import { savingsAccountKey, savingsAccountLabel } from '../viewmodels/savingsBalances';
+import { filterSavingsGoals, savingsGoalProgress } from '../viewmodels/savingsGoalScope';
+import { SavingsAccountSheet } from './SavingsAccountSheet';
+
+const money = (amount: number) => `R${amount.toLocaleString('en-ZA', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const date = (value: string) => new Date(value).toLocaleDateString('en-ZA', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+
+export function SavingsGoalsView({ client, initialAccountKey, onOpen, onBack }: {
+  client: ISavingsApiClient; initialAccountKey: string | null; onOpen: (id: number, accountKey: string | null) => void; onBack: () => void;
+}) {
+  const { colors } = useAppTheme();
+  const [accountKey, setAccountKey] = useState(initialAccountKey);
+  const [search, setSearch] = useState('');
+  const [picker, setPicker] = useState(false);
+  const load = useCallback(async (signal: AbortSignal) => {
+    const [accounts, goals] = await Promise.all([client.getAccounts(signal), client.getGoals(signal)]);
+    return { accounts, goals };
+  }, [client]);
+  const state = useLoadBoundary('savings-goals', load);
+  const refresh = () => { void state.refresh(); };
+  const refreshControl = useLoadRefreshControl(state.activity, refresh);
+  const accounts = state.data?.accounts ?? [];
+  const account = accounts.find((item) => savingsAccountKey(item) === accountKey);
+  const rows = filterSavingsGoals(state.data?.goals ?? [], accounts, accountKey, search);
+  return (
+    <Screen header={<ScreenHeader title="Savings goals" eyebrow="Savings" onBack={onBack} />} refreshControl={refreshControl}>
+      <View style={styles.stack}>
+        <SelectField label="Account" value={account ? `${savingsAccountLabel(account)} · ${account.accountNumber.slice(-4)}`
+          : accountKey ? 'Selected account unavailable' : 'All savings accounts'}
+          onPress={() => setPicker(true)} expanded={picker} disabled={!accounts.length} />
+        <SearchField placeholder="Search savings goals" value={search} onChangeText={setSearch} />
+        <LoadBoundary state={state} loadingLabel="Loading savings goals" failureTitle="Couldn’t load savings goals" empty={!rows.length}
+          emptyTitle={search.trim() ? 'No matching goals' : 'No savings goals'}
+          emptyMessage={search.trim() ? 'Try another search.' : 'There are no goals for the selected eligible accounts.'} onRetry={refresh}>
+          {rows.map((goal) => (
+            <View key={goal.id} style={styles.row}>
+              <SheetAction icon="budgets" label={goal.name}
+                hint={`${goal.status} · ${money(goal.savedAmount)} of ${money(goal.targetAmount)} · Due ${date(goal.targetDate)}`}
+                onPress={() => onOpen(goal.id, accountKey)} />
+              <Progress goal={goal} />
+            </View>
+          ))}
+        </LoadBoundary>
+        {accountKey && !account && state.data ? <Text style={[typography.body, { color: colors.muted }]}>Choose another account to change the scope.</Text> : null}
+      </View>
+      <SavingsAccountSheet accounts={accounts} selectedKey={accountKey} visible={picker} onClose={() => setPicker(false)} onSelect={setAccountKey} />
+    </Screen>
+  );
+}
+
+export function SavingsGoalDetailView({ client, id, accountKey, onBack }: {
+  client: ISavingsApiClient; id: number; accountKey: string | null; onBack: () => void;
+}) {
+  const { colors } = useAppTheme();
+  const load = useCallback(async (signal: AbortSignal) => {
+    const [accounts, goals] = await Promise.all([client.getAccounts(signal), client.getGoals(signal)]);
+    return filterSavingsGoals(goals, accounts, accountKey, '').find((goal) => goal.id === id) ?? null;
+  }, [accountKey, client, id]);
+  const state = useLoadBoundary(`savings-goal:${id}:${accountKey ?? 'all'}`, load);
+  const refresh = () => { void state.refresh(); };
+  const refreshControl = useLoadRefreshControl(state.activity, refresh);
+  const goal = state.data;
+
+  return (
+    <Screen header={<ScreenHeader title={goal?.name ?? 'Savings goal'} eyebrow="Savings" subtitle={goal?.accountName} onBack={onBack} />}
+      refreshControl={refreshControl}>
+      <LoadBoundary state={state} loadingLabel="Loading this savings goal" failureTitle="Couldn’t load this goal"
+        empty={goal === null} emptyTitle="Savings goal unavailable" emptyMessage="This goal is no longer available in the selected account scope." onRetry={refresh}>
+        {goal ? <View style={styles.stack}>
+          <Panel style={styles.stack}>
+            <Text style={[typography.compactLabel, { color: colors.muted }]}>{goal.status}</Text>
+            <Text accessibilityRole="header" style={[typography.sectionTitle, { color: colors.text }]}>{money(goal.savedAmount)} saved</Text>
+            <Progress goal={goal} />
+            <Text style={[typography.body, { color: colors.text }]}>Target · {money(goal.targetAmount)} by {date(goal.targetDate)}</Text>
+            <Text style={[typography.body, { color: colors.muted }]}>Started {date(goal.startDate)}{goal.completedAtUtc ? ` · Closed ${date(goal.completedAtUtc)}` : ''}</Text>
+          </Panel>
+          <Facts title="Balances and allocation" lines={[
+            `Opening balance · ${money(goal.openingBalance)}`,
+            ...(goal.closingBalance === null ? [] : [`Closing balance · ${money(goal.closingBalance)}`]),
+            `Allocation budget · ${money(goal.allocationBudget)}`,
+            `Auto-commit · ${goal.autoCommitAllocations ? 'Enabled' : 'Disabled'}`,
+          ]} />
+          <Text accessibilityRole="header" style={[typography.contentHeading, { color: colors.text }]}>Monthly targets</Text>
+          {goal.targets.length ? [...goal.targets].sort((a, b) => a.targetDate.localeCompare(b.targetDate)).map((target) => (
+            <Facts key={target.id} title={target.name} lines={[`Due ${date(target.targetDate)}`, `${money(target.savedAmount)} of ${money(target.targetAmount)} saved`]} />
+          )) : <FeedbackNotice title="No monthly targets" message="This goal doesn’t have any monthly targets yet." tone="info" compact />}
+        </View> : null}
+      </LoadBoundary>
+    </Screen>
+  );
+}
+
+function Facts({ title, lines }: { title: string; lines: string[] }) {
+  const { colors } = useAppTheme();
+  return <Panel style={styles.stack}>
+    <Text accessibilityRole="header" style={[typography.contentHeading, { color: colors.text }]}>{title}</Text>
+    {lines.map((line) => <Text key={line} style={[typography.body, { color: colors.muted }]}>{line}</Text>)}
+  </Panel>;
+}
+
+function Progress({ goal }: { goal: SavingsGoal }) {
+  const { colors } = useAppTheme();
+  const progress = savingsGoalProgress(goal.savedAmount, goal.targetAmount);
+  return <View accessibilityRole="progressbar" accessibilityLabel={`Savings progress for ${goal.name}`}
+    accessibilityValue={{ min: 0, max: 100, now: Math.round(progress) }} style={[styles.track, { backgroundColor: colors.surfaceRaised }]}>
+    <View style={[styles.track, { width: `${progress}%`, backgroundColor: colors.positive }]} />
+  </View>;
+}
+
+const styles = StyleSheet.create({ stack: { gap: spacing.md }, row: { gap: spacing.xs }, track: { height: 6, borderRadius: radius.round } });
