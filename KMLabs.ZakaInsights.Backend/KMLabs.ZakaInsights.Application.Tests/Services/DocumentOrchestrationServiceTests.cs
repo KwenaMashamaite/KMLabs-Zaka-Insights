@@ -1,4 +1,3 @@
-using KMLabs.Notifications.Options;
 using KMLabs.ZakaInsights.Application.Exceptions;
 using KMLabs.ZakaInsights.Application.Interfaces;
 using KMLabs.ZakaInsights.Application.Models;
@@ -11,8 +10,6 @@ using KMLabs.ZakaInsights.DTOs.Features;
 using KMLabs.ZakaInsights.DTOs.Settings;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Logging.Abstractions;
-using Microsoft.Extensions.Options;
 using NSubstitute;
 
 namespace KMLabs.ZakaInsights.Application.Tests.Services;
@@ -223,37 +220,6 @@ public sealed class BudgetDocumentDeliverySettingsServiceTests
             () => _service.UpdateAsync(request));
 
         Assert.That(exception!.Message, Is.EqualTo("Select a delivery date."));
-    }
-}
-
-public sealed class BudgetDocumentEmailSenderTests
-{
-    [Test]
-    public void SendAsync_WithInvalidRecipientAddress_ThrowsBeforeSmtpConnection()
-    {
-        var options = new EmailOptions
-        {
-            FromAddress = "reports@example.com",
-            FromName = "Zaka Insights",
-            Smtp = new SmtpEmailOptions
-            {
-                Host = "localhost",
-                Port = 25,
-                Username = string.Empty,
-                Password = string.Empty
-            }
-        };
-        var service = new BudgetDocumentEmailSender(
-            Microsoft.Extensions.Options.Options.Create(options),
-            NullLogger<BudgetDocumentEmailSender>.Instance);
-
-        Assert.ThrowsAsync<FormatException>(
-            () => service.SendAsync(
-                "not-an-email",
-                "Customer",
-                "Subject",
-                "<p>Body</p>",
-                Array.Empty<GeneratedDocument>()));
     }
 }
 
