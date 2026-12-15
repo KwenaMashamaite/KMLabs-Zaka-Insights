@@ -6,6 +6,7 @@ import { TransactionAccount, TransactionFilterState, TransactionRecord, Transact
 import { LedgerData, loadTransactionLedger } from './loadTransactionLedger';
 import { createTransactionFilter } from './transactionFormatting';
 import { searchLedger } from './transactionLedgerPresentation';
+import { sortLedgerTransactions } from './sortLedgerTransactions';
 
 export interface TransactionLedgerViewModel {
   state: LoadSnapshot<LedgerData>;
@@ -29,12 +30,13 @@ export function useTransactionLedgerViewModel(client: ITransactionsApiClient, in
   );
   const { refresh, ...state } = useLoadBoundary(filterKey, load);
   const transactions = state.data?.transactions ?? [];
-  const visibleTransactions = useMemo(() => searchLedger(transactions, search), [transactions, search]);
+  const activeFilter = state.data?.filter ?? route.filter ?? route.defaults;
+  const visibleTransactions = useMemo(() => sortLedgerTransactions(searchLedger(transactions, search), activeFilter.sort), [transactions, search, activeFilter.sort]);
 
   return {
     state,
     accounts: state.data?.accounts ?? [],
-    filter: state.data?.filter ?? route.filter ?? route.defaults,
+    filter: activeFilter,
     transactions,
     summaries: state.data?.summaries ?? [],
     search,
