@@ -5,7 +5,7 @@ export type TransactionStackParamList = {
   Ledger: { filter?: TransactionFilterState } | undefined;
   Filters: { filter: TransactionFilterState };
   Summary: { filter: TransactionFilterState; summaries: TransactionSummary[]; searchActive: boolean };
-  Actions: { transaction: TransactionRecord };
+  Details: { transaction: TransactionRecord };
   ChangeCategory: { transaction: TransactionRecord };
   EditDescription: { transaction: TransactionRecord };
   Split: { transaction: TransactionRecord };

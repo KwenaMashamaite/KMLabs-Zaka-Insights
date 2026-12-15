@@ -1,3 +1,4 @@
+import { Ref } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { ControlIcon } from '../../../../shared/components/ControlIcon';
 import { Panel } from '../../../../shared/components/Panel';
@@ -10,12 +11,12 @@ import { ledgerAccountSuffix, ledgerAmount, ledgerDateLabel } from '../../viewmo
 interface LedgerTransactionRowProps {
   transaction: TransactionRecord;
   onPress: () => void;
-  onSplit: () => void;
+  rowRef?: Ref<View>;
   showBalance?: boolean;
   showDate?: boolean;
 }
 
-export function LedgerTransactionRow({ transaction, onPress, onSplit, showBalance = false, showDate = false }: LedgerTransactionRowProps) {
+export function LedgerTransactionRow({ transaction, onPress, rowRef, showBalance = false, showDate = false }: LedgerTransactionRowProps) {
   const { colors } = useAppTheme();
   const { amount, direction } = ledgerAmount(transaction);
   const description = transaction.nameOverride || transaction.descriptionOverride || transaction.description;
@@ -29,7 +30,7 @@ export function LedgerTransactionRow({ transaction, onPress, onSplit, showBalanc
 
   return (
     <Panel style={styles.panel}>
-      <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [styles.main, pressed && styles.pressed]}>
+      <Pressable ref={rowRef} accessibilityRole="button" onPress={onPress} style={({ pressed }) => [styles.main, pressed && styles.pressed]}>
         <View style={[styles.icon, { backgroundColor: colors.surfaceRaised }]}>
           <ControlIcon name="receipt" color={colors.muted} />
         </View>
@@ -50,9 +51,6 @@ export function LedgerTransactionRow({ transaction, onPress, onSplit, showBalanc
           ) : null}
         </View>
       </Pressable>
-      <Pressable accessibilityRole="button" accessibilityLabel={(transaction.isSplitParent ? 'Manage split for ' : 'Split ') + description} onPress={onSplit} style={styles.split}>
-        <Text style={[typography.label, { color: colors.muted }]}>{transaction.isSplitParent ? 'Manage split' : 'Split'}</Text>
-      </Pressable>
     </Panel>
   );
 }
@@ -68,5 +66,4 @@ const styles = StyleSheet.create({
   amount: { ...typography.body, fontWeight: '800' },
   flags: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
   flag: { ...typography.label, borderRadius: radius.sm, paddingHorizontal: spacing.sm, paddingVertical: 2 },
-  split: { alignSelf: 'flex-end', minHeight: 32, justifyContent: 'center', paddingHorizontal: spacing.sm },
 });
