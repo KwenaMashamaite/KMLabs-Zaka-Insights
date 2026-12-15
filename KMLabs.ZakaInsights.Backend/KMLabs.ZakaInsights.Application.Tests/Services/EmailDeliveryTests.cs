@@ -37,13 +37,15 @@ public sealed class EmailDeliveryTests
         Assert.That(services.Where(service => service.ServiceType == typeof(IHostedService))
             .Select(service => service.ImplementationType),
             Is.EqualTo(processQueue
-                ? new[] { resend ? typeof(ResendEmailDeliveryHostedService) : typeof(QueuedEmailDeliveryHostedService) }
+                ? new[] { typeof(EmailDeliveryWorker) }
                 : Array.Empty<Type>()));
 
         using var container = services.BuildServiceProvider();
         using var scope = container.CreateScope();
         Assert.That(scope.ServiceProvider.GetRequiredService<IBudgetDocumentEmailSender>().GetType(),
-            Is.EqualTo(resend ? typeof(ResendEmailSender) : typeof(BudgetDocumentEmailSender)));
+            Is.EqualTo(typeof(BudgetDocumentEmailSender)));
+        Assert.That(scope.ServiceProvider.GetRequiredService<IEmailTransport>().GetType(),
+            Is.EqualTo(resend ? typeof(ResendEmailTransport) : typeof(GmailEmailTransport)));
     }
 
     [Test]
@@ -56,7 +58,7 @@ public sealed class EmailDeliveryTests
         using var container = services.BuildServiceProvider();
 
         var error = Assert.Throws<OptionsValidationException>(() =>
-            _ = container.GetRequiredService<IOptions<EmailDeliveryOptions>>().Value);
+            _ = container.GetRequiredService<IOptions<ResendEmailOptions>>().Value);
         Assert.That(error!.Message, Does.Contain("Email:ResendApiKey"));
     }
 
@@ -66,10 +68,10 @@ public sealed class EmailDeliveryTests
         using var handler = new RecordingHandler();
         using var client = Client(handler);
         var sender = Sender(client);
-        var message = new EmailMessage("user@example.test", "Test user", "Verification", "<p>Sample code</p>");
+        var message = new EmailDeliveryMessage("user@example.test", "Test user", "Verification", "<p>Sample code</p>", [], Guid.NewGuid());
 
         await sender.SendAsync(message);
-        await sender.SendAsync(message with { DeliveryAttemptNumber = 2 });
+        await sender.SendAsync(message);
 
         Assert.Multiple(() =>
         {
@@ -91,8 +93,8 @@ public sealed class EmailDeliveryTests
         using var client = Client(handler);
         var sender = Sender(client);
 
-        await sender.SendAsync("user@example.test", "Test user", "Budget", "<p>Report</p>",
-            [new("budget.pdf", "application/pdf", [1, 2, 3]), new("summary.pdf", "application/pdf", [4, 5])]);
+        await sender.SendAsync(new EmailDeliveryMessage("user@example.test", "Test user", "Budget", "<p>Report</p>",
+            [new("budget.pdf", "application/pdf", [1, 2, 3]), new("summary.pdf", "application/pdf", [4, 5])]));
 
         var attachments = handler.Payload.GetProperty("attachments");
         Assert.Multiple(() =>
@@ -111,7 +113,7 @@ public sealed class EmailDeliveryTests
         using var handler = new RecordingHandler(HttpStatusCode.Forbidden);
         using var client = Client(handler);
         var error = Assert.ThrowsAsync<HttpRequestException>(() =>
-            Sender(client).SendAsync(new EmailMessage("user@example.test", "Test", "Subject", "Private content")));
+            Sender(client).SendAsync(new EmailDeliveryMessage("user@example.test", "Test", "Subject", "Private content", [])));
         Assert.That(error!.StatusCode, Is.EqualTo(HttpStatusCode.Forbidden));
         Assert.That(error.Message, Is.EqualTo("Resend rejected the email (HTTP 403)."));
     }
@@ -127,7 +129,7 @@ public sealed class EmailDeliveryTests
             services.AddEmailDelivery(Config("Resend"), processQueue: true);
             services.AddSingleton<IMessageQueueConsumer>(consumer);
             services.AddSingleton<IAuditEventWriter>(audit);
-            services.AddHttpClient<ResendEmailSender>()
+            services.AddHttpClient<ResendEmailTransport>()
                 .ConfigurePrimaryHttpMessageHandler(() => handler);
         }).Build();
 
@@ -151,6 +153,57 @@ public sealed class EmailDeliveryTests
             await host.StopAsync();
         }
         Assert.That(consumer.Disposed, Is.True);
+    }
+
+    [Test]
+    public async Task AThirdProviderHandlesTheExistingWorkerAndBudgetSenderThroughRegistrationAlone()
+    {
+        var config = Config("Example", key: string.Empty);
+        var consumer = new CapturingQueueConsumer();
+        var transport = new CapturingEmailTransport();
+        var configured = 0;
+        using var host = new HostBuilder().ConfigureServices(services =>
+        {
+            services.AddSingleton(transport);
+            services.AddEmailTransport<CapturingEmailTransport>(config, "example", (_, _) => configured++);
+            services.AddEmailDelivery(config, processQueue: true);
+            services.AddSingleton<IMessageQueueConsumer>(consumer);
+        }).Build();
+
+        await host.StartAsync();
+        try
+        {
+            var deliver = await consumer.Delivery.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            var notification = new EmailMessage("user@example.test", "Test", "Verification", "Sample code");
+            await deliver(notification, new QueueMessageContext("otp", 1, 3), CancellationToken.None);
+
+            using var scope = host.Services.CreateScope();
+            await scope.ServiceProvider.GetRequiredService<IBudgetDocumentEmailSender>().SendAsync(
+                "user@example.test", "Test", "Budget", "Report", [new("budget.pdf", "application/pdf", [1, 2, 3])]);
+
+            Assert.That(configured, Is.EqualTo(1));
+            Assert.That(transport.Messages, Has.Count.EqualTo(2));
+            Assert.That(transport.Messages[0].NotificationId, Is.EqualTo(notification.NotificationId));
+            Assert.That(transport.Messages[0].HtmlBody, Is.EqualTo("Sample code"));
+            Assert.That(transport.Messages[1].Attachments.Single().FileName, Is.EqualTo("budget.pdf"));
+            Assert.That(transport.Messages[1].Attachments.Single().Content, Is.EqualTo(new byte[] { 1, 2, 3 }));
+        }
+        finally
+        {
+            await host.StopAsync();
+        }
+    }
+
+    private sealed class CapturingEmailTransport : IEmailTransport
+    {
+        public string DeliveryMethod => "example";
+        public List<EmailDeliveryMessage> Messages { get; } = [];
+
+        public Task SendAsync(EmailDeliveryMessage message, CancellationToken ct = default)
+        {
+            Messages.Add(message);
+            return Task.CompletedTask;
+        }
     }
 
     private sealed class CapturingAuditWriter : IAuditEventWriter
@@ -224,11 +277,11 @@ public sealed class EmailDeliveryTests
     private static HttpClient Client(HttpMessageHandler handler) =>
         new(handler, disposeHandler: false) { BaseAddress = new Uri("https://api.resend.com/") };
 
-    private static ResendEmailSender Sender(HttpClient client) =>
+    private static ResendEmailTransport Sender(HttpClient client) =>
         new(client, Microsoft.Extensions.Options.Options.Create(new EmailDeliveryOptions
         {
-            FromAddress = "sender@example.test", FromName = "ZakaInsights", ResendApiKey = "test-key"
-        }));
+            FromAddress = "sender@example.test", FromName = "ZakaInsights"
+        }), Microsoft.Extensions.Options.Options.Create(new ResendEmailOptions { ResendApiKey = "test-key" }));
 
     private sealed class RecordingHandler(HttpStatusCode status = HttpStatusCode.OK) : HttpMessageHandler
     {

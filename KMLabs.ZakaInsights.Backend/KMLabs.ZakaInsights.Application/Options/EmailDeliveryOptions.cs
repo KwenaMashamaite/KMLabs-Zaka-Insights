@@ -10,5 +10,4 @@ public sealed class EmailDeliveryOptions
     public string Provider { get; set; } = Gmail;
     public string FromAddress { get; set; } = string.Empty;
     public string FromName { get; set; } = string.Empty;
-    public string ResendApiKey { get; set; } = string.Empty;
 }

@@ -4,6 +4,8 @@ using KMLabs.Notifications.Options;
 using KMLabs.Queueing.Interfaces;
 using KMLabs.Queueing.Models;
 using KMLabs.Queueing.Options;
+using KMLabs.ZakaInsights.Application.Interfaces;
+using KMLabs.ZakaInsights.Application.Models;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -11,12 +13,12 @@ using Microsoft.Extensions.Options;
 
 namespace KMLabs.ZakaInsights.Application.Services;
 
-/// <summary>Delivers the existing notification queue through Resend, using the same queue retry policy.</summary>
-public sealed class ResendEmailDeliveryHostedService(
+/// <summary>Delivers the existing notification queue through the selected transport.</summary>
+public sealed class EmailDeliveryWorker(
     IMessageQueueConsumer consumer,
     IServiceScopeFactory scopeFactory,
     IOptions<EmailQueueOptions> options,
-    ILogger<ResendEmailDeliveryHostedService> logger) : BackgroundService
+    ILogger<EmailDeliveryWorker> logger) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -33,7 +35,7 @@ public sealed class ResendEmailDeliveryHostedService(
             {
                 await using var registration = await consumer.ConsumeAsync<EmailMessage>(
                     queue.QueueName, DeliverAsync, retries, stoppingToken);
-                logger.LogInformation("Resend email queue consumer started for {QueueName}.", queue.QueueName);
+                logger.LogInformation("Email queue consumer started for {QueueName}.", queue.QueueName);
                 await Task.Delay(Timeout.InfiniteTimeSpan, stoppingToken);
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
@@ -42,7 +44,7 @@ public sealed class ResendEmailDeliveryHostedService(
             }
             catch (Exception ex)
             {
-                logger.LogError(ex, "Resend email queue consumer for {QueueName} stopped. Retrying.", queue.QueueName);
+                logger.LogError(ex, "Email queue consumer for {QueueName} stopped. Retrying.", queue.QueueName);
                 await Task.Delay(retries.RetryDelay, stoppingToken);
             }
         }
@@ -51,6 +53,7 @@ public sealed class ResendEmailDeliveryHostedService(
     private async Task DeliverAsync(EmailMessage message, QueueMessageContext context, CancellationToken ct)
     {
         await using var scope = scopeFactory.CreateAsyncScope();
+        var transport = scope.ServiceProvider.GetRequiredService<IEmailTransport>();
         var auditWriters = scope.ServiceProvider.GetServices<IAuditEventWriter>();
 
         Task RecordAsync(string eventName, AuditOutcome outcome, string? reason, CancellationToken token) =>
@@ -66,14 +69,15 @@ public sealed class ResendEmailDeliveryHostedService(
                 Metadata: new Dictionary<string, string?>
                 {
                     ["channel"] = "email",
-                    ["deliveryMethod"] = "resend",
+                    ["deliveryMethod"] = transport.DeliveryMethod,
                     ["queueName"] = options.Value.QueueName
                 }), logger, token);
 
         await RecordAsync("notification.delivery.attempted", AuditOutcome.Pending, null, ct);
         try
         {
-            await scope.ServiceProvider.GetRequiredService<ResendEmailSender>().SendAsync(message, ct);
+            await transport.SendAsync(new EmailDeliveryMessage(
+                message.ToEmail, message.ToName, message.Subject, message.HtmlBody, [], message.NotificationId), ct);
             await RecordAsync("notification.delivered", AuditOutcome.Succeeded, null, CancellationToken.None);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
@@ -85,8 +89,8 @@ public sealed class ResendEmailDeliveryHostedService(
         catch (Exception ex)
         {
             var reason = ex is HttpRequestException { StatusCode: { } status }
-                ? $"Resend rejected the email (HTTP {(int)status})."
-                : "Resend email delivery failed.";
+                ? $"Email transport rejected the email (HTTP {(int)status})."
+                : "Email transport delivery failed.";
             var retry = context.DeliveryAttempt <= context.MaximumRetries;
             await RecordAsync("notification.delivery.failed", AuditOutcome.Failed, reason, CancellationToken.None);
             await RecordAsync(retry ? "notification.delivery.retry-scheduled" : "notification.delivery.abandoned",
