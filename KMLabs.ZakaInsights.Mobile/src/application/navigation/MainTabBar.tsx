@@ -1,8 +1,8 @@
 import { BottomTabBarProps } from '@react-navigation/bottom-tabs';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { MoreMenuOptionId } from '../../features/more/models/MoreMenuOption';
-import { moreMenuOptions } from '../../features/more/models/moreMenuOptions';
+import { MoreMenuAction } from '../../features/more/models/MoreMenuOption';
+import { getActiveMoreDestination, getMoreDestinationRoute } from '../../features/more/navigation/moreMenuNavigation';
 import { MoreMenu } from '../../features/more/presentation/components/MoreMenu';
 import { BottomTabIcon, BottomTabIconName } from '../../shared/components/BottomTabIcon';
 import { useAppTheme } from '../../theme/AppThemeProvider';
@@ -31,24 +31,27 @@ interface MainTabBarProps extends BottomTabBarProps {
   isMoreMenuOpen: boolean;
   onCloseMore: () => void;
   onMorePress: () => void;
-  onSelectMoreOption: (option: MoreMenuOptionId) => void;
+  onSignOutPress: () => void;
 }
 
-export function MainTabBar({ descriptors, isMoreMenuOpen, navigation, onCloseMore, onMorePress, onSelectMoreOption, state }: MainTabBarProps) {
+export function MainTabBar({ descriptors, isMoreMenuOpen, navigation, onCloseMore, onMorePress, onSignOutPress, state }: MainTabBarProps) {
   const { colors } = useAppTheme();
   const insets = useSafeAreaInsets();
   const styles = createStyles(colors, insets);
   const focusedKey = getFocusedTabKey(state);
 
-  const handleMoreOption = (option: MoreMenuOptionId) => {
-    onSelectMoreOption(option);
+  const activeDestination = getActiveMoreDestination(state);
 
-    if (option === 'uploads') {
-      navigation.navigate('More', { screen: 'Uploads' });
+  const handleMoreAction = (option: MoreMenuAction) => {
+    onCloseMore();
+
+    if (option === 'signout') {
+      onSignOutPress();
+      return;
     }
 
-    if (option === 'salary') {
-      navigation.navigate('More', { screen: 'Salary' });
+    if (option !== activeDestination) {
+      navigation.navigate('More', { screen: getMoreDestinationRoute(option), pop: true });
     }
   };
 
@@ -106,10 +109,9 @@ export function MainTabBar({ descriptors, isMoreMenuOpen, navigation, onCloseMor
         })}
       </View>
       <MoreMenu
-        activeOption={state.routes[state.index]?.name === 'More' ? 'uploads' : undefined}
+        activeOption={activeDestination}
         onClose={onCloseMore}
-        onSelect={handleMoreOption}
-        options={moreMenuOptions}
+        onSelect={handleMoreAction}
         visible={isMoreMenuOpen}
       />
     </>

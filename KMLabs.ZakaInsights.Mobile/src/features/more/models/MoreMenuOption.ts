@@ -1,6 +1,9 @@
-export type MoreMenuOptionId = 'documents' | 'accounts' | 'uploads' | 'about' | 'salary' | 'signout';
+export type MoreDestinationId = 'salary' | 'uploads';
+export type MoreMenuAction = MoreDestinationId | 'signout';
+export type MoreMenuOptionId = MoreMenuAction | 'documents' | 'accounts' | 'preferences' | 'profile' | 'settings' | 'about';
 
-export interface MoreMenuOption {
-  id: MoreMenuOptionId;
-  label: string;
-}
+export type MoreMenuOption =
+  | { id: MoreDestinationId; label: string; kind: 'destination' }
+  | { id: 'preferences'; label: string; kind: 'group' }
+  | { id: 'signout'; label: string; kind: 'action' }
+  | { id: 'documents' | 'accounts' | 'profile' | 'settings' | 'about'; label: string; kind: 'unavailable' };
