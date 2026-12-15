@@ -2,6 +2,8 @@ import { useCallback, useRef, useState } from 'react';
 import { AuthStartupRoute } from '../models/AuthStartupRoute';
 import { BiometricPreferenceReadError, biometricAuthService } from '../services/BiometricAuthService';
 import { resolveAuthStartup } from '../services/resolveAuthStartup';
+import { IntroPreferenceError, resolveIntroRoute } from '../services/introPreference';
+import { introPreferenceStore } from '../services/IntroPreferenceStore';
 
 interface UseAuthStartupViewModelOptions {
   onSplashComplete: () => Promise<boolean>;
@@ -10,7 +12,7 @@ interface UseAuthStartupViewModelOptions {
 
 export interface AuthStartupViewModel {
   phase: 'splash' | 'biometric' | 'auth' | 'error';
-  errorReason: 'connection' | 'secure-storage';
+  errorReason: 'connection' | 'secure-storage' | 'intro-storage';
   initialRoute: AuthStartupRoute;
   completeSplash: () => Promise<void>;
   retryStartup: () => void;
@@ -32,10 +34,14 @@ export function useAuthStartupViewModel({ onSplashComplete, skipStartup }: UseAu
     hasCompletedSplash.current = true;
 
     try {
+      let biometricEnabled = false;
       const decision = await resolveAuthStartup({
         restoreSession: onSplashComplete,
         getAvailability: () => biometricAuthService.getAvailability(),
-        isBiometricEnabled: () => biometricAuthService.isEnabledForStartup(),
+        isBiometricEnabled: async () => {
+          biometricEnabled = await biometricAuthService.isEnabledForStartup();
+          return biometricEnabled;
+        },
         hasAccountData: () => biometricAuthService.hasAccountData(),
       });
 
@@ -48,10 +54,12 @@ export function useAuthStartupViewModel({ onSplashComplete, skipStartup }: UseAu
         return;
       }
 
-      setInitialRoute(decision === 'login' ? { name: 'Login' } : { name: 'Welcome' });
+      const destination = decision === 'login' ? 'Login' : 'Welcome';
+      const route = await resolveIntroRoute(destination, biometricEnabled, () => introPreferenceStore.hasSeen());
+      setInitialRoute(route);
       setPhase('auth');
     } catch (error) {
-      setErrorReason(error instanceof BiometricPreferenceReadError ? 'secure-storage' : 'connection');
+      setErrorReason(error instanceof BiometricPreferenceReadError ? 'secure-storage' : error instanceof IntroPreferenceError ? 'intro-storage' : 'connection');
       hasCompletedSplash.current = false;
       setPhase('error');
     }

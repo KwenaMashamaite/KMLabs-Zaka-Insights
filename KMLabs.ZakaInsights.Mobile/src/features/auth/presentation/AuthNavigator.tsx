@@ -5,6 +5,7 @@ import { AuthStackParamList } from '../models/AuthNavigation';
 import { useAppTheme } from '../../../theme/AppThemeProvider';
 import { ForgotPasswordView } from './screens/ForgotPasswordView';
 import { LoginView } from './screens/LoginView';
+import { IntroView } from './screens/IntroView';
 import { RegisterView } from './screens/RegisterView';
 import { ResetCodeSentView } from './screens/ResetCodeSentView';
 import { ResetPasswordView } from './screens/ResetPasswordView';
@@ -53,6 +54,12 @@ export function AuthNavigator({ onSplashComplete, onAuthenticated, skipStartup }
 
   return (
     <Stack.Navigator initialRouteName={startupViewModel.initialRoute.name} screenOptions={{ headerShown: false }}>
+      <Stack.Screen
+        name="Intro"
+        initialParams={startupViewModel.initialRoute.name === 'Intro' ? startupViewModel.initialRoute.params : undefined}
+      >
+        {({ route }) => <IntroView colors={colors} styles={styles} themeMode={themeMode} destination={route.params.destination} />}
+      </Stack.Screen>
       <Stack.Screen name="Welcome">
         {() => <WelcomeView colors={colors} styles={styles} themeMode={themeMode} />}
       </Stack.Screen>
