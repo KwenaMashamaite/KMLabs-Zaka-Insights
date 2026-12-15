@@ -5,7 +5,7 @@ import { useAppTheme } from '../../theme/AppThemeProvider';
 const backdrop = require('../../../assets/screen-backdrop-dark.png');
 const imageAspectRatio = 940 / 1672;
 
-export type ScreenBackdropMode = 'standard' | 'subtle';
+export type ScreenBackdropMode = 'standard' | 'subtle' | 'home';
 
 interface ScreenBackdropProps {
   mode?: ScreenBackdropMode;
@@ -31,20 +31,23 @@ export function ScreenBackdrop({ mode = 'subtle' }: ScreenBackdropProps) {
       pointerEvents="none"
       style={[styles.backdrop, { backgroundColor: colors.background }]}
     >
-      {themeMode === 'dark' && imageWidth > 0 ? (
+      {(themeMode === 'dark' || mode === 'home') && imageWidth > 0 ? (
         <>
           <Image
             resizeMode="cover"
             source={backdrop}
             style={{
               height: imageHeight,
+              opacity: themeMode === 'light' ? 0.18 : 1,
               left: (size.width - imageWidth) / 2,
               position: 'absolute',
               top: 0,
               width: imageWidth,
             }}
           />
-          <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.background, opacity: mode === 'standard' ? 0.2 : 0.72 }]} />
+          {themeMode === 'dark' ? (
+            <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.background, opacity: mode === 'subtle' ? 0.72 : 0.2 }]} />
+          ) : null}
         </>
       ) : null}
     </View>
