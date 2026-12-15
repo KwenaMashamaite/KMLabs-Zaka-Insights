@@ -1,3 +1,4 @@
+import type { SaveTransferRuleRequest } from '../models/SaveTransferRuleRequest';
 import type { UpdateNameRuleRequest } from '../models/UpdateNameRuleRequest';
 import type { PersonalTransferRule } from '../models/PersonalTransferRule';
 import type { SystemTransferRule } from '../models/SystemTransferRule';
@@ -25,6 +26,7 @@ import type { GroupingCategoryRule } from '../models/GroupingCategoryRule';
 import type { SaveGroupingCategoryRequest } from '../models/SaveGroupingCategoryRequest';
 
 export interface ITransactionsApiClient {
+  savePersonalTransferRule(id: number | undefined, request: SaveTransferRuleRequest, signal: AbortSignal): Promise<PersonalTransferRule>;
   deletePersonalTransferRule(ruleId: number, signal: AbortSignal): Promise<void>;
   getPersonalTransferRules(signal: AbortSignal): Promise<PersonalTransferRule[]>;
   getSystemTransferRules(signal: AbortSignal): Promise<SystemTransferRule[]>;

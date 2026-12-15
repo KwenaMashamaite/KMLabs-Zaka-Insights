@@ -16,7 +16,8 @@ export type TransactionStackParamList = {
   OverrideHistory: { transaction: TransactionRecord };
   DerivedCategories: undefined;
   CategoryBreakdown: { category: string; month: string };
-  TransferRules: { deletedRuleId?: number; deletedRuleName?: string } | undefined;
+  TransferRuleForm: { rule?: PersonalTransferRule } | undefined;
+  TransferRules: { deletedRuleId?: number; deletedRuleName?: string; savedRule?: boolean } | undefined;
   TransferRuleDetail: { kind: 'system'; rule: SystemTransferRule } | { kind: 'personal'; rule: PersonalTransferRule };
   TransactionLabels: undefined;
   TransactionCategories: { month?: string } | undefined;

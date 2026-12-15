@@ -22,8 +22,8 @@ import { transferRuleAccount, transferRuleScope, transferRuleType } from '../../
 
 type ViewProps = NativeStackScreenProps<TransactionStackParamList, 'TransferRules'>;
 
-export function TransferRulesView({ client, navigation, deletedRuleId, deletedRuleName }: {
-  client: ITransactionsApiClient; navigation: ViewProps['navigation']; deletedRuleId?: number; deletedRuleName?: string;
+export function TransferRulesView({ client, navigation, deletedRuleId, deletedRuleName, savedRule }: {
+  client: ITransactionsApiClient; navigation: ViewProps['navigation']; deletedRuleId?: number; deletedRuleName?: string; savedRule?: boolean;
 }) {
   const [tab, setTab] = useState<'system' | 'personal'>('system');
   const load = useCallback(async (signal: AbortSignal) => {
@@ -39,6 +39,7 @@ export function TransferRulesView({ client, navigation, deletedRuleId, deletedRu
     state.updateData((data) => ({ ...data, personal: data.personal.filter(({ id }) => id !== deletedRuleId) }));
     void state.refresh();
   }, [deletedRuleId, state.updateData, state.refresh]);
+  useEffect(() => { if (savedRule) setTab('personal'); }, [savedRule]);
   const personal = state.data?.personal.filter(({ id }) => id !== deletedRuleId) ?? [];
 
   return (
@@ -48,6 +49,8 @@ export function TransferRulesView({ client, navigation, deletedRuleId, deletedRu
         <SegmentedTabs label="Transfer rules" value={tab} onChange={setTab}
           options={[{ value: 'system', label: 'System' }, { value: 'personal', label: 'Your rules' }]} />
         {tab === 'system' ? <FeedbackNotice title="System rules are read-only" message="Availability follows your transfer settings." tone="info" compact /> : null}
+        {tab === 'personal' ? <ActionButton label="Add transfer rule" onPress={() => navigation.navigate('TransferRuleForm')} /> : null}
+        {tab === 'personal' && savedRule ? <FeedbackNotice title="Transfer rule saved" tone="success" /> : null}
         {tab === 'personal' && deletedRuleName ? <FeedbackNotice title="Transfer rule deleted" tone="success"
           message={deletedRuleName + ' · Imported transactions were not deleted.'} /> : null}
         <LoadBoundary state={state} empty={tab === 'personal' ? !personal.length : !state.data?.system.length} loadingLabel="Loading transfer rules" failureTitle="Couldn’t load transfer rules"
@@ -113,6 +116,7 @@ export function TransferRuleDetailView({ route, navigation, client }: NativeStac
             detail.rule.sourceDescription, detail.rule.sourceCategory]} />
           <Facts title="Destination pattern" lines={[detail.rule.destinationProvider, transferRuleAccount(detail.rule.destinationAccountNumber),
             detail.rule.destinationDescription, detail.rule.destinationCategory]} />
+          <ActionButton label="Edit transfer rule" variant="secondary" onPress={() => navigation.navigate('TransferRuleForm', { rule: detail.rule })} />
           <ActionButton label="Delete transfer rule" variant="danger" onPress={() => { setError(undefined); setConfirming(true); }} />
         </>}
       </View>
