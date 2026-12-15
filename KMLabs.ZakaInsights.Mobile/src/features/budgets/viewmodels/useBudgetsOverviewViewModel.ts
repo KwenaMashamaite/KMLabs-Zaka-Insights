@@ -5,8 +5,13 @@ import { BudgetWorkspaceView } from '../models/BudgetWorkspaceView';
 import { IBudgetsApiClient } from '../services/IBudgetsApiClient';
 import { formatMonth, monthInputDate, monthKey } from './budgetFormatting';
 
-export function useBudgetsOverviewViewModel(client: IBudgetsApiClient) {
-  const requestedKey = useRef('');
+export function useBudgetsOverviewViewModel(client: IBudgetsApiClient, savedBudgetKey?: string) {
+  const requestedKey = useRef(savedBudgetKey ?? '');
+  const previousSavedKey = useRef(savedBudgetKey);
+  if (previousSavedKey.current !== savedBudgetKey) {
+    previousSavedKey.current = savedBudgetKey;
+    if (savedBudgetKey) requestedKey.current = savedBudgetKey;
+  }
   const finalizing = useRef(false);
   const [workspaceView, setWorkspaceView] = useState<BudgetWorkspaceView>('budgets');
   const [search, setSearch] = useState('');

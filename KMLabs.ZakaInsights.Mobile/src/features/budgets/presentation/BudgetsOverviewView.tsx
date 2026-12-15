@@ -26,17 +26,18 @@ import { BudgetWorkspaceTabs } from './components/BudgetWorkspaceTabs';
 
 interface BudgetsOverviewViewProps {
   client: IBudgetsApiClient;
+  savedPeriod?: BudgetStackParamList['Overview'];
   navigation: NativeStackNavigationProp<BudgetStackParamList, 'Overview'>;
 }
 
-export function BudgetsOverviewView({ client, navigation }: BudgetsOverviewViewProps) {
+export function BudgetsOverviewView({ client, navigation, savedPeriod }: BudgetsOverviewViewProps) {
   const { colors } = useAppTheme();
   const { width, fontScale } = useWindowDimensions();
   const [periodSheetVisible, setPeriodSheetVisible] = useState(false);
   const [finalizeVisible, setFinalizeVisible] = useState(false);
   const [spendView, setSpendView] = useState<SpendView>('budgeted');
   const [chartType, setChartType] = useState<BudgetChartType>('bar');
-  const model = useBudgetsOverviewViewModel(client);
+  const model = useBudgetsOverviewViewModel(client, savedPeriod?.savedBudgetKey);
   const { state, selectedBudget: budget } = model;
   const refresh = () => { void state.refresh(); };
   const refreshControl = useLoadRefreshControl(state.activity, refresh);
@@ -65,6 +66,11 @@ export function BudgetsOverviewView({ client, navigation }: BudgetsOverviewViewP
             <SheetAction icon="budgets" label={formatLongMonth(budget.month)}
               hint={`${formatDayMonth(budget.periodStartDate)} – ${formatDayMonth(budget.periodEndDate)}${budget.isFinalized ? ' · Finalized' : ''}`}
               onPress={() => { if (state.activity === 'idle') setPeriodSheetVisible(true); }} />
+            {savedPeriod?.savedBudgetKey === getBudgetKey(budget) && savedPeriod?.savedBudgetMonth ? (
+              <FeedbackNotice title={savedPeriod.editedBudget ? 'Budget period updated' : 'Budget period created'}
+                message={formatLongMonth(savedPeriod.savedBudgetMonth)} tone="success" compact />
+            ) : null}
+            <ActionButton label="Period details" variant="text" onPress={() => navigation.navigate('BudgetPeriodForm', { budget, budgets })} />
             {model.workspaceView === 'breakdown' ? (
               <BudgetBreakdownView budget={budget} items={items} mode={spendView} chartType={chartType}
                 onModeChange={setSpendView} onChartTypeChange={setChartType} onShowItems={() => model.setWorkspaceView('budgets')} />
@@ -102,7 +108,7 @@ export function BudgetsOverviewView({ client, navigation }: BudgetsOverviewViewP
       </LoadBoundary>
       <BudgetPeriodSheet budgets={budgets} onAdd={() => { setPeriodSheetVisible(false); addPeriod(); }}
         onClose={() => setPeriodSheetVisible(false)} onSelect={(key) => { void model.selectBudget(key); }}
-        selected={budget ? getBudgetKey(budget) : ''} styles={budgetStyles} visible={periodSheetVisible} />
+        selected={budget ? getBudgetKey(budget) : ''} visible={periodSheetVisible} />
       <BudgetConfirmationSheet busy={model.isFinalizing} confirmLabel="Finalize budget"
         copy="Once finalized, budget items cannot be added, changed, or removed."
         eyebrow="Budget" onCancel={() => setFinalizeVisible(false)}
