@@ -55,7 +55,8 @@ export function SalaryHistoryView({ client, navigation, filters, setFilters }: S
   }
 
   return (
-    <Screen header={<ScreenHeader title="Salary history" eyebrow="Salary" onBack={navigation.goBack} />} refreshControl={refreshControl}>
+    <Screen header={<ScreenHeader title="Salary history" eyebrow="Salary" onBack={navigation.goBack}
+      action={<ActionButton label="Annual salary" variant="secondary" onPress={() => navigation.navigate('Annual')} />} />} refreshControl={refreshControl}>
       <View style={styles.stack}>
         <SalaryWorkspaceTabs active="history" onChange={(value) => { if (value === 'payslips') navigation.popTo('Payslips'); }} />
         <SelectField label="Provider" value={filters.provider === 'All' ? 'All providers' : filters.provider}

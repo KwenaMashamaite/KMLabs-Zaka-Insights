@@ -6,6 +6,7 @@ import { createAuthenticatedApiHttpClient } from '../../../shared/http/apiHttpCl
 import { initialSalaryHistoryFilters } from '../viewmodels/salaryHistorySeries';
 import { UploadsApiClient } from '../../uploads/services/UploadsApiClient';
 import { SalaryApiClient } from '../services/SalaryApiClient';
+import { SalaryAnnualView } from './SalaryAnnualView';
 import { SalaryDocumentView } from './SalaryDocumentView';
 import { SalaryHistoryView } from './SalaryHistoryView';
 import { SalaryPayslipDetailsView } from './SalaryPayslipDetailsView';
@@ -30,6 +31,8 @@ export function SalaryNavigator({ session }: SalaryNavigatorProps) {
     <Stack.Navigator initialRouteName="Payslips" screenOptions={{ animation: reducedMotion ? 'none' : 'slide_from_right', headerShown: false }}>
       <Stack.Screen name="Payslips">{({ navigation }) => <SalaryPayslipsView client={client} navigation={navigation} />}</Stack.Screen>
       <Stack.Screen name="History">{({ navigation }) => <SalaryHistoryView client={client} navigation={navigation} filters={historyFilters} setFilters={setHistoryFilters} />}</Stack.Screen>
+      <Stack.Screen name="Annual">{({ navigation }) => <SalaryAnnualView client={client} provider={historyFilters.provider}
+        onProviderChange={(provider) => setHistoryFilters((previous) => ({ ...previous, provider }))} onBack={navigation.goBack} />}</Stack.Screen>
       <Stack.Screen name="PayslipDetails">{({ navigation, route }) => <SalaryPayslipDetailsView client={client} navigation={navigation} paySlip={route.params.paySlip} />}</Stack.Screen>
       <Stack.Screen name="PayslipDocument">{({ navigation, route }) => <SalaryDocumentView client={client} navigation={navigation} paySlip={route.params.paySlip} passwordClient={passwordClient} />}</Stack.Screen>
     </Stack.Navigator>
