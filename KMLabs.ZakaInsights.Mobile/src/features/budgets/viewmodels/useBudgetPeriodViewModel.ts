@@ -1,138 +1,58 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
+import { useLoadBoundary } from '../../../shared/feedback/useLoadBoundary';
 import { Budget } from '../models/Budget';
-import { CreateBudgetRequest } from '../models/CreateBudgetRequest';
-import { UpdateBudgetRequest } from '../models/UpdateBudgetRequest';
 import { IBudgetsApiClient } from '../services/IBudgetsApiClient';
-import { formatInputDate, monthInputDate } from './budgetFormatting';
+import { canonicalBudgetMonth, isBudgetPeriodReadOnly, nextUncoveredBudgetMonth, validateBudgetPeriod } from './budgetPeriodRules';
 
-export interface BudgetPeriodViewModel {
-  amount: string;
-  error: string | null;
-  fromMonth: string;
-  isLoadingProposal: boolean;
-  isSaving: boolean;
-  isConfirmationVisible: boolean;
-  payDay: string;
-  toMonth: string;
-  canSave: boolean;
-  closeConfirmation: () => void;
-  continueToConfirmation: () => boolean;
-  save: () => Promise<Budget[] | null>;
-  setAmount: (value: string) => void;
-  setFromMonth: (value: string) => void;
-  setPayDay: (value: string) => void;
-  setToMonth: (value: string) => void;
-}
-
-export function useBudgetPeriodViewModel(client: IBudgetsApiClient, initialBudget?: Budget, existingBudgets: Budget[] = []): BudgetPeriodViewModel {
-  const [amount, setAmount] = useState(initialBudget ? String(initialBudget.amount) : '');
+export function useBudgetPeriodViewModel(client: IBudgetsApiClient, existingBudgets: Budget[], initialBudget?: Budget) {
+  const [amountDraft, setAmount] = useState<string | null>(initialBudget ? String(initialBudget.amount) : null);
   const [payDay, setPayDay] = useState(initialBudget ? String(initialBudget.payDay) : '');
-  const [fromMonth, setFromMonth] = useState(initialBudget ? monthInputDate(initialBudget.fromMonth) : '');
-  const [toMonth, setToMonth] = useState(initialBudget ? monthInputDate(initialBudget.toMonth) : '');
-  const [isLoadingProposal, setIsLoadingProposal] = useState(!initialBudget);
-  const [isSaving, setIsSaving] = useState(false);
-  const [isConfirmationVisible, setIsConfirmationVisible] = useState(false);
+  const [fromMonth, setFrom] = useState(() => initialBudget ? canonicalBudgetMonth(initialBudget.fromMonth) : nextUncoveredBudgetMonth(existingBudgets));
+  const [toMonthDraft, setToMonth] = useState(() => initialBudget ? canonicalBudgetMonth(initialBudget.toMonth) : '');
+  const [isSaving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const saving = useRef(false);
+  const toMonth = initialBudget ? toMonthDraft : fromMonth;
+  const readOnly = initialBudget ? isBudgetPeriodReadOnly(initialBudget) : false;
+  const loadProposal = useCallback((signal: AbortSignal) => initialBudget ? Promise.resolve(null) : client.getBudgetPeriodProposal(fromMonth, signal),
+    [client, fromMonth, initialBudget]);
+  const proposal = useLoadBoundary(`budget-period-proposal:${initialBudget?.id ?? 'new'}:${fromMonth}`, loadProposal);
+  const amount = amountDraft ?? (proposal.data ? String(proposal.data.salaryIncome) : '');
+  const validation = validateBudgetPeriod(amount, payDay, fromMonth, toMonth, existingBudgets, initialBudget);
+  const canSave = !readOnly && !isSaving && (!!initialBudget || !!proposal.data) && !Object.values(validation).some(Boolean);
 
-  useEffect(() => {
-    if (initialBudget) {
-      return;
-    }
-
-    const controller = new AbortController();
-    const nextMonth = nextUncoveredMonth(existingBudgets);
-    setFromMonth(formatInputDate(nextMonth));
-    setToMonth(formatInputDate(nextMonth));
-    setIsLoadingProposal(true);
-    void client.getBudgetPeriodProposal(formatInputDate(nextMonth), controller.signal)
-      .then((proposal) => {
-        setAmount(String(proposal.salaryIncome));
-        const month = monthInputDate(proposal.budgetMonth);
-        setFromMonth(month);
-        setToMonth(month);
-      })
-      .catch((requestError: unknown) => {
-        if (requestError instanceof Error && requestError.name === 'AbortError') {
-          return;
-        }
-        setError(requestError instanceof Error ? requestError.message : 'The budget period proposal could not be loaded.');
-      })
-      .finally(() => setIsLoadingProposal(false));
-    return () => controller.abort();
-  }, [client, existingBudgets, initialBudget]);
-
-  const canSave = !isLoadingProposal && !isSaving && (Number(amount) || 0) > 0 && Number(payDay) >= 1 && Number(payDay) <= 31 && Boolean(fromMonth) && Boolean(toMonth);
-
-  const continueToConfirmation = useCallback(() => {
-    if (!canSave) {
-      setError('Enter a positive budget amount, a pay day from 1 to 31, and the budget months.');
-      return false;
-    }
-    if (initialBudget) {
-      return true;
-    }
+  function setFromMonth(value: string) {
     setError(null);
-    setIsConfirmationVisible(true);
-    return false;
-  }, [canSave, initialBudget]);
+    setFrom(value);
+  }
 
-  const save = useCallback(async () => {
-    if (!canSave) {
-      setError('Enter a positive budget amount, a pay day from 1 to 31, and the budget months.');
-      return null;
-    }
+  async function save(confirmed: boolean): Promise<Budget | null> {
+    if (!canSave || saving.current || (!initialBudget && !confirmed)) return null;
 
-    const controller = new AbortController();
-    setIsSaving(true);
+    saving.current = true;
+    setSaving(true);
     setError(null);
-    const request: CreateBudgetRequest = {
-      amount: Number(amount),
-      confirmed: true,
-      fromMonth,
-      payDay: Number(payDay),
-      toMonth,
-    };
-
+    const draft = { amount: Number(amount), payDay: Number(payDay), fromMonth, toMonth };
+    const signal = new AbortController().signal;
     try {
-      if (initialBudget) {
-        const update: UpdateBudgetRequest = { amount: request.amount, fromMonth, payDay: request.payDay, toMonth };
-        return await client.updateBudget(initialBudget.id, update, controller.signal);
-      }
-      return await client.createBudget(request, controller.signal);
-    } catch (requestError) {
-      setError(requestError instanceof Error ? requestError.message : 'The budget period could not be saved.');
+      const result = initialBudget ? await client.updateBudget(initialBudget.id, draft, signal)
+        : await client.createBudget({ ...draft, confirmed }, signal);
+      const saved = result.find((budget) => canonicalBudgetMonth(budget.month) === fromMonth
+        && (initialBudget ? budget.id === initialBudget.id : budget.isCommitted));
+      if (!saved) setError('The server didn’t return the saved period. Return to Budgets and refresh before retrying.');
+      return saved ?? null;
+    } catch (failure) {
+      const message = failure instanceof Error ? failure.message.toLowerCase() : '';
+      setError(message.includes('already set') ? 'An existing budget overlaps these months. Choose another month.'
+        : message.includes('no payslip') ? 'The required payslip is missing. Upload it before creating this period.'
+        : message.includes('no longer be changed') || message.includes('finalized') ? 'This budget is now read-only.'
+        : 'Couldn’t save the budget period. Check your connection and try again.');
       return null;
     } finally {
-      setIsSaving(false);
-      setIsConfirmationVisible(false);
+      saving.current = false;
+      setSaving(false);
     }
-  }, [amount, canSave, client, fromMonth, initialBudget, payDay, toMonth]);
-
-  return {
-    amount,
-    canSave,
-    closeConfirmation: () => setIsConfirmationVisible(false),
-    continueToConfirmation,
-    error,
-    fromMonth,
-    isConfirmationVisible,
-    isLoadingProposal,
-    isSaving,
-    payDay,
-    save,
-    setAmount,
-    setFromMonth,
-    setPayDay,
-    setToMonth,
-    toMonth,
-  };
-}
-
-function nextUncoveredMonth(budgets: Budget[]): Date {
-  const now = new Date();
-  let month = new Date(now.getFullYear(), now.getMonth() + 1, 1);
-  while (budgets.some((budget) => new Date(budget.fromMonth) <= month && month <= new Date(budget.toMonth))) {
-    month = new Date(month.getFullYear(), month.getMonth() + 1, 1);
   }
-  return month;
+
+  return { amount, payDay, fromMonth, toMonth, proposal, validation, canSave, readOnly, error, isSaving, save, setAmount, setPayDay, setFromMonth, setToMonth };
 }

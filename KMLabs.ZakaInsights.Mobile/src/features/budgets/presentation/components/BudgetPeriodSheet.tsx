@@ -1,39 +1,56 @@
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { ActionButton } from '../../../../shared/components/ActionButton';
 import { BottomSheet } from '../../../../shared/components/BottomSheet';
+import { ControlIcon } from '../../../../shared/components/ControlIcon';
+import { useAppTheme } from '../../../../theme/AppThemeProvider';
+import { radius, spacing, typography } from '../../../../theme/layoutTokens';
 import { Budget } from '../../models/Budget';
-import { formatMonth } from '../../viewmodels/budgetFormatting';
+import { formatDayMonth, formatLongMonth } from '../../viewmodels/budgetFormatting';
 import { getBudgetKey } from '../../viewmodels/useBudgetsOverviewViewModel';
-import { BudgetStyles } from '../budgetStyles';
 
 interface BudgetPeriodSheetProps {
   budgets: Budget[];
-  onAdd?: () => void;
+  onAdd: () => void;
   onClose: () => void;
   onSelect: (value: string) => void;
   selected: string;
-  styles: BudgetStyles;
   visible: boolean;
 }
 
-export function BudgetPeriodSheet({ budgets, onAdd, onClose, onSelect, selected, styles, visible }: BudgetPeriodSheetProps) {
+export function BudgetPeriodSheet({ budgets, onAdd, onClose, onSelect, selected, visible }: BudgetPeriodSheetProps) {
+  const { colors } = useAppTheme();
   return (
-    <BottomSheet visible={visible} title="Choose budget month" eyebrow="Budget period" onClose={onClose}
-      footer={onAdd ? <ActionButton label="Add budget period" onPress={onAdd} /> : <ActionButton label="Cancel" variant="secondary" onPress={onClose} />}>
-      {budgets.map((budget) => {
-        const key = getBudgetKey(budget);
-        return (
-          <Pressable key={key} accessibilityRole="radio" accessibilityState={{ checked: selected === key }}
-            onPress={() => { onSelect(key); onClose(); }} style={[styles.option, selected === key && styles.optionActive]}>
-            <View style={{ flex: 1, gap: 3 }}>
-              <Text style={styles.optionText}>{formatMonth(budget.month)}</Text>
-              <Text style={styles.optionMeta}>{budget.isFinalized ? 'Finalized budget' : budget.budgetItemCount + ' budget items'}</Text>
-            </View>
-            {selected === key ? <Text style={styles.optionCheck}>✓</Text> : null}
-          </Pressable>
-        );
-      })}
-      {onAdd ? <ActionButton label="Cancel" variant="text" onPress={onClose} /> : null}
+    <BottomSheet visible={visible} title="Choose budget period" subtitle="Periods are determined by your configured pay day." onClose={onClose}
+      footer={<View style={styles.actions}><ActionButton label="Close" variant="secondary" onPress={onClose} />
+        <ActionButton label="New budget period" style={styles.copy} onPress={onAdd} /></View>}>
+      <View style={styles.list}>
+        {budgets.map((budget) => {
+          const key = getBudgetKey(budget);
+          const active = selected === key;
+          const dates = `${formatDayMonth(budget.periodStartDate)} – ${formatDayMonth(budget.periodEndDate)}`;
+          return (
+            <Pressable key={key} accessibilityRole="radio" accessibilityState={{ checked: active }}
+              accessibilityLabel={`${formatLongMonth(budget.month)}, ${dates}${budget.isFinalized ? ', finalized' : ''}`}
+              onPress={() => { onClose(); if (!active) onSelect(key); }}
+              style={({ pressed }) => [styles.option, { backgroundColor: active || pressed ? colors.surfaceRaised : colors.surface,
+                borderColor: active ? colors.border : colors.softBorder }]}>
+              <ControlIcon name="budgets" color={colors.muted} />
+              <View style={styles.copy}>
+                <Text style={[typography.contentHeading, { color: colors.text }]}>{formatLongMonth(budget.month)}</Text>
+                <Text style={[typography.caption, { color: colors.muted }]}>{dates}{budget.isFinalized ? ' · Finalized' : ''}</Text>
+              </View>
+              <ControlIcon name={active ? 'check' : 'chevron-right'} color={colors.muted} />
+            </Pressable>
+          );
+        })}
+      </View>
     </BottomSheet>
   );
 }
+
+const styles = StyleSheet.create({
+  list: { gap: spacing.sm },
+  option: { minHeight: 54, flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.md, borderRadius: radius.md, borderWidth: 1 },
+  copy: { flex: 1 },
+  actions: { flexDirection: 'row', gap: spacing.sm },
+});

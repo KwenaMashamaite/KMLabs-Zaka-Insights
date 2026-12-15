@@ -6,5 +6,5 @@ export type BudgetStackParamList = {
   BudgetItemForm: { budget: Budget; budgetItem?: BudgetItem; items: BudgetItem[] };
   BudgetPeriodForm: { budget?: Budget; budgets: Budget[] };
   ManagedBudgetItems: { budget: Budget };
-  Overview: undefined;
+  Overview: { savedBudgetKey?: string; savedBudgetMonth?: string; editedBudget?: boolean } | undefined;
 };
