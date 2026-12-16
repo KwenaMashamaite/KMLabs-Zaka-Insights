@@ -80,6 +80,16 @@ namespace KMLabs.ZakaInsights.Application.Interfaces
         /// <returns>A task that completes when the preference is saved.</returns>
         Task UpdateFinancialChatBulkDecisionsAsync(bool enabled, CancellationToken ct = default);
 
+        /// <summary>Gets the signed-in owner's public web search preference. The default is off.</summary>
+        /// <param name="ct">Cancels the preference lookup.</param>
+        /// <returns>True only if the owner explicitly enabled public search.</returns>
+        Task<bool> IsFinancialChatGeneralWebSearchEnabledAsync(CancellationToken ct = default);
+
+        /// <summary>Saves the public web search preference for the signed-in owner.</summary>
+        /// <param name="enabled">Whether public search should be available.</param>
+        /// <param name="ct">Cancels the save.</param>
+        Task UpdateFinancialChatGeneralWebSearchAsync(bool enabled, CancellationToken ct = default);
+
         /// <summary>Saves how the signed-in user's Financial Chat opens.</summary>
         /// <param name="openLastChat">Whether to reopen the last retained conversation.</param>
         /// <param name="ct">Stops the settings update when cancelled.</param>

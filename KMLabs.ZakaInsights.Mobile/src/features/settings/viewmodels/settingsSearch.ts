@@ -41,6 +41,7 @@ const results: Result[] = [
   editor('chatDictation', 'AI preferences', 'After voice input', 'Financial Chat microphone dictation review automatically send'),
   editor('chatWriteDecisions', 'AI preferences', 'Manual approval decision style', 'Individual or bulk approval group'),
   editor('chatWriteApproval', 'AI preferences', 'Chat write approval', 'Manual approval auto approve proposed changes'),
+  editor('chatPublicWebSearch', 'AI preferences', 'Public web search', 'Look up information from the public internet'),
   editor('chatOpening', 'AI preferences', 'When Financial chat opens', 'New chat last chat startup reopen saved conversation'),
   editor('chatContext', 'AI preferences', 'Chat context', 'Financial Chat model history recent-message sliding window effective strategy'),
   editor('chatRetention', 'AI preferences', 'Financial chat history retention', 'Keep saved conversations and chat privacy', 'PersistentChatHistory'),

@@ -340,6 +340,29 @@ namespace KMLabs.ZakaInsights.Api.Controllers
             }
         }
 
+        /// <summary>Gets the owner's separate opt-in preference for public web search in Financial Chat.</summary>
+        /// <param name="ct">Cancels the preference lookup.</param>
+        /// <returns>The saved preference, off when it was never enabled.</returns>
+        [HttpGet("ai/public-web-search")]
+        public async Task<IActionResult> GetFinancialChatPublicWebSearch(CancellationToken ct)
+        {
+            return Ok(ApiResponse<FinancialChatPublicWebSearchSettings>.SuccessResponse(
+                "Public web search preference retrieved.",
+                new(await _userSettingsService.IsFinancialChatGeneralWebSearchEnabledAsync(ct))));
+        }
+
+        /// <summary>Updates only the owner's public web search preference.</summary>
+        /// <param name="request">The explicit enable or disable choice.</param>
+        /// <param name="ct">Cancels the update.</param>
+        /// <returns>The saved preference.</returns>
+        [HttpPut("ai/public-web-search")]
+        public async Task<IActionResult> UpdateFinancialChatPublicWebSearch(
+            [FromBody] FinancialChatPublicWebSearchSettings request, CancellationToken ct)
+        {
+            await _userSettingsService.UpdateFinancialChatGeneralWebSearchAsync(request.Enabled, ct);
+            return Ok(ApiResponse<FinancialChatPublicWebSearchSettings>.SuccessResponse("Public web search preference updated.", request));
+        }
+
         /// <summary>Gets the signed-in account's write approval choice.</summary>
         /// <param name="ct">Cancels the preference lookup.</param>
         /// <returns>The selected approval mode.</returns>

@@ -52,6 +52,16 @@ public sealed class AgentChatClientFactory : IAgentChatClientFactory
             : CreateOpenAIResponsesClient();
     }
 
+    /// <inheritdoc />
+    public bool SupportsPublicWebSearch() =>
+        _options.Provider.Equals("OpenAI", StringComparison.OrdinalIgnoreCase) &&
+        !string.IsNullOrWhiteSpace(_options.OpenAI.ApiKey) &&
+        !string.IsNullOrWhiteSpace(_options.Model) &&
+        (string.IsNullOrWhiteSpace(_options.OpenAI.BaseUrl) ||
+            Uri.TryCreate(_options.OpenAI.BaseUrl, UriKind.Absolute, out var endpoint) &&
+            endpoint.Scheme == Uri.UriSchemeHttps && endpoint.Host.Equals("api.openai.com", StringComparison.OrdinalIgnoreCase) &&
+            endpoint.IsDefaultPort && string.IsNullOrEmpty(endpoint.UserInfo));
+
     private IChatClient CreateOpenAIClient(bool singleAttempt = false)
     {
         var options = _options.OpenAI;

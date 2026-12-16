@@ -24,4 +24,7 @@ public interface IAgentChatClientFactory
     /// </summary>
     /// <returns>A configured chat client for an agent that requires hosted tools.</returns>
     IChatClient CreateHostedToolsClient();
+
+    /// <summary>Gets whether the configured provider endpoint can safely run isolated public web search.</summary>
+    bool SupportsPublicWebSearch();
 }

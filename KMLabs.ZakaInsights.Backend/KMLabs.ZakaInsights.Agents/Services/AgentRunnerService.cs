@@ -22,6 +22,7 @@ namespace KMLabs.ZakaInsights.Agents.Services
         private readonly FinancialChatActivity _activity;
         private readonly FinancialToolOutcomeTracker _toolOutcomes;
         private readonly FinancialChatWriteApprovalService _approvals;
+        private readonly PublicWebSearch _publicWebSearch;
         private readonly ILogger<AgentRunnerService> _logger;
 
         /// <summary>
@@ -34,6 +35,7 @@ namespace KMLabs.ZakaInsights.Agents.Services
         /// <param name="toolOutcomes">Prevents incomplete tool results from appearing as verified answers.</param>
         /// <param name="approvals">Tracks a trusted approval proposed during this turn.</param>
         /// <param name="logger">The logger used for agent run diagnostics.</param>
+        /// <param name="publicWebSearch">The isolated public-only search runner.</param>
         public AgentRunnerService(
             ZakaInsightsAgentFactory agentFactory,
             SessionChatHistoryProvider historyProvider,
@@ -41,7 +43,8 @@ namespace KMLabs.ZakaInsights.Agents.Services
             FinancialChatActivity activity,
             FinancialToolOutcomeTracker toolOutcomes,
             ILogger<AgentRunnerService> logger,
-            FinancialChatWriteApprovalService approvals)
+            FinancialChatWriteApprovalService approvals,
+            PublicWebSearch publicWebSearch)
         {
             _agentFactory = agentFactory;
             _historyProvider = historyProvider;
@@ -50,6 +53,7 @@ namespace KMLabs.ZakaInsights.Agents.Services
             _toolOutcomes = toolOutcomes;
             _logger = logger;
             _approvals = approvals;
+            _publicWebSearch = publicWebSearch;
         }
 
         /// <inheritdoc />
@@ -108,6 +112,13 @@ namespace KMLabs.ZakaInsights.Agents.Services
 
             _approvals.BeginTurn(_historyProvider.GetSessionId(session));
             await _activity.ReportAsync(FinancialChatActivityStage.Working, ct);
+            if (await _publicWebSearch.SearchIfRequestedAsync(message, images.Count > 0, ct) is { } publicAnswer)
+            {
+                await _activity.ReportAsync(FinancialChatActivityStage.PreparingReply, ct);
+                await _historyProvider.StoreTranscriptTurnAsync(session, message, images, publicAnswer, ct);
+                return new AgentChatResponse(_historyProvider.GetSessionId(session), publicAnswer, null, null);
+            }
+
             var result = await agent.RunAsync<FinancialChatResponse>(
                 userMessage,
                 session,
