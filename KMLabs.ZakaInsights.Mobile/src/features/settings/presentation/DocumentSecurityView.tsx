@@ -23,7 +23,7 @@ export function DocumentSecurityView({ client, onBack }: { client: IUploadsApiCl
   const refresh = () => { void state.refresh(); };
   const refreshControl = useLoadRefreshControl(state.activity, refresh);
   return <Screen backdrop="home" header={<ScreenHeader eyebrow="Settings" title="Document security"
-    subtitle="Manage protection for financial documents" onBack={onBack} />} refreshControl={refreshControl}>
+    description="Manage the password that protects your financial documents." onBack={onBack} />} refreshControl={refreshControl}>
     <LoadBoundary state={state} loadingLabel="Checking document protection" failureTitle="Couldn’t check document protection"
       empty={false} emptyTitle="No document protection data" emptyMessage="" onRetry={refresh}>
       {state.data ? <View style={{ gap: spacing.md }}>

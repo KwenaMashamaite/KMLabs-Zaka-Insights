@@ -18,10 +18,9 @@ export function ResetCodeSentView({ colors, styles, themeMode }: AuthScreenProps
     <AuthScreenLayout colors={colors} styles={styles} themeMode={themeMode} showHeader={false}>
       <PasswordRecoveryHeader
         colors={colors}
-        styles={styles}
         icon="mail"
         title="Check your inbox"
-        subtitle={'If an account matches ' + viewModel.maskedEmail + ', you’ll receive a reset code.'}
+        description={'If an account matches ' + viewModel.maskedEmail + ', you’ll receive a reset code.'}
         onBack={viewModel.changeEmail}
         busy={viewModel.isBusy}
       />

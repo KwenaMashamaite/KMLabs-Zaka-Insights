@@ -41,7 +41,7 @@ export function SalaryPayslipsView({ client, navigation, removedPayslips, lastRe
   const visiblePaySlips = model.filteredPaySlips.filter((record) => !removedPayslips.has(payslipRemovalKey(record)));
 
   return (
-    <Screen header={<ScreenHeader title="Salary" eyebrow="Payslips and salary history"
+    <Screen header={<ScreenHeader title="Salary" description="Browse imported payslips and follow changes in your pay."
         titleAction={<ActionButton label="Benefits" icon="wallet" variant="secondary" onPress={() => navigation.navigate('Benefits')} />} onBack={navigation.getParent() ? () => navigation.getParent()?.goBack() : undefined} />}
       refreshControl={refreshControl}>
       <View style={styles.stack}>

@@ -49,7 +49,7 @@ export function CategoryBreakdownView({ client, navigation, category, month, rou
   const refreshControl = useLoadRefreshControl(state.activity, reload);
 
   return (
-    <Screen header={<ScreenHeader eyebrow="Transactions" title={category} subtitle={formatMonth(month) + ' · Derived category'}
+    <Screen header={<ScreenHeader eyebrow="Transactions" title={category} description="See the transactions behind this category total." subtitle={formatMonth(month) + ' · Derived category'}
       onBack={() => navigation.goBack()} />} refreshControl={refreshControl}>
       <LoadBoundary state={state} loadingLabel="Loading category breakdown" failureTitle="Couldn’t load category"
         empty={transactions.length === 0} emptyTitle="No matching transactions"

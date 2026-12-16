@@ -29,7 +29,7 @@ export function LoansView({ client, onBack, onUploads }: { client: LoansClient; 
   const coverage = <FeedbackNotice title="Based on supported imported statements"
     message="Only supported loan categories are included." tone="info" compact />;
   if (tab === 'cards') return <LoanCreditCardsView client={client} onBack={onBack} onTab={setTab} />;
-  return <Screen backdrop="home" header={<ScreenHeader title="Loans & credit" subtitle="Based on imported statements" onBack={onBack} />}
+  return <Screen backdrop="home" header={<ScreenHeader title="Loans & credit" description={tab === 'car' ? 'See what loan information is available in the app.' : 'See what you owe across your imported loan statements.'} onBack={onBack} />}
     refreshControl={tab === 'overview' ? refreshControl : undefined}>
     <View style={{ gap: spacing.md }}>
       <SegmentedTabs<LoansTab> compact label="Loans views" value={tab} onChange={setTab}

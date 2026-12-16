@@ -1,28 +1,26 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { ControlIcon } from '../../../../shared/components/ControlIcon';
 import { AppColors } from '../../../../theme/appTheme';
 import { radius, spacing } from '../../../../theme/layoutTokens';
-import { AuthStyles } from '../authStyles';
+import { ScreenHeading } from '../../../../shared/components/ScreenHeading';
 import { LoginHeader } from './LoginHeader';
 
 interface VerificationHeaderProps {
   colors: AppColors;
-  styles: AuthStyles;
   title: string;
-  subtitle: string;
+  description: string;
   onBack: () => void;
   busy: boolean;
 }
 
-export function VerificationHeader({ colors, styles, title, subtitle, onBack, busy }: VerificationHeaderProps) {
+export function VerificationHeader({ colors, title, description, onBack, busy }: VerificationHeaderProps) {
   return (
     <>
       <LoginHeader colors={colors} onBack={onBack} disabled={busy} />
       <View style={[local.icon, { backgroundColor: colors.informationSurface }]}>
         <ControlIcon name="mail" color={colors.informationText} />
       </View>
-      <Text accessibilityRole="header" style={styles.title}>{title}</Text>
-      <Text style={styles.subtitle}>{subtitle}</Text>
+      <ScreenHeading title={title} description={description} />
     </>
   );
 }

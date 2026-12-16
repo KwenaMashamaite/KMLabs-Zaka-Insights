@@ -165,7 +165,7 @@ export function SavedConversationsView({ client, onBack, onOpen, onNew, onRename
     }
   }
 
-  return <Screen backdrop="home" header={<ScreenHeader title="Saved conversations" onBack={busy ? undefined : onBack} />}
+  return <Screen backdrop="home" header={<ScreenHeader title="Saved conversations" description="Reopen, rename or remove conversations you’ve kept." onBack={busy ? undefined : onBack} />}
     refreshControl={busy ? undefined : refreshControl} footer={<ActionButton label="New chat" disabled={!!busy} onPress={onNew} />}>
     {available ? <ActionButton label="Delete chats by date" variant="secondary" disabled={!!busy || refreshFailed} onPress={beginRange} /> : null}
     {rangeResult ? <FeedbackNotice title={rangeResult} tone="info" /> : null}

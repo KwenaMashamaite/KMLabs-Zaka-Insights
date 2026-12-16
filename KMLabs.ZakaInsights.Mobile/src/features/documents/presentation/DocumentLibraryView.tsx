@@ -65,7 +65,7 @@ export function DocumentLibraryView({ client, passwordClient, onBack, onOpen, em
   const results = data?.kind === 'ready' ? filterDocumentLibrary(data.documents, group, query) : [];
 
   return (
-    <Screen backdrop="home" header={<ScreenHeader title="Documents" subtitle="Budget reports and retained documents" onBack={onBack} />}
+    <Screen backdrop="home" header={<ScreenHeader title="Documents" description="Find saved budget reports and imported financial documents." onBack={onBack} />}
       refreshControl={refreshControl}>
       <LoadBoundary state={state} empty={false} loadingLabel="Checking document access" failureTitle="Couldn’t load documents"
         emptyTitle="No documents" emptyMessage="Available documents will appear here." onRetry={refresh}>

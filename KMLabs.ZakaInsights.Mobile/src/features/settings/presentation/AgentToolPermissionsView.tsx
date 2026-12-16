@@ -54,7 +54,7 @@ export function AgentToolPermissionsView({ client, onBack }: { client: SettingsR
     </View>
   );
 
-  return <Screen backdrop="home" header={<ScreenHeader eyebrow="AI preferences" title="Chat tool permissions" onBack={onBack} />}>
+  return <Screen backdrop="home" header={<ScreenHeader eyebrow="AI preferences" title="Chat tool permissions" description="Choose what the chat assistant can see and do." onBack={onBack} />}>
     <FeedbackNotice title="Control what Financial Chat can access" message="Read and Write apply to each area. Individual operations can be turned off underneath them." tone="info" />
     {error ? <FeedbackNotice title="Couldn’t save tool permissions" actionLabel="Refresh" onAction={refresh} /> : null}
     <LoadBoundary state={state} loadingLabel="Loading chat tool permissions" failureTitle="Tool permissions unavailable"

@@ -57,6 +57,7 @@ export function BudgetItemDetailView({ budget, budgetItem, client, navigation }:
 
   return (
     <Screen refreshControl={refreshControl} header={<ScreenHeader title={item.name} eyebrow="Budgets"
+      description={period.isFinalized ? 'Review final spending and matching transactions for this item.' : 'See how spending on this item compares with the planned amount.'}
       subtitle={`${formatLongMonth(period.month)} · ${formatDayMonth(item.fromDate ?? period.periodStartDate)} – ${formatDayMonth(item.toDate ?? period.periodEndDate)}`}
       onBack={isDeleting ? undefined : navigation.goBack}
       action={model.editable ? <ActionButton label="Actions" variant="secondary" disabled={isDeleting} onPress={() => setActionsVisible(true)} /> : undefined} />}>

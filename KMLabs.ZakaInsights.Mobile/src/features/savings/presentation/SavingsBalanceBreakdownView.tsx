@@ -31,7 +31,7 @@ export function SavingsBalanceBreakdownView({ accountKey, accounts: accountState
 
   return (
     <Screen
-      header={<ScreenHeader title="Balance breakdown" subtitle={scope} onBack={onBack} />}
+      header={<ScreenHeader title="Balance breakdown" description="Compare how much each imported account contributes to your savings." subtitle={scope} onBack={onBack} />}
       refreshControl={refreshControl}
     >
       <LoadBoundary

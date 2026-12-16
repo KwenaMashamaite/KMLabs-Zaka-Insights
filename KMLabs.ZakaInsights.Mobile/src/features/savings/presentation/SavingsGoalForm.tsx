@@ -77,7 +77,8 @@ export function SavingsGoalForm({ client, goal, accountKey, onBack, onSaved }: S
   }
 
   return (
-    <Screen header={<ScreenHeader title={goal ? 'Edit savings goal' : 'New savings goal'} eyebrow="Savings" onBack={busy ? undefined : onBack} />}
+    <Screen header={<ScreenHeader title={goal ? 'Edit savings goal' : 'New savings goal'} eyebrow="Savings"
+      description={goal ? 'Update the amount and timing for this goal.' : 'Set a target amount and choose where to save.'} onBack={busy ? undefined : onBack} />}
       refreshControl={busy ? undefined : refreshControl}
       footer={<ConfirmationActions confirmLabel="Save goal" confirmDisabled={!canSave} busy={busy} onCancel={onBack} onConfirm={() => void save()} />}>
       <View style={styles.stack}>

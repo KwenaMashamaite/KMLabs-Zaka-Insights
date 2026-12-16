@@ -84,7 +84,7 @@ export function UploadsView({ session }: UploadsViewProps) {
     const row = resultDetail;
     const title = row.state === 'imported' ? 'File imported' : row.state === 'uncertain' ? 'Import not confirmed'
       : row.state === 'not-started' ? 'File not sent' : 'File not imported';
-    return <Screen header={<ScreenHeader title={title} eyebrow="Uploads" subtitle={row.fileName} onBack={() => setResultDetail(null)} />}
+    return <Screen header={<ScreenHeader title={title} description={row.state === 'imported' ? 'Review what was imported from this file.' : row.state === 'uncertain' ? 'Review why the app could not confirm this import.' : 'See why this file was not imported.'} eyebrow="Uploads" subtitle={row.fileName} onBack={() => setResultDetail(null)} />}
       footer={<ActionButton label="Back to results" onPress={() => setResultDetail(null)} />}>
       <FeedbackNotice title={title} message={row.message} tone={row.state === 'imported' ? 'success' : row.state === 'failed' ? 'error' : 'warning'} />
     </Screen>;
@@ -92,7 +92,7 @@ export function UploadsView({ session }: UploadsViewProps) {
 
   if (resultsVisible) {
     const back = () => setResultsVisible(false);
-    return <Screen header={<ScreenHeader title="Import results" eyebrow="Uploads" onBack={back}
+    return <Screen header={<ScreenHeader title="Import results" description="Check which files were imported and which need attention." eyebrow="Uploads" onBack={back}
       subtitle={`${uploadTypeDetails[viewModel.mode].format} · ${selectedProvider?.name ?? ''}`} />}
       footer={<SheetActionFooter>
         <ActionButton label={count > 0 ? 'Done' : 'Back to Uploads'} variant={count > 0 ? 'secondary' : 'primary'} onPress={back} />
@@ -106,7 +106,7 @@ export function UploadsView({ session }: UploadsViewProps) {
     <Screen
       edges={['top', 'right', 'left']}
       refreshControl={busy ? undefined : refresh}
-      header={<ScreenHeader title="Uploads" showBrand subtitle="Import statements, transactions, payslips and benefits." />}
+      header={<ScreenHeader title="Uploads" showBrand description="Import statements, transactions, payslips and benefits." />}
       footer={<ActionButton busy={viewModel.isUploading} disabled={busy || !viewModel.canUpload} label={buttonText} onPress={async () => { if (await viewModel.upload()) setResultsVisible(true); }} />}
     >
       <View style={layout.stack}>

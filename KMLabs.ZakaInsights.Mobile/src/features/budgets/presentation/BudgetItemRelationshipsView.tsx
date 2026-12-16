@@ -26,7 +26,7 @@ export function BudgetItemRelationshipsView({ route, navigation }: NativeStackSc
   };
 
   return (
-    <Screen header={<ScreenHeader title="Rules & relationships" eyebrow="Budgets" onBack={navigation.goBack}
+    <Screen header={<ScreenHeader title="Rules & relationships" description="See how matching rules, categories and components relate to this item." eyebrow="Budgets" onBack={navigation.goBack}
       subtitle={`${item.name} · ${formatLongMonth(budget.month)}`} />}>
       <View style={{ gap: spacing.sm }}>
         {item.parentBudgetItemName ? <>
@@ -71,7 +71,7 @@ export function BudgetItemRelationshipsView({ route, navigation }: NativeStackSc
 export function BudgetReferenceView({ route, navigation }: NativeStackScreenProps<BudgetStackParamList, 'BudgetReference'>) {
   const { colors } = useAppTheme();
   const { title, subtitle, facts } = route.params;
-  return <Screen header={<ScreenHeader title={title} subtitle={subtitle} eyebrow="Budgets" onBack={navigation.goBack} />}>
+  return <Screen header={<ScreenHeader title={title} description="Review the linked details for this budget item." subtitle={subtitle} eyebrow="Budgets" onBack={navigation.goBack} />}>
     {facts.map(({ label, value }) => <Panel key={label}>
       <Text style={[typography.caption, { color: colors.muted }]}>{label}</Text>
       <Text style={[typography.body, { color: colors.text }]}>{value}</Text>

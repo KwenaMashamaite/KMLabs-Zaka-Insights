@@ -53,7 +53,7 @@ export function SalaryPayslipDetailsView({ client, navigation, paySlip, onDelete
   useEffect(() => { if (deleted && !isDeleting) navigation.goBack(); }, [deleted, isDeleting, navigation]);
 
   return (
-    <Screen refreshControl={isDeleting ? undefined : refreshControl} header={<ScreenHeader title={title} subtitle={`${paySlip.provider} payslip`}
+    <Screen refreshControl={isDeleting ? undefined : refreshControl} header={<ScreenHeader title={title} description="Review earnings, deductions and take-home pay." subtitle={`${paySlip.provider} payslip`}
       eyebrow="Salary" onBack={isDeleting ? undefined : navigation.goBack}
       action={record ? <ActionButton label="Actions" variant="secondary" disabled={isDeleting}
         onPress={() => { model.clearError(); setSheet('actions'); }} /> : undefined} />}>

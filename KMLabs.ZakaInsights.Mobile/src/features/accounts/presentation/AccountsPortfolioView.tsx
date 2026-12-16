@@ -69,7 +69,7 @@ export function AccountsPortfolioView({ client, onBack, onCredit, onAccount, onC
   const providerLabel = (value: string | null) => value ? portfolioProviderLabel(value) : 'All providers';
 
   return (
-    <Screen backdrop="home" header={<ScreenHeader title="Accounts" subtitle="Your imported account portfolio" onBack={onBack} />}
+    <Screen backdrop="home" header={<ScreenHeader title="Accounts" description="Browse balances and credit across your imported accounts." onBack={onBack} />}
       refreshControl={refreshControl}>
       <View style={styles.stack}>
         <ListActionRow>

@@ -130,7 +130,7 @@ export function PersonalTransferForm({ client, rule, onBack, onSaved }: Personal
     : picker === 'out' ? 'Money-out example' : 'Money-in example';
 
   return (
-    <Screen header={<ScreenHeader eyebrow={'Transfer rule · Step ' + step + ' of 2'} title={step === 2 ? 'Transfer examples' : rule ? 'Edit transfer rule' : 'Add transfer rule'}
+    <Screen header={<ScreenHeader eyebrow={'Transfer rule · Step ' + step + ' of 2'} title={step === 2 ? 'Transfer examples' : rule ? 'Edit transfer rule' : 'Add transfer rule'} description={step === 2 ? 'Select examples of the two sides of the transfer.' : rule ? 'Update how matching transfers are identified.' : 'Set up a rule for transfers between your accounts.'}
       onBack={busy ? undefined : step === 2 ? () => setStep(1) : onBack} />} refreshControl={step === 1 && !busy ? refreshControl : undefined}
       footer={<ConfirmationActions cancelLabel={step === 2 ? 'Back' : 'Cancel'} confirmLabel={step === 2 ? 'Save rule' : 'Continue'}
         busy={busy} confirmDisabled={step === 2 ? !request : !allowed || !name.trim()}

@@ -81,7 +81,7 @@ export function SettingsEditor({ client, definition, onBack, onReportSections }:
     }
   }
 
-  return <Screen header={<ScreenHeader eyebrow="Settings" title={definition.title} subtitle={definition.subtitle} onBack={busy ? undefined : onBack} />}
+  return <Screen header={<ScreenHeader eyebrow="Settings" title={definition.title} description={definition.description} onBack={busy ? undefined : onBack} />}
     refreshControl={busy ? undefined : refreshControl}
     footer={<ActionButton label="Save preferences" onPress={() => void save()} busy={busy}
       disabled={!state.data || !!locked || !dirty || invalid || state.activity !== 'idle'} />}>

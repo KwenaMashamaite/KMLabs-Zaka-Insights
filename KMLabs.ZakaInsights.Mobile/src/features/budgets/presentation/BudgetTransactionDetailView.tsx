@@ -25,7 +25,8 @@ export function BudgetTransactionDetailView({ navigation, route }: NativeStackSc
   ];
 
   return (
-    <Screen header={<ScreenHeader title={transaction.description || 'Transaction'} eyebrow="Budgets" onBack={navigation.goBack}
+    <Screen header={<ScreenHeader title={transaction.description || 'Transaction'}
+      description="Review the amount and account details for this budget transaction." eyebrow="Budgets" onBack={navigation.goBack}
       subtitle={`Budget transaction · ${itemName}`} />}>
       <View style={styles.stack}>
         {facts.map(({ label, value }) => <Panel key={label}>

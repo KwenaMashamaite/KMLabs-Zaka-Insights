@@ -38,7 +38,7 @@ export function SalaryAnnualView({ client, provider, onProviderChange, onBack }:
   const palette = { ctc: colors.positive, gross: colors.text, bonus: colors.informationText, nett: colors.muted, deductions: colors.error };
 
   return (
-    <Screen header={<ScreenHeader title="Annual salary" eyebrow="Salary history" subtitle="Imported totals by calendar year" onBack={onBack} />}
+    <Screen header={<ScreenHeader title="Annual salary" eyebrow="Salary history" description="Compare the imported pay totals for each calendar year." onBack={onBack} />}
       refreshControl={refreshControl}>
       <View style={styles.stack}>
         <SelectField label="Provider" value={provider === 'All' ? 'All providers' : provider} expanded={sheet === 'provider'}

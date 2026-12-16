@@ -93,7 +93,7 @@ export function BudgetReportSnapshotView({ client, budgets, onBack, onHistory, o
   }
 
   return (
-    <Screen backdrop="home" header={<ScreenHeader title="Budget reports" subtitle="Monthly snapshot" onBack={onBack}
+    <Screen backdrop="home" header={<ScreenHeader title="Budget reports" description="Review planned and actual spending for the selected month." onBack={onBack}
       action={<ActionButton label="History" icon="history" variant="secondary" onPress={onHistory} />} />} refreshControl={refreshControl}>
       <View style={styles.stack}>
         <SegmentedTabs label="Budget report view" value={mode} onChange={setMode}

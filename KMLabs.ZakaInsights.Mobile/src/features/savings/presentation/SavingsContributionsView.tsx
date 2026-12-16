@@ -58,7 +58,7 @@ export function SavingsContributionsView({ client, accountKey, onBack }: Savings
   const label = period === 'custom' ? range.from + ' to ' + range.to : contributionPeriods.find(({ key }) => key === period)?.label;
 
   return (
-    <Screen header={<ScreenHeader eyebrow="Savings" title="Contributions" subtitle="Imported savings deposits" onBack={onBack} />} refreshControl={refreshControl}>
+    <Screen header={<ScreenHeader eyebrow="Savings" title="Contributions" description="Track savings deposits by account and period." onBack={onBack} />} refreshControl={refreshControl}>
       <View style={styles.stack}>
         <SelectField label="Account" value={account ? savingsAccountLabel(account) + ' · •••• ' + account.accountNumber.slice(-4)
           : scope === null ? 'All savings accounts' : 'Selected account unavailable'} expanded={choosingAccount} disabled={!state.data}

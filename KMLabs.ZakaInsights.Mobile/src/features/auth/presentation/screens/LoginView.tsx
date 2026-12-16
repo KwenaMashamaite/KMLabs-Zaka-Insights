@@ -1,3 +1,4 @@
+import { ScreenHeading } from '../../../../shared/components/ScreenHeading';
 import { useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
@@ -55,8 +56,7 @@ export function LoginView({ colors, styles, themeMode, onAuthenticated }: Authen
   return (
     <AuthScreenLayout colors={colors} styles={styles} themeMode={themeMode} showHeader={false}>
       <LoginHeader colors={colors} onBack={viewModel.goBack} />
-      <Text accessibilityRole="header" style={styles.title}>Sign in</Text>
-      <Text style={styles.subtitle}>Pick up where you left off.</Text>
+      <ScreenHeading title="Sign in" description="Sign in to access your imported records and plans." />
       <View style={styles.form}>
         <TextField
           autoCapitalize="none"

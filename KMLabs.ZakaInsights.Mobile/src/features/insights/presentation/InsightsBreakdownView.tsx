@@ -51,7 +51,7 @@ export function InsightsBreakdownView({ client, selected, filter, onBack, onFilt
     label, amount: summary?.summaries.find((row) => row.name.toLowerCase() === label.toLowerCase())?.total,
   }));
 
-  return <Screen backdrop="home" header={<ScreenHeader eyebrow="Insights" title={selected ?? 'Category breakdown'}
+  return <Screen backdrop="home" header={<ScreenHeader eyebrow="Insights" title={selected ?? 'Category breakdown'} description={selected ? 'See the transactions that make up this category.' : 'See where your money came from and where it went.'}
     subtitle={formatTransactionPeriod(filter, true)} onBack={onBack}
     action={!selected ? <ActionButton label="Filters and sort" onPress={onFilters} variant="secondary" /> : undefined} />} refreshControl={refreshControl}>
     <LoadBoundary state={state} loadingLabel="Loading scoped transactions" failureTitle="Couldn’t load this breakdown"
