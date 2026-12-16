@@ -25,12 +25,12 @@ public sealed class LoanToolProvider : IAgentToolProvider
     public string ProviderName => "Loans and credit cards";
 
     /// <inheritdoc />
-    public IReadOnlyList<AIFunction> GetTools()
+    public IReadOnlyList<AgentTool> GetTools()
     {
         return
         [
-            AIFunctionFactory.Create(GetLoanOverviewAsync),
-            AIFunctionFactory.Create(GetCreditCardOverviewAsync)
+            new AgentTool("loans/balances/overview", AgentToolKind.Read, AIFunctionFactory.Create(GetLoanOverviewAsync), "loans/balances/cards", "accounts/credit/utilization"),
+            new AgentTool("loans/balances/cards", AgentToolKind.Read, AIFunctionFactory.Create(GetCreditCardOverviewAsync), "accounts/credit/utilization")
         ];
     }
 

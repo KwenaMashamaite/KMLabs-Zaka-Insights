@@ -47,6 +47,17 @@ namespace KMLabs.ZakaInsights.Application.Interfaces
         /// <returns>Null for app-default behavior, otherwise whether to reopen the last chat.</returns>
         Task<bool?> GetOpenLastChatAsync(CancellationToken ct = default);
 
+        /// <summary>Reads the authenticated account's explicit disabled assistant scope keys.</summary>
+        /// <param name="ct">Cancels the settings query.</param>
+        /// <returns>The stored preference JSON, or null for default grants.</returns>
+        Task<string?> GetDisabledFinancialToolScopesAsync(CancellationToken ct = default);
+
+        /// <summary>Saves the authenticated account's validated assistant scope preferences.</summary>
+        /// <param name="scopes">The serialized list of explicit disabled scope keys.</param>
+        /// <param name="ct">Cancels this change.</param>
+        /// <returns>A task that completes when these preferences are saved.</returns>
+        Task UpdateDisabledFinancialToolScopesAsync(string scopes, CancellationToken ct = default);
+
         /// <summary>Saves how the signed-in user's Financial Chat opens.</summary>
         /// <param name="openLastChat">Whether to reopen the last retained conversation.</param>
         /// <param name="ct">Stops the settings update when cancelled.</param>

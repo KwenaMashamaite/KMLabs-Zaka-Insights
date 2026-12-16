@@ -1,5 +1,5 @@
 using KMLabs.ZakaInsights.Agents.Interfaces;
-using KMLabs.ZakaInsights.Agents.Services;
+using KMLabs.ZakaInsights.Agents.Permissions;
 using KMLabs.ZakaInsights.Agents.Tools;
 using Microsoft.Agents.AI;
 using Microsoft.Extensions.AI;
@@ -15,9 +15,7 @@ public sealed class FinancialDataAgentFactory
     private static readonly string Instructions = AgentInstructions.Load("financial-data-instructions.md");
 
     private readonly IAgentChatClientFactory _chatClientFactory;
-    private readonly IEnumerable<IAgentToolProvider> _toolProviders;
-    private readonly FinancialChatActivity _activity;
-    private readonly FinancialToolOutcomeAdapter _outcomes;
+    private readonly AgentToolComposer _toolComposer;
     private readonly ILogger<FinancialDataAgentFactory> _logger;
     private readonly ILoggerFactory _loggerFactory;
     private readonly IServiceProvider _serviceProvider;
@@ -26,25 +24,19 @@ public sealed class FinancialDataAgentFactory
     /// Creates a financial-data specialist factory.
     /// </summary>
     /// <param name="chatClientFactory">The factory that creates the configured model client.</param>
-    /// <param name="toolProviders">The providers exposing authenticated read-only financial operations.</param>
-    /// <param name="activity">Publishes safe events for actual financial-tool calls.</param>
-    /// <param name="outcomes">Classifies read results for the interactive specialist.</param>
+    /// <param name="toolComposer">Selects and secures the granted model-facing tools.</param>
     /// <param name="logger">The logger used for specialist construction diagnostics.</param>
     /// <param name="loggerFactory">The logger factory supplied to the Agent Framework pipeline.</param>
     /// <param name="serviceProvider">The scoped services available to agent middleware and tools.</param>
     public FinancialDataAgentFactory(
         IAgentChatClientFactory chatClientFactory,
-        IEnumerable<IAgentToolProvider> toolProviders,
-        FinancialChatActivity activity,
-        FinancialToolOutcomeAdapter outcomes,
+        AgentToolComposer toolComposer,
         ILogger<FinancialDataAgentFactory> logger,
         ILoggerFactory loggerFactory,
         IServiceProvider serviceProvider)
     {
         _chatClientFactory = chatClientFactory;
-        _toolProviders = toolProviders;
-        _activity = activity;
-        _outcomes = outcomes;
+        _toolComposer = toolComposer;
         _logger = logger;
         _loggerFactory = loggerFactory;
         _serviceProvider = serviceProvider;
@@ -53,20 +45,18 @@ public sealed class FinancialDataAgentFactory
     /// <summary>
     /// Builds a stateless specialist with access only to registered financial-data tools.
     /// </summary>
-    /// <returns>A financial-data agent suitable for use as a coordinator tool.</returns>
-    public ChatClientAgent Create()
+    /// <param name="grants">The current effective and owner-bound grants.</param>
+    /// <param name="canDelegate">Fresh authorization for entering the data specialist.</param>
+    /// <returns>A restricted data specialist or null when the model must not receive this delegation.</returns>
+    public ChatClientAgent? Create(AgentPermissionSet grants, out Func<CancellationToken, Task<bool>> canDelegate)
     {
-        var providers = _toolProviders.ToList();
-        var tools = providers
-            .SelectMany(provider => provider.GetTools())
-            .Select(tool => new OutcomeReportingFinancialFunction(tool, _outcomes))
-            .Select(tool => (AITool)new ActivityReportingFinancialFunction(tool, _activity))
-            .ToList();
+        var tools = _toolComposer.Compose(grants, out canDelegate);
+        if (tools.Count == 0)
+        {
+            return null;
+        }
 
-        _logger.LogDebug(
-            "Creating financial-data agent with {ToolCount} tools across {ProviderCount} provider(s).",
-            tools.Count,
-            providers.Count);
+        _logger.LogDebug("Creating financial-data agent with {ToolCount} granted tools.", tools.Count);
 
         return _chatClientFactory.Create().AsAIAgent(
             new ChatClientAgentOptions
@@ -76,7 +66,7 @@ public sealed class FinancialDataAgentFactory
                 ChatOptions = new ChatOptions
                 {
                     Instructions = Instructions,
-                    Tools = tools
+                    Tools = tools.ToList()
                 },
                 AllowConcurrentInvocation = false
             },

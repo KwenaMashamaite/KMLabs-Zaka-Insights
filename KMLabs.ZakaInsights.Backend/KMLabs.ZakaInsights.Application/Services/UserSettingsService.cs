@@ -168,6 +168,32 @@ namespace KMLabs.ZakaInsights.Application.Services
         }
 
         /// <inheritdoc />
+        public async Task<string?> GetDisabledFinancialToolScopesAsync(CancellationToken ct = default)
+        {
+            var userId = _currentUser.UserId;
+            return await _settingsDb.UserSettings.AsNoTracking()
+                .Where(settings => settings.UserId == userId)
+                .Select(settings => settings.DisabledFinancialToolScopes)
+                .FirstOrDefaultAsync(ct);
+        }
+
+        /// <inheritdoc />
+        public async Task UpdateDisabledFinancialToolScopesAsync(string scopes, CancellationToken ct = default)
+        {
+            var userId = _currentUser.UserId;
+            var entity = await _settingsDb.UserSettings.FirstOrDefaultAsync(settings => settings.UserId == userId, ct);
+            if (entity is null)
+            {
+                entity = new UserSettings { UserId = userId };
+                _settingsDb.UserSettings.Add(entity);
+            }
+
+            entity.DisabledFinancialToolScopes = scopes;
+            entity.UpdatedAt = DateTime.UtcNow;
+            await _settingsDb.SaveChangesAsync(ct);
+        }
+
+        /// <inheritdoc />
         public async Task<bool?> GetOpenLastChatAsync(CancellationToken ct = default)
         {
             return await _settingsDb.UserSettings
