@@ -1,3 +1,4 @@
+import type { AppColors } from '../../../theme/appTheme';
 import type { TransactionRecord, TransactionSort, TransactionSummary } from '../models/TransactionApiTypes';
 
 export function ledgerRowKey(transaction: TransactionRecord): string {
@@ -45,6 +46,13 @@ export function ledgerAmount(transaction: TransactionRecord): { amount: number |
     return { amount: 0, direction: 'unknown' };
   }
   return { amount: null, direction: 'unknown' };
+}
+
+export function transactionAmountColor(
+  direction: 'in' | 'out' | 'unknown',
+  colors: Pick<AppColors, 'positive' | 'error' | 'text'>,
+): string {
+  return direction === 'in' ? colors.positive : direction === 'out' ? colors.error : colors.text;
 }
 
 export function ledgerSummary(summaries: TransactionSummary[], name: 'in' | 'out' | 'fees'): TransactionSummary | undefined {

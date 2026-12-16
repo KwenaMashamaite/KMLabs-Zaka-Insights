@@ -13,7 +13,7 @@ import { TransactionRecord } from '../../models/TransactionApiTypes';
 import { TransactionStackParamList } from '../../models/TransactionNavigation';
 import { ITransactionsApiClient } from '../../services/ITransactionsApiClient';
 import { formatDate, formatMoney } from '../../viewmodels/transactionFormatting';
-import { ledgerAccountSuffix, ledgerAmount } from '../../viewmodels/transactionLedgerPresentation';
+import { ledgerAccountSuffix, ledgerAmount, transactionAmountColor } from '../../viewmodels/transactionLedgerPresentation';
 import { useEditTransactionDescriptionViewModel } from '../../viewmodels/useEditTransactionDescriptionViewModel';
 import { useTransactionChanges } from '../TransactionChanges';
 import { SelectablePanel } from '../../../../shared/components/SelectablePanel';
@@ -67,7 +67,7 @@ export function EditTransactionDescriptionView({ client, navigation, transaction
       <Panel style={local.summary}>
         <View style={local.summaryRow}>
           <Text style={[local.name, { color: colors.text }]}>{transaction.nameOverride || transaction.descriptionOverride || transaction.description}</Text>
-          <Text style={[local.amount, { color: amount.direction === 'in' ? colors.positive : colors.text }]}>{signedAmount}</Text>
+          <Text style={[local.amount, { color: transactionAmountColor(amount.direction, colors) }]}>{signedAmount}</Text>
         </View>
         <Text style={[typography.caption, { color: colors.muted }]}>
           {[formatDate(transaction.date), transaction.provider, ledgerAccountSuffix(transaction.accountNumber)].filter(Boolean).join(' · ')}

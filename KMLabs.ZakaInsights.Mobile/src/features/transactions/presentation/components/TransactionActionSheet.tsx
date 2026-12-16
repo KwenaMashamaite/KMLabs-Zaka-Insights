@@ -17,7 +17,7 @@ import { availableTransactionActions, transactionActionDestination, TransactionA
 import { useTransactionActionsViewModel } from '../../viewmodels/useTransactionActionsViewModel';
 import { useTransactionRequestState } from '../../viewmodels/useTransactionRequestState';
 import { formatDate, formatMoney } from '../../viewmodels/transactionFormatting';
-import { ledgerAccountSuffix, ledgerAmount, ledgerRowKey } from '../../viewmodels/transactionLedgerPresentation';
+import { ledgerAccountSuffix, ledgerAmount, ledgerRowKey, transactionAmountColor } from '../../viewmodels/transactionLedgerPresentation';
 import { SelectablePanel } from '../../../../shared/components/SelectablePanel';
 import type { TransactionChangeKind } from '../TransactionChanges';
 
@@ -130,7 +130,7 @@ export function TransactionActionSheet({ client, transaction, onClose, onNavigat
           <Panel style={layout.summary}>
             <View style={layout.summaryRow}>
               <Text style={[layout.name, { color: colors.text }]}>{name}</Text>
-              <Text style={[layout.amount, { color: amount.direction === 'in' ? colors.positive : colors.text }]}>{signedAmount}</Text>
+              <Text style={[layout.amount, { color: transactionAmountColor(amount.direction, colors) }]}>{signedAmount}</Text>
             </View>
             <Text style={[typography.caption, { color: colors.muted }]}>{formatDate(selected.date)} · {selected.provider} · {ledgerAccountSuffix(selected.accountNumber)}</Text>
             {selected.fee != null ? <Text style={[typography.caption, { color: colors.muted }]}>Fee {formatMoney(selected.fee)}</Text> : null}
@@ -146,10 +146,13 @@ export function TransactionActionSheet({ client, transaction, onClose, onNavigat
           {request.isLoading ? <Text style={[typography.body, { color: colors.muted }]}>Loading split lines…</Text> : null}
           {request.error ? <FeedbackNotice title="Couldn’t load split lines" message="Check your connection and try again." actionLabel="Try again" onAction={() => void openLines()} /> : null}
           {!request.isLoading && !request.error && lines.length === 0 ? <Text style={[typography.body, { color: colors.muted }]}>No split lines were found.</Text> : null}
-          {!request.isLoading && !request.error ? lines.map((line) => (
-            <SheetAction key={ledgerRowKey(line)} icon="receipt" label={line.nameOverride || line.descriptionOverride || line.description}
-              hint={formatMoney(ledgerAmount(line).amount)} onPress={() => { setSelected(line); backToActions(); }} />
-          )) : null}
+          {!request.isLoading && !request.error ? lines.map((line) => {
+            const value = ledgerAmount(line);
+            const sign = value.direction === 'in' ? '+' : value.direction === 'out' ? '−' : '';
+            return <SheetAction key={ledgerRowKey(line)} icon="receipt" label={line.nameOverride || line.descriptionOverride || line.description}
+              value={{ label: sign + formatMoney(value.amount), color: transactionAmountColor(value.direction, colors) }}
+              onPress={() => { setSelected(line); backToActions(); }} />;
+          }) : null}
         </>
       ) : (
         <SelectablePanel multiple label="Also revert matching transactions"

@@ -7,15 +7,16 @@ interface SheetActionProps {
   icon: ControlIconName;
   label: string;
   hint?: string;
+  value?: { label: string; color: string };
   onPress: () => void;
 }
 
-export function SheetAction({ icon, label, hint, onPress }: SheetActionProps) {
+export function SheetAction({ icon, label, hint, value, onPress }: SheetActionProps) {
   const { colors } = useAppTheme();
 
   return (
     <Pressable
-      accessibilityLabel={label}
+      accessibilityLabel={value ? `${label}, ${value.label}` : label}
       accessibilityHint={hint}
       accessibilityRole="button"
       onPress={onPress}
@@ -29,6 +30,7 @@ export function SheetAction({ icon, label, hint, onPress }: SheetActionProps) {
       </View>
       <View style={styles.copy}>
         <Text style={[styles.label, { color: colors.text }]}>{label}</Text>
+        {value ? <Text style={[styles.value, { color: value.color }]}>{value.label}</Text> : null}
         {hint ? <Text style={[styles.hint, { color: colors.muted }]}>{hint}</Text> : null}
       </View>
       <Text accessibilityElementsHidden importantForAccessibility="no" style={[styles.arrow, { color: colors.muted }]}>›</Text>
@@ -45,6 +47,7 @@ const styles = StyleSheet.create({
   icon: { alignItems: 'center', borderRadius: radius.sm, height: 36, justifyContent: 'center', width: 36 },
   copy: { flex: 1 },
   label: { ...typography.bodyLarge, fontWeight: '800' },
+  value: { ...typography.body, fontWeight: '800', fontVariant: ['tabular-nums'] },
   hint: typography.caption,
   arrow: { fontSize: 24 },
 });
