@@ -154,6 +154,9 @@ namespace KMLabs.ZakaInsights.DataAccess.Settings.Migrations
                         .HasColumnType("boolean")
                         .HasDefaultValue(false);
 
+                    b.Property<bool?>("OpenLastFinancialChat")
+                        .HasColumnType("boolean");
+
                     b.Property<string>("ProtectedDocumentPassword")
                         .HasMaxLength(2000)
                         .HasColumnType("character varying(2000)");

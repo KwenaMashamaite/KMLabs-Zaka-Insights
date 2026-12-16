@@ -42,6 +42,16 @@ namespace KMLabs.ZakaInsights.Application.Interfaces
             UpdateNotificationSettingsRequest request,
             CancellationToken ct = default);
 
+        /// <summary>Gets the signed-in user's explicit choice for opening a conversation.</summary>
+        /// <param name="ct">Stops the settings read when cancelled.</param>
+        /// <returns>Null for app-default behavior, otherwise whether to reopen the last chat.</returns>
+        Task<bool?> GetOpenLastChatAsync(CancellationToken ct = default);
+
+        /// <summary>Saves how the signed-in user's Financial Chat opens.</summary>
+        /// <param name="openLastChat">Whether to reopen the last retained conversation.</param>
+        /// <param name="ct">Stops the settings update when cancelled.</param>
+        Task UpdateOpenLastChatAsync(bool openLastChat, CancellationToken ct = default);
+
         /// <summary>Gets whether the signed-in account has opted into automatic dictation sending.</summary>
         /// <param name="ct">Stops the settings query when cancelled.</param>
         /// <returns>True only when automatically sending is enabled for this account.</returns>
