@@ -48,6 +48,7 @@ import { InsightsOverviewView } from '../../insights/presentation/InsightsOvervi
 import { TransactionScopeView } from '../../transactions/presentation/screens/TransactionFiltersView';
 import type { TransactionFilterState } from '../../transactions/models/TransactionFilterState';
 import { useReducedMotion } from '../../../shared/motion/useReducedMotion';
+import { pageTransitionOptions } from '../../../shared/motion/pageTransitionOptions';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { AuthSession } from '../../auth/models/AuthSession';
 import { SalaryNavigator } from '../../salary/presentation/SalaryNavigator';
@@ -72,7 +73,7 @@ export function MoreNavigator({ session, onProfileSaved, onAccountDeleted }: Mor
   useEffect(() => () => disposeFinancialConversationSession(chatClient), [chatClient]);
   const reducedMotion = useReducedMotion();
   return (
-    <Stack.Navigator initialRouteName="Uploads" screenOptions={{ animation: reducedMotion ? 'none' : 'slide_from_right', headerShown: false }}>
+    <Stack.Navigator initialRouteName="Uploads" screenOptions={pageTransitionOptions(reducedMotion)}>
       <Stack.Screen name="Uploads">
         {() => <UploadsView session={session} />}
       </Stack.Screen>
