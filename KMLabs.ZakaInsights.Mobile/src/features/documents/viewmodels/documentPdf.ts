@@ -11,3 +11,10 @@ export function isDocumentPdf(bytes: ArrayBuffer): boolean {
   const data = new Uint8Array(bytes);
   return [37, 80, 68, 70, 45].every((byte, index) => data[index] === byte);
 }
+
+export function pdfExportName(name?: string): string {
+  const base = name?.split(/[\\/]/).pop()?.replace(/[\u0000-\u001f\u007f]/g, '').trim();
+  if (!base || base === '.' || base === '..') return 'ZakaInsights.pdf';
+  const stem = base.replace(/\.pdf$/i, '').slice(0, 180);
+  return (stem || 'ZakaInsights') + (base.match(/\.pdf$/i)?.[0] ?? '.pdf');
+}

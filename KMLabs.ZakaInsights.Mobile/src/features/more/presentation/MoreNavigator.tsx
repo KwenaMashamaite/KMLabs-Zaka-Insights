@@ -1,3 +1,5 @@
+import { LibraryPdfView } from '../../documents/presentation/LibraryPdfView';
+import { DocumentPdfClient } from '../../documents/services/DocumentPdfClient';
 import type { AccountIdentity } from '../../accounts/models/AccountIdentity';
 import { ReferencedTransactionsView } from '../../chat/presentation/ReferencedTransactionsView';
 import { DocumentSecurityView } from '../../settings/presentation/DocumentSecurityView';
@@ -56,9 +58,9 @@ interface MoreNavigatorProps {
 export function MoreNavigator({ session, onProfileSaved, onAccountDeleted }: MoreNavigatorProps) {
   const [removedAccount, setRemovedAccount] = useState<AccountIdentity>();
   const [insightsScope, setInsightsScope] = useState<TransactionFilterState>();
-  const { settingsClient, reportsClient, budgetClient, accountsClient, profileClient, passwordClient, chatClient, documentClient, creditClient, accountDetailsClient, tokenClient, loansClient } = useMemo(() => {
+  const { settingsClient, reportsClient, budgetClient, accountsClient, profileClient, passwordClient, chatClient, documentClient, documentPdfClient, creditClient, accountDetailsClient, tokenClient, loansClient } = useMemo(() => {
     const http = createAuthenticatedApiHttpClient(session.accessToken);
-    return { loansClient: new LoansClient(http), settingsClient: new SettingsReadClient(http), reportsClient: new BudgetReportsClient(http), budgetClient: new BudgetsApiClient(http), accountsClient: new TransactionsApiClient(http), profileClient: new ProfileApiClient(http, session.profile.id), passwordClient: new UploadsApiClient(http), chatClient: new FinancialChatClient(http), documentClient: new DocumentLibraryClient(http), tokenClient: new PersonalAccessTokenClient(http), accountDetailsClient: new AccountDetailsClient(http), creditClient: new CreditUtilizationClient(http) };
+    return { loansClient: new LoansClient(http), settingsClient: new SettingsReadClient(http), reportsClient: new BudgetReportsClient(http), budgetClient: new BudgetsApiClient(http), accountsClient: new TransactionsApiClient(http), profileClient: new ProfileApiClient(http, session.profile.id), passwordClient: new UploadsApiClient(http), chatClient: new FinancialChatClient(http), documentClient: new DocumentLibraryClient(http), documentPdfClient: new DocumentPdfClient(http), tokenClient: new PersonalAccessTokenClient(http), accountDetailsClient: new AccountDetailsClient(http), creditClient: new CreditUtilizationClient(http) };
   }, [session.accessToken, session.profile.id]);
   const reducedMotion = useReducedMotion();
   return (
@@ -113,7 +115,10 @@ export function MoreNavigator({ session, onProfileSaved, onAccountDeleted }: Mor
         return <ReferencedTransactionsView client={accountsClient} references={route.params.references} onBack={navigation.goBack}
           onOpen={(transaction) => tabs?.navigate('Transactions', { screen: 'Details', params: { transaction }, initial: false })} />;
       }}</Stack.Screen>
-      <Stack.Screen name="Documents">{({ navigation }) => <DocumentLibraryView client={documentClient} passwordClient={passwordClient} onBack={navigation.goBack} />}</Stack.Screen>
+      <Stack.Screen name="Documents">{({ navigation }) => <DocumentLibraryView client={documentClient} passwordClient={passwordClient}
+        onBack={navigation.goBack} onOpen={(document) => navigation.navigate('LibraryPdf', { document })} />}</Stack.Screen>
+      <Stack.Screen name="LibraryPdf">{({ navigation, route }) => <LibraryPdfView client={documentClient} pdf={documentPdfClient}
+        document={route.params.document} passwordClient={passwordClient} onBack={navigation.goBack} />}</Stack.Screen>
       <Stack.Screen name="Loans">{({ navigation }) => <LoansView client={loansClient} onBack={navigation.goBack} onUploads={() => navigation.navigate('Uploads')} />}</Stack.Screen>
       <Stack.Screen name="Accounts">{({ navigation }) => <AccountsPortfolioView client={accountsClient} onBack={navigation.goBack} removedAccount={removedAccount} onDismissRemoval={() => setRemovedAccount(undefined)}
         onCredit={(account) => navigation.navigate('CreditUtilization', account)}
