@@ -26,7 +26,7 @@ export function IntroView({ colors, styles: authStyles, themeMode, destination }
 
   return (
     <StartupLayout colors={colors} themeMode={themeMode}>
-      <IntroHeader colors={colors} />
+      <IntroHeader />
       <View
         style={styles.carousel}
         onLayout={(event) => {

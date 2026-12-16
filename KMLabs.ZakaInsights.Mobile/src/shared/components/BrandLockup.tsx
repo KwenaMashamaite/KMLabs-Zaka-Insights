@@ -2,19 +2,27 @@ import { Image, StyleSheet, Text, View } from 'react-native';
 import { useAppTheme } from '../../theme/AppThemeProvider';
 import { spacing, typography } from '../../theme/layoutTokens';
 
-export function BrandLockup() {
+interface BrandLockupProps {
+  markSize?: number;
+  stacked?: boolean;
+  isHeading?: boolean;
+}
+
+export function BrandLockup({ markSize = 34, stacked = false, isHeading = true }: BrandLockupProps = {}) {
   const { colors } = useAppTheme();
   return (
-    <View style={styles.lockup}>
+    <View style={[styles.lockup, stacked && styles.stacked]}>
       <Image accessibilityElementsHidden importantForAccessibility="no" resizeMode="contain"
-        source={require('../../../assets/splash-icon.png')} style={styles.mark} />
-      <Text accessibilityRole="header" style={[styles.name, { color: colors.text }]}>ZakaInsights</Text>
+        source={require('../../../assets/splash-icon.png')} style={[styles.mark, { width: markSize, height: markSize }]} />
+      <Text accessibilityRole={isHeading ? "header" : undefined} style={[styles.name, stacked && styles.stackedName, { color: colors.text }]}>ZakaInsights</Text>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  lockup: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flexGrow: 1, flexShrink: 1 },
-  mark: { width: 34, height: 34, flexShrink: 0 },
+  lockup: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flexShrink: 1 },
+  stacked: { flexDirection: 'column', gap: spacing.xs },
+  mark: { flexShrink: 0 },
   name: { ...typography.contentHeading, flexShrink: 1 },
+  stackedName: { ...typography.subtitle, textAlign: 'center' },
 });
