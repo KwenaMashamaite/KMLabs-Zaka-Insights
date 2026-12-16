@@ -74,7 +74,28 @@ public sealed class FinancialChatStreamTests
         {
             Assert.That(controller.Response.StatusCode, Is.EqualTo(403));
             Assert.That(output.Length, Is.Zero);
+            Assert.That(FinancialChatDiagnostics.IsReference(controller.Response.Headers[FinancialChatDiagnostics.Header].ToString()), Is.True);
         });
+    }
+
+    [Test]
+    public async Task JsonChat_FailureReturnsSafeServerReferenceNotIncomingOrExceptionContent()
+    {
+        using var output = new MemoryStream();
+        var agent = Substitute.For<IFinancialInsightsAgent>();
+        var request = new AgentChatRequest { Message = "private question" };
+        agent.RunAsync(request.Message, request.Images, request.SessionId, Arg.Any<CancellationToken>())
+            .Returns(Task.FromException<AgentChatResponse>(new InvalidOperationException("private balance")));
+        var controller = CreateController(agent, output);
+        controller.Request.Headers[FinancialChatDiagnostics.Header] = "private@example.com";
+
+        var response = await controller.Chat(request, CancellationToken.None);
+        var reference = controller.Response.Headers[FinancialChatDiagnostics.Header].ToString();
+
+        Assert.That(response.Result, Is.TypeOf<StatusCodeResult>());
+        Assert.That(((StatusCodeResult)response.Result!).StatusCode, Is.EqualTo(500));
+        Assert.That(FinancialChatDiagnostics.IsReference(reference), Is.True);
+        Assert.That(output.Length, Is.Zero);
     }
 
     private static AgentController CreateController(IFinancialInsightsAgent agent, Stream output)

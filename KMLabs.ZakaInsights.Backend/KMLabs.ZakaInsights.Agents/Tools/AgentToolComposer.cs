@@ -3,6 +3,7 @@ using KMLabs.ZakaInsights.Agents.Services;
 using KMLabs.ZakaInsights.Agents.Interfaces;
 using KMLabs.ZakaInsights.Application.Security;
 using Microsoft.Extensions.AI;
+using Microsoft.Extensions.Logging;
 
 namespace KMLabs.ZakaInsights.Agents.Tools;
 
@@ -15,6 +16,7 @@ public sealed class AgentToolComposer
     private readonly FinancialChatActivity _activity;
     private readonly FinancialToolOutcomeAdapter _outcomes;
     private readonly IAgentWriteApprovalGate? _writeApproval;
+    private readonly ILogger<AgentToolComposer>? _logger;
 
     /// <summary>Creates the interactive tool composer from registered providers and guards.</summary>
     /// <param name="toolProviders">DI-registered financial capability providers.</param>
@@ -26,13 +28,15 @@ public sealed class AgentToolComposer
     public AgentToolComposer(IEnumerable<IAgentToolProvider> toolProviders, IAgentPermissionService permissions,
         IInteractiveAgentUserContext currentUser,
         FinancialChatActivity activity, FinancialToolOutcomeAdapter outcomes,
-        IEnumerable<IAgentWriteApprovalGate>? writeApprovalGates = null)
+        IEnumerable<IAgentWriteApprovalGate>? writeApprovalGates = null,
+        ILogger<AgentToolComposer>? logger = null)
     {
         _toolProviders = toolProviders;
         _permissions = permissions;
         _currentUser = currentUser;
         _activity = activity;
         _outcomes = outcomes;
+        _logger = logger;
         var gates = writeApprovalGates?.Take(2).ToArray();
         _writeApproval = gates is [var gate] ? gate : null;
     }
@@ -91,7 +95,7 @@ public sealed class AgentToolComposer
 
                 return true;
             });
-            return (AITool)new OutcomeReportingFinancialFunction(secured, _outcomes);
+            return (AITool)new OutcomeReportingFinancialFunction(new DiagnosticFinancialFunction(secured, _logger), _outcomes);
         }).ToList();
     }
 

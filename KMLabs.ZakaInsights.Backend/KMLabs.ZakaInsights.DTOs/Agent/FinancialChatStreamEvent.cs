@@ -7,8 +7,10 @@ namespace KMLabs.ZakaInsights.DTOs.Agent;
 /// <param name="Stage">An allowlisted activity code, when applicable.</param>
 /// <param name="Reply">The same completed response returned by the JSON chat endpoint.</param>
 /// <param name="StatusCode">A client-safe HTTP-equivalent status on a terminal failure.</param>
+/// <param name="TraceReference">The support-safe server correlation reference on failures.</param>
 public sealed record FinancialChatStreamEvent(
     string Kind,
     string? Stage = null,
     AgentChatResponse? Reply = null,
-    int? StatusCode = null);
+    int? StatusCode = null,
+    string? TraceReference = null);

@@ -17,4 +17,5 @@ export interface FinancialChatTurn {
   groupApprovalResults?: string[];
   activityText?: string;
   statusCode?: number;
+  traceReference?: string;
 }

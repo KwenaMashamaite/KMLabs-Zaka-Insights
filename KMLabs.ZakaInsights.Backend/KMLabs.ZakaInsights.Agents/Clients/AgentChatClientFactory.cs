@@ -83,7 +83,7 @@ public sealed class AgentChatClientFactory : IAgentChatClientFactory
             endpoint.IsDefaultPort && string.IsNullOrEmpty(endpoint.UserInfo));
 
     private IChatClient Observe(IChatClient client, string provider, string model, string workload) =>
-        _usage is null ? client : new UsageReportingChatClient(client, _usage, provider, model, workload);
+        _usage is null ? client : new UsageReportingChatClient(client, _usage, provider, model, workload, _logger);
 
     private IChatClient CreateSelectedResponsesClient(FinancialChatProviderChoice selected)
     {

@@ -7,6 +7,18 @@ import { ApiHttpMethod } from './models/ApiHttpMethod';
 import { ApiHttpResponse } from './models/ApiHttpResponse';
 import { ApiHttpBinaryResponse } from './models/ApiHttpBinaryResponse';
 
+function chatReferenceHeaders(path: string): Record<string, string> {
+  if (path !== '/api/agent/chat' && path !== '/api/agent/chat/stream') return {};
+  try {
+    if (typeof globalThis.crypto?.getRandomValues !== 'function') return {};
+    const bytes = globalThis.crypto.getRandomValues(new Uint8Array(16));
+    const value = Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('');
+    return { 'X-Zaka-Chat-Ref': value };
+  } catch {
+    return {}; // The backend still creates a support reference.
+  }
+}
+
 export class ApiHttpClient {
   public constructor(private readonly interceptors: readonly IApiRequestInterceptor[]) {}
 
@@ -15,6 +27,7 @@ export class ApiHttpClient {
       body: body === undefined ? undefined : JSON.stringify(body),
       headers: {
         Accept: 'application/json',
+        ...chatReferenceHeaders(path),
         ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
       },
       method,
@@ -36,6 +49,7 @@ export class ApiHttpClient {
         ok: response.ok,
         status: response.status,
         statusText: response.statusText,
+        traceReference: response.headers.get('X-Zaka-Chat-Ref') ?? undefined,
       };
     } catch (error) {
       if (error instanceof Error && error.name === 'AbortError') {
@@ -53,7 +67,7 @@ export class ApiHttpClient {
   public async requestJsonLines(path: string, body: unknown, signal: AbortSignal) {
     const request = this.intercept({
       body: JSON.stringify(body),
-      headers: { Accept: 'application/x-ndjson', 'Content-Type': 'application/json' },
+      headers: { Accept: 'application/x-ndjson', 'Content-Type': 'application/json', ...chatReferenceHeaders(path) },
       method: 'POST',
       signal,
       url: this.buildApiUrl(path),

@@ -12,6 +12,7 @@ using KMLabs.ZakaInsights.Agents.Tools;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Logging;
 using KMLabs.ZakaInsights.Application.Interfaces;
 using KMLabs.ZakaInsights.Agents.Jobs;
 
@@ -136,7 +137,7 @@ namespace KMLabs.ZakaInsights.Agents.Extensions
                 provider.GetRequiredService<AgentWriteProposalStore>(), provider.GetRequiredService<IAgentPermissionService>(),
                 provider.GetServices<IAgentToolProvider>(),
                 provider.GetRequiredService<IInteractiveAgentUserContext>(), provider.GetRequiredService<IUserSettingsService>(),
-                provider.GetRequiredService<TimeProvider>()));
+                provider.GetRequiredService<TimeProvider>(), provider.GetRequiredService<ILogger<FinancialChatWriteApprovalService>>()));
             services.AddScoped<IAgentWriteApprovalGate>(provider => provider.GetRequiredService<FinancialChatWriteApprovalService>());
             services.AddScoped<AgentToolComposer>();
             services.AddScoped<FinancialDataAgentFactory>();

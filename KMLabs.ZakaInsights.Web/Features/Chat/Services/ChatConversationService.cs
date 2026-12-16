@@ -454,9 +454,9 @@ namespace KMLabs.ZakaInsights.Web.Features.Chat.Services
 
         private static string GetCustomerErrorMessage(Exception exception)
         {
-            return string.IsNullOrWhiteSpace(exception.Message)
-                ? "ZakaInsights could not complete this response. Please try again."
-                : exception.Message;
+            return exception is FinancialChatClientException
+                ? exception.Message
+                : "ZakaInsights could not complete this response. Please try again.";
         }
 
         private void NotifyStateChanged()
