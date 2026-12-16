@@ -31,6 +31,7 @@ public sealed class ZakaInsightsAgentFactory
     private readonly FinancialDataAgentFactory _financialDataAgentFactory;
     private readonly FinancialAdvisorAgentFactory _financialAdvisorAgentFactory;
     private readonly ExternalResearchTool _externalResearchTool;
+    private readonly CurrentDateTimeTool _currentDateTimeTool;
     private readonly ExternalResearchOptions _externalResearchOptions;
     private readonly IUserSettingsService _userSettingsService;
     private readonly SessionChatHistoryProvider _historyProvider;
@@ -45,6 +46,7 @@ public sealed class ZakaInsightsAgentFactory
     /// <param name="financialDataAgentFactory">The factory for the read-only data specialist.</param>
     /// <param name="financialAdvisorAgentFactory">The factory for the restricted guidance specialist.</param>
     /// <param name="externalResearchTool">The constrained public-information research tool.</param>
+    /// <param name="currentDateTimeTool">The always-available, read-only system clock tool.</param>
     /// <param name="externalResearchOptions">The market and currency enforced for external research.</param>
     /// <param name="userSettingsService">The service used to enforce the user's optional AI capabilities.</param>
     /// <param name="historyProvider">The provider that restores and persists customer conversation history.</param>
@@ -56,6 +58,7 @@ public sealed class ZakaInsightsAgentFactory
         FinancialDataAgentFactory financialDataAgentFactory,
         FinancialAdvisorAgentFactory financialAdvisorAgentFactory,
         ExternalResearchTool externalResearchTool,
+        CurrentDateTimeTool currentDateTimeTool,
         IOptions<ExternalResearchOptions> externalResearchOptions,
         IUserSettingsService userSettingsService,
         SessionChatHistoryProvider historyProvider,
@@ -67,6 +70,7 @@ public sealed class ZakaInsightsAgentFactory
         _financialDataAgentFactory = financialDataAgentFactory;
         _financialAdvisorAgentFactory = financialAdvisorAgentFactory;
         _externalResearchTool = externalResearchTool;
+        _currentDateTimeTool = currentDateTimeTool;
         _externalResearchOptions = externalResearchOptions.Value;
         _userSettingsService = userSettingsService;
         _historyProvider = historyProvider;
@@ -87,6 +91,7 @@ public sealed class ZakaInsightsAgentFactory
         var dataAgent = _financialDataAgentFactory.Create();
         var tools = new List<AITool>
         {
+            _currentDateTimeTool.Create(),
             dataAgent.AsAIFunction(new AIFunctionFactoryOptions
             {
                 Name = "RetrieveFinancialFacts",
