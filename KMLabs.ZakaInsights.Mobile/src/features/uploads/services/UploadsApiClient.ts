@@ -5,7 +5,7 @@ import { DocumentPasswordStatus, UpdateDocumentPasswordRequest, UploadApiRespons
 import { IUploadsApiClient } from './IUploadsApiClient';
 import { parseUploadAcknowledgement } from './uploadBatch';
 import { queueFileType } from '../models/uploadQueue';
-import { supportsUploadProvider } from '../models/uploadOptions';
+import { uploadImportPath } from '../models/uploadOptions';
 
 export class UploadsApiError extends Error {
   public readonly statusCode: number;
@@ -29,11 +29,14 @@ export class UploadsApiClient implements IUploadsApiClient {
   }
 
   public async requestDocumentPasswordResetCode(signal: AbortSignal): Promise<string> {
-    return (await this.request<boolean>('/api/settings/document-password/reset-code', 'POST', {}, signal)).message;
+    const response = await this.request<boolean>('/api/settings/document-password/reset-code', 'POST', {}, signal);
+    if (response.data !== true) throw new Error('The one-time code request was not confirmed.');
+    return response.message;
   }
 
   public async uploadFile(mode: UploadMode, providerId: string, file: UploadFile, signal: AbortSignal): Promise<UploadFileResult> {
-    if (!supportsUploadProvider(mode, providerId)) throw new UploadsApiError('This provider does not support the selected upload type.', 400);
+    const path = uploadImportPath(mode, providerId);
+    if (!path) throw new UploadsApiError('This provider does not support the selected upload type.', 400);
     const type = queueFileType(mode, file);
     if (!type) throw new UploadsApiError('This file format is not supported for the selected upload type.', 400);
     const formData = new FormData();
@@ -43,20 +46,8 @@ export class UploadsApiClient implements IUploadsApiClient {
       type,
     } as unknown as Blob);
 
-    const response = await this.requestMultipart(this.getUploadPath(mode, providerId), formData, signal);
+    const response = await this.requestMultipart(path, formData, signal);
     return { fileName: file.name, success: response.success, message: response.message };
-  }
-
-  private getUploadPath(mode: UploadMode, providerId: string): string {
-    if (mode === 'statements') {
-      return `/api/${encodeURIComponent(providerId)}-bank/statements/import/pdf`;
-    }
-
-    if (mode === 'transactions') {
-      return `/api/${encodeURIComponent(providerId)}-bank/transactions/import/csv`;
-    }
-
-    return `/api/salary/payslips/import/${encodeURIComponent(providerId)}`;
   }
 
   private async request<T>(path: string, method: 'GET' | 'POST' | 'PUT', body: unknown, signal: AbortSignal): Promise<UploadApiResponse<T>> {

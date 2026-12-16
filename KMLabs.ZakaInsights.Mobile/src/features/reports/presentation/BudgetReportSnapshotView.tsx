@@ -1,0 +1,154 @@
+import { useCallback, useRef, useState } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
+import { ActionButton } from '../../../shared/components/ActionButton';
+import { BottomSheet } from '../../../shared/components/BottomSheet';
+import { Panel } from '../../../shared/components/Panel';
+import { Screen } from '../../../shared/components/Screen';
+import { ScreenHeader } from '../../../shared/components/ScreenHeader';
+import { SegmentedTabs } from '../../../shared/components/SegmentedTabs';
+import { BudgetHealthAnalysis } from './BudgetHealthAnalysis';
+import { SelectField } from '../../../shared/components/SelectField';
+import { SheetAction } from '../../../shared/components/SheetAction';
+import { FeedbackNotice, loadFailureCopy } from '../../../shared/feedback/FeedbackNotice';
+import { LoadBoundary } from '../../../shared/feedback/LoadBoundary';
+import { classifyLoadFailure } from '../../../shared/feedback/LoadController';
+import { useLoadBoundary } from '../../../shared/feedback/useLoadBoundary';
+import { useLoadRefreshControl } from '../../../shared/feedback/useLoadRefreshControl';
+import { useAppTheme } from '../../../theme/AppThemeProvider';
+import { spacing, typography } from '../../../theme/layoutTokens';
+import type { Budget } from '../../budgets/models/Budget';
+import type { BudgetItem } from '../../budgets/models/BudgetItem';
+import type { IBudgetsApiClient } from '../../budgets/services/IBudgetsApiClient';
+import type { ReportPeriod } from '../models/ReportPeriod';
+import type { BudgetReportsClient } from '../services/BudgetReportsClient';
+import { budgetReportSnapshot } from '../viewmodels/budgetReportSnapshot';
+
+interface BudgetReportSnapshotViewProps {
+  client: BudgetReportsClient;
+  budgets: Pick<IBudgetsApiClient, 'getBudgets' | 'getBudgetItems'>;
+  onBack: () => void;
+  onHistory: () => void;
+  onOpenBudget: (budget: Budget, item?: BudgetItem) => void;
+}
+
+const money = new Intl.NumberFormat('en-ZA', { style: 'currency', currency: 'ZAR' });
+const month = new Intl.DateTimeFormat('en-ZA', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+const monthLabel = (date: string) => month.format(new Date(date.slice(0, 7) + '-01T12:00:00Z'));
+const periodLabel = ({ periodStartDate, periodEndDate }: ReportPeriod) => periodStartDate.slice(0, 10) + ' to ' + periodEndDate.slice(0, 10);
+
+export function BudgetReportSnapshotView({ client, budgets, onBack, onHistory, onOpenBudget }: BudgetReportSnapshotViewProps) {
+  const { colors } = useAppTheme();
+  const [mode, setMode] = useState<'snapshot' | 'analysis'>('snapshot');
+  const requested = useRef<ReportPeriod | undefined>(undefined);
+  const [picker, setPicker] = useState<'month' | 'period'>();
+  const [pendingMonth, setPendingMonth] = useState<string>();
+  const [opening, setOpening] = useState<number | 'budget'>();
+  const locking = useRef(false);
+  const [openError, setOpenError] = useState<string>();
+  const load = useCallback((signal: AbortSignal) => client.getSnapshot(requested.current, signal), [client]);
+  const state = useLoadBoundary('budget-report-snapshot', load);
+  const refresh = () => { void state.refresh(); };
+  const refreshControl = useLoadRefreshControl(state.activity, refresh);
+  const periods = state.data?.periods ?? [];
+  const selected = periods.find((row) => row.id === state.data?.selectedPeriodId
+    && row.month.slice(0, 10) === state.data.selectedPeriodMonth?.slice(0, 10));
+  const months = [...new Set(periods.map((row) => row.month.slice(0, 7)))].sort().reverse();
+  const effectiveMonth = pendingMonth ?? selected?.month.slice(0, 7);
+  const visiblePeriods = periods.filter((row) => !effectiveMonth || row.month.slice(0, 7) === effectiveMonth);
+  const now = new Date();
+  const today = [now.getFullYear(), String(now.getMonth() + 1).padStart(2, '0'), String(now.getDate()).padStart(2, '0')].join('-');
+  const summary = budgetReportSnapshot(state.data?.selectedPeriodItems ?? [],
+    !!selected && selected.periodStartDate.slice(0, 10) <= today && today <= selected.periodEndDate.slice(0, 10));
+
+  function choose(row: ReportPeriod) {
+    if (state.activity !== 'idle') return;
+    requested.current = row;
+    setPicker(undefined);
+    setPendingMonth(undefined);
+    setOpenError(undefined);
+    refresh();
+  }
+
+  async function openBudget(itemId?: number) {
+    if (!selected || locking.current || state.activity !== 'idle') return;
+    locking.current = true;
+    setOpening(itemId ?? 'budget');
+    setOpenError(undefined);
+    try {
+      const signal = new AbortController().signal;
+      const period = selected.month.slice(0, 10);
+      const [budgetsForUser, items] = await Promise.all([budgets.getBudgets(signal),
+        itemId == null ? Promise.resolve([]) : budgets.getBudgetItems(period, undefined, signal)]);
+      const exact = budgetsForUser.find((entry) => entry.id === selected.id && entry.month.slice(0, 10) === period);
+      const item = items.find((entry) => entry.id === itemId && entry.budgetId === selected.id && entry.budgetMonth?.slice(0, 10) === period);
+      if (!exact || (itemId != null && !item)) throw new Error('Budget unavailable.');
+      onOpenBudget(exact, item);
+    } catch (failure) {
+      setOpenError(loadFailureCopy(classifyLoadFailure(failure), false));
+    } finally {
+      locking.current = false;
+      setOpening(undefined);
+    }
+  }
+
+  return (
+    <Screen backdrop="home" header={<ScreenHeader title="Budget reports" subtitle="Monthly snapshot" onBack={onBack}
+      action={<ActionButton label="History" variant="secondary" onPress={onHistory} />} />} refreshControl={refreshControl}>
+      <View style={styles.stack}>
+        <SegmentedTabs label="Budget report view" value={mode} onChange={setMode}
+          options={[{ value: 'snapshot', label: 'Snapshot' }, { value: 'analysis', label: 'Analysis' }]} />
+        <SelectField label="Report month" value={selected ? monthLabel(selected.month) : 'No report month'} expanded={picker === 'month'}
+          disabled={!months.length || state.activity !== 'idle' || opening !== undefined} onPress={() => setPicker('month')} />
+        <SelectField label="Salary period" value={selected ? periodLabel(selected) : 'No salary period'} expanded={picker === 'period'}
+          disabled={!periods.length || state.activity !== 'idle' || opening !== undefined}
+          onPress={() => { setPendingMonth(undefined); setPicker('period'); }} />
+        <LoadBoundary state={state} loadingLabel="Loading budget report" failureTitle="Couldn’t load budget report" empty={!selected}
+          emptyTitle="No budget periods" emptyMessage="Create a budget period to see its report here." onRetry={refresh}>
+          <View style={styles.stack}>
+            {!state.data?.selectedPeriodItems.length ? <FeedbackNotice title="No report activity"
+              message="This budget period has no reportable budget items yet." tone="info" variant="panel" /> : mode === 'analysis'
+              ? <BudgetHealthAnalysis rows={state.data.selectedPeriodItems} opening={opening} openError={openError}
+                canOpen={opening === undefined && state.activity === 'idle'} onOpen={(id) => void openBudget(id)} /> : <>
+              <Panel style={styles.stack}>
+                <Text accessibilityRole="header" style={[typography.contentHeading, { color: colors.text }]}>{summary.health ?? 'Budget usage'}</Text>
+                {[
+                  ['Target', money.format(summary.target)], ['Spent', money.format(summary.spent)], ['Variance', money.format(summary.variance)],
+                  ['Usage', summary.usage.toLocaleString('en-ZA', { maximumFractionDigits: 1 }) + '%'],
+                ].map(([label, value]) => <View key={label} style={styles.row}>
+                  <Text style={[typography.body, { color: colors.muted }]}>{label}</Text>
+                  <Text style={[typography.compactLabel, { color: colors.text }]}>{value}</Text>
+                </View>)}
+                <View style={[styles.track, { backgroundColor: colors.surfaceRaised }]}>
+                  <View style={[styles.track, { width: `${Math.min(100, Math.max(0, summary.usage))}%` as const, backgroundColor: colors.positive }]} />
+                </View>
+              </Panel>
+              {summary.priority.length ? <Text accessibilityRole="header" style={[typography.contentHeading, { color: colors.text }]}>Priority items</Text> : null}
+              {summary.priority.map((item) => <Panel key={item.budgetItemId} style={styles.stack}>
+                <Text style={[typography.contentHeading, { color: colors.text }]}>{item.name}</Text>
+                <Text style={[typography.body, { color: colors.muted }]}>{money.format(item.spent)} spent · {money.format(item.target)} target</Text>
+                <Text style={[typography.caption, { color: colors.muted }]}>{money.format(item.variance)} variance · {item.usagePercent.toLocaleString('en-ZA', { maximumFractionDigits: 1 })}% used</Text>
+                <ActionButton label="Open budget item" variant="secondary" busy={opening === item.budgetItemId}
+                  disabled={opening !== undefined || state.activity !== 'idle'} onPress={() => void openBudget(item.budgetItemId)} />
+              </Panel>)}
+            </>}
+            {selected ? <ActionButton label="Open this budget period" variant="secondary" busy={opening === 'budget'}
+              disabled={opening !== undefined || state.activity !== 'idle'} onPress={() => void openBudget()} /> : null}
+            {openError ? <FeedbackNotice title="Couldn’t open the budget" message={openError} /> : null}
+          </View>
+        </LoadBoundary>
+      </View>
+      {picker ? <BottomSheet visible title={picker === 'month' ? 'Select report month' : 'Choose salary period'} onClose={() => setPicker(undefined)}>
+        {picker === 'month' ? months.map((key) => <SheetAction key={key} icon="receipt" label={monthLabel(key)} onPress={() => {
+          const inMonth = periods.filter((row) => row.month.slice(0, 7) === key);
+          if (inMonth.length === 1) choose(inMonth[0]); else { setPendingMonth(key); setPicker('period'); }
+        }} />) : visiblePeriods.map((row) => <SheetAction key={row.id + ':' + row.month} icon="receipt" label={periodLabel(row)}
+          hint={monthLabel(row.month)} onPress={() => choose(row)} />)}
+      </BottomSheet> : null}
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  stack: { gap: spacing.md }, row: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, justifyContent: 'space-between' },
+  track: { height: 5, borderRadius: 3, overflow: 'hidden' },
+});

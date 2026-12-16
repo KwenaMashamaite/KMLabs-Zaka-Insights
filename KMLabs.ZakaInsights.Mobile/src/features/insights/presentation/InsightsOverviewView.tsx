@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { ActionButton } from '../../../shared/components/ActionButton';
 import { BottomSheet } from '../../../shared/components/BottomSheet';
@@ -13,6 +13,8 @@ import { useLoadRefreshControl } from '../../../shared/feedback/useLoadRefreshCo
 import { createAuthenticatedApiHttpClient } from '../../../shared/http/apiHttpClientFactory';
 import { useAppTheme } from '../../../theme/AppThemeProvider';
 import { spacing, typography } from '../../../theme/layoutTokens';
+import type { TransactionFilterState } from '../../transactions/models/TransactionFilterState';
+import { createTransactionFilter, formatTransactionPeriod, monthKey } from '../../transactions/viewmodels/transactionFormatting';
 import type { AuthSession } from '../../auth/models/AuthSession';
 import { InsightsOverviewClient, InsightsSnapshot } from '../services/InsightsOverviewClient';
 import { financialMovement, financialPosition } from '../viewmodels/insightsOverviewData';
@@ -22,21 +24,33 @@ interface InsightsOverviewViewProps {
   onBack: () => void;
   onOpenBudgets: () => void;
   onOpenSavings: () => void;
-  onOpenTransactions: (month: string) => void;
+  scope?: TransactionFilterState;
+  onBreakdown: (filter: TransactionFilterState) => void;
+  onFilters: (filter: TransactionFilterState) => void;
+  onOpenTransactions: (filter: TransactionFilterState) => void;
   onOpenUploads: () => void;
 }
 
 const money = (value: number | null) => value === null ? 'Unavailable'
   : `R${value.toLocaleString('en-ZA', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
-export function InsightsOverviewView({ session, onBack, onOpenBudgets, onOpenSavings, onOpenTransactions, onOpenUploads }: InsightsOverviewViewProps) {
+export function InsightsOverviewView({ session, onBack, onOpenBudgets, onOpenSavings, onOpenTransactions, onOpenUploads, scope, onFilters, onBreakdown }: InsightsOverviewViewProps) {
   const { colors } = useAppTheme();
   const [sheet, setSheet] = useState<'status' | 'debt' | 'mode' | 'agent' | null>(null);
   const client = useMemo(() => new InsightsOverviewClient(createAuthenticatedApiHttpClient(session.accessToken)), [session.accessToken]);
-  const load = useCallback((signal: AbortSignal, previous: InsightsSnapshot | undefined) => client.load(signal, previous), [client]);
+  const activeScope = useRef(scope);
+  activeScope.current = scope;
+  const load = useCallback((signal: AbortSignal, previous: InsightsSnapshot | undefined) => client.load(signal, previous, activeScope.current), [client]);
   const state = useLoadBoundary('financial-insights-overview', load);
   const refresh = () => { void state.refresh(); };
   const refreshControl = useLoadRefreshControl(state.activity, refresh);
+  const previousScope = useRef(scope);
+  useEffect(() => {
+    if (previousScope.current !== scope) {
+      previousScope.current = scope;
+      void state.refresh();
+    }
+  }, [scope, state.refresh]);
   const snapshot = state.data;
   const position = financialPosition(snapshot?.accounts, snapshot?.loans,
     !!snapshot?.unavailable.some((source) => source === 'accounts' || source === 'loans'));
@@ -49,8 +63,7 @@ export function InsightsOverviewView({ session, onBack, onOpenBudgets, onOpenSav
       : movement.moneyOut > movement.moneyIn ? 'Above income' : 'Within income';
   const empty = snapshot?.accounts?.length === 0 && !snapshot.unavailable.length && position.debt === 0 &&
     snapshot.goals?.length === 0 && snapshot.budget?.active === null;
-  const period = snapshot?.month ? new Date(snapshot.month + '-01T00:00:00Z').toLocaleDateString('en-ZA',
-    { month: 'long', year: 'numeric', timeZone: 'UTC' }) : '';
+  const period = snapshot?.scope ? formatTransactionPeriod(snapshot.scope, true) : '';
 
   return (
     <Screen edges={['top', 'left', 'right']} header={<ScreenHeader showBrand title="Insights" subtitle="Financial overview" onBack={onBack}
@@ -72,11 +85,15 @@ export function InsightsOverviewView({ session, onBack, onOpenBudgets, onOpenSav
             {position.net === null ? <Text style={[typography.caption, { color: colors.muted }]}>All three figures are needed for a reliable net position.</Text> : null}
           </Panel>
           <Panel style={styles.stack}>
-            <Text accessibilityRole="header" style={[typography.contentHeading, { color: colors.text }]}>This month · {period}</Text>
+            <Text accessibilityRole="header" style={[typography.contentHeading, { color: colors.text }]}>Cash flow · {period}</Text>
+            <ActionButton label="Filters and sort" icon="search" variant="secondary"
+              onPress={() => onFilters(scope ?? snapshot?.scope ?? createTransactionFilter(monthKey(new Date())))} />
             <Metric label="Money in" value={movement.moneyIn} />
             <Metric label="Money out" value={movement.moneyOut} />
             <Metric label="Net movement" value={movement.net} />
           </Panel>
+          <SheetAction icon="chart" label="Category breakdown" hint="Review scoped money in, money out and fees"
+            onPress={() => onBreakdown(scope ?? snapshot?.scope ?? createTransactionFilter(monthKey(new Date())))} />
           <SheetAction icon="chart" label="Current financial status" hint="Budget, savings, debt and cash flow"
             onPress={() => setSheet('status')} />
         </View>
@@ -89,7 +106,7 @@ export function InsightsOverviewView({ session, onBack, onOpenBudgets, onOpenSav
           {snapshot?.loans ? <SheetAction icon="bank" label="Debt status" hint={position.debt ? 'Outstanding' : 'Clear'}
             onPress={() => setSheet('debt')} /> : <FeedbackNotice title="Debt status unavailable" tone="info" compact />}
           <SheetAction icon="chart" label="Cash flow" hint={movementStatus} onPress={() => {
-            if (snapshot?.month) { setSheet(null); onOpenTransactions(snapshot.month); }
+            if (snapshot?.scope) { setSheet(null); onOpenTransactions(snapshot.scope); }
           }} />
         </View>
       </BottomSheet>

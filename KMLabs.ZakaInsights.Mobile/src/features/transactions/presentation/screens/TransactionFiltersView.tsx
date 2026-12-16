@@ -42,6 +42,21 @@ const flowOptions: Array<{ value: 'All' | TransactionFlow; label: string }> = [
 type FilterSheet = 'banks' | 'accounts' | 'period' | 'sort';
 
 export function TransactionFiltersView({ client, navigation, filter }: TransactionFiltersViewProps) {
+  return <TransactionScopeView client={client} filter={filter} onCancel={navigation.goBack}
+    onApply={(next) => navigation.popTo('Ledger', { filter: next })} />;
+}
+
+interface TransactionScopeViewProps {
+  client: ITransactionsApiClient;
+  filter: TransactionFilterState;
+  title?: string;
+  eyebrow?: string;
+  onCancel: () => void;
+  onApply: (filter: TransactionFilterState) => void;
+}
+
+export function TransactionScopeView({ client, filter, title = 'Filter transactions', eyebrow = 'Transactions',
+  onCancel, onApply }: TransactionScopeViewProps) {
   const { colors } = useAppTheme();
   const viewModel = useTransactionFiltersViewModel(client, filter);
   const [sheet, setSheet] = useState<FilterSheet | null>(null);
@@ -66,7 +81,7 @@ export function TransactionFiltersView({ client, navigation, filter }: Transacti
   const apply = () => {
     const next = viewModel.apply();
     if (next) {
-      navigation.popTo('Ledger', { filter: next });
+      onApply(next);
     }
   };
   const clearBalance = () => update({
@@ -77,10 +92,10 @@ export function TransactionFiltersView({ client, navigation, filter }: Transacti
 
   return (
     <Screen backdrop="home" refreshControl={refreshControl}
-      header={<ScreenHeader eyebrow="Transactions" title="Filter transactions" subtitle="Changes apply when you tap Apply filters." onBack={() => navigation.goBack()} />}
+      header={<ScreenHeader eyebrow={eyebrow} title={title} subtitle="Changes apply when you tap Apply filters." onBack={onCancel} />}
       footer={
         <View style={styles.actions}>
-          <ActionButton label="Cancel" variant="secondary" onPress={() => navigation.goBack()} style={styles.secondary} />
+          <ActionButton label="Cancel" variant="secondary" onPress={onCancel} style={styles.secondary} />
           <ActionButton label="Apply filters" disabled={!ready || Object.keys(viewModel.errors).length > 0} onPress={apply} style={styles.primary} />
         </View>
       }>

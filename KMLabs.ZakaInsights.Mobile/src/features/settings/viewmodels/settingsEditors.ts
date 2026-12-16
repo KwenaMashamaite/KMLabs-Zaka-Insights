@@ -1,0 +1,66 @@
+import { chatRetentionPreferences } from './chatRetention';
+import { reportGenerationPreferences, reportSectionPreferences } from './reportPreferences';
+import { aiPreferenceRequest } from './aiPreferenceRequest';
+import { emailPreferences } from './emailPreferences';
+import { budgetDeliveryRequest, payslipScheduleRequest } from './schedulePreferences';
+import type { SettingsEditorDefinition } from '../models/SettingsEditorDefinition';
+
+export const settingsEditors = {
+  email: emailPreferences,
+  payslipSchedule: {
+    title: 'Payslip reminders', subtitle: 'Schedule payslip and budget setup reminders', path: 'payslip-upload-reminders',
+    notice: 'Turning off reminders clears their custom schedule. Other email preferences are unchanged.',
+    showTimeZone: true,
+    fields: [
+      { key: 'enabled', label: 'Payslip upload reminders', description: 'Receive email reminders to upload a payslip and set up a budget.', kind: 'boolean' },
+      { key: 'dayOfMonth', label: 'Day of the month', kind: 'integer', min: 1, max: 31, visible: (values) => values.enabled === true },
+      { key: 'runAt', label: 'Time', kind: 'time', visible: (values) => values.enabled === true },
+      { key: 'frequencyDays', label: 'Repeat every (days)', kind: 'integer', min: 1, max: 2147483647, visible: (values) => values.enabled === true },
+      { key: 'maxTimes', label: 'Maximum reminders', kind: 'integer', min: 1, max: 2147483647, visible: (values) => values.enabled === true },
+    ],
+    toRequest: payslipScheduleRequest,
+  },
+  aiFeatures: {
+    title: 'AI features', subtitle: 'Choose what the assistant can do', path: 'ai',
+    notice: 'These choices apply to future replies only. They don’t change settings for saved conversations.',
+    fields: [
+      { key: 'financialAdvisorEnabled', label: 'Financial guidance', description: 'Allow AI-generated financial guidance.', kind: 'boolean' },
+      { key: 'externalResearchEnabled', label: 'Up-to-date information', description: 'Allow searches of public sources when needed.', kind: 'boolean' },
+    ],
+    toRequest: aiPreferenceRequest,
+  },
+  reportGeneration: reportGenerationPreferences,
+  reportSections: reportSectionPreferences(false),
+  budgetDelivery: {
+    title: 'Budget report delivery', subtitle: 'Automatic email delivery of budget reports', path: 'budget-document-delivery',
+    notice: 'A custom delivery date must be after the previous budget period closes and before the next period closes. Shorter months use the last calendar day.',
+    showTimeZone: true,
+    fields: [
+      { key: 'usesDefaultSchedule', label: 'Use default delivery schedule', kind: 'boolean' },
+      { key: 'defaultDayOfMonth', label: 'Default delivery day', kind: 'integer', readOnly: true, min: 1, max: 31,
+        visible: (values) => values.usesDefaultSchedule === true },
+      { key: 'defaultRunAt', label: 'Default delivery time', kind: 'time', readOnly: true,
+        visible: (values) => values.usesDefaultSchedule === true },
+      { key: 'dayOfMonth', label: 'Day of month', kind: 'choice',
+        choices: Array.from({ length: 31 }, (_, i) => ({ value: i + 1, label: 'Day ' + (i + 1) })),
+        visible: (values) => values.usesDefaultSchedule === false },
+      { key: 'runAt', label: 'Delivery time', kind: 'time', visible: (values) => values.usesDefaultSchedule === false },
+    ],
+    toRequest: budgetDeliveryRequest,
+    savedMessage: (values) => values.currentReportWillBeResent === true
+      ? 'Schedule saved. The server has rescheduled the report for the current closed period.'
+      : 'Delivery schedule saved.',
+  },
+  chatRetention: { ...chatRetentionPreferences, toRequest: aiPreferenceRequest },
+  transactions: {
+    title: 'Transaction preferences', subtitle: 'Display and transfer matching', path: 'financial',
+    notice: 'Matching changes how imported transfers are shown. Your personal rules and original transactions are not deleted.',
+    fields: [
+      { key: 'unprocessedTransactionsEnabled', label: 'Unprocessed transactions', description: 'Show transactions that haven’t been processed yet.', kind: 'boolean' },
+      { key: 'internalTransferMatchingEnabled', label: 'Internal transfer matching', description: 'Match eligible transfers within one bank.', kind: 'boolean' },
+      { key: 'crossBankTransferMatchingEnabled', label: 'Cross-bank transfer matching', description: 'Match eligible transfers across banks.', kind: 'boolean' },
+    ],
+  },
+} satisfies Record<string, SettingsEditorDefinition>;
+
+export type SettingsEditorId = keyof typeof settingsEditors;

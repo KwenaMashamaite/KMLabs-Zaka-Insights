@@ -1,0 +1,167 @@
+import { SavedConversationsView } from './SavedConversationsView';
+import { savedTranscriptTurns } from '../viewmodels/savedFinancialChat';
+import type { SavedFinancialChat } from '../models/SavedFinancialChat';
+import { BottomSheet } from '../../../shared/components/BottomSheet';
+import { pickChatAttachments } from '../services/pickChatAttachments';
+import type { ChatAttachment } from '../models/ChatAttachment';
+import { maximumChatImages } from '../viewmodels/chatAttachments';
+import { StructuredChatAnswer } from './StructuredChatAnswer';
+import type { FinancialDestination } from '../models/FinancialChatAnswer';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { Image, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActionButton } from '../../../shared/components/ActionButton';
+import { ConfirmationSheet } from '../../../shared/components/ConfirmationSheet';
+import { Panel } from '../../../shared/components/Panel';
+import { Screen } from '../../../shared/components/Screen';
+import { ScreenHeader } from '../../../shared/components/ScreenHeader';
+import { SheetAction } from '../../../shared/components/SheetAction';
+import { TextField } from '../../../shared/components/TextField';
+import { FeedbackNotice } from '../../../shared/feedback/FeedbackNotice';
+import { useLoadBoundary } from '../../../shared/feedback/useLoadBoundary';
+import { useLoadRefreshControl } from '../../../shared/feedback/useLoadRefreshControl';
+import { useAppTheme } from '../../../theme/AppThemeProvider';
+import { spacing, typography } from '../../../theme/layoutTokens';
+import type { FinancialChatClient } from '../services/FinancialChatClient';
+import { FinancialConversation } from '../viewmodels/FinancialConversation';
+
+const prompts = ['Where did my money go last month?', 'How is my budget doing?', 'Compare my last two months of spending.'];
+
+export function FinancialChatView({ client, onBack, onRelated }: { client: FinancialChatClient; onBack: () => void; onRelated: (destination: FinancialDestination) => void }) {
+  const { colors } = useAppTheme();
+  const conversation = useMemo(() => new FinancialConversation((prompt, session, signal, attachments) => client.send(prompt, session, signal, attachments)), [client]);
+  const turns = useSyncExternalStore(conversation.subscribe, conversation.snapshot, conversation.snapshot);
+  const [draft, setDraft] = useState('');
+  const [images, setImages] = useState<ChatAttachment[]>([]);
+  const [attachOpen, setAttachOpen] = useState(false);
+  const [picking, setPicking] = useState(false);
+  const [attachError, setAttachError] = useState<string>();
+  const [preview, setPreview] = useState<ChatAttachment>();
+  const [previewFailed, setPreviewFailed] = useState(false);
+  const pickerFlight = useRef(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [activeSaved, setActiveSaved] = useState<{ id: string; title: string }>();
+  const [newChat, setNewChat] = useState(false);
+  const scroll = useRef<ScrollView>(null);
+  const last = turns[turns.length - 1];
+  const waiting = last?.state === 'waiting';
+  const needsAction = last?.state === 'failed' || last?.state === 'stopped';
+  const getSettings = useCallback((signal: AbortSignal) => client.getHistoryAvailability(signal), [client]);
+  const settings = useLoadBoundary('chat-preferences', getSettings);
+  const refresh = () => { void settings.refresh(); };
+  const refreshControl = useLoadRefreshControl(settings.activity, refresh);
+  useEffect(() => () => { conversation.stop(); }, [conversation]);
+
+  function send() {
+    if ((!draft.trim() && !images.length) || waiting || needsAction || pickerFlight.current) return;
+    const message = draft;
+    setDraft('');
+    void conversation.submit(message, images);
+    setImages([]);
+    setAttachError(undefined);
+  }
+
+  async function pick() {
+    if (pickerFlight.current || images.length >= maximumChatImages) return;
+    pickerFlight.current = true;
+    setPicking(true);
+    setAttachError(undefined);
+    setAttachOpen(false);
+    try {
+      const selected = await pickChatAttachments(maximumChatImages - images.length);
+      setImages((current) => [...current, ...selected.images].slice(0, maximumChatImages));
+      if (selected.rejected) setAttachError(selected.rejected + ' image(s) weren’t added. Use PNG, JPEG, WebP or GIF, up to 4 MiB each and 3 per message.');
+    } catch {
+      setAttachError('Couldn’t open your image picker. Check that the image is available on this device.');
+    } finally {
+      pickerFlight.current = false;
+      setPicking(false);
+    }
+  }
+
+  function openSaved(chat: SavedFinancialChat) {
+    if (!conversation.resume(chat.sessionId, savedTranscriptTurns(chat))) return;
+    setActiveSaved({ id: chat.sessionId, title: chat.title });
+    setDraft('');
+    setImages([]);
+    setAttachError(undefined);
+    setHistoryOpen(false);
+  }
+
+  if (historyOpen) return <SavedConversationsView client={client} onBack={() => setHistoryOpen(false)} onOpen={openSaved}
+    onNew={() => { setHistoryOpen(false); setNewChat(true); }}
+    onRename={(id, title) => setActiveSaved((active) => active?.id === id ? { id, title } : active)}
+    onDelete={(id) => { if (activeSaved?.id === id) { setActiveSaved(undefined); conversation.newChat(); } }} />;
+
+  return (
+    <Screen backdrop="home" scroll={false} header={<ScreenHeader title={activeSaved?.title || "Financial chat"}
+      subtitle="Ask about your ZakaInsights data" onBack={onBack}
+      action={<View style={styles.actions}>
+        {settings.data === true ? <ActionButton label="Saved chats" variant="secondary" disabled={waiting || picking} onPress={() => setHistoryOpen(true)} /> : null}
+        {turns.length || draft || images.length ? <ActionButton label="New chat" variant="secondary" disabled={picking} onPress={() => setNewChat(true)} /> : null}
+      </View>} />}
+      footer={<View style={{ gap: spacing.xs }}>
+        {attachError ? <FeedbackNotice title={attachError} compact /> : null}
+        {images.length ? <ScrollView horizontal keyboardShouldPersistTaps="handled" contentContainerStyle={styles.actions}>
+          {images.map((item, index) => <View key={index} style={{ gap: spacing.xs }}>
+            <ActionButton label={'Preview image ' + (index + 1)} variant="secondary" onPress={() => { setPreviewFailed(false); setPreview(item); }} />
+            <ActionButton label={'Remove image ' + (index + 1)} variant="secondary" disabled={picking} onPress={() => setImages((rows) => rows.filter((_, i) => index !== i))} />
+          </View>)}
+        </ScrollView> : null}
+        <View style={styles.composer}>
+        <ActionButton label="Attach" variant="secondary" disabled={waiting || needsAction || picking || images.length >= maximumChatImages} busy={picking}
+          onPress={() => setAttachOpen(true)} />
+        <View style={styles.input}><TextField label="Message" placeholder="Ask about your finances" value={draft} multiline
+          disabled={waiting || needsAction} onChangeText={setDraft} inputStyle={styles.textInput} /></View>
+        <ActionButton label={waiting ? 'Stop' : 'Send'} icon={waiting ? 'close' : undefined} disabled={!waiting && ((!draft.trim() && !images.length) || needsAction || picking)}
+          onPress={waiting ? conversation.stop : send} />
+      </View></View>}>
+      <ScrollView ref={scroll} refreshControl={refreshControl} contentContainerStyle={styles.stack}
+        keyboardShouldPersistTaps="handled" onContentSizeChange={() => { if (turns.length) scroll.current?.scrollToEnd(); }}>
+        {settings.data === false ? <FeedbackNotice title="Chat history is not retained" tone="info"
+          message="This conversation is available in the current chat." /> : null}
+        {settings.failure ? <FeedbackNotice title="Couldn’t check chat history settings" tone="info"
+          actionLabel="Try again" onAction={refresh} /> : null}
+        {!turns.length ? <Panel style={styles.stack}>
+          <Text accessibilityRole="header" style={[typography.contentHeading, { color: colors.text }]}>What would you like to know?</Text>
+          {prompts.map((prompt) => <SheetAction key={prompt} label={prompt} icon="info" onPress={() => setDraft(prompt)} />)}
+        </Panel> : null}
+        {turns.map((turn) => <View key={turn.id} style={styles.stack}>
+          {!turn.assistantOnly ? <Panel style={styles.user}><Text style={[typography.caption, { color: colors.muted }]}>You</Text>
+            {turn.message ? <Text selectable style={[typography.body, { color: colors.text }]}>{turn.message}</Text> : null}
+            {(turn.imageNames ?? turn.images?.map(({ fileName }) => fileName))?.map((name, i) =>
+              <Text key={i} style={[typography.caption, { color: colors.muted }]}>{name}</Text>)}</Panel> : null}
+          {turn.state === 'answered' && turn.response ? <StructuredChatAnswer answer={turn.response} onOpen={onRelated} /> : null}
+          {turn.state === 'waiting' ? <FeedbackNotice title="Waiting for a response…" tone="info" /> : null}
+          {turn.state === 'failed' || turn.state === 'stopped' ? <>
+            <FeedbackNotice title={turn.state === 'stopped' ? 'Stopped waiting' : turn.statusCode === 403 || turn.statusCode === 401
+              ? 'Financial chat is unavailable for this account' : turn.statusCode === 0 ? 'Connection unavailable' : 'Couldn’t get a response'}
+              message={turn.state === 'stopped' || turn.statusCode === 0 || turn.statusCode == null
+                ? 'No reply was received. Retrying sends this message again.' : 'Your message is still here.'} />
+            <View style={styles.actions}>
+              <ActionButton label="Retry" variant="secondary" onPress={() => void conversation.retry()} />
+              <ActionButton label="Edit message" variant="secondary" onPress={() => { setImages(turn.images ?? []); setDraft(conversation.edit() ?? draft); }} />
+            </View>
+          </> : null}
+        </View>)}
+      </ScrollView>
+      <BottomSheet visible={attachOpen} title="Attach images" subtitle="Up to 3 images, 4 MiB each." onClose={() => setAttachOpen(false)}
+        footer={<ActionButton label="Cancel" variant="secondary" onPress={() => setAttachOpen(false)} />}>
+        <SheetAction icon="upload" label="Choose images" hint="PNG, JPEG, WebP or GIF" onPress={() => { void pick(); }} />
+      </BottomSheet>
+      {preview ? <BottomSheet visible title="Image preview" subtitle={preview.fileName} onClose={() => setPreview(undefined)}
+        footer={<ActionButton label="Done" onPress={() => setPreview(undefined)} />}>
+        {previewFailed ? <FeedbackNotice title="Image no longer available" /> :
+          <Image source={{ uri: 'data:' + preview.mediaType + ';base64,' + preview.data }} resizeMode="contain"
+            accessibilityLabel={preview.fileName} style={{ width: '100%', height: 320 }} onError={() => setPreviewFailed(true)} />}
+      </BottomSheet> : null}
+      <ConfirmationSheet visible={newChat} title="Start a new chat?" subtitle="This clears the current view and draft. Saved conversations stay in history."
+        confirmLabel="New chat" onCancel={() => setNewChat(false)} onConfirm={() => { conversation.newChat(); setActiveSaved(undefined); setDraft(''); setImages([]); setAttachError(undefined); setNewChat(false); }} />
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  stack: { gap: spacing.md, paddingBottom: spacing.sm }, composer: { flexDirection: 'row', gap: spacing.sm, alignItems: 'center' },
+  input: { flexGrow: 1, flexShrink: 1, minWidth: 0 }, textInput: { minHeight: 40, maxHeight: 96 },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }, user: { alignSelf: 'flex-end', gap: spacing.xs, maxWidth: '92%' },
+});

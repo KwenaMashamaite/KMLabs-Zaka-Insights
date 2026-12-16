@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { ActionButton } from '../../../shared/components/ActionButton';
 import { BottomSheet } from '../../../shared/components/BottomSheet';
 import { ControlIcon } from '../../../shared/components/ControlIcon';
@@ -15,6 +15,7 @@ import { useLoadRefreshControl } from '../../../shared/feedback/useLoadRefreshCo
 import { useAppTheme } from '../../../theme/AppThemeProvider';
 import { spacing, typography } from '../../../theme/layoutTokens';
 import { formatCurrency } from '../../salary/viewmodels/salaryPayslipList';
+import type { PetrolStatementIdentity } from '../models/PetrolStatementIdentity';
 import type { BenefitsApiClient } from '../services/BenefitsApiClient';
 import { allBenefitProviders, benefitProviderName, benefitProviders, benefitStatementMonth, filterBenefitStatements } from '../viewmodels/petrolCardStatements';
 
@@ -25,9 +26,10 @@ interface BenefitsViewProps {
   onProviderChange: (provider: string) => void;
   onSearchChange: (query: string) => void;
   onBack: () => void;
+  onOpen: (identity: PetrolStatementIdentity) => void;
 }
 
-export function BenefitsView({ client, provider, search, onProviderChange, onSearchChange, onBack }: BenefitsViewProps) {
+export function BenefitsView({ client, provider, search, onProviderChange, onSearchChange, onBack, onOpen }: BenefitsViewProps) {
   const { colors } = useAppTheme();
   const load = useCallback((signal: AbortSignal) => client.getPetrolCards(signal), [client]);
   const state = useLoadBoundary('petrol-card-benefits', load);
@@ -54,7 +56,10 @@ export function BenefitsView({ client, provider, search, onProviderChange, onSea
           <View style={styles.stack}>
             <Text accessibilityRole="header" style={[typography.contentHeading, { color: colors.text }]}>Imported statements</Text>
             {matches.map(({ cardId, provider: source, statement }) => (
-              <Panel key={JSON.stringify([source, cardId, statement.id])} style={styles.row}>
+              <Pressable key={JSON.stringify([source, cardId, statement.id])} accessibilityRole="button"
+                accessibilityLabel={benefitStatementMonth(statement.statementMonth) + ' · ' + benefitProviderName(source)}
+                onPress={() => onOpen({ provider: source, cardId, statementId: statement.id })}>
+              <Panel style={styles.row}>
                 <ControlIcon name="receipt" color={colors.muted} />
                 <View style={styles.copy}>
                   <Text style={[typography.contentHeading, { color: colors.text }]}>{benefitStatementMonth(statement.statementMonth)}</Text>
@@ -64,7 +69,9 @@ export function BenefitsView({ client, provider, search, onProviderChange, onSea
                   <Text style={[typography.caption, { color: colors.muted }]}>Statement total</Text>
                   <Text style={[typography.compactLabel, { color: colors.text }]}>{formatCurrency(statement.totalAmount)}</Text>
                 </View>
+                <ControlIcon name="chevron-right" color={colors.muted} />
               </Panel>
+              </Pressable>
             ))}
           </View>
         </LoadBoundary>

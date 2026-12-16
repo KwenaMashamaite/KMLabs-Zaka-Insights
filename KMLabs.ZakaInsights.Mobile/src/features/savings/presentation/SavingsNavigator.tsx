@@ -7,6 +7,7 @@ import { SavingsApiClient } from '../services/SavingsApiClient';
 import { useSavingsAccounts } from '../viewmodels/useSavingsAccounts';
 import { SavingsBalanceBreakdownView } from './SavingsBalanceBreakdownView';
 import type { SavingsStackParamList } from './SavingsNavigation';
+import { SavingsGoalForm } from './SavingsGoalForm';
 import { SavingsGoalDetailView, SavingsGoalsView } from './SavingsGoalsView';
 import { SavingsContributionsView } from './SavingsContributionsView';
 import { SavingsView } from './SavingsView';
@@ -36,15 +37,25 @@ export function SavingsNavigator({ session, onOpenUploads }: { session: AuthSess
         )}
       </Stack.Screen>
       <Stack.Screen name="Contributions">
-        {({ navigation, route }) => <SavingsContributionsView client={client} accountKey={route.params.accountKey} onBack={navigation.goBack} />}
+        {({ navigation, route }) => <SavingsContributionsView client={client} accountKey={route.params.accountKey}
+          onBack={navigation.goBack} />}
+      </Stack.Screen>
+      <Stack.Screen name="GoalForm">
+        {({ navigation, route }) => <SavingsGoalForm client={client} accountKey={route.params.accountKey} goal={route.params.goal}
+          onBack={navigation.goBack} onSaved={(goal, key) => {
+            if (route.params.goal) navigation.goBack();
+            else navigation.replace('GoalDetail', { id: goal.id, accountKey: key });
+          }} />}
       </Stack.Screen>
       <Stack.Screen name="Goals">
         {({ navigation, route }) => <SavingsGoalsView client={client} initialAccountKey={route.params.accountKey}
-          onOpen={(id, accountKey) => navigation.navigate('GoalDetail', { id, accountKey })} onBack={navigation.goBack} />}
+          onOpen={(id, accountKey) => navigation.navigate('GoalDetail', { id, accountKey })}
+          onCreate={(accountKey) => navigation.navigate('GoalForm', { accountKey })} onBack={navigation.goBack} />}
       </Stack.Screen>
       <Stack.Screen name="GoalDetail">
         {({ navigation, route }) => <SavingsGoalDetailView client={client} id={route.params.id}
-          accountKey={route.params.accountKey} onBack={navigation.goBack} />}
+          accountKey={route.params.accountKey} onEdit={(goal) => navigation.navigate('GoalForm', { goal, accountKey: route.params.accountKey })}
+          onBack={navigation.goBack} />}
       </Stack.Screen>
       <Stack.Screen name="BalanceBreakdown">
         {({ navigation, route }) => (

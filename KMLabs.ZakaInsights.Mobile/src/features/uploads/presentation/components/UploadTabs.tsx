@@ -12,5 +12,6 @@ export function UploadTabs({ active, onChange, disabled }: UploadTabsProps) {
     { value: 'statements', label: 'Statements', disabled },
     { value: 'transactions', label: 'Transactions', disabled },
     { value: 'payslips', label: 'Payslips', disabled },
+    { value: 'benefits', label: 'Benefits', disabled },
   ]} />;
 }

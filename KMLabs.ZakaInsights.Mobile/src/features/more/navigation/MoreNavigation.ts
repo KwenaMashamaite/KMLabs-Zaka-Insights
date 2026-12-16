@@ -1,5 +1,41 @@
+import type { LibraryDocument } from '../../documents/models/LibraryDocument';
+import type { FinancialTransactionReference } from '../../chat/models/FinancialChatAnswer';
+import type { FeatureGuideId } from '../../about/viewmodels/featureGuides';
+import type { AccountIdentity } from '../../accounts/models/AccountIdentity';
+import type { SettingsSectionId } from '../../settings/models/SettingsSectionId';
+
+import type { TransactionFilterState } from '../../transactions/models/TransactionFilterState';
+
+import type { CreditAccountIdentity } from '../../accounts/viewmodels/creditUtilization';
+
+import type { SettingsEditorId } from '../../settings/viewmodels/settingsEditors';
+
 export type MoreStackParamList = {
   Uploads: undefined;
   Salary: undefined;
   Insights: undefined;
+  InsightsBreakdown: { filter: TransactionFilterState; category?: string };
+  InsightsScope: { filter: TransactionFilterState };
+  Settings: undefined;
+  PersonalAccessTokens: undefined;
+  SettingsEditor: { id: SettingsEditorId; featureNames?: string[] };
+  Reports: undefined;
+  BudgetReportHistory: undefined;
+  Accounts: undefined;
+  Loans: undefined;
+  CombinedCredit: undefined;
+  AccountDetail: AccountIdentity;
+  AccountStatementHistory: AccountIdentity;
+  AccountStatementPdf: { identity: AccountIdentity; month: string; documentId: number };
+  CreditUtilization: CreditAccountIdentity;
+  Documents: undefined;
+  LibraryPdf: { document: LibraryDocument };
+  Profile: undefined;
+  Chat: undefined;
+  ChatTransactions: { references: FinancialTransactionReference[] };
+  About: undefined;
+  HowItWorks: undefined;
+  FeatureGuides: undefined;
+  FeatureGuide: { id: FeatureGuideId };
+  SettingsSection: { id: SettingsSectionId; featureNames: string[] };
 };

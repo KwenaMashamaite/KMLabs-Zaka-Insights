@@ -5,7 +5,7 @@ import { biometricAuthService } from '../services/BiometricAuthService';
 import { authTokenStore } from '../services/AuthTokenStore';
 import { restoreSavedSession } from '../services/AuthSessionRestorer';
 import { AuthApiError } from '../services/AuthApiClient';
-import { completeSignOut } from '../services/authCleanup';
+import { completeSignOut, finishDeletedAccount } from '../services/authCleanup';
 
 export interface AuthSessionViewModel {
   session: AuthSession | null;
@@ -14,6 +14,10 @@ export interface AuthSessionViewModel {
   completeSplash: () => Promise<boolean>;
   authenticate: (token: AuthTokenResponse) => Promise<void>;
   signOut: () => Promise<void>;
+  finishAccountDeletion: () => Promise<void>;
+  deletionNotice: { cleanupComplete: boolean } | null;
+  dismissDeletionNotice: () => void;
+  updateProfile: (profile: AuthSession['profile']) => void;
 }
 
 function toSession(token: AuthTokenResponse): AuthSession {
@@ -25,6 +29,7 @@ function toSession(token: AuthTokenResponse): AuthSession {
 }
 
 export function useAuthSessionViewModel(): AuthSessionViewModel {
+  const [deletionNotice, setDeletionNotice] = useState<{ cleanupComplete: boolean } | null>(null);
   const [session, setSession] = useState<AuthSession | null>(null);
   const [showWelcomeAfterSignOut, setShowWelcomeAfterSignOut] = useState(false);
 
@@ -63,12 +68,25 @@ export function useAuthSessionViewModel(): AuthSessionViewModel {
     );
   }, []);
 
+  const finishAccountDeletion = useCallback(async () => {
+    const cleanupComplete = await finishDeletedAccount(
+      () => authTokenStore.clear(), () => biometricAuthService.clearAll(),
+    );
+    setShowWelcomeAfterSignOut(true);
+    setDeletionNotice({ cleanupComplete });
+    setSession(null);
+  }, []);
+
   return {
     session,
+    finishAccountDeletion,
+    deletionNotice,
+    dismissDeletionNotice: () => setDeletionNotice(null),
     isAuthenticated: session !== null,
     showWelcomeAfterSignOut,
     completeSplash,
     authenticate,
     signOut,
+    updateProfile: (profile) => setSession((active) => active?.profile.id === profile.id ? { ...active, profile } : active),
   };
 }

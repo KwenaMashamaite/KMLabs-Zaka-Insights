@@ -31,7 +31,7 @@ interface SalaryDocumentViewProps {
 export function SalaryDocumentView({ client, navigation, paySlip, passwordClient }: SalaryDocumentViewProps) {
   const { colors } = useAppTheme();
   const [sheet, setSheet] = useState<'password' | 'share' | null>(null);
-  const model = useSalaryDocumentViewModel(client, paySlip);
+  const model = useSalaryDocumentViewModel(client, paySlip, passwordClient);
   const { state, isSharing } = model;
   const refresh = () => { void state.refresh(); };
   const refreshControl = useLoadRefreshControl(state.activity, refresh);

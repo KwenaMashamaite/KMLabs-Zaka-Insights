@@ -1,0 +1,131 @@
+import { FeedbackNotice } from '../../../shared/feedback/FeedbackNotice';
+import type { AccountIdentity } from '../models/AccountIdentity';
+import { useCallback, useEffect, useState } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
+import { ActionButton } from '../../../shared/components/ActionButton';
+import { BottomSheet } from '../../../shared/components/BottomSheet';
+import { ConfirmationActions } from '../../../shared/components/ConfirmationActions';
+import { ControlIcon } from '../../../shared/components/ControlIcon';
+import { Panel } from '../../../shared/components/Panel';
+import { Screen } from '../../../shared/components/Screen';
+import { ScreenHeader } from '../../../shared/components/ScreenHeader';
+import { SearchField } from '../../../shared/components/SearchField';
+import { SelectablePanel } from '../../../shared/components/SelectablePanel';
+import { SelectField } from '../../../shared/components/SelectField';
+import { LoadBoundary } from '../../../shared/feedback/LoadBoundary';
+import { useLoadBoundary } from '../../../shared/feedback/useLoadBoundary';
+import { useLoadRefreshControl } from '../../../shared/feedback/useLoadRefreshControl';
+import { useAppTheme } from '../../../theme/AppThemeProvider';
+import { spacing, typography } from '../../../theme/layoutTokens';
+import { isEligibleCreditAccount } from '../viewmodels/creditUtilization';
+import type { CreditAccountIdentity } from '../viewmodels/creditUtilization';
+import type { ITransactionsApiClient } from '../../transactions/services/ITransactionsApiClient';
+import { accountBalanceFields, filteredPortfolio, maskedPortfolioNumber, portfolioKindLabel, portfolioProviderLabel, sameAccount } from '../viewmodels/accountPortfolio';
+
+interface AccountsPortfolioViewProps {
+  client: Pick<ITransactionsApiClient, 'getAccounts'>;
+  onCombinedCredit: () => void;
+  removedAccount?: AccountIdentity;
+  onDismissRemoval: () => void;
+  onBack: () => void;
+  onAccount: (account: AccountIdentity) => void;
+  onCredit: (account: CreditAccountIdentity) => void;
+}
+
+interface PortfolioFilter {
+  provider: string | null;
+  kind: string | null;
+}
+
+const clear: PortfolioFilter = { provider: null, kind: null };
+const money = new Intl.NumberFormat('en-ZA', { style: 'currency', currency: 'ZAR' });
+
+export function AccountsPortfolioView({ client, onBack, onCredit, onAccount, onCombinedCredit, removedAccount, onDismissRemoval }: AccountsPortfolioViewProps) {
+  const { colors } = useAppTheme();
+  const [search, setSearch] = useState('');
+  const [filters, setFilters] = useState(clear);
+  const [draft, setDraft] = useState<PortfolioFilter>();
+  const [picker, setPicker] = useState<keyof PortfolioFilter>();
+  const load = useCallback(async (signal: AbortSignal) => {
+    const rows = await client.getAccounts(signal);
+    if (!Array.isArray(rows) || rows.some((row) => !row || typeof row.name !== 'string' || typeof row.provider !== 'string'
+      || typeof row.accountNumber !== 'string')) throw new Error('The account list was not returned.');
+    return rows;
+  }, [client]);
+  const state = useLoadBoundary('accounts-portfolio', load);
+  const refresh = () => { void state.refresh(); };
+  const refreshControl = useLoadRefreshControl(state.activity, refresh);
+  useEffect(() => {
+    if (removedAccount) state.updateData((rows) => rows.filter((account) => !sameAccount(account, removedAccount)));
+  }, [removedAccount, state.updateData]);
+  const rows = state.data ?? [];
+  const groups = filteredPortfolio(rows, filters.provider, filters.kind, search);
+  const providers = [...new Map(rows.map(({ provider }) => [provider.toLowerCase(), provider])).values()]
+    .sort((a, b) => portfolioProviderLabel(a).localeCompare(portfolioProviderLabel(b)));
+  const types = [...new Set(rows.map(({ kind }) => portfolioKindLabel(kind)))].sort();
+  const scope = [filters.provider && portfolioProviderLabel(filters.provider), filters.kind].filter(Boolean).join(' · ');
+  const count = groups.reduce((sum, group) => sum + group.accounts.length, 0);
+  const providerLabel = (value: string | null) => value ? portfolioProviderLabel(value) : 'All providers';
+
+  return (
+    <Screen backdrop="home" header={<ScreenHeader title="Accounts" subtitle="Your imported account portfolio" onBack={onBack}
+      titleAction={<ActionButton label="Filters" variant="secondary" disabled={!state.data} onPress={() => setDraft(filters)} />} />}
+      refreshControl={refreshControl}>
+      <View style={styles.stack}>
+        <ActionButton label="Combined credit utilisation" variant="secondary" onPress={onCombinedCredit} />
+        {removedAccount ? <FeedbackNotice title="Imported account deleted" message="Its associated imported data was removed." tone="success"
+          actionLabel="Dismiss" onAction={onDismissRemoval} /> : null}
+        <SearchField placeholder="Search accounts" value={search} onChangeText={setSearch} />
+        <Text style={[typography.caption, { color: colors.muted }]}>{scope ? scope + ' · ' : ''}{state.data ? count + (count === 1 ? ' account' : ' accounts') : ''}</Text>
+        <LoadBoundary state={state} loadingLabel="Loading accounts" failureTitle="Accounts unavailable" empty={!groups.length}
+          emptyTitle={rows.length ? 'No accounts match' : 'No imported accounts'}
+          emptyMessage={rows.length ? 'Try a different search or clear the filters.' : 'Accounts will appear after their statements are imported.'}
+          emptyActionLabel={rows.length ? 'Clear filters' : undefined} onEmptyAction={() => { setSearch(''); setFilters(clear); }} onRetry={refresh}>
+          <View style={styles.stack}>
+            {groups.map(({ label, accounts }) => <View key={label} style={styles.stack}>
+              <Text accessibilityRole="header" style={[typography.contentHeading, { color: colors.text }]}>{label}</Text>
+              {accounts.map((account) => {
+                const balances = accountBalanceFields(account);
+                return <Panel key={JSON.stringify([account.provider, account.accountNumber])} style={styles.row}>
+                  <ControlIcon name="bank" color={colors.muted} />
+                  <View style={styles.copy}>
+                    <Text style={[typography.contentHeading, { color: colors.text }]}>{account.name || account.accountType || label}</Text>
+                    <Text style={[typography.caption, { color: colors.muted }]}>{portfolioProviderLabel(account.provider)} · {maskedPortfolioNumber(account.accountNumber)}</Text>
+                    {account.accountType ? <Text style={[typography.caption, { color: colors.muted }]}>{account.accountType}</Text> : null}
+                  </View>
+                  <View style={styles.values}>
+                    {balances.length ? balances.map(({ label: field, value }) => <View key={field} style={styles.values}>
+                      <Text style={[typography.caption, { color: colors.muted }]}>{field}</Text>
+                      <Text style={[typography.compactLabel, { color: colors.text }]}>{money.format(value)}</Text>
+                    </View>) : <Text style={[typography.caption, { color: colors.muted }]}>Balance unavailable</Text>}
+                  </View>
+                  <ActionButton label="View account" variant="secondary" onPress={() => onAccount({ provider: account.provider, accountNumber: account.accountNumber })} />
+                  {isEligibleCreditAccount(account) ? <ActionButton label="Credit utilisation" variant="secondary"
+                    onPress={() => onCredit({ provider: account.provider, accountNumber: account.accountNumber, kind: account.kind })} /> : null}
+                </Panel>;
+              })}
+            </View>)}
+          </View>
+        </LoadBoundary>
+      </View>
+      {draft && !picker ? <BottomSheet visible title="Account filters" onClose={() => setDraft(undefined)}
+        footer={<ConfirmationActions confirmLabel="Apply filters" onCancel={() => setDraft(undefined)}
+          onConfirm={() => { setFilters(draft); setDraft(undefined); }} />}>
+        <SelectField label="Provider" value={providerLabel(draft.provider)} onPress={() => setPicker('provider')} />
+        <SelectField label="Account type" value={draft.kind ?? 'All account types'} onPress={() => setPicker('kind')} />
+        <ActionButton label="Reset filters" variant="secondary" onPress={() => setDraft(clear)} />
+      </BottomSheet> : null}
+      {draft && picker ? <BottomSheet visible title={picker === 'provider' ? 'Choose a provider' : 'Choose an account type'} onClose={() => setPicker(undefined)}
+        footer={<ActionButton label="Done" onPress={() => setPicker(undefined)} />}>
+        {[null, ...(picker === 'provider' ? providers : types)].map((option) => <SelectablePanel key={option ?? 'all'}
+          selected={draft[picker] === option} label={picker === 'provider' ? providerLabel(option) : option ?? 'All account types'}
+          onPress={() => setDraft({ ...draft, [picker]: option })} />)}
+      </BottomSheet> : null}
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  stack: { gap: spacing.md }, row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', gap: spacing.sm },
+  copy: { flexGrow: 1, flexShrink: 1, flexBasis: 130, gap: spacing.xs }, values: { flexShrink: 1, gap: spacing.xs, alignItems: 'flex-end' },
+});
