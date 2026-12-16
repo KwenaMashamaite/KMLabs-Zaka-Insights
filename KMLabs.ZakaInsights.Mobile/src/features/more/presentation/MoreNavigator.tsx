@@ -17,6 +17,8 @@ import { BudgetReportHistoryView } from '../../reports/presentation/BudgetReport
 import { BudgetReportSnapshotView } from '../../reports/presentation/BudgetReportSnapshotView';
 import { BudgetReportsClient } from '../../reports/services/BudgetReportsClient';
 import { BudgetsApiClient } from '../../budgets/services/BudgetsApiClient';
+import { SettingsEditor } from '../../settings/presentation/SettingsEditor';
+import { settingsEditors } from '../../settings/viewmodels/settingsEditors';
 import { SettingsSection, SettingsWorkspace } from '../../settings/presentation/SettingsWorkspace';
 import { SettingsReadClient } from '../../settings/services/SettingsReadClient';
 import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
@@ -80,7 +82,10 @@ export function MoreNavigator({ session, onProfileSaved }: MoreNavigatorProps) {
       <Stack.Screen name="Settings">{({ navigation }) => <SettingsWorkspace client={settingsClient} onBack={navigation.goBack}
         onOpen={(id, featureNames) => navigation.navigate('SettingsSection', { id, featureNames })} />}</Stack.Screen>
       <Stack.Screen name="SettingsSection">{({ navigation, route }) => <SettingsSection client={settingsClient}
-        id={route.params.id} featureNames={route.params.featureNames} onBack={navigation.goBack} />}</Stack.Screen>
+        id={route.params.id} featureNames={route.params.featureNames} onBack={navigation.goBack}
+        onEdit={(id) => navigation.navigate('SettingsEditor', { id })} />}</Stack.Screen>
+      <Stack.Screen name="SettingsEditor">{({ navigation, route }) => <SettingsEditor client={settingsClient}
+        definition={settingsEditors[route.params.id]} onBack={navigation.goBack} />}</Stack.Screen>
       <Stack.Screen name="InsightsScope">{({ navigation, route }) => (
         <TransactionScopeView client={accountsClient} filter={route.params.filter} title="Financial filters" eyebrow="Insights"
           onCancel={navigation.goBack} onApply={(filter) => { setInsightsScope(filter); navigation.goBack(); }} />

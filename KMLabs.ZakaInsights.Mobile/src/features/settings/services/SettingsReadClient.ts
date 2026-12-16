@@ -1,5 +1,6 @@
 import type { ApiHttpClient } from '../../../shared/http/ApiHttpClient';
 import { ApiHttpError } from '../../../shared/http/ApiHttpError';
+import type { PreferencePath, PreferenceValues } from '../models/SettingsEditorDefinition';
 import type { SettingsSectionId } from '../models/SettingsSectionId';
 
 const paths: Partial<Record<SettingsSectionId, string>> = {
@@ -29,8 +30,16 @@ export class SettingsReadClient {
     return data;
   }
 
-  private async get<T>(path: string, signal: AbortSignal): Promise<T> {
-    const response = await this.http.request(path, 'GET', undefined, signal);
+  public async getPreferences(path: PreferencePath, signal: AbortSignal): Promise<PreferenceValues> {
+    return this.get<PreferenceValues>('/api/settings/' + path, signal);
+  }
+
+  public async savePreferences(path: PreferencePath, values: unknown, signal: AbortSignal): Promise<PreferenceValues> {
+    return this.get<PreferenceValues>('/api/settings/' + path, signal, values);
+  }
+
+  private async get<T>(path: string, signal: AbortSignal, values?: unknown): Promise<T> {
+    const response = await this.http.request(path, values === undefined ? 'GET' : 'PUT', values, signal);
     if (!response.ok) throw new ApiHttpError('Settings could not be loaded.', response.status);
     const payload: { success?: boolean; data?: T } = JSON.parse(response.body.replace(/^\uFEFF/, ''));
     if (payload?.success !== true || payload.data == null) throw new Error('Settings were not returned.');

@@ -1,0 +1,24 @@
+export type PreferencePath = 'financial' | 'notifications' | 'payslip-upload-reminders' | 'ai' | 'budget-document-delivery';
+export type PreferenceValues = Record<string, unknown>;
+
+export interface PreferenceField {
+  key: string;
+  label: string;
+  description?: string;
+  kind: 'boolean' | 'integer' | 'time' | 'choice';
+  choices?: { value: string | number; label: string; aliases?: string[] }[];
+  visible?: (values: PreferenceValues) => boolean;
+  min?: number;
+  max?: number;
+}
+
+export interface SettingsEditorDefinition {
+  title: string;
+  subtitle?: string;
+  notice?: string;
+  path: PreferencePath;
+  fields: PreferenceField[];
+  locked?: (values: PreferenceValues) => string | undefined;
+  toRequest?: (values: PreferenceValues) => unknown;
+  savedMessage?: (values: PreferenceValues) => string;
+}
