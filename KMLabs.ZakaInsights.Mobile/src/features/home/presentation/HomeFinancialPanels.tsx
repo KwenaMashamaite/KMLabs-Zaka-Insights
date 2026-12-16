@@ -1,18 +1,18 @@
 import { ErrorNotice } from '../../../shared/feedback/ErrorNotice';
 import { ErrorState } from '../../../shared/feedback/ErrorState';
-import { ReactNode, useState } from 'react';
+import { ReactNode } from 'react';
 import { BankProviderIcon } from '../../../shared/components/BankProviderIcon';
 import { bankProviderPresentation } from '../../../shared/components/bankProviderPresentation';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { ControlIcon, ControlIconName } from '../../../shared/components/ControlIcon';
 import { Panel } from '../../../shared/components/Panel';
-import { FeedbackNotice } from '../../../shared/feedback/FeedbackNotice';
 import { LoadSnapshot } from '../../../shared/feedback/LoadController';
 import { LoadingSkeleton } from '../../../shared/feedback/LoadingSkeleton';
 import { useAppTheme } from '../../../theme/AppThemeProvider';
 import { radius, spacing, typography } from '../../../theme/layoutTokens';
 import { formatMoney } from '../../transactions/viewmodels/transactionFormatting';
 import { HomeActivityItem, HomeBalance, HomeCashFlow } from '../models/homeFinancialData';
+import { HomeAccountBalanceCard } from './HomeAccountBalanceCard';
 import { homeEmptyPanels } from './homeEmptyPanels';
 
 interface PanelStateProps<T> {
@@ -61,49 +61,9 @@ function displayDate(date: string) {
 }
 
 export function HomeBalancePanel({ state, onRetry }: { state: LoadSnapshot<HomeBalance>; onRetry: () => void }) {
-  const { colors } = useAppTheme();
-  const [showEarlier, setShowEarlier] = useState(false);
   return (
     <PanelState state={state} onRetry={onRetry} label="balance">
-      {(balance) => (
-        <Panel style={styles.balancePanel}>
-          <Text style={[typography.compactLabel, { color: colors.muted }]}>Latest reported balance</Text>
-          <Text accessibilityRole="header" style={[styles.balanceTitle, { color: colors.text }]}>
-            {balance.total === null ? homeEmptyPanels.balance.title : formatMoney(balance.total)}
-          </Text>
-          {balance.total !== null && balance.latestStatementDate ? (
-            <Text style={[typography.body, { color: colors.muted }]}>
-              {displayDate(balance.latestStatementDate)} · {balance.reportedCount} of {balance.accountCount} cash accounts
-            </Text>
-          ) : (
-            <Text style={[typography.body, { color: colors.muted }]}>
-              {balance.hasAccounts ? 'No dated cash account balances are available.' : homeEmptyPanels.balance.description}
-            </Text>
-          )}
-          {balance.earlierBalances.length ? (
-            <View style={[styles.earlierGroup, { borderTopColor: colors.softBorder }]}>
-              <Pressable accessibilityRole="button" accessibilityState={{ expanded: showEarlier }}
-                onPress={() => setShowEarlier((previous) => !previous)}
-                style={({ pressed }) => [styles.earlierAction, pressed && styles.earlierPressed]}>
-                <Text style={[typography.body, styles.earlierLabel, { color: colors.text }]}>Earlier statement balances</Text>
-                <View style={showEarlier ? styles.earlierExpanded : undefined}>
-                  <ControlIcon name="chevron-down" color={colors.muted} size={16} />
-                </View>
-              </Pressable>
-              {showEarlier ? (
-                <View style={styles.content}>
-                  <Text style={[typography.caption, { color: colors.muted }]}>Not included in the latest total.</Text>
-                  {balance.earlierBalances.map((group) => (
-                    <Text key={group.date} style={[typography.body, { color: colors.muted }]}>
-                      {displayDate(group.date)} · {group.accountCount} {group.accountCount === 1 ? 'account' : 'accounts'} · {formatMoney(group.total)}
-                    </Text>
-                  ))}
-                </View>
-              ) : null}
-            </View>
-          ) : null}
-        </Panel>
-      )}
+      {(balance) => <HomeAccountBalanceCard balance={balance} />}
     </PanelState>
   );
 }
@@ -190,13 +150,6 @@ export function HomeRecentPanel({ state, onRetry }: { state: LoadSnapshot<HomeAc
 
 const styles = StyleSheet.create({
   content: { gap: spacing.sm },
-  balancePanel: { borderRadius: radius.xl, gap: spacing.sm, padding: spacing.screen },
-  balanceTitle: { ...typography.screenTitle, fontVariant: ['tabular-nums'] },
-  earlierGroup: { borderTopWidth: StyleSheet.hairlineWidth },
-  earlierAction: { minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
-  earlierLabel: { flexShrink: 1 },
-  earlierPressed: { opacity: 0.75 },
-  earlierExpanded: { transform: [{ rotate: '180deg' }] },
   section: { gap: spacing.md, marginTop: spacing.xl },
   sectionTitle: { ...typography.sectionTitle },
   emptyRow: { alignItems: 'flex-start', flexDirection: 'row', gap: spacing.md },

@@ -2,19 +2,45 @@ import type { TransactionAccount } from '../../transactions/models/TransactionAc
 import type { TransactionRecord } from '../../transactions/models/TransactionRecord';
 import type { TransactionSummary } from '../../transactions/models/TransactionSummary';
 
-export interface HomeBalanceGroup {
-  date: string;
+const accountKinds = [
+  { id: 'transactional', label: 'Transactional accounts' },
+  { id: 'credit', label: 'Credit accounts' },
+  { id: 'savings', label: 'Savings accounts' },
+] as const;
+
+type HomeAccountKind = typeof accountKinds[number]['id'];
+
+export interface HomeAccountBalance {
+  key: string;
+  provider: string;
+  accountNumber: string;
+  accountType: string;
+  kind: HomeAccountKind | null;
+  name: string;
+  amount: number | null;
+  date: string | null;
+}
+
+interface HomeProviderBalance {
+  provider: string;
+  total: number | null;
   accountCount: number;
-  total: number;
+  reportedCount: number;
+}
+
+export interface HomeBalanceGroup {
+  kind: HomeAccountKind;
+  label: string;
+  total: number | null;
+  providers: HomeProviderBalance[];
 }
 
 export interface HomeBalance {
-  accountCount: number;
-  hasAccounts: boolean;
-  reportedCount: number;
-  total: number | null;
-  latestStatementDate: string | null;
-  earlierBalances: HomeBalanceGroup[];
+  accounts: HomeAccountBalance[];
+  groups: HomeBalanceGroup[];
+  missingCount: number;
+  unclassifiedCount: number;
+  mixedDates: boolean;
 }
 
 export interface HomePeriod {
@@ -59,33 +85,99 @@ function finite(value: number | null | undefined): number | null {
   return value != null && Number.isFinite(value) ? value : null;
 }
 
-function isCashAccount(account: TransactionAccount): boolean {
-  return account.kind === 1 || account.kind === 3 ||
-    (typeof account.kind === 'string' && ['transactional', 'savings', '1', '3'].includes(account.kind.toLowerCase()));
+function accountKind(value: TransactionAccount['kind']): HomeAccountKind | null {
+  const normalized = String(value).trim().toLowerCase();
+  return accountKinds.find(({ id }, index) => normalized === id || normalized === String(index + 1))?.id ?? null;
+}
+
+function cents(value: number | null): number | null {
+  if (value === null) return null;
+  const minorUnits = Math.round(Math.abs(value) * 100);
+  return Number.isSafeInteger(minorUnits) ? (value < 0 ? -minorUnits : minorUnits) : null;
+}
+
+function balanceTotal(accounts: HomeAccountBalance[]): number | null {
+  const amounts = accounts.flatMap((account) => {
+    const minorUnits = cents(account.amount);
+    return minorUnits === null ? [] : [BigInt(minorUnits)];
+  });
+  if (!amounts.length) return null;
+  const total = amounts.reduce((sum, minorUnits) => sum + minorUnits, 0n);
+  return total >= BigInt(Number.MIN_SAFE_INTEGER) && total <= BigInt(Number.MAX_SAFE_INTEGER)
+    ? Number(total) / 100 : null;
+}
+
+function identity(value: string): string {
+  return value.trim().toLowerCase();
+}
+
+function groupsFor(accounts: HomeAccountBalance[]): HomeBalanceGroup[] {
+  return accountKinds.flatMap(({ id, label }) => {
+    const rows = accounts.filter((account) => account.kind === id);
+    if (!rows.length) return [];
+    const providers = new Map<string, HomeAccountBalance[]>();
+    for (const account of rows) {
+      const key = identity(account.provider);
+      const group = providers.get(key) ?? [];
+      group.push(account);
+      providers.set(key, group);
+    }
+    return [{
+      kind: id, label, total: balanceTotal(rows),
+      providers: Array.from(providers.values(), (items) => ({
+        provider: items[0].provider,
+        total: balanceTotal(items),
+        accountCount: items.length,
+        reportedCount: items.filter(({ amount }) => amount !== null).length,
+      })),
+    }];
+  });
+}
+
+function compareAccounts(left: HomeAccountBalance, right: HomeAccountBalance): number {
+  const order = (kind: HomeAccountKind | null) => kind === null
+    ? accountKinds.length : accountKinds.findIndex(({ id }) => id === kind);
+  return order(left.kind) - order(right.kind)
+    || identity(left.provider).localeCompare(identity(right.provider))
+    || left.name.localeCompare(right.name)
+    || left.key.localeCompare(right.key);
 }
 
 export function homeBalance(accounts: TransactionAccount[]): HomeBalance {
-  const cashAccounts = accounts.filter(isCashAccount);
-  const reported = cashAccounts.filter((account) =>
-    finite(account.currentBalance) !== null && datePart(account.statementToDate) !== null);
-  const byDate = new Map<string, HomeBalanceGroup>();
-  reported.forEach((account) => {
-    const date = datePart(account.statementToDate)!;
-    const group = byDate.get(date) ?? { date, accountCount: 0, total: 0 };
-    group.accountCount += 1;
-    group.total += account.currentBalance!;
-    byDate.set(date, group);
-  });
-  const groups = Array.from(byDate.values()).sort((left, right) => right.date.localeCompare(left.date));
-  const latest = groups[0];
+  const byAccount = new Map<string, HomeAccountBalance>();
+  for (const account of accounts) {
+    const key = JSON.stringify([identity(account.provider), identity(account.accountNumber)]);
+    const date = datePart(account.statementToDate);
+    const amount = date === null ? null : cents(finite(account.currentBalance));
+    const item = {
+      key, provider: account.provider, accountNumber: account.accountNumber,
+      accountType: account.accountType, kind: accountKind(account.kind), name: account.name,
+      amount: amount === null ? null : amount / 100, date,
+    };
+    const previous = byAccount.get(key);
+    if (!previous || (item.amount !== null && previous.amount === null) ||
+      ((item.amount === null) === (previous.amount === null) && (item.date ?? '') > (previous.date ?? ''))) {
+      byAccount.set(key, item);
+    }
+  }
+  const distinct = [...byAccount.values()].sort(compareAccounts);
+  const classified = distinct.filter(({ kind }) => kind !== null);
   return {
-    accountCount: cashAccounts.length,
-    hasAccounts: accounts.length > 0,
-    reportedCount: latest?.accountCount ?? 0,
-    total: latest?.total ?? null,
-    latestStatementDate: latest?.date ?? null,
-    earlierBalances: groups.slice(1),
+    accounts: distinct,
+    groups: groupsFor(classified),
+    missingCount: distinct.filter(({ amount }) => amount === null).length,
+    unclassifiedCount: distinct.length - classified.length,
+    mixedDates: new Set(classified.flatMap(({ amount, date }) => amount === null ? [] : [date])).size > 1,
   };
+}
+
+export function homeBalanceIndex(accounts: HomeAccountBalance[], selectedKey: string | null): number {
+  return Math.max(0, accounts.findIndex(({ key }) => key === selectedKey));
+}
+
+export function homeBalancePage(offset: number, pageWidth: number, count: number): number {
+  if (pageWidth <= 0 || count <= 0 || !Number.isFinite(offset)) return 0;
+  return Math.max(0, Math.min(count - 1, Math.round(offset / pageWidth)));
 }
 
 export function homePeriod(accounts: TransactionAccount[]): HomePeriod | null {
