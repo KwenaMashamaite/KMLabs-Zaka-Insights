@@ -1,5 +1,6 @@
 import type { LibraryDocument } from '../../documents/models/LibraryDocument';
 import type { NavigatorScreenParams } from '@react-navigation/native';
+import type { SalaryStackParamList } from '../../salary/presentation/SalaryNavigation';
 import type { SavingsStackParamList } from '../../savings/presentation/SavingsNavigation';
 import type { FeatureGuideId } from '../../about/viewmodels/featureGuides';
 import type { AccountIdentity } from '../../accounts/models/AccountIdentity';
@@ -13,7 +14,7 @@ import type { SettingsEditorId } from '../../settings/viewmodels/settingsEditors
 
 export type MoreStackParamList = {
   Uploads: undefined;
-  Salary: undefined;
+  Salary: NavigatorScreenParams<SalaryStackParamList> | undefined;
   Insights: undefined;
   InsightsBreakdown: { filter: TransactionFilterState; category?: string };
   InsightsScope: { filter: TransactionFilterState };
