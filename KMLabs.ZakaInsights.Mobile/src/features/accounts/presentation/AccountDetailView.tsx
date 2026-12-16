@@ -25,8 +25,9 @@ import type { CreditAccountIdentity } from '../viewmodels/creditUtilization';
 
 const zar = new Intl.NumberFormat('en-ZA', { style: 'currency', currency: 'ZAR' });
 
-export function AccountDetailView({ identity, client, writer, onBack, onCredit, onRemoved }: {
+export function AccountDetailView({ identity, client, writer, onBack, onCredit, onRemoved, onStatements }: {
   identity: AccountIdentity; client: Pick<ITransactionsApiClient, 'getAccounts'>; writer: AccountDetailsClient;
+  onStatements: (identity: AccountIdentity) => void;
   onRemoved: (identity: AccountIdentity) => void;
   onBack: () => void; onCredit: (account: CreditAccountIdentity) => void;
 }) {
@@ -105,6 +106,7 @@ export function AccountDetailView({ identity, client, writer, onBack, onCredit, 
           {kind === 'Savings' && Number.isFinite(account.noticePeriodDays) ? <Detail label="Notice period" value={account.noticePeriodDays + ' days'} /> : null}
         </Panel>
         {isEligibleCreditAccount(account) ? <ActionButton label="Credit utilisation" variant="secondary" onPress={() => onCredit(account)} /> : null}
+        <ActionButton label="Statement history" variant="secondary" disabled={removing} onPress={() => onStatements(identity)} />
         <ActionButton label="Edit account" variant="secondary" disabled={removing} onPress={() => setDraft(account.name)} />
         <ActionButton label="Delete imported account" variant="danger" disabled={saving || removing || removed || state.activity !== 'idle' || !!state.failure}
           onPress={() => { setRemoveFailed(false); setRemoveOpen(true); }} />

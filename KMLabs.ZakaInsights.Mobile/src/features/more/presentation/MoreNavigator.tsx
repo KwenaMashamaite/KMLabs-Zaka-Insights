@@ -1,3 +1,5 @@
+import { AccountStatementHistoryView } from '../../accounts/presentation/AccountStatementHistoryView';
+import { AccountStatementPdfView } from '../../accounts/presentation/AccountStatementPdfView';
 import { InsightsBreakdownView } from '../../insights/presentation/InsightsBreakdownView';
 import { LibraryPdfView } from '../../documents/presentation/LibraryPdfView';
 import { DocumentPdfClient } from '../../documents/services/DocumentPdfClient';
@@ -126,7 +128,16 @@ export function MoreNavigator({ session, onProfileSaved, onAccountDeleted }: Mor
         onCombinedCredit={() => navigation.navigate('CombinedCredit')} onAccount={(account) => navigation.navigate('AccountDetail', account)} />}</Stack.Screen>
       <Stack.Screen name="CombinedCredit">{({ navigation }) => <CombinedCreditView accounts={accountsClient} client={creditClient} onBack={navigation.goBack} />}</Stack.Screen>
       <Stack.Screen name="AccountDetail">{({ navigation, route }) => <AccountDetailView client={accountsClient} writer={accountDetailsClient} identity={route.params}
+        onStatements={(identity) => navigation.navigate('AccountStatementHistory', identity)}
         onRemoved={(identity) => { setRemovedAccount(identity); navigation.goBack(); }} onBack={navigation.goBack} onCredit={(account) => navigation.navigate('CreditUtilization', account)} />}</Stack.Screen>
+      <Stack.Screen name="AccountStatementHistory">{({ navigation, route }) => {
+        const tabs = navigation.getParent() as BottomTabNavigationProp<MainTabParamList> | undefined;
+        return <AccountStatementHistoryView identity={route.params} client={accountsClient} onBack={navigation.goBack}
+          onPdf={(month, documentId) => navigation.navigate('AccountStatementPdf', { identity: route.params, month, documentId })}
+          onLedger={(filter) => tabs?.navigate('Transactions', { screen: 'Ledger', params: { filter } })} />;
+      }}</Stack.Screen>
+      <Stack.Screen name="AccountStatementPdf">{({ navigation, route }) => <AccountStatementPdfView {...route.params}
+        accounts={accountsClient} pdf={documentPdfClient} passwordClient={passwordClient} onBack={navigation.goBack} />}</Stack.Screen>
       <Stack.Screen name="CreditUtilization">{({ navigation, route }) => <CreditUtilizationView client={creditClient}
         account={route.params} onBack={navigation.goBack} />}</Stack.Screen>
       <Stack.Screen name="BudgetReportHistory">{({ navigation }) => {
