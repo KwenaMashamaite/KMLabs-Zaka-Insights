@@ -76,6 +76,9 @@ namespace KMLabs.ZakaInsights.Web.Clients
         /// <param name="request">The explicit date range and zone displayed to the user.</param>
         /// <param name="ct">Cancels the deletion request.</param>
         /// <returns>The number of deleted conversations confirmed by the server.</returns>
+        Task<AgentWriteDecisionResult> DecideWriteAsync(string id, DecideAgentWriteApprovalRequest request,
+            CancellationToken ct = default);
+
         Task<int> DeleteSessionRangeAsync(DeleteChatHistoryRangeRequest request, CancellationToken ct = default);
     }
 }

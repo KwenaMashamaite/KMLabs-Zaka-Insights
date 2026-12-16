@@ -1,4 +1,5 @@
 using KMLabs.ZakaInsights.Agents.Agents;
+using KMLabs.ZakaInsights.Agents.Approvals;
 using KMLabs.ZakaInsights.Agents.History;
 using KMLabs.ZakaInsights.Agents.Interfaces;
 using KMLabs.ZakaInsights.Application.Security;
@@ -20,6 +21,7 @@ namespace KMLabs.ZakaInsights.Agents.Services
         private readonly ICurrentUserContext _currentUser;
         private readonly FinancialChatActivity _activity;
         private readonly FinancialToolOutcomeTracker _toolOutcomes;
+        private readonly FinancialChatWriteApprovalService _approvals;
         private readonly ILogger<AgentRunnerService> _logger;
 
         /// <summary>
@@ -30,6 +32,7 @@ namespace KMLabs.ZakaInsights.Agents.Services
         /// <param name="currentUser">The authenticated owner of the conversation.</param>
         /// <param name="activity">Publishes safe progress for the current request.</param>
         /// <param name="toolOutcomes">Prevents incomplete tool results from appearing as verified answers.</param>
+        /// <param name="approvals">Tracks a trusted approval proposed during this turn.</param>
         /// <param name="logger">The logger used for agent run diagnostics.</param>
         public AgentRunnerService(
             ZakaInsightsAgentFactory agentFactory,
@@ -37,7 +40,8 @@ namespace KMLabs.ZakaInsights.Agents.Services
             ICurrentUserContext currentUser,
             FinancialChatActivity activity,
             FinancialToolOutcomeTracker toolOutcomes,
-            ILogger<AgentRunnerService> logger)
+            ILogger<AgentRunnerService> logger,
+            FinancialChatWriteApprovalService approvals)
         {
             _agentFactory = agentFactory;
             _historyProvider = historyProvider;
@@ -45,6 +49,7 @@ namespace KMLabs.ZakaInsights.Agents.Services
             _activity = activity;
             _toolOutcomes = toolOutcomes;
             _logger = logger;
+            _approvals = approvals;
         }
 
         /// <inheritdoc />
@@ -101,6 +106,7 @@ namespace KMLabs.ZakaInsights.Agents.Services
                 await _historyProvider.StartSessionAsync(session, userId, ct);
             }
 
+            _approvals.BeginTurn(_historyProvider.GetSessionId(session));
             await _activity.ReportAsync(FinancialChatActivityStage.Working, ct);
             var result = await agent.RunAsync<FinancialChatResponse>(
                 userMessage,
@@ -115,7 +121,10 @@ namespace KMLabs.ZakaInsights.Agents.Services
                 resolvedSessionId);
 
             await _activity.ReportAsync(FinancialChatActivityStage.PreparingReply, ct);
-            var normalizedResponse = Normalize(_toolOutcomes.Apply(result.Result));
+            var proposal = _approvals.GetPending();
+            var normalizedResponse = proposal is null
+                ? Normalize(_toolOutcomes.Apply(result.Result))
+                : new FinancialChatResponse { Summary = "Review the proposed change before Financial Chat can apply it." };
             await _historyProvider.StoreTranscriptTurnAsync(
                 session,
                 message,
@@ -125,7 +134,8 @@ namespace KMLabs.ZakaInsights.Agents.Services
 
             return new AgentChatResponse(
                 resolvedSessionId,
-                normalizedResponse);
+                normalizedResponse,
+                proposal);
         }
 
         private static JsonSerializerOptions CreateSerializerOptions()

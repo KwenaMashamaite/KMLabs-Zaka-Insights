@@ -9,6 +9,15 @@ import type { SettingsEditorDefinition } from '../models/SettingsEditorDefinitio
 export const settingsEditors = {
   email: emailPreferences,
   chatContext: chatContextPreferences,
+  chatWriteApproval: {
+    title: 'Financial Chat write approval',
+    subtitle: 'Choose how eligible proposed changes are approved',
+    path: 'ai/write-approval',
+    notice: 'Manual is the default. Deletions and other consequential operations always require an explicit decision.',
+    fields: [{ key: 'mode', label: 'Write approval', kind: 'choice',
+      choices: [{ value: 'manual', label: 'Manual approval' }, { value: 'auto', label: 'Auto approve eligible actions' }] }],
+    toRequest: (values) => ({ mode: values.mode }),
+  },
   chatOpening: {
     title: 'When Financial chat opens', subtitle: 'Start a new conversation or reopen the most recent saved chat',
     path: 'ai/opening',

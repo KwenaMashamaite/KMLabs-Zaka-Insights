@@ -1,4 +1,4 @@
-export type PreferencePath = 'financial' | 'notifications' | 'payslip-upload-reminders' | 'ai' | 'ai/context' | 'ai/dictation' | 'ai/opening' | 'budget-document-delivery';
+export type PreferencePath = 'financial' | 'notifications' | 'payslip-upload-reminders' | 'ai' | 'ai/context' | 'ai/dictation' | 'ai/opening' | 'ai/write-approval' | 'budget-document-delivery';
 export type PreferenceValues = Record<string, unknown>;
 
 export interface PreferenceField {

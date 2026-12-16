@@ -219,6 +219,18 @@ namespace KMLabs.ZakaInsights.Web.Clients
             return result.DeletedCount;
         }
 
+        /// <inheritdoc />
+        public async Task<AgentWriteDecisionResult> DecideWriteAsync(string id, DecideAgentWriteApprovalRequest request,
+            CancellationToken ct = default)
+        {
+            await AddBearerTokenAsync(ct);
+            using var response = await _httpClient.PostAsJsonAsync(
+                $"api/agent/approvals/{Uri.EscapeDataString(id)}/decision", request, ct);
+            await EnsureSuccessAsync(response, ct);
+            return await response.Content.ReadFromJsonAsync<AgentWriteDecisionResult>(cancellationToken: ct)
+                ?? throw new InvalidOperationException("The write decision result was not confirmed.");
+        }
+
         private async Task AddBearerTokenAsync(CancellationToken ct)
         {
             var state = await _authStateProvider.GetAuthenticationStateAsync();

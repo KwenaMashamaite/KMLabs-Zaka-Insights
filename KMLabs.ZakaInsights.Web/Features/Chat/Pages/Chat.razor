@@ -257,6 +257,25 @@
             </div>
         }
 
+        @if (Conversation.Approval is { } pending && !Conversation.IsResponding)
+        {
+            <MudPaper Class="pa-4" Elevation="0" role="group" aria-label="Proposed Financial Chat change">
+                <MudText Typo="Typo.subtitle1">@pending.Operation</MudText>
+                <MudText Typo="Typo.body2">@pending.Target</MudText>
+                @foreach (var change in pending.Changes)
+                {
+                    <MudText Typo="Typo.body2">@change</MudText>
+                }
+                <MudText Typo="Typo.caption">This proposal expires after five minutes. Only approve it if the details are correct.</MudText>
+                <MudButton Variant="Variant.Text" Disabled="Conversation.IsDecidingApproval" OnClick="@(() => Conversation.DecideApprovalAsync(false))">Reject</MudButton>
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="Conversation.IsDecidingApproval"
+                           OnClick="@(() => Conversation.DecideApprovalAsync(true))">Approve change</MudButton>
+            </MudPaper>
+        }
+        @if (Conversation.ApprovalStatus is { } approvalStatus)
+        {
+            <MudText role="status" Typo="Typo.body2">@approvalStatus</MudText>
+        }
         <div class="chat-composer-panel">
             <div class="chat-compose">
                 @if (_selectedImages.Count > 0)

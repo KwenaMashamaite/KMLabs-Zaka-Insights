@@ -63,6 +63,9 @@ export function FinancialChatView({ client, onBack, onRelated }: { client: Finan
   }
   const turns = useSyncExternalStore(conversation.subscribe, conversation.snapshot, conversation.snapshot);
   const [draft, setDraft] = useState('');
+  const approvalFlight = useRef<AbortController | undefined>(undefined);
+  const [decidingApproval, setDecidingApproval] = useState(false);
+  useEffect(() => () => approvalFlight.current?.abort(), [client]);
   const [dictationSeconds, setDictationSeconds] = useState<number | null>(null);
   const [dictationOpen, setDictationOpen] = useState(false);
   useEffect(() => {
@@ -137,7 +140,30 @@ export function FinancialChatView({ client, onBack, onRelated }: { client: Finan
     return () => sub.remove();
   }, [clearPreviews]);
 
+  async function decideApproval(approve: boolean) {
+    const approval = last?.approval;
+    if (!approval || approvalFlight.current || approval.sessionId !== conversation.activeSessionId()) return;
+    if (Date.parse(approval.expiresAt) <= Date.now()) {
+      conversation.finishApproval(approval.id, 'This proposal expired. Ask again for a new proposal.');
+      return;
+    }
+    const controller = new AbortController();
+    approvalFlight.current = controller;
+    setDecidingApproval(true);
+    try {
+      const result = await client.decideWrite(approval.id, approval.sessionId, approve, controller.signal);
+      if (!controller.signal.aborted) conversation.finishApproval(approval.id, result === 'applied' ? 'Change applied.'
+        : result === 'rejected' ? 'Change rejected.' : 'This proposal is no longer available. Ask again for a new proposal.');
+    } catch {
+      if (!controller.signal.aborted) conversation.finishApproval(approval.id, 'Couldn’t confirm the outcome. Check the record before trying again.');
+    } finally {
+      approvalFlight.current = undefined;
+      if (!controller.signal.aborted) setDecidingApproval(false);
+    }
+  }
+
   function send() {
+    if (approvalFlight.current) return;
     if ((!draft.trim() && !images.length) || waiting || needsAction || pickerFlight.current) return;
     ++openingIntent.current;
     const message = draft;
@@ -288,6 +314,14 @@ export function FinancialChatView({ client, onBack, onRelated }: { client: Finan
               </Pressable> : <Text key={i} style={[typography.caption, { color: colors.muted }]}>{name} · Preview unavailable</Text>;
             })}</Panel> : null}
           {turn.state === 'answered' && turn.response ? <StructuredChatAnswer answer={turn.response} onOpen={onRelated} /> : null}
+          {turn.id === last?.id && turn.approval ? <Panel style={styles.stack}>
+            <FeedbackNotice title={turn.approval.operation} message={turn.approval.target} tone="warning" />
+            {turn.approval.changes.map((change, index) => <Text key={index} style={[typography.body, { color: colors.text }]}>{change}</Text>)}
+            <Text style={[typography.caption, { color: colors.muted }]}>Review the exact change before approving. The proposal lasts five minutes.</Text>
+            <ActionButton label="Approve change" disabled={decidingApproval} busy={decidingApproval} onPress={() => { void decideApproval(true); }} />
+            <ActionButton label="Reject" variant="secondary" disabled={decidingApproval} onPress={() => { void decideApproval(false); }} />
+          </Panel> : null}
+          {turn.approvalStatus ? <FeedbackNotice title={turn.approvalStatus} tone="info" /> : null}
           {turn.legacyAssistantText ? <LegacyAssistantText value={turn.legacyAssistantText} /> : null}
           {turn.state === 'waiting' ? <Panel style={styles.stack}>
             <View style={styles.actions} accessibilityLiveRegion="polite">

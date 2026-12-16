@@ -41,6 +41,9 @@ namespace KMLabs.ZakaInsights.Agents.Tools
         /// <summary>Gets the invokable function surfaced to the model.</summary>
         public AIFunction Function { get; }
 
+        /// <summary>The trusted preview and commit path required for a write.</summary>
+        public AgentWriteContract? WriteContract { get; init; }
+
         /// <summary>Gets any additional grants that must be present before exposing the tool.</summary>
         public IReadOnlyList<AgentToolPermissionRequirement> AdditionalPermissions { get; }
 
