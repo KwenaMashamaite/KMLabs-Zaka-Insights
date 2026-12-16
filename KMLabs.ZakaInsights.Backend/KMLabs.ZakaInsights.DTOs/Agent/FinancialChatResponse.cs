@@ -50,4 +50,7 @@ public sealed class FinancialChatResponse
     [Description("An optional related application page. Use null when no page is directly relevant.")]
     public FinancialChatRelatedPage? RelatedPage { get; init; }
 
+    /// <summary>Gets exact destinations injected by the application after successful writes.</summary>
+    public IReadOnlyList<FinancialChatRecordDestination> WriteDestinations { get; init; } = [];
+
 }

@@ -124,8 +124,12 @@ namespace KMLabs.ZakaInsights.Agents.Services
             var proposal = _approvals.GetPending();
             var group = _approvals.SealPendingGroup();
             var normalizedResponse = proposal is null && group is null
-                ? Normalize(_toolOutcomes.Apply(result.Result))
-                : new FinancialChatResponse { Summary = "Review the proposed change before Financial Chat can apply it." };
+                ? Normalize(_toolOutcomes.Apply(result.Result), _approvals.GetCompletedRecords())
+                : new FinancialChatResponse
+                {
+                    Summary = "Review the proposed change before Financial Chat can apply it.",
+                    WriteDestinations = _approvals.GetCompletedRecords()
+                };
             await _historyProvider.StoreTranscriptTurnAsync(
                 session,
                 message,
@@ -147,7 +151,8 @@ namespace KMLabs.ZakaInsights.Agents.Services
             return options;
         }
 
-        private static FinancialChatResponse Normalize(FinancialChatResponse response)
+        private static FinancialChatResponse Normalize(FinancialChatResponse response,
+            IReadOnlyList<FinancialChatRecordDestination> completedRecords)
         {
             var metrics = response.Metrics
                 .Where(metric => !string.IsNullOrWhiteSpace(metric.Value) && !string.IsNullOrWhiteSpace(metric.Label))
@@ -228,7 +233,8 @@ namespace KMLabs.ZakaInsights.Agents.Services
                 Highlights = highlights,
                 Details = details,
                 Sources = sources,
-                RelatedPage = relatedPage
+                RelatedPage = relatedPage,
+                WriteDestinations = completedRecords
             };
         }
 

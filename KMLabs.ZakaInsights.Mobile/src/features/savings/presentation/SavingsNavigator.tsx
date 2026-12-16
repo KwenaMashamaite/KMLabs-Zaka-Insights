@@ -54,7 +54,7 @@ export function SavingsNavigator({ session, onOpenUploads }: { session: AuthSess
       </Stack.Screen>
       <Stack.Screen name="GoalDetail">
         {({ navigation, route }) => <SavingsGoalDetailView client={client} id={route.params.id}
-          accountKey={route.params.accountKey} onEdit={(goal) => navigation.navigate('GoalForm', { goal, accountKey: route.params.accountKey })}
+          accountKey={route.params.accountKey} linkedTargetId={route.params.linkedTargetId} onEdit={(goal) => navigation.navigate('GoalForm', { goal, accountKey: route.params.accountKey })}
           onBack={navigation.goBack} />}
       </Stack.Screen>
       <Stack.Screen name="BalanceBreakdown">

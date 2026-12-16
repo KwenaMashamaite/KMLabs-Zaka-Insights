@@ -39,7 +39,7 @@ export function BudgetsOverviewView({ client, navigation, savedPeriod }: Budgets
   const [finalizeKey, setFinalizeKey] = useState<string | null>(null);
   const [spendView, setSpendView] = useState<SpendView>('budgeted');
   const [chartType, setChartType] = useState<BudgetChartType>('bar');
-  const model = useBudgetsOverviewViewModel(client, savedPeriod?.savedBudgetKey ?? savedPeriod?.itemBudgetKey);
+  const model = useBudgetsOverviewViewModel(client, savedPeriod?.savedBudgetKey ?? savedPeriod?.itemBudgetKey, savedPeriod?.linkedBudgetKey);
   const { state, selectedBudget: budget } = model;
   usePreventRemove(model.isFinalizing, () => {});
   const refresh = () => { void state.refresh(); };

@@ -6,13 +6,17 @@ import { Panel } from '../../../shared/components/Panel';
 import { FeedbackNotice } from '../../../shared/feedback/FeedbackNotice';
 import { useAppTheme } from '../../../theme/AppThemeProvider';
 import { spacing, typography } from '../../../theme/layoutTokens';
-import type { FinancialChatAnswer, FinancialDestination } from '../models/FinancialChatAnswer';
-import { chatDestination, tableRows } from '../viewmodels/structuredAnswer';
+import type { FinancialChatAnswer, FinancialChatRecordDestination, FinancialDestination } from '../models/FinancialChatAnswer';
+import { chatDestination, financialWriteDestinations, tableRows } from '../viewmodels/structuredAnswer';
 
 const relatedLabels = { transactions: 'View referenced transactions', budgets: 'Open Budgets', savings: 'Open Savings', accounts: 'Open Accounts',
   loans: 'Open Loans & credit', reports: 'Open Reports' } as const;
 
-export function StructuredChatAnswer({ answer, onOpen }: { answer: FinancialChatAnswer; onOpen: (destination: FinancialDestination) => void }) {
+export function StructuredChatAnswer({ answer, onOpen, onOpenRecord }: { answer: FinancialChatAnswer; onOpen: (destination: FinancialDestination) => void;
+  onOpenRecord?: (destination: FinancialChatRecordDestination) => Promise<boolean> }) {
+  const [openingRecord, setOpeningRecord] = useState(false);
+  const [recordError, setRecordError] = useState(false);
+  const records = financialWriteDestinations(answer.writeDestinations);
   const [sourceError, setSourceError] = useState(false);
   const { colors } = useAppTheme();
   const related = answer.relatedPage && chatDestination(answer.relatedPage.page, answer.relatedPage.transactionReferences);
@@ -62,6 +66,14 @@ export function StructuredChatAnswer({ answer, onOpen }: { answer: FinancialChat
       })}
       {sourceError ? <FeedbackNotice title="Couldn’t open this source" message="Your chat is unchanged. Try again in a moment." /> : null}
     </Panel> : null}
+    {onOpenRecord ? records.map(record => <ActionButton key={`${record.kind}-${record.recordId}-${record.period}-${record.provider ?? ''}`}
+      label={record.kind === 2 ? 'Open budget item' : record.kind === 3 ? 'Open transaction' : record.kind === 4 ? 'Open savings goal' : record.kind === 5 ? 'Open savings target' : 'Open budget period'} variant="secondary" disabled={openingRecord} onPress={() => {
+        setOpeningRecord(true);
+        setRecordError(false);
+        void onOpenRecord(record).then(opened => setRecordError(!opened)).catch(() => setRecordError(true))
+          .finally(() => setOpeningRecord(false));
+      }} />) : null}
+    {recordError ? <FeedbackNotice title="This exact record could not be opened" tone="info" /> : null}
     {related ? <ActionButton label={relatedLabels[related.page]} variant="secondary" onPress={() => onOpen(related)} /> :
       answer.relatedPage ? <FeedbackNotice title="Related records aren’t available" tone="info" /> : null}
   </View>;

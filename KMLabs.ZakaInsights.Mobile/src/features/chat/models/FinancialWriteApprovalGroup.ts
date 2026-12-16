@@ -1,3 +1,4 @@
+import type { FinancialChatRecordDestination } from './FinancialChatAnswer';
 import type { FinancialWriteApproval } from './FinancialWriteApproval';
 
 export interface FinancialWriteApprovalGroup {
@@ -8,5 +9,5 @@ export interface FinancialWriteApprovalGroup {
 
 export interface GroupDecisionResult {
   decision: 'accepted' | 'rejected' | 'unavailable';
-  items: { id: string; status: 'applied' | 'rejected' | 'unavailable' | 'unknown' }[];
+  items: { id: string; status: 'applied' | 'rejected' | 'unavailable' | 'unknown'; destination?: FinancialChatRecordDestination }[];
 }
