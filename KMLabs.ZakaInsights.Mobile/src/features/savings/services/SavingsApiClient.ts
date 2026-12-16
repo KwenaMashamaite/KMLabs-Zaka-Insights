@@ -1,3 +1,5 @@
+import type { SavingsTarget } from '../models/SavingsTarget';
+import type { TargetWrite } from '../viewmodels/monthlyTargets';
 import { canCloseSavingsGoal, confirmedClosedGoal } from '../viewmodels/closeSavingsGoal';
 import type { SaveSavingsGoalRequest } from '../models/SaveSavingsGoalRequest';
 import type { SavingsContribution } from '../models/SavingsContribution';
@@ -24,6 +26,31 @@ export class SavingsApiClient implements ISavingsApiClient {
     if (body?.success !== true || !goal || !Number.isInteger(goal.id) || goal.id < 1 || goal.accountNumber !== accountNumber
       || (id !== undefined && goal.id !== id) || !Array.isArray(goal.targets)) throw new Error('Savings goal update was not confirmed.');
     return goal;
+  }
+
+  public async saveTarget(goal: SavingsGoal, draft: TargetWrite, targetId: number | undefined, signal: AbortSignal): Promise<SavingsTarget> {
+    if (goal.status.toLowerCase() !== 'in progress' || (targetId !== undefined && !goal.targets.some(({ id }) => id === targetId))) {
+      throw new Error('The target is not editable.');
+    }
+    const base = { accountNumber: goal.accountNumber, name: draft.name, targetAmount: draft.targetAmount, targetDate: draft.targetDate };
+    const create = targetId === undefined;
+    const response = await this.http.request('/api/savings/targets' + (create ? '' : '/' + targetId), create ? 'POST' : 'PUT',
+      create ? { ...base, goalId: goal.id, duplicateForRemainingMonths: draft.duplicateForRemainingMonths } : base, signal);
+    if (!response.ok) throw new ApiHttpError('Savings target could not be saved.', response.status);
+    const payload: { success?: boolean; data?: SavingsTarget } = JSON.parse(response.body.replace(/^\uFEFF/, ''));
+    const target = payload.data;
+    if (payload.success !== true || !target || !Number.isSafeInteger(target.id) || target.id < 1 || target.goalId !== goal.id
+      || target.accountNumber !== goal.accountNumber || (targetId !== undefined && target.id !== targetId)) {
+      throw new Error('Savings target was not confirmed.');
+    }
+    return target;
+  }
+
+  public async removeTarget(goal: SavingsGoal, targetId: number, signal: AbortSignal): Promise<void> {
+    if (goal.status.toLowerCase() !== 'in progress' || !goal.targets.some(({ id }) => id === targetId)) throw new Error('The target cannot be removed.');
+    const response = await this.http.request('/api/savings/targets/' + targetId, 'DELETE', undefined, signal);
+    if (!response.ok) throw new ApiHttpError('Savings target could not be removed.', response.status);
+    if (JSON.parse(response.body.replace(/^\uFEFF/, ''))?.success !== true) throw new Error('Target removal was not confirmed.');
   }
 
   public async closeGoal(goal: SavingsGoal, signal: AbortSignal): Promise<SavingsGoal> {

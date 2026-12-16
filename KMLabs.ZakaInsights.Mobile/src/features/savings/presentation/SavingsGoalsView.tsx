@@ -1,3 +1,4 @@
+import { SavingsMonthlyTargets } from './SavingsMonthlyTargets';
 import { usePreventRemove } from '@react-navigation/native';
 import { ConfirmationSheet } from '../../../shared/components/ConfirmationSheet';
 import { canCloseSavingsGoal } from '../viewmodels/closeSavingsGoal';
@@ -131,10 +132,7 @@ export function SavingsGoalDetailView({ client, id, accountKey, onEdit, onBack }
             `Allocation budget · ${money(goal.allocationBudget)}`,
             `Auto-commit · ${goal.autoCommitAllocations ? 'Enabled' : 'Disabled'}`,
           ]} />
-          <Text accessibilityRole="header" style={[typography.contentHeading, { color: colors.text }]}>Monthly targets</Text>
-          {goal.targets.length ? [...goal.targets].sort((a, b) => a.targetDate.localeCompare(b.targetDate)).map((target) => (
-            <Facts key={target.id} title={target.name} lines={[`Due ${date(target.targetDate)}`, `${money(target.savedAmount)} of ${money(target.targetAmount)} saved`]} />
-          )) : <FeedbackNotice title="No monthly targets" message="This goal doesn’t have any monthly targets yet." tone="info" compact />}
+          <SavingsMonthlyTargets goal={goal} client={client} refresh={refresh} />
         </View> : null}
       </LoadBoundary>
       <ConfirmationSheet visible={confirm} title="Close this savings goal?" confirmLabel="Close goal" busy={closing}
