@@ -3,6 +3,7 @@ using KMLabs.ZakaInsights.Agents.Models;
 using KMLabs.ZakaInsights.Agents.Options;
 using KMLabs.ZakaInsights.Agents.Services;
 using KMLabs.ZakaInsights.Application.Interfaces;
+using KMLabs.ZakaInsights.DataAccess.Interfaces;
 using KMLabs.ZakaInsights.DataAccess.Settings.Context;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.AI;
@@ -142,7 +143,7 @@ public sealed class ChatContextStrategyTests
         var options = new DbContextOptionsBuilder<SettingsDbContext>()
             .UseNpgsql("Host=127.0.0.1;Database=unused;Username=unused")
             .Options;
-        using var db = new SettingsDbContext(options);
+        using var db = new SettingsDbContext(options, Substitute.For<IDataEncryptor>());
 
         Assert.That(db.Database.HasPendingModelChanges(), Is.False);
     }
