@@ -94,7 +94,7 @@ export function SplitTransactionView({ client, navigation, transaction, originRo
   }
 
   if (parent && currentLine) {
-    return <SplitLineEditor key={currentLine.key} parent={parent} parentAmount={viewModel.parentAmount} line={currentLine}
+    return <SplitLineEditor key={currentLine.key} parent={parent} parentAmount={viewModel.parentAmount} line={currentLine} lines={viewModel.children}
       direct={direct} options={viewModel.categoryOptions} busy={busy} failure={viewModel.writeFailure}
       lineFits={viewModel.changedLineFits} onOpenFullSplit={stageLine}
       onCancel={() => {
