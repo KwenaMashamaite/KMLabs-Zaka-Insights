@@ -11,6 +11,10 @@ namespace KMLabs.ZakaInsights.Application.Services;
 /// <inheritdoc />
 public sealed class BenefitsService : IBenefitsService
 {
+    /// <inheritdoc />
+    public Task<T> InPetrolCardWriteTransactionAsync<T>(string provider, Func<CancellationToken, Task<T>> write, Func<T, bool> isApplied, CancellationToken ct) =>
+        GetPetrolCardProvider(ParseProvider(provider)).InWriteTransactionAsync(write, isApplied, ct);
+
     private readonly IBenefitImportService _benefitImportService;
     private readonly ICurrentUserContext _currentUserContext;
     private readonly IReadOnlyDictionary<BenefitProvider, IPetrolCardProviderAdapter> _petrolCardProviders;

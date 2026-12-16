@@ -23,6 +23,10 @@ namespace KMLabs.ZakaInsights.Application.Services
     /// <inheritdoc />
     public class CapitecBankService : ICapitecBankService
     {
+        /// <inheritdoc />
+        public Task<T> InWriteTransactionAsync<T>(Func<CancellationToken, Task<T>> write, Func<T, bool> isApplied, CancellationToken ct) =>
+            KMLabs.ZakaInsights.Application.Services.ApplicationWriteTransaction.RunAsync(_db, write, isApplied, ct);
+
         private readonly IStatementImportService _statementImportService;
         private readonly CapitecBankDbContext _db;
         private readonly ILogger<CapitecBankService> _logger;

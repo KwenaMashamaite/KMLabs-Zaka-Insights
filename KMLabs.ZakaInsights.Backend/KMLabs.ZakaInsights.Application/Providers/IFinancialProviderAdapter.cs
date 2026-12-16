@@ -5,6 +5,14 @@ namespace KMLabs.ZakaInsights.Application.Providers
 {
     internal interface IFinancialProviderAdapter
     {
+        /// <summary>Runs a server-owned final validation and write with the same scoped transaction.</summary>
+        /// <typeparam name="T">The type of the write outcome.</typeparam>
+        /// <param name="write">The server-owned validation and mutation callback.</param>
+        /// <param name="isApplied">Determines whether the operation committed a business change.</param>
+        /// <param name="ct">Cancels the operation and rolls back any uncommitted changes.</param>
+        /// <returns>The outcome after the service commits or rolls back.</returns>
+        Task<T> InWriteTransactionAsync<T>(Func<CancellationToken, Task<T>> write, Func<T, bool> isApplied, CancellationToken ct);
+
         FinancialProvider Provider { get; }
 
         Task<IReadOnlyList<ZInAccount>> GetAccountsAsync(CancellationToken ct);

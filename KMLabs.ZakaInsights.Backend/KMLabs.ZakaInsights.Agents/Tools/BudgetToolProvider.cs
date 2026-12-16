@@ -1,10 +1,7 @@
-using System.Data;
 using System.Globalization;
 using System.Security.Cryptography;
 using KMLabs.ZakaInsights.Agents.Models;
-using KMLabs.ZakaInsights.DataAccess.Budgets.Context;
 using KMLabs.ZakaInsights.DTOs.Budgets;
-using Microsoft.EntityFrameworkCore;
 using KMLabs.ZakaInsights.Agents.Permissions;
 using KMLabs.ZakaInsights.Agents.Permissions.Capabilities;
 using KMLabs.ZakaInsights.Application.Interfaces;
@@ -19,18 +16,15 @@ public sealed class BudgetToolProvider : IAgentToolProvider
 {
     private readonly IBudgetService _service;
     private static readonly JsonSerializerOptions InputOptions = new(JsonSerializerDefaults.Web);
-    private readonly BudgetsDbContext _database;
     private readonly IBudgetWriteSnapshotReader _snapshots;
 
     /// <summary>Initializes a new instance of the <see cref="BudgetToolProvider"/> class.</summary>
     /// <param name="service">The budget service for the signed-in user.</param>
     /// <param name="snapshots">The mutation-free approval snapshots.</param>
-    /// <param name="database">The scoped budget database.</param>
-    public BudgetToolProvider(IBudgetService service, IBudgetWriteSnapshotReader snapshots, BudgetsDbContext database)
+    public BudgetToolProvider(IBudgetService service, IBudgetWriteSnapshotReader snapshots)
     {
         _service = service;
         _snapshots = snapshots;
-        _database = database;
     }
 
     /// <inheritdoc />
@@ -131,21 +125,15 @@ public sealed class BudgetToolProvider : IAgentToolProvider
                         return false;
                     }
 
-                    // CreateBudgetAsync owns its serializable transaction; avoid nesting it.
-                    await using var transaction = serialize
-                        ? await _database.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct) : null;
-                    var current = await prepare(selected!, ct);
-                    if (current is null || current.StateToken != stateToken || !await change(selected!, ct))
+                    async Task<bool> ApplyAsync(CancellationToken token)
                     {
-                        return false;
+                        var current = await prepare(selected!, token);
+                        return current is not null && current.StateToken == stateToken && await change(selected!, token);
                     }
 
-                    if (transaction is not null)
-                    {
-                        await transaction.CommitAsync(ct);
-                    }
-
-                    return true;
+                    // Creating a period already owns its write transaction in BudgetService.
+                    return serialize ? await _service.InWriteTransactionAsync(ApplyAsync, applied => applied, ct)
+                        : await ApplyAsync(ct);
                 })
         };
     }

@@ -1,11 +1,8 @@
-using System.Data;
 using System.Globalization;
 using System.Security.Cryptography;
 using KMLabs.ZakaInsights.Agents.Models;
-using KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Context;
 using KMLabs.ZakaInsights.Domain.Providers;
 using KMLabs.ZakaInsights.DTOs.Financial;
-using Microsoft.EntityFrameworkCore;
 using KMLabs.ZakaInsights.Agents.Permissions;
 using KMLabs.ZakaInsights.Agents.Permissions.Capabilities;
 using KMLabs.ZakaInsights.Application.Interfaces;
@@ -19,19 +16,12 @@ namespace KMLabs.ZakaInsights.Agents.Tools;
 public sealed class AccountsToolProvider : IAgentToolProvider
 {
     private readonly IFinancialDataService _service;
-    private readonly CapitecBankDbContext _capitec;
-    private readonly DiscoveryBankDbContext _discovery;
 
     /// <summary>Initializes a new instance of the <see cref="AccountsToolProvider"/> class.</summary>
     /// <param name="service">The financial data service for the signed-in user.</param>
-    /// <param name="capitec">The scoped Capitec database.</param>
-    /// <param name="discovery">The scoped Discovery database.</param>
-    public AccountsToolProvider(IFinancialDataService service, CapitecBankDbContext capitec,
-        DiscoveryBankDbContext discovery)
+    public AccountsToolProvider(IFinancialDataService service)
     {
         _service = service;
-        _capitec = capitec;
-        _discovery = discovery;
     }
 
     /// <inheritdoc />
@@ -90,19 +80,17 @@ public sealed class AccountsToolProvider : IAgentToolProvider
                 async (arguments, ct) => Read<T>(arguments) is { } request ? (await prepare(request, ct))?.Plan : null,
                 async (arguments, token, ct) =>
                 {
-                    if (Read<T>(arguments) is not { } request || BankDatabase(target(request)?.Provider) is not { } database)
+                    if (Read<T>(arguments) is not { } request || FinancialProviders.Resolve(target(request)?.Provider?.Trim()) is not { } provider)
                     {
                         return false;
                     }
 
-                    await using var transaction = await database.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
-                    if (await prepare(request, ct) is not { } approved || approved.Plan.StateToken != token || !await approved.Commit(ct))
+                    return await _service.InBankWriteTransactionAsync(provider.Key, async tokenCancellation =>
                     {
-                        return false;
-                    }
-
-                    await transaction.CommitAsync(ct);
-                    return true;
+                        var approved = await prepare(request, tokenCancellation);
+                        return approved is { } current && current.Plan.StateToken == token &&
+                            await current.Commit(tokenCancellation);
+                    }, applied => applied, ct);
                 })
         };
     }
@@ -182,16 +170,6 @@ public sealed class AccountsToolProvider : IAgentToolProvider
 
     [Description("Propose setting a credit account's analytical utilization target above 0% and at most 100%. Use the provider and last four characters from the portfolio; this does not change the credit limit.")]
     private static string UpdateCreditTargetSchema(ChatCreditTargetRequest request) => throw DirectInvocation();
-
-    private DbContext? BankDatabase(string? value)
-    {
-        return FinancialProviders.Resolve(value)?.Key switch
-        {
-            FinancialProviders.CapitecKey => _capitec,
-            FinancialProviders.DiscoveryKey => _discovery,
-            _ => null
-        };
-    }
 
     private static T? Read<T>(AIFunctionArguments arguments) where T : class
     {

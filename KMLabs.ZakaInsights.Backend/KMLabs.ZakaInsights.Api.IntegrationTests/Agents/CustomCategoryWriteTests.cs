@@ -4,9 +4,7 @@ using KMLabs.ZakaInsights.Agents.Permissions.Capabilities;
 using KMLabs.ZakaInsights.Agents.Tools;
 using KMLabs.ZakaInsights.Application.Interfaces;
 using KMLabs.ZakaInsights.Application.Security;
-using KMLabs.ZakaInsights.DataAccess.Categorization.Context;
 using KMLabs.ZakaInsights.DTOs.Categorization;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.AI;
 using NSubstitute;
 
@@ -18,7 +16,7 @@ public sealed class CustomCategoryWriteTests
     [Test]
     public void Writes_UseTheSameProviderAndHaveExactManualPermissionDescriptors()
     {
-        using var fixture = new Fixture();
+        var fixture = new Fixture();
         var keys = new[]
         {
             TransactionsCapability.Operations.CreateCustomCategory,
@@ -38,7 +36,7 @@ public sealed class CustomCategoryWriteTests
     [Test]
     public async Task Create_PreparesWithoutMutationAndCommitsThroughTheExistingService()
     {
-        using var fixture = new Fixture();
+        var fixture = new Fixture();
         var created = new CustomTransactionCategory(17, "Travel", DateTime.UtcNow, DateTime.UtcNow);
         fixture.Service.CreateCustomTransactionCategoryAsync(new("Travel"), Arg.Any<CancellationToken>()).Returns(created);
         var tool = fixture.Find(TransactionsCapability.Operations.CreateCustomCategory);
@@ -56,7 +54,7 @@ public sealed class CustomCategoryWriteTests
     [Test]
     public async Task Create_RejectsInvalidDuplicateOrChangedStateWithoutMutation()
     {
-        using var fixture = new Fixture();
+        var fixture = new Fixture();
         var tool = fixture.Find(TransactionsCapability.Operations.CreateCustomCategory);
         var request = Request(new SaveCustomTransactionCategoryRequest("Travel"));
         var preview = await tool.PrepareAsync(request, CancellationToken.None);
@@ -73,7 +71,7 @@ public sealed class CustomCategoryWriteTests
     [Test]
     public async Task UpdateAndDelete_RejectNonOwnedOrProtectedCategoryIdentifiers()
     {
-        using var fixture = new Fixture();
+        var fixture = new Fixture();
         fixture.Categories.GetCategoriesAsync(Arg.Any<CancellationToken>()).Returns(Array.Empty<CustomTransactionCategory>());
         var rename = new ChatCustomCategoryEditRequest(99, "New name");
         var delete = new AIFunctionArguments { ["categoryId"] = 99 };
@@ -89,17 +87,18 @@ public sealed class CustomCategoryWriteTests
 
     private static AIFunctionArguments Request(object value) => new() { ["request"] = value };
 
-    private sealed class Fixture : IDisposable
+    private sealed class Fixture
     {
-        private readonly CategorizationDbContext _database =
-            new(new DbContextOptionsBuilder<CategorizationDbContext>().Options);
 
         public Fixture()
         {
             var user = Substitute.For<ICurrentUserContext>();
             user.UserId.Returns("test-owner");
+            Service.InCategoryWriteTransactionAsync(Arg.Any<Func<CancellationToken, Task<bool>>>(),
+                    Arg.Any<Func<bool, bool>>(), Arg.Any<CancellationToken>())
+                .Returns(call => call.Arg<Func<CancellationToken, Task<bool>>>()(call.Arg<CancellationToken>()));
             Provider = new CategorizationToolProvider(Substitute.For<ITransactionCategorizationService>(),
-                Categories, Service, user, _database);
+                Categories, Service, user);
         }
 
         public ICustomTransactionCategoryService Categories { get; } = Substitute.For<ICustomTransactionCategoryService>();
@@ -108,6 +107,5 @@ public sealed class CustomCategoryWriteTests
 
         public AgentWriteContract Find(string key) => Provider.GetTools().Single(tool => tool.OperationKey == key).WriteContract!;
 
-        public void Dispose() => _database.Dispose();
     }
 }

@@ -14,6 +14,10 @@ namespace KMLabs.ZakaInsights.Application.Providers;
 /// </summary>
 internal sealed class StandardBankPetrolCardProviderAdapter : IPetrolCardProviderAdapter
 {
+    /// <inheritdoc />
+    public Task<T> InWriteTransactionAsync<T>(Func<CancellationToken, Task<T>> write, Func<T, bool> isApplied, CancellationToken ct) =>
+        KMLabs.ZakaInsights.Application.Services.ApplicationWriteTransaction.RunAsync(_db, write, isApplied, ct);
+
     private readonly ICurrentUserContext _currentUserContext;
     private readonly StandardBankPetrolCardDbContext _db;
     private readonly IMapper _mapper;

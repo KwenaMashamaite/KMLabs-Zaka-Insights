@@ -20,6 +20,10 @@ namespace KMLabs.ZakaInsights.Application.Services
     /// <inheritdoc />
     internal sealed class SavingsService : ISavingsService
     {
+        /// <inheritdoc />
+        public Task<T> InWriteTransactionAsync<T>(Func<CancellationToken, Task<T>> write, Func<T, bool> isApplied, CancellationToken ct) =>
+            KMLabs.ZakaInsights.Application.Services.ApplicationWriteTransaction.RunAsync(_savingsDb, write, isApplied, ct);
+
         private const string GoalMet = "Met";
         private const string GoalFailed = "Failed";
         private const string GoalInProgress = "In progress";

@@ -2,11 +2,8 @@ using KMLabs.ZakaInsights.Agents.Models;
 using KMLabs.ZakaInsights.Agents.Permissions;
 using KMLabs.ZakaInsights.Agents.Permissions.Capabilities;
 using KMLabs.ZakaInsights.Agents.Tools;
-using KMLabs.ZakaInsights.Api.IntegrationTests.Support;
 using KMLabs.ZakaInsights.Application.Interfaces;
-using KMLabs.ZakaInsights.DataAccess.Benefits.PetrolCard.StandardBank.Context;
 using KMLabs.ZakaInsights.DTOs.Benefits;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.AI;
 using NSubstitute;
 
@@ -18,7 +15,7 @@ public sealed class BenefitsWriteToolTests
     [Test]
     public async Task Limit_UsesExactOwnedCardAndAllowsZeroWithoutMutatingDuringPreview()
     {
-        using var test = new Fixture();
+        var test = new Fixture();
         var contract = test.Find();
         var preview = await contract.PrepareAsync(Args("StandardBank", 7, 0m), CancellationToken.None);
 
@@ -36,7 +33,7 @@ public sealed class BenefitsWriteToolTests
     [Test]
     public async Task Limit_RejectsNegativeUnknownUnsupportedOrUnchangedTargets()
     {
-        using var test = new Fixture();
+        var test = new Fixture();
         var contract = test.Find();
         foreach (var arguments in new[] { Args("StandardBank", 7, -0.01m), Args("StandardBank", 17, 100m),
                      Args("Capitec", 7, 100m), Args("StandardBank", 7, 900m) })
@@ -51,10 +48,8 @@ public sealed class BenefitsWriteToolTests
     private static AIFunctionArguments Args(string provider, int id, decimal limit) =>
         new() { ["request"] = new ChatTrackedPetrolCardLimitRequest(provider, id, limit) };
 
-    private sealed class Fixture : IDisposable
+    private sealed class Fixture
     {
-        private readonly StandardBankPetrolCardDbContext _database =
-            new(new DbContextOptionsBuilder<StandardBankPetrolCardDbContext>().Options, new PlaintextTestDataEncryptor());
 
         public Fixture()
         {
@@ -63,9 +58,8 @@ public sealed class BenefitsWriteToolTests
 
         public IBenefitsService Service { get; } = Substitute.For<IBenefitsService>();
 
-        public AgentWriteContract Find() => new BenefitsToolProvider(Service, _database).GetTools().Single(tool =>
+        public AgentWriteContract Find() => new BenefitsToolProvider(Service).GetTools().Single(tool =>
             tool.Kind == AgentPermissionKind.Write && tool.OperationKey == BenefitsCapability.Operations.UpdateTrackedPetrolCardLimit).WriteContract!;
 
-        public void Dispose() => _database.Dispose();
     }
 }

@@ -1,15 +1,7 @@
 using KMLabs.ZakaInsights.Agents.Tools;
 using KMLabs.ZakaInsights.Agents.Permissions;
-using KMLabs.ZakaInsights.Api.IntegrationTests.Support;
-using KMLabs.ZakaInsights.DataAccess.Budgets.Context;
-using KMLabs.ZakaInsights.DataAccess.Benefits.PetrolCard.StandardBank.Context;
-using KMLabs.ZakaInsights.DataAccess.Savings.Context;
-using KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Context;
-using KMLabs.ZakaInsights.DataAccess.Transfers.Context;
-using Microsoft.EntityFrameworkCore;
 using KMLabs.ZakaInsights.Application.Interfaces;
 using KMLabs.ZakaInsights.Application.Security;
-using KMLabs.ZakaInsights.DataAccess.Categorization.Context;
 using KMLabs.ZakaInsights.DTOs.Budgets;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -44,13 +36,9 @@ public sealed class FinancialToolProviderTests
     public void FinancialTools_Registered_SeparateResponsibilitiesWithoutChangingInventory()
     {
         var service = Substitute.For<IFinancialDataService>();
-        var encryptor = new PlaintextTestDataEncryptor();
-        using var capitec = new CapitecBankDbContext(new DbContextOptionsBuilder<CapitecBankDbContext>().Options, encryptor);
-        using var discovery = new DiscoveryBankDbContext(new DbContextOptionsBuilder<DiscoveryBankDbContext>().Options, encryptor);
-        using var transfers = new TransfersDbContext(new DbContextOptionsBuilder<TransfersDbContext>().Options, new PlaintextTestDataEncryptor());
-        var transactions = new TransactionsToolProvider(service, capitec, discovery);
-        var rules = new TransactionRulesToolProvider(service, capitec, discovery, transfers);
-        var accounts = new AccountsToolProvider(service, capitec, discovery);
+        var transactions = new TransactionsToolProvider(service);
+        var rules = new TransactionRulesToolProvider(service);
+        var accounts = new AccountsToolProvider(service);
         var tools = transactions.GetTools().Concat(rules.GetTools()).Concat(accounts.GetTools()).ToArray();
         Assert.Multiple(() =>
         {
@@ -89,10 +77,9 @@ public sealed class FinancialToolProviderTests
     [Test]
     public void CategorizationTools_Registered_ExposeReadOperations()
     {
-        using var database = new CategorizationDbContext(new DbContextOptionsBuilder<CategorizationDbContext>().Options);
         var tools = new CategorizationToolProvider(Substitute.For<ITransactionCategorizationService>(),
             Substitute.For<ICustomTransactionCategoryService>(), Substitute.For<IFinancialDataService>(),
-            Substitute.For<ICurrentUserContext>(), database).GetTools();
+            Substitute.For<ICurrentUserContext>()).GetTools();
         Assert.Multiple(() =>
         {
             Assert.That(tools.Count(tool => tool.Kind == AgentPermissionKind.Read), Is.EqualTo(4));
@@ -103,8 +90,7 @@ public sealed class FinancialToolProviderTests
     [Test]
     public void BudgetTools_Registered_ExposeReadOperations()
     {
-        using var database = CreateBudgetContext();
-        var tools = CreateBudgetProvider(Substitute.For<IBudgetService>(), database).GetTools();
+        var tools = CreateBudgetProvider(Substitute.For<IBudgetService>()).GetTools();
         Assert.Multiple(() =>
         {
             Assert.That(tools.Count(tool => tool.Kind == AgentPermissionKind.Read), Is.EqualTo(6));
@@ -127,8 +113,7 @@ public sealed class FinancialToolProviderTests
                 Arg.Any<string?>(),
                 Arg.Any<CancellationToken>())
             .Returns(items);
-        using var database = CreateBudgetContext();
-        var tool = CreateBudgetProvider(service, database)
+        var tool = CreateBudgetProvider(service)
             .GetTools()
             .Select(tool => tool.Function).Single(candidate => candidate.Name.Contains("GetBudgetItems", StringComparison.Ordinal));
         var budgetMonth = new DateTime(2026, 9, 1);
@@ -194,8 +179,7 @@ public sealed class FinancialToolProviderTests
                 Arg.Any<DateTime>(),
                 Arg.Any<CancellationToken>())
             .Returns(summaries);
-        using var database = CreateBudgetContext();
-        var tool = CreateBudgetProvider(service, database)
+        var tool = CreateBudgetProvider(service)
             .GetTools()
             .Select(tool => tool.Function).Single(candidate => candidate.Name.Contains("GetBudgetItemSpendSummaries", StringComparison.Ordinal));
 
@@ -228,8 +212,7 @@ public sealed class FinancialToolProviderTests
     [Test]
     public void SavingsTools_Registered_ExposeReadOperations()
     {
-        using var database = new SavingsDbContext(new DbContextOptionsBuilder<SavingsDbContext>().Options, new PlaintextTestDataEncryptor());
-        var tools = new SavingsToolProvider(Substitute.For<ISavingsService>(), database).GetTools();
+        var tools = new SavingsToolProvider(Substitute.For<ISavingsService>()).GetTools();
         Assert.Multiple(() =>
         {
             Assert.That(tools.Count(tool => tool.Kind == AgentPermissionKind.Read), Is.EqualTo(6));
@@ -246,9 +229,7 @@ public sealed class FinancialToolProviderTests
     [Test]
     public void BenefitsTools_Registered_ExposeReadOperations()
     {
-        using var database = new StandardBankPetrolCardDbContext(new DbContextOptionsBuilder<StandardBankPetrolCardDbContext>().Options,
-            new PlaintextTestDataEncryptor());
-        var tools = new BenefitsToolProvider(Substitute.For<IBenefitsService>(), database).GetTools();
+        var tools = new BenefitsToolProvider(Substitute.For<IBenefitsService>()).GetTools();
         Assert.Multiple(() =>
         {
             Assert.That(tools.Count(tool => tool.Kind == AgentPermissionKind.Read), Is.EqualTo(1));
@@ -307,13 +288,8 @@ public sealed class FinancialToolProviderTests
             _ => throw new AssertionException($"Expected a serialized tool result but received {result?.GetType().Name ?? "null"}.")
         };
     }
-    private static BudgetsDbContext CreateBudgetContext()
+    private static BudgetToolProvider CreateBudgetProvider(IBudgetService service)
     {
-        return new BudgetsDbContext(new DbContextOptionsBuilder<BudgetsDbContext>().Options, new PlaintextTestDataEncryptor());
-    }
-
-    private static BudgetToolProvider CreateBudgetProvider(IBudgetService service, BudgetsDbContext database)
-    {
-        return new BudgetToolProvider(service, Substitute.For<IBudgetWriteSnapshotReader>(), database);
+        return new BudgetToolProvider(service, Substitute.For<IBudgetWriteSnapshotReader>());
     }
 }

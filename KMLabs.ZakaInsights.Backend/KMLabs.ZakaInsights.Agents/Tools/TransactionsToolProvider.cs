@@ -1,11 +1,8 @@
-using System.Data;
 using System.Globalization;
 using System.Security.Cryptography;
 using KMLabs.ZakaInsights.Agents.Models;
-using KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Context;
 using KMLabs.ZakaInsights.Domain.Providers;
 using KMLabs.ZakaInsights.DTOs.Financial;
-using Microsoft.EntityFrameworkCore;
 using KMLabs.ZakaInsights.Agents.Permissions;
 using KMLabs.ZakaInsights.Agents.Permissions.Capabilities;
 using KMLabs.ZakaInsights.Application.Interfaces;
@@ -19,19 +16,12 @@ namespace KMLabs.ZakaInsights.Agents.Tools;
 public sealed class TransactionsToolProvider : IAgentToolProvider
 {
     private readonly IFinancialDataService _service;
-    private readonly CapitecBankDbContext _capitec;
-    private readonly DiscoveryBankDbContext _discovery;
 
     /// <summary>Initializes a new instance of the <see cref="TransactionsToolProvider"/> class.</summary>
     /// <param name="service">The financial data service for the signed-in user.</param>
-    /// <param name="capitec">The scoped Capitec database.</param>
-    /// <param name="discovery">The scoped Discovery database.</param>
-    public TransactionsToolProvider(IFinancialDataService service, CapitecBankDbContext capitec,
-        DiscoveryBankDbContext discovery)
+    public TransactionsToolProvider(IFinancialDataService service)
     {
         _service = service;
-        _capitec = capitec;
-        _discovery = discovery;
     }
 
     /// <inheritdoc />
@@ -134,16 +124,12 @@ public sealed class TransactionsToolProvider : IAgentToolProvider
                         return false;
                     }
 
-                    var database = provider.Key == FinancialProviders.CapitecKey ? _capitec.Database : _discovery.Database;
-                    await using var transaction = await database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
-                    if (await LoadAsync(selected, ct) is not { } scope || changes(scope, request) is null ||
-                        token != Stamp(scope) || !await commit(scope, request, ct))
+                    return await _service.InBankWriteTransactionAsync(provider.Key, async tokenCancellation =>
                     {
-                        return false;
-                    }
-
-                    await transaction.CommitAsync(ct);
-                    return true;
+                        return await LoadAsync(selected, tokenCancellation) is { } scope &&
+                            changes(scope, request) is not null && token == Stamp(scope) &&
+                            await commit(scope, request, tokenCancellation);
+                    }, applied => applied, ct);
                 })
         };
     }

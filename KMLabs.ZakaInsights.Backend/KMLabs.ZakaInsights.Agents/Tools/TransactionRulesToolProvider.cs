@@ -1,13 +1,9 @@
-using System.Data;
 using System.Globalization;
 using System.Security.Cryptography;
 using KMLabs.ZakaInsights.Agents.Models;
-using KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Context;
-using KMLabs.ZakaInsights.DataAccess.Transfers.Context;
 using KMLabs.ZakaInsights.Domain.Financial;
 using KMLabs.ZakaInsights.Domain.Providers;
 using KMLabs.ZakaInsights.DTOs.Financial;
-using Microsoft.EntityFrameworkCore;
 using KMLabs.ZakaInsights.Agents.Permissions;
 using KMLabs.ZakaInsights.Agents.Permissions.Capabilities;
 using KMLabs.ZakaInsights.Application.Interfaces;
@@ -21,22 +17,12 @@ namespace KMLabs.ZakaInsights.Agents.Tools;
 public sealed class TransactionRulesToolProvider : IAgentToolProvider
 {
     private readonly IFinancialDataService _service;
-    private readonly CapitecBankDbContext _capitec;
-    private readonly DiscoveryBankDbContext _discovery;
-    private readonly TransfersDbContext _transfers;
 
     /// <summary>Initializes a new instance of the <see cref="TransactionRulesToolProvider"/> class.</summary>
     /// <param name="service">The financial data service for the signed-in user.</param>
-    /// <param name="capitec">The scoped Capitec database.</param>
-    /// <param name="discovery">The scoped Discovery database.</param>
-    /// <param name="transfers">The scoped transfer rule database.</param>
-    public TransactionRulesToolProvider(IFinancialDataService service, CapitecBankDbContext capitec,
-        DiscoveryBankDbContext discovery, TransfersDbContext transfers)
+    public TransactionRulesToolProvider(IFinancialDataService service)
     {
         _service = service;
-        _capitec = capitec;
-        _discovery = discovery;
-        _transfers = transfers;
     }
 
     /// <inheritdoc />
@@ -54,22 +40,22 @@ public sealed class TransactionRulesToolProvider : IAgentToolProvider
             new AgentTool(TransactionsCapability.Rules, TransactionsCapability.Operations.RulesSystemTransfers, AgentPermissionKind.Read, AIFunctionFactory.Create(GetSystemTransferRulesAsync)),
             RuleWrite<ChatTransferRuleWriteRequest>(TransactionsCapability.Operations.CreateTransferRule,
                 AgentMutationKind.Create, AIFunctionFactory.Create(CreateTransferRuleSchema, "CreateCustomTransferRule"),
-                PrepareCreateTransferRuleAsync, _ => _transfers),
+                PrepareCreateTransferRuleAsync),
             RuleWrite<ChatTransferRuleWriteRequest>(TransactionsCapability.Operations.UpdateTransferRule,
                 AgentMutationKind.Update, AIFunctionFactory.Create(UpdateTransferRuleSchema, "UpdateCustomTransferRule"),
-                PrepareUpdateTransferRuleAsync, _ => _transfers),
+                PrepareUpdateTransferRuleAsync),
             RuleWrite<ChatTransferRuleTarget>(TransactionsCapability.Operations.DeleteTransferRule,
                 AgentMutationKind.Delete, AIFunctionFactory.Create(DeleteTransferRuleSchema, "DeleteCustomTransferRule"),
-                PrepareDeleteTransferRuleAsync, _ => _transfers),
+                PrepareDeleteTransferRuleAsync),
             RuleWrite<ChatNameRuleEditRequest>(TransactionsCapability.Operations.UpdateNameRule,
                 AgentMutationKind.Update, AIFunctionFactory.Create(UpdateNameRuleSchema, "UpdateTransactionNameRule"),
-                PrepareUpdateNameRuleAsync, request => BankDatabase(request.Target?.Provider)),
+                PrepareUpdateNameRuleAsync, request => request.Target?.Provider),
             RuleWrite<ChatProviderRuleTarget>(TransactionsCapability.Operations.DeleteNameRule,
                 AgentMutationKind.Delete, AIFunctionFactory.Create(DeleteNameRuleSchema, "DeleteTransactionNameRule"),
-                PrepareDeleteNameRuleAsync, request => BankDatabase(request.Provider)),
+                PrepareDeleteNameRuleAsync, request => request.Provider),
             RuleWrite<ChatProviderRuleTarget>(TransactionsCapability.Operations.DeleteCategoryOverrideRule,
                 AgentMutationKind.Delete, AIFunctionFactory.Create(DeleteCategoryOverrideRuleSchema, "DeleteCategoryOverrideRule"),
-                PrepareDeleteOverrideRuleAsync, request => BankDatabase(request.Provider))
+                PrepareDeleteOverrideRuleAsync, request => request.Provider)
         ];
     }
 
@@ -108,7 +94,7 @@ public sealed class TransactionRulesToolProvider : IAgentToolProvider
 
     private AgentTool RuleWrite<T>(string key, AgentMutationKind kind, AIFunction schema,
         Func<T, CancellationToken, Task<(AgentWritePlan Plan, Func<CancellationToken, Task<bool>> Commit)?>> prepare,
-        Func<T, DbContext?> context) where T : class
+        Func<T, string?>? provider = null) where T : class
     {
         return new AgentTool(TransactionsCapability.Rules, key, AgentPermissionKind.Write, schema,
             new AgentToolPermissionRequirement(TransactionsCapability.Activity,
@@ -118,20 +104,24 @@ public sealed class TransactionRulesToolProvider : IAgentToolProvider
                 async (arguments, ct) => Read<T>(arguments) is { } request ? (await prepare(request, ct))?.Plan : null,
                 async (arguments, stateToken, ct) =>
                 {
-                    if (Read<T>(arguments) is not { } request || context(request) is not { } database)
+                    if (Read<T>(arguments) is not { } request)
                     {
                         return false;
                     }
 
-                    await using var transaction = await database.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
-                    var approved = await prepare(request, ct);
-                    if (approved is not { } current || current.Plan.StateToken != stateToken || !await current.Commit(ct))
+                    async Task<bool> ApplyAsync(CancellationToken token)
                     {
-                        return false;
+                        var approved = await prepare(request, token);
+                        return approved is { } current && current.Plan.StateToken == stateToken && await current.Commit(token);
                     }
 
-                    await transaction.CommitAsync(ct);
-                    return true;
+                    if (provider is null)
+                    {
+                        return await _service.InTransferRuleWriteTransactionAsync(ApplyAsync, applied => applied, ct);
+                    }
+
+                    return FinancialProviders.Resolve(provider(request)) is { } bank &&
+                        await _service.InBankWriteTransactionAsync(bank.Key, ApplyAsync, applied => applied, ct);
                 })
         };
     }
@@ -296,16 +286,6 @@ public sealed class TransactionRulesToolProvider : IAgentToolProvider
         return (await _service.GetTransactionNameRulesAsync(ct)).SingleOrDefault(rule =>
             rule.Id == request.RuleId && rule.TransactionId.HasValue &&
             FinancialProviders.Resolve(rule.Provider)?.Key == provider.Key);
-    }
-
-    private DbContext? BankDatabase(string? value)
-    {
-        return FinancialProviders.Resolve(value)?.Key switch
-        {
-            FinancialProviders.CapitecKey => _capitec,
-            FinancialProviders.DiscoveryKey => _discovery,
-            _ => null
-        };
     }
 
     private static string Fingerprint<T>(T state) =>
