@@ -1,13 +1,10 @@
 import { BottomTabBarProps } from '@react-navigation/bottom-tabs';
-import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { AppTabBar } from 'kmlabs.components.reactnative';
 import { MoreMenuAction } from '../../features/more/models/MoreMenuOption';
 import { getActiveMoreDestination, getMoreDestinationRoute } from '../../features/more/navigation/moreMenuNavigation';
 import { MoreMenu } from '../../features/more/presentation/components/MoreMenu';
 import { BottomTabIcon, BottomTabIconName } from '../../shared/components/BottomTabIcon';
 import { useAppTheme } from '../../theme/AppThemeProvider';
-import { AppColors } from '../../theme/appTheme';
-import { radius, spacing, typography } from '../../theme/layoutTokens';
 import { getFocusedTabKey } from './mainTabSelection';
 import { MainTabParamList } from './navigationTypes';
 
@@ -36,10 +33,6 @@ interface MainTabBarProps extends BottomTabBarProps {
 
 export function MainTabBar({ descriptors, isMoreMenuOpen, navigation, onCloseMore, onMorePress, onSignOutPress, state }: MainTabBarProps) {
   const { colors } = useAppTheme();
-  const insets = useSafeAreaInsets();
-  const { fontScale } = useWindowDimensions();
-  const stacked = fontScale >= 1.35;
-  const styles = createStyles(colors, insets);
   const focusedKey = getFocusedTabKey(state);
 
   const activeDestination = getActiveMoreDestination(state);
@@ -62,8 +55,7 @@ export function MainTabBar({ descriptors, isMoreMenuOpen, navigation, onCloseMor
 
   return (
     <>
-      <View style={styles.container}>
-        {state.routes.map((route) => {
+      <AppTabBar variant="underline" selectedColor={colors.tabSelectedIcon} items={state.routes.map((route) => {
           const routeName = route.name as keyof MainTabParamList;
           const isFocused = focusedKey === route.key;
           const options = descriptors[route.key].options;
@@ -87,30 +79,16 @@ export function MainTabBar({ descriptors, isMoreMenuOpen, navigation, onCloseMor
             }
           };
 
-          return (
-            <Pressable
-              accessibilityLabel={options.tabBarAccessibilityLabel ?? label}
-              accessibilityRole="tab"
-              accessibilityState={{ selected: isFocused }}
-              key={route.key}
-              onLongPress={() => navigation.emit({ target: route.key, type: 'tabLongPress' })}
-              onPress={onPress}
-              style={[styles.item, stacked && styles.wrappedItem]}
-            >
-              <View style={styles.iconContainer}>
-                <BottomTabIcon color={isFocused ? colors.tabSelectedIcon : colors.muted} name={iconNames[routeName]} size={20} />
-              </View>
-              <Text
-                style={[styles.label, isFocused && styles.selectedLabel]}
-              >
-                {label}
-              </Text>
-              <View accessibilityElementsHidden importantForAccessibility="no" pointerEvents="none"
-                style={[styles.indicator, isFocused && styles.activeIndicator]} />
-            </Pressable>
-          );
-        })}
-      </View>
+          return {
+            key: route.key,
+            label,
+            selected: isFocused,
+            accessibilityLabel: options.tabBarAccessibilityLabel ?? label,
+            onPress,
+            onLongPress: () => navigation.emit({ target: route.key, type: 'tabLongPress' }),
+            renderIcon: (color, size) => <BottomTabIcon name={iconNames[routeName]} color={color} size={size} />,
+          };
+        })} />
       <MoreMenu
         activeOption={activeDestination}
         onClose={onCloseMore}
@@ -119,43 +97,4 @@ export function MainTabBar({ descriptors, isMoreMenuOpen, navigation, onCloseMor
       />
     </>
   );
-}
-
-function createStyles(colors: AppColors, insets: { bottom: number; left: number; right: number }) {
-  return StyleSheet.create({
-    container: {
-      alignItems: 'stretch',
-      backgroundColor: colors.surface,
-      borderTopColor: colors.softBorder,
-      borderTopWidth: StyleSheet.hairlineWidth,
-      flexDirection: 'row',
-      flexWrap: 'wrap',
-      paddingBottom: Math.max(insets.bottom, spacing.xs),
-      paddingLeft: insets.left,
-      paddingRight: insets.right,
-      paddingTop: spacing.xs,
-    },
-    item: {
-      alignItems: 'center',
-      flexGrow: 1,
-      flexShrink: 0,
-      maxWidth: '100%',
-      gap: 2,
-      justifyContent: 'center',
-      minHeight: 52,
-      paddingHorizontal: 2,
-    },
-    wrappedItem: { minWidth: '30%' },
-    iconContainer: {
-      alignItems: 'center',
-      height: 26,
-      justifyContent: 'center',
-      maxWidth: '100%',
-      width: 42,
-    },
-    indicator: { width: 24, height: 3, borderRadius: radius.round },
-    activeIndicator: { backgroundColor: colors.tabSelectedIcon },
-    label: { ...typography.compactTab, color: colors.muted, includeFontPadding: false, textAlign: 'center' },
-    selectedLabel: { ...typography.compactTabSelected, color: colors.text },
-  });
 }

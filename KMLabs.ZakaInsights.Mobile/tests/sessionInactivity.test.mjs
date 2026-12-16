@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
+import { createRequire } from 'node:module';
+import { dirname, join } from 'node:path';
 import test from 'node:test';
 import './support/typescript.mjs';
 const { SessionRenewal } = await import('../src/features/auth/services/SessionRenewal.ts');
@@ -231,8 +233,12 @@ test('signed-in root records deliberate touch and typed input without taking res
     files('shared/components/BottomSheet.tsx'),
   ]);
   assert.match(root, /onStartShouldSetResponderCapture=\{\(\) => \{ authSessionViewModel.recordInteraction\(\); return false; \}\}/);
-  assert.match(text, /onChangeText=\{\(text\) => \{ recordInteraction\(\);/);
-  assert.match(modal, /onStartShouldSetResponderCapture=\{\(\) => \{ recordInteraction\(\); return false; \}\}/);
+  assert.match(text, /onInteraction=\{recordInteraction\}/);
+  assert.match(modal, /onInteraction=\{recordInteraction\}/);
+  const require = createRequire(import.meta.url);
+  const packageRoot = dirname(require.resolve('kmlabs.components.reactnative'));
+  const frame = await readFile(join(packageRoot, 'shared/components/SheetFrame.js'), 'utf8');
+  assert.match(frame, /onStartShouldSetResponderCapture:[^\n]*onInteraction\(\); return false;/);
 });
 
 test('legacy or backward wall-clock records fail safely instead of adding time', () => {

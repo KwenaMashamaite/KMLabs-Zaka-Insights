@@ -1,9 +1,9 @@
+import { VoiceRecordingSurface, VoiceRecordingWaveform } from 'kmlabs.components.reactnative';
 import { errorMessageOf } from '../../../shared/errors/errors';
 import { AudioModule, useAudioStream } from 'expo-audio';
 import type { AudioStreamBuffer } from 'expo-audio';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, AppState, Linking, Modal, StyleSheet, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { ActivityIndicator, AppState, Linking, StyleSheet, Text, View } from 'react-native';
 import { ActionButton } from '../../../shared/components/ActionButton';
 import { ControlIcon } from '../../../shared/components/ControlIcon';
 import { FeedbackNotice } from '../../../shared/feedback/FeedbackNotice';
@@ -200,17 +200,16 @@ export function ChatDictationOverlay({ maximumSeconds, client, onClose, onTransc
   const busy = stage === 'starting' || stage === 'transcribing';
   const elapsed = `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`;
 
-  return <Modal visible animationType="fade" presentationStyle="fullScreen" onRequestClose={dismiss}>
-    <SafeAreaView accessibilityViewIsModal style={[styles.screen, { backgroundColor: colors.surface }]}>
+  return <VoiceRecordingSurface fullScreen onClose={dismiss} style={[styles.screen, { backgroundColor: colors.surface }]}>
+
       <View style={styles.main}>
         <ControlIcon name="microphone" color={stage === 'recording' ? colors.action : colors.muted} size={42} />
         <Text style={[typography.contentHeading, { color: colors.text }]}>Voice message</Text>
         <Text style={[typography.body, { color: colors.muted }]}>{stage === 'transcribing' ? 'Transcribing…' :
           stage === 'recording' ? 'Recording' : stage === 'paused' ? 'Paused' : 'Speak to draft a chat message'}</Text>
         <Text accessibilityLabel={seconds + ' seconds recorded'} style={[typography.contentHeading, { color: colors.text }]}>{elapsed}</Text>
-        <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={styles.wave}>
-          {levels.map((level, index) => <View key={index} style={[styles.bar, { height: 5 + level * 34, backgroundColor: stage === 'recording' ? colors.action : colors.muted }]} />)}
-        </View>
+        <VoiceRecordingWaveform levels={levels} color={stage === 'recording' ? colors.action : colors.muted}
+          minimum={5} span={34} style={styles.wave} barStyle={styles.bar} />
         {autoSend ? <Text style={[typography.caption, { color: colors.muted }]}>
           Eligible recordings send automatically. Existing text is kept for review.
         </Text> : null}
@@ -226,8 +225,7 @@ export function ChatDictationOverlay({ maximumSeconds, client, onClose, onTransc
           label={pendingWave.current ? 'Retry transcription' : 'Finish and transcribe'} onPress={() => void transcribe()} /> : null}
         <ActionButton label="Discard" variant="secondary" onPress={dismiss} />
       </View>
-    </SafeAreaView>
-  </Modal>;
+  </VoiceRecordingSurface>;
 }
 
 const styles = StyleSheet.create({

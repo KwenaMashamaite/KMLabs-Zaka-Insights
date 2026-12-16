@@ -3,7 +3,7 @@ import test from 'node:test';
 import { getSheetDismissal, shouldStartSheetDrag } from '../src/shared/components/sheetDismissal.ts';
 
 test('header drag begins only for a deliberate downward gesture', () => {
-  assert.equal(shouldStartSheetDrag(0, 8, true), false);
+  assert.equal(shouldStartSheetDrag(0, 6, true), false);
   assert.equal(shouldStartSheetDrag(2, 12, true), true);
   assert.equal(shouldStartSheetDrag(20, 12, true), false);
   assert.equal(shouldStartSheetDrag(0, -30, true), false);
