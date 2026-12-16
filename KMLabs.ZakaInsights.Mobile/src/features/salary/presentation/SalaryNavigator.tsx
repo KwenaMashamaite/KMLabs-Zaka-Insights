@@ -1,3 +1,5 @@
+import { PetrolStatementPdfView } from '../../benefits/presentation/PetrolStatementPdfView';
+import { DocumentPdfClient } from '../../documents/services/DocumentPdfClient';
 import { useReducedMotion } from '../../../shared/motion/useReducedMotion';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { useCallback, useMemo, useState } from 'react';
@@ -36,9 +38,9 @@ export function SalaryNavigator({ session }: SalaryNavigatorProps) {
     setLastRemovedPayslip(identity);
   }, []);
   const reducedMotion = useReducedMotion();
-  const { client, passwordClient, benefitsClient } = useMemo(() => {
+  const { client, passwordClient, benefitsClient, pdfClient } = useMemo(() => {
     const httpClient = createAuthenticatedApiHttpClient(session.accessToken);
-    return { client: new SalaryApiClient(httpClient), passwordClient: new UploadsApiClient(httpClient), benefitsClient: new BenefitsApiClient(httpClient) };
+    return { client: new SalaryApiClient(httpClient), passwordClient: new UploadsApiClient(httpClient), benefitsClient: new BenefitsApiClient(httpClient), pdfClient: new DocumentPdfClient(httpClient) };
   }, [session.accessToken]);
 
   return (
@@ -49,7 +51,9 @@ export function SalaryNavigator({ session }: SalaryNavigatorProps) {
         search={benefitSearch} onProviderChange={setBenefitProvider} onSearchChange={setBenefitSearch} onBack={navigation.goBack}
         onOpen={(identity) => navigation.navigate('PetrolStatement', identity)} />}</Stack.Screen>
       <Stack.Screen name="PetrolStatement">{({ navigation, route }) => <PetrolStatementView client={benefitsClient}
-        identity={route.params} onBack={navigation.goBack} />}</Stack.Screen>
+        identity={route.params} onBack={navigation.goBack} onPdf={(identity) => navigation.navigate('PetrolStatementPdf', identity)} />}</Stack.Screen>
+      <Stack.Screen name="PetrolStatementPdf">{({ navigation, route }) => <PetrolStatementPdfView client={benefitsClient} pdf={pdfClient}
+        passwordClient={passwordClient} identity={route.params} onBack={navigation.goBack} />}</Stack.Screen>
       <Stack.Screen name="History">{({ navigation }) => <SalaryHistoryView client={client} navigation={navigation} filters={historyFilters} setFilters={setHistoryFilters} />}</Stack.Screen>
       <Stack.Screen name="Increase">{({ navigation }) => <SalaryHistoryView client={client} navigation={navigation}
         filters={historyFilters} setFilters={setHistoryFilters} mode="increase" />}</Stack.Screen>

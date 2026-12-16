@@ -32,6 +32,7 @@ const sortOptions: { key: PetrolSort; label: string }[] = [
 interface PetrolStatementViewProps {
   client: BenefitsApiClient;
   identity: PetrolStatementIdentity;
+  onPdf: (identity: PetrolStatementIdentity) => void;
   onBack: () => void;
 }
 
@@ -39,9 +40,9 @@ const number = new Intl.NumberFormat('en-ZA', { maximumFractionDigits: 2 });
 const unit = (value: number | null | undefined, suffix: string) => typeof value === 'number' && Number.isFinite(value) ? number.format(value) + ' ' + suffix : undefined;
 const money = (value: number | null | undefined) => typeof value === 'number' && Number.isFinite(value) ? formatCurrency(value) : undefined;
 
-export function PetrolStatementView({ client, identity, onBack }: PetrolStatementViewProps) {
+export function PetrolStatementView({ client, identity, onBack, onPdf }: PetrolStatementViewProps) {
   const { colors } = useAppTheme();
-  const [tab, setTab] = useState<'transactions' | 'usage'>('transactions');
+  const [tab, setTab] = useState<'transactions' | 'usage' | 'statements'>('transactions');
   const [sort, setSort] = useState<PetrolSort>('recent');
   const [draftSort, setDraftSort] = useState<PetrolSort>();
   const [selectedId, setSelectedId] = useState<number>();
@@ -67,9 +68,19 @@ export function PetrolStatementView({ client, identity, onBack }: PetrolStatemen
       <LoadBoundary state={state} loadingLabel="Loading petrol-card statement" failureTitle="Couldn’t load this statement" empty={!statement}
         emptyTitle="Petrol-card statement unavailable" emptyMessage="Return to Benefits to select another imported statement." onRetry={refresh}>
         {statement && card ? <View style={styles.stack}>
-          <SegmentedTabs<'transactions' | 'usage'> label="Petrol card views" compact value={tab} onChange={setTab}
-            options={[{ value: 'transactions', label: 'Transactions' }, { value: 'usage', label: 'Usage' }]} />
-          {tab === 'usage' ? <PetrolUsagePanel statements={card.statements} /> : <>
+          <SegmentedTabs<'transactions' | 'usage' | 'statements'> label="Petrol card views" compact value={tab} onChange={setTab}
+            options={[{ value: 'transactions', label: 'Transactions' }, { value: 'statements', label: 'Statements' }, { value: 'usage', label: 'Usage' }]} />
+          {tab === 'usage' ? <PetrolUsagePanel statements={card.statements} /> : tab === 'statements' ? <>
+            <Text accessibilityRole="header" style={[typography.contentHeading, { color: colors.text }]}>Statement history</Text>
+            {[...card.statements].sort((a, b) => b.statementMonth.localeCompare(a.statementMonth)).map((item) => {
+              const title = benefitStatementMonth(item.statementMonth);
+              const caption = formatCurrency(item.totalAmount);
+              return Number.isSafeInteger(item.documentId) && item.documentId! > 0
+                ? <SheetAction key={item.id} label={title} hint={caption + ' · Open retained PDF'} icon="receipt"
+                  onPress={() => onPdf({ provider: identity.provider, cardId: identity.cardId, statementId: item.id })} />
+                : <FeedbackNotice key={item.id} title={title} message={caption + ' · Retained PDF unavailable'} tone="info" />;
+            })}
+          </> : <>
           <Panel style={styles.stack}>
             <Text accessibilityRole="header" style={[typography.contentHeading, { color: colors.text }]}>{statement.companyName || 'Statement totals'}</Text>
             {fields([
