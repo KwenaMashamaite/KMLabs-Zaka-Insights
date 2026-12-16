@@ -1,7 +1,7 @@
 import { View } from 'react-native';
 import { Path, Svg } from 'react-native-svg';
 
-export type ControlIconName = 'search' | 'chevron-down' | 'check' | 'close' | 'split' | 'history' | 'edit' | 'undo' | 'category' | 'info' | 'alert' | 'refresh' | 'inbox' | 'mail' | 'lock' | 'upload' | 'budgets' | 'chevron-right' | 'wallet' | 'chart' | 'receipt' | 'bank' | 'plus' | 'paperclip' | 'arrow-up' | 'stop' | 'chat' | 'microphone' | 'calendar';
+export type ControlIconName = 'search' | 'chevron-down' | 'check' | 'close' | 'split' | 'history' | 'edit' | 'undo' | 'category' | 'info' | 'alert' | 'error-circle' | 'refresh' | 'inbox' | 'mail' | 'lock' | 'upload' | 'budgets' | 'chevron-right' | 'wallet' | 'chart' | 'receipt' | 'bank' | 'plus' | 'paperclip' | 'arrow-up' | 'stop' | 'chat' | 'microphone' | 'calendar';
 
 interface ControlIconProps {
   name: ControlIconName;
@@ -34,6 +34,7 @@ const paths: Record<ControlIconName, string> = {
   microphone: 'M9 5a3 3 0 0 1 6 0v6a3 3 0 0 1-6 0V5ZM6 10v1a6 6 0 0 0 12 0v-1M12 17v4m-3 0h6',
   chat: 'M4 5h16v11h-9l-5 4v-4H4z',
   info: 'M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17ZM12 10.5v5M12 7.5h.1',
+  'error-circle': 'M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17ZM9.5 9.5l5 5m0-5-5 5',
   alert: 'M12 3.5 21 19H3zM12 9v4.5M12 16.5h.1',
   refresh: 'M20 7v5h-5M4 17v-5h5M5.5 9a7 7 0 0 1 12-3L20 9M4 15l2.5 3a7 7 0 0 0 12-3',
   inbox: 'M4 13l3-8h10l3 8v6H4zM4 13h5l1 3h4l1-3h5',

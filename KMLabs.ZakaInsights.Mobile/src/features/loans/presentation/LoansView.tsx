@@ -25,6 +25,8 @@ export function LoansView({ client, onBack, onUploads }: { client: LoansClient; 
   const state = useLoadBoundary('loan-overview', load);
   const refresh = () => { void state.refresh(); };
   const refreshControl = useLoadRefreshControl(state.activity, refresh);
+  const coverage = <FeedbackNotice title="Based on supported imported statements"
+    message="Only supported loan categories are included." tone="info" compact />;
   if (tab === 'cards') return <LoanCreditCardsView client={client} onBack={onBack} onTab={setTab} />;
   return <Screen backdrop="home" header={<ScreenHeader title="Loans & credit" subtitle="Based on imported statements" onBack={onBack} />}
     refreshControl={tab === 'overview' ? refreshControl : undefined}>
@@ -41,6 +43,7 @@ export function LoansView({ client, onBack, onUploads }: { client: LoansClient; 
             <Text style={[typography.caption, { color: colors.muted }]}>Total debt</Text>
             <Text style={[typography.display, { color: colors.text }]}>{money.format(state.data.totalDebt)}</Text>
           </Panel>
+          {coverage}
           <Text accessibilityRole="header" style={[typography.contentHeading, { color: colors.text }]}>Debt breakdown</Text>
           {state.data.categories.map((row) => <Panel key={row.category} style={{ gap: spacing.xs }}>
             <Text style={[typography.contentHeading, { color: colors.text }]}>{row.displayName}</Text>
@@ -49,9 +52,9 @@ export function LoansView({ client, onBack, onUploads }: { client: LoansClient; 
               <View style={{ width: `${row.percentage}%`, height: 8, borderRadius: 4, backgroundColor: colors.text }} />
             </View>
           </Panel>)}
-          <FeedbackNotice title="Based on supported imported statements" message="Only supported loan categories are included." tone="info" />
         </View> : null}
       </LoadBoundary>}
+      {tab === 'overview' && state.data?.categories.length === 0 ? coverage : null}
     </View>
   </Screen>;
 }

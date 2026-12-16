@@ -118,7 +118,7 @@ export function ProfileView({ client, onBack, onProfileSaved, onAccountDeleted }
         <FeedbackNotice title="This permanently removes your ZakaInsights account"
           message="It removes account access and associated data, including imported bank records, budgets and savings data. Files you downloaded separately stay on your device."
           tone="warning" />
-        {busy ? <FeedbackNotice title="Deleting account…" message="Please wait. This may take a moment." tone="info" /> : null}
+        {busy ? <FeedbackNotice title="Deleting account…" message="Please wait. This may take a moment." tone="info" busy /> : null}
         {deleteFailed ? <FeedbackNotice title="Couldn’t confirm deletion" message="Your session hasn’t been cleared. Check your connection before trying again." /> : null}
       </ConfirmationSheet>
       {draft && profile ? <BottomSheet visible title="Edit profile" subtitle="Your email address can’t be changed here."

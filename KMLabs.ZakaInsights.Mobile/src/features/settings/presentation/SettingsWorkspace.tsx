@@ -44,7 +44,7 @@ export function SettingsWorkspace({ client, onBack, onOpen, onEditor, onTokenSea
         <SearchField placeholder="Search settings" value={query} onChangeText={setQuery} />
         {state.failure ? <FeedbackNotice title={state.data ? 'Couldn’t refresh settings' : 'Some settings are unavailable'}
           message={loadFailureCopy(state.failure, !!state.data)} actionLabel="Try again" onAction={refresh} /> : null}
-        {state.activity === 'initial' ? <FeedbackNotice title="Checking optional settings…" tone="info" compact /> : null}
+        {state.activity === 'initial' ? <FeedbackNotice title="Checking optional settings…" tone="info" busy compact /> : null}
         {query.trim() ? matches.map(({ label, section, detail, destination }) => <SheetAction key={section + label}
           icon="search" label={label} hint={section + ' · ' + detail} onPress={() => {
             if (destination.type === 'editor') onEditor(destination.id, [...features]);

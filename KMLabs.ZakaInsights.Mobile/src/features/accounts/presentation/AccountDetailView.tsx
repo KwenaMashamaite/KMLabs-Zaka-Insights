@@ -125,7 +125,7 @@ export function AccountDetailView({ identity, client, writer, onBack, onCredit, 
       <TextField label="Account name" value={draft} disabled={saving} onChangeText={(value) => { setDraft(value); setFailure(undefined); }} />
       <Detail label="Bank" value={portfolioProviderLabel(account.provider)} />
       <Detail label="Account number" value={maskedPortfolioNumber(account.accountNumber)} />
-      {failure ? <Text accessibilityRole="alert" style={[typography.caption, { color: colors.muted }]}>{failure}</Text> : null}
+      {failure ? <FeedbackNotice title={failure} compact /> : null}
     </BottomSheet> : null}
   </Screen>;
 }

@@ -37,7 +37,7 @@ export function BudgetConfirmationSheet({ busy = false, confirmLabel, copy, dang
           ))}
         </View>
       ) : null}
-      {busy ? <FeedbackNotice title={pendingTitle ?? "Saving changes…"} tone="info" compact /> : null}
+      {busy ? <FeedbackNotice title={pendingTitle ?? "Saving changes…"} tone="info" busy compact /> : null}
       {error ? <FeedbackNotice title={error} compact /> : null}
     </ConfirmationSheet>
   );

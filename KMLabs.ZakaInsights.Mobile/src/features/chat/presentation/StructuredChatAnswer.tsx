@@ -73,7 +73,7 @@ export function StructuredChatAnswer({ assistantName, answer, onOpen, onOpenReco
         void onOpenRecord(record).then(opened => setRecordError(!opened)).catch(() => setRecordError(true))
           .finally(() => setOpeningRecord(false));
       }} />) : null}
-    {recordError ? <FeedbackNotice title="This exact record could not be opened" tone="info" /> : null}
+    {recordError ? <FeedbackNotice title="This exact record could not be opened" tone="warning" /> : null}
     {related ? <ActionButton label={relatedLabels[related.page]} variant="secondary" onPress={() => onOpen(related)} /> :
       answer.relatedPage ? <FeedbackNotice title="Related records aren’t available" tone="info" /> : null}
   </View>;

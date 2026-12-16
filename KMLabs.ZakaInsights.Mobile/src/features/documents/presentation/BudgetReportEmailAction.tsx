@@ -43,7 +43,7 @@ export function BudgetReportEmailAction({ client, document }: { client: BudgetRe
   return <View style={{ gap: spacing.sm }}>
     {queued ? <FeedbackNotice title="Email queued" message="The report was accepted for delivery to your registered email address." tone="success"
       actionLabel="Dismiss" onAction={() => setQueued(false)} /> : null}
-    {capability.failure ? <FeedbackNotice title="Couldn’t verify report email availability" tone="info" actionLabel="Try again"
+    {capability.failure ? <FeedbackNotice title="Couldn’t verify report email availability" tone="warning" actionLabel="Try again"
       onAction={() => { void capability.refresh(); }} /> : null}
     {capability.data === true && !capability.failure ? <ActionButton label={document ? 'Email budget report' : 'Email current budget progress'}
       variant="secondary" disabled={busy || queued || capability.activity !== 'idle'}

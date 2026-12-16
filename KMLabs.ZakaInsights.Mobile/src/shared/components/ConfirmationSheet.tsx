@@ -36,6 +36,7 @@ export function ConfirmationSheet({
         />
       )}
       onClose={onCancel}
+      purposeTone={danger ? 'warning' : 'info'}
       subtitle={subtitle}
       title={title}
       visible={visible}
