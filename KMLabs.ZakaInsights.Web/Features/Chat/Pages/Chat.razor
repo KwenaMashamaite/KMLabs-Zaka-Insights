@@ -61,7 +61,7 @@
                 @if (Conversation.IsResponding)
                 {
                     <span class="chat-status-dot streaming"></span>
-                    <span>Thinking…</span>
+                    <span>@(Conversation.ActivityText ?? "Thinking…")</span>
                 }
                 else
                 {
@@ -69,6 +69,11 @@
                     <span>Ready</span>
                 }
             </span>
+
+            <label class="chat-activity-setting">
+                <input type="checkbox" checked="@Conversation.ShowAssistantActivity" @onchange="ToggleAssistantActivityAsync" />
+                Show assistant activity
+            </label>
 
             <div class="chat-title-area">
                 @if (!isConversationEmpty)

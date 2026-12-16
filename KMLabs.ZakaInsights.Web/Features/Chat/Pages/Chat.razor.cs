@@ -72,6 +72,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Chat.Pages
                     await PersistToStorageAsync();
                 }
 
+                await LoadActivityPreferenceAsync(chatModule, userId);
                 await LoadHistoryAsync();
 
                 StateHasChanged();
@@ -81,6 +82,35 @@ namespace KMLabs.ZakaInsights.Web.Features.Chat.Pages
                 "attachComposer",
                 "chat-message-input",
                 "chat-image-input");
+        }
+
+        private async Task LoadActivityPreferenceAsync(IJSObjectReference module, string userId)
+        {
+            try
+            {
+                var value = await module.InvokeAsync<string?>("loadFromStorage", GetStorageKey("showActivity", userId));
+                Conversation.ShowAssistantActivity = value == "true";
+            }
+            catch (JSException)
+            {
+                Conversation.ShowAssistantActivity = false;
+            }
+        }
+
+        private async Task ToggleAssistantActivityAsync(ChangeEventArgs args)
+        {
+            Conversation.ShowAssistantActivity = args.Value is true;
+            try
+            {
+                var chatModule = await GetChatModuleAsync();
+                var userId = _storageUserId ?? await GetAuthenticatedUserIdAsync();
+                await chatModule.InvokeVoidAsync("saveToStorage", GetStorageKey("showActivity", userId),
+                    Conversation.ShowAssistantActivity ? "true" : "false");
+            }
+            catch (JSException)
+            {
+                // The preference remains usable for the current circuit when storage is unavailable.
+            }
         }
 
         private async Task RestoreFromStorageAsync(string userId)

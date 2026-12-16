@@ -3,18 +3,72 @@ import type { SavedFinancialChat, SavedFinancialChatSummary } from '../models/Sa
 import type { ChatAttachment } from '../models/ChatAttachment';
 import type { ApiHttpClient } from '../../../shared/http/ApiHttpClient';
 import { ApiHttpError } from '../../../shared/http/ApiHttpError';
+import { financialChatActivityLabel } from '../models/chatActivity';
 import type { FinancialChatReply } from '../models/FinancialChatReply';
 
 export class FinancialChatClient {
-  public constructor(private readonly http: Pick<ApiHttpClient, 'request'>) {}
+  public constructor(private readonly http: Pick<ApiHttpClient, 'request' | 'requestJsonLines'>) {}
 
   public async send(message: string, sessionId: string | null, signal: AbortSignal, images: ChatAttachment[] = []): Promise<FinancialChatReply> {
     const result = await this.http.request('/api/agent/chat', 'POST', { message, sessionId, images }, signal);
     if (!result.ok) throw new ApiHttpError('Financial chat could not respond.', result.status);
-    const response: FinancialChatReply = JSON.parse(result.body.replace(/^\uFEFF/, ''));
+    return this.validateReply(JSON.parse(result.body.replace(/^\uFEFF/, '')));
+  }
+
+  private validateReply(response: FinancialChatReply): FinancialChatReply {
     if (typeof response?.sessionId !== 'string' || !response.sessionId.trim() || typeof response.response?.summary !== 'string'
       || !response.response.summary.trim()) throw new Error('Financial chat did not return a readable response.');
     return response;
+  }
+
+  public async sendWithActivity(
+    message: string,
+    sessionId: string | null,
+    signal: AbortSignal,
+    images: ChatAttachment[],
+    onActivity: (label: string) => void,
+  ): Promise<FinancialChatReply> {
+    const response = await this.http.requestJsonLines('/api/agent/chat/stream', { message, sessionId, images }, signal);
+    if (response.status === 404 || response.status === 405) {
+      return this.send(message, sessionId, signal, images);
+    }
+    if (!response.ok) throw new ApiHttpError('Financial chat could not respond.', response.status);
+    if (!response.body || !response.headers.get('content-type')?.startsWith('application/x-ndjson')) {
+      throw new Error('Financial chat did not open an activity stream.');
+    }
+
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    let pending = '';
+    try {
+      while (!signal.aborted) {
+        const chunk = await reader.read();
+        pending += chunk.done ? decoder.decode() : decoder.decode(chunk.value, { stream: true });
+        if (pending.length > 4 * 1024 * 1024) throw new Error('Financial chat returned too much data.');
+        const lines = pending.split('\n');
+        pending = lines.pop() ?? '';
+        if (chunk.done) lines.push(pending);
+
+        for (const line of lines) {
+          if (signal.aborted) break;
+          if (!line.trim()) continue;
+          const item = JSON.parse(line) as { kind?: unknown; stage?: unknown; reply?: FinancialChatReply; statusCode?: number };
+          if (item.kind === 'activity') {
+            const label = financialChatActivityLabel(item.stage);
+            if (label) onActivity(label);
+          } else if (item.kind === 'reply' && item.reply) {
+            return this.validateReply(item.reply);
+          } else if (item.kind === 'error') {
+            throw new ApiHttpError('Financial chat could not respond.', item.statusCode === 403 ? 403 : 500);
+          }
+        }
+        if (chunk.done) break;
+      }
+      throw new Error('Financial chat ended before a reply arrived.');
+    } finally {
+      try { await reader.cancel(); } catch { /* Already disconnected. */ }
+      reader.releaseLock();
+    }
   }
 
   public async getHistoryAvailability(signal: AbortSignal): Promise<boolean> {

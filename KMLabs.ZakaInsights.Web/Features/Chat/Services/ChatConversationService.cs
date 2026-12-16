@@ -15,6 +15,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Chat.Services
         private string? _sessionId;
         private string? _ownerUserId;
         private int _operationVersion;
+        private string? _activityText;
 
         /// <summary>
         /// Creates scoped chat conversation state.
@@ -39,6 +40,12 @@ namespace KMLabs.ZakaInsights.Web.Features.Chat.Services
         /// Gets whether a response is currently being generated.
         /// </summary>
         public bool IsResponding { get; private set; }
+
+        /// <summary>Gets or sets whether this browser should display assistant activity.</summary>
+        public bool ShowAssistantActivity { get; set; }
+
+        /// <summary>Gets visible progress for the active operation only.</summary>
+        public string? ActivityText => IsResponding && ShowAssistantActivity ? _activityText : null;
 
         /// <summary>
         /// Gets whether stored conversation state has been loaded for this browser circuit.
@@ -201,6 +208,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Chat.Services
 
             _responseCts?.Dispose();
             _responseCts = new CancellationTokenSource();
+            _activityText = null;
             IsResponding = true;
             var operationVersion = ++_operationVersion;
             NotifyStateChanged();
@@ -224,11 +232,14 @@ namespace KMLabs.ZakaInsights.Web.Features.Chat.Services
                     .Select(image => image.ToRequest())
                     .OfType<AgentChatImage>()
                     .ToArray();
-                var result = await _agentClient.SendAsync(
-                    userMessage.Text,
-                    images,
-                    _sessionId,
-                    cancellationToken);
+                var result = ShowAssistantActivity
+                    ? await _agentClient.SendWithActivityAsync(
+                        userMessage.Text,
+                        images,
+                        _sessionId,
+                        stage => ReportActivity(stage, operationVersion, cancellationToken),
+                        cancellationToken)
+                    : await _agentClient.SendAsync(userMessage.Text, images, _sessionId, cancellationToken);
 
                 if (operationVersion != _operationVersion)
                 {
@@ -261,6 +272,31 @@ namespace KMLabs.ZakaInsights.Web.Features.Chat.Services
                     _responseCts = null;
                     NotifyStateChanged();
                 }
+            }
+        }
+
+        private void ReportActivity(string stage, int operationVersion, CancellationToken cancellationToken)
+        {
+            if (operationVersion != _operationVersion || cancellationToken.IsCancellationRequested)
+            {
+                return;
+            }
+
+            var text = stage switch
+            {
+                "working" => "Reading your question…",
+                "checkingBudgets" => "Checking budget data…",
+                "checkingSavings" => "Checking savings data…",
+                "checkingTransactions" => "Checking transactions…",
+                "checkingFinancialData" => "Checking financial records…",
+                "preparingReply" => "Preparing your answer…",
+                _ => null
+            };
+
+            if (text is not null && !string.Equals(_activityText, text, StringComparison.Ordinal))
+            {
+                _activityText = text;
+                NotifyStateChanged();
             }
         }
 

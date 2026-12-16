@@ -1,4 +1,8 @@
 using KMLabs.ZakaInsights.Agents.Interfaces;
+using KMLabs.ZakaInsights.Agents.Services;
+using Microsoft.Extensions.Options;
+using System.Text.Json;
+using Microsoft.AspNetCore.Http.Features;
 using KMLabs.ZakaInsights.DTOs.Agent;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -190,6 +194,76 @@ namespace KMLabs.ZakaInsights.Api.Controllers
             {
                 return Forbid();
             }
+        }
+
+        /// <summary>
+        /// Streams safe progress and the regular structured reply for one Financial Chat turn.
+        /// </summary>
+        /// <param name="request">The same validated request accepted by the JSON chat action.</param>
+        /// <param name="activity">The observer scoped to this authenticated request.</param>
+        /// <param name="jsonOptions">The API's existing JSON serialization settings.</param>
+        /// <param name="ct">Stops work if the client disconnects.</param>
+        [HttpPost("chat/stream")]
+        [Produces("application/x-ndjson")]
+        public async Task StreamChat(
+            [FromBody] AgentChatRequest request,
+            [FromServices] FinancialChatActivity activity,
+            [FromServices] IOptions<JsonOptions> jsonOptions,
+            CancellationToken ct)
+        {
+            Response.ContentType = "application/x-ndjson";
+            Response.Headers.CacheControl = "no-store";
+            Response.Headers["X-Accel-Buffering"] = "no";
+            HttpContext.Features.Get<IHttpResponseBodyFeature>()?.DisableBuffering();
+            var serializer = jsonOptions.Value.JsonSerializerOptions;
+            activity.Observe((stage, token) => WriteChatEventAsync(
+                new FinancialChatStreamEvent("activity", JsonNamingPolicy.CamelCase.ConvertName(stage.ToString())),
+                serializer,
+                token));
+
+            try
+            {
+                var reply = await _agent.RunAsync(request.Message, request.Images, request.SessionId, ct);
+                await WriteChatEventAsync(new FinancialChatStreamEvent("reply", Reply: reply), serializer, ct);
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested)
+            {
+                // The client intentionally stopped the current response.
+            }
+            catch (UnauthorizedAccessException)
+            {
+                await ReportStreamErrorAsync(StatusCodes.Status403Forbidden, serializer, ct);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning("Financial chat stream stopped. FailureType={FailureType}", ex.GetType().Name);
+                await ReportStreamErrorAsync(StatusCodes.Status500InternalServerError, serializer, ct);
+            }
+        }
+
+        private async Task ReportStreamErrorAsync(int statusCode, JsonSerializerOptions serializer, CancellationToken ct)
+        {
+            if (ct.IsCancellationRequested)
+            {
+                return;
+            }
+
+            if (!Response.HasStarted)
+            {
+                Response.StatusCode = statusCode;
+                return;
+            }
+
+            await WriteChatEventAsync(new FinancialChatStreamEvent("error", StatusCode: statusCode), serializer, ct);
+        }
+
+        private async ValueTask WriteChatEventAsync(
+            FinancialChatStreamEvent payload,
+            JsonSerializerOptions serializer,
+            CancellationToken ct)
+        {
+            await Response.WriteAsync(JsonSerializer.Serialize(payload, serializer) + "\n", ct);
+            await Response.Body.FlushAsync(ct);
         }
     }
 }
