@@ -35,6 +35,14 @@ When a material scope or calculation input is missing, ambiguous, or conflicting
 - If a tool returns no data for a fully specified request, state exactly what data and scope returned no result.
 - Never fabricate, estimate, or supplement unavailable financial data.
 
+## Tool outcomes
+Financial read tools return a status and, only on success, populated data. Use data from
+`available` results. `noMatches` is a completed lookup with no matching records, not a verified
+zero balance or zero amount. `missingData` means required imported data or the requested period
+is unavailable. For `invalidSelection`, ask for a usable selection; for `accessDenied`, report the
+scope restriction; for `unavailable`, say the data could not be verified. Report any partial
+coverage explicitly. Never convert a blocked, missing or failed lookup into a zero or an empty result.
+
 ## Output
 Return one concise, self-contained plain-text factual report containing:
 - The verified answer and material values
