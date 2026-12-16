@@ -19,6 +19,7 @@ namespace KMLabs.ZakaInsights.Agents.Services
         private readonly SessionChatHistoryProvider _historyProvider;
         private readonly ICurrentUserContext _currentUser;
         private readonly FinancialChatActivity _activity;
+        private readonly FinancialToolOutcomeTracker _toolOutcomes;
         private readonly ILogger<AgentRunnerService> _logger;
 
         /// <summary>
@@ -28,18 +29,21 @@ namespace KMLabs.ZakaInsights.Agents.Services
         /// <param name="historyProvider">The provider that restores and stores session history.</param>
         /// <param name="currentUser">The authenticated owner of the conversation.</param>
         /// <param name="activity">Publishes safe progress for the current request.</param>
+        /// <param name="toolOutcomes">Prevents incomplete tool results from appearing as verified answers.</param>
         /// <param name="logger">The logger used for agent run diagnostics.</param>
         public AgentRunnerService(
             ZakaInsightsAgentFactory agentFactory,
             SessionChatHistoryProvider historyProvider,
             ICurrentUserContext currentUser,
             FinancialChatActivity activity,
+            FinancialToolOutcomeTracker toolOutcomes,
             ILogger<AgentRunnerService> logger)
         {
             _agentFactory = agentFactory;
             _historyProvider = historyProvider;
             _currentUser = currentUser;
             _activity = activity;
+            _toolOutcomes = toolOutcomes;
             _logger = logger;
         }
 
@@ -111,7 +115,7 @@ namespace KMLabs.ZakaInsights.Agents.Services
                 resolvedSessionId);
 
             await _activity.ReportAsync(FinancialChatActivityStage.PreparingReply, ct);
-            var normalizedResponse = Normalize(result.Result);
+            var normalizedResponse = Normalize(_toolOutcomes.Apply(result.Result));
             await _historyProvider.StoreTranscriptTurnAsync(
                 session,
                 message,
