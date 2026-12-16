@@ -14,7 +14,7 @@ import { spacing, typography } from '../../../../theme/layoutTokens';
 import type { TransactionRecord } from '../../models/TransactionRecord';
 import type { ITransactionsApiClient } from '../../services/ITransactionsApiClient';
 import { formatDate, formatMoney } from '../../viewmodels/transactionFormatting';
-import { ledgerAccountSuffix, ledgerAmount } from '../../viewmodels/transactionLedgerPresentation';
+import { ledgerAccountSuffix, ledgerAmount, transactionAmountColor } from '../../viewmodels/transactionLedgerPresentation';
 import { useTransactionChanges } from '../TransactionChanges';
 
 interface EditTransactionNameViewProps {
@@ -66,7 +66,9 @@ export function EditTransactionNameView({ client, transaction, originRouteKey, o
         onCancel={onBack} onConfirm={() => void save()} />}>
       <View style={styles.stack}>
         <Panel style={styles.stack}>
-          <Text style={[typography.contentHeading, { color: colors.text }]}>{transaction.nameOverride || transaction.descriptionOverride || transaction.description} · {signedAmount}</Text>
+          <Text style={[typography.contentHeading, { color: colors.text }]}>{transaction.nameOverride || transaction.descriptionOverride || transaction.description}
+            {' · '}<Text style={{ color: transactionAmountColor(amount.direction, colors) }}>{signedAmount}</Text>
+          </Text>
           <Text style={[typography.caption, { color: colors.muted }]}>{formatDate(transaction.date)} · {transaction.provider} · {ledgerAccountSuffix(transaction.accountNumber)}</Text>
           <Text style={[typography.caption, { color: colors.muted }]}>Imported description</Text>
           <Text style={[typography.body, { color: colors.text }]}>{transaction.originalDescription || transaction.description}</Text>

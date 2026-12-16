@@ -6,7 +6,7 @@ import { useAppTheme } from '../../../../theme/AppThemeProvider';
 import { radius, spacing, typography } from '../../../../theme/layoutTokens';
 import { TransactionRecord } from '../../models/TransactionApiTypes';
 import { formatMoney } from '../../viewmodels/transactionFormatting';
-import { ledgerAccountSuffix, ledgerAmount, ledgerDateLabel } from '../../viewmodels/transactionLedgerPresentation';
+import { ledgerAccountSuffix, ledgerAmount, ledgerDateLabel, transactionAmountColor } from '../../viewmodels/transactionLedgerPresentation';
 
 interface LedgerTransactionRowProps {
   transaction: TransactionRecord;
@@ -37,7 +37,7 @@ export function LedgerTransactionRow({ transaction, onPress, rowRef, showBalance
         <View style={styles.copy}>
           <View style={styles.titleRow}>
             <Text style={[styles.title, { color: colors.text }]}>{description}</Text>
-            <Text style={[styles.amount, { color: direction === 'in' ? colors.positive : colors.text }]}>{sign}{formatMoney(amount)}</Text>
+            <Text style={[styles.amount, { color: transactionAmountColor(direction, colors) }]}>{sign}{formatMoney(amount)}</Text>
           </View>
           {transaction.nameOverride && transaction.nameOverride !== (transaction.descriptionOverride || transaction.description) ? (
             <Text style={[typography.caption, { color: colors.muted }]}>
@@ -68,7 +68,7 @@ const styles = StyleSheet.create({
   copy: { flex: 1, gap: spacing.xs },
   titleRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: spacing.sm },
   title: { ...typography.contentHeading, flexGrow: 1, flexShrink: 1 },
-  amount: { ...typography.contentHeading },
+  amount: { ...typography.contentHeading, fontVariant: ['tabular-nums'] },
   flags: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
   flag: { ...typography.compactLabel, borderRadius: radius.sm, paddingHorizontal: spacing.sm, paddingVertical: 2 },
 });

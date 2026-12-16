@@ -13,7 +13,7 @@ import { TransactionRecord } from '../../models/TransactionApiTypes';
 import { TransactionStackParamList } from '../../models/TransactionNavigation';
 import { ITransactionsApiClient } from '../../services/ITransactionsApiClient';
 import { formatDate, formatMoney } from '../../viewmodels/transactionFormatting';
-import { ledgerAccountSuffix, ledgerAmount } from '../../viewmodels/transactionLedgerPresentation';
+import { ledgerAccountSuffix, ledgerAmount, transactionAmountColor } from '../../viewmodels/transactionLedgerPresentation';
 import { useChangeTransactionCategoryViewModel } from '../../viewmodels/useChangeTransactionCategoryViewModel';
 import { ProviderCategorySelector } from '../components/ProviderCategorySelector';
 import { useTransactionChanges } from '../TransactionChanges';
@@ -76,7 +76,7 @@ export function ChangeTransactionCategoryView({ client, navigation, transaction,
       <Panel style={styles.summary}>
         <View style={styles.summaryRow}>
           <Text style={[styles.name, { color: colors.text }]}>{name}</Text>
-          <Text style={[styles.amount, { color: amount.direction === 'in' ? colors.positive : colors.text }]}>{signedAmount}</Text>
+          <Text style={[styles.amount, { color: transactionAmountColor(amount.direction, colors) }]}>{signedAmount}</Text>
         </View>
         <Text style={[typography.caption, { color: colors.muted }]}>
           {[formatDate(transaction.date), transaction.provider, ledgerAccountSuffix(transaction.accountNumber)].filter(Boolean).join(' · ')}

@@ -17,7 +17,7 @@ import { TransactionRecord } from '../../models/TransactionApiTypes';
 import { TransactionStackParamList } from '../../models/TransactionNavigation';
 import { ITransactionsApiClient } from '../../services/ITransactionsApiClient';
 import { formatDate, formatMoney } from '../../viewmodels/transactionFormatting';
-import { ledgerAccountSuffix, ledgerAmount } from '../../viewmodels/transactionLedgerPresentation';
+import { ledgerAccountSuffix, ledgerAmount, transactionAmountColor } from '../../viewmodels/transactionLedgerPresentation';
 import { splitAmountCents, SplitDraftLine } from '../../viewmodels/transactionSplitDraft';
 import { useSplitTransactionViewModel } from '../../viewmodels/useSplitTransactionViewModel';
 import { SplitLineEditor } from '../components/SplitLineEditor';
@@ -140,7 +140,7 @@ export function SplitTransactionView({ client, navigation, transaction, originRo
         <Panel style={styles.summary}>
           <View style={styles.summaryRow}>
             <Text style={[styles.name, { color: colors.text }]}>{name}</Text>
-            <Text style={[typography.contentHeading, { color: amount.direction === 'in' ? colors.positive : colors.text }]}>{signedAmount}</Text>
+            <Text style={[typography.contentHeading, { color: transactionAmountColor(amount.direction, colors) }]}>{signedAmount}</Text>
           </View>
           <Text style={[typography.caption, { color: colors.muted }]}>{meta}</Text>
         </Panel>

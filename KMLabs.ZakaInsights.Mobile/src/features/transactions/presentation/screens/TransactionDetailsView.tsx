@@ -8,7 +8,7 @@ import { spacing, typography } from '../../../../theme/layoutTokens';
 import { TransactionRecord } from '../../models/TransactionApiTypes';
 import { TransactionStackParamList } from '../../models/TransactionNavigation';
 import { formatDate, formatMoney } from '../../viewmodels/transactionFormatting';
-import { ledgerAccountSuffix, ledgerAmount } from '../../viewmodels/transactionLedgerPresentation';
+import { ledgerAccountSuffix, ledgerAmount, transactionAmountColor } from '../../viewmodels/transactionLedgerPresentation';
 
 interface TransactionDetailsViewProps {
   navigation: NativeStackNavigationProp<TransactionStackParamList, 'Details'>;
@@ -37,7 +37,7 @@ export function TransactionDetailsView({ navigation, transaction }: TransactionD
     <Screen header={<ScreenHeader title="Transaction details" onBack={() => navigation.goBack()} />}>
       <Panel style={styles.summary}>
         <Text style={[styles.name, { color: colors.text }]}>{name}</Text>
-        <Text style={[styles.amount, { color: amount.direction === 'in' ? colors.positive : colors.text }]}>{signedAmount}</Text>
+        <Text style={[styles.amount, { color: transactionAmountColor(amount.direction, colors) }]}>{signedAmount}</Text>
         <Text style={[typography.caption, { color: colors.muted }]}>{transaction.provider} · {ledgerAccountSuffix(transaction.accountNumber)}</Text>
       </Panel>
       <Panel>
