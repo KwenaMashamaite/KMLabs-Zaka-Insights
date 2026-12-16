@@ -15,13 +15,15 @@ export interface IAuthTokenStore {
   clear(): Promise<void>;
   readSnapshot(): Promise<AuthStorageSnapshot>;
   end(reason: SessionEndReason): Promise<void>;
+  lock(session: AuthSession): Promise<void>;
 }
 
 export class AuthTokenStore implements IAuthTokenStore {
   private pending = Promise.resolve();
 
   public async read(): Promise<AuthSession | null> {
-    return (await this.readSnapshot()).session;
+    const snapshot = await this.readSnapshot();
+    return snapshot.reason ? null : snapshot.session;
   }
 
   public readSnapshot(): Promise<AuthStorageSnapshot> {
@@ -33,6 +35,7 @@ export class AuthTokenStore implements IAuthTokenStore {
         if (saved?.ended === 'inactivity' || saved?.ended === 'sessionEnded') {
           return { session: null, reason: saved.ended };
         }
+        if (saved?.locked === 'inactivity') return { session: saved.session ?? null, reason: 'inactivity' };
         return { session: saved as AuthSession };
       } catch {
         await SecureStore.deleteItemAsync(sessionKey);
@@ -44,6 +47,10 @@ export class AuthTokenStore implements IAuthTokenStore {
   /** Replaces credentials atomically with a non-secret sign-in explanation. */
   public end(reason: SessionEndReason): Promise<void> {
     return this.inOrder(() => SecureStore.setItemAsync(sessionKey, JSON.stringify({ ended: reason })));
+  }
+
+  public lock(session: AuthSession): Promise<void> {
+    return this.inOrder(() => SecureStore.setItemAsync(sessionKey, JSON.stringify({ locked: 'inactivity', session })));
   }
 
   public write(session: AuthSession): Promise<void> {

@@ -8,7 +8,7 @@ import { ConfirmationSheet } from '../../../../shared/components/ConfirmationShe
 import { Screen } from '../../../../shared/components/Screen';
 import { ScreenHeader } from '../../../../shared/components/ScreenHeader';
 import { SearchField } from '../../../../shared/components/SearchField';
-import { SegmentedTabs } from '../../../../shared/components/SegmentedTabs';
+import { PanelTabs } from '../../../../shared/components/PanelTabs';
 import { SheetAction } from '../../../../shared/components/SheetAction';
 import { TextField } from '../../../../shared/components/TextField';
 import { FeedbackNotice } from '../../../../shared/feedback/FeedbackNotice';
@@ -89,7 +89,7 @@ export function TransactionLabelsView({ client, onBack }: { client: ITransaction
         onPress={() => { setDraft(''); setError(null); setDialog({ kind: 'create' }); }} /> : undefined} />}
       refreshControl={busy ? undefined : refreshControl}>
       <View style={styles.stack}>
-        <SegmentedTabs label="Transaction label source" value={tab} onChange={setTab} options={[
+        <PanelTabs label="Transaction label source" value={tab} onChange={setTab} options={[
           { value: 'custom', label: 'Custom' }, { value: 'supplied', label: 'Supplied' },
         ]} />
         <SearchField placeholder="Search labels" value={search} onChangeText={setSearch} />

@@ -24,4 +24,8 @@
     <ProjectReference Include="..\KMLabs.ZakaInsights.Backend\KMLabs.ZakaInsights.Domain\KMLabs.ZakaInsights.Domain.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <EmbeddedResource Include="../KMLabs.ZakaInsights.Mobile/src/shared/privacy/privacyPolicy.json" LogicalName="ZakaInsights.PrivacyPolicy.json" />
+  </ItemGroup>
+
 </Project>

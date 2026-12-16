@@ -7,7 +7,7 @@ import { ActionButton } from '../../../shared/components/ActionButton';
 import { Panel } from '../../../shared/components/Panel';
 import { Screen } from '../../../shared/components/Screen';
 import { ScreenHeader } from '../../../shared/components/ScreenHeader';
-import { SegmentedTabs } from '../../../shared/components/SegmentedTabs';
+import { PanelTabs } from '../../../shared/components/PanelTabs';
 import { SheetAction } from '../../../shared/components/SheetAction';
 import { FeedbackNotice } from '../../../shared/feedback/FeedbackNotice';
 import { LoadBoundary } from '../../../shared/feedback/LoadBoundary';
@@ -65,7 +65,7 @@ export function InsightsBreakdownView({ client, selected, filter, onBack, onFilt
           </View>)}
         </Panel>
         {selected ? <>
-          <SegmentedTabs<ViewMode> label="Category view" compact value={mode} onChange={setMode}
+          <PanelTabs<ViewMode> label="Category view" value={mode} onChange={setMode}
             options={[{ value: 'bars', label: 'Bars' }, { value: 'pie', label: 'Pie' }, { value: 'transactions', label: 'Transactions' }]} />
           {mode === 'transactions' ? records.map((row) => <LedgerTransactionRow key={row.provider + '/' + row.id + '/' + row.date}
             transaction={row} showBalance={false} showDate onPress={() => onRecord(row)} />) : charts.length

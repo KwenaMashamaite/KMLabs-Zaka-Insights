@@ -8,7 +8,7 @@ import { ConfirmationActions } from '../../../shared/components/ConfirmationActi
 import { TextField } from '../../../shared/components/TextField';
 import { parseCompanyLimit, petrolEmployeeContribution } from '../viewmodels/petrolCompanyLimit';
 import { PetrolVehiclePanel } from './PetrolVehiclePanel';
-import { SegmentedTabs } from '../../../shared/components/SegmentedTabs';
+import { PanelTabs } from '../../../shared/components/PanelTabs';
 import { PetrolUsagePanel } from './PetrolUsagePanel';
 import { useCallback, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
@@ -107,7 +107,7 @@ export function PetrolStatementView({ client, identity, onBack, onPdf }: PetrolS
       <LoadBoundary state={state} loadingLabel="Loading petrol-card statement" failureTitle="Couldn’t load this statement" empty={!statement}
         emptyTitle="Petrol-card statement unavailable" emptyMessage="Return to Benefits to select another imported statement." onRetry={refresh}>
         {statement && card ? <View style={styles.stack}>
-          <SegmentedTabs<'transactions' | 'usage' | 'statements' | 'vehicle'> label="Petrol card views" compact value={tab} onChange={setTab}
+          <PanelTabs<'transactions' | 'usage' | 'statements' | 'vehicle'> label="Petrol card views" value={tab} onChange={setTab}
             options={[{ value: 'transactions', label: 'Transactions' }, { value: 'vehicle', label: 'Vehicle' }, { value: 'statements', label: 'Statements' }, { value: 'usage', label: 'Usage' }]} />
           {tab === 'vehicle' ? <PetrolVehiclePanel statement={statement} /> : tab === 'usage' ? <PetrolUsagePanel card={card} cards={state.data?.cards ?? [card]} /> : tab === 'statements' ? <>
             <Text accessibilityRole="header" style={[typography.contentHeading, { color: colors.text }]}>Statement history</Text>

@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+import { dirname, join } from 'node:path';
 import { readdirSync, readFileSync } from 'node:fs';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
@@ -31,7 +33,14 @@ test('full-screen wrappers identify a header and ordinary headers provide exactl
     for (const { tag, attributes, line } of markup(path)) {
       const props = new Map(attributes.map((attribute) => [attribute.name.getText(), attribute.initializer]));
       if (tag === 'Screen') assert.ok(props.has('header'), path + ':' + line);
-      if (tag !== 'ScreenHeader') continue;
+      if (tag === 'SettingsLayout') {
+        const definition = props.get('screen')?.getText() ?? '';
+        assert.match(definition, /title:/, path);
+        assert.match(definition, /description:/, path);
+        calls.push(path);
+        continue;
+      }
+      if (tag !== 'ScreenHeader' && tag !== 'SettingsPanelFrame') continue;
       calls.push(path);
       assert.ok(props.get('title'), path + ':' + line);
       assert.ok(props.get('description'), path + ':' + line);
@@ -51,10 +60,13 @@ test('full-screen wrappers identify a header and ordinary headers provide exactl
 });
 
 test('Home and authentication use the same heading typography, preserving the signed-in profile and auth brand', () => {
-  const heading = read('shared/components/ScreenHeading.tsx');
+  const require = createRequire(import.meta.url);
+  const packageRoot = dirname(require.resolve('kmlabs.components.reactnative'));
+  const heading = readFileSync(join(packageRoot, 'shared/components/ScreenHeading.js'), 'utf8');
+  assert.match(read('shared/components/ScreenHeading.tsx'), /ScreenHeading as SharedHeading.*kmlabs\.components\.reactnative/);
   const home = read('features/home/presentation/HomeDashboardHeader.tsx');
-  assert.match(heading, /accessibilityRole="header"[^>]*>[\s\S]*?\{title\}/);
-  assert.match(heading, /typography\.bodyLarge, \{ color: colors\.muted \}[^>]*>\{description\}/);
+  assert.match(heading, /accessibilityRole: "header"[^\n]*children: title/);
+  assert.match(heading, /typography\.bodyLarge, \{ color: colors\.muted \}[^\n]*children: description/);
   assert.doesNotMatch(heading, /numberOfLines|ellipsizeMode/);
   assert.match(home, /<BrandLockup/);
   assert.match(home, /onPress=\{onProfile\}/);
@@ -75,7 +87,7 @@ test('the conversation workspace keeps only the compact conversation header and 
   assert.match(view, /label="New chat"/);
   assert.match(view, /label="Saved chats"/);
   assert.doesNotMatch(view, /<ScreenHeader|Ask about your ZakaInsights data/);
-  assert.match(bar, /typography\.contentHeading/);
+  assert.match(bar, /export \{ ChatTopBar \} from 'kmlabs\.components\.reactnative'/);
   assert.doesNotMatch(bar, /ScreenHeading|description|subtitle/);
 });
 

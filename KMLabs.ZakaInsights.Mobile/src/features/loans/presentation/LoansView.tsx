@@ -7,7 +7,7 @@ import { Text, View } from 'react-native';
 import { Panel } from '../../../shared/components/Panel';
 import { Screen } from '../../../shared/components/Screen';
 import { ScreenHeader } from '../../../shared/components/ScreenHeader';
-import { SegmentedTabs } from '../../../shared/components/SegmentedTabs';
+import { PanelTabs } from '../../../shared/components/PanelTabs';
 import { FeedbackNotice } from '../../../shared/feedback/FeedbackNotice';
 import { LoadBoundary } from '../../../shared/feedback/LoadBoundary';
 import { useLoadBoundary } from '../../../shared/feedback/useLoadBoundary';
@@ -32,7 +32,7 @@ export function LoansView({ client, onBack, onUploads }: { client: LoansClient; 
   return <Screen backdrop="home" header={<ScreenHeader title="Loans & credit" description={tab === 'car' ? 'See what loan information is available in the app.' : 'See what you owe across your imported loan statements.'} onBack={onBack} />}
     refreshControl={tab === 'overview' ? refreshControl : undefined}>
     <View style={{ gap: spacing.md }}>
-      <SegmentedTabs<LoansTab> compact label="Loans views" value={tab} onChange={setTab}
+      <PanelTabs<LoansTab> label="Loans views" value={tab} onChange={setTab}
         options={loanTabs} />
       {tab === 'car' ? <><FeedbackNotice title="Car finance isn’t available" message="ZakaInsights doesn’t show car finance balances at present."
         tone="info" variant="panel" /><ActionButton label="View credit cards" variant="secondary" onPress={() => setTab('cards')} /></> : <LoadBoundary state={state} loadingLabel="Loading debt overview" failureTitle="Couldn’t load your overview"

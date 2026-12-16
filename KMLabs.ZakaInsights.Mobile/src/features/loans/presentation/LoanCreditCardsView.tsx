@@ -6,7 +6,7 @@ import { BottomSheet } from '../../../shared/components/BottomSheet';
 import { Panel } from '../../../shared/components/Panel';
 import { Screen } from '../../../shared/components/Screen';
 import { ScreenHeader } from '../../../shared/components/ScreenHeader';
-import { SegmentedTabs } from '../../../shared/components/SegmentedTabs';
+import { PanelTabs } from '../../../shared/components/PanelTabs';
 import { SheetAction } from '../../../shared/components/SheetAction';
 import { FeedbackNotice } from '../../../shared/feedback/FeedbackNotice';
 import { LoadBoundary } from '../../../shared/feedback/LoadBoundary';
@@ -42,7 +42,7 @@ export function LoanCreditCardsView({ client, onBack, onTab }: { client: LoansCl
   return <Screen backdrop="home" header={<ScreenHeader title="Loans & credit" description="Compare balances, limits and available credit from your statements." onBack={onBack} />}
     refreshControl={refreshControl}>
     <View style={{ gap: spacing.md }}>
-      <SegmentedTabs<LoansTab> label="Loans views" compact value="cards" onChange={onTab} options={loanTabs} />
+      <PanelTabs<LoansTab> label="Loans views" value="cards" onChange={onTab} options={loanTabs} />
       <LoadBoundary state={state} loadingLabel="Loading credit-card positions" failureTitle="Couldn’t load credit-card positions"
         empty={!cards.length} emptyTitle="No credit-card positions" emptyMessage="Import a supported credit-card statement to see its position here." onRetry={refresh}>
         {state.data ? <View style={{ gap: spacing.md }}>

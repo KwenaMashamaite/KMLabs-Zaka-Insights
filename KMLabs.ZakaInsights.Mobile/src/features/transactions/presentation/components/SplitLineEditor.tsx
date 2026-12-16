@@ -10,11 +10,12 @@ import { LoadFailure } from '../../../../shared/feedback/LoadController';
 import { spacing } from '../../../../theme/layoutTokens';
 import { TransactionRecord } from '../../models/TransactionApiTypes';
 import { formatMoney } from '../../viewmodels/transactionFormatting';
-import { splitAmountCents, splitLineRequest, SplitDraftLine } from '../../viewmodels/transactionSplitDraft';
+import { replaceSplitLine, splitAmountCents, splitBalance, splitLineRequest, SplitDraftLine } from '../../viewmodels/transactionSplitDraft';
 import { ProviderCategorySelector } from './ProviderCategorySelector';
 
 interface SplitLineEditorProps {
   line: SplitDraftLine;
+  lines: readonly SplitDraftLine[];
   parent: TransactionRecord;
   parentAmount: number;
   options: string[];
@@ -28,12 +29,16 @@ interface SplitLineEditorProps {
 }
 
 export function SplitLineEditor({
-  line, parent, parentAmount, options, direct, busy, failure, lineFits, onCancel, onConfirm, onOpenFullSplit,
+  line, lines, parent, parentAmount, options, direct, busy, failure, lineFits, onCancel, onConfirm, onOpenFullSplit,
 }: SplitLineEditorProps) {
   const [draft, setDraft] = useState(line);
   const amount = splitAmountCents(draft.amount);
   const valid = splitLineRequest(draft) !== null;
   const fits = !direct || lineFits(draft);
+  const preview = direct ? null : splitBalance(replaceSplitLine(lines, draft, parentAmount), parentAmount);
+  const allocation = preview && (preview.remainingCents === 0 ? 'Balanced'
+    : preview.remainingCents > 0 ? formatMoney(preview.remainingCents / 100) + ' left to allocate'
+      : formatMoney(-preview.remainingCents / 100) + ' over the original amount');
   const name = parent.nameOverride || parent.descriptionOverride || parent.description;
 
   return (
@@ -46,7 +51,7 @@ export function SplitLineEditor({
         <TextField label="Description" placeholder="Enter a description" value={draft.description}
           maxLength={500} disabled={busy} onChangeText={(description) => setDraft((value) => ({ ...value, description }))} />
         <TextField label="Amount" placeholder="0.00" value={draft.amount} keyboardType="decimal-pad"
-          error={draft.amount.trim() && (amount === null || amount <= 0) ? 'Enter a positive amount with up to two decimal places.' : undefined}
+          error={draft.amount.trim() && (amount === null || amount <= 0) ? 'Enter a positive amount.' : undefined}
           disabled={busy} onChangeText={(text) => setDraft((value) => ({ ...value, amount: text }))} />
         <ProviderCategorySelector label="Category" provider={parent.provider} options={options}
           category={draft.category || undefined} valueWhenEmpty="Choose a category" disabled={busy}
@@ -54,7 +59,8 @@ export function SplitLineEditor({
         <FeedbackNotice tone={valid && !fits ? 'warning' : 'info'} title={`Parent transaction · ${formatMoney(parentAmount)}`}
           message={valid && !fits
             ? 'Changing this line would unbalance the split. Open the full split to adjust the other lines.'
-            : direct ? 'All split lines must add up to this amount.' : 'Your changes are applied when you save the full split.'} />
+            : direct ? 'All split lines must add up to this amount.'
+              : `Allocated: ${formatMoney((preview?.allocatedCents ?? 0) / 100)}. ${allocation}. Changes apply when you save the full split.`} />
         {failure ? <FeedbackNotice title="Couldn’t save the split line" message={loadFailureCopy(failure, false)} /> : null}
         {direct ? <ActionButton label="Open full split" variant="secondary" disabled={busy} onPress={() => onOpenFullSplit(draft)} /> : null}
       </View>

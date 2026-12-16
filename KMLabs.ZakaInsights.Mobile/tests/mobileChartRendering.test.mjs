@@ -9,6 +9,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import ts from 'typescript';
 
 const requirePackage = createRequire(import.meta.url);
+const library = dirname(requirePackage.resolve('kmlabs.components.reactnative'));
 const src = fileURLToPath(new URL('../src/', import.meta.url));
 const native = {
   Text: ({ children, accessibilityLabel }) => React.createElement('span', { 'aria-label': accessibilityLabel }, children),
@@ -22,6 +23,7 @@ const svg = (name) => ({ children, height, width, fill, strokeDasharray }) => Re
   { width, height, fill, strokeDasharray: Array.isArray(strokeDasharray) ? strokeDasharray.join(' ') : strokeDasharray }, children);
 const mocks = {
   AppThemeProvider: ({ theme }) => ({ useAppTheme: () => ({ colors: load(resolve(src, "theme/appTheme.ts")).getAppColors(theme) }) }),
+  Buttons: () => ({ ActionButton: ({ label }) => React.createElement('button', null, label) }),
   ActionButton: () => ({ ActionButton: ({ label }) => React.createElement('button', null, label) }),
   Panel: () => ({ Panel: native.View }),
   SegmentedTabs: () => ({ SegmentedTabs: ({ label }) => React.createElement('span', null, label) }),
@@ -38,11 +40,15 @@ function load(path, theme = 'dark', cache = new Map()) {
     if (name === 'react-native') return native;
     if (name === 'react-native-svg') return { __esModule: true, default: svg('svg'), Circle: svg('circle'), G: svg('g'), Line: svg('line'),
       Rect: svg('rect'), Text: svg('text') };
+    if (name === 'kmlabs.components.reactnative') {
+      const files = ['CartesianChart', 'ChartLegend', 'ChartTrack', 'CompositionRing'];
+      return Object.assign({}, ...files.map((file) => load(resolve(library, 'shared/charts', file + '.js'), theme, cache)));
+    }
     if (!name.startsWith('.')) return requirePackage(name);
     const lastPart = name.split('/').at(-1);
     if (mocks[lastPart]) return mocks[lastPart]({ theme });
     const base = resolve(dirname(path), name);
-    const candidate = [base + '.ts', base + '.tsx', base].find(existsSync);
+    const candidate = [base + '.ts', base + '.tsx', base + '.js', base].find(existsSync);
     if (!candidate) throw Error('Unable to resolve ' + base);
     return load(candidate, theme, cache);
   };

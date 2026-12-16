@@ -8,6 +8,7 @@ import { Panel } from '../../../shared/components/Panel';
 import { Screen } from '../../../shared/components/Screen';
 import { ScreenHeader } from '../../../shared/components/ScreenHeader';
 import { SearchField } from '../../../shared/components/SearchField';
+import { PrivacyPolicyLink } from '../../../shared/privacy/PrivacyPolicyLink';
 import { FeedbackNotice } from '../../../shared/feedback/FeedbackNotice';
 import { useAppTheme } from '../../../theme/AppThemeProvider';
 import { radius, spacing, typography } from '../../../theme/layoutTokens';
@@ -105,6 +106,7 @@ export function AboutView({ onBack, onOpenWorkspace, initialTopic }: AboutViewPr
             <FinancialDataRow label="Installed version" value={details.version ?? 'Unavailable'} separator={false} />
             <FinancialDataRow label="Installed build" value={details.build ?? 'Unavailable'} />
           </Panel>
+          <PrivacyPolicyLink />
         </View> : null}
       </View>
     </Screen>

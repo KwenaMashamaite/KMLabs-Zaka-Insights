@@ -4,7 +4,7 @@ import { useOnReconnect } from '../../../shared/connectivity/ConnectivityProvide
 import { AppError } from '../../../shared/errors/AppError';
 import { toAppError } from '../../../shared/errors/errors';
 import { useInactivityTimeout } from '../../settings/viewmodels/useInactivityTimeout';
-import { dueSessionEnd, type SessionEndReason } from '../services/sessionInactivity';
+import { dueSessionEnd, hasUsableRefreshSession, validStoredSession, type SessionEndReason } from '../services/sessionInactivity';
 import { sessionEvents } from '../../../shared/http/sessionEvents';
 import type { AuthSessionActivator } from '../models/AuthApiTypes';
 import type { AuthSession } from '../models/AuthSession';
@@ -14,8 +14,7 @@ import { authTokenStore } from '../services/AuthTokenStore';
 import { verifyAuthProfile } from '../services/AuthSessionRestorer';
 import { authApiClient } from '../services/AuthApiClient';
 import { finishDeletedAccount, runAuthCleanup } from '../services/authCleanup';
-import { isAuthProfile } from '../services/restoreAuthSession';
-import { SessionRenewal } from '../services/SessionRenewal';
+import { isDefinitiveRejection, SessionRenewal } from '../services/SessionRenewal';
 import {
   LatestAuthOperation, RESUME_REVALIDATION_INTERVAL_MS, SECURE_OPERATION_TIMEOUT_MS,
   SESSION_VALIDATION_TIMEOUT_MS, hasSessionExpired, withAuthDeadline, withAuthNetworkDeadline,
@@ -39,7 +38,7 @@ export interface AuthSessionViewModel {
   policyReady: boolean;
   prepareStartup: () => Promise<boolean>;
   recordInteraction: () => void;
-  completeSplash: (biometricEmail?: string) => Promise<boolean>;
+  completeSplash: (biometricEmail?: string | null) => Promise<boolean>;
   authenticate: AuthSessionActivator;
   signOut: () => Promise<void>;
   finishAccountDeletion: () => Promise<void>;
@@ -48,17 +47,12 @@ export interface AuthSessionViewModel {
   updateProfile: (profile: AuthSession['profile']) => void;
 }
 
-function validStoredSession(value: unknown): value is AuthSession {
-  if (typeof value !== 'object' || value === null) return false;
-  const stored = value as Partial<AuthSession>;
-  return typeof stored.accessToken === 'string' && Boolean(stored.accessToken.trim()) &&
-    typeof stored.expiresAt === 'string' && Number.isFinite(Date.parse(stored.expiresAt)) && isAuthProfile(stored.profile) &&
-    (stored.refreshToken === undefined || typeof stored.refreshToken === 'string' && Boolean(stored.refreshToken.trim()) &&
-      typeof stored.refreshExpiresAt === 'string' && Number.isFinite(Date.parse(stored.refreshExpiresAt)));
-}
-
 const cleanupSession = () => withAuthDeadline(authTokenStore.clear(), SECURE_OPERATION_TIMEOUT_MS);
 const readSaved = () => withAuthDeadline(authTokenStore.readSnapshot(), SECURE_OPERATION_TIMEOUT_MS);
+const resetBiometricRecovery = async () => {
+  biometricAuthService.clearPendingCredential();
+  await withAuthDeadline(biometricAuthService.clearCredential(), SECURE_OPERATION_TIMEOUT_MS);
+};
 const revokeSession = (refreshToken?: string) => refreshToken
   ? withAuthNetworkDeadline((signal) => authApiClient.logout(refreshToken, signal), SECURE_OPERATION_TIMEOUT_MS).catch(() => undefined)
   : Promise.resolve();
@@ -78,7 +72,7 @@ export function useAuthSessionViewModel(): AuthSessionViewModel {
   const lastValidatedAt = useRef(0);
   const resumeFlight = useRef<symbol | undefined>(undefined);
   const signingOut = useRef(false);
-  const endedReason = useRef<SessionEndReason | undefined>(undefined);
+  const ending = useRef<Promise<void>>(Promise.resolve());
 
   const [renewal] = useState(() => new SessionRenewal({
     refresh: (token) => withAuthNetworkDeadline((signal) => authApiClient.refresh(token, signal), SESSION_VALIDATION_TIMEOUT_MS),
@@ -86,16 +80,33 @@ export function useAuthSessionViewModel(): AuthSessionViewModel {
     now: Date.now,
     canStartRenewal: () => AppState.currentState !== 'background' && AppState.currentState !== 'inactive',
     onDeadlineChanged: () => schedule.current(),
-    onExpired: (reason, active) => {
-      endedReason.current = reason;
+    onExpired: (reason, active, pendingRotation) => {
       operations.cancel();
       resumeFlight.current = undefined;
       setResumeBusy(false);
       setResumeError(undefined);
       setSignInNotice(endNotice(reason));
       setSession(null);
-      void withAuthDeadline(authTokenStore.end(reason), SECURE_OPERATION_TIMEOUT_MS).catch(() => undefined);
-      void revokeSession(active.refreshToken);
+      const end = async () => {
+        let latest = active;
+        let rejected = false;
+        if (pendingRotation) {
+          try { latest = await pendingRotation; }
+          catch (error) { rejected = isDefinitiveRejection(error); }
+        }
+        if (reason === 'inactivity' && !rejected && hasUsableRefreshSession(latest, Date.now()) &&
+            await withAuthDeadline(biometricAuthService.isEnabledForStartup(), SECURE_OPERATION_TIMEOUT_MS)) {
+          await withAuthDeadline(authTokenStore.lock(latest), SECURE_OPERATION_TIMEOUT_MS);
+          return;
+        }
+        await withAuthDeadline(authTokenStore.end(reason), SECURE_OPERATION_TIMEOUT_MS);
+        void revokeSession(latest.refreshToken);
+        await resetBiometricRecovery();
+      };
+      ending.current = end();
+      // Startup awaits and reports a secure-storage failure; avoid a floating rejection
+      // while the navigation tree replaces the protected screens.
+      void ending.current.catch(() => undefined);
     },
   }));
 
@@ -110,11 +121,21 @@ export function useAuthSessionViewModel(): AuthSessionViewModel {
 
   const prepareStartup = useCallback(async () => {
     const operation = operations.begin();
+    await ending.current;
     const { session: stored, reason } = await readSaved();
     if (!operation.isCurrent()) return true;
     if (reason) {
-      endedReason.current = reason;
+
       setSignInNotice(endNotice(reason));
+    }
+    const enrolled = await withAuthDeadline(biometricAuthService.isEnabledForStartup(), SECURE_OPERATION_TIMEOUT_MS);
+    if (!operation.isCurrent()) return true;
+    if (enrolled && hasUsableRefreshSession(stored, Date.now()) && reason !== 'sessionEnded') {
+      return false; // Require native authentication before accessing stored credentials.
+    }
+    if (enrolled) await resetBiometricRecovery();
+    if (reason || enrolled) {
+      if (stored && operation.isCurrent()) await withAuthDeadline(authTokenStore.end('sessionEnded'), SECURE_OPERATION_TIMEOUT_MS);
       return true;
     }
     if (stored && validStoredSession(stored) && dueSessionEnd(stored, selectedTimeout.current, Date.now())) {
@@ -128,36 +149,64 @@ export function useAuthSessionViewModel(): AuthSessionViewModel {
 
   const recordInteraction = useCallback(() => renewal.recordInteraction(), [renewal]);
 
-  const completeSplash = useCallback(async (biometricEmail?: string) => {
+  const completeSplash = useCallback(async (biometricEmail?: string | null) => {
     const operation = operations.begin();
     try {
+      await ending.current;
       const { session: stored, reason } = await readSaved();
-      if (operation.isCurrent() && reason) {
-        endedReason.current = reason;
-        setSignInNotice(endNotice(reason));
+      if (!operation.isCurrent()) return false;
+      if (biometricEmail !== undefined) {
+        const expireRecovery = async () => {
+          if (!operation.isCurrent()) throw new AppError('cancelled');
+          await withAuthDeadline(authTokenStore.end('sessionEnded'), SECURE_OPERATION_TIMEOUT_MS);
+          await resetBiometricRecovery();
+          if (!operation.isCurrent()) throw new AppError('cancelled');
+          setSignInNotice(SESSION_EXPIRED_NOTICE);
+          throw new AppError('sessionExpired');
+        };
+        if (!biometricEmail || !hasUsableRefreshSession(stored, Date.now()) || reason === 'sessionEnded' ||
+            stored.profile.email.toLowerCase() !== biometricEmail.trim().toLowerCase()) {
+          return await expireRecovery();
+        }
+        let fresh: AuthSession;
+        try {
+          // Validate the secure refresh session with the server without exposing
+          // an access token to the normal request path while the app is locked.
+          fresh = await withAuthNetworkDeadline(
+            (signal) => authApiClient.refresh(stored.refreshToken, signal),
+            SESSION_VALIDATION_TIMEOUT_MS, operation.signal,
+          );
+        } catch (failure) {
+          if (isDefinitiveRejection(failure)) return await expireRecovery();
+          throw failure;
+        }
+        if (!operation.isCurrent()) throw new AppError('cancelled');
+        if (!hasUsableRefreshSession(fresh, Date.now()) || hasSessionExpired(fresh.expiresAt, Date.now()) ||
+            fresh.profile.id !== stored.profile.id) throw new AppError('server');
+        const next = { ...fresh, lastInteractionAt: Date.now() };
+        await withAuthDeadline(authTokenStore.write(next), SECURE_OPERATION_TIMEOUT_MS);
+        if (!operation.isCurrent()) throw new AppError('cancelled');
+        renewal.setInactivityTimeout(selectedTimeout.current);
+        renewal.replace(next);
+        lastValidatedAt.current = Date.now();
+        setSignInNotice(undefined);
+        setResumeError(undefined);
+        setSession(next);
+        return true;
       }
-      if (biometricEmail && endedReason.current) throw new AppError('sessionExpired');
-      if (!operation.isCurrent() || !stored) return false;
+      if (!stored || reason) return false;
       if (!validStoredSession(stored)) {
         await cleanupSession();
         return false;
       }
-      if (biometricEmail && stored.profile.email.toLowerCase() !== biometricEmail.trim().toLowerCase()) return false;
 
       renewal.setInactivityTimeout(selectedTimeout.current);
       renewal.replace(stored);
-      if (renewal.enforceDeadline()) {
-        if (biometricEmail) throw new AppError('sessionExpired');
-        return false;
-      }
+      if (renewal.enforceDeadline()) return false;
       const profile = await verifyAuthProfile(stored.accessToken, operation.signal);
       const active = renewal.current();
-      if (biometricEmail && endedReason.current) throw new AppError('sessionExpired');
       if (!operation.isCurrent() || !active) return false;
-      if (renewal.enforceDeadline()) {
-        if (biometricEmail) throw new AppError('sessionExpired');
-        return false;
-      }
+      if (renewal.enforceDeadline()) return false;
       if (active.profile.id !== profile.id) throw new AppError('server');
       renewal.updateProfile(profile);
       lastValidatedAt.current = Date.now();
@@ -166,12 +215,7 @@ export function useAuthSessionViewModel(): AuthSessionViewModel {
       return true;
     } catch (error) {
       const failure = toAppError(error);
-      if (biometricEmail && (endedReason.current || failure.kind === 'sessionExpired' ||
-          failure.kind === 'cancelled' || !operation.isCurrent())) {
-        // false means there simply was no matching stored session. Expiry must
-        // stop biometric startup instead of falling back to stored passwords.
-        throw endedReason.current ? new AppError('sessionExpired') : failure;
-      }
+      if (biometricEmail !== undefined) throw failure;
       if (failure.kind === 'sessionExpired' || failure.kind === 'cancelled' || !operation.isCurrent()) return false;
       throw failure;
     }
@@ -200,7 +244,6 @@ export function useAuthSessionViewModel(): AuthSessionViewModel {
         renewal.replace(value);
         if (renewal.enforceDeadline()) return;
         lastValidatedAt.current = Date.now();
-        endedReason.current = undefined;
         setSignInNotice(undefined);
         setResumeError(undefined);
         setShowWelcomeAfterSignOut(false);

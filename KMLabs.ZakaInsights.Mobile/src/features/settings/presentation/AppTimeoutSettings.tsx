@@ -1,15 +1,13 @@
+import { ActionButton as SharedButton, SettingRow, SettingsNotice } from 'kmlabs.components.reactnative';
+import { SettingsPanelFrame } from './SettingsPanelFrame';
+import { settingsHelp } from './SettingsInformation';
 import { useRef, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { BottomSheet } from '../../../shared/components/BottomSheet';
 import { ConfirmationActions } from '../../../shared/components/ConfirmationActions';
-import { Panel } from '../../../shared/components/Panel';
-import { Screen } from '../../../shared/components/Screen';
-import { ScreenHeader } from '../../../shared/components/ScreenHeader';
 import { SelectablePanel } from '../../../shared/components/SelectablePanel';
-import { SelectField } from '../../../shared/components/SelectField';
 import { FeedbackNotice } from '../../../shared/feedback/FeedbackNotice';
-import { useAppTheme } from '../../../theme/AppThemeProvider';
-import { spacing, typography } from '../../../theme/layoutTokens';
+import { spacing } from '../../../theme/layoutTokens';
 import {
   defaultInactivityTimeout, inactivityTimeoutLabel, inactivityTimeoutOptions,
   type InactivityTimeoutSeconds,
@@ -17,7 +15,6 @@ import {
 import { useInactivityTimeout } from '../viewmodels/useInactivityTimeout';
 
 export function AppTimeoutSettings({ onBack }: { onBack: () => void }) {
-  const { colors } = useAppTheme();
   const { seconds, ready, setSeconds } = useInactivityTimeout();
   const [draft, setDraft] = useState<InactivityTimeoutSeconds>();
   const [saving, setSaving] = useState(false);
@@ -48,16 +45,12 @@ export function AppTimeoutSettings({ onBack }: { onBack: () => void }) {
 
   const status = `Your session renews while you use the app. After ${inactivityTimeoutLabel(seconds)} without activity, you’ll be signed out.`;
 
-  return <Screen header={<ScreenHeader eyebrow="Settings" title="App timeout" description="Choose when inactivity signs you out of this phone." onBack={saving ? undefined : onBack} />}>
-    <View style={styles.stack}>
-      <Panel style={styles.stack}>
-        <SelectField label="Inactivity timeout" value={ready ? inactivityTimeoutLabel(seconds) : 'Loading…'}
-          disabled={!ready || saving} expanded={draft !== undefined}
-          onPress={() => { setFailed(false); setDraft(seconds); }} />
-        <Text style={[typography.caption, { color: colors.muted }]}>Applies to this phone only.</Text>
-      </Panel>
-      {ready ? <FeedbackNotice title="When you’ll be signed out" message={status} tone="info" /> : null}
-    </View>
+  return <SettingsPanelFrame blocked={saving} title="App timeout" description="Choose when inactivity signs you out of this phone." icon="clock" onBack={saving ? undefined : onBack} status={saving ? 'Saving…' : undefined}>
+    <SettingRow label="Inactivity timeout" hint="Applies to this phone only." information={settingsHelp.timeout} stacked>
+      <SharedButton label={ready ? inactivityTimeoutLabel(seconds) : 'Loading…'} variant="secondary"
+        disabled={!ready || saving} onPress={() => { setFailed(false); setDraft(seconds); }} />
+    </SettingRow>
+    <SettingsNotice text={ready ? status : ''} />
     <BottomSheet visible={draft !== undefined} title="Choose inactivity timeout" dismissible={!saving} onClose={close}
       footer={<ConfirmationActions confirmLabel="Save timeout" onCancel={close} onConfirm={() => { void save(); }}
         busy={saving} confirmDisabled={draft === undefined} />}>
@@ -68,7 +61,7 @@ export function AppTimeoutSettings({ onBack }: { onBack: () => void }) {
         {failed ? <FeedbackNotice title="Couldn’t save the timeout" message="Your previous timeout is still active. Try saving again." /> : null}
       </View>
     </BottomSheet>
-  </Screen>;
+  </SettingsPanelFrame>;
 }
 
 const styles = StyleSheet.create({ stack: { gap: spacing.md } });

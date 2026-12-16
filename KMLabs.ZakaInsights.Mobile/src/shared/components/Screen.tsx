@@ -1,16 +1,15 @@
 import { ReactElement, ReactNode } from 'react';
 import {
-  KeyboardAvoidingView,
   Platform,
   RefreshControlProps,
-  ScrollView,
   StatusBar,
   StyleProp,
   StyleSheet,
   View,
   ViewStyle,
 } from 'react-native';
-import { Edge, SafeAreaView } from 'react-native-safe-area-context';
+import { type Edge } from 'react-native-safe-area-context';
+import { ScreenFrame } from 'kmlabs.components.reactnative';
 import { useAppTheme } from '../../theme/AppThemeProvider';
 import { spacing } from '../../theme/layoutTokens';
 import { ScreenBackdrop, ScreenBackdropMode } from './ScreenBackdrop';
@@ -39,31 +38,23 @@ export function Screen({
   const { colors, themeMode } = useAppTheme();
 
   return (
-    <View style={[styles.viewport, { backgroundColor: colors.background }]}>
-      <ScreenBackdrop mode={backdrop} />
-      <StatusBar barStyle={themeMode === 'dark' ? 'light-content' : 'dark-content'} translucent backgroundColor="transparent" />
-      <SafeAreaView edges={edges} style={styles.safeArea}>
-        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.safeArea}>
-          {header}
-          {scroll ? (
-            <ScrollView
-              alwaysBounceVertical={refreshControl ? true : undefined}
-              contentContainerStyle={[styles.content, refreshControl && styles.fillContent, contentStyle]}
-              keyboardShouldPersistTaps="handled"
-              overScrollMode={refreshControl ? 'always' : 'auto'}
-              refreshControl={refreshControl}
-              showsVerticalScrollIndicator={false}
-              style={styles.safeArea}
-            >
-              {children}
-            </ScrollView>
-          ) : (
-            <View style={[styles.safeArea, styles.content, contentStyle]}>{children}</View>
-          )}
-          {footer ? <View style={[styles.footer, { borderTopColor: colors.softBorder }]}>{footer}</View> : null}
-        </KeyboardAvoidingView>
-      </SafeAreaView>
-    </View>
+    <ScreenFrame
+      edges={edges}
+      viewportStyle={styles.viewport}
+      backdrop={<ScreenBackdrop mode={backdrop} />}
+      chrome={<StatusBar barStyle={themeMode === 'dark' ? 'light-content' : 'dark-content'} translucent backgroundColor="transparent" />}
+      fixedHeader={header}
+      footer={footer ? <View style={[styles.footer, { borderTopColor: colors.softBorder }]}>{footer}</View> : undefined}
+      keyboardBehavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      scroll={scroll}
+      refreshControl={refreshControl}
+      scrollProps={{ alwaysBounceVertical: refreshControl ? true : undefined, overScrollMode: refreshControl ? 'always' : 'auto',
+        showsVerticalScrollIndicator: false, style: styles.safeArea }}
+      scrollStyle={[styles.content, refreshControl && styles.fillContent, contentStyle]}
+      fixedStyle={[styles.safeArea, styles.content, contentStyle]}
+    >
+      {children}
+    </ScreenFrame>
   );
 }
 

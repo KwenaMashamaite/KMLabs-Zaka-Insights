@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text } from 'react-native';
+import { DestinationRow } from 'kmlabs.components.reactnative';
 import { BottomSheet } from '../../../../shared/components/BottomSheet';
 import { useAppTheme } from '../../../../theme/AppThemeProvider';
-import { radius, spacing, typography } from '../../../../theme/layoutTokens';
+import { spacing, typography } from '../../../../theme/layoutTokens';
 import { MoreDestinationId, MoreMenuAction, MoreMenuOption } from '../../models/MoreMenuOption';
 import { morePreferencesOptions, moreWorkspaceOptions } from '../../models/moreMenuOptions';
 import { MoreMenuIcon } from './MoreMenuIcon';
@@ -52,60 +53,13 @@ export function MoreMenu({ activeOption, onClose, onSelect, visible }: MoreMenuP
           <Text style={[styles.backLabel, { color: colors.muted }]}>‹ More</Text>
         </Pressable>
       ) : null}
-      {options.map((option) => {
-        const active = option.id === activeOption;
-        const unavailable = option.kind === 'unavailable';
-        const content = (
-          <>
-            <View style={[
-              styles.icon,
-              { backgroundColor: active ? colors.tabSelectedSurface : colors.surfaceRaised },
-            ]}>
-              <MoreMenuIcon color={active ? colors.tabSelectedIcon : colors.muted} option={option.id} />
-            </View>
-            <View style={styles.copy}>
-              <Text style={[styles.label, { color: unavailable ? colors.muted : colors.text }]}>{option.label}</Text>
-              {option.kind === 'destination' && option.description ? (
-                <Text style={[styles.hint, { color: colors.muted }]}>{option.description}</Text>
-              ) : null}
-              {active || unavailable ? (
-                <Text style={[styles.hint, { color: colors.muted }]}>
-                  {active ? 'Current destination' : 'Not available yet'}
-                </Text>
-              ) : null}
-            </View>
-            {!unavailable ? <Text accessibilityElementsHidden importantForAccessibility="no" style={[styles.arrow, { color: colors.muted }]}>›</Text> : null}
-          </>
-        );
+      {options.map((option) => <DestinationRow key={option.id} compact label={option.label}
+        description={option.kind === 'destination' ? option.description : undefined}
+        selected={option.id === activeOption} unavailable={option.kind === 'unavailable'}
+        selectedInk={colors.tabSelectedIcon} selectedSurface={colors.tabSelectedSurface}
+        renderIcon={(color) => <MoreMenuIcon color={color} option={option.id} />}
+        onPress={() => select(option)} />)}
 
-        if (unavailable) {
-          return (
-            <View
-              accessible
-              accessibilityLabel={`${option.label}, not available yet`}
-              key={option.id}
-              style={[styles.row, { backgroundColor: colors.surface, borderColor: colors.softBorder }]}
-            >
-              {content}
-            </View>
-          );
-        }
-
-        return (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityState={{ selected: active }}
-            key={option.id}
-            onPress={() => select(option)}
-            style={({ pressed }) => [
-              styles.row,
-              { backgroundColor: pressed ? colors.surfaceRaised : colors.surface, borderColor: active ? colors.border : colors.softBorder },
-            ]}
-          >
-            {content}
-          </Pressable>
-        );
-      })}
     </BottomSheet>
   );
 }
@@ -113,20 +67,4 @@ export function MoreMenu({ activeOption, onClose, onSelect, visible }: MoreMenuP
 const styles = StyleSheet.create({
   back: { alignSelf: 'flex-start', justifyContent: 'center', minHeight: 44, paddingRight: spacing.md },
   backLabel: { ...typography.body, fontWeight: '700' },
-  row: {
-    alignItems: 'center',
-    borderRadius: radius.md,
-    borderWidth: 1,
-    flexDirection: 'row',
-    gap: spacing.md,
-    marginBottom: spacing.xs,
-    minHeight: 56,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-  },
-  icon: { alignItems: 'center', borderRadius: radius.sm, height: 36, justifyContent: 'center', width: 36 },
-  copy: { flex: 1 },
-  label: { ...typography.compactLabel },
-  hint: typography.caption,
-  arrow: { fontSize: 24 },
 });

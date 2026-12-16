@@ -25,7 +25,6 @@ export interface AuthStartupViewModel {
   completeSplash: () => Promise<void>;
   retryStartup: () => void;
   continueWithPassword: () => void;
-  continueToVerification: (route: AuthStartupRoute) => void;
 }
 
 export function useAuthStartupViewModel({ onSplashComplete, skipStartup, policyReady, prepareStartup }: UseAuthStartupViewModelOptions): AuthStartupViewModel {
@@ -45,7 +44,7 @@ export function useAuthStartupViewModel({ onSplashComplete, skipStartup, policyR
     setError(undefined);
 
     try {
-      // Check persisted inactivity before an automatic biometric prompt is allowed.
+      // Check recovery eligibility before an automatic biometric prompt is allowed.
       if (await prepareStartup()) {
         setInitialRoute({ name: 'Login' });
         setPhase('auth');
@@ -109,11 +108,6 @@ export function useAuthStartupViewModel({ onSplashComplete, skipStartup, policyR
     setPhase('auth');
   }, []);
 
-  const continueToVerification = useCallback((route: AuthStartupRoute) => {
-    setInitialRoute(route);
-    setPhase('auth');
-  }, []);
-
   return {
     phase,
     errorReason,
@@ -123,6 +117,5 @@ export function useAuthStartupViewModel({ onSplashComplete, skipStartup, policyR
     completeSplash,
     retryStartup,
     continueWithPassword,
-    continueToVerification,
   };
 }

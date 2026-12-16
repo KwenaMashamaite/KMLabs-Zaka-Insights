@@ -15,6 +15,10 @@ Scope: Expo React Native. Read the [root AGENTS.md](../AGENTS.md) for repository
 
 ### Visual design and interaction
 
+- Use `kmlabs.components.reactnative` as the canonical implementation for reusable Mobile UI. Keep app-local adapters thin: supply ZakaInsights branding, colors, labels, navigation, and callbacks without duplicating the rendered control. Add missing domain-free behavior in the shared package with compatibility checks; keep finance-specific presentation and rules in the app.
+
+- Panel navigation uses the KMLabs shared `UnderlineTabs` for fixed primary sections, `ScrollableTabs` for primary sections that do not fit, and compact `ScrollableTabs` for nested subpanels. Use the shared `PanelTabs` adapter for this hierarchy. Keep every option on one horizontal row and preserve the app's theme. Boxed segmented controls are for genuine inputs and filters, not panel navigation. This does not change bottom app navigation.
+
 - Build on existing components and tokens: preserve brand, assets, typography hierarchy, semantics and accessibility. Adopt shared interaction/layout patterns without importing another application's colours, terminology, or business logic. Reuse a component rather than copying it when a second feature needs it. Verify relevant themes, viewport sizes and keyboard/assistive-technology behavior.
 - UI copy is for the person using the application, not the implementer. Do not reproduce ticket text, technical constraints, exception messages, hidden architecture or agent instructions. Preserve necessary consent, consequences and guidance; error feedback should be accurate and actionable.
 - Preserve financial calculations, labels, precision, dates, currency, authorizations and existing workflows while restyling. Do not fabricate finance data or implement placeholder capabilities as a side effect of redesign work.
@@ -68,3 +72,7 @@ Scope: Expo React Native. Read the [root AGENTS.md](../AGENTS.md) for repository
 - Reuse feature clients and `src/shared/http`; follow the actual API envelope, auth and enum/date/amount contracts. Do not add retries that can duplicate a write. Retain existing secure token/storage behavior. The bundled `EXPO_PUBLIC_API_BASE_URL` is public; do not put secrets in Expo public configuration or commit `.env`.
 - Use `npx expo install` for SDK-compatible native dependencies after consulting the versioned docs. Changes to native modules require a fresh native build. Follow verified app/build version and CI conventions; only update version metadata when authorized by the release workflow.
 - From the mobile folder, run `npx tsc --noEmit` and `npx expo export --platform android`. On a device or emulator, verify touched steps with both themes, narrow screens, larger text, keyboard and safe areas, and relevant loading/error/offline/empty states. Report any checks that could not run.
+
+## KMLabs Mobile Settings standard
+
+Use the shared `SettingsLayout` for Settings, including its search results and main/nested selectors. Use `SettingsSection`, `SettingsGroup`, `SettingRow` and `SettingsNotice` for active inline panels. Follow the current PerfRevMate Settings layout and interactions, preserving ZakaInsights preferences and branding. Supply structured `InformationDocument` data to the shared title and setting-row help triggers; do not replace them with local tooltips or alternate icons.
