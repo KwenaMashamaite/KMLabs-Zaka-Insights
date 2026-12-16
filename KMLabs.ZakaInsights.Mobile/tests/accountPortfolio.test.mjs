@@ -27,3 +27,16 @@ test('detail and rename match the exact account across providers', async () => {
   assert.equal(sameAccount({ provider: 'Capitec', accountNumber: '001' }, { provider: 'Discovery', accountNumber: '001' }), false);
   assert.equal(sameAccount({ provider: 'Capitec', accountNumber: '001' }, { provider: 'Capitec', accountNumber: '01' }), false);
 });
+
+test('portfolio uses one tappable account row with official bank artwork and retains detail credit access', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const read = (path) => readFile(new URL('../src/features/accounts/presentation/' + path, import.meta.url), 'utf8');
+  const view = await read('AccountsPortfolioView.tsx');
+  assert.match(view, /<Panel key=\{JSON\.stringify\(\[account.provider, account.accountNumber\]\)\}[\s\S]+onPress=\{\(\) => onAccount\(\{ provider: account.provider, accountNumber: account.accountNumber \}\)\}/);
+  assert.match(view, /<BankProviderIcon provider=\{account.provider\}/);
+  assert.match(view, /<ControlIcon name="chevron-right"/);
+  assert.match(view, /stackBalances && styles\.contentStacked/);
+  assert.doesNotMatch(view, /label="View account"/i);
+  assert.match(view, /label="Combined credit utilisation"/);
+  assert.match(await read('AccountDetailView.tsx'), /Credit utilisation/);
+});
