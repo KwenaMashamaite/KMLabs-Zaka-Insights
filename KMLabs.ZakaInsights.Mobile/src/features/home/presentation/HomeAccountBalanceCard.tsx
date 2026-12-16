@@ -1,5 +1,6 @@
-import { useLayoutEffect, useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { HorizontalCardPager } from 'kmlabs.components.reactnative';
+import { useState } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { BankProviderIcon } from '../../../shared/components/BankProviderIcon';
 import { bankProviderPresentation } from '../../../shared/components/bankProviderPresentation';
 import { ControlIcon } from '../../../shared/components/ControlIcon';
@@ -8,7 +9,7 @@ import { useAppTheme } from '../../../theme/AppThemeProvider';
 import { radius, spacing, typography } from '../../../theme/layoutTokens';
 import { maskedPortfolioNumber } from '../../accounts/viewmodels/accountPortfolio';
 import { formatMoney } from '../../transactions/viewmodels/transactionFormatting';
-import { homeBalanceIndex, homeBalancePage, type HomeAccountBalance, type HomeBalance } from '../models/homeFinancialData';
+import { type HomeAccountBalance, type HomeBalance } from '../models/homeFinancialData';
 import { homeEmptyPanels } from './homeEmptyPanels';
 
 const dateFormatter = new Intl.DateTimeFormat('en-ZA', {
@@ -37,19 +38,6 @@ function AccountBalancePage({ account }: { account: HomeAccountBalance }) {
         {account.date ? 'Statement: ' + dateFormatter.format(new Date(account.date + 'T12:00:00Z')) : 'Statement date unavailable.'}
       </Text>
     </View>
-  );
-}
-
-function AccountPagerButton({ previous, disabled, onPress }: { previous?: boolean; disabled: boolean; onPress: () => void }) {
-  const { colors } = useAppTheme();
-  return (
-    <Pressable accessibilityLabel={previous ? 'Previous account' : 'Next account'} accessibilityRole="button"
-      accessibilityState={{ disabled }} disabled={disabled} onPress={onPress}
-      style={({ pressed }) => [styles.pagerButton, { opacity: disabled ? 0.35 : pressed ? 0.7 : 1 }]}>
-      <View style={previous ? styles.reverseChevron : undefined}>
-        <ControlIcon name="chevron-right" color={colors.text} size={20} />
-      </View>
-    </Pressable>
   );
 }
 
@@ -117,72 +105,27 @@ function BalanceBreakdown({ balance }: { balance: HomeBalance }) {
 
 export function HomeAccountBalanceCard({ balance }: { balance: HomeBalance }) {
   const { colors } = useAppTheme();
-  const [pageWidth, setPageWidth] = useState(0);
-  const [selectedKey, setSelectedKey] = useState<string | null>(null);
-  const pager = useRef<ScrollView>(null);
-  const lastLayout = useRef('');
   const { accounts } = balance;
-  const count = accounts.length;
-  const selectedIndex = homeBalanceIndex(accounts, selectedKey);
-  const resolvedKey = accounts[selectedIndex]?.key ?? null;
-  const layout = JSON.stringify([pageWidth, accounts.map(({ key }) => key)]);
-
-  useLayoutEffect(() => {
-    if (resolvedKey !== selectedKey) setSelectedKey(resolvedKey);
-    if (layout === lastLayout.current) return;
-    const frame = requestAnimationFrame(() => {
-      pager.current?.scrollTo({ x: selectedIndex * pageWidth, animated: false });
-      lastLayout.current = layout;
-    });
-    return () => cancelAnimationFrame(frame);
-  }, [layout, pageWidth, resolvedKey, selectedIndex, selectedKey]);
-
-  function showPage(index: number) {
-    const account = accounts[index];
-    if (!account) return;
-    setSelectedKey(account.key);
-    pager.current?.scrollTo({ x: index * pageWidth, animated: false });
-  }
-
-  function selectFromOffset(offset: number) {
-    const index = homeBalancePage(offset, pageWidth, count);
-    setSelectedKey(accounts[index]?.key ?? null);
-  }
-
   return (
     <Panel style={styles.panel}>
       <Text accessibilityRole="header" style={[typography.compactLabel, { color: colors.muted }]}>Latest reported balance</Text>
-      {count === 0 ? (
+      {accounts.length === 0 ? (
         <View style={styles.content}>
           <Text style={[styles.balanceValue, { color: colors.text }]}>{homeEmptyPanels.balance.title}</Text>
           <Text style={[typography.body, { color: colors.muted }]}>{homeEmptyPanels.balance.description}</Text>
         </View>
       ) : (
         <>
-          <View onLayout={(event) => setPageWidth(event.nativeEvent.layout.width)}>
-            {pageWidth > 0 ? (
-              <ScrollView ref={pager} horizontal pagingEnabled directionalLockEnabled nestedScrollEnabled
-                showsHorizontalScrollIndicator={false} scrollEnabled={count > 1} bounces={false}
-                onScrollEndDrag={(event) => selectFromOffset(event.nativeEvent.contentOffset.x)}
-                onMomentumScrollEnd={(event) => selectFromOffset(event.nativeEvent.contentOffset.x)}>
-                {accounts.map((account, index) => (
-                  <View key={account.key} style={{ width: pageWidth }}
-                    accessibilityElementsHidden={index !== selectedIndex}
-                    importantForAccessibility={index === selectedIndex ? 'auto' : 'no-hide-descendants'}>
-                    <AccountBalancePage account={account} />
-                  </View>
-                ))}
-              </ScrollView>
-            ) : <AccountBalancePage account={accounts[selectedIndex]} />}
-          </View>
-          <View style={styles.pagination}>
-            {count > 1 ? <AccountPagerButton previous disabled={selectedIndex === 0} onPress={() => showPage(selectedIndex - 1)} /> : null}
-            <Text accessibilityLabel={'Account ' + (selectedIndex + 1) + ' of ' + count} accessibilityLiveRegion="polite"
-              style={[typography.caption, { color: colors.muted }]}>
-              {selectedIndex + 1} of {count}
-            </Text>
-            {count > 1 ? <AccountPagerButton disabled={selectedIndex === count - 1} onPress={() => showPage(selectedIndex + 1)} /> : null}
-          </View>
+          <HorizontalCardPager
+            items={accounts}
+            renderItem={(account) => <AccountBalancePage account={account} />}
+            previousLabel="Previous account"
+            nextLabel="Next account"
+            pageLabel={(index, count) => 'Account ' + index + ' of ' + count}
+            renderArrow={(previous, color) => <View style={previous ? styles.reverseChevron : undefined}>
+              <ControlIcon name="chevron-right" color={color} size={20} />
+            </View>}
+          />
           <BalanceBreakdown balance={balance} />
         </>
       )}
@@ -196,8 +139,6 @@ const styles = StyleSheet.create({
   providerRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   accountName: { flex: 1, minWidth: 0 },
   balanceValue: { ...typography.screenTitle, fontVariant: ['tabular-nums'] },
-  pagination: { alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: spacing.sm },
-  pagerButton: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
   breakdown: { borderTopWidth: StyleSheet.hairlineWidth },
   disclosure: { minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
   pressed: { opacity: 0.75 },

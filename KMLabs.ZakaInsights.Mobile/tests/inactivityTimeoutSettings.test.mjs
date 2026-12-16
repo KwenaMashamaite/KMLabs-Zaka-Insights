@@ -28,5 +28,5 @@ test('App timeout is a discoverable local Settings section even when optional ba
   const app = await readFile(new URL('../App.tsx', import.meta.url), 'utf8');
   assert.match(setting, /Your session renews while you use the app/);
   assert.match(navigator, /id === 'session'\) return <AppTimeoutSettings/);
-  assert.match(app, /<InactivityTimeoutProvider><AppContent \/><\/InactivityTimeoutProvider>/);
+  assert.match(app, /<InactivityTimeoutProvider><RootNavigator \/><\/InactivityTimeoutProvider>/);
 });

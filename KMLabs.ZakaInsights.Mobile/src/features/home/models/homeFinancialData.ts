@@ -171,15 +171,6 @@ export function homeBalance(accounts: TransactionAccount[]): HomeBalance {
   };
 }
 
-export function homeBalanceIndex(accounts: HomeAccountBalance[], selectedKey: string | null): number {
-  return Math.max(0, accounts.findIndex(({ key }) => key === selectedKey));
-}
-
-export function homeBalancePage(offset: number, pageWidth: number, count: number): number {
-  if (pageWidth <= 0 || count <= 0 || !Number.isFinite(offset)) return 0;
-  return Math.max(0, Math.min(count - 1, Math.round(offset / pageWidth)));
-}
-
 export function homePeriod(accounts: TransactionAccount[]): HomePeriod | null {
   const dates = accounts.flatMap((account) => {
     const end = datePart(account.statementToDate);
