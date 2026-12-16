@@ -15,6 +15,8 @@ Scope: Expo React Native. Read the [root AGENTS.md](../AGENTS.md) for repository
 
 ### Visual design and interaction
 
+- Panel navigation uses the KMLabs shared `UnderlineTabs` for fixed primary sections, `ScrollableTabs` for primary sections that do not fit, and compact `ScrollableTabs` for nested subpanels. Use the shared `PanelTabs` adapter for this hierarchy. Keep every option on one horizontal row and preserve the app's theme. Boxed segmented controls are for genuine inputs and filters, not panel navigation. This does not change bottom app navigation.
+
 - Build on existing components and tokens: preserve brand, assets, typography hierarchy, semantics and accessibility. Adopt shared interaction/layout patterns without importing another application's colours, terminology, or business logic. Reuse a component rather than copying it when a second feature needs it. Verify relevant themes, viewport sizes and keyboard/assistive-technology behavior.
 - UI copy is for the person using the application, not the implementer. Do not reproduce ticket text, technical constraints, exception messages, hidden architecture or agent instructions. Preserve necessary consent, consequences and guidance; error feedback should be accurate and actionable.
 - Preserve financial calculations, labels, precision, dates, currency, authorizations and existing workflows while restyling. Do not fabricate finance data or implement placeholder capabilities as a side effect of redesign work.

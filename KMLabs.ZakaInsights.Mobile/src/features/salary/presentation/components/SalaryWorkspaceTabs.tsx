@@ -1,4 +1,4 @@
-import { SegmentedTabs } from '../../../../shared/components/SegmentedTabs';
+import { PanelTabs } from '../../../../shared/components/PanelTabs';
 
 interface SalaryWorkspaceTabsProps {
   active: 'history' | 'payslips';
@@ -6,6 +6,6 @@ interface SalaryWorkspaceTabsProps {
 }
 
 export function SalaryWorkspaceTabs({ active, onChange }: SalaryWorkspaceTabsProps) {
-  return <SegmentedTabs label="Salary workspace" value={active} onChange={onChange}
+  return <PanelTabs label="Salary workspace" value={active} onChange={onChange}
     options={[{ value: 'payslips', label: 'Payslips' }, { value: 'history', label: 'Salary history' }]} />;
 }

@@ -1,4 +1,4 @@
-import { SegmentedTabs } from '../../../../shared/components/SegmentedTabs';
+import { PanelTabs } from '../../../../shared/components/PanelTabs';
 import { BudgetDetailView } from '../../models/BudgetDetailView';
 
 interface BudgetDetailTabsProps {
@@ -7,7 +7,7 @@ interface BudgetDetailTabsProps {
 }
 
 export function BudgetDetailTabs({ active, onChange }: BudgetDetailTabsProps) {
-  return <SegmentedTabs label="Budget item view" value={active} onChange={onChange} options={[
+  return <PanelTabs label="Budget item view" value={active} onChange={onChange} options={[
     { value: 'transactions', label: 'Transactions' },
     { value: 'daily', label: 'Daily spend' },
     { value: 'breakdown', label: 'Breakdown' },

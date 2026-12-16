@@ -8,6 +8,7 @@ import { Panel } from '../../../../shared/components/Panel';
 import { Screen } from '../../../../shared/components/Screen';
 import { ScreenHeader } from '../../../../shared/components/ScreenHeader';
 import { SegmentedTabs } from '../../../../shared/components/SegmentedTabs';
+import { PanelTabs } from '../../../../shared/components/PanelTabs';
 import { SheetAction } from '../../../../shared/components/SheetAction';
 import { FeedbackNotice } from '../../../../shared/feedback/FeedbackNotice';
 import { LoadBoundary } from '../../../../shared/feedback/LoadBoundary';
@@ -104,7 +105,7 @@ export function GroupingCategoryDetailView({ client, navigation, categoryId, mon
                 );
               })}
             </View>
-            <SegmentedTabs label="Grouping category views" options={[...tabs]} value={tab} onChange={setTab} />
+            <PanelTabs label="Grouping category views" options={[...tabs]} value={tab} onChange={setTab} />
             {tab === 'setup' ? (
               <>
                 {category.parentCategoryId != null ? (
