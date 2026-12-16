@@ -21,17 +21,17 @@ public sealed class FinancialDataToolProvider : IAgentToolProvider
     public string ProviderName => "Financial accounts and transactions";
 
     /// <inheritdoc />
-    public IReadOnlyList<AIFunction> GetTools()
+    public IReadOnlyList<AgentTool> GetTools()
     {
         return
         [
-            AIFunctionFactory.Create(GetAllAccountsAsync),
-            AIFunctionFactory.Create(GetCreditUtilizationAsync),
-            AIFunctionFactory.Create(GetTransactionOverrideHistoryAsync),
-            AIFunctionFactory.Create(GetTransactionOverrideRulesAsync),
-            AIFunctionFactory.Create(GetTransactionNameRulesAsync),
-            AIFunctionFactory.Create(GetTransferRulesAsync),
-            AIFunctionFactory.Create(GetSystemTransferRulesAsync)
+            new AgentTool("accounts/portfolio/list", AgentToolKind.Read, AIFunctionFactory.Create(GetAllAccountsAsync)),
+            new AgentTool("accounts/credit/utilization", AgentToolKind.Read, AIFunctionFactory.Create(GetCreditUtilizationAsync)),
+            new AgentTool("transactions/rules/override-history", AgentToolKind.Read, AIFunctionFactory.Create(GetTransactionOverrideHistoryAsync)),
+            new AgentTool("transactions/rules/override", AgentToolKind.Read, AIFunctionFactory.Create(GetTransactionOverrideRulesAsync)),
+            new AgentTool("transactions/rules/names", AgentToolKind.Read, AIFunctionFactory.Create(GetTransactionNameRulesAsync)),
+            new AgentTool("transactions/rules/transfers", AgentToolKind.Read, AIFunctionFactory.Create(GetTransferRulesAsync)),
+            new AgentTool("transactions/rules/system-transfers", AgentToolKind.Read, AIFunctionFactory.Create(GetSystemTransferRulesAsync))
         ];
     }
 

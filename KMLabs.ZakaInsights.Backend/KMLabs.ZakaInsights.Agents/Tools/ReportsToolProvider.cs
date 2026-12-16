@@ -21,9 +21,9 @@ public sealed class ReportsToolProvider : IAgentToolProvider
     public string ProviderName => "Reports";
 
     /// <inheritdoc />
-    public IReadOnlyList<AIFunction> GetTools()
+    public IReadOnlyList<AgentTool> GetTools()
     {
-        return [AIFunctionFactory.Create(GetBudgetReportAsync)];
+        return [new AgentTool("reports/budget/summary", AgentToolKind.Read, AIFunctionFactory.Create(GetBudgetReportAsync), "budgets/periods/view", "budgets/items/view", "transactions/activity/summaries", "salary/payslips/view")];
     }
 
     [Description("Gets a calculated budget report for a selected period or month, optionally including bounded historical comparison periods.")]

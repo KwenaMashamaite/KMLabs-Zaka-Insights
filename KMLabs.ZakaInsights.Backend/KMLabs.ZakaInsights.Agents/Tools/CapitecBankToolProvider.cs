@@ -27,11 +27,11 @@ namespace KMLabs.ZakaInsights.Agents.Tools
 
         public string ProviderName => FinancialProviders.CapitecName;
 
-        public IReadOnlyList<AIFunction> GetTools() =>
+        public IReadOnlyList<AgentTool> GetTools() =>
         [
-            AIFunctionFactory.Create(GetAccountsAsync, "GetCapitecAccounts"),
-            AIFunctionFactory.Create(GetTransactionsAsync, "GetCapitecTransactions"),
-            AIFunctionFactory.Create(GetTransactionSummariesAsync, "GetCapitecTransactionSummaries")
+            new AgentTool("accounts/portfolio/list", AgentToolKind.Read, AIFunctionFactory.Create(GetAccountsAsync, "GetCapitecAccounts")),
+            new AgentTool("transactions/activity/list", AgentToolKind.Read, AIFunctionFactory.Create(GetTransactionsAsync, "GetCapitecTransactions")),
+            new AgentTool("transactions/activity/summaries", AgentToolKind.Read, AIFunctionFactory.Create(GetTransactionSummariesAsync, "GetCapitecTransactionSummaries"))
         ];
 
         [Description("Gets the user's imported Capitec Bank accounts, including account numbers and account types.")]

@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using KMLabs.ZakaInsights.Agents.Interfaces;
 using KMLabs.ZakaInsights.Agents.Services;
+using KMLabs.ZakaInsights.Agents.Permissions;
 using KMLabs.ZakaInsights.Application.Security;
 
 namespace KMLabs.ZakaInsights.Api.Controllers
@@ -305,6 +306,35 @@ namespace KMLabs.ZakaInsights.Api.Controllers
             {
                 return BadRequest(ApiResponse<object>.ErrorResponse(ex.Message));
             }
+        }
+
+        /// <summary>Gets the account's saved and effective Financial Chat tool permissions.</summary>
+        /// <param name="permissions">The current interactive account's permission service.</param>
+        /// <param name="ct">Cancels the query.</param>
+        /// <returns>The catalog, disabled keys and effective grants.</returns>
+        [HttpGet("ai/permissions")]
+        public async Task<IActionResult> GetAgentToolPermissions([FromServices] AgentPermissionService permissions, CancellationToken ct)
+        {
+            var settings = await permissions.GetSettingsAsync(ct);
+            return Ok(ApiResponse<AgentToolPermissionsSettings>.SuccessResponse("Chat tool permissions retrieved.", settings));
+        }
+
+        /// <summary>Replaces explicit denied tool scopes for the authenticated account.</summary>
+        /// <param name="request">Supported capability, sub-area and operation keys to deny.</param>
+        /// <param name="permissions">The current interactive account's permission service.</param>
+        /// <param name="ct">Cancels the update.</param>
+        /// <returns>The resulting catalog view, or a validation error for invalid scope keys.</returns>
+        [HttpPut("ai/permissions")]
+        public async Task<IActionResult> UpdateAgentToolPermissions([FromBody] UpdateAgentToolPermissionsRequest request,
+            [FromServices] AgentPermissionService permissions, CancellationToken ct)
+        {
+            var settings = await permissions.TryUpdateAsync(request.DisabledScopes, ct);
+            if (settings is null)
+            {
+                return BadRequest(ApiResponse<AgentToolPermissionsSettings>.ErrorResponse("Choose supported chat permission scopes."));
+            }
+
+            return Ok(ApiResponse<AgentToolPermissionsSettings>.SuccessResponse("Chat tool permissions updated.", settings));
         }
 
         /// <summary>Gets the available, selected and effective context settings.</summary>
