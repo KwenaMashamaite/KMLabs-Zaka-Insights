@@ -1,3 +1,4 @@
+import { SheetActionFooter } from '../../../../shared/components/SheetActionFooter';
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
@@ -96,13 +97,13 @@ export function BudgetBreakdownView({ budget, items, mode, chartType, onModeChan
         </>
       )}
       <BottomSheet visible={draft !== null} title="Choose a spend view" onClose={() => setDraft(null)}
-        footer={<View style={styles.row}>
+        footer={<SheetActionFooter>
           <ActionButton label="Cancel" variant="secondary" onPress={() => setDraft(null)} />
-          <ActionButton label="Done" style={styles.label} onPress={() => {
+          <ActionButton label="Done" onPress={() => {
             if (draft !== null) onModeChange(draft);
             setDraft(null);
           }} />
-        </View>}>
+        </SheetActionFooter>}>
         <View style={styles.stack}>
           <SegmentedTabs label="Spend view choices" value={draft ?? mode} onChange={setDraft}
             options={(Object.keys(labels) as SpendView[]).map((value) => ({ value, label: labels[value] }))} />

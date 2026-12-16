@@ -1,3 +1,4 @@
+import { SheetActionFooter } from '../../../shared/components/SheetActionFooter';
 import { usePreventRemove } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useEffect, useState } from 'react';
@@ -93,12 +94,12 @@ export function BudgetPeriodFormView({ budget, budgets, client, navigation }: Bu
     <Screen header={<ScreenHeader title={budget ? 'Edit budget period' : 'New budget period'} eyebrow="Budgets"
       subtitle={formatLongMonth(model.fromMonth)} onBack={isSaving ? undefined : navigation.goBack} />}
       refreshControl={budget ? undefined : refreshControl}
-      footer={<View style={styles.actions}>
+      footer={<SheetActionFooter>
         <ActionButton label="Cancel" variant="secondary" disabled={isSaving} onPress={navigation.goBack} />
-        <ActionButton label={budget ? 'Save changes' : 'Continue'} style={styles.submit}
+        <ActionButton label={budget ? 'Save changes' : 'Continue'}
           busy={isSaving && !confirm} disabled={!model.canSave || !!saved}
           onPress={() => { Keyboard.dismiss(); if (budget) void save(); else setConfirm(true); }} />
-      </View>}>
+      </SheetActionFooter>}>
       <View style={styles.stack}>
         {!budget ? <>
           <SelectField label="Budget month" value={formatLongMonth(model.fromMonth)} disabled={isSaving} onPress={() => openMonth('from')} />

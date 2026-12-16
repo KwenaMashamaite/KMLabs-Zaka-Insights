@@ -39,7 +39,7 @@ export function ScreenHeader({ title, eyebrow, subtitle, showBrand = false, onBa
       {eyebrow ? <Text style={[styles.eyebrow, { color: colors.muted }]}>{eyebrow}</Text> : null}
       <View style={styles.titleRow}>
         <Text accessibilityRole="header" style={[styles.title, { color: colors.text }]}>{title}</Text>
-        {titleAction}
+        {titleAction ? <View style={styles.titleAction}>{titleAction}</View> : null}
       </View>
       {subtitle ? <Text style={[styles.subtitle, { color: colors.muted }]}>{subtitle}</Text> : null}
     </View>
@@ -72,6 +72,7 @@ const styles = StyleSheet.create({
   brand: { ...typography.body },
   eyebrow: { ...typography.compactLabel, marginBottom: spacing.xs },
   titleRow: { alignItems: 'center', flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-  title: { ...typography.screenTitle, flexShrink: 1 },
+  title: { ...typography.screenTitle, flexGrow: 1, flexShrink: 1, flexBasis: 140 },
+  titleAction: { flexShrink: 1, marginLeft: 'auto', maxWidth: '100%' },
   subtitle: { ...typography.bodyLarge, marginTop: spacing.xs },
 });

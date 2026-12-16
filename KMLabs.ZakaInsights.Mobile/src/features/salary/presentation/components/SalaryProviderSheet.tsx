@@ -1,3 +1,4 @@
+import { SheetActionFooter } from '../../../../shared/components/SheetActionFooter';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { ActionButton } from '../../../../shared/components/ActionButton';
@@ -20,11 +21,11 @@ export function SalaryProviderSheet({ label, onClose, onSelect, providers, selec
   const [draft, setDraft] = useState(selectedProvider);
   return (
     <BottomSheet visible title={label} onClose={onClose}
-      footer={<View style={styles.footer}>
+      footer={<SheetActionFooter>
         <ActionButton label="Cancel" variant="secondary" onPress={onClose} />
-        <ActionButton label="Done" style={styles.copy} disabled={!providers.includes(draft)}
+        <ActionButton label="Done" disabled={!providers.includes(draft)}
           onPress={() => { onSelect(draft); onClose(); }} />
-      </View>}>
+      </SheetActionFooter>}>
       <View style={styles.list}>
         {providers.map((provider) => {
           const selected = provider === draft;
@@ -48,5 +49,4 @@ const styles = StyleSheet.create({
   list: { gap: spacing.sm },
   row: { flexDirection: 'row', gap: spacing.sm, alignItems: 'center', minHeight: 48, padding: spacing.md, borderWidth: 1, borderRadius: radius.md },
   copy: { flex: 1 },
-  footer: { flexDirection: 'row', gap: spacing.sm },
 });

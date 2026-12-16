@@ -1,3 +1,4 @@
+import { SheetActionFooter } from '../../../../shared/components/SheetActionFooter';
 import { useCallback, useRef, useState } from 'react';
 import { usePreventRemove } from '@react-navigation/native';
 import { StyleSheet, View } from 'react-native';
@@ -84,7 +85,7 @@ export function TransactionLabelsView({ client, onBack }: { client: ITransaction
   const chosen = dialog && dialog.kind !== 'create' ? dialog.label : null;
   return (
     <Screen header={<ScreenHeader title="Transaction labels" eyebrow="Transactions" subtitle="Labels are separate from grouping categories."
-      onBack={busy ? undefined : onBack} titleAction={tab === 'custom' ? <ActionButton label="New label" disabled={!state.data || busy}
+      onBack={busy ? undefined : onBack} titleAction={tab === 'custom' ? <ActionButton label="New label" icon="plus" disabled={!state.data || busy}
         onPress={() => { setDraft(''); setError(null); setDialog({ kind: 'create' }); }} /> : undefined} />}
       refreshControl={busy ? undefined : refreshControl}>
       <View style={styles.stack}>
@@ -112,10 +113,10 @@ export function TransactionLabelsView({ client, onBack }: { client: ITransaction
       </BottomSheet>
       <BottomSheet visible={dialog?.kind === 'create' || dialog?.kind === 'rename'}
         title={editing ? 'Rename label' : 'New transaction label'} onClose={close} dismissible={!busy}
-        footer={<View style={styles.row}>
+        footer={<SheetActionFooter>
           <ActionButton label="Cancel" variant="secondary" onPress={close} disabled={busy} />
-          <ActionButton label="Save label" style={styles.fill} onPress={() => { void mutate(); }} busy={busy} disabled={!!validation} />
-        </View>}>
+          <ActionButton label="Save label" onPress={() => { void mutate(); }} busy={busy} disabled={!!validation} />
+        </SheetActionFooter>}>
         <View style={styles.stack}>
           <TextField label="Label name" placeholder="Enter a name" value={draft}
             onChangeText={(value) => { setDraft(value); setError(null); }} disabled={busy}

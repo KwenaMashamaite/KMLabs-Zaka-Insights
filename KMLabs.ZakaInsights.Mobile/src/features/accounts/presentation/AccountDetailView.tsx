@@ -1,3 +1,4 @@
+import { FinancialDataRow as Detail } from '../../../shared/components/FinancialDataRow';
 import { usePreventRemove } from '@react-navigation/native';
 import { ConfirmationSheet } from '../../../shared/components/ConfirmationSheet';
 import { FeedbackNotice } from '../../../shared/feedback/FeedbackNotice';
@@ -97,9 +98,9 @@ export function AccountDetailView({ identity, client, writer, onBack, onCredit, 
       emptyTitle="Account not found" emptyMessage="This account is no longer available among your imported accounts." onRetry={refresh}>
       {account ? <View style={{ gap: spacing.md }}>
         <Panel>
-          <Detail label="Account number" value={maskedPortfolioNumber(account.accountNumber)} />
+          <Detail separator={false} label="Account number" value={maskedPortfolioNumber(account.accountNumber)} />
           {account.accountType ? <Detail label="Account type" value={account.accountType} /> : null}
-          {accountBalanceFields(account).map(({ label, value }) => <Detail key={label} label={label} value={zar.format(value)} />)}
+          {accountBalanceFields(account).map(({ label, value }) => <Detail key={label} label={label} value={zar.format(value)} emphasized />)}
           {account.statementToDate ? <Detail label="Latest statement" value={account.statementToDate.slice(0, 10)} /> : null}
           {kind === 'Credit' && Number.isFinite(account.creditLimit) ? <Detail label="Credit limit" value={zar.format(account.creditLimit!)} /> : null}
           {kind === 'Credit' && Number.isFinite(account.creditInterestRatePercent) ? <Detail label="Interest rate" value={account.creditInterestRatePercent + '%'} /> : null}
@@ -128,12 +129,4 @@ export function AccountDetailView({ identity, client, writer, onBack, onCredit, 
       {failure ? <FeedbackNotice title={failure} compact /> : null}
     </BottomSheet> : null}
   </Screen>;
-}
-
-function Detail({ label, value }: { label: string; value: string }) {
-  const { colors } = useAppTheme();
-  return <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: spacing.sm }}>
-    <Text style={[typography.caption, { color: colors.muted }]}>{label}</Text>
-    <Text style={[typography.compactLabel, { color: colors.text }]}>{value}</Text>
-  </View>;
 }

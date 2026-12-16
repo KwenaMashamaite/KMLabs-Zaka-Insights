@@ -1,3 +1,4 @@
+import { SheetActionFooter } from '../../../shared/components/SheetActionFooter';
 import { usePreventRemove } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useState } from 'react';
@@ -42,11 +43,11 @@ export function SalaryDocumentView({ client, navigation, paySlip, passwordClient
     <Screen header={<ScreenHeader title="Payslip PDF" eyebrow="Salary" subtitle={`${paySlip.provider} · ${title}`}
       onBack={isSharing ? undefined : navigation.goBack} />}
       refreshControl={refreshControl}
-      footer={<View style={styles.footer}>
+      footer={<SheetActionFooter>
         <ActionButton label="Back" variant="secondary" disabled={isSharing} onPress={navigation.goBack} />
-        <ActionButton label="Download / share" style={styles.fill} disabled={!model.canShare} busy={isSharing}
+        <ActionButton label="Download / share" disabled={!model.canShare} busy={isSharing}
           onPress={() => { model.clearShareError(); setSheet('share'); }} />
-      </View>}>
+      </SheetActionFooter>}>
       <LoadBoundary state={state} loadingLabel="Loading the original payslip PDF" failureTitle="Couldn’t open the PDF"
         empty={state.data?.kind === 'missing'} emptyTitle="Payslip PDF unavailable"
         emptyMessage="Re-import the original payslip if the retained PDF is missing." onRetry={refresh}>
@@ -90,11 +91,11 @@ export function SalaryDocumentView({ client, navigation, paySlip, passwordClient
       ) : null}
       <BottomSheet visible={sheet === 'share'} title="Share original PDF" subtitle={`${paySlip.provider} · ${title}`}
         dismissible={!isSharing} onClose={() => setSheet(null)}
-        footer={<View style={styles.footer}>
+        footer={<SheetActionFooter>
           <ActionButton label="Done" variant="secondary" disabled={isSharing} onPress={() => setSheet(null)} />
-          <ActionButton label={isSharing ? 'Preparing PDF…' : 'Open share sheet'} style={styles.fill} busy={isSharing}
+          <ActionButton label={isSharing ? 'Preparing PDF…' : 'Open share sheet'} busy={isSharing}
             disabled={!model.canShare} onPress={() => { void model.share(); }} />
-        </View>}>
+        </SheetActionFooter>}>
         <View style={styles.stack}>
           <FeedbackNotice title="Original password-protected PDF" message="Your device will ask where to save or share it." tone="info" compact />
           {model.shareError ? <FeedbackNotice title={model.shareError} compact /> : null}
@@ -107,6 +108,5 @@ export function SalaryDocumentView({ client, navigation, paySlip, passwordClient
 const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   stack: { gap: spacing.md },
-  footer: { flexDirection: 'row', gap: spacing.sm },
   fill: { flex: 1 },
 });

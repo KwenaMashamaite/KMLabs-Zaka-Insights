@@ -1,3 +1,4 @@
+import { SheetActionFooter } from '../../../../shared/components/SheetActionFooter';
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { ActionButton } from '../../../../shared/components/ActionButton';
@@ -19,10 +20,10 @@ export function BudgetMonthPicker({ value, onCancel, onSelect }: BudgetMonthPick
 
   return (
     <BottomSheet visible title="Select a budget month" onClose={onCancel}
-      footer={<View style={styles.row}>
+      footer={<SheetActionFooter>
         <ActionButton label="Cancel" variant="secondary" onPress={onCancel} />
         <ActionButton label="Use month" onPress={() => onSelect(selected)} />
-      </View>}>
+      </SheetActionFooter>}>
       <View style={styles.row}>
         <ActionButton label="‹" accessibilityLabel="Previous year" variant="secondary" disabled={year <= 2} onPress={() => setYear(year - 1)} />
         <Text accessibilityRole="header" accessibilityLiveRegion="polite" style={[typography.contentHeading, { color: colors.text }]}>{year}</Text>

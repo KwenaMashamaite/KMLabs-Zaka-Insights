@@ -7,13 +7,14 @@ import { radius, spacing, typography } from '../../theme/layoutTokens';
 interface SegmentedTabsProps<T extends string> {
   label: string;
   compact?: boolean;
+  level?: 'primary' | 'nested';
   options: Array<{ value: T; label: string; disabled?: boolean }>;
   value: T;
   onChange: (value: T) => void;
   style?: StyleProp<ViewStyle>;
 }
 
-export function SegmentedTabs<T extends string>({ label, options, value, onChange, style, compact = false }: SegmentedTabsProps<T>) {
+export function SegmentedTabs<T extends string>({ label, options, value, onChange, style, compact = false, level = 'primary' }: SegmentedTabsProps<T>) {
   const { colors } = useAppTheme();
   const { fontScale, width } = useWindowDimensions();
   const [measuredWidth, setMeasuredWidth] = useState<number | null>(null);
@@ -25,7 +26,7 @@ export function SegmentedTabs<T extends string>({ label, options, value, onChang
       accessibilityLabel={label}
       accessibilityRole="tablist"
       onLayout={({ nativeEvent }) => setMeasuredWidth(nativeEvent.layout.width)}
-      style={[styles.container, { backgroundColor: colors.surface, borderColor: colors.softBorder }, stacked && styles.stacked, style]}
+      style={[styles.container, { backgroundColor: level === 'nested' ? colors.surfaceRaised : colors.surface, borderColor: colors.softBorder }, stacked && styles.stacked, style]}
     >
       {options.map((option) => {
         const selected = option.value === value;
@@ -42,13 +43,13 @@ export function SegmentedTabs<T extends string>({ label, options, value, onChang
             style={({ pressed }) => [
               styles.tab,
               stacked && styles.stackedTab,
-              selected && { backgroundColor: colors.surfaceRaised, borderColor: colors.border },
+              selected && { backgroundColor: level === 'nested' ? colors.surface : colors.surfaceRaised, borderColor: colors.border },
               focused === option.value && { borderColor: colors.text, borderWidth: 2 },
               option.disabled && styles.disabled,
               pressed && styles.pressed,
             ]}
           >
-            <Text style={[styles.label, compact && { fontSize: typography.body.fontSize }, selected && styles.selectedLabel, { color: selected ? colors.text : colors.muted }]}>{option.label}</Text>
+            <Text style={[styles.label, (compact || level === 'nested') && { fontSize: typography.body.fontSize }, selected && styles.selectedLabel, { color: selected ? colors.text : colors.muted }]}>{option.label}</Text>
           </Pressable>
         );
       })}

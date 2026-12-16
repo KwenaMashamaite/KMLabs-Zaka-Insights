@@ -1,3 +1,4 @@
+import { SheetActionFooter } from '../../../../shared/components/SheetActionFooter';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { ActionButton } from '../../../../shared/components/ActionButton';
 import { BottomSheet } from '../../../../shared/components/BottomSheet';
@@ -21,8 +22,8 @@ export function BudgetPeriodSheet({ budgets, onAdd, onClose, onSelect, selected,
   const { colors } = useAppTheme();
   return (
     <BottomSheet visible={visible} title="Choose budget period" subtitle="Periods are determined by your configured pay day." onClose={onClose}
-      footer={<View style={styles.actions}><ActionButton label="Close" variant="secondary" onPress={onClose} />
-        <ActionButton label="New budget period" style={styles.copy} onPress={onAdd} /></View>}>
+      footer={<SheetActionFooter><ActionButton label="Close" variant="secondary" onPress={onClose} />
+        <ActionButton label="New budget period" onPress={onAdd} /></SheetActionFooter>}>
       <View style={styles.list}>
         {budgets.map((budget) => {
           const key = getBudgetKey(budget);
@@ -52,5 +53,4 @@ const styles = StyleSheet.create({
   list: { gap: spacing.sm },
   option: { minHeight: 54, flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.md, borderRadius: radius.md, borderWidth: 1 },
   copy: { flex: 1 },
-  actions: { flexDirection: 'row', gap: spacing.sm },
 });
