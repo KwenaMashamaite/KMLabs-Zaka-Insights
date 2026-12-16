@@ -13,6 +13,7 @@ namespace KMLabs.ZakaInsights.Agents.Permissions.Capabilities
         internal static class Operations
         {
             public const string PetrolCardRead = "read";
+            public const string UpdateTrackedPetrolCardLimit = "updateTrackedPetrolCardLimit";
         }
 
         /// <summary>Builds this capability, its sub-areas and supported operations.</summary>
@@ -22,14 +23,15 @@ namespace KMLabs.ZakaInsights.Agents.Permissions.Capabilities
             return new AgentCapabilityDescriptor(
                 Key,
                 "Benefits",
-                "Read supported benefits information from the account.",
+                "Read benefits and propose updates to the app’s tracked employer contribution.",
                 [
                     new AgentSubAreaDescriptor(
                         PetrolCard,
                         "Petrol card",
-                        "Allow Financial Chat to read petrol card.",
+                        "Read petrol cards and propose updates to tracked monthly company limits.",
                         [
-                            Read(Operations.PetrolCardRead, "Petrol card benefits", "Read petrol card benefits from the signed-in account.")
+                            Read(Operations.PetrolCardRead, "Petrol card benefits", "Read petrol card benefits from the signed-in account."),
+                            new AgentOperationDescriptor(Operations.UpdateTrackedPetrolCardLimit, "Update tracked petrol-card limit", "Change the app’s tracked company contribution, not the actual card limit.", AgentPermissionKind.Write)
                         ])
                 ]);
         }

@@ -2,6 +2,7 @@ using KMLabs.ZakaInsights.Agents.Tools;
 using KMLabs.ZakaInsights.Agents.Permissions;
 using KMLabs.ZakaInsights.Api.IntegrationTests.Support;
 using KMLabs.ZakaInsights.DataAccess.Budgets.Context;
+using KMLabs.ZakaInsights.DataAccess.Benefits.PetrolCard.StandardBank.Context;
 using KMLabs.ZakaInsights.DataAccess.Savings.Context;
 using KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Context;
 using KMLabs.ZakaInsights.DataAccess.Transfers.Context;
@@ -238,7 +239,14 @@ public sealed class FinancialToolProviderTests
     [Test]
     public void BenefitsTools_Registered_ExposeReadOperations()
     {
-        Assert.That(new BenefitsToolProvider(Substitute.For<IBenefitsService>()).GetTools(), Has.Count.EqualTo(1));
+        using var database = new StandardBankPetrolCardDbContext(new DbContextOptionsBuilder<StandardBankPetrolCardDbContext>().Options,
+            new PlaintextTestDataEncryptor());
+        var tools = new BenefitsToolProvider(Substitute.For<IBenefitsService>(), database).GetTools();
+        Assert.Multiple(() =>
+        {
+            Assert.That(tools.Count(tool => tool.Kind == AgentPermissionKind.Read), Is.EqualTo(1));
+            Assert.That(tools.Count(tool => tool.Kind == AgentPermissionKind.Write), Is.EqualTo(1));
+        });
     }
 
     [Test]
