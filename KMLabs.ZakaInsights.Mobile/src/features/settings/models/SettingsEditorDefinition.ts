@@ -16,7 +16,8 @@ export interface PreferenceField {
 export interface SettingsEditorDefinition {
   title: string;
   description: string;
-  notice?: string;
+  /** Each item is a separate point in the information sheet. */
+  notice?: readonly string[];
   showTimeZone?: boolean;
   path: PreferencePath;
   fields: PreferenceField[];
