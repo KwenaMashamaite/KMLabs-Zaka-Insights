@@ -1,3 +1,4 @@
+import type { AgentToolPermissionsSettings } from '../models/AgentToolPermissionsSettings';
 import { knownDeliveryValidation } from '../viewmodels/schedulePreferences';
 import type { ApiHttpClient } from '../../../shared/http/ApiHttpClient';
 import { ApiHttpError } from '../../../shared/http/ApiHttpError';
@@ -41,6 +42,17 @@ export class SettingsReadClient {
 
   public async savePreferences(path: PreferencePath, values: unknown, signal: AbortSignal): Promise<PreferenceValues> {
     return this.get<PreferenceValues>('/api/settings/' + path, signal, values);
+  }
+
+  public async getAgentToolPermissions(signal: AbortSignal, disabledScopes?: string[]): Promise<AgentToolPermissionsSettings> {
+    const result = await this.get<AgentToolPermissionsSettings>('/api/settings/ai/permissions', signal,
+      disabledScopes === undefined ? undefined : { disabledScopes });
+    if (!Array.isArray(result.disabledScopes) || !result.disabledScopes.every((value) => typeof value === 'string')
+      || !Array.isArray(result.operations) || result.operations.some((row) => !row || typeof row.allowed !== 'boolean'
+        || [row.key, row.capability, row.capabilityLabel, row.subArea, row.subAreaLabel, row.label].some((value) => typeof value !== 'string' || !value))) {
+      throw new Error('Tool permissions were not returned.');
+    }
+    return result;
   }
 
   private async get<T>(path: string, signal: AbortSignal, values?: unknown): Promise<T> {

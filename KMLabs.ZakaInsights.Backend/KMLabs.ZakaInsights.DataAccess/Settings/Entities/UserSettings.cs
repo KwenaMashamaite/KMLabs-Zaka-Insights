@@ -53,6 +53,9 @@ public sealed class UserSettings
     /// <summary>Gets or sets the optional choice for opening Financial Chat.</summary>
     public bool? OpenLastFinancialChat { get; set; }
 
+    /// <summary>Gets or sets serialized denied Financial Chat tool scopes for this account.</summary>
+    public string? DisabledFinancialToolScopes { get; set; }
+
     /// <summary>
     /// Gets or sets a value indicating whether the user permits AI-generated financial guidance.
     /// </summary>

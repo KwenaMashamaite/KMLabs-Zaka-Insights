@@ -21,16 +21,16 @@ public sealed class BudgetToolProvider : IAgentToolProvider
     public string ProviderName => "Budgets";
 
     /// <inheritdoc />
-    public IReadOnlyList<AIFunction> GetTools()
+    public IReadOnlyList<AgentTool> GetTools()
     {
         return
         [
-            AIFunctionFactory.Create(GetBudgetsAsync),
-            AIFunctionFactory.Create(GetBudgetItemsAsync),
-            AIFunctionFactory.Create(GetBudgetPeriodsAsync),
-            AIFunctionFactory.Create(GetBudgetItemSpendSummariesAsync),
-            AIFunctionFactory.Create(GetBudgetPeriodProposalAsync),
-            AIFunctionFactory.Create(GetBudgetItemTransactionsAsync)
+            new AgentTool("budgets/periods/view", AgentToolKind.Read, AIFunctionFactory.Create(GetBudgetsAsync)),
+            new AgentTool("budgets/items/view", AgentToolKind.Read, AIFunctionFactory.Create(GetBudgetItemsAsync)),
+            new AgentTool("budgets/periods/list", AgentToolKind.Read, AIFunctionFactory.Create(GetBudgetPeriodsAsync)),
+            new AgentTool("budgets/items/compare", AgentToolKind.Read, AIFunctionFactory.Create(GetBudgetItemSpendSummariesAsync), "transactions/activity/summaries"),
+            new AgentTool("budgets/periods/income", AgentToolKind.Read, AIFunctionFactory.Create(GetBudgetPeriodProposalAsync), "salary/payslips/list", "salary/payslips/view"),
+            new AgentTool("budgets/items/transactions", AgentToolKind.Read, AIFunctionFactory.Create(GetBudgetItemTransactionsAsync), "transactions/activity/list")
         ];
     }
 

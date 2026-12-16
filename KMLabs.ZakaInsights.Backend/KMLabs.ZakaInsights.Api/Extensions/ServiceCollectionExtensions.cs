@@ -22,6 +22,7 @@ namespace KMLabs.ZakaInsights.Api.Extensions
             services.AddScoped<HttpContextCurrentUserContext>();
             services.AddScoped<ICurrentUserContext>(provider => provider.GetRequiredService<HttpContextCurrentUserContext>());
             services.AddScoped<IUserExecutionContext>(provider => provider.GetRequiredService<HttpContextCurrentUserContext>());
+            services.AddScoped<IInteractiveAgentUserContext>(provider => provider.GetRequiredService<HttpContextCurrentUserContext>());
             services.AddScoped<IAuthPasswordHasher, AspNetAuthPasswordHasher>();
             services.AddScoped<IGoogleTokenValidator, GoogleTokenValidator>();
 

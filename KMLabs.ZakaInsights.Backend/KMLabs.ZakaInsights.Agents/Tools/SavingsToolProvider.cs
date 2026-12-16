@@ -21,16 +21,16 @@ public sealed class SavingsToolProvider : IAgentToolProvider
     public string ProviderName => "Savings";
 
     /// <inheritdoc />
-    public IReadOnlyList<AIFunction> GetTools()
+    public IReadOnlyList<AgentTool> GetTools()
     {
         return
         [
-            AIFunctionFactory.Create(GetSavingsAccountsAsync),
-            AIFunctionFactory.Create(GetContributionsAsync),
-            AIFunctionFactory.Create(GetAccountMovementsAsync),
-            AIFunctionFactory.Create(GetGoalsAsync),
-            AIFunctionFactory.Create(GetGoalsAsOfAsync),
-            AIFunctionFactory.Create(GetTargetsAsync)
+            new AgentTool("savings/accounts/list", AgentToolKind.Read, AIFunctionFactory.Create(GetSavingsAccountsAsync), "accounts/portfolio/list"),
+            new AgentTool("savings/movement/contributions", AgentToolKind.Read, AIFunctionFactory.Create(GetContributionsAsync), "transactions/activity/list"),
+            new AgentTool("savings/movement/transactions", AgentToolKind.Read, AIFunctionFactory.Create(GetAccountMovementsAsync), "transactions/activity/list"),
+            new AgentTool("savings/goals/view", AgentToolKind.Read, AIFunctionFactory.Create(GetGoalsAsync)),
+            new AgentTool("savings/goals/history", AgentToolKind.Read, AIFunctionFactory.Create(GetGoalsAsOfAsync), "savings/goals/view"),
+            new AgentTool("savings/goals/targets", AgentToolKind.Read, AIFunctionFactory.Create(GetTargetsAsync))
         ];
     }
 

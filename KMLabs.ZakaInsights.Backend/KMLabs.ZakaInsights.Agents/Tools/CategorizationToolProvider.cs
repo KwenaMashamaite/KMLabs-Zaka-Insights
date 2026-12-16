@@ -27,14 +27,14 @@ public sealed class CategorizationToolProvider : IAgentToolProvider
     public string ProviderName => "Transaction categories";
 
     /// <inheritdoc />
-    public IReadOnlyList<AIFunction> GetTools()
+    public IReadOnlyList<AgentTool> GetTools()
     {
         return
         [
-            AIFunctionFactory.Create(GetCategoriesAsync),
-            AIFunctionFactory.Create(GetCustomCategoriesAsync),
-            AIFunctionFactory.Create(GetEffectiveRulesAsync),
-            AIFunctionFactory.Create(QueryCategoryTransactionsAsync)
+            new AgentTool("transactions/categories/view", AgentToolKind.Read, AIFunctionFactory.Create(GetCategoriesAsync), "transactions/categories/rules"),
+            new AgentTool("transactions/categories/custom", AgentToolKind.Read, AIFunctionFactory.Create(GetCustomCategoriesAsync)),
+            new AgentTool("transactions/categories/rules", AgentToolKind.Read, AIFunctionFactory.Create(GetEffectiveRulesAsync)),
+            new AgentTool("transactions/categories/transactions", AgentToolKind.Read, AIFunctionFactory.Create(QueryCategoryTransactionsAsync), "transactions/activity/list", "transactions/activity/summaries")
         ];
     }
 

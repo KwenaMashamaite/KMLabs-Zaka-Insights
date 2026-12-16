@@ -2,6 +2,7 @@ using KMLabs.ZakaInsights.Agents.Clients;
 using KMLabs.ZakaInsights.Agents.History;
 using KMLabs.ZakaInsights.Agents.Interfaces;
 using KMLabs.ZakaInsights.Agents.Options;
+using KMLabs.ZakaInsights.Agents.Permissions;
 using KMLabs.ZakaInsights.Agents.Tools;
 using KMLabs.ZakaInsights.Application.Interfaces;
 using Microsoft.Agents.AI;
@@ -40,6 +41,7 @@ public sealed class ZakaInsightsAgentFactory
     private readonly ILoggerFactory _loggerFactory;
     private readonly TimeProvider _timeProvider;
     private readonly IServiceProvider _serviceProvider;
+    private readonly AgentPermissionService _permissions;
 
     /// <summary>
     /// Creates the customer-facing coordinator factory and its specialist dependencies.
@@ -56,6 +58,7 @@ public sealed class ZakaInsightsAgentFactory
     /// <param name="timeProvider">Provides the interactive recovery backoff timer.</param>
     /// <param name="loggerFactory">The logger factory supplied to the Agent Framework pipeline.</param>
     /// <param name="serviceProvider">The scoped services available to agent middleware.</param>
+    /// <param name="permissions">Resolves current authenticated tool permissions before model composition.</param>
     public ZakaInsightsAgentFactory(
         IAgentChatClientFactory chatClientFactory,
         FinancialDataAgentFactory financialDataAgentFactory,
@@ -68,7 +71,8 @@ public sealed class ZakaInsightsAgentFactory
         ILogger<ZakaInsightsAgentFactory> logger,
         TimeProvider timeProvider,
         ILoggerFactory loggerFactory,
-        IServiceProvider serviceProvider)
+        IServiceProvider serviceProvider,
+        AgentPermissionService permissions)
     {
         _chatClientFactory = chatClientFactory;
         _financialDataAgentFactory = financialDataAgentFactory;
@@ -82,6 +86,7 @@ public sealed class ZakaInsightsAgentFactory
         _loggerFactory = loggerFactory;
         _timeProvider = timeProvider;
         _serviceProvider = serviceProvider;
+        _permissions = permissions;
     }
 
     /// <summary>
@@ -94,30 +99,33 @@ public sealed class ZakaInsightsAgentFactory
     {
         var financialAdvisorEnabled = await _userSettingsService.IsFinancialAdvisorEnabledAsync(ct);
         var externalResearchEnabled = await _userSettingsService.IsExternalResearchEnabledAsync(ct);
-        var dataAgent = _financialDataAgentFactory.Create();
-        var tools = new List<AITool>
+        var grants = await _permissions.ResolveAsync(ct);
+        var dataAgent = _financialDataAgentFactory.Create(grants, out var canDelegate);
+        var tools = new List<AITool> { _currentDateTimeTool.Create() };
+        if (dataAgent is not null)
         {
-            _currentDateTimeTool.Create(),
-            dataAgent.AsAIFunction(new AIFunctionFactoryOptions
+            var delegation = dataAgent.AsAIFunction(new AIFunctionFactoryOptions
             {
                 Name = "RetrieveFinancialFacts",
-                Description = "Retrieve or verify facts, calculations, transactions, budgets, accounts, savings, salary, debt, benefits, reports, or rules from the authenticated user's financial data."
-            })
-        };
+                Description = "Retrieve or verify currently permitted facts from the authenticated user's financial data."
+            });
+            tools.Add(new AuthorizedAgentFunction(delegation, canDelegate));
+        }
 
         if (financialAdvisorEnabled)
         {
             var advisorAgent = _financialAdvisorAgentFactory.Create();
-            tools.Add(advisorAgent.AsAIFunction(new AIFunctionFactoryOptions
+            var guidance = advisorAgent.AsAIFunction(new AIFunctionFactoryOptions
             {
                 Name = "ProvideFinancialGuidance",
                 Description = "Provide practical guidance about spending, budgets, cash flow, savings, or debt using verified financial evidence included in the query."
-            }));
+            });
+            tools.Add(new AuthorizedAgentFunction(guidance, _userSettingsService.IsFinancialAdvisorEnabledAsync));
         }
 
         if (externalResearchEnabled)
         {
-            tools.Add(_externalResearchTool.Create());
+            tools.Add(new AuthorizedAgentFunction(_externalResearchTool.Create(), _userSettingsService.IsExternalResearchEnabledAsync));
         }
 
         _logger.LogDebug(

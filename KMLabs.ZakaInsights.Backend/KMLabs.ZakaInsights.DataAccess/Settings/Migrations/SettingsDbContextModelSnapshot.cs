@@ -154,6 +154,10 @@ namespace KMLabs.ZakaInsights.DataAccess.Settings.Migrations
                         .HasColumnType("boolean")
                         .HasDefaultValue(false);
 
+                    b.Property<string>("DisabledFinancialToolScopes")
+                        .HasMaxLength(12000)
+                        .HasColumnType("character varying(12000)");
+
                     b.Property<bool?>("OpenLastFinancialChat")
                         .HasColumnType("boolean");
 

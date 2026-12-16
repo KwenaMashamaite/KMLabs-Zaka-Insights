@@ -1,3 +1,4 @@
+import { AgentToolPermissionsView } from './AgentToolPermissionsView';
 import { searchIndividualSettings } from '../viewmodels/settingsSearch';
 import { BottomSheet } from '../../../shared/components/BottomSheet';
 import { SelectablePanel } from '../../../shared/components/SelectablePanel';
@@ -65,12 +66,14 @@ export function SettingsSection({ client, id, featureNames, onBack, onEdit, onTo
   client: SettingsReadClient; id: SettingsSectionId; featureNames: string[]; onBack: () => void; onEdit: (id: SettingsEditorId) => void; onTokenAccess: () => void;
 }) {
   const { colors } = useAppTheme();
+  const [showPermissions, setShowPermissions] = useState(false);
   const section = settingsDirectory('', new Set(featureNames)).find((item) => item.id === id);
   const load = useCallback((signal: AbortSignal) => client.getSection(id, signal), [client, id]);
   const state = useLoadBoundary('settings-section:' + id, load);
   const refresh = () => { void state.refresh(); };
   const refreshControl = useLoadRefreshControl(state.activity, refresh);
 
+  if (id === 'ai' && showPermissions) return <AgentToolPermissionsView client={client} onBack={() => setShowPermissions(false)} />;
   if (id === 'appearance') return <AppearanceSettings onBack={onBack} />;
 
   return (
@@ -95,6 +98,7 @@ export function SettingsSection({ client, id, featureNames, onBack, onEdit, onTo
           {id === 'notifications' ? <SheetAction icon="mail" label="Email preferences" onPress={() => onEdit('email')} /> : null}
           {id === 'ai' ? <SheetAction icon="lock" label="Chat history" onPress={() => onEdit('chatRetention')} /> : null}
           {id === 'ai' ? <SheetAction icon="info" label="AI features" onPress={() => onEdit('aiFeatures')} /> : null}
+          {id === 'ai' ? <SheetAction icon="lock" label="Chat tool permissions" onPress={() => setShowPermissions(true)} /> : null}
           {id === 'ai' ? <SheetAction icon="chat" label="Chat context" onPress={() => onEdit('chatContext')} /> : null}
           {id === 'ai' ? <SheetAction icon="history" label="When chat opens" onPress={() => onEdit('chatOpening')} /> : null}
           {id === 'ai' ? <SheetAction icon="microphone" label="After voice input" onPress={() => onEdit('chatDictation')} /> : null}
