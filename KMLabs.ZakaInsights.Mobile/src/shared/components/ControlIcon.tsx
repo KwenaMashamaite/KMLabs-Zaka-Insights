@@ -1,7 +1,7 @@
 import { View } from 'react-native';
 import { Path, Svg } from 'react-native-svg';
 
-export type ControlIconName = 'search' | 'chevron-down' | 'check' | 'close' | 'split' | 'history' | 'edit' | 'undo' | 'category' | 'info' | 'alert' | 'error-circle' | 'refresh' | 'inbox' | 'mail' | 'lock' | 'upload' | 'budgets' | 'chevron-right' | 'wallet' | 'chart' | 'receipt' | 'bank' | 'plus' | 'paperclip' | 'arrow-up' | 'stop' | 'chat' | 'microphone' | 'calendar';
+export type ControlIconName = 'search' | 'filter' | 'chevron-down' | 'check' | 'close' | 'split' | 'history' | 'edit' | 'undo' | 'category' | 'info' | 'alert' | 'error-circle' | 'refresh' | 'inbox' | 'mail' | 'lock' | 'upload' | 'budgets' | 'chevron-right' | 'wallet' | 'chart' | 'receipt' | 'bank' | 'plus' | 'paperclip' | 'arrow-up' | 'stop' | 'chat' | 'microphone' | 'calendar';
 
 interface ControlIconProps {
   name: ControlIconName;
@@ -53,6 +53,7 @@ const paths: Record<ControlIconName, string> = {
   edit: 'm4 20 4-1 12-12-4-4L4 15zM13 6l4 4',
   undo: 'M9 7 4 12l5 5M4 12h10a6 6 0 0 1 6 6',
   category: 'M3 5h9l9 9-7 7-11-11zM8 8h.1',
+  filter: 'M4 6h16l-6 7v5l-4 2v-7z',
   search: 'M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13Zm4.7-1.8L20 20',
   'chevron-down': 'm6 9 6 6 6-6',
   check: 'm5 12 4 4L19 6',

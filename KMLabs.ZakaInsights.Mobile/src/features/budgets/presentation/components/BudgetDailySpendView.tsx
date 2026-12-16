@@ -37,10 +37,13 @@ export function BudgetDailySpendView({ mode, onModeChange, group, groups, onGrou
 
   return (
     <View style={styles.stack}>
-      <SegmentedTabs label="Daily spend chart" value={mode} onChange={onModeChange}
-        options={[{ value: 'bars', label: 'Daily spend' }, { value: 'movement', label: 'Movement' }]} />
-      <SelectField label="Composition" value={group ?? 'All breakdowns'} onPress={() => setChoosing(true)} expanded={choosing}
-        disabled={groups.length === 0 && group === undefined} />
+      <Panel style={styles.stack}>
+        <Text accessibilityRole="header" style={[typography.compactLabel, { color: colors.muted }]}>Chart view</Text>
+        <SegmentedTabs level="nested" label="Daily spend chart" value={mode} onChange={onModeChange}
+          options={[{ value: 'bars', label: 'Daily spend' }, { value: 'movement', label: 'Movement' }]} />
+        <SelectField label="Composition" value={group ?? 'All breakdowns'} onPress={() => setChoosing(true)} expanded={choosing}
+          disabled={groups.length === 0 && group === undefined} />
+      </Panel>
       {points.length ? (
         <Panel style={styles.stack}>
           <Text accessibilityRole="header" style={[typography.contentHeading, { color: colors.text }]}>{formatCurrency(total)} · {count} {count === 1 ? 'transaction' : 'transactions'}</Text>

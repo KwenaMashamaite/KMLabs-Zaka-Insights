@@ -1,3 +1,4 @@
+import { FinancialDataRow } from '../../../shared/components/FinancialDataRow';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { ActionButton } from '../../../shared/components/ActionButton';
@@ -67,7 +68,7 @@ export function InsightsOverviewView({ session, onBack, onOpenBudgets, onOpenSav
 
   return (
     <Screen edges={['top', 'left', 'right']} header={<ScreenHeader showBrand title="Insights" subtitle="Financial overview" onBack={onBack}
-      action={<ActionButton label="Overview" variant="secondary" onPress={() => setSheet('mode')} />} />} refreshControl={refreshControl}>
+      action={<ActionButton label="Overview" icon="chart" variant="secondary" onPress={() => setSheet('mode')} />} />} refreshControl={refreshControl}>
       <LoadBoundary state={state} loadingLabel="Loading financial overview" failureTitle="Couldn’t load financial insights"
         empty={empty} emptyTitle="No financial data yet" emptyMessage="Import statements to build your financial overview."
         emptyActionLabel="Open Uploads" onEmptyAction={onOpenUploads} onRetry={refresh}>
@@ -131,11 +132,7 @@ export function InsightsOverviewView({ session, onBack, onOpenBudgets, onOpenSav
 }
 
 function Metric({ label, value }: { label: string; value: number | null }) {
-  const { colors } = useAppTheme();
-  return <View style={styles.row}>
-    <Text style={[typography.body, styles.label, { color: colors.muted }]}>{label}</Text>
-    <Text style={[typography.contentHeading, { color: colors.text }]}>{money(value)}</Text>
-  </View>;
+  return <FinancialDataRow label={label} value={money(value)} emphasized />;
 }
 
-const styles = StyleSheet.create({ stack: { gap: spacing.md }, row: { flexDirection: 'row', alignItems: 'baseline', gap: spacing.sm }, label: { flex: 1 } });
+const styles = StyleSheet.create({ stack: { gap: spacing.md } });

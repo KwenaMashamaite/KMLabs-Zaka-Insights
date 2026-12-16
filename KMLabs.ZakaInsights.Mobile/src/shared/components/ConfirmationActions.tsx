@@ -1,6 +1,5 @@
-import { StyleSheet, View, useWindowDimensions } from 'react-native';
-import { spacing } from '../../theme/layoutTokens';
 import { ActionButton } from './ActionButton';
+import { SheetActionFooter } from './SheetActionFooter';
 
 interface ConfirmationActionsProps {
   confirmLabel: string;
@@ -15,25 +14,17 @@ interface ConfirmationActionsProps {
 export function ConfirmationActions({
   confirmLabel, onCancel, onConfirm, cancelLabel = 'Cancel', danger = false, busy = false, confirmDisabled = false,
 }: ConfirmationActionsProps) {
-  const { fontScale } = useWindowDimensions();
-
   return (
-    <View style={[styles.actions, fontScale >= 1.6 && styles.stacked]}>
-      <ActionButton disabled={busy} label={cancelLabel} onPress={onCancel} style={fontScale >= 1.6 ? undefined : styles.action} variant="secondary" />
+    <SheetActionFooter>
+      <ActionButton disabled={busy} label={cancelLabel} onPress={onCancel} variant="secondary" />
       <ActionButton
         busy={busy}
         disabled={confirmDisabled}
         label={confirmLabel}
         onPress={onConfirm}
-        style={fontScale >= 1.6 ? undefined : styles.action}
+
         variant={danger ? 'danger' : 'primary'}
       />
-    </View>
+    </SheetActionFooter>
   );
 }
-
-const styles = StyleSheet.create({
-  actions: { flexDirection: 'row', gap: spacing.sm },
-  stacked: { flexDirection: 'column' },
-  action: { flex: 1 },
-});

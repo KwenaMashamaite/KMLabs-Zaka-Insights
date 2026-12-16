@@ -1,3 +1,4 @@
+import { SheetActionFooter } from '../../../shared/components/SheetActionFooter';
 import { useCallback, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { ActionButton } from '../../../shared/components/ActionButton';
@@ -77,11 +78,11 @@ export function BenefitsView({ client, provider, search, onProviderChange, onSea
         </LoadBoundary>
       </View>
       {draftProvider !== undefined ? <BottomSheet visible title="Choose provider" onClose={() => setDraftProvider(undefined)}
-        footer={<View style={styles.row}>
+        footer={<SheetActionFooter>
           <ActionButton label="Cancel" variant="secondary" onPress={() => setDraftProvider(undefined)} />
           <ActionButton label="Done" disabled={!providers.includes(draftProvider)}
             onPress={() => { onProviderChange(draftProvider); setDraftProvider(undefined); }} />
-        </View>}>
+        </SheetActionFooter>}>
         {providers.map((item) => <SelectablePanel key={item} label={providerLabel(item)} selected={draftProvider === item}
           onPress={() => setDraftProvider(item)} />)}
       </BottomSheet> : null}

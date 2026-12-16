@@ -99,7 +99,7 @@ export function TransactionsLedgerView({ client, navigation, filter, routeKey }:
               }
             }} />
             <ListActionRow>
-              <ActionButton label="Filters" variant="secondary" onPress={() => navigation.navigate('Filters', { filter: viewModel.filter })} />
+              <ActionButton label="Filters" icon="filter" variant="secondary" onPress={() => navigation.navigate('Filters', { filter: viewModel.filter })} />
               <ActionButton label="Summary" icon="chart" variant="secondary" disabled={!viewModel.state.data}
                 onPress={() => navigation.navigate('Summary', { filter: viewModel.filter, summaries: viewModel.summaries, searchActive: searching })} />
               <ActionButton label="Transaction names" icon="edit" variant="secondary"

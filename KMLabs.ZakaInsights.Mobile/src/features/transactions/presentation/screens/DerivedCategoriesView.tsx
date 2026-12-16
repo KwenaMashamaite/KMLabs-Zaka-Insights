@@ -79,6 +79,7 @@ export function DerivedCategoriesView({ client, navigation }: DerivedCategoriesV
                       <Text style={[typography.caption, { color: colors.muted }]}>{count}</Text>
                     </View>
                     <Text style={[styles.amount, { color: colors.text }]}>{formatMoney(item.amount)}</Text>
+                    <ControlIcon name="chevron-right" color={colors.muted} size={16} />
                   </Panel>
                 </Pressable>
               );

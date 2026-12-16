@@ -1,3 +1,4 @@
+import { SheetActionFooter } from '../../../shared/components/SheetActionFooter';
 import { useFocusEffect, usePreventRemove } from '@react-navigation/native';
 import { useCallback, useMemo, useState } from 'react';
 import { BackHandler, StyleSheet, Text, View } from 'react-native';
@@ -93,10 +94,10 @@ export function UploadsView({ session }: UploadsViewProps) {
     const back = () => setResultsVisible(false);
     return <Screen header={<ScreenHeader title="Import results" eyebrow="Uploads" onBack={back}
       subtitle={`${uploadTypeDetails[viewModel.mode].format} · ${selectedProvider?.name ?? ''}`} />}
-      footer={<View style={layout.row}>
-        <ActionButton label={count > 0 ? 'Done' : 'Back to Uploads'} variant={count > 0 ? 'secondary' : 'primary'} style={layout.fill} onPress={back} />
-        {count > 0 ? <ActionButton label="Review selected files" onPress={back} style={layout.fill} /> : null}
-      </View>}>
+      footer={<SheetActionFooter>
+        <ActionButton label={count > 0 ? 'Done' : 'Back to Uploads'} variant={count > 0 ? 'secondary' : 'primary'} onPress={back} />
+        {count > 0 ? <ActionButton label="Review selected files" onPress={back} /> : null}
+      </SheetActionFooter>}>
       <UploadResults results={viewModel.fileResults} onOpen={setResultDetail} />
     </Screen>;
   }

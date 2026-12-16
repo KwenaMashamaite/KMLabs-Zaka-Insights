@@ -1,3 +1,4 @@
+import { SheetActionFooter } from '../../../shared/components/SheetActionFooter';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -103,11 +104,11 @@ export function SalaryHistoryView({ client, navigation, filters, setFilters, mod
           if (metric) setFilters({ ...filters, metric });
         }} />
       {range && !calendar ? <BottomSheet visible title="Custom date range" onClose={() => setRange(null)}
-        footer={<View style={styles.footer}>
+        footer={<SheetActionFooter>
           <ActionButton label="Cancel" variant="secondary" onPress={() => setRange(null)} />
-          <ActionButton label="Apply dates" style={styles.fill} disabled={!!rangeError}
+          <ActionButton label="Apply dates" disabled={!!rangeError}
             onPress={() => { setFilters({ ...filters, ...range, period: 'custom' }); setRange(null); }} />
-        </View>}>
+        </SheetActionFooter>}>
         <View style={styles.stack}>
           <SelectField label="From" value={formatting(range.from)} onPress={() => setCalendar('from')} />
           <SelectField label="To" value={formatting(range.to)} onPress={() => setCalendar('to')} />

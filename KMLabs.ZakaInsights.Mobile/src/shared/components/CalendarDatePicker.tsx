@@ -1,3 +1,4 @@
+import { SheetActionFooter } from './SheetActionFooter';
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { ActionButton } from './ActionButton';
@@ -30,10 +31,10 @@ export function CalendarDatePicker({ value, start, end, onClose, onSelect }: Cal
 
   return (
     <BottomSheet visible title="Choose a date" onClose={onClose}
-      footer={<View style={styles.actions}>
+      footer={<SheetActionFooter>
         <ActionButton label="Cancel" variant="secondary" onPress={onClose} />
         <ActionButton label="Use date" disabled={!draft} onPress={() => { onSelect(draft); onClose(); }} />
-      </View>}>
+      </SheetActionFooter>}>
       <View style={styles.actions}>
         <ActionButton label="‹" accessibilityLabel="Previous month" variant="secondary" disabled={month <= from.slice(0, 7)} onPress={() => step(-1)} />
         <Text accessibilityRole="header" style={[typography.contentHeading, { color: colors.text }]}>

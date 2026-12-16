@@ -1,3 +1,5 @@
+import { SelectablePanel } from '../../../../shared/components/SelectablePanel';
+import { SheetActionFooter } from '../../../../shared/components/SheetActionFooter';
 import { useState } from 'react';
 import { Text, View } from 'react-native';
 import { ActionButton } from '../../../../shared/components/ActionButton';
@@ -24,17 +26,16 @@ export function BudgetChoiceSheet<T extends string | number>({ labelFor, onClose
 
   return (
     <BottomSheet visible title={title} onClose={onClose}
-      footer={<View style={{ flexDirection: 'row', gap: spacing.sm }}>
+      footer={<SheetActionFooter>
         <ActionButton label="Cancel" variant="secondary" onPress={onClose} />
-        <ActionButton label="Done" style={{ flex: 1 }} disabled={draft === null}
+        <ActionButton label="Done" disabled={draft === null}
           onPress={() => { if (draft !== null) { onSelect(draft); onClose(); } }} />
-      </View>}>
+      </SheetActionFooter>}>
       <View style={{ gap: spacing.sm }}>
         {searchable ? <SearchField placeholder="Search options" value={query} onChangeText={setQuery} /> : null}
         {matches.length ? matches.map((value) => (
-          <ActionButton key={value} label={labelFor(value)}
-            accessibilityLabel={`${labelFor(value)}${draft === value ? ', selected' : ''}`}
-            variant={draft === value ? 'primary' : 'secondary'} onPress={() => setDraft(value)} />
+          <SelectablePanel key={value} label={labelFor(value)} selected={draft === value}
+            onPress={() => setDraft(value)} />
         )) : <Text style={[typography.body, { color: colors.muted }]}>{query.trim() ? 'No matching options.' : 'No options available.'}</Text>}
       </View>
     </BottomSheet>
