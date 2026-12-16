@@ -1,3 +1,5 @@
+import { BudgetReportEmailAction } from './BudgetReportEmailAction';
+import type { BudgetReportEmailClient } from '../services/BudgetReportEmailClient';
 import { SheetAction } from '../../../shared/components/SheetAction';
 import { documentPdfPath } from '../viewmodels/documentPdf';
 import { useCallback, useState } from 'react';
@@ -24,6 +26,7 @@ import { filterDocumentLibrary } from '../viewmodels/filterDocumentLibrary';
 interface DocumentLibraryViewProps {
   client: DocumentLibraryClient;
   passwordClient: IUploadsApiClient;
+  emailClient: BudgetReportEmailClient;
   onBack: () => void;
   onOpen: (document: LibraryDocument) => void;
 }
@@ -37,7 +40,7 @@ const groups: { value: LibraryDocumentGroup; label: string; empty: string }[] = 
   { value: 'statements', label: 'Statements', empty: 'No retained statements' },
 ];
 
-export function DocumentLibraryView({ client, passwordClient, onBack, onOpen }: DocumentLibraryViewProps) {
+export function DocumentLibraryView({ client, passwordClient, onBack, onOpen, emailClient }: DocumentLibraryViewProps) {
   const { colors } = useAppTheme();
   const [group, setGroup] = useState<LibraryDocumentGroup>('budgets');
   const [query, setQuery] = useState('');
@@ -72,6 +75,7 @@ export function DocumentLibraryView({ client, passwordClient, onBack, onOpen }: 
             message="This separate password protects your stored PDFs." actionLabel="Set password" onAction={() => setSetup(true)} /> : null}
           {data?.kind === 'ready' ? <>
             <SegmentedTabs label="Document type" value={group} options={groups} onChange={setGroup} />
+            {group === 'budgets' ? <BudgetReportEmailAction client={emailClient} /> : null}
             <SearchField placeholder="Search documents" value={query} onChangeText={setQuery} />
             {data.error ? <FeedbackNotice title="Couldn’t refresh documents" message={data.error} tone="warning" actionLabel="Try again" onAction={refresh} /> : null}
             {!results.length ? <FeedbackNotice title={query.trim() ? 'No matching documents' : groups.find(({ value }) => value === group)?.empty ?? 'No documents'}
