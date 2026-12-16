@@ -120,6 +120,43 @@ namespace KMLabs.ZakaInsights.Web.Clients
         }
 
         /// <inheritdoc />
+        public async Task<ChatDictationCapabilities> GetDictationCapabilitiesAsync(CancellationToken ct = default)
+        {
+            await AddBearerTokenAsync(ct);
+            using var response = await _httpClient.GetAsync("api/agent/transcriptions/capabilities", ct);
+            if (!response.IsSuccessStatusCode)
+            {
+                return new ChatDictationCapabilities(false, 0);
+            }
+
+            return await response.Content.ReadFromJsonAsync<ChatDictationCapabilities>(cancellationToken: ct)
+                ?? new ChatDictationCapabilities(false, 0);
+        }
+
+        /// <inheritdoc />
+        public async Task<ChatDictationResult> TranscribeAsync(Stream audio, CancellationToken ct = default)
+        {
+            await AddBearerTokenAsync(ct);
+            using var content = new StreamContent(audio);
+            content.Headers.ContentType = new MediaTypeHeaderValue("audio/wav");
+            using var response = await _httpClient.PostAsync("api/agent/transcriptions", content, ct);
+            if (!response.IsSuccessStatusCode)
+            {
+                var message = (int)response.StatusCode switch
+                {
+                    401 or 403 => "Your session cannot transcribe a recording. Check that you’re signed in.",
+                    400 or 413 or 415 => "This recording could not be accepted. Start a shorter recording.",
+                    422 => "No speech was detected. Start another recording.",
+                    _ => "Couldn’t transcribe the recording. Check your connection and try again."
+                };
+                throw new HttpRequestException(message, null, response.StatusCode);
+            }
+
+            return await response.Content.ReadFromJsonAsync<ChatDictationResult>(cancellationToken: ct)
+                ?? throw new InvalidOperationException("No transcription was returned.");
+        }
+
+        /// <inheritdoc />
         public async Task<AgentChatHistoryState> GetHistoryAsync(CancellationToken ct = default)
         {
             await AddBearerTokenAsync(ct);

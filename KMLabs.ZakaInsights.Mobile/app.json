@@ -32,7 +32,8 @@
       "expo-secure-store",
       "expo-local-authentication",
       "expo-web-browser",
-      "expo-sharing"
+      "expo-sharing",
+      ["expo-audio", { "microphonePermission": "Allow ZakaInsights to record voice messages in Financial Chat." }]
     ],
     "extra": {
       "eas": {

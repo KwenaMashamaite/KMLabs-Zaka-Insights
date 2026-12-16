@@ -1,6 +1,6 @@
 import { ApiHttpMethod } from './ApiHttpMethod';
 
-export type ApiHttpBody = FormData | string;
+export type ApiHttpBody = FormData | string | ArrayBuffer;
 
 export interface ApiHttpRequest {
   body?: ApiHttpBody;
