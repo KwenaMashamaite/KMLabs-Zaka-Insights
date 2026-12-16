@@ -9,6 +9,15 @@ import type { SettingsEditorDefinition } from '../models/SettingsEditorDefinitio
 export const settingsEditors = {
   email: emailPreferences,
   chatContext: chatContextPreferences,
+  chatDictation: {
+    title: 'After voice input', subtitle: 'Choose what happens when Financial Chat finishes transcribing',
+    path: 'ai/dictation',
+    notice: 'If your message already has text, or the composer changes, the transcript stays in the draft for review.',
+    locked: (values) => values.enabled !== true ? 'Dictation is unavailable under the current app settings.' : undefined,
+    fields: [{ key: 'mode', label: 'After voice input', kind: 'choice',
+      choices: [{ value: 'review', label: 'Review before sending' }, { value: 'send', label: 'Automatically send' }] }],
+    toRequest: (values) => ({ mode: values.mode }),
+  },
   payslipSchedule: {
     title: 'Payslip reminders', subtitle: 'Schedule payslip and budget setup reminders', path: 'payslip-upload-reminders',
     notice: 'Turning off reminders clears their custom schedule. Other email preferences are unchanged.',

@@ -282,7 +282,7 @@
                     <FinancialChatDictation @key="dictationOwnerEpoch"
                                              Disabled="@(Conversation.IsResponding || _loadingHistorySessionId is not null)"
                                              OnActiveChanged="@(busy => SetDictationBusy(dictationOwnerEpoch, busy))"
-                                             OnTranscribed="@(text => AppendDictation(dictationOwnerEpoch, text))" />
+                                             OnTranscribed="@(transcript => HandleDictationAsync(dictationOwnerEpoch, transcript))" />
                 </div>
 
                 <MudTextField T="string"

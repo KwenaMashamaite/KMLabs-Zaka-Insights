@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { appendChatDictation, ChatPcmCapture } from '../src/features/chat/models/chatDictation.ts';
+import { appendChatDictation, ChatPcmCapture, planChatDictation } from '../src/features/chat/models/chatDictation.ts';
 
 test('transcription appends to the latest draft without removing its formatting or sending it', () => {
   assert.equal(appendChatDictation('Existing draft\n', ' b '), 'Existing draft\nb');
@@ -26,4 +26,12 @@ test('capture validates hardware format, writes canonical WAV and resets for ano
   assert.equal(capture.toWave(), null);
   assert.equal(capture.push(new Int16Array(16001).buffer, 16000, 1).full, true);
   assert.equal(capture.toWave().byteLength, 32044);
+});
+
+test('auto-send requires opt-in, a fresh eligible composer, and no pre-existing draft', () => {
+  assert.deepEqual(planChatDictation('', ' recognized ', true, true), { text: 'recognized', send: true });
+  assert.deepEqual(planChatDictation('     ', 'recognized', false, true), { text: 'recognized', send: false });
+  assert.deepEqual(planChatDictation('Unrelated draft', 'recognized', true, true), { text: 'Unrelated draft recognized', send: false });
+  assert.deepEqual(planChatDictation('', 'recognized', true, false), { text: 'recognized', send: false });
+  assert.equal(planChatDictation('', '   ', true, true), null);
 });

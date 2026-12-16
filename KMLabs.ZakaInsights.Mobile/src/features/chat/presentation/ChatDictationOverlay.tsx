@@ -14,7 +14,7 @@ import type { FinancialChatClient } from '../services/FinancialChatClient';
 type Stage = 'ready' | 'starting' | 'recording' | 'paused' | 'transcribing' | 'error';
 
 export function ChatDictationOverlay({ maximumSeconds, client, onClose, onTranscribed }: {
-  maximumSeconds: number; client: FinancialChatClient; onClose: () => void; onTranscribed: (text: string) => void;
+  maximumSeconds: number; client: FinancialChatClient; onClose: () => void; onTranscribed: (text: string, autoSend: boolean) => void;
 }) {
   const { colors } = useAppTheme();
   const [stage, setStage] = useState<Stage>('ready');
@@ -22,6 +22,9 @@ export function ChatDictationOverlay({ maximumSeconds, client, onClose, onTransc
   const [levels, setLevels] = useState<number[]>(Array.from({ length: 21 }, () => 0));
   const [notice, setNotice] = useState<string>();
   const [permissionBlocked, setPermissionBlocked] = useState(false);
+  const [autoSend, setAutoSend] = useState(false);
+  const sendMode = useRef(false);
+  const settingsRequest = useRef<AbortController | null>(null);
   const phase = useRef<Stage>('ready');
   const epoch = useRef(0);
   const capture = useRef<ChatPcmCapture | null>(null);
@@ -58,6 +61,8 @@ export function ChatDictationOverlay({ maximumSeconds, client, onClose, onTransc
     phase.current = 'ready';
     started.current = false;
     upload.current?.abort();
+    settingsRequest.current?.abort();
+    settingsRequest.current = null;
     upload.current = null;
     capture.current?.clear();
     if (pendingWave.current) new Uint8Array(pendingWave.current).fill(0);
@@ -107,6 +112,8 @@ export function ChatDictationOverlay({ maximumSeconds, client, onClose, onTransc
   async function begin(resume: boolean) {
     if (!['ready', 'paused', 'error'].includes(phase.current) || pendingWave.current) return;
     if (!resume) {
+      sendMode.current = false;
+      setAutoSend(false);
       capture.current?.clear();
       setSeconds(0);
       setLevels(Array.from({ length: 21 }, () => 0));
@@ -116,6 +123,20 @@ export function ChatDictationOverlay({ maximumSeconds, client, onClose, onTransc
     setNotice(undefined);
     setPermissionBlocked(false);
     try {
+      if (!resume) {
+        const controller = new AbortController();
+        settingsRequest.current = controller;
+        const preferences = await client.getDictationCapabilities(controller.signal);
+        if (id !== epoch.current || controller.signal.aborted) return;
+        settingsRequest.current = null;
+        if (!preferences) {
+          setNotice('Chat dictation is unavailable right now. You can still type your message.');
+          update('error');
+          return;
+        }
+        sendMode.current = preferences.autoSend;
+        setAutoSend(preferences.autoSend);
+      }
       const permission = await AudioModule.requestRecordingPermissionsAsync();
       if (id !== epoch.current) return;
       if (!permission.granted) {
@@ -155,8 +176,9 @@ export function ChatDictationOverlay({ maximumSeconds, client, onClose, onTransc
       if (controller.signal.aborted || id !== epoch.current) return;
       const text = await client.transcribeAudio(clip, controller.signal);
       if (id !== epoch.current || controller.signal.aborted) return;
+      const send = sendMode.current;
       reset();
-      onTranscribed(text);
+      onTranscribed(text, send);
     } catch (error) {
       if (id !== epoch.current || controller.signal.aborted) return;
       const status = error && typeof error === 'object' && 'statusCode' in error ? error.statusCode : undefined;
@@ -189,6 +211,9 @@ export function ChatDictationOverlay({ maximumSeconds, client, onClose, onTransc
         <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={styles.wave}>
           {levels.map((level, index) => <View key={index} style={[styles.bar, { height: 5 + level * 34, backgroundColor: stage === 'recording' ? colors.action : colors.muted }]} />)}
         </View>
+        {autoSend ? <Text style={[typography.caption, { color: colors.muted }]}>
+          Eligible recordings send automatically. Existing text is kept for review.
+        </Text> : null}
         {busy ? <ActivityIndicator color={colors.action} accessibilityLabel={stage === 'starting' ? 'Opening microphone' : 'Transcribing'} /> : null}
         {notice ? <FeedbackNotice title={notice} /> : null}
       </View>

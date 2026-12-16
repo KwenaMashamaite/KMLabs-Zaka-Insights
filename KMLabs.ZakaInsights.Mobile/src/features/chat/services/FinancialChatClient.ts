@@ -71,13 +71,17 @@ export class FinancialChatClient {
     }
   }
 
-  public async getDictationMaximumSeconds(signal: AbortSignal): Promise<number | null> {
+  public async getDictationCapabilities(signal: AbortSignal): Promise<{ maximumSeconds: number; autoSend: boolean } | null> {
     const result = await this.http.request('/api/agent/transcriptions/capabilities', 'GET', undefined, signal);
     if (!result.ok) return null;
-    const state = JSON.parse(result.body) as { enabled?: unknown; maximumSeconds?: unknown };
+    const state = JSON.parse(result.body) as { enabled?: unknown; maximumSeconds?: unknown; autoSend?: unknown };
     return state.enabled === true && typeof state.maximumSeconds === 'number'
       && Number.isInteger(state.maximumSeconds) && state.maximumSeconds > 0 && state.maximumSeconds <= 60
-      ? state.maximumSeconds : null;
+      ? { maximumSeconds: state.maximumSeconds, autoSend: state.autoSend === true } : null;
+  }
+
+  public async getDictationMaximumSeconds(signal: AbortSignal): Promise<number | null> {
+    return (await this.getDictationCapabilities(signal))?.maximumSeconds ?? null;
   }
 
   public async transcribeAudio(wave: ArrayBuffer, signal: AbortSignal): Promise<string> {

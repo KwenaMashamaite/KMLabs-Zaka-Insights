@@ -30,6 +30,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Chat.Pages
         private string? _draftMessage;
         private int _dictationEpoch;
         private bool _dictationBusy;
+        private IReadOnlyList<ChatImageAttachment>? _dictationStartImages;
         private string? _attachmentErrorMessage;
         private ElementReference _messagesContainer;
         private IJSObjectReference? _chatModule;
@@ -215,6 +216,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Chat.Pages
         {
             _dictationEpoch++;
             _dictationBusy = false;
+            _dictationStartImages = null;
         }
 
         private void SetDictationBusy(int ownerEpoch, bool busy)
@@ -222,24 +224,35 @@ namespace KMLabs.ZakaInsights.Web.Features.Chat.Pages
             if (!_isDisposed && ownerEpoch == _dictationEpoch)
             {
                 _dictationBusy = busy;
+                if (busy)
+                {
+                    _dictationStartImages = _selectedImages.ToArray();
+                }
             }
         }
 
-        private void AppendDictation(int ownerEpoch, string text)
+        private async Task HandleDictationAsync(int ownerEpoch, VoiceInputTranscript transcript)
         {
-            if (_isDisposed || ownerEpoch != _dictationEpoch || Conversation.IsResponding || string.IsNullOrWhiteSpace(text))
+            if (_isDisposed || ownerEpoch != _dictationEpoch || _dictationStartImages is not { } startImages ||
+                string.IsNullOrWhiteSpace(transcript.Text))
             {
                 return;
             }
 
+            // Consume this capture once. Never auto-send text or attachments from another composer state.
+            _dictationStartImages = null;
             var previous = _draftMessage ?? string.Empty;
-            if (string.IsNullOrWhiteSpace(previous))
-            {
-                _draftMessage = text.Trim();
-                return;
-            }
+            var emptyDraft = string.IsNullOrWhiteSpace(previous);
+            var text = transcript.Text.Trim();
+            _draftMessage = emptyDraft
+                ? text
+                : previous + (char.IsWhiteSpace(previous[^1]) ? string.Empty : " ") + text;
 
-            _draftMessage = previous + (char.IsWhiteSpace(previous[^1]) ? string.Empty : " ") + text.Trim();
+            if (transcript.AutoSend && emptyDraft && !_dictationBusy && !Conversation.IsResponding &&
+                _loadingHistorySessionId is null && _selectedImages.SequenceEqual(startImages, ReferenceEqualityComparer.Instance))
+            {
+                await SendMessageAsync();
+            }
         }
 
         private void CancelResponse()

@@ -5,6 +5,14 @@ export function appendChatDictation(current: string, transcript: string): string
   return current + (/\s$/.test(current) ? '' : ' ') + text;
 }
 
+export function planChatDictation(current: string, transcript: string, autoSend: boolean, composerUnchanged: boolean) {
+  if (!transcript.trim()) return null;
+  return {
+    text: appendChatDictation(current, transcript),
+    send: autoSend && composerUnchanged && !current.trim(),
+  };
+}
+
 /** A bounded mono PCM capture, held in memory and zeroed when cleared. */
 export class ChatPcmCapture {
   private rate = 0;

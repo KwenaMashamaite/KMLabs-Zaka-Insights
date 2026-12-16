@@ -168,6 +168,32 @@ namespace KMLabs.ZakaInsights.Application.Services
         }
 
         /// <inheritdoc />
+        public async Task<bool> IsChatDictationAutoSendEnabledAsync(CancellationToken ct = default)
+        {
+            return await _settingsDb.UserSettings
+                .AsNoTracking()
+                .Where(settings => settings.UserId == _currentUser.UserId)
+                .Select(settings => (bool?)settings.ChatDictationAutoSend)
+                .FirstOrDefaultAsync(ct) ?? false;
+        }
+
+        /// <inheritdoc />
+        public async Task UpdateChatDictationAutoSendAsync(bool enabled, CancellationToken ct = default)
+        {
+            var entity = await _settingsDb.UserSettings
+                .FirstOrDefaultAsync(settings => settings.UserId == _currentUser.UserId, ct);
+            if (entity is null)
+            {
+                entity = new UserSettings { UserId = _currentUser.UserId };
+                _settingsDb.UserSettings.Add(entity);
+            }
+
+            entity.ChatDictationAutoSend = enabled;
+            entity.UpdatedAt = DateTime.UtcNow;
+            await _settingsDb.SaveChangesAsync(ct);
+        }
+
+        /// <inheritdoc />
         public async Task<string?> GetChatContextStrategyKeyAsync(CancellationToken ct = default)
         {
             return await _settingsDb.UserSettings

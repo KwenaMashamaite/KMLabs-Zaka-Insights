@@ -184,6 +184,13 @@ namespace KMLabs.ZakaInsights.Web.Features.Settings.Pages
                 SettingsSection.Ai,
                 AiSection: AiSettingsSection.Features),
             new(
+                "After voice input",
+                "AI · Voice input",
+                "Choose whether to review or automatically send a Financial Chat dictation.",
+                "voice microphone dictation review automatically send",
+                SettingsSection.Ai,
+                AiSection: AiSettingsSection.Features),
+            new(
                 "Chat context",
                 "AI · Chat context",
                 "Choose the model-facing history strategy without changing saved conversations.",

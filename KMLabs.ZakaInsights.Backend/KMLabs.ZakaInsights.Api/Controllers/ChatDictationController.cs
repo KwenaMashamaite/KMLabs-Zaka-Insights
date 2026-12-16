@@ -1,5 +1,6 @@
 using KMLabs.ZakaInsights.Agents.Interfaces;
 using KMLabs.ZakaInsights.Agents.Services;
+using KMLabs.ZakaInsights.Application.Interfaces;
 using KMLabs.ZakaInsights.DTOs.Agent;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -27,11 +28,16 @@ public sealed class ChatDictationController : ControllerBase
     }
 
     /// <summary>Gets recording capability and supported maximum duration.</summary>
+    /// <param name="settings">The signed-in user's dictation preference service.</param>
+    /// <param name="ct">Stops the settings lookup when cancelled.</param>
     /// <returns>The client-facing recording capability, without provider details.</returns>
     [HttpGet("capabilities")]
-    public ActionResult<ChatDictationCapabilities> GetCapabilities()
+    public async Task<ActionResult<ChatDictationCapabilities>> GetCapabilities(
+        [FromServices] IUserSettingsService settings, CancellationToken ct)
     {
-        return Ok(new ChatDictationCapabilities(_provider.IsAvailable, ChatDictationWav.MaximumSeconds));
+        var available = _provider.IsAvailable;
+        var autoSend = available && await settings.IsChatDictationAutoSendEnabledAsync(ct);
+        return Ok(new ChatDictationCapabilities(available, ChatDictationWav.MaximumSeconds, autoSend));
     }
 
     /// <summary>Validates and transcribes a WAV request without writing the audio to disk.</summary>

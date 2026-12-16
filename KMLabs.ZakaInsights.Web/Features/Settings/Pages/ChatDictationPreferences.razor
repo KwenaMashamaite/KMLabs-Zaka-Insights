@@ -1,0 +1,93 @@
+@using KMLabs.ZakaInsights.DTOs.Settings
+@using KMLabs.ZakaInsights.Web.Clients
+@inject IZakaInsightsClient Client
+
+<div class="report-setting-panel">
+    <div class="settings-row">
+        <div>
+            <strong>After voice input</strong>
+            <span>Review first, or send a completed dictation automatically when the current draft is empty.</span>
+        </div>
+    </div>
+    @if (_loading)
+    {
+        <MudText Typo="Typo.body2" role="status">Loading voice preferences…</MudText>
+    }
+    else if (_settings is not null)
+    {
+        <MudSelect T="string" Label="After voice input" Value="@_settings.Mode" ValueChanged="SaveAsync"
+                   Disabled="@(!_settings.Enabled || _saving)" Dense="true" Variant="Variant.Outlined">
+            <MudSelectItem T="string" Value="@ChatDictationSettings.Review">Review before sending</MudSelectItem>
+            <MudSelectItem T="string" Value="@ChatDictationSettings.Send">Automatically send</MudSelectItem>
+        </MudSelect>
+        @if (!_settings.Enabled)
+        {
+            <MudText Typo="Typo.body2">Dictation is unavailable under the current app settings. Your preference is retained.</MudText>
+        }
+    }
+    @if (_error is not null)
+    {
+        <MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Dense="true">@_error</MudAlert>
+        <MudButton Variant="Variant.Text" OnClick="LoadAsync">Refresh voice preferences</MudButton>
+    }
+</div>
+
+@code {
+    private const string Endpoint = "api/settings/ai/dictation";
+    private ChatDictationSettings? _settings;
+    private bool _loading;
+    private bool _saving;
+    private string? _error;
+
+    protected override Task OnInitializedAsync()
+    {
+        return LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        if (_loading || _saving)
+        {
+            return;
+        }
+
+        _loading = true;
+        _error = null;
+        try
+        {
+            _settings = await Client.GetAsync<ChatDictationSettings>(Endpoint);
+        }
+        catch (Exception)
+        {
+            _error = "Voice preferences couldn’t be loaded.";
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private async Task SaveAsync(string mode)
+    {
+        if (_loading || _saving || _settings?.Enabled != true || mode == _settings.Mode)
+        {
+            return;
+        }
+
+        _saving = true;
+        _error = null;
+        try
+        {
+            _settings = await Client.PutAsync<UpdateChatDictationSettingsRequest, ChatDictationSettings>(
+                Endpoint, new UpdateChatDictationSettingsRequest { Mode = mode });
+        }
+        catch (Exception)
+        {
+            _error = "The voice preference couldn’t be saved. Refresh and try again.";
+        }
+        finally
+        {
+            _saving = false;
+        }
+    }
+}

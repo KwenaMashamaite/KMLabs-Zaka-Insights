@@ -57,6 +57,9 @@ public sealed class UserSettingsConfiguration : IEntityTypeConfiguration<UserSet
         builder.Property(settings => settings.InterimBudgetReportsEnabled)
             .HasDefaultValue(false);
 
+        builder.Property(settings => settings.ChatDictationAutoSend)
+            .HasDefaultValue(false);
+
         builder.Property(settings => settings.ChatContextStrategyKey)
             .HasMaxLength(32);
 
