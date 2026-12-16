@@ -9,8 +9,8 @@ public sealed class ChatContextOptions
     /// <summary>Gets or sets the administrator's master gate. Defaults to false.</summary>
     public bool Enabled { get; set; }
 
-    /// <summary>Gets or sets the available non-default strategy keys.</summary>
-    public string[] AllowedStrategyKeys { get; set; } = ["sliding-window"];
+    /// <summary>Gets or sets explicitly enabled non-default strategy keys, or null for registered strategies.</summary>
+    public string[]? AllowedStrategyKeys { get; set; }
 
     /// <summary>Gets or sets the target provider context budget, including the response.</summary>
     public int TokenLimit { get; set; } = 16_384;

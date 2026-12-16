@@ -97,7 +97,7 @@ public sealed class ChatContextManager
         var available = new List<ChatContextStrategyOption> { Off };
         if (enabled)
         {
-            foreach (var key in policy.AllowedStrategyKeys ?? [])
+            foreach (var key in policy.AllowedStrategyKeys ?? _strategies.Keys.ToArray())
             {
                 if (_strategies.TryGetValue(key, out var strategy) && available.All(option => option.Key != key))
                 {

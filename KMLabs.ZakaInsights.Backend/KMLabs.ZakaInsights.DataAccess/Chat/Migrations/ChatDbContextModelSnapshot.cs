@@ -33,6 +33,14 @@ namespace KMLabs.ZakaInsights.DataAccess.Chat.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<string>("ContextCheckpointJson")
+                        .HasColumnType("text");
+
+                    b.Property<long>("ContextCheckpointRevision")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasDefaultValue(0L);
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
