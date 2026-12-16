@@ -31,6 +31,12 @@ namespace KMLabs.ZakaInsights.DataAccess.Chat.Context
         /// </summary>
         public DbSet<ChatSession> ChatSessions => Set<ChatSession>();
 
+        /// <summary>Gets persisted per-account read and write grants.</summary>
+        public DbSet<AgentToolPermission> AgentToolPermissions => Set<AgentToolPermission>();
+
+        /// <summary>Gets explicit grants beneath the parent capability sub-area.</summary>
+        public DbSet<AgentToolOperationPermission> AgentToolOperationPermissions => Set<AgentToolOperationPermission>();
+
         /// <inheritdoc />
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {

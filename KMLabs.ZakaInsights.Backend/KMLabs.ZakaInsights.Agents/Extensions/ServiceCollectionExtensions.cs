@@ -99,9 +99,15 @@ namespace KMLabs.ZakaInsights.Agents.Extensions
             services.AddScoped<FinancialToolOutcomeAdapter>();
             services.AddScoped<IAgentChatClientFactory, AgentChatClientFactory>();
             services.AddHostedService<ChatHistoryRetentionJob>();
-            services.AddScoped<IAgentToolProvider, CapitecBankToolProvider>();
-            services.AddScoped<IAgentToolProvider, DiscoveryBankToolProvider>();
-            services.AddScoped<IAgentToolProvider, FinancialDataToolProvider>();
+            services.AddScoped<CapitecBankToolProvider>();
+            services.AddScoped<IAgentToolProvider>(provider => provider.GetRequiredService<CapitecBankToolProvider>());
+            services.AddScoped<IAgentToolProvider, CapitecBankAccountsToolProvider>();
+            services.AddScoped<DiscoveryBankToolProvider>();
+            services.AddScoped<IAgentToolProvider>(provider => provider.GetRequiredService<DiscoveryBankToolProvider>());
+            services.AddScoped<IAgentToolProvider, DiscoveryBankAccountsToolProvider>();
+            services.AddScoped<FinancialDataToolProvider>();
+            services.AddScoped<IAgentToolProvider>(provider => provider.GetRequiredService<FinancialDataToolProvider>());
+            services.AddScoped<IAgentToolProvider, FinancialDataAccountsToolProvider>();
             services.AddScoped<IAgentToolProvider, CategorizationToolProvider>();
             services.AddScoped<IAgentToolProvider, BudgetToolProvider>();
             services.AddScoped<IAgentToolProvider, SavingsToolProvider>();
@@ -112,8 +118,8 @@ namespace KMLabs.ZakaInsights.Agents.Extensions
             services.AddScoped<IFinancialInsightsAgent, AgentRunnerService>();
 
             // Factory is scoped so it receives the scoped providers and history.
-            services.AddSingleton(new AgentCapabilityCatalog());
-            services.AddScoped<AgentPermissionService>();
+            services.AddScoped<IAgentToolAuthorizationPolicy, RoleAgentToolAuthorizationPolicy>();
+            services.AddScoped<IAgentPermissionService, AgentPermissionService>();
             services.AddScoped<AgentToolComposer>();
             services.AddScoped<FinancialDataAgentFactory>();
             services.AddScoped<FinancialAdvisorAgentFactory>();

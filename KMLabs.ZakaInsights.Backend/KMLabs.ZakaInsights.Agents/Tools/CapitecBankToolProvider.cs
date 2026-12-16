@@ -1,3 +1,5 @@
+using KMLabs.ZakaInsights.Agents.Permissions;
+using KMLabs.ZakaInsights.Agents.Permissions.Capabilities;
 using KMLabs.ZakaInsights.Application.Interfaces;
 using KMLabs.ZakaInsights.DTOs.Banking.Capitec;
 using KMLabs.ZakaInsights.DTOs.Financial;
@@ -25,13 +27,12 @@ namespace KMLabs.ZakaInsights.Agents.Tools
             _logger = logger;
         }
 
-        public string ProviderName => FinancialProviders.CapitecName;
+        public string CapabilityKey => TransactionsCapability.Key;
 
         public IReadOnlyList<AgentTool> GetTools() =>
         [
-            new AgentTool("accounts/portfolio/list", AgentToolKind.Read, AIFunctionFactory.Create(GetAccountsAsync, "GetCapitecAccounts")),
-            new AgentTool("transactions/activity/list", AgentToolKind.Read, AIFunctionFactory.Create(GetTransactionsAsync, "GetCapitecTransactions")),
-            new AgentTool("transactions/activity/summaries", AgentToolKind.Read, AIFunctionFactory.Create(GetTransactionSummariesAsync, "GetCapitecTransactionSummaries"))
+            new AgentTool(TransactionsCapability.Activity, TransactionsCapability.Operations.ActivityList, AgentPermissionKind.Read, AIFunctionFactory.Create(GetTransactionsAsync, "GetCapitecTransactions")),
+            new AgentTool(TransactionsCapability.Activity, TransactionsCapability.Operations.ActivitySummaries, AgentPermissionKind.Read, AIFunctionFactory.Create(GetTransactionSummariesAsync, "GetCapitecTransactionSummaries"))
         ];
 
         [Description("Gets the user's imported Capitec Bank accounts, including account numbers and account types.")]
@@ -117,6 +118,12 @@ namespace KMLabs.ZakaInsights.Agents.Tools
             return list.Count == 0
                 ? "No data found for the supplied filter."
                 : JsonSerializer.Serialize(list);
+        }
+        internal IReadOnlyList<AgentTool> GetAccountTools()
+        {
+            return [
+                new AgentTool(AccountsCapability.Portfolio, AccountsCapability.Operations.PortfolioList, AgentPermissionKind.Read, AIFunctionFactory.Create(GetAccountsAsync, "GetCapitecAccounts"))
+            ];
         }
     }
 }

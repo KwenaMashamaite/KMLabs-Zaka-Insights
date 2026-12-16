@@ -35,21 +35,16 @@ public sealed class FinancialToolProviderTests
     {
         Assert.That(
             new FinancialDataToolProvider(Substitute.For<IFinancialDataService>()).GetTools(),
-            Has.Count.EqualTo(7));
+            Has.Count.EqualTo(5));
     }
 
     [Test]
     public void BankTools_AllProvidersRegistered_UseUniqueProviderQualifiedNames()
     {
-        var tools = new CapitecBankToolProvider(
-                Substitute.For<ICapitecBankService>(),
-                NullLogger<CapitecBankToolProvider>.Instance)
-            .GetTools()
-            .Concat(new DiscoveryBankToolProvider(
-                    Substitute.For<IDiscoveryBankService>(),
-                    NullLogger<DiscoveryBankToolProvider>.Instance)
-                .GetTools())
-            .ToList();
+        var capitec = new CapitecBankToolProvider(Substitute.For<ICapitecBankService>(), NullLogger<CapitecBankToolProvider>.Instance);
+        var discovery = new DiscoveryBankToolProvider(Substitute.For<IDiscoveryBankService>(), NullLogger<DiscoveryBankToolProvider>.Instance);
+        var tools = capitec.GetTools().Concat(new CapitecBankAccountsToolProvider(capitec).GetTools())
+            .Concat(discovery.GetTools()).Concat(new DiscoveryBankAccountsToolProvider(discovery).GetTools()).ToList();
 
         Assert.Multiple(() =>
         {

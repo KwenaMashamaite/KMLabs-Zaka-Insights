@@ -1,3 +1,5 @@
+using KMLabs.ZakaInsights.Agents.Permissions;
+using KMLabs.ZakaInsights.Agents.Permissions.Capabilities;
 using KMLabs.ZakaInsights.Application.Interfaces;
 using Microsoft.Extensions.AI;
 using System.ComponentModel;
@@ -18,20 +20,18 @@ public sealed class FinancialDataToolProvider : IAgentToolProvider
     }
 
     /// <inheritdoc />
-    public string ProviderName => "Financial accounts and transactions";
+    public string CapabilityKey => TransactionsCapability.Key;
 
     /// <inheritdoc />
     public IReadOnlyList<AgentTool> GetTools()
     {
         return
         [
-            new AgentTool("accounts/portfolio/list", AgentToolKind.Read, AIFunctionFactory.Create(GetAllAccountsAsync)),
-            new AgentTool("accounts/credit/utilization", AgentToolKind.Read, AIFunctionFactory.Create(GetCreditUtilizationAsync)),
-            new AgentTool("transactions/rules/override-history", AgentToolKind.Read, AIFunctionFactory.Create(GetTransactionOverrideHistoryAsync)),
-            new AgentTool("transactions/rules/override", AgentToolKind.Read, AIFunctionFactory.Create(GetTransactionOverrideRulesAsync)),
-            new AgentTool("transactions/rules/names", AgentToolKind.Read, AIFunctionFactory.Create(GetTransactionNameRulesAsync)),
-            new AgentTool("transactions/rules/transfers", AgentToolKind.Read, AIFunctionFactory.Create(GetTransferRulesAsync)),
-            new AgentTool("transactions/rules/system-transfers", AgentToolKind.Read, AIFunctionFactory.Create(GetSystemTransferRulesAsync))
+            new AgentTool(TransactionsCapability.Rules, TransactionsCapability.Operations.RulesOverrideHistory, AgentPermissionKind.Read, AIFunctionFactory.Create(GetTransactionOverrideHistoryAsync)),
+            new AgentTool(TransactionsCapability.Rules, TransactionsCapability.Operations.RulesOverride, AgentPermissionKind.Read, AIFunctionFactory.Create(GetTransactionOverrideRulesAsync)),
+            new AgentTool(TransactionsCapability.Rules, TransactionsCapability.Operations.RulesNames, AgentPermissionKind.Read, AIFunctionFactory.Create(GetTransactionNameRulesAsync)),
+            new AgentTool(TransactionsCapability.Rules, TransactionsCapability.Operations.RulesTransfers, AgentPermissionKind.Read, AIFunctionFactory.Create(GetTransferRulesAsync)),
+            new AgentTool(TransactionsCapability.Rules, TransactionsCapability.Operations.RulesSystemTransfers, AgentPermissionKind.Read, AIFunctionFactory.Create(GetSystemTransferRulesAsync))
         ];
     }
 
@@ -81,5 +81,12 @@ public sealed class FinancialDataToolProvider : IAgentToolProvider
     private async Task<string> GetSystemTransferRulesAsync(CancellationToken cancellationToken = default)
     {
         return JsonSerializer.Serialize(await _service.GetSystemTransferRulesAsync(cancellationToken));
+    }
+    internal IReadOnlyList<AgentTool> GetAccountTools()
+    {
+        return [
+            new AgentTool(AccountsCapability.Portfolio, AccountsCapability.Operations.PortfolioList, AgentPermissionKind.Read, AIFunctionFactory.Create(GetAllAccountsAsync)),
+            new AgentTool(AccountsCapability.Credit, AccountsCapability.Operations.CreditUtilization, AgentPermissionKind.Read, AIFunctionFactory.Create(GetCreditUtilizationAsync))
+        ];
     }
 }

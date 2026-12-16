@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Mvc;
 using KMLabs.ZakaInsights.Agents.Interfaces;
 using KMLabs.ZakaInsights.Agents.Services;
 using KMLabs.ZakaInsights.Agents.Permissions;
+using KMLabs.ZakaInsights.Agents.Interfaces;
 using KMLabs.ZakaInsights.Application.Security;
 
 namespace KMLabs.ZakaInsights.Api.Controllers
@@ -308,33 +309,35 @@ namespace KMLabs.ZakaInsights.Api.Controllers
             }
         }
 
-        /// <summary>Gets the account's saved and effective Financial Chat tool permissions.</summary>
-        /// <param name="permissions">The current interactive account's permission service.</param>
+        /// <summary>Gets the signed-in user's hierarchy of capability, sub-area and operation permissions.</summary>
+        /// <param name="permissions">The account permission resolver.</param>
         /// <param name="ct">Cancels the query.</param>
-        /// <returns>The catalog, disabled keys and effective grants.</returns>
+        /// <returns>The capability catalog with current grants.</returns>
         [HttpGet("ai/permissions")]
-        public async Task<IActionResult> GetAgentToolPermissions([FromServices] AgentPermissionService permissions, CancellationToken ct)
+        public async Task<IActionResult> GetAgentToolPermissions([FromServices] IAgentPermissionService permissions, CancellationToken ct)
         {
-            var settings = await permissions.GetSettingsAsync(ct);
-            return Ok(ApiResponse<AgentToolPermissionsSettings>.SuccessResponse("Chat tool permissions retrieved.", settings));
+            var settings = await permissions.GetSettingsAsync(_currentUser.UserId, ct);
+            return Ok(ApiResponse<AgentPermissionSettings>.SuccessResponse("Chat tool permissions retrieved.", settings));
         }
 
-        /// <summary>Replaces explicit denied tool scopes for the authenticated account.</summary>
-        /// <param name="request">Supported capability, sub-area and operation keys to deny.</param>
-        /// <param name="permissions">The current interactive account's permission service.</param>
+        /// <summary>Persists supported changes in the parent and operation permission hierarchy.</summary>
+        /// <param name="request">The capability and sub-area grants supplied by the user.</param>
+        /// <param name="permissions">The account permission resolver.</param>
         /// <param name="ct">Cancels the update.</param>
-        /// <returns>The resulting catalog view, or a validation error for invalid scope keys.</returns>
+        /// <returns>Updated settings or a validation error.</returns>
         [HttpPut("ai/permissions")]
-        public async Task<IActionResult> UpdateAgentToolPermissions([FromBody] UpdateAgentToolPermissionsRequest request,
-            [FromServices] AgentPermissionService permissions, CancellationToken ct)
+        public async Task<IActionResult> UpdateAgentToolPermissions([FromBody] SaveAgentPermissionsRequest request,
+            [FromServices] IAgentPermissionService permissions, CancellationToken ct)
         {
-            var settings = await permissions.TryUpdateAsync(request.DisabledScopes, request.EnabledWriteOperations, ct);
-            if (settings is null)
+            try
             {
-                return BadRequest(ApiResponse<AgentToolPermissionsSettings>.ErrorResponse("Choose supported chat permission scopes."));
+                var settings = await permissions.SaveSettingsAsync(_currentUser.UserId, request, ct);
+                return Ok(ApiResponse<AgentPermissionSettings>.SuccessResponse("Chat tool permissions updated.", settings));
             }
-
-            return Ok(ApiResponse<AgentToolPermissionsSettings>.SuccessResponse("Chat tool permissions updated.", settings));
+            catch (AgentPermissionValidationException)
+            {
+                return BadRequest(ApiResponse<AgentPermissionSettings>.ErrorResponse("Choose supported chat permission scopes."));
+            }
         }
 
         /// <summary>Gets the available, selected and effective context settings.</summary>

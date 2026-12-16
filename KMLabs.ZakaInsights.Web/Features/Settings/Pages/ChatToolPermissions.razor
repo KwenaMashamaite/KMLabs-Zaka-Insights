@@ -6,7 +6,7 @@
     <div class="settings-row">
         <div>
             <strong>Financial Chat tool permissions</strong>
-            <span>Only supported operations appear here. Create, update and delete require separate opt-ins.</span>
+            <span>Control Read and Write by area and choose the individual operations Chat may use.</span>
         </div>
     </div>
     @if (_loading)
@@ -16,28 +16,32 @@
     else if (_settings is not null)
     {
         <MudExpansionPanels MultiExpansion="true">
-            @foreach (var area in _settings.Operations.GroupBy(operation => operation.Capability))
+            @foreach (var capability in _settings.Capabilities)
             {
-                <MudExpansionPanel Text="@area.First().CapabilityLabel">
-                    <MudSwitch T="bool" Label="@($"Allow {area.First().CapabilityLabel}")"
-                               Value="@Enabled(area.Key)" ValueChanged="@(value => SaveAsync(area.Key, value))" Disabled="@_saving" />
-                    @foreach (var group in area.GroupBy(operation => operation.SubArea))
+                <MudExpansionPanel Text="@capability.Name">
+                    <MudText Typo="Typo.body2">@capability.Description</MudText>
+                    @foreach (var area in capability.SubAreas)
                     {
                         <MudStack Spacing="0">
-                            <MudSwitch T="bool" Label="@group.First().SubAreaLabel"
-                                       Value="@(Enabled(area.Key) && Enabled(group.Key))"
-                                       ValueChanged="@(value => SaveAsync(group.Key, value))"
-                                       Disabled="@(_saving || !Enabled(area.Key))" />
-                            @foreach (var operation in group)
+                            <MudText Typo="Typo.subtitle2">@area.Name</MudText>
+                            @if (area.SupportsRead)
                             {
-                                <MudSwitch T="bool" Color="Color.Primary" Label="@operation.Label"
-                                           Value="@(Enabled(area.Key) && Enabled(group.Key) && OperationEnabled(operation))"
-                                           ValueChanged="@(value => SaveAsync(operation.Key, value, operation.Kind != "read"))"
-                                           Disabled="@(_saving || !Enabled(area.Key) || !Enabled(group.Key))" />
-                                @if (Enabled(operation.Key) && Enabled(group.Key) && Enabled(area.Key) && !operation.Allowed)
-                                {
-                                    <MudText Typo="Typo.caption">Unavailable because related tool access is off.</MudText>
-                                }
+                                <MudSwitch T="bool" Label="@($"Read {area.Name}")" Value="@area.CanRead"
+                                           ValueChanged="@(value => SaveAsync(capability.Key, area, read: value))" Disabled="@(_saving || _error)" />
+                            }
+                            @if (area.SupportsWrite)
+                            {
+                                <MudSwitch T="bool" Label="@($"Write {area.Name}")" Value="@area.CanWrite"
+                                           ValueChanged="@(value => SaveAsync(capability.Key, area, write: value))" Disabled="@(_saving || _error)" />
+                            }
+                            @foreach (var operation in area.Operations.Where(item => item.IsSupported))
+                            {
+                                var parentAllowed = operation.Kind == "read" ? area.CanRead : area.CanWrite;
+                                <MudSwitch T="bool" Label="@operation.Name" Value="@(parentAllowed && operation.IsAllowed)"
+                                           ValueChanged="@(value => SaveAsync(capability.Key, area, operation: new SaveAgentOperationPermission
+                                               { Key = operation.Key, IsAllowed = value }))"
+                                           Disabled="@(_saving || _error || !parentAllowed)" />
+                                <MudText Typo="Typo.caption">@operation.Description</MudText>
                             }
                         </MudStack>
                     }
@@ -45,34 +49,23 @@
             }
         </MudExpansionPanels>
     }
-    @if (_error is not null)
+    @if (_error)
     {
-        <MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Dense="true">@_error</MudAlert>
+        <MudAlert Severity="Severity.Error">Couldn’t confirm tool permissions.</MudAlert>
         <MudButton Variant="Variant.Text" OnClick="LoadAsync">Refresh permissions</MudButton>
     }
 </div>
 
 @code {
     private const string Endpoint = "api/settings/ai/permissions";
-    private AgentToolPermissionsSettings? _settings;
+    private AgentPermissionSettings? _settings;
     private bool _loading;
     private bool _saving;
-    private string? _error;
+    private bool _error;
 
     protected override Task OnInitializedAsync()
     {
         return LoadAsync();
-    }
-
-    private bool Enabled(string key)
-    {
-        return _settings?.DisabledScopes.Contains(key, StringComparer.Ordinal) == false;
-    }
-
-    private bool OperationEnabled(AgentToolPermissionOperation operation)
-    {
-        return Enabled(operation.Key) && (operation.Kind == "read" ||
-            _settings?.EnabledWriteOperations.Contains(operation.Key, StringComparer.Ordinal) == true);
     }
 
     private async Task LoadAsync()
@@ -83,14 +76,14 @@
         }
 
         _loading = true;
-        _error = null;
+        _error = false;
         try
         {
-            _settings = await Client.GetAsync<AgentToolPermissionsSettings>(Endpoint);
+            _settings = await Client.GetAsync<AgentPermissionSettings>(Endpoint);
         }
         catch
         {
-            _error = "Tool permissions couldn’t be loaded.";
+            _error = true;
         }
         finally
         {
@@ -98,42 +91,36 @@
         }
     }
 
-    private async Task SaveAsync(string key, bool enabled, bool isWrite = false)
+    private async Task SaveAsync(string capability, AgentSubAreaPermission area,
+        bool? read = null, bool? write = null, SaveAgentOperationPermission? operation = null)
     {
-        if (_loading || _saving || _settings is null)
+        if (_loading || _saving || _error)
         {
             return;
         }
 
         _saving = true;
-        _error = null;
         try
         {
-            var denied = _settings.DisabledScopes.ToHashSet(StringComparer.Ordinal);
-            var writes = _settings.EnabledWriteOperations.ToHashSet(StringComparer.Ordinal);
-            if (enabled)
-            {
-                denied.Remove(key);
-                if (isWrite)
+            _settings = await Client.PutAsync<SaveAgentPermissionsRequest, AgentPermissionSettings>(Endpoint,
+                new SaveAgentPermissionsRequest
                 {
-                    writes.Add(key);
-                }
-            }
-            else if (isWrite)
-            {
-                writes.Remove(key);
-            }
-            else
-            {
-                denied.Add(key);
-            }
-
-            _settings = await Client.PutAsync<UpdateAgentToolPermissionsRequest, AgentToolPermissionsSettings>(
-                Endpoint, new UpdateAgentToolPermissionsRequest { DisabledScopes = denied.ToArray(), EnabledWriteOperations = writes.ToArray() });
+                    Capabilities = [new SaveAgentCapabilityPermission
+                    {
+                        Key = capability,
+                        SubAreas = [new SaveAgentSubAreaPermission
+                        {
+                            Key = area.Key,
+                            CanRead = read ?? area.CanRead,
+                            CanWrite = write ?? area.CanWrite,
+                            Operations = operation is null ? [] : [operation]
+                        }]
+                    }]
+                });
         }
         catch
         {
-            _error = "Tool permissions couldn’t be saved. Refresh and try again.";
+            _error = true;
         }
         finally
         {

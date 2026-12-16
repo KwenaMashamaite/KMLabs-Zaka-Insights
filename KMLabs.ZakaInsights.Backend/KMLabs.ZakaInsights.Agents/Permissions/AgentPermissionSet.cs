@@ -1,43 +1,80 @@
-using System.Collections.Immutable;
-using KMLabs.ZakaInsights.Agents.Tools;
-
-namespace KMLabs.ZakaInsights.Agents.Permissions;
-
-/// <summary>An immutable snapshot of the current account’s Financial Chat tool grants.</summary>
-public sealed class AgentPermissionSet
+namespace KMLabs.ZakaInsights.Agents.Permissions
 {
-    private readonly ImmutableHashSet<string> _allowed;
-    private readonly AgentCapabilityCatalog _catalog;
-
-    /// <summary>Creates an owner-bound snapshot with supported, allowed operation keys.</summary>
-    /// <param name="owner">The authenticated account identifier.</param>
-    /// <param name="allowed">The resolved operation keys.</param>
-    /// <param name="catalog">The capability catalog from which grants were resolved.</param>
-    internal AgentPermissionSet(string owner, IEnumerable<string> allowed, AgentCapabilityCatalog catalog)
+    /// <summary>
+    /// An immutable, resolved snapshot of one account's agent permissions. Used at agent-build time to
+    /// decide which tools may be exposed to the model. A sub-area not present here is denied.
+    /// </summary>
+    public sealed class AgentPermissionSet
     {
-        Owner = owner;
-        _catalog = catalog;
-        _allowed = allowed.ToImmutableHashSet(StringComparer.Ordinal);
-    }
+        private readonly IReadOnlyDictionary<(string Capability, string SubArea), (bool Read, bool Write)> _grants;
+        private readonly IReadOnlyDictionary<(string Capability, string SubArea, string Operation), bool>
+            _operationGrants;
 
-    /// <summary>The authenticated account bound to these grants.</summary>
-    public string Owner { get; }
+        /// <summary>Initializes a new resolved permission set.</summary>
+        /// <param name="grants">The resolved read and write grants keyed by capability and sub-area.</param>
+        /// <param name="operationGrants">Explicit operation grants. Missing operations inherit their parent grant.</param>
+        public AgentPermissionSet(
+            IReadOnlyDictionary<(string Capability, string SubArea), (bool Read, bool Write)> grants,
+            IReadOnlyDictionary<(string Capability, string SubArea, string Operation), bool>? operationGrants = null)
+        {
+            _grants = new Dictionary<(string, string), (bool, bool)>(grants);
+            _operationGrants = operationGrants is null
+                ? new Dictionary<(string, string, string), bool>()
+                : new Dictionary<(string, string, string), bool>(operationGrants);
+        }
 
-    /// <summary>Checks whether a known operation is granted.</summary>
-    /// <param name="key">The exact operation key.</param>
-    /// <returns>Whether the operation is allowed.</returns>
-    public bool Allows(string key)
-    {
-        return !string.IsNullOrWhiteSpace(Owner) && _allowed.Contains(key) &&
-            _catalog.GetKind(key) is not null;
-    }
+        /// <summary>Determines whether reads are granted for the capability sub-area.</summary>
+        /// <param name="capabilityKey">The capability key.</param>
+        /// <param name="subAreaKey">The sub-area key.</param>
+        /// <returns><see langword="true"/> when reads are granted; otherwise <see langword="false"/>.</returns>
+        public bool CanRead(string capabilityKey, string subAreaKey)
+        {
+            return _grants.TryGetValue((capabilityKey, subAreaKey), out var grant) && grant.Read;
+        }
 
-    /// <summary>Checks a descriptor, including all additional operation grants.</summary>
-    /// <param name="tool">The explicitly tagged tool descriptor.</param>
-    /// <returns>Whether the complete descriptor is authorized.</returns>
-    public bool Allows(AgentTool tool)
-    {
-        return _catalog.GetKind(tool.Key) == tool.Kind && Allows(tool.Key) &&
-            tool.AdditionalRequirements.All(Allows) && _catalog.GetRequirements(tool.Key).All(Allows);
+        /// <summary>Determines whether writes are granted for the capability sub-area.</summary>
+        /// <param name="capabilityKey">The capability key.</param>
+        /// <param name="subAreaKey">The sub-area key.</param>
+        /// <returns><see langword="true"/> when writes are granted; otherwise <see langword="false"/>.</returns>
+        public bool CanWrite(string capabilityKey, string subAreaKey)
+        {
+            return _grants.TryGetValue((capabilityKey, subAreaKey), out var grant) && grant.Write;
+        }
+
+        /// <summary>Determines whether the given tool kind is granted for the capability sub-area.</summary>
+        /// <param name="capabilityKey">The capability key.</param>
+        /// <param name="subAreaKey">The sub-area key.</param>
+        /// <param name="kind">The tool kind.</param>
+        /// <returns><see langword="true"/> when the kind is granted; otherwise <see langword="false"/>.</returns>
+        public bool Allows(string capabilityKey, string subAreaKey, AgentPermissionKind kind)
+        {
+            return kind == AgentPermissionKind.Read
+                ? CanRead(capabilityKey, subAreaKey)
+                : CanWrite(capabilityKey, subAreaKey);
+        }
+
+        /// <summary>Determines whether a specific operation is allowed by both parent and child grants.</summary>
+        /// <param name="capabilityKey">The capability key.</param>
+        /// <param name="subAreaKey">The sub-area key.</param>
+        /// <param name="operationKey">The operation key.</param>
+        /// <param name="kind">The operation's read or write kind.</param>
+        /// <returns><see langword="true"/> only when the parent and operation grants both allow access.</returns>
+        public bool Allows(
+            string capabilityKey,
+            string subAreaKey,
+            string operationKey,
+            AgentPermissionKind kind)
+        {
+            if (AgentCapabilityCatalog.FindOperation(capabilityKey, subAreaKey, operationKey)?.Kind != kind ||
+                !Allows(capabilityKey, subAreaKey, kind))
+            {
+                return false;
+            }
+
+            return !_operationGrants.TryGetValue(
+                (capabilityKey, subAreaKey, operationKey),
+                out var operationAllowed)
+                || operationAllowed;
+        }
     }
 }

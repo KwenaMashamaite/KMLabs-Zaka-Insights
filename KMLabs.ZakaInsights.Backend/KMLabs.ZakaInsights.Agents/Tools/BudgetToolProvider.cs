@@ -1,3 +1,5 @@
+using KMLabs.ZakaInsights.Agents.Permissions;
+using KMLabs.ZakaInsights.Agents.Permissions.Capabilities;
 using KMLabs.ZakaInsights.Application.Interfaces;
 using Microsoft.Extensions.AI;
 using System.ComponentModel;
@@ -18,19 +20,19 @@ public sealed class BudgetToolProvider : IAgentToolProvider
     }
 
     /// <inheritdoc />
-    public string ProviderName => "Budgets";
+    public string CapabilityKey => BudgetsCapability.Key;
 
     /// <inheritdoc />
     public IReadOnlyList<AgentTool> GetTools()
     {
         return
         [
-            new AgentTool("budgets/periods/view", AgentToolKind.Read, AIFunctionFactory.Create(GetBudgetsAsync)),
-            new AgentTool("budgets/items/view", AgentToolKind.Read, AIFunctionFactory.Create(GetBudgetItemsAsync)),
-            new AgentTool("budgets/periods/list", AgentToolKind.Read, AIFunctionFactory.Create(GetBudgetPeriodsAsync)),
-            new AgentTool("budgets/items/compare", AgentToolKind.Read, AIFunctionFactory.Create(GetBudgetItemSpendSummariesAsync), "transactions/activity/summaries"),
-            new AgentTool("budgets/periods/income", AgentToolKind.Read, AIFunctionFactory.Create(GetBudgetPeriodProposalAsync), "salary/payslips/list", "salary/payslips/view"),
-            new AgentTool("budgets/items/transactions", AgentToolKind.Read, AIFunctionFactory.Create(GetBudgetItemTransactionsAsync), "transactions/activity/list")
+            new AgentTool(BudgetsCapability.Periods, BudgetsCapability.Operations.PeriodsView, AgentPermissionKind.Read, AIFunctionFactory.Create(GetBudgetsAsync)),
+            new AgentTool(BudgetsCapability.Items, BudgetsCapability.Operations.ItemsView, AgentPermissionKind.Read, AIFunctionFactory.Create(GetBudgetItemsAsync)),
+            new AgentTool(BudgetsCapability.Periods, BudgetsCapability.Operations.PeriodsList, AgentPermissionKind.Read, AIFunctionFactory.Create(GetBudgetPeriodsAsync)),
+            new AgentTool(BudgetsCapability.Items, BudgetsCapability.Operations.ItemsCompare, AgentPermissionKind.Read, AIFunctionFactory.Create(GetBudgetItemSpendSummariesAsync), new AgentToolPermissionRequirement(TransactionsCapability.Key, TransactionsCapability.Activity, TransactionsCapability.Operations.ActivitySummaries, AgentPermissionKind.Read)),
+            new AgentTool(BudgetsCapability.Periods, BudgetsCapability.Operations.PeriodsIncome, AgentPermissionKind.Read, AIFunctionFactory.Create(GetBudgetPeriodProposalAsync), new AgentToolPermissionRequirement(SalaryCapability.Key, SalaryCapability.Payslips, SalaryCapability.Operations.PayslipsList, AgentPermissionKind.Read), new AgentToolPermissionRequirement(SalaryCapability.Key, SalaryCapability.Payslips, SalaryCapability.Operations.PayslipsView, AgentPermissionKind.Read)),
+            new AgentTool(BudgetsCapability.Items, BudgetsCapability.Operations.ItemsTransactions, AgentPermissionKind.Read, AIFunctionFactory.Create(GetBudgetItemTransactionsAsync), new AgentToolPermissionRequirement(TransactionsCapability.Key, TransactionsCapability.Activity, TransactionsCapability.Operations.ActivityList, AgentPermissionKind.Read))
         ];
     }
 

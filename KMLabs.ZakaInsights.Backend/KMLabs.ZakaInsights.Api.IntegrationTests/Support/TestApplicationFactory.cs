@@ -2,6 +2,8 @@ using KMLabs.ZakaInsights.Application.Interfaces;
 using KMLabs.ZakaInsights.Application.Options;
 using KMLabs.ZakaInsights.Agents.Interfaces;
 using KMLabs.ZakaInsights.DataAccess.Auth.Context;
+using KMLabs.ZakaInsights.DataAccess.Chat.Context;
+using KMLabs.ZakaInsights.DataAccess.Settings.Context;
 using KMLabs.ZakaInsights.DataAccess.Interfaces;
 using KMLabs.ZakaInsights.DTOs.Auth;
 using Microsoft.AspNetCore.Hosting;
@@ -20,6 +22,8 @@ namespace KMLabs.ZakaInsights.Api.IntegrationTests.Support;
 internal sealed class TestApplicationFactory : WebApplicationFactory<Program>
 {
     private readonly SqliteConnection _connection = new("Data Source=:memory:");
+    private readonly SqliteConnection _chatConnection = new("Data Source=:memory:");
+    private readonly SqliteConnection _settingsConnection = new("Data Source=:memory:");
     private readonly ServiceProvider _sqliteServices =
         new ServiceCollection().AddEntityFrameworkSqlite().BuildServiceProvider();
     private readonly string _dataProtectionPath =
@@ -77,6 +81,12 @@ internal sealed class TestApplicationFactory : WebApplicationFactory<Program>
             services.RemoveAll<DbContextOptions<AuthDbContext>>();
             services.RemoveAll<IDbContextOptionsConfiguration<AuthDbContext>>();
             services.RemoveAll<AuthDbContext>();
+            services.RemoveAll<DbContextOptions<ChatDbContext>>();
+            services.RemoveAll<IDbContextOptionsConfiguration<ChatDbContext>>();
+            services.RemoveAll<ChatDbContext>();
+            services.RemoveAll<DbContextOptions<SettingsDbContext>>();
+            services.RemoveAll<IDbContextOptionsConfiguration<SettingsDbContext>>();
+            services.RemoveAll<SettingsDbContext>();
             services.RemoveAll<IVerificationCodeService>();
             services.RemoveAll<IAuthNotificationService>();
             services.RemoveAll<IGoogleTokenValidator>();
@@ -102,6 +112,10 @@ internal sealed class TestApplicationFactory : WebApplicationFactory<Program>
             services.RemoveAll<IChatDictationProvider>();
 
             _connection.Open();
+            _chatConnection.Open();
+            _settingsConnection.Open();
+            services.AddDbContext<ChatDbContext>(options => options.UseSqlite(_chatConnection).UseInternalServiceProvider(_sqliteServices));
+            services.AddDbContext<SettingsDbContext>(options => options.UseSqlite(_settingsConnection).UseInternalServiceProvider(_sqliteServices));
             services.AddSingleton(_connection);
             services.AddDbContext<AuthDbContext>((provider, options) =>
                 options
@@ -152,6 +166,12 @@ internal sealed class TestApplicationFactory : WebApplicationFactory<Program>
         var database = scope.ServiceProvider.GetRequiredService<AuthDbContext>();
         await database.Database.EnsureDeletedAsync();
         await database.Database.EnsureCreatedAsync();
+        var chat = scope.ServiceProvider.GetRequiredService<ChatDbContext>();
+        var settings = scope.ServiceProvider.GetRequiredService<SettingsDbContext>();
+        await chat.Database.EnsureDeletedAsync();
+        await chat.Database.EnsureCreatedAsync();
+        await settings.Database.EnsureDeletedAsync();
+        await settings.Database.EnsureCreatedAsync();
         Services.GetRequiredService<RecordingBudgetService>().Reset();
         Services.GetRequiredService<RecordingDocumentRetentionService>().Reset();
         DocumentGenerationService.ClearReceivedCalls();
@@ -193,6 +213,8 @@ internal sealed class TestApplicationFactory : WebApplicationFactory<Program>
         }
 
         _connection.Dispose();
+        _chatConnection.Dispose();
+        _settingsConnection.Dispose();
         _sqliteServices.Dispose();
         if (Directory.Exists(_dataProtectionPath))
         {

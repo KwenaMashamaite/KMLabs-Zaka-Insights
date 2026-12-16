@@ -1,3 +1,5 @@
+using KMLabs.ZakaInsights.Agents.Permissions;
+using KMLabs.ZakaInsights.Agents.Permissions.Capabilities;
 using KMLabs.ZakaInsights.Application.Interfaces;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Logging;
@@ -22,15 +24,15 @@ public sealed class LoanToolProvider : IAgentToolProvider
     }
 
     /// <inheritdoc />
-    public string ProviderName => "Loans and credit cards";
+    public string CapabilityKey => LoansCapability.Key;
 
     /// <inheritdoc />
     public IReadOnlyList<AgentTool> GetTools()
     {
         return
         [
-            new AgentTool("loans/balances/overview", AgentToolKind.Read, AIFunctionFactory.Create(GetLoanOverviewAsync), "loans/balances/cards", "accounts/credit/utilization"),
-            new AgentTool("loans/balances/cards", AgentToolKind.Read, AIFunctionFactory.Create(GetCreditCardOverviewAsync), "accounts/credit/utilization")
+            new AgentTool(LoansCapability.Balances, LoansCapability.Operations.BalancesOverview, AgentPermissionKind.Read, AIFunctionFactory.Create(GetLoanOverviewAsync), new AgentToolPermissionRequirement(LoansCapability.Key, LoansCapability.Balances, LoansCapability.Operations.BalancesCards, AgentPermissionKind.Read), new AgentToolPermissionRequirement(AccountsCapability.Key, AccountsCapability.Credit, AccountsCapability.Operations.CreditUtilization, AgentPermissionKind.Read)),
+            new AgentTool(LoansCapability.Balances, LoansCapability.Operations.BalancesCards, AgentPermissionKind.Read, AIFunctionFactory.Create(GetCreditCardOverviewAsync), new AgentToolPermissionRequirement(AccountsCapability.Key, AccountsCapability.Credit, AccountsCapability.Operations.CreditUtilization, AgentPermissionKind.Read))
         ];
     }
 
