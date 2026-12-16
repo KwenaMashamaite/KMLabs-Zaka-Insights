@@ -30,7 +30,8 @@ import type { PetrolSort } from '../viewmodels/petrolStatementDetail';
 
 const sortOptions: { key: PetrolSort; label: string }[] = [
   { key: 'recent', label: 'Date · newest first' }, { key: 'oldest', label: 'Date · oldest first' },
-  { key: 'odometer', label: 'Odometer · highest first' }, { key: 'litres', label: 'Litres · highest first' },
+  { key: 'odometer', label: 'Odometer · highest first' }, { key: 'odometerLowest', label: 'Odometer · lowest first' },
+  { key: 'litres', label: 'Litres · highest first' }, { key: 'litresLowest', label: 'Litres · lowest first' },
   { key: 'highest', label: 'Amount · highest first' }, { key: 'lowest', label: 'Amount · lowest first' },
 ];
 
