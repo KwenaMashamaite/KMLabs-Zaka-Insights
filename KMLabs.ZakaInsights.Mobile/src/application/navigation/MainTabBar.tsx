@@ -94,7 +94,7 @@ export function MainTabBar({ descriptors, isMoreMenuOpen, navigation, onCloseMor
               onPress={onPress}
               style={[styles.item, stacked && styles.wrappedItem]}
             >
-              <View style={[styles.iconContainer, isFocused && styles.selectedIcon]}>
+              <View style={styles.iconContainer}>
                 <BottomTabIcon color={isFocused ? colors.tabSelectedIcon : colors.muted} name={iconNames[routeName]} size={20} />
               </View>
               <Text
@@ -102,6 +102,8 @@ export function MainTabBar({ descriptors, isMoreMenuOpen, navigation, onCloseMor
               >
                 {label}
               </Text>
+              <View accessibilityElementsHidden importantForAccessibility="no" pointerEvents="none"
+                style={[styles.indicator, isFocused && styles.activeIndicator]} />
             </Pressable>
           );
         })}
@@ -143,13 +145,13 @@ function createStyles(colors: AppColors, insets: { bottom: number; left: number;
     wrappedItem: { minWidth: '30%' },
     iconContainer: {
       alignItems: 'center',
-      borderRadius: radius.round,
-      height: 28,
+      height: 26,
       justifyContent: 'center',
       maxWidth: '100%',
-      width: 46,
+      width: 42,
     },
-    selectedIcon: { backgroundColor: colors.tabSelectedSurface },
+    indicator: { width: 24, height: 3, borderRadius: radius.round },
+    activeIndicator: { backgroundColor: colors.tabSelectedIcon },
     label: { ...typography.compactTab, color: colors.muted, includeFontPadding: false, textAlign: 'center' },
     selectedLabel: { ...typography.compactTabSelected, color: colors.text },
   });

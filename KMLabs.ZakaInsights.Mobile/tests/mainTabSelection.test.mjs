@@ -53,3 +53,13 @@ test('selects exactly one tab across all five routes including More', () => {
 test('does not select a tab when the navigator has no focused route', () => {
   assert.equal(getFocusedTabKey({ index: 0, routes: [] }), undefined);
 });
+
+test('one active-underline slot is rendered from the same selected state as the tab role', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const src = await readFile(new URL('../src/application/navigation/MainTabBar.tsx', import.meta.url), 'utf8');
+  assert.match(src, /accessibilityRole="tab"\s+accessibilityState=\{\{ selected: isFocused \}\}/);
+  assert.match(src, /styles\.indicator, isFocused && styles\.activeIndicator/);
+  assert.match(src, /indicator: \{ width: 24, height: 3, borderRadius: radius\.round \}/);
+  assert.match(src, /activeIndicator: \{ backgroundColor: colors\.tabSelectedIcon \}/);
+  assert.doesNotMatch(src, /isFocused && styles\.selectedIcon/);
+});
