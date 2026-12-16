@@ -594,7 +594,7 @@
 .chat-selected-image {
     min-width: 0;
     display: grid;
-    grid-template-columns: 54px minmax(0, 1fr) 36px;
+    grid-template-columns: 54px auto minmax(0, 1fr) 36px;
     align-items: center;
     gap: 12px;
     padding: 8px;
@@ -970,7 +970,7 @@
 
     .chat-toolbar {
         min-height: 36px;
-        grid-template-columns: auto minmax(0, 1fr) auto;
+        grid-template-columns: auto auto minmax(0, 1fr) auto;
         gap: 6px;
     }
 

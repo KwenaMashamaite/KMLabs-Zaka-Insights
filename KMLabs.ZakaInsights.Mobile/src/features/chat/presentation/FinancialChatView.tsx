@@ -2,6 +2,8 @@ import { canPasteChatImage, pasteChatImage } from '../services/pasteChatImage';
 import { useFocusEffect } from '@react-navigation/native';
 import { LegacyAssistantText } from './LegacyAssistantText';
 import { ChatIconButton } from './ChatIconButton';
+import { ChatDictationOverlay } from './ChatDictationOverlay';
+import { appendChatDictation } from '../models/chatDictation';
 import { ControlIcon } from '../../../shared/components/ControlIcon';
 import { SavedConversationsView } from './SavedConversationsView';
 import { savedTranscriptTurns } from '../viewmodels/savedFinancialChat';
@@ -60,6 +62,15 @@ export function FinancialChatView({ client, onBack, onRelated }: { client: Finan
   }
   const turns = useSyncExternalStore(conversation.subscribe, conversation.snapshot, conversation.snapshot);
   const [draft, setDraft] = useState('');
+  const [dictationSeconds, setDictationSeconds] = useState<number | null>(null);
+  const [dictationOpen, setDictationOpen] = useState(false);
+  useEffect(() => {
+    const controller = new AbortController();
+    void client.getDictationMaximumSeconds(controller.signal).then((limit) => {
+      if (!controller.signal.aborted) setDictationSeconds(limit);
+    }).catch(() => { if (!controller.signal.aborted) setDictationSeconds(null); });
+    return () => controller.abort();
+  }, [client]);
   const [images, setImages] = useState<ChatAttachment[]>([]);
   const [attachOpen, setAttachOpen] = useState(false);
   const [picking, setPicking] = useState(false);
@@ -164,6 +175,8 @@ export function FinancialChatView({ client, onBack, onRelated }: { client: Finan
         <View style={[styles.composer, { backgroundColor: colors.surface, borderColor: colors.softBorder }]}>
           <ChatIconButton label="Attach images" icon="paperclip" disabled={waiting || needsAction || picking || images.length >= maximumChatImages}
             onPress={() => setAttachOpen(true)} />
+          {dictationSeconds !== null ? <ChatIconButton label="Record voice message" icon="microphone" disabled={waiting || needsAction || picking}
+            onPress={() => setDictationOpen(true)} /> : null}
           <View style={styles.input}><TextField accessibilityLabel="Message" placeholder="Ask ZakaInsights…" value={draft} multiline
             disabled={waiting || needsAction} onChangeText={setDraft} inputStyle={styles.textInput} /></View>
           <ChatIconButton label={waiting ? 'Stop response' : 'Send message'} icon={waiting ? 'stop' : 'arrow-up'} primary
@@ -220,6 +233,8 @@ export function FinancialChatView({ client, onBack, onRelated }: { client: Finan
           </> : null}
         </View>)}
       </ScrollView>
+      {dictationOpen && dictationSeconds !== null ? <ChatDictationOverlay maximumSeconds={dictationSeconds} client={client}
+        onClose={() => setDictationOpen(false)} onTranscribed={(text) => { setDraft((value) => appendChatDictation(value, text)); setDictationOpen(false); }} /> : null}
       <BottomSheet visible={attachOpen} title="Attach images" subtitle="Up to 3 images, 4 MiB each." onClose={() => setAttachOpen(false)}
         footer={<ActionButton label="Cancel" variant="secondary" onPress={() => setAttachOpen(false)} />}>
         <SheetAction icon="upload" label="Choose images" hint="PNG, JPEG, WebP or GIF" onPress={() => { void pick(); }} />

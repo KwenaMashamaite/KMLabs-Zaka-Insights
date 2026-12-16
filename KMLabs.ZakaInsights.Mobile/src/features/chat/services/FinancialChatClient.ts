@@ -7,7 +7,7 @@ import { financialChatActivityLabel } from '../models/chatActivity';
 import type { FinancialChatReply } from '../models/FinancialChatReply';
 
 export class FinancialChatClient {
-  public constructor(private readonly http: Pick<ApiHttpClient, 'request' | 'requestJsonLines'>) {}
+  public constructor(private readonly http: Pick<ApiHttpClient, 'request' | 'requestJsonLines' | 'requestAudio'>) {}
 
   public async send(message: string, sessionId: string | null, signal: AbortSignal, images: ChatAttachment[] = []): Promise<FinancialChatReply> {
     const result = await this.http.request('/api/agent/chat', 'POST', { message, sessionId, images }, signal);
@@ -69,6 +69,23 @@ export class FinancialChatClient {
       try { await reader.cancel(); } catch { /* Already disconnected. */ }
       reader.releaseLock();
     }
+  }
+
+  public async getDictationMaximumSeconds(signal: AbortSignal): Promise<number | null> {
+    const result = await this.http.request('/api/agent/transcriptions/capabilities', 'GET', undefined, signal);
+    if (!result.ok) return null;
+    const state = JSON.parse(result.body) as { enabled?: unknown; maximumSeconds?: unknown };
+    return state.enabled === true && typeof state.maximumSeconds === 'number'
+      && Number.isInteger(state.maximumSeconds) && state.maximumSeconds > 0 && state.maximumSeconds <= 60
+      ? state.maximumSeconds : null;
+  }
+
+  public async transcribeAudio(wave: ArrayBuffer, signal: AbortSignal): Promise<string> {
+    const result = await this.http.requestAudio('/api/agent/transcriptions', wave, signal);
+    if (!result.ok) throw new ApiHttpError('Financial chat could not transcribe the recording.', result.status);
+    const response = JSON.parse(result.body) as { text?: unknown };
+    if (typeof response.text !== 'string' || !response.text.trim()) throw new ApiHttpError('No speech was detected.', 422);
+    return response.text.trim();
   }
 
   public async getHistoryAvailability(signal: AbortSignal): Promise<boolean> {

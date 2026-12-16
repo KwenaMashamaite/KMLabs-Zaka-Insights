@@ -28,6 +28,8 @@ namespace KMLabs.ZakaInsights.Web.Features.Chat.Pages
         [Inject] private IAgentClient AgentClient { get; set; } = default!;
 
         private string? _draftMessage;
+        private int _dictationEpoch;
+        private bool _dictationBusy;
         private string? _attachmentErrorMessage;
         private ElementReference _messagesContainer;
         private IJSObjectReference? _chatModule;
@@ -195,7 +197,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Chat.Pages
             var text = _draftMessage?.Trim();
             var images = _selectedImages.ToArray();
 
-            if ((string.IsNullOrWhiteSpace(text) && images.Length == 0) || Conversation.IsResponding)
+            if ((string.IsNullOrWhiteSpace(text) && images.Length == 0) || Conversation.IsResponding || _dictationBusy)
             {
                 return;
             }
@@ -209,6 +211,37 @@ namespace KMLabs.ZakaInsights.Web.Features.Chat.Pages
             await ScrollToBottomAsync();
         }
 
+        private void ResetDictation()
+        {
+            _dictationEpoch++;
+            _dictationBusy = false;
+        }
+
+        private void SetDictationBusy(int ownerEpoch, bool busy)
+        {
+            if (!_isDisposed && ownerEpoch == _dictationEpoch)
+            {
+                _dictationBusy = busy;
+            }
+        }
+
+        private void AppendDictation(int ownerEpoch, string text)
+        {
+            if (_isDisposed || ownerEpoch != _dictationEpoch || Conversation.IsResponding || string.IsNullOrWhiteSpace(text))
+            {
+                return;
+            }
+
+            var previous = _draftMessage ?? string.Empty;
+            if (string.IsNullOrWhiteSpace(previous))
+            {
+                _draftMessage = text.Trim();
+                return;
+            }
+
+            _draftMessage = previous + (char.IsWhiteSpace(previous[^1]) ? string.Empty : " ") + text.Trim();
+        }
+
         private void CancelResponse()
         {
             Conversation.CancelResponse();
@@ -216,6 +249,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Chat.Pages
 
         private async Task ClearConversationAsync()
         {
+            ResetDictation();
             var sessionId = Conversation.SessionId;
             if (_persistentHistoryEnabled && sessionId is not null)
             {
@@ -247,6 +281,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Chat.Pages
 
         private async Task StartNewConversationAsync()
         {
+            ResetDictation();
             Conversation.Clear();
             _selectedImages.Clear();
             _fileInputKey++;
@@ -265,6 +300,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Chat.Pages
 
             try
             {
+                ResetDictation();
                 _loadingHistorySessionId = sessionId;
                 _historyErrorMessage = null;
                 CancelTitleEdit();

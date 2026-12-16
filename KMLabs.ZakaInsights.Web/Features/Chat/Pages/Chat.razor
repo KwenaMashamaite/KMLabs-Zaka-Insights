@@ -277,6 +277,14 @@
                                OnChange="HandleImageSelectedAsync" />
                 </label>
 
+                @{ var dictationOwnerEpoch = _dictationEpoch; }
+                <div class="chat-voice-slot">
+                    <FinancialChatDictation @key="dictationOwnerEpoch"
+                                             Disabled="@(Conversation.IsResponding || _loadingHistorySessionId is not null)"
+                                             OnActiveChanged="@(busy => SetDictationBusy(dictationOwnerEpoch, busy))"
+                                             OnTranscribed="@(text => AppendDictation(dictationOwnerEpoch, text))" />
+                </div>
+
                 <MudTextField T="string"
                               @bind-Value="_draftMessage"
                               InputId="chat-message-input"
@@ -304,7 +312,7 @@
                     <button class="chat-send-btn"
                             type="button"
                             aria-label="Send message"
-                            disabled="@(string.IsNullOrWhiteSpace(_draftMessage) && _selectedImages.Count == 0)"
+                            disabled="@(_dictationBusy || (string.IsNullOrWhiteSpace(_draftMessage) && _selectedImages.Count == 0))"
                             @onclick="SendMessageAsync">
                         <MudIcon Icon="@Icons.Material.Rounded.ArrowUpward" Size="Size.Small" />
                     </button>
