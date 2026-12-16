@@ -34,6 +34,12 @@ public sealed class SettingsDbContext : DbContext
     /// <summary>Gets the application-wide Financial Chat provider override.</summary>
     public DbSet<FinancialChatProviderSetting> FinancialChatProviderSettings => Set<FinancialChatProviderSetting>();
 
+    /// <summary>Gets daily content-free assistant usage.</summary>
+    public DbSet<AiWorkloadUsage> AiWorkloadUsage => Set<AiWorkloadUsage>();
+
+    /// <summary>Gets the recorded billing threshold crossings.</summary>
+    public DbSet<AiBudgetThreshold> AiBudgetThresholds => Set<AiBudgetThreshold>();
+
     /// <inheritdoc />
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

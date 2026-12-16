@@ -18,6 +18,7 @@ public sealed class AgentChatClientFactory : IAgentChatClientFactory
     private readonly AgentOptions _options;
     private readonly ILogger<AgentChatClientFactory> _logger;
     private readonly FinancialChatExecutionSelection? _selection;
+    private readonly AiWorkloadUsageRecorder? _usage;
 
     /// <summary>
     /// Creates a shared agent chat-client factory from the configured provider settings.
@@ -25,53 +26,50 @@ public sealed class AgentChatClientFactory : IAgentChatClientFactory
     /// <param name="options">The configured provider, model, endpoint, and credentials.</param>
     /// <param name="logger">The logger used for client-construction diagnostics.</param>
     /// <param name="selection">The request's validated interactive override, when initialized.</param>
+    /// <param name="usage">The optional metadata-only usage recorder.</param>
     public AgentChatClientFactory(
         IOptions<AgentOptions> options,
         ILogger<AgentChatClientFactory> logger,
-        FinancialChatExecutionSelection? selection = null)
+        FinancialChatExecutionSelection? selection = null,
+        AiWorkloadUsageRecorder? usage = null)
     {
         _options = options.Value;
         _logger = logger;
         _selection = selection;
+        _usage = usage;
     }
 
     /// <inheritdoc />
     public IChatClient Create()
     {
-        if (_selection?.Current is { } selected)
-        {
-            return CreateSelectedResponsesClient(selected);
-        }
-
-        return _options.Provider.Equals("AzureOpenAI", StringComparison.OrdinalIgnoreCase)
-            ? CreateAzureOpenAIClient()
-            : CreateOpenAIClient();
+        var selected = _selection?.Current;
+        var provider = selected?.Provider ?? _options.Provider;
+        var client = selected is not null ? CreateSelectedResponsesClient(selected) :
+            provider.Equals("AzureOpenAI", StringComparison.OrdinalIgnoreCase)
+                ? CreateAzureOpenAIClient() : CreateOpenAIClient();
+        return Observe(client, provider, selected?.Model ?? _options.Model, _selection?.IsInteractiveTurn == true ? "Interactive specialist" : "Background assistant");
     }
 
     /// <inheritdoc />
     public IChatClient CreateInteractive()
     {
-        if (_selection?.Current is { } selected)
-        {
-            return CreateSelectedResponsesClient(selected);
-        }
-
-        return _options.Provider.Equals("AzureOpenAI", StringComparison.OrdinalIgnoreCase)
-            ? CreateAzureOpenAIClient(singleAttempt: true)
-            : CreateOpenAIClient(singleAttempt: true);
+        var selected = _selection?.Current;
+        var provider = selected?.Provider ?? _options.Provider;
+        var client = selected is not null ? CreateSelectedResponsesClient(selected) :
+            provider.Equals("AzureOpenAI", StringComparison.OrdinalIgnoreCase)
+                ? CreateAzureOpenAIClient(singleAttempt: true) : CreateOpenAIClient(singleAttempt: true);
+        return Observe(client, provider, selected?.Model ?? _options.Model, "Financial Chat");
     }
 
     /// <inheritdoc />
     public IChatClient CreateHostedToolsClient()
     {
-        if (_selection?.Current is { } selected)
-        {
-            return CreateSelectedResponsesClient(selected);
-        }
-
-        return _options.Provider.Equals("AzureOpenAI", StringComparison.OrdinalIgnoreCase)
-            ? CreateAzureOpenAIResponsesClient()
-            : CreateOpenAIResponsesClient();
+        var selected = _selection?.Current;
+        var provider = selected?.Provider ?? _options.Provider;
+        var client = selected is not null ? CreateSelectedResponsesClient(selected) :
+            provider.Equals("AzureOpenAI", StringComparison.OrdinalIgnoreCase)
+                ? CreateAzureOpenAIResponsesClient() : CreateOpenAIResponsesClient();
+        return Observe(client, provider, selected?.Model ?? _options.Model, "Hosted web research");
     }
 
     /// <inheritdoc />
@@ -83,6 +81,9 @@ public sealed class AgentChatClientFactory : IAgentChatClientFactory
             Uri.TryCreate(_options.OpenAI.BaseUrl, UriKind.Absolute, out var endpoint) &&
             endpoint.Scheme == Uri.UriSchemeHttps && endpoint.Host.Equals("api.openai.com", StringComparison.OrdinalIgnoreCase) &&
             endpoint.IsDefaultPort && string.IsNullOrEmpty(endpoint.UserInfo));
+
+    private IChatClient Observe(IChatClient client, string provider, string model, string workload) =>
+        _usage is null ? client : new UsageReportingChatClient(client, _usage, provider, model, workload);
 
     private IChatClient CreateSelectedResponsesClient(FinancialChatProviderChoice selected)
     {

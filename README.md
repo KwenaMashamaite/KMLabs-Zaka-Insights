@@ -57,3 +57,9 @@ Moving the API to a paid Render plan with a persistent disk, mounted and referen
 Provider settings appear in Web **Settings → AI preferences** only for an authorized session. Provision a SuperAdmin by supplying an existing, verified account's immutable user ID in the API host configuration under `Authorization:SuperAdminUserIds` (for example, environment key `Authorization__SuperAdminUserIds__0`). The list is empty by default. Do not use email addresses, personal access tokens, or integration API credentials to grant this access.
 
 Provider API keys and endpoints stay in host configuration. OpenAI presets are selectable only when a direct OpenAI credential is configured. To offer Azure as a separate choice, the host must configure `Agent:AzureOpenAI:InteractiveHostedDeployment` with an existing deployment that supports the Responses API and hosted tools. Choosing **Use host configuration** clears the override. Selections apply to new interactive Financial Chat turns; background jobs and dictation keep their existing host configuration.
+
+### Assistant usage and spend
+
+The Web SuperAdmin panel shows local aggregate inference counts separately from provider billing. OpenAI billing requires `AiUsage__OpenAI__AdminApiKey` and the exact `AiUsage__OpenAI__ProjectId` on the API host. Do not use the regular chat API key. Unconfigured or unavailable billing is shown as unknown; the panel never falls back to organization-wide spend.
+
+An optional `AiUsage__OpenAI__MonthlyBudgetUsd` and `AiUsage__OpenAI__Thresholds` array enable in-dashboard alerts for the verified project's UTC month. These are local monitoring thresholds, not changes to an OpenAI budget or limit. Repeated views record a crossing only once per provider, project, month and threshold. No email or external alert is sent.

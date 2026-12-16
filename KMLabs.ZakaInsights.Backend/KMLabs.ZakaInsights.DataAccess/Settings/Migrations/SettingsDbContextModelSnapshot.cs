@@ -23,6 +23,61 @@ namespace KMLabs.ZakaInsights.DataAccess.Settings.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("KMLabs.ZakaInsights.DataAccess.Settings.Entities.AiBudgetThreshold", b =>
+                {
+                    b.Property<DateOnly>("Month")
+                        .HasColumnType("date");
+
+                    b.Property<string>("ProjectId")
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
+                    b.Property<string>("Provider")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<int>("Threshold")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Provider", "ProjectId", "Month", "Threshold");
+
+                    b.ToTable("AiBudgetThreshold", "settings");
+                });
+
+            modelBuilder.Entity("KMLabs.ZakaInsights.DataAccess.Settings.Entities.AiWorkloadUsage", b =>
+                {
+                    b.Property<DateOnly>("Day")
+                        .HasColumnType("date");
+
+                    b.Property<long>("InputTokens")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("Model")
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
+                    b.Property<long>("OutputTokens")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("Provider")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<long>("Requests")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("RequestsWithUsage")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("Workload")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.HasKey("Day", "Provider", "Model", "Workload");
+
+                    b.ToTable("AiWorkloadUsage", "settings");
+                });
+
             modelBuilder.Entity("KMLabs.ZakaInsights.DataAccess.Settings.Entities.FinancialChatProviderSetting", b =>
                 {
                     b.Property<int>("Id")

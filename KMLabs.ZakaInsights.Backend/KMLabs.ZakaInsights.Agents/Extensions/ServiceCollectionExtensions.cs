@@ -100,6 +100,11 @@ namespace KMLabs.ZakaInsights.Agents.Extensions
             services.AddScoped<PublicWebSearch>();
             services.AddScoped<FinancialToolOutcomeTracker>();
             services.AddScoped<FinancialToolOutcomeAdapter>();
+            services.Configure<OpenAiUsageOptions>(configuration.GetSection(OpenAiUsageOptions.SectionName));
+            services.AddSingleton<AiWorkloadUsageRecorder>();
+            services.AddScoped<AiUsageDashboardService>();
+            services.AddHttpClient<IAiUsageProvider, OpenAiUsageProvider>(client => client.Timeout = TimeSpan.FromSeconds(8))
+                .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false });
             services.AddScoped<FinancialChatProviderCatalog>();
             services.AddScoped<FinancialChatProviderSettingsService>();
             services.AddScoped<FinancialChatExecutionSelection>();
