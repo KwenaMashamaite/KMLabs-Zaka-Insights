@@ -57,6 +57,9 @@ public sealed class UserSettingsConfiguration : IEntityTypeConfiguration<UserSet
         builder.Property(settings => settings.InterimBudgetReportsEnabled)
             .HasDefaultValue(false);
 
+        builder.Property(settings => settings.ChatContextStrategyKey)
+            .HasMaxLength(32);
+
         builder.Property(settings => settings.ChatHistoryRetentionPeriod)
             .HasConversion<string>()
             .HasMaxLength(32)

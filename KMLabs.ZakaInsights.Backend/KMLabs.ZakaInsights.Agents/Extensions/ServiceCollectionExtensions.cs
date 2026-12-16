@@ -1,4 +1,5 @@
 ﻿using KMLabs.ZakaInsights.Agents.Agents;
+using KMLabs.ZakaInsights.Agents.Context;
 using KMLabs.ZakaInsights.Agents.History;
 using KMLabs.ZakaInsights.Agents.Interfaces;
 using KMLabs.ZakaInsights.Agents.Options;
@@ -83,6 +84,9 @@ namespace KMLabs.ZakaInsights.Agents.Extensions
             }
 
             services.AddScoped<IChatHistoryService, ChatHistoryService>();
+            services.Configure<ChatContextOptions>(configuration.GetSection(ChatContextOptions.SectionName));
+            services.AddSingleton<IChatContextStrategy, SlidingWindowChatContextStrategy>();
+            services.AddScoped<ChatContextManager>();
             services.AddScoped<SessionChatHistoryProvider>();
             services.AddScoped<FinancialChatActivity>();
             services.AddScoped<FinancialToolOutcomeTracker>();

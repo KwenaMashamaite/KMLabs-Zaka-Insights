@@ -715,6 +715,8 @@
                                     <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true">
                                         When this is on, ZakaInsights may search the web using relevant details from your question. Search results can be incomplete or out of date, so check important information at the original source.
                                     </MudAlert>
+
+                                    <ChatContextPreferences />
                                 }
 
                                 @if (!string.IsNullOrWhiteSpace(aiSettingsSuccessMessage))

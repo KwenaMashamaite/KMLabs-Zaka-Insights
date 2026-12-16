@@ -1,0 +1,103 @@
+@using KMLabs.ZakaInsights.DTOs.Settings
+@using KMLabs.ZakaInsights.Web.Clients
+@inject IZakaInsightsClient Client
+
+<div class="report-setting-panel">
+    <div class="settings-row">
+        <div>
+            <strong>Chat context</strong>
+            <span>Choose how much conversation history Financial Chat uses for new replies. Saved conversations are unchanged.</span>
+        </div>
+    </div>
+    @if (_loading)
+    {
+        <MudText Typo="Typo.body2" role="status">Loading chat context settings…</MudText>
+    }
+    else if (_settings is not null)
+    {
+        <MudSelect T="string" Label="Context strategy" Value="@DisplayedKey" ValueChanged="SaveAsync"
+                   Disabled="@(!_settings.Enabled || _saving)" Dense="true" Variant="Variant.Outlined">
+            @foreach (var option in _settings.AvailableStrategies)
+            {
+                <MudSelectItem T="string" Value="@option.Key">@option.Label</MudSelectItem>
+            }
+        </MudSelect>
+        <MudText Typo="Typo.body2" role="status">Effective strategy: @EffectiveLabel</MudText>
+        @if (!_settings.Enabled)
+        {
+            <MudText Typo="Typo.body2">Context reduction is unavailable under the current app settings.</MudText>
+        }
+    }
+    @if (_error is not null)
+    {
+        <MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Dense="true">@_error</MudAlert>
+        <MudButton Variant="Variant.Text" OnClick="LoadAsync">Refresh chat context settings</MudButton>
+    }
+</div>
+
+@code {
+    private const string Endpoint = "api/settings/ai/context";
+    private ChatContextSettings? _settings;
+    private bool _loading;
+    private bool _saving;
+    private string? _error;
+
+    private string DisplayedKey => _settings?.AvailableStrategies.Any(option => option.Key == _settings.SelectedStrategyKey) == true
+        ? _settings.SelectedStrategyKey
+        : _settings?.EffectiveStrategyKey ?? "off";
+
+    private string EffectiveLabel => _settings?.AvailableStrategies
+        .FirstOrDefault(option => option.Key == _settings.EffectiveStrategyKey)?.Label ?? "Off";
+
+    protected override Task OnInitializedAsync()
+    {
+        return LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        if (_loading || _saving)
+        {
+            return;
+        }
+
+        _loading = true;
+        _error = null;
+        try
+        {
+            _settings = await Client.GetAsync<ChatContextSettings>(Endpoint);
+        }
+        catch (Exception)
+        {
+            _error = "Chat context settings couldn’t be loaded.";
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private async Task SaveAsync(string strategyKey)
+    {
+        if (_loading || _saving || _settings?.Enabled != true || strategyKey == _settings.SelectedStrategyKey)
+        {
+            return;
+        }
+
+        _saving = true;
+        _error = null;
+        try
+        {
+            _settings = await Client.PutAsync<UpdateChatContextSettingsRequest, ChatContextSettings>(
+                Endpoint, new UpdateChatContextSettingsRequest { StrategyKey = strategyKey });
+        }
+        catch (Exception)
+        {
+            _error = "Chat context could not be saved. Refresh to check what is available.";
+        }
+        finally
+        {
+            _saving = false;
+        }
+    }
+}

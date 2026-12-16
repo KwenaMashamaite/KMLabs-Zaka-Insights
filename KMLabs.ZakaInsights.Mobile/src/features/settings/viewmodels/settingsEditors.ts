@@ -1,3 +1,4 @@
+import { chatContextPreferences } from './chatContextPreferences';
 import { chatRetentionPreferences } from './chatRetention';
 import { reportGenerationPreferences, reportSectionPreferences } from './reportPreferences';
 import { aiPreferenceRequest } from './aiPreferenceRequest';
@@ -7,6 +8,7 @@ import type { SettingsEditorDefinition } from '../models/SettingsEditorDefinitio
 
 export const settingsEditors = {
   email: emailPreferences,
+  chatContext: chatContextPreferences,
   payslipSchedule: {
     title: 'Payslip reminders', subtitle: 'Schedule payslip and budget setup reminders', path: 'payslip-upload-reminders',
     notice: 'Turning off reminders clears their custom schedule. Other email preferences are unchanged.',

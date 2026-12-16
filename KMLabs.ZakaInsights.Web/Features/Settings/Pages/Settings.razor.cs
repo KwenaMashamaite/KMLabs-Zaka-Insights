@@ -184,6 +184,13 @@ namespace KMLabs.ZakaInsights.Web.Features.Settings.Pages
                 SettingsSection.Ai,
                 AiSection: AiSettingsSection.Features),
             new(
+                "Chat context",
+                "AI · Chat context",
+                "Choose the model-facing history strategy without changing saved conversations.",
+                "financial chat context sliding window recent messages",
+                SettingsSection.Ai,
+                AiSection: AiSettingsSection.Features),
+            new(
                 "Chat history",
                 "AI · Chat history",
                 "Choose how long completed AI conversations remain available.",
