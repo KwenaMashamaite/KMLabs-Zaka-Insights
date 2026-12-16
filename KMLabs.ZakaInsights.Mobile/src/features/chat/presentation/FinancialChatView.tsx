@@ -221,7 +221,14 @@ export function FinancialChatView({ client, onBack, onRelated }: { client: Finan
   if (historyOpen) return <SavedConversationsView client={client} onBack={() => setHistoryOpen(false)} onOpen={openSaved}
     onNew={() => { setHistoryOpen(false); setNewChat(true); }}
     onRename={(id, title) => setActiveSaved((active) => active?.id === id ? { id, title } : active)}
-    onDelete={(id) => { if (activeSaved?.id === id) { setActiveSaved(undefined); conversation.newChat(); } }} />;
+    onDelete={(id) => { if (activeSaved?.id === id) { setActiveSaved(undefined); conversation.newChat(); } }}
+    onHistoryReconciled={(removed) => {
+      const id = activeSaved?.id ?? conversation.activeSessionId();
+      if (id && removed.has(id)) {
+        setActiveSaved(undefined);
+        conversation.newChat();
+      }
+    }} />;
 
   return (
     <Screen backdrop="home" scroll={false} header={<ScreenHeader title={activeSaved?.title || 'Financial chat'}

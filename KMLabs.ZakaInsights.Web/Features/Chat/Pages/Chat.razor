@@ -25,7 +25,19 @@
                                    aria-label="Start a new chat" />
                 </MudTooltip>
             </div>
+            <MudButton Variant="Variant.Text" Size="Size.Small" Disabled="@(!CanDeleteRange || _deleteRangeRefreshPending)"
+                       OnClick="ShowDeleteRangeAsync">Delete chats by date</MudButton>
             <div class="chat-history-list">
+                @if (_deleteRangeResult is not null)
+                {
+                    <span class="chat-history-state" role="status">@_deleteRangeResult</span>
+                }
+                @if (_deleteRangeRefreshPending)
+                {
+                    <span class="chat-history-state error" role="alert">Saved chats need refreshing.</span>
+                    <MudButton Variant="Variant.Text" Size="Size.Small" Disabled="@(!CanDeleteRange)"
+                               OnClick="RetryDeleteRangeRefreshAsync">Refresh chats</MudButton>
+                }
                 @if (!string.IsNullOrWhiteSpace(_historyErrorMessage))
                 {
                     <span class="chat-history-state error" role="alert">@_historyErrorMessage</span>
@@ -337,6 +349,46 @@
         </div>
     </div>
     </div>
+
+    <MudDialog @bind-Visible="_showDeleteRange" Options="@(new DialogOptions { BackdropClick = false, CloseOnEscapeKey = false })">
+        <TitleContent>@(_confirmDeleteRange ? "Permanently delete saved chats?" : "Delete saved chats by date")</TitleContent>
+        <DialogContent>
+            <MudText>Matches each chat’s latest activity, not its creation date. Both dates are included in @_deleteRangeTimeZone.</MudText>
+            @if (_confirmDeleteRange)
+            {
+                <MudText Typo="Typo.subtitle2">@_deleteRangeStart.ToString("yyyy-MM-dd") to @_deleteRangeEnd.ToString("yyyy-MM-dd")</MudText>
+                <MudAlert Severity="Severity.Warning">This cannot be undone. Other chats, your unsent draft and your retention setting are unchanged.</MudAlert>
+            }
+            else
+            {
+                <MudStack Spacing="2">
+                    <label class="auth-field"><span>Start date</span><input type="date" @bind="_deleteRangeStart" @bind:format="yyyy-MM-dd" /></label>
+                    <label class="auth-field"><span>End date</span><input type="date" @bind="_deleteRangeEnd" @bind:format="yyyy-MM-dd" /></label>
+                </MudStack>
+                @if (_deleteRangeStart > _deleteRangeEnd)
+                {
+                    <MudAlert Severity="Severity.Warning">End date must be on or after the start date.</MudAlert>
+                }
+            }
+            @if (_deleteRangeError is not null)
+            {
+                <MudAlert Severity="Severity.Error">@_deleteRangeError</MudAlert>
+            }
+        </DialogContent>
+        <DialogActions>
+            <MudButton Disabled="_deleteRangeBusy" OnClick="DismissDeleteRange">Cancel</MudButton>
+            @if (_confirmDeleteRange)
+            {
+                <MudButton Color="Color.Error" Variant="Variant.Filled" Disabled="@(!CanDeleteRange || _deleteRangeError is not null)"
+                           OnClick="DeleteRangeAsync">Delete saved chats</MudButton>
+            }
+            else
+            {
+                <MudButton Color="Color.Primary" Variant="Variant.Filled" Disabled="@(!CanDeleteRange || _deleteRangeStart > _deleteRangeEnd)"
+                           OnClick="ReviewDeleteRange">Review deletion</MudButton>
+            }
+        </DialogActions>
+    </MudDialog>
 
     @if (_previewImage?.DataUrl is not null)
     {

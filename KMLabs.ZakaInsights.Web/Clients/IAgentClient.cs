@@ -71,5 +71,11 @@ namespace KMLabs.ZakaInsights.Web.Clients
         /// <param name="ct">A token used to cancel the request.</param>
         /// <returns>A task that represents the asynchronous deletion request.</returns>
         Task DeleteSessionAsync(string sessionId, CancellationToken ct = default);
+
+        /// <summary>Deletes owned saved chats within a confirmed date range.</summary>
+        /// <param name="request">The explicit date range and zone displayed to the user.</param>
+        /// <param name="ct">Cancels the deletion request.</param>
+        /// <returns>The number of deleted conversations confirmed by the server.</returns>
+        Task<int> DeleteSessionRangeAsync(DeleteChatHistoryRangeRequest request, CancellationToken ct = default);
     }
 }
