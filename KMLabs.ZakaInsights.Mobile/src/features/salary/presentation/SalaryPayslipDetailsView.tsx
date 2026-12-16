@@ -7,7 +7,7 @@ import { Panel } from '../../../shared/components/Panel';
 import { Screen } from '../../../shared/components/Screen';
 import { ScreenHeader } from '../../../shared/components/ScreenHeader';
 import { PanelTabs } from '../../../shared/components/PanelTabs';
-import { SelectField } from '../../../shared/components/SelectField';
+import { SegmentedTabs } from '../../../shared/components/SegmentedTabs';
 import { LoadBoundary } from '../../../shared/feedback/LoadBoundary';
 import { useLoadRefreshControl } from '../../../shared/feedback/useLoadRefreshControl';
 import { useAppTheme } from '../../../theme/AppThemeProvider';
@@ -20,9 +20,7 @@ import { useSalaryPayslipDetailsViewModel } from '../viewmodels/useSalaryPayslip
 import { SalaryStackParamList } from './SalaryNavigation';
 import { SalaryActionSheet } from './components/SalaryActionSheet';
 import { SalaryBreakdown } from './components/SalaryBreakdown';
-import { SalaryChoiceSheet } from './components/SalaryChoiceSheet';
 import { SalaryLineItemTable } from './components/SalaryLineItemTable';
-import { createSalaryStyles } from './salaryStyles';
 
 interface SalaryPayslipDetailsViewProps {
   client: ISalaryApiClient;
@@ -39,7 +37,7 @@ const options: Array<{ value: SalaryLineItemView; label: string }> = [
 export function SalaryPayslipDetailsView({ client, navigation, paySlip, onDeleted }: SalaryPayslipDetailsViewProps) {
   const { colors } = useAppTheme();
   const model = useSalaryPayslipDetailsViewModel(client, paySlip);
-  const [sheet, setSheet] = useState<'basis' | 'actions' | 'delete' | null>(null);
+  const [sheet, setSheet] = useState<'actions' | 'delete' | null>(null);
   const [deleted, setDeleted] = useState(false);
   const { isDeleting } = model;
   const record = model.state.data;
@@ -72,8 +70,9 @@ export function SalaryPayslipDetailsView({ client, navigation, paySlip, onDelete
             <PanelTabs level="nested" label="Payslip line items" value={model.activeLineItemView} options={options} onChange={model.setLineItemView} />
             {model.activeLineItemView === 'breakdown' ? (
               <>
-                <SelectField label="Breakdown basis" value={model.breakdownBasis === 'ctc' ? 'Cost to company' : 'Gross pay'}
-                  expanded={sheet === 'basis'} onPress={() => setSheet('basis')} />
+                <SegmentedTabs<'ctc' | 'gross'> label="Breakdown basis" value={model.breakdownBasis} onChange={model.setBreakdownBasis}
+                  options={[{ value: 'ctc', label: 'Cost to company', disabled: isDeleting },
+                    { value: 'gross', label: 'Gross pay', disabled: isDeleting }]} />
                 <SalaryBreakdown basis={model.breakdownBasis} paySlip={record} />
               </>
             ) : <SalaryLineItemTable items={payslipLines(record, model.activeLineItemView)}
@@ -87,10 +86,6 @@ export function SalaryPayslipDetailsView({ client, navigation, paySlip, onDelete
       {sheet === 'delete' && record ? <SalaryActionSheet visible showDeleteConfirmation paySlipMonth={title} provider={record.provider}
         hasRetainedPdf={hasPayslipDocument(record)} deleting={isDeleting} deleteError={model.error} onCancel={close}
         onDelete={async () => { if (await model.deletePaySlip()) { onDeleted(record); close(); setDeleted(true); } }} /> : null}
-      <SalaryChoiceSheet title="Breakdown basis" labelFor={(value) => value === 'ctc' ? 'Cost to company' : 'Gross pay'}
-        visible={sheet === 'basis'} onClose={close}
-        onSelect={(value) => { if (value === 'ctc' || value === 'gross') model.setBreakdownBasis(value); }}
-        options={['ctc', 'gross']} selected={model.breakdownBasis} styles={createSalaryStyles(colors)} />
     </Screen>
   );
 }

@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { ActionButton } from '../../../../shared/components/ActionButton';
 import { BottomSheet } from '../../../../shared/components/BottomSheet';
 import { ControlIcon } from '../../../../shared/components/ControlIcon';
+import { SelectionMark } from '../../../../shared/components/SelectionMark';
 import { useAppTheme } from '../../../../theme/AppThemeProvider';
 import { radius, spacing, typography } from '../../../../theme/layoutTokens';
 import { Budget } from '../../models/Budget';
@@ -40,7 +41,7 @@ export function BudgetPeriodSheet({ budgets, onAdd, onClose, onSelect, selected,
                 <Text style={[typography.contentHeading, { color: colors.text }]}>{formatLongMonth(budget.month)}</Text>
                 <Text style={[typography.caption, { color: colors.muted }]}>{dates}{budget.isFinalized ? ' · Finalized' : ''}</Text>
               </View>
-              <ControlIcon name={active ? 'check' : 'chevron-right'} color={colors.muted} />
+              <SelectionMark selected={active} />
             </Pressable>
           );
         })}
