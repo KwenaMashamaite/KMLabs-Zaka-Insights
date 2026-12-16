@@ -29,6 +29,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Chat.Pages
         [Inject] private IAgentClient AgentClient { get; set; } = default!;
         [Inject] private IZakaInsightsClient ChatSettingsClient { get; set; } = default!;
 
+        private string _assistantName = FinancialChatIdentity.ProductName;
         private string? _draftMessage;
         private CancellationTokenSource? _openingRequest;
         private bool _isOpeningChat;
@@ -80,6 +81,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Chat.Pages
 
             if (firstRender)
             {
+                var identityTask = LoadAssistantIdentityAsync();
                 var userId = await GetAuthenticatedUserIdAsync();
                 var handled = await ApplyChatOpeningPreferenceAsync(userId);
                 if (!handled)
@@ -97,6 +99,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Chat.Pages
 
                 await LoadActivityPreferenceAsync(chatModule, userId);
                 await LoadHistoryAsync();
+                await identityTask;
 
                 StateHasChanged();
             }
@@ -105,6 +108,23 @@ namespace KMLabs.ZakaInsights.Web.Features.Chat.Pages
                 "attachComposer",
                 "chat-message-input",
                 "chat-image-input");
+        }
+
+        private async Task LoadAssistantIdentityAsync()
+        {
+            using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+            try
+            {
+                var identity = await AgentClient.GetIdentityAsync(deadline.Token);
+                if (!_isDisposed && !string.IsNullOrWhiteSpace(identity.DisplayName))
+                {
+                    _assistantName = identity.DisplayName;
+                }
+            }
+            catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException or InvalidOperationException or JsonException)
+            {
+                // Keep the product name when an older backend or a transient failure prevents lookup.
+            }
         }
 
         private async Task<bool> ApplyChatOpeningPreferenceAsync(string userId)

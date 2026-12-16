@@ -14,8 +14,9 @@ public static class FinancialChatIdentityReply
     /// <summary>Returns the canonical reply only for a standalone identity question without attachments.</summary>
     /// <param name="message">The user's current message.</param>
     /// <param name="hasImages">Whether the user has also asked about attached content.</param>
+    /// <param name="identity">The assistant identity resolved from backend configuration.</param>
     /// <returns>An identity-only response, or null for normal financial questions.</returns>
-    public static FinancialChatResponse? Create(string message, bool hasImages)
+    public static FinancialChatResponse? Create(string message, bool hasImages, FinancialChatIdentity identity)
     {
         if (hasImages || string.IsNullOrWhiteSpace(message)) return null;
 
@@ -25,7 +26,7 @@ public static class FinancialChatIdentityReply
 
         return new FinancialChatResponse
         {
-            Summary = $"I’m {FinancialChatIdentity.Current.DisplayName}, your financial assistant."
+            Summary = $"I’m {identity.DisplayName}, your financial assistant."
         };
     }
 }

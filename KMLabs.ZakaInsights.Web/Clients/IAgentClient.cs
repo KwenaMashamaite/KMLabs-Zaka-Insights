@@ -42,6 +42,9 @@ namespace KMLabs.ZakaInsights.Web.Clients
         /// </summary>
         /// <param name="ct">A token used to cancel the request.</param>
         /// <returns>The global persistence state and the user's retained conversations.</returns>
+        /// <summary>Gets the assistant identity configured on the backend.</summary>
+        Task<FinancialChatIdentity> GetIdentityAsync(CancellationToken ct = default);
+
         Task<AgentChatHistoryState> GetHistoryAsync(CancellationToken ct = default);
 
         /// <summary>

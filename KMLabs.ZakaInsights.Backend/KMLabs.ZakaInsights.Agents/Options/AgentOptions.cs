@@ -1,3 +1,5 @@
+using KMLabs.ZakaInsights.DTOs.Agent;
+
 namespace KMLabs.ZakaInsights.Agents.Options
 {
     public sealed class AgentOptions
@@ -19,6 +21,18 @@ namespace KMLabs.ZakaInsights.Agents.Options
         public OpenAIProviderOptions OpenAI { get; set; } = new();
 
         public AzureOpenAIProviderOptions AzureOpenAI { get; set; } = new();
+
+        /// <summary>Gets or sets the approved public Financial Chat assistant name.</summary>
+        public string? AssistantName { get; set; }
+
+        /// <summary>Resolves the configured display name, falling back to product branding.</summary>
+        public FinancialChatIdentity GetAssistantIdentity()
+        {
+            var name = AssistantName?.Trim();
+            return new FinancialChatIdentity(name is { Length: > 0 and <= 80 } && !name.Any(char.IsControl)
+                ? name
+                : FinancialChatIdentity.ProductName);
+        }
     }
 
     public sealed class OpenAIProviderOptions

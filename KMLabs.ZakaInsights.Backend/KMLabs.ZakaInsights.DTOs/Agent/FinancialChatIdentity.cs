@@ -4,6 +4,6 @@ namespace KMLabs.ZakaInsights.DTOs.Agent;
 /// <param name="DisplayName">The approved assistant name, or the product name until one is approved.</param>
 public sealed record FinancialChatIdentity(string DisplayName)
 {
-    /// <summary>Gets the public identity used for new chats and model instructions.</summary>
-    public static FinancialChatIdentity Current { get; } = new("ZakaInsights");
+    /// <summary>The product name used when an assistant name has not been configured.</summary>
+    public const string ProductName = "ZakaInsights";
 }
