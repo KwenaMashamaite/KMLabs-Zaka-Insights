@@ -316,6 +316,7 @@ namespace KMLabs.ZakaInsights.Api.Controllers
             CancellationToken ct)
         {
             using var referenceScope = BeginTrace(out _);
+            using var origin = BeginOrigin();
             using var span = FinancialChatDiagnostics.Start("financial_chat.request");
             var timer = System.Diagnostics.Stopwatch.StartNew();
             var outcome = "complete";
@@ -361,6 +362,7 @@ namespace KMLabs.ZakaInsights.Api.Controllers
             CancellationToken ct)
         {
             using var referenceScope = BeginTrace(out var reference);
+            using var origin = BeginOrigin();
             using var span = FinancialChatDiagnostics.Start("financial_chat.stream");
             var timer = System.Diagnostics.Stopwatch.StartNew();
             var outcome = "complete";
@@ -397,6 +399,13 @@ namespace KMLabs.ZakaInsights.Api.Controllers
             {
                 FinancialChatDiagnostics.Record(_logger, span, "chat.stream", outcome, timer.ElapsedMilliseconds);
             }
+        }
+
+        private IDisposable BeginOrigin()
+        {
+            var header = Request.Headers[AgentRunContext.Header];
+            return AgentRunContext.BeginInteractive(header.Count == 1 ? header[0] : null,
+                User.Identity?.IsAuthenticated == true && User.HasClaim("credential_type", "session"));
         }
 
         private IDisposable BeginTrace(out string reference)

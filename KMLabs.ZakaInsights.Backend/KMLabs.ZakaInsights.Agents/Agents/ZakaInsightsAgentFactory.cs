@@ -1,3 +1,4 @@
+using KMLabs.ZakaInsights.Agents.Services;
 using KMLabs.ZakaInsights.Agents.Clients;
 using KMLabs.ZakaInsights.Agents.History;
 using KMLabs.ZakaInsights.Agents.Interfaces;
@@ -157,7 +158,7 @@ public sealed class ZakaInsightsAgentFactory
                 $"- The configured customer market is {_externalResearchOptions.Market}, and its currency is {_externalResearchOptions.CurrencyCode}.";
         }
 
-        var effectiveInstructions = $"{Instructions}\n\n{financialGuidanceInstructions}\n\n{externalResearchInstructions}";
+        var effectiveInstructions = $"{Instructions}\n\n{financialGuidanceInstructions}\n\n{externalResearchInstructions}\n\n{AgentRunContext.InstructionsForCurrentRun()}";
 
         var chatClient = new RecoveringFinancialChatClient(
             _chatClientFactory.CreateInteractive(), activeUserMessage, _timeProvider, _logger);

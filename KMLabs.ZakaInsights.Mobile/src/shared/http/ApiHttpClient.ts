@@ -9,13 +9,14 @@ import { ApiHttpBinaryResponse } from './models/ApiHttpBinaryResponse';
 
 function chatReferenceHeaders(path: string): Record<string, string> {
   if (path !== '/api/agent/chat' && path !== '/api/agent/chat/stream') return {};
+  const origin = { 'X-Zaka-Client-Origin': 'mobile' };
   try {
-    if (typeof globalThis.crypto?.getRandomValues !== 'function') return {};
+    if (typeof globalThis.crypto?.getRandomValues !== 'function') return origin;
     const bytes = globalThis.crypto.getRandomValues(new Uint8Array(16));
     const value = Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('');
-    return { 'X-Zaka-Chat-Ref': value };
+    return { ...origin, 'X-Zaka-Chat-Ref': value };
   } catch {
-    return {}; // The backend still creates a support reference.
+    return origin; // The backend still creates a support reference.
   }
 }
 

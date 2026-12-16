@@ -36,6 +36,7 @@ public static class FinancialChatDiagnostics
             var activity = Source.StartActivity(operation, ActivityKind.Internal);
             if (activity is null) return null;
             if (Current.Value is { } reference) activity.SetTag("zaka.chat.reference", reference);
+            activity.SetTag("zaka.chat.origin", AgentRunContext.Current.ToString().ToLowerInvariant());
             return new DiagnosticSpan(activity);
         }
         catch

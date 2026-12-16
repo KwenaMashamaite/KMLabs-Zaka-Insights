@@ -1,3 +1,4 @@
+using KMLabs.ZakaInsights.Agents.Services;
 using KMLabs.ZakaInsights.Agents.Options;
 using KMLabs.ZakaInsights.Agents.Skills;
 using KMLabs.ZakaInsights.Application.Models;
@@ -51,7 +52,7 @@ namespace KMLabs.ZakaInsights.Agents.Agents
                     Description = "Produces structured analysis from a prepared budget report model.",
                     ChatOptions = new ChatOptions
                     {
-                        Instructions = Instructions,
+                        Instructions = $"{Instructions}\n\n{AgentRunContext.InstructionsForCurrentRun()}",
                         Tools = reportDataSkill.GetTools().Cast<AITool>().ToList()
                     },
                     AllowConcurrentInvocation = false

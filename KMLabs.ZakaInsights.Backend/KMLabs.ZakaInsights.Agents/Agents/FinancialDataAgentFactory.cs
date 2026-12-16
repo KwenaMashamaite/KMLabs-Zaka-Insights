@@ -1,3 +1,4 @@
+using KMLabs.ZakaInsights.Agents.Services;
 using KMLabs.ZakaInsights.Agents.Interfaces;
 using KMLabs.ZakaInsights.Agents.Permissions;
 using KMLabs.ZakaInsights.Agents.Tools;
@@ -66,7 +67,7 @@ public sealed class FinancialDataAgentFactory
                 Description = "Retrieves account-scoped facts or proposes explicitly requested supported changes without giving advice.",
                 ChatOptions = new ChatOptions
                 {
-                    Instructions = Instructions,
+                    Instructions = $"{Instructions}\n\n{AgentRunContext.InstructionsForCurrentRun()}",
                     Tools = tools.ToList()
                 },
                 AllowConcurrentInvocation = false
