@@ -1,4 +1,9 @@
-import { useCallback, useState } from 'react';
+import { usePreventRemove } from '@react-navigation/native';
+import { ActionButton } from '../../../shared/components/ActionButton';
+import { ConfirmationSheet } from '../../../shared/components/ConfirmationSheet';
+import type { AccountDetailsClient } from '../services/AccountDetailsClient';
+import type { AccountStatementMonth } from '../viewmodels/accountStatementHistory';
+import { useCallback, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { BottomSheet } from '../../../shared/components/BottomSheet';
 import { Screen } from '../../../shared/components/Screen';
@@ -16,22 +21,55 @@ import type { AccountIdentity } from '../models/AccountIdentity';
 import { maskedPortfolioNumber, portfolioProviderLabel, sameAccount } from '../viewmodels/accountPortfolio';
 import { accountStatementHistory, statementLedgerScope } from '../viewmodels/accountStatementHistory';
 
-export function AccountStatementHistoryView({ identity, client, onBack, onPdf, onLedger }: {
-  identity: AccountIdentity; client: Pick<ITransactionsApiClient, 'getAccounts'>; onBack: () => void;
+export function AccountStatementHistoryView({ identity, client, writer, onBack, onPdf, onLedger }: {
+  identity: AccountIdentity; client: Pick<ITransactionsApiClient, 'getAccounts'>; writer: AccountDetailsClient; onBack: () => void;
   onPdf: (month: string, documentId: number) => void; onLedger: (filter: TransactionFilterState) => void;
 }) {
   const [selected, setSelected] = useState<string>();
+  const [pending, setPending] = useState<AccountStatementMonth>();
+  const [busy, setBusy] = useState(false);
+  const [failure, setFailure] = useState<string>();
+  const [removed, setRemoved] = useState<string>();
+  const flight = useRef(false);
+  usePreventRemove(busy, () => {});
   const load = useCallback(async (signal: AbortSignal) => {
     const account = (await client.getAccounts(signal)).find((item) => sameAccount(item, identity));
     return account ? { account, statements: accountStatementHistory(account) } : null;
   }, [client, identity]);
   const state = useLoadBoundary('account-statement-history:' + JSON.stringify(identity), load);
-  const refresh = () => { void state.refresh(); };
+  const refresh = () => { if (!flight.current) void state.refresh(); };
   const refreshControl = useLoadRefreshControl(state.activity, refresh);
   const statement = state.data?.statements.find(({ month }) => month === selected);
   const subtitle = portfolioProviderLabel(identity.provider) + ' · ' + maskedPortfolioNumber(identity.accountNumber);
 
-  return <Screen backdrop="home" header={<ScreenHeader title="Statement history" subtitle={subtitle} onBack={onBack} />} refreshControl={refreshControl}>
+  async function removeStatement() {
+    if (!pending || flight.current) return;
+    flight.current = true;
+    setBusy(true);
+    setFailure(undefined);
+    const signal = new AbortController().signal;
+    try {
+      const current = await load(signal);
+      const sameMonth = current?.statements.find(({ month }) => month === pending.month);
+      if (!sameMonth || sameMonth.documentId !== pending.documentId || sameMonth.uploadedAtUtc !== pending.uploadedAtUtc) {
+        setFailure('The statement changed. Close this confirmation, refresh the list and select the statement again.');
+        return;
+      }
+      await writer.removeStatement(identity, pending.month, signal);
+      state.updateData((previous) => previous ? { ...previous, statements: previous.statements.filter(({ month }) => month !== pending.month) } : previous);
+      setPending(undefined);
+      setRemoved(pending.month);
+      void state.refresh();
+    } catch {
+      setFailure('Couldn’t confirm removal. The statement is still shown. Check your connection and refresh before retrying.');
+    } finally {
+      flight.current = false;
+      setBusy(false);
+    }
+  }
+
+  return <Screen backdrop="home" header={<ScreenHeader title="Statement history" subtitle={subtitle} onBack={busy ? undefined : onBack} />} refreshControl={busy ? undefined : refreshControl}>
+    {removed ? <FeedbackNotice title="Statement removed" message={formatMonth(removed) + ' was removed from this account.'} tone="success" /> : null}
     <LoadBoundary state={state} loadingLabel="Loading statement history" failureTitle="Couldn’t load statement history"
       empty={!state.data?.statements.length} emptyTitle={state.data === null ? 'Account unavailable' : 'No imported statements'}
       emptyMessage="Imported periods will appear when available for this account." onRetry={refresh}>
@@ -51,7 +89,15 @@ export function AccountStatementHistoryView({ identity, client, onBack, onPdf, o
           const filter = statementLedgerScope(identity, statement.month, createTransactionFilter(statement.month));
           if (filter) { setSelected(undefined); onLedger(filter); }
         }} />
+        <ActionButton label="Delete statement" variant="danger" disabled={!!state.failure || state.activity !== 'idle'}
+          onPress={() => { setSelected(undefined); setFailure(undefined); setPending(statement); }} />
       </> : <FeedbackNotice title="This statement is no longer available" />}
     </BottomSheet> : null}
+    {pending ? <ConfirmationSheet visible title={'Delete ' + formatMonth(pending.month) + ' statement?'} subtitle={subtitle}
+      confirmLabel="Delete statement" danger busy={busy}
+      onCancel={() => { if (!flight.current) setPending(undefined); }} onConfirm={() => { void removeStatement(); }}>
+      <FeedbackNotice title="This can’t be undone" message="This removes imported statement records for this account and month, their associated transactions and any retained statement PDFs. Your displayed balance may change to the latest remaining statement." tone="warning" />
+      {failure ? <FeedbackNotice title="Statement removal wasn’t confirmed" message={failure} /> : null}
+    </ConfirmationSheet> : null}
   </Screen>;
 }

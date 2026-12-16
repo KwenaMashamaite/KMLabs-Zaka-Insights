@@ -1,4 +1,4 @@
-import { confirmedImportedRemoval, importedAccountPath } from '../viewmodels/importedAccountRemoval';
+import { confirmedImportedRemoval, importedAccountPath, importedStatementRemovalPath } from '../viewmodels/importedAccountRemoval';
 import type { TransactionAccount } from '../../transactions/models/TransactionAccount';
 import type { ApiHttpClient } from '../../../shared/http/ApiHttpClient';
 import { ApiHttpError } from '../../../shared/http/ApiHttpError';
@@ -14,6 +14,14 @@ export class AccountDetailsClient {
     const response = await this.http.request(path, 'DELETE', undefined, signal);
     if (!response.ok) throw new ApiHttpError('Could not confirm account removal.', response.status);
     if (!confirmedImportedRemoval(response.body)) throw new Error('Account removal was not confirmed.');
+  }
+
+  public async removeStatement(account: AccountIdentity, month: string, signal: AbortSignal): Promise<void> {
+    const path = importedStatementRemovalPath(account, month);
+    if (!path) throw new Error('Statement identity is unavailable.');
+    const response = await this.http.request(path, 'DELETE', undefined, signal);
+    if (!response.ok) throw new ApiHttpError('Could not confirm statement removal.', response.status);
+    if (!confirmedImportedRemoval(response.body)) throw new Error('Statement removal was not confirmed.');
   }
 
   public async rename(account: AccountIdentity, draft: string, signal: AbortSignal): Promise<TransactionAccount> {

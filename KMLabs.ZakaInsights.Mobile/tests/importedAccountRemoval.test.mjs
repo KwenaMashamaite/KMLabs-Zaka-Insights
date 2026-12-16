@@ -8,3 +8,12 @@ test('imported account removal encodes the exact provider and identifier and req
   assert.equal(confirmedImportedRemoval('{"success":true}'), true);
   assert.equal(confirmedImportedRemoval('{"success":"true"}'), false);
 });
+
+test('statement deletion encodes the account and selects only a valid calendar month', async () => {
+  const { importedStatementRemovalPath } = await import('../src/features/accounts/viewmodels/importedAccountRemoval.ts');
+  const scope = { provider: 'Capitec', accountNumber: '002 / 034' };
+  assert.equal(importedStatementRemovalPath(scope, '2026-09'), '/api/financial-data/providers/Capitec/accounts/002%20%2F%20034/statements/2026/9');
+  assert.equal(importedStatementRemovalPath(scope, '2026-13'), undefined);
+  assert.equal(importedStatementRemovalPath(scope, '2026-09-01'), undefined);
+  assert.equal(importedStatementRemovalPath(scope, '0000-10'), undefined);
+});
