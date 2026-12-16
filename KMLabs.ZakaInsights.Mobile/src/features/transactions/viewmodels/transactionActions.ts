@@ -1,6 +1,5 @@
 import type { TransactionRecord } from '../models/TransactionApiTypes';
-import type { ITransactionsApiClient } from '../services/ITransactionsApiClient';
-import { absoluteAmountFor, monthEnd, monthStart } from './transactionFormatting';
+import { absoluteAmountFor } from './transactionFormatting';
 
 export type TransactionAction = 'split' | 'splitLines' | 'editSplitLine' | 'description' | 'name' | 'category' | 'history' | 'details' | 'revertDescription' | 'revertCategory';
 export type TransactionActionRoute = 'Split' | 'EditDescription' | 'EditName' | 'ChangeCategory' | 'OverrideHistory' | 'Details';
@@ -43,25 +42,4 @@ function actionRoute(action: TransactionAction): TransactionActionRoute | undefi
 export function transactionActionDestination(action: TransactionAction, transaction: TransactionRecord): { route: TransactionActionRoute; transaction: TransactionRecord } | undefined {
   const route = actionRoute(action);
   return route ? { route, transaction } : undefined;
-}
-
-export async function loadTransactionSplitLines(
-  client: Pick<ITransactionsApiClient, 'queryTransactions'>,
-  parent: TransactionRecord,
-  signal: AbortSignal,
-): Promise<TransactionRecord[]> {
-  const result = await client.queryTransactions([{
-    provider: parent.provider,
-    filter: {
-      accountNumbers: [parent.accountNumber],
-      fromDate: monthStart(parent.date.slice(0, 7)),
-      toDate: monthEnd(parent.date.slice(0, 7)),
-      sort: { sortBy: 1, direction: 1 },
-    },
-  }], signal);
-
-  return result.transactions
-    .filter((item) => item.provider.toLowerCase() === parent.provider.toLowerCase()
-      && item.accountNumber === parent.accountNumber && item.parentTransactionId === parent.id)
-    .sort((left, right) => left.id - right.id);
 }

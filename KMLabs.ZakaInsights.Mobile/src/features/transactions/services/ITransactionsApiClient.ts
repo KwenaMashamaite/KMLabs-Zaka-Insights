@@ -44,6 +44,7 @@ export interface ITransactionsApiClient {
   updateName(provider: string, transactionId: number, request: UpdateNameRequest, signal: AbortSignal): Promise<void>;
   updateCategoryOverride(provider: string, transactionId: number, request: UpdateCategoryOverrideRequest, signal: AbortSignal): Promise<TransactionRecord>;
   removeCategoryOverride(provider: string, transactionId: number, applyToMatchingTransactions: boolean, signal: AbortSignal): Promise<TransactionRecord>;
+  getSplit(provider: string, transactionId: number, signal: AbortSignal): Promise<TransactionRecord[]>;
   saveSplit(provider: string, transactionId: number, request: SaveSplitRequest, signal: AbortSignal): Promise<void>;
   updateSplitLine(provider: string, transactionId: number, request: SaveSplitChildRequest, signal: AbortSignal): Promise<TransactionRecord>;
   removeSplit(provider: string, transactionId: number, signal: AbortSignal): Promise<void>;
@@ -53,6 +54,7 @@ export interface ITransactionsApiClient {
   deleteGroupingCategory(id: number, signal: AbortSignal): Promise<void>;
   getGroupingCategoryRules(id: number, signal: AbortSignal): Promise<GroupingCategoryRule[]>;
   queryGroupingCategory(id: number, filter: TransactionFilter, signal: AbortSignal): Promise<TransactionQueryResult>;
+  getCategoryOptions(signal: AbortSignal, provider?: string): Promise<TransactionCategoryRuleOptions[]>;
   getCategoryRuleOptions(signal: AbortSignal): Promise<TransactionCategoryRuleOptions[]>;
   getCustomCategories(signal: AbortSignal): Promise<CustomTransactionCategory[]>;
   createCustomCategory(name: string, signal: AbortSignal): Promise<CustomTransactionCategory>;

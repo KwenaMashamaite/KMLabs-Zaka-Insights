@@ -135,9 +135,11 @@ export function TransactionsLedgerView({ client, navigation, filter, routeKey }:
       {sheet.transaction ? (
         <TransactionActionSheet key={ledgerRowKey(sheet.transaction)} client={client} transaction={sheet.transaction}
           onClose={() => sheet.close()}
-          onNavigate={(route, transaction) => {
+          onNavigate={(route, transaction, split) => {
             sheet.close(false);
-            if (route === 'EditName' || route === 'EditDescription' || route === 'ChangeCategory' || route === 'Split') {
+            if (route === 'Split') {
+              navigation.navigate(route, { transaction, originRouteKey: routeKey, split });
+            } else if (route === 'EditName' || route === 'EditDescription' || route === 'ChangeCategory') {
               navigation.navigate(route, { transaction, originRouteKey: routeKey });
             } else {
               navigation.navigate(route, { transaction });

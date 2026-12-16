@@ -101,15 +101,23 @@ namespace KMLabs.ZakaInsights.Application.Interfaces
             CapitecBankTransactionFilter filter,
             CancellationToken ct = default);
 
+        /// <summary>Gets the split family for an owned transaction without loading the account ledger.</summary>
+        /// <param name="transactionId">The imported transaction or one of its split children.</param>
+        /// <param name="ct">A token used to cancel the request.</param>
+        /// <returns>The owned parent transaction and its current split lines.</returns>
+        Task<IReadOnlyList<CapitecBankTransaction>> GetTransactionSplitAsync(int transactionId, CancellationToken ct = default);
+
         /// <summary>Splits an authoritative imported transaction into independently managed children.</summary>
         /// <param name="transactionId">The imported parent transaction identifier.</param>
         /// <param name="children">The child descriptions, amounts and categories.</param>
         /// <param name="ct">A token used to cancel the request.</param>
+        /// <param name="expectUnsplit">True to reject creation when the transaction already has split lines.</param>
         /// <returns>The created child transactions.</returns>
         Task<IReadOnlyList<CapitecBankTransaction>> SaveTransactionSplitAsync(
             int transactionId,
             IReadOnlyList<SaveZInTransactionSplitChildRequest> children,
-            CancellationToken ct = default);
+            CancellationToken ct = default,
+            bool expectUnsplit = false);
 
         /// <summary>Updates one child transaction while preserving its parent's split total and direction.</summary>
         /// <param name="transactionId">The split child transaction identifier.</param>
@@ -291,8 +299,9 @@ namespace KMLabs.ZakaInsights.Application.Interfaces
         /// Provides Capitec transaction categories for spend matching.
         /// </summary>
         /// <param name="ct">A token used to cancel the request.</param>
+        /// <param name="includeOverrides">Include category names applied as transaction overrides.</param>
         /// <returns>The imported Capitec transaction categories.</returns>
-        Task<IReadOnlyList<string>> GetTransactionCategoriesAsync(CancellationToken ct = default);
+        Task<IReadOnlyList<string>> GetTransactionCategoriesAsync(CancellationToken ct = default, bool includeOverrides = false);
 
         /// <summary>
         /// Provides Capitec transaction descriptions for spend matching.

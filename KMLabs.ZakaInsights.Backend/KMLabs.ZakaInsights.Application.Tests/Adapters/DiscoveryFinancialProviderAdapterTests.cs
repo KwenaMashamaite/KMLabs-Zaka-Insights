@@ -365,7 +365,7 @@ public sealed class DiscoveryFinancialProviderAdapterTests
             [new SaveZInTransactionSplitChildRequest("Child", 100m, "Purchase")]);
         var updateRequest = new UpdateZInSplitTransactionRequest("Updated", 100m, "Purchase");
         var child = CreateTransaction(2, 100m, false) with { ParentTransactionId = 1 };
-        _bankService.SaveTransactionSplitAsync(1, saveRequest.Children, Arg.Any<CancellationToken>())
+        _bankService.SaveTransactionSplitAsync(1, saveRequest.Children, Arg.Any<CancellationToken>(), false)
             .Returns([child]);
         _bankService.UpdateSplitTransactionAsync(2, updateRequest, Arg.Any<CancellationToken>())
             .Returns(child);

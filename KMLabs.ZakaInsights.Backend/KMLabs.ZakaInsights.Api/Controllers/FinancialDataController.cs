@@ -1,5 +1,6 @@
 using KMLabs.ZakaInsights.Api.Models;
 using KMLabs.ZakaInsights.Application.Interfaces;
+using KMLabs.ZakaInsights.Application.Exceptions;
 using KMLabs.ZakaInsights.DTOs.Categorization;
 using KMLabs.ZakaInsights.DTOs.Financial;
 using Microsoft.AspNetCore.Authorization;
@@ -246,6 +247,24 @@ namespace KMLabs.ZakaInsights.Api.Controllers
             return Ok(result);
         }
 
+        /// <summary>Gets the split family for an owned transaction without loading the account ledger.</summary>
+        /// <param name="provider">The financial provider identifier.</param>
+        /// <param name="transactionId">The imported transaction or one of its split children.</param>
+        /// <param name="ct">A token used to cancel the request.</param>
+        /// <returns>The owned parent transaction and its current split lines.</returns>
+        [HttpGet("providers/{provider}/transactions/{transactionId:int}/split")]
+        public async Task<IActionResult> GetTransactionSplit(string provider, int transactionId, CancellationToken ct)
+        {
+            var records = await _financialDataService.GetTransactionSplitAsync(provider, transactionId, ct);
+            if (records.Count == 0)
+            {
+                return NotFound(ApiResponse<object>.ErrorResponse("The selected transaction could not be found."));
+            }
+
+            return Ok(ApiResponse<IReadOnlyList<ZInTransaction>>.SuccessResponse(
+                "Transaction split retrieved successfully.", records));
+        }
+
         /// <summary>
         /// Creates or replaces the child transactions for an imported parent transaction.
         /// </summary>
@@ -261,15 +280,22 @@ namespace KMLabs.ZakaInsights.Api.Controllers
             [FromBody] SaveZInTransactionSplitRequest request,
             CancellationToken ct)
         {
-            var children = await _financialDataService.SaveTransactionSplitAsync(
-                provider,
-                transactionId,
-                request,
-                ct);
-            var result = ApiResponse<IReadOnlyList<ZInTransaction>>.SuccessResponse(
-                "Transaction split saved successfully.",
-                children);
-            return Ok(result);
+            try
+            {
+                var children = await _financialDataService.SaveTransactionSplitAsync(
+                    provider,
+                    transactionId,
+                    request,
+                    ct);
+                var result = ApiResponse<IReadOnlyList<ZInTransaction>>.SuccessResponse(
+                    "Transaction split saved successfully.",
+                    children);
+                return Ok(result);
+            }
+            catch (TransactionSplitConflictException ex)
+            {
+                return Conflict(ApiResponse<object>.ErrorResponse(ex.Message));
+            }
         }
 
         /// <summary>

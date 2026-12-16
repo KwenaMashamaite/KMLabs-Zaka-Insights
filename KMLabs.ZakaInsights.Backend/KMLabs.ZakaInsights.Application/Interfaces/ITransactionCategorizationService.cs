@@ -37,6 +37,12 @@ namespace KMLabs.ZakaInsights.Application.Interfaces
             ZInTransactionFilter filter,
             CancellationToken ct = default);
 
+        /// <summary>Gets the category choices without transaction description data.</summary>
+        /// <param name="provider">The requested provider, or null for all providers.</param>
+        /// <param name="ct">A token used to cancel the request.</param>
+        /// <returns>The scoped category choices for the current user.</returns>
+        Task<IReadOnlyList<TransactionCategoryRuleOptions>> GetRuleCategoryOptionsAsync(string? provider, CancellationToken ct = default);
+
         /// <summary>
         /// Provider-specific transaction values that can be used in category rules.
         /// </summary>

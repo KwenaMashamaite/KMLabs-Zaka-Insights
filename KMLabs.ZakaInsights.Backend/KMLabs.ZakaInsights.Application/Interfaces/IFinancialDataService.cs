@@ -141,6 +141,14 @@ namespace KMLabs.ZakaInsights.Application.Interfaces
             ZInMultiProviderTransactionQueryRequest request,
             CancellationToken ct = default);
 
+        /// <summary>Gets the split family for an owned transaction without loading the account ledger.</summary>
+        /// <param name="provider">The financial provider identifier.</param>
+        /// <param name="transactionId">The imported transaction or one of its split children.</param>
+        /// <param name="ct">A token used to cancel the request.</param>
+        /// <returns>The owned parent transaction and its current split lines.</returns>
+        Task<IReadOnlyList<ZInTransaction>> GetTransactionSplitAsync(
+            string provider, int transactionId, CancellationToken ct = default);
+
         /// <summary>Splits an imported transaction into two or more reportable child transactions.</summary>
         Task<IReadOnlyList<ZInTransaction>> SaveTransactionSplitAsync(
             string provider,

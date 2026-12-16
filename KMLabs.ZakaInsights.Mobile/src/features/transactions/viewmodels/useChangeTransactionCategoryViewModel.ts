@@ -23,7 +23,7 @@ export function useChangeTransactionCategoryViewModel(client: ITransactionsApiCl
     setLoadFailure(null);
     await loadRequest.run(async (signal) => {
       try {
-        const options = await client.getCategoryRuleOptions(signal);
+        const options = await client.getCategoryOptions(signal, transaction.provider);
         if (!signal.aborted) {
           setCategoryOptions(providerCategoryOptions(transaction.provider, options));
           setCategoriesLoaded(true);

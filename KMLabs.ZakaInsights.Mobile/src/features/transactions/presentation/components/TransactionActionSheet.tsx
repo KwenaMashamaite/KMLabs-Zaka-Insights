@@ -10,8 +10,10 @@ import { FeedbackNotice } from '../../../../shared/feedback/FeedbackNotice';
 import { useAppTheme } from '../../../../theme/AppThemeProvider';
 import { spacing, typography } from '../../../../theme/layoutTokens';
 import { TransactionRecord } from '../../models/TransactionApiTypes';
+import type { TransactionSplit } from '../../models/TransactionSplit';
+import { loadTransactionSplit } from '../../viewmodels/transactionSplitLoading';
 import { ITransactionsApiClient } from '../../services/ITransactionsApiClient';
-import { availableTransactionActions, loadTransactionSplitLines, transactionActionDestination, TransactionAction, TransactionActionRoute } from '../../viewmodels/transactionActions';
+import { availableTransactionActions, transactionActionDestination, TransactionAction, TransactionActionRoute } from '../../viewmodels/transactionActions';
 import { useTransactionActionsViewModel } from '../../viewmodels/useTransactionActionsViewModel';
 import { useTransactionRequestState } from '../../viewmodels/useTransactionRequestState';
 import { formatDate, formatMoney } from '../../viewmodels/transactionFormatting';
@@ -23,7 +25,7 @@ interface TransactionActionSheetProps {
   client: ITransactionsApiClient;
   transaction: TransactionRecord;
   onClose: () => void;
-  onNavigate: (route: TransactionActionRoute, transaction: TransactionRecord) => void;
+  onNavigate: (route: TransactionActionRoute, transaction: TransactionRecord, split?: TransactionSplit) => void;
   onUpdated: (transaction: TransactionRecord, kind: TransactionChangeKind) => void;
 }
 
@@ -34,7 +36,8 @@ export function TransactionActionSheet({ client, transaction, onClose, onNavigat
   const [selected, setSelected] = useState(transaction);
   const [page, setPage] = useState<SheetPage>('actions');
   const [matching, setMatching] = useState(false);
-  const [lines, setLines] = useState<TransactionRecord[]>([]);
+  const [split, setSplit] = useState<TransactionSplit>();
+  const lines = split?.lines ?? [];
   const request = useTransactionRequestState();
   const viewModel = useTransactionActionsViewModel(client, selected);
   const busy = useRef(false);
@@ -50,9 +53,9 @@ export function TransactionActionSheet({ client, transaction, onClose, onNavigat
     }
     busy.current = true;
     setPage('lines');
-    const result = await request.run((signal) => loadTransactionSplitLines(client, selected, signal));
+    const result = await request.run((signal) => loadTransactionSplit(client, selected, signal));
     if (result) {
-      setLines(result);
+      setSplit(result);
     }
     busy.current = false;
   };
@@ -60,7 +63,7 @@ export function TransactionActionSheet({ client, transaction, onClose, onNavigat
   const handleAction = (action: TransactionAction) => {
     const destination = transactionActionDestination(action, selected);
     if (destination) {
-      onNavigate(destination.route, destination.transaction);
+      onNavigate(destination.route, destination.transaction, destination.route === 'Split' ? split : undefined);
     } else if (action === 'splitLines') {
       void openLines();
 
