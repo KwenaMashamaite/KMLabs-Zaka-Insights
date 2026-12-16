@@ -1,6 +1,10 @@
 using KMLabs.ZakaInsights.Agents.Context;
 using KMLabs.ZakaInsights.Agents.Interfaces;
 using KMLabs.ZakaInsights.Agents.Models;
+using KMLabs.ZakaInsights.Agents.Options;
+using KMLabs.ZakaInsights.Agents.Services;
+using KMLabs.ZakaInsights.Application.Interfaces;
+using Microsoft.Extensions.Options;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
@@ -93,6 +97,26 @@ public sealed class RollingSummaryChatContextTests
             Assert.That(failed[0].Text, Does.Not.StartWith("Earlier conversation excerpts"));
             Assert.That(failed[^1], Is.SameAs(selection.History[^1]));
             Assert.That(removed, Is.Empty);
+        });
+    }
+
+    [Test]
+    public async Task GetAsync_ExplicitHostAllowListExcludesRollingStrategy_EffectiveSelectionRemainsOff()
+    {
+        var user = Substitute.For<IUserSettingsService>();
+        user.GetChatContextStrategyKeyAsync().Returns("rolling-summary");
+        var options = Substitute.For<IOptionsMonitor<ChatContextOptions>>();
+        options.CurrentValue.Returns(new ChatContextOptions { Enabled = true, AllowedStrategyKeys = ["sliding-window"] });
+        var checkpoints = Substitute.For<IChatContextCheckpointStore>();
+        var manager = new ChatContextManager(user, options, [new SlidingWindowChatContextStrategy(), CreateStrategy(checkpoints)]);
+
+        var settings = await manager.GetAsync(CancellationToken.None);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(settings.SelectedStrategyKey, Is.EqualTo("rolling-summary"));
+            Assert.That(settings.EffectiveStrategyKey, Is.EqualTo("off"));
+            Assert.That(settings.AvailableStrategies.Select(item => item.Key), Is.EqualTo(new[] { "off", "sliding-window" }));
         });
     }
 
