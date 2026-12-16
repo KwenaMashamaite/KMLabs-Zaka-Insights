@@ -18,10 +18,15 @@ export function savedTranscriptTurns(chat: SavedFinancialChat): FinancialChatTur
       const imageNames = Array.isArray(message.images) ? message.images.flatMap((item) =>
         typeof item?.fileName === 'string' && item.fileName.trim() ? [item.fileName] : []) : [];
       turns.push({ id: turns.length + 1, state: 'answered', message: message.text, ...(imageNames.length ? { imageNames } : {}) });
-    } else if (message.response && typeof message.response.summary === 'string') {
+    } else {
+      const response = message.response && typeof message.response.summary === 'string' && message.response.summary.trim()
+        ? message.response : undefined;
+      const legacy = !response && typeof message.text === 'string' && message.text.trim() ? message.text : undefined;
+      if (!response && !legacy) continue;
+      const answer = response ? { response } : { legacyAssistantText: legacy };
       const previous = turns.at(-1);
-      if (previous && !previous.response) previous.response = message.response;
-      else turns.push({ id: turns.length + 1, state: 'answered', message: '', response: message.response, assistantOnly: true });
+      if (previous && !previous.assistantOnly && !previous.response && !previous.legacyAssistantText) Object.assign(previous, answer);
+      else turns.push({ id: turns.length + 1, state: 'answered', message: '', assistantOnly: true, ...answer });
     }
   }
   return turns;
