@@ -1,4 +1,4 @@
-import { ChatComposerLayout, ChatImagePreview } from 'kmlabs.components.reactnative';
+import { ChatComposerLayout, ChatImagePreview, MessageBubble } from 'kmlabs.components.reactnative';
 import { ErrorNotice } from '../../../shared/feedback/ErrorNotice';
 import { financialChatProductName } from '../models/financialChatIdentity';
 import { canPasteChatImage, pasteChatImage } from '../services/pasteChatImage';
@@ -7,7 +7,6 @@ import { LegacyAssistantText } from './LegacyAssistantText';
 import { ChatIconButton } from './ChatIconButton';
 import { ChatDictationOverlay } from './ChatDictationOverlay';
 import { appendChatDictation, planChatDictation } from '../models/chatDictation';
-import { ControlIcon } from '../../../shared/components/ControlIcon';
 import { SavedConversationsView } from './SavedConversationsView';
 import { savedTranscriptTurns } from '../viewmodels/savedFinancialChat';
 import type { SavedFinancialChat } from '../models/SavedFinancialChat';
@@ -24,8 +23,7 @@ import { ConfirmationSheet } from '../../../shared/components/ConfirmationSheet'
 import { Panel } from '../../../shared/components/Panel';
 import { Screen } from '../../../shared/components/Screen';
 import { ChatTopBar } from './ChatTopBar';
-import * as SecureStore from 'expo-secure-store';
-import { Toggle } from '../../../shared/components/Toggle';
+import { readChatActivityPreference } from '../services/chatActivityPreference';
 import { SheetAction } from '../../../shared/components/SheetAction';
 import { TextField } from '../../../shared/components/TextField';
 import { FeedbackNotice } from '../../../shared/feedback/FeedbackNotice';
@@ -36,9 +34,6 @@ import { spacing, typography } from '../../../theme/layoutTokens';
 import type { FinancialChatClient } from '../services/FinancialChatClient';
 import { financialConversationSession } from '../viewmodels/financialConversationSession';
 import { resolveFinancialChatOpening } from '../viewmodels/resolveFinancialChatOpening';
-
-const activityPreferenceKey = 'financial_chat_show_activity';
-const prompts = ['Where did my money go last month?', 'How is my budget doing?', 'Compare my last two months of spending.'];
 
 export function FinancialChatView({ client, onRelated, onOpenRecord }: { client: FinancialChatClient; onRelated: (destination: FinancialDestination) => void;
   onOpenRecord?: (destination: FinancialChatRecordDestination) => Promise<boolean> }) {
@@ -63,21 +58,16 @@ export function FinancialChatView({ client, onRelated, onOpenRecord }: { client:
     return () => controller.abort();
   }, [client, conversation]));
 
-  useEffect(() => {
+  useFocusEffect(useCallback(() => {
     let active = true;
-    void SecureStore.getItemAsync(activityPreferenceKey).then((value) => {
+    void readChatActivityPreference().then((value) => {
       if (!active) return;
-      showActivityRef.current = value === 'true';
-      setShowActivity(showActivityRef.current);
+      showActivityRef.current = value;
+      setShowActivity(value);
     }).catch(() => {});
     return () => { active = false; };
-  }, []);
+  }, [showActivityRef]));
 
-  function toggleActivity(value: boolean) {
-    showActivityRef.current = value;
-    setShowActivity(value);
-    void SecureStore.setItemAsync(activityPreferenceKey, String(value)).catch(() => {});
-  }
   const turns = useSyncExternalStore(conversation.subscribe, conversation.snapshot, conversation.snapshot);
   const pending = useSyncExternalStore(conversation.subscribe, conversation.pendingSnapshot, conversation.pendingSnapshot);
   const [draft, setDraft] = useState('');
@@ -304,12 +294,21 @@ export function FinancialChatView({ client, onRelated, onOpenRecord }: { client:
       }
     }} />;
 
+  const chatTitle = activeSaved?.title || 'New chat';
+  const newChatDisabled = picking || waiting || pending.length > 0;
+  const historyDisabled = newChatDisabled || conversation.needsReconciliation();
+  const openNewChat = () => { ++openingIntent.current; setNewChat(true); };
+  const openSavedChats = () => { ++openingIntent.current; clearPreviews(); setHistoryOpen(true); };
+  const header = settings.data === true && !historyDisabled
+    ? <View style={styles.conversationHeader}>
+      <ChatTopBar title={chatTitle} onNewChat={openNewChat} onOpenList={openSavedChats} />
+    </View>
+    : <ChatTopBar title={chatTitle} actions={
+      <ChatIconButton label="New chat" icon="plus" disabled={newChatDisabled} onPress={openNewChat} />
+    } />;
+
   return (
-    <Screen backdrop="home" scroll={false} header={<ChatTopBar title={activeSaved?.title || 'Chat'}
-      actions={<View style={styles.actions}>
-        <ChatIconButton label="New chat" icon="plus" disabled={picking || waiting || pending.length > 0} onPress={() => { ++openingIntent.current; setNewChat(true); }} />
-        {settings.data === true ? <ChatIconButton label="Saved chats" icon="history" disabled={waiting || picking || pending.length > 0 || conversation.needsReconciliation()} onPress={() => { ++openingIntent.current; clearPreviews(); setHistoryOpen(true); }} /> : null}
-      </View>} />}
+    <Screen backdrop="home" scroll={false} header={header}
       footer={<View style={{ gap: spacing.xs }}>
         {attachError ? <FeedbackNotice title={attachError} compact /> : null}
         {images.length ? <ScrollView horizontal keyboardShouldPersistTaps="handled" contentContainerStyle={styles.actions}>
@@ -333,11 +332,6 @@ export function FinancialChatView({ client, onRelated, onOpenRecord }: { client:
 
       <ScrollView ref={scroll} refreshControl={refreshControl} contentContainerStyle={styles.stack}
         keyboardShouldPersistTaps="handled" onContentSizeChange={() => { if (turns.length) scroll.current?.scrollToEnd(); }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm }}>
-          <Text style={[typography.caption, { color: colors.muted }]}>Show assistant activity</Text>
-          <Toggle accessibilityLabel="Show assistant activity" accessibilityHint={`Show what ${assistantName} is checking as it responds`}
-            value={showActivity} onValueChange={toggleActivity} />
-        </View>
         {conversation.needsReconciliation() ? <FeedbackNotice title="Check the previous response"
           message="Chat could not confirm that the last request stopped."
           actionLabel="Check status" onAction={conversation.stop} /> : null}
@@ -359,12 +353,9 @@ export function FinancialChatView({ client, onRelated, onOpenRecord }: { client:
           actionLabel="Try again" onAction={refresh} /> : null}
         {restricted ? <FeedbackNotice title="Chat is unavailable for this account"
           message="Your message is still here. You can go back to More or edit the draft." variant="panel" /> : null}
-        {!turns.length ? <View style={styles.stack}>
-          <ControlIcon name="chat" color={colors.muted} />
-          <Text accessibilityRole="header" style={[typography.contentHeading, { color: colors.text }]}>What would you like to know?</Text>
-          <Text style={[typography.body, { color: colors.muted }]}>Ask {assistantName} about your accounts, spending, transactions, or financial patterns.</Text>
-          {prompts.map((prompt) => <SheetAction key={prompt} label={prompt} icon="chat" onPress={() => { ++openingIntent.current; currentDraft.current = prompt; setDraft(prompt); }} />)}
-        </View> : null}
+        {!turns.length && !openingChat && !restricted ? <MessageBubble role="assistant"
+          text={`Hi, I’m ${assistantName}. Ask me about your accounts, spending, budgets or financial patterns.`}
+          attachments={[]} links={[]} onOpenImage={() => {}} userName="" /> : null}
         {turns.map((turn) => <View key={turn.id} style={styles.stack}>
           {!turn.assistantOnly ? <Panel style={styles.user}><Text style={[typography.caption, { color: colors.muted }]}>You</Text>
             {turn.message ? <Text selectable style={[typography.body, { color: colors.text }]}>{turn.message}</Text> : null}
@@ -437,6 +428,7 @@ export function FinancialChatView({ client, onRelated, onOpenRecord }: { client:
 }
 
 const styles = StyleSheet.create({
+  conversationHeader: { paddingHorizontal: spacing.screen, paddingVertical: spacing.sm },
   stack: { gap: spacing.md, paddingBottom: spacing.sm }, composer: { borderRadius: 14, padding: spacing.xs }, composerRow: { gap: spacing.xs },
   input: { flexGrow: 1, flexShrink: 1, minWidth: 0 }, textInput: { minHeight: 40, maxHeight: 96 },
   thumbnail: { width: 94, height: 76, borderRadius: 8 },

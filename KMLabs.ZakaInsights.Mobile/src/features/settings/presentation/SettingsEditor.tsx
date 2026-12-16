@@ -3,7 +3,7 @@ import { SettingsPanelFrame } from './SettingsPanelFrame';
 import { fieldHelp, settingHelp } from './SettingsInformation';
 import { BudgetDeliveryValidationError } from '../services/SettingsReadClient';
 import { usePreventRemove } from '@react-navigation/native';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useRef, useState, type ReactNode } from 'react';
 import { loadFailureCopy } from '../../../shared/feedback/FeedbackNotice';
 import { LoadBoundary } from '../../../shared/feedback/LoadBoundary';
 import { classifyLoadFailure } from '../../../shared/feedback/LoadController';
@@ -13,8 +13,9 @@ import type { PreferenceField, PreferenceValues, SettingsEditorDefinition } from
 import type { SettingsReadClient } from '../services/SettingsReadClient';
 import { applyPreferenceDraft, preferenceValue, preferenceValueError } from '../viewmodels/preferenceDraft';
 
-export function SettingsEditor({ client, definition, onBack, onReportSections }: {
+export function SettingsEditor({ client, definition, onBack, onReportSections, additionalSettings }: {
   client: SettingsReadClient; definition: SettingsEditorDefinition; onBack: () => void; onReportSections?: () => void;
+  additionalSettings?: ReactNode;
 }) {
   const [draft, setDraft] = useState<PreferenceValues>({});
   const [busy, setBusy] = useState(false);
@@ -75,6 +76,7 @@ export function SettingsEditor({ client, definition, onBack, onReportSections }:
     refresh={busy ? undefined : state.refresh} refreshControl={busy ? undefined : refreshControl}
     footer={<ActionButton label="Save preferences" onPress={() => void save()} loading={busy}
       disabled={!state.data || !!locked || !dirty || invalid || state.activity !== 'idle'} />}>
+    {additionalSettings}
     <LoadBoundary state={state} empty={false} loadingLabel="Loading preferences" failureTitle="Couldn’t load preferences"
       emptyTitle="No preferences" emptyMessage="" onRetry={refresh}>
       {path === 'budget-document-delivery' && typeof values.generatedReportEmailsEnabled === 'boolean' ? <SettingsNotice
