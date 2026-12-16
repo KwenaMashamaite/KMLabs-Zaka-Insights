@@ -1,3 +1,4 @@
+import { PetrolVehiclePanel } from './PetrolVehiclePanel';
 import { SegmentedTabs } from '../../../shared/components/SegmentedTabs';
 import { PetrolUsagePanel } from './PetrolUsagePanel';
 import { useCallback, useState } from 'react';
@@ -42,7 +43,7 @@ const money = (value: number | null | undefined) => typeof value === 'number' &&
 
 export function PetrolStatementView({ client, identity, onBack, onPdf }: PetrolStatementViewProps) {
   const { colors } = useAppTheme();
-  const [tab, setTab] = useState<'transactions' | 'usage' | 'statements'>('transactions');
+  const [tab, setTab] = useState<'transactions' | 'usage' | 'statements' | 'vehicle'>('transactions');
   const [sort, setSort] = useState<PetrolSort>('recent');
   const [draftSort, setDraftSort] = useState<PetrolSort>();
   const [selectedId, setSelectedId] = useState<number>();
@@ -68,9 +69,9 @@ export function PetrolStatementView({ client, identity, onBack, onPdf }: PetrolS
       <LoadBoundary state={state} loadingLabel="Loading petrol-card statement" failureTitle="Couldn’t load this statement" empty={!statement}
         emptyTitle="Petrol-card statement unavailable" emptyMessage="Return to Benefits to select another imported statement." onRetry={refresh}>
         {statement && card ? <View style={styles.stack}>
-          <SegmentedTabs<'transactions' | 'usage' | 'statements'> label="Petrol card views" compact value={tab} onChange={setTab}
-            options={[{ value: 'transactions', label: 'Transactions' }, { value: 'statements', label: 'Statements' }, { value: 'usage', label: 'Usage' }]} />
-          {tab === 'usage' ? <PetrolUsagePanel statements={card.statements} /> : tab === 'statements' ? <>
+          <SegmentedTabs<'transactions' | 'usage' | 'statements' | 'vehicle'> label="Petrol card views" compact value={tab} onChange={setTab}
+            options={[{ value: 'transactions', label: 'Transactions' }, { value: 'vehicle', label: 'Vehicle' }, { value: 'statements', label: 'Statements' }, { value: 'usage', label: 'Usage' }]} />
+          {tab === 'vehicle' ? <PetrolVehiclePanel statement={statement} /> : tab === 'usage' ? <PetrolUsagePanel statements={card.statements} /> : tab === 'statements' ? <>
             <Text accessibilityRole="header" style={[typography.contentHeading, { color: colors.text }]}>Statement history</Text>
             {[...card.statements].sort((a, b) => b.statementMonth.localeCompare(a.statementMonth)).map((item) => {
               const title = benefitStatementMonth(item.statementMonth);
