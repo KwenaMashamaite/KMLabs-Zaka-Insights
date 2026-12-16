@@ -81,7 +81,7 @@ public sealed class TransactionRuleWriteTests
         private readonly CapitecBankDbContext _capitec;
         private readonly DiscoveryBankDbContext _discovery;
         private readonly TransfersDbContext _transfers;
-        private readonly FinancialDataToolProvider _provider;
+        private readonly TransactionRulesToolProvider _provider;
 
         public Contexts(IFinancialDataService service)
         {

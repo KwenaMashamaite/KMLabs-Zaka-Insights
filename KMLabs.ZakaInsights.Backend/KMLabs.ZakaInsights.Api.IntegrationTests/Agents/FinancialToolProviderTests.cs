@@ -41,18 +41,25 @@ public sealed class FinancialToolProviderTests
     }
 
     [Test]
-    public void FinancialDataTools_Registered_ExposeReadOperations()
+    public void FinancialTools_Registered_SeparateResponsibilitiesWithoutChangingInventory()
     {
         var service = Substitute.For<IFinancialDataService>();
         var encryptor = new PlaintextTestDataEncryptor();
         using var capitec = new CapitecBankDbContext(new DbContextOptionsBuilder<CapitecBankDbContext>().Options, encryptor);
         using var discovery = new DiscoveryBankDbContext(new DbContextOptionsBuilder<DiscoveryBankDbContext>().Options, encryptor);
         using var transfers = new TransfersDbContext(new DbContextOptionsBuilder<TransfersDbContext>().Options, new PlaintextTestDataEncryptor());
-        var tools = new FinancialDataToolProvider(service, capitec, discovery, transfers).GetTools();
+        var transactions = new TransactionsToolProvider(service, capitec, discovery);
+        var rules = new TransactionRulesToolProvider(service, capitec, discovery, transfers);
+        var accounts = new AccountsToolProvider(service, capitec, discovery);
+        var tools = transactions.GetTools().Concat(rules.GetTools()).Concat(accounts.GetTools()).ToArray();
         Assert.Multiple(() =>
         {
-            Assert.That(tools.Count(tool => tool.Kind == AgentPermissionKind.Read), Is.EqualTo(5));
-            Assert.That(tools.Count(tool => tool.Kind == AgentPermissionKind.Write), Is.EqualTo(14));
+            Assert.That(transactions.GetTools().Count, Is.EqualTo(8));
+            Assert.That(rules.GetTools().Count, Is.EqualTo(11));
+            Assert.That(accounts.GetTools().Count, Is.EqualTo(4));
+            Assert.That(tools.Count(tool => tool.Kind == AgentPermissionKind.Read), Is.EqualTo(7));
+            Assert.That(tools.Count(tool => tool.Kind == AgentPermissionKind.Write), Is.EqualTo(16));
+            Assert.That(tools.Select(tool => tool.Function.Name), Is.Unique);
         });
     }
 

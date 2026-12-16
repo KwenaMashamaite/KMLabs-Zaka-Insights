@@ -5,7 +5,6 @@ using KMLabs.ZakaInsights.Agents.Tools;
 using KMLabs.ZakaInsights.Api.IntegrationTests.Support;
 using KMLabs.ZakaInsights.Application.Interfaces;
 using KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Context;
-using KMLabs.ZakaInsights.DataAccess.Transfers.Context;
 using KMLabs.ZakaInsights.DTOs.Financial;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.AI;
@@ -76,18 +75,14 @@ public sealed class AccountWriteToolTests
             new(new DbContextOptionsBuilder<CapitecBankDbContext>().Options, new PlaintextTestDataEncryptor());
         private readonly DiscoveryBankDbContext _discovery =
             new(new DbContextOptionsBuilder<DiscoveryBankDbContext>().Options, new PlaintextTestDataEncryptor());
-        private readonly TransfersDbContext _transfers =
-            new(new DbContextOptionsBuilder<TransfersDbContext>().Options, new PlaintextTestDataEncryptor());
 
         public IFinancialDataService Service { get; } = Substitute.For<IFinancialDataService>();
 
-        public AgentWriteContract Find(string operation) => new FinancialDataAccountsToolProvider(
-            new FinancialDataToolProvider(Service, _capitec, _discovery, _transfers)).GetTools()
+        public AgentWriteContract Find(string operation) => new AccountsToolProvider(Service, _capitec, _discovery).GetTools()
             .Single(tool => tool.Kind == AgentPermissionKind.Write && tool.OperationKey == operation).WriteContract!;
 
         public void Dispose()
         {
-            _transfers.Dispose();
             _discovery.Dispose();
             _capitec.Dispose();
         }

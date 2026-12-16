@@ -107,9 +107,9 @@ namespace KMLabs.ZakaInsights.Agents.Extensions
             services.AddScoped<DiscoveryBankToolProvider>();
             services.AddScoped<IAgentToolProvider>(provider => provider.GetRequiredService<DiscoveryBankToolProvider>());
             services.AddScoped<IAgentToolProvider, DiscoveryBankAccountsToolProvider>();
-            services.AddScoped<FinancialDataToolProvider>();
-            services.AddScoped<IAgentToolProvider>(provider => provider.GetRequiredService<FinancialDataToolProvider>());
-            services.AddScoped<IAgentToolProvider, FinancialDataAccountsToolProvider>();
+            services.AddScoped<IAgentToolProvider, TransactionsToolProvider>();
+            services.AddScoped<IAgentToolProvider, TransactionRulesToolProvider>();
+            services.AddScoped<IAgentToolProvider, AccountsToolProvider>();
             services.AddScoped<IAgentToolProvider, CategorizationToolProvider>();
             services.AddScoped<IAgentToolProvider, BudgetToolProvider>();
             services.AddScoped<IAgentToolProvider, SavingsToolProvider>();
