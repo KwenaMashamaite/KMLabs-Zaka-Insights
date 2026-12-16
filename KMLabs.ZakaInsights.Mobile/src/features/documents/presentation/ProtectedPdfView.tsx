@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { usePreventRemove } from '@react-navigation/native';
 import { useCallback, useRef, useState } from 'react';
 import { Platform, View } from 'react-native';
@@ -17,9 +18,9 @@ import { openNativePdf } from '../services/nativePdfActions';
 
 type PdfState = { kind: 'ready'; data: ArrayBuffer } | { kind: 'missing' | 'password' | 'denied' };
 
-export function ProtectedPdfView({ scope, title, subtitle, fileName, passwordClient, read, onBack }: {
+export function ProtectedPdfView({ scope, title, subtitle, fileName, passwordClient, read, onBack, actions }: {
   scope: string; title: string; subtitle?: string; fileName?: string; passwordClient: IUploadsApiClient;
-  read: (signal: AbortSignal) => Promise<ArrayBuffer | null>; onBack: () => void;
+  read: (signal: AbortSignal) => Promise<ArrayBuffer | null>; onBack: () => void; actions?: ReactNode;
 }) {
   const [password, setPassword] = useState(false);
   const [busy, setBusy] = useState<'preview' | 'share'>();
@@ -75,6 +76,7 @@ export function ProtectedPdfView({ scope, title, subtitle, fileName, passwordCli
       {state.data?.kind === 'denied' ? <FeedbackNotice title="You don’t have access to this PDF" /> : null}
       {state.data?.kind === 'ready' ? <FeedbackNotice title="Original password-protected PDF"
         message="Use your document password if your PDF viewer asks for it." tone="info" variant="panel" /> : null}
+      {state.data?.kind === 'ready' && !state.failure ? actions : null}
       {error ? <FeedbackNotice title="PDF action unavailable" message={error} /> : null}
     </LoadBoundary>
     {password ? <DocumentPasswordDialog client={passwordClient} required visible onCancel={() => setPassword(false)}
