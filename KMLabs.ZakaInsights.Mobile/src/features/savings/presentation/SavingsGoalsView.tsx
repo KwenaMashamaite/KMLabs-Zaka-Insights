@@ -1,3 +1,4 @@
+import { SavingsAllocationSheet } from './SavingsAllocationSheet';
 import { SavingsMonthlyTargets } from './SavingsMonthlyTargets';
 import { usePreventRemove } from '@react-navigation/native';
 import { ConfirmationSheet } from '../../../shared/components/ConfirmationSheet';
@@ -86,6 +87,8 @@ export function SavingsGoalDetailView({ client, id, accountKey, onEdit, onBack }
   const [confirm, setConfirm] = useState(false);
   const [closing, setClosing] = useState(false);
   const [failure, setFailure] = useState(false);
+  const [allocation, setAllocation] = useState<{ targetId?: number }>();
+  const [allocationSaved, setAllocationSaved] = useState<string>();
   const [closed, setClosed] = useState(false);
   const flight = useRef(false);
   usePreventRemove(closing, () => {});
@@ -132,9 +135,19 @@ export function SavingsGoalDetailView({ client, id, accountKey, onEdit, onBack }
             `Allocation budget · ${money(goal.allocationBudget)}`,
             `Auto-commit · ${goal.autoCommitAllocations ? 'Enabled' : 'Disabled'}`,
           ]} />
-          <SavingsMonthlyTargets goal={goal} client={client} refresh={refresh} />
+          {allocationSaved ? <FeedbackNotice title={allocationSaved} tone="success" /> : null}
+          {isEditableGoal(goal) ? <ActionButton label="Allocate savings" variant="secondary"
+            onPress={() => { setAllocationSaved(undefined); setAllocation({}); }} /> : null}
+          <SavingsMonthlyTargets goal={goal} client={client} refresh={refresh}
+            onAllocate={(targetId) => { setAllocationSaved(undefined); setAllocation({ targetId }); }} />
         </View> : null}
       </LoadBoundary>
+      {goal && allocation ? <SavingsAllocationSheet goal={goal} targetId={allocation.targetId} client={client} onCancel={() => setAllocation(undefined)}
+        onSaved={(acknowledged) => {
+          state.updateData(() => acknowledged);
+          setAllocation(undefined);
+          setAllocationSaved(acknowledged.savedAmount > goal.savedAmount ? 'Savings allocation committed' : 'Settings saved; no new amount was allocated');
+        }} /> : null}
       <ConfirmationSheet visible={confirm} title="Close this savings goal?" confirmLabel="Close goal" busy={closing}
         subtitle="Closing records the final balance and makes this goal read-only. It doesn’t move money from your bank account."
         onCancel={() => { if (!flight.current) setConfirm(false); }} onConfirm={() => { void closeGoal(); }}>

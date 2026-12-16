@@ -23,8 +23,8 @@ const money = new Intl.NumberFormat('en-ZA', { style: 'currency', currency: 'ZAR
 const months = new Intl.DateTimeFormat('en-ZA', { month: 'long', year: 'numeric', timeZone: 'UTC' });
 const monthLabel = (month: string) => months.format(new Date(month + '-01T12:00:00Z'));
 
-export function SavingsMonthlyTargets({ goal, client, refresh }: {
-  goal: SavingsGoal; client: ISavingsApiClient; refresh: () => void;
+export function SavingsMonthlyTargets({ goal, client, refresh, onAllocate }: {
+  goal: SavingsGoal; client: ISavingsApiClient; refresh: () => void; onAllocate?: (id: number) => void;
 }) {
   const { colors } = useAppTheme();
   const [selected, setSelected] = useState<SavingsTarget>();
@@ -100,6 +100,8 @@ export function SavingsMonthlyTargets({ goal, client, refresh }: {
       footer={<ActionButton label="Done" onPress={() => setSelected(undefined)} />}>
       <Text style={[typography.body, { color: colors.text }]}>{money.format(selected.savedAmount)} saved of {money.format(selected.targetAmount)}</Text>
       {editable ? <>
+        {onAllocate && goal.allocationBudget > 0 && selected.savedAmount < selected.targetAmount ? <SheetAction icon="wallet" label="Allocate to target"
+          onPress={() => { onAllocate(selected.id); setSelected(undefined); }} /> : null}
         {available.length ? <SheetAction icon="edit" label="Edit target" onPress={() => begin(selected)} /> : null}
         <ActionButton label="Remove target" variant="danger" onPress={() => { setRemove(selected); setSelected(undefined); setError(undefined); }} />
       </> : <FeedbackNotice title="This target is read-only" tone="info" />}
