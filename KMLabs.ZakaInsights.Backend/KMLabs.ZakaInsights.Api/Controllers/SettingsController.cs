@@ -4,6 +4,7 @@ using KMLabs.ZakaInsights.DTOs.Settings;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using KMLabs.ZakaInsights.Agents.Interfaces;
+using KMLabs.ZakaInsights.Agents.Services;
 using KMLabs.ZakaInsights.Application.Security;
 
 namespace KMLabs.ZakaInsights.Api.Controllers
@@ -304,6 +305,103 @@ namespace KMLabs.ZakaInsights.Api.Controllers
             {
                 return BadRequest(ApiResponse<object>.ErrorResponse(ex.Message));
             }
+        }
+
+        /// <summary>Gets the available, selected and effective context settings.</summary>
+        /// <param name="context">The configured Financial Chat context dependency.</param>
+        /// <param name="ct">Stops the settings query when cancelled.</param>
+        /// <returns>The authoritative settings envelope.</returns>
+        [HttpGet("ai/context")]
+        public async Task<IActionResult> GetChatContextSettings([FromServices] ChatContextManager context, CancellationToken ct)
+        {
+            var settings = await context.GetAsync(ct);
+            return Ok(ApiResponse<ChatContextSettings>.SuccessResponse("Chat context settings retrieved.", settings));
+        }
+
+        /// <summary>Sets a strategy available to the authenticated account.</summary>
+        /// <param name="request">The user-selected strategy key.</param>
+        /// <param name="context">The configured Financial Chat context dependency.</param>
+        /// <param name="ct">Stops the update when cancelled.</param>
+        /// <returns>Saved settings, or a validation error when host policy rejects the selection.</returns>
+        [HttpPut("ai/context")]
+        public async Task<IActionResult> UpdateChatContextSettings([FromBody] UpdateChatContextSettingsRequest request, [FromServices] ChatContextManager context, CancellationToken ct)
+        {
+            var settings = await context.TrySaveAsync(request.StrategyKey, ct);
+            if (settings is null)
+            {
+                return BadRequest(ApiResponse<ChatContextSettings>.ErrorResponse("Choose an available chat context strategy."));
+            }
+
+            return Ok(ApiResponse<ChatContextSettings>.SuccessResponse("Chat context settings updated.", settings));
+        }
+
+        /// <summary>Gets the saved preference and host availability.</summary>
+        /// <param name="provider">The configured Financial Chat dictation dependency.</param>
+        /// <param name="ct">Cancels the settings lookup.</param>
+        /// <returns>The account's existing preference without changing it.</returns>
+        [HttpGet("ai/dictation")]
+        public async Task<IActionResult> GetChatDictationSettings([FromServices] IChatDictationProvider provider, CancellationToken ct)
+        {
+            var enabled = provider.IsAvailable;
+            var autoSend = await _userSettingsService.IsChatDictationAutoSendEnabledAsync(ct);
+            var mode = autoSend ? ChatDictationSettings.Send : ChatDictationSettings.Review;
+            return Ok(ApiResponse<ChatDictationSettings>.SuccessResponse("Dictation preference retrieved.", new(enabled, mode)));
+        }
+
+        /// <summary>Updates the selected behavior for subsequent recordings.</summary>
+        /// <param name="request">The supported review or send mode.</param>
+        /// <param name="provider">The configured Financial Chat dictation dependency.</param>
+        /// <param name="ct">Cancels the settings update.</param>
+        /// <returns>The updated settings or a response explaining why the change was rejected.</returns>
+        [HttpPut("ai/dictation")]
+        public async Task<IActionResult> UpdateChatDictationSettings([FromBody] UpdateChatDictationSettingsRequest request, [FromServices] IChatDictationProvider provider, CancellationToken ct)
+        {
+            if (!provider.IsAvailable)
+            {
+                return BadRequest(ApiResponse<ChatDictationSettings>.ErrorResponse("Dictation is unavailable. The preference is unchanged."));
+            }
+
+            if (request.Mode is not (ChatDictationSettings.Review or ChatDictationSettings.Send))
+            {
+                return BadRequest(ApiResponse<ChatDictationSettings>.ErrorResponse("Choose a supported voice input behavior."));
+            }
+
+            await _userSettingsService.UpdateChatDictationAutoSendAsync(request.Mode == ChatDictationSettings.Send, ct);
+            return Ok(ApiResponse<ChatDictationSettings>.SuccessResponse("Dictation preference updated.", new(true, request.Mode)));
+        }
+
+        /// <summary>Gets the saved choice and whether retained conversations are available.</summary>
+        /// <param name="ct">Cancels the settings lookup.</param>
+        /// <returns>The account's preference without changing it.</returns>
+        [HttpGet("ai/opening")]
+        public async Task<IActionResult> GetChatOpeningSettings(CancellationToken ct)
+        {
+            var selected = await _userSettingsService.GetOpenLastChatAsync(ct);
+            var mode = selected switch
+            {
+                true => ChatOpeningSettings.LastChat,
+                false => ChatOpeningSettings.NewChat,
+                _ => ChatOpeningSettings.AppDefault
+            };
+            return Ok(ApiResponse<ChatOpeningSettings>.SuccessResponse("Chat opening preference retrieved.",
+                new(mode, _chatHistoryService.PersistentStorageEnabled)));
+        }
+
+        /// <summary>Saves the signed-in user's explicit choice for opening Financial Chat.</summary>
+        /// <param name="request">The new chat or last chat selection.</param>
+        /// <param name="ct">Cancels the settings update.</param>
+        /// <returns>The saved settings, or a validation error for an unsupported mode.</returns>
+        [HttpPut("ai/opening")]
+        public async Task<IActionResult> UpdateChatOpeningSettings([FromBody] UpdateChatOpeningSettingsRequest request, CancellationToken ct)
+        {
+            if (request.Mode is not (ChatOpeningSettings.NewChat or ChatOpeningSettings.LastChat))
+            {
+                return BadRequest(ApiResponse<ChatOpeningSettings>.ErrorResponse("Choose New chat or My last chat."));
+            }
+
+            await _userSettingsService.UpdateOpenLastChatAsync(request.Mode == ChatOpeningSettings.LastChat, ct);
+            return Ok(ApiResponse<ChatOpeningSettings>.SuccessResponse("Chat opening preference updated.",
+                new(request.Mode, _chatHistoryService.PersistentStorageEnabled)));
         }
     }
 }
