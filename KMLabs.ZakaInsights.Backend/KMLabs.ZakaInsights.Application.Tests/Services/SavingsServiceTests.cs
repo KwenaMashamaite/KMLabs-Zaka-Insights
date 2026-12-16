@@ -23,6 +23,7 @@ public sealed class SavingsServiceTests
 {
     private const string CurrentUserId = "current-user";
     private const string AccountNumber = "SAVE-001";
+    private static readonly DateTime Now = new(2026, 5, 12, 10, 0, 0, DateTimeKind.Utc);
 
     private SqliteConnection _connection = null!;
     private SavingsDbContext _db = null!;
@@ -53,12 +54,15 @@ public sealed class SavingsServiceTests
             configuration => configuration.AddProfile<SavingsMappingProfile>(),
             NullLoggerFactory.Instance);
 
+        var clock = Substitute.For<TimeProvider>();
+        clock.GetUtcNow().Returns(new DateTimeOffset(Now));
         _service = new SavingsService(
             _db,
             [_provider],
             currentUser,
             NullLogger<SavingsService>.Instance,
-            mapperConfiguration.CreateMapper());
+            mapperConfiguration.CreateMapper(),
+            clock);
     }
 
     [TearDown]
@@ -201,7 +205,7 @@ public sealed class SavingsServiceTests
     [Test]
     public async Task CreateGoalAsync_NormalizesSelectedMonthsToCalendarBoundaries()
     {
-        var currentYear = DateTime.UtcNow.Year;
+        var currentYear = Now.Year;
         var startMonth = GetFutureStartMonth();
         var dueMonth = Math.Min(startMonth + 1, 12);
 
@@ -233,12 +237,7 @@ public sealed class SavingsServiceTests
     [Test]
     public void CreateGoalAsync_WhenStartMonthIsInThePast_ThrowsWithoutPersisting()
     {
-        var today = DateTime.UtcNow.Date;
-        if (today.Month == 1)
-        {
-            Assert.Ignore("There is no past month in the current year during January.");
-        }
-
+        var today = Now.Date;
         var currentYear = today.Year;
         var exception = Assert.ThrowsAsync<InvalidOperationException>(
             () => _service.CreateGoalAsync(
@@ -259,7 +258,7 @@ public sealed class SavingsServiceTests
     [Test]
     public void CreateGoalAsync_WhenPeriodIsOutsideCurrentYear_ThrowsWithoutPersisting()
     {
-        var currentYear = DateTime.UtcNow.Year;
+        var currentYear = Now.Year;
 
         var exception = Assert.ThrowsAsync<InvalidOperationException>(
             () => _service.CreateGoalAsync(
@@ -280,13 +279,8 @@ public sealed class SavingsServiceTests
     [Test]
     public async Task CreateGoalAsync_AllowsAdjacentPeriodsAndRejectsOverlappingActivePeriod()
     {
-        var currentYear = DateTime.UtcNow.Year;
+        var currentYear = Now.Year;
         var startMonth = GetFutureStartMonth();
-        if (startMonth >= 11)
-        {
-            Assert.Ignore("There is no later month in the current year for an adjacent-period assertion.");
-        }
-
         var firstGoal = await _service.CreateGoalAsync(
             new CreateSavingsGoalRequest(
                 AccountNumber,
@@ -322,7 +316,7 @@ public sealed class SavingsServiceTests
     [Test]
     public async Task UpdateGoalAsync_UpdatesEditableDetailsAndNormalizesPeriod()
     {
-        var currentYear = DateTime.UtcNow.Year;
+        var currentYear = Now.Year;
         var startMonth = GetFutureStartMonth();
         var updatedDueMonth = Math.Max(startMonth, 11);
         var goal = await _service.CreateGoalAsync(
@@ -363,8 +357,8 @@ public sealed class SavingsServiceTests
     [Test]
     public async Task UpdateGoalAsync_WhenGoalIsClosed_ThrowsWithoutChangingDetails()
     {
-        var currentYear = DateTime.UtcNow.Year;
-        var currentMonth = DateTime.UtcNow.Month;
+        var currentYear = Now.Year;
+        var currentMonth = Now.Month;
         var goal = new SavingsGoalEntity
         {
             Id = 41,
@@ -376,8 +370,8 @@ public sealed class SavingsServiceTests
             OpeningBalance = 10_000m,
             StartDate = new DateTime(currentYear, currentMonth, 1, 0, 0, 0, DateTimeKind.Utc),
             TargetDate = new DateTime(currentYear, 12, 31, 0, 0, 0, DateTimeKind.Utc),
-            CreatedAtUtc = DateTime.UtcNow,
-            CompletedAtUtc = DateTime.UtcNow
+            CreatedAtUtc = Now,
+            CompletedAtUtc = Now
         };
         _db.Goals.Add(goal);
         await _db.SaveChangesAsync();
@@ -403,13 +397,8 @@ public sealed class SavingsServiceTests
     [Test]
     public async Task CreateTargetAsync_AttachesTargetToRequestedGoal()
     {
-        var currentYear = DateTime.UtcNow.Year;
+        var currentYear = Now.Year;
         var startMonth = GetFutureStartMonth();
-        if (startMonth >= 11)
-        {
-            Assert.Ignore("There is no later month in the current year for a second active goal.");
-        }
-
         await _service.CreateGoalAsync(
             new CreateSavingsGoalRequest(
                 AccountNumber,
@@ -444,13 +433,8 @@ public sealed class SavingsServiceTests
     [Test]
     public async Task CreateTargetAsync_WhenDuplicateIsRequested_CreatesTargetsForRemainingMonths()
     {
-        var currentYear = DateTime.UtcNow.Year;
+        var currentYear = Now.Year;
         var startMonth = GetFutureStartMonth();
-        if (startMonth >= 11)
-        {
-            Assert.Ignore("There is not enough room in the current year to distinguish the selected month from the goal start month.");
-        }
-
         var goal = await _service.CreateGoalAsync(
             new CreateSavingsGoalRequest(
                 AccountNumber,
@@ -492,7 +476,7 @@ public sealed class SavingsServiceTests
     [Test]
     public async Task CreateTargetAsync_WhenTargetMonthOverlapsExistingTarget_ThrowsWithoutAddingTarget()
     {
-        var currentYear = DateTime.UtcNow.Year;
+        var currentYear = Now.Year;
         var startMonth = GetFutureStartMonth();
         var goal = await _service.CreateGoalAsync(
             new CreateSavingsGoalRequest(
@@ -528,13 +512,7 @@ public sealed class SavingsServiceTests
 
     private static int GetFutureStartMonth()
     {
-        var today = DateTime.UtcNow.Date;
-        if (today.Month == 12 && today.Day > 1)
-        {
-            Assert.Ignore("There is no future start month left in the current year.");
-        }
-
-        return today.Day == 1 ? today.Month : today.Month + 1;
+        return Now.Month + 1;
     }
 
     private static ZInAccount CreateSavingsAccount()

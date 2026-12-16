@@ -36,7 +36,7 @@ public sealed class FinancialChatStreamTests
                 return new AgentChatResponse("owned", new FinancialChatResponse { Summary = "Structured response" });
             });
 
-        await controller.StreamChat(request, activity, new OptionsWrapper<JsonOptions>(new JsonOptions()), CancellationToken.None);
+        await controller.StreamChat(request, activity, new FinancialChatTurnCoordinator(TimeProvider.System), new OptionsWrapper<JsonOptions>(new JsonOptions()), CancellationToken.None);
 
         var payload = Encoding.UTF8.GetString(output.ToArray());
         var records = payload.Split('\n', StringSplitOptions.RemoveEmptyEntries);
@@ -68,7 +68,7 @@ public sealed class FinancialChatStreamTests
             .Returns(Task.FromException<AgentChatResponse>(new UnauthorizedAccessException()));
         var controller = CreateController(agent, output);
 
-        await controller.StreamChat(request, activity, new OptionsWrapper<JsonOptions>(new JsonOptions()), CancellationToken.None);
+        await controller.StreamChat(request, activity, new FinancialChatTurnCoordinator(TimeProvider.System), new OptionsWrapper<JsonOptions>(new JsonOptions()), CancellationToken.None);
 
         Assert.Multiple(() =>
         {
@@ -89,7 +89,8 @@ public sealed class FinancialChatStreamTests
         var controller = CreateController(agent, output);
         controller.Request.Headers[FinancialChatDiagnostics.Header] = "private@example.com";
 
-        var response = await controller.Chat(request, CancellationToken.None);
+        using var activity = new FinancialChatActivity();
+        var response = await controller.Chat(request, activity, new FinancialChatTurnCoordinator(TimeProvider.System), CancellationToken.None);
         var reference = controller.Response.Headers[FinancialChatDiagnostics.Header].ToString();
 
         Assert.That(response.Result, Is.TypeOf<StatusCodeResult>());
@@ -102,11 +103,13 @@ public sealed class FinancialChatStreamTests
     {
         var context = new DefaultHttpContext();
         context.Response.Body = output;
+        var currentUser = Substitute.For<ICurrentUserContext>();
+        currentUser.UserId.Returns("test-owner");
         return new AgentController(
             agent,
             NullLogger<AgentController>.Instance,
             Substitute.For<IChatHistoryService>(),
-            Substitute.For<ICurrentUserContext>())
+            currentUser)
         {
             ControllerContext = new ControllerContext { HttpContext = context }
         };

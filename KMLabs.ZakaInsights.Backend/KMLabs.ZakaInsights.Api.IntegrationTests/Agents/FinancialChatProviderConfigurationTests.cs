@@ -15,9 +15,9 @@ namespace KMLabs.ZakaInsights.Api.IntegrationTests.Agents;
 public sealed class FinancialChatProviderConfigurationTests
 {
     private static FinancialChatProviderCatalog Catalog(AgentOptions host) =>
-        new(Options.Create(host), new AgentProviderRegistry([
-            new OpenAiAgentProvider(Options.Create(host.OpenAI)),
-            new AzureOpenAiAgentProvider(Options.Create(host.AzureOpenAI))
+        new(Microsoft.Extensions.Options.Options.Create(host), new AgentProviderRegistry([
+            new OpenAiAgentProvider(Microsoft.Extensions.Options.Options.Create(host.OpenAI)),
+            new AzureOpenAiAgentProvider(Microsoft.Extensions.Options.Options.Create(host.AzureOpenAI))
         ]));
 
     [TestCase("approved-account", "session", true)]

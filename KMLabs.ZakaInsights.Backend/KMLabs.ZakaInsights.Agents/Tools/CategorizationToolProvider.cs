@@ -168,7 +168,7 @@ public sealed class CategorizationToolProvider : IAgentToolProvider
                 "Existing matching bank-specific overrides and rules are cleared; affected transactions can fall back to their original category. No transactions are deleted.",
                 "The app blocks deletion while this category is used by a split." }
             : new[] { $"Rename {category.Name} (#{category.Id}) to {newName}.",
-                $"Update {ruleIds.Length} shared assignment rule(s) to use the new name.",
+                $"Update {ruleIds.Count} shared assignment rule(s) to use the new name.",
                 "Matching provider categories, category overrides and rules use the new name. No transactions are deleted." };
         return new AgentWritePlan($"{category.Name} (#{category.Id})", changes,
             Stamp(new { _currentUser.UserId, Category = category, NewName = newName, Delete = delete, RuleIds = ruleIds }));

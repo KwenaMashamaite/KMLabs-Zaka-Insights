@@ -6,7 +6,7 @@ import ts from 'typescript';
 
 const src = new URL('../src/', import.meta.url);
 const read = (path) => readFileSync(new URL(path, src), 'utf8');
-const files = readdirSync(fileURLToPath(src), { recursive: true }).filter((path) => path.endsWith('.tsx'));
+const files = readdirSync(fileURLToPath(src), { recursive: true }).filter((path) => path.endsWith('.tsx')).map((path) => path.split('\\').join('/'));
 
 function markup(path) {
   const source = ts.createSourceFile(path, read(path), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);

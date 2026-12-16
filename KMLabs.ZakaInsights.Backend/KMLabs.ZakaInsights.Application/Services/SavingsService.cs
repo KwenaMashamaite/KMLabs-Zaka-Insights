@@ -33,6 +33,7 @@ namespace KMLabs.ZakaInsights.Application.Services
         private readonly ICurrentUserContext _currentUser;
         private readonly ILogger<SavingsService> _logger;
         private readonly IMapper _mapper;
+        private readonly TimeProvider _timeProvider;
 
         /// <summary>
         /// Creates a new savings service.
@@ -42,12 +43,14 @@ namespace KMLabs.ZakaInsights.Application.Services
         /// <param name="currentUser">The signed-in user context.</param>
         /// <param name="logger">The logger used for savings diagnostics.</param>
         /// <param name="mapper">The object mapper.</param>
+        /// <param name="timeProvider">The clock used for savings dates, or the system clock by default.</param>
         public SavingsService(
             SavingsDbContext savingsDb,
             IEnumerable<IFinancialProviderAdapter> providers,
             ICurrentUserContext currentUser,
             ILogger<SavingsService> logger,
-            IMapper mapper)
+            IMapper mapper,
+            TimeProvider? timeProvider = null)
         {
             _savingsDb = savingsDb;
             _providers = providers.ToDictionary(
@@ -56,6 +59,7 @@ namespace KMLabs.ZakaInsights.Application.Services
             _currentUser = currentUser;
             _logger = logger;
             _mapper = mapper;
+            _timeProvider = timeProvider ?? TimeProvider.System;
         }
 
         /// <inheritdoc />
@@ -278,7 +282,7 @@ namespace KMLabs.ZakaInsights.Application.Services
                 AutoCommitAllocations = false,
                 StartDate = startDate,
                 TargetDate = targetDate,
-                CreatedAtUtc = DateTime.UtcNow
+                CreatedAtUtc = _timeProvider.GetUtcNow().UtcDateTime
             };
 
             _savingsDb.Goals.Add(goal);
@@ -428,7 +432,7 @@ namespace KMLabs.ZakaInsights.Application.Services
                     Name = request.Name.Trim(),
                     TargetAmount = request.TargetAmount,
                     TargetDate = date,
-                    CreatedAtUtc = DateTime.UtcNow
+                    CreatedAtUtc = _timeProvider.GetUtcNow().UtcDateTime
                 })
                 .ToList();
 
@@ -557,7 +561,7 @@ namespace KMLabs.ZakaInsights.Application.Services
             var goal = await GetGoalForAllocationAsync(goalId, ct);
 
             if (goal.Status != GoalInProgress ||
-                (preserveSettings && (goal.TargetDate.Date < DateTime.UtcNow.Date || !savingsAccounts.ContainsKey(goal.AccountNumber))))
+                (preserveSettings && (goal.TargetDate.Date < _timeProvider.GetUtcNow().UtcDateTime.Date || !savingsAccounts.ContainsKey(goal.AccountNumber))))
             {
                 throw new InvalidOperationException("Allocations can only be committed while the savings goal is in progress.");
             }
@@ -613,7 +617,7 @@ namespace KMLabs.ZakaInsights.Application.Services
 
             goal.ClosingBalance = GetCurrentBalance(goal, savingsAccounts);
             goal.Status = GoalMet;
-            goal.CompletedAtUtc = DateTime.UtcNow;
+            goal.CompletedAtUtc = _timeProvider.GetUtcNow().UtcDateTime;
 
             await _savingsDb.SaveChangesAsync(ct);
 
@@ -758,7 +762,7 @@ namespace KMLabs.ZakaInsights.Application.Services
             return cleanAccountNumber;
         }
 
-        private static void ValidateTarget(
+        private void ValidateTarget(
             string name,
             decimal targetAmount,
             DateTime targetDate,
@@ -774,7 +778,7 @@ namespace KMLabs.ZakaInsights.Application.Services
                 throw new InvalidOperationException("Savings target amount must be greater than zero.");
             }
 
-            if (targetDate.Date < DateTime.UtcNow.Date)
+            if (targetDate.Date < _timeProvider.GetUtcNow().UtcDateTime.Date)
             {
                 throw new InvalidOperationException("Savings target date cannot be in the past.");
             }
@@ -883,11 +887,11 @@ namespace KMLabs.ZakaInsights.Application.Services
             return $"Savings goal period overlaps existing active goal \"{goal.Name}\" for this account. Choose a different start or due month.";
         }
 
-        private static (DateTime StartDate, DateTime TargetDate) NormalizeGoalPeriod(
+        private (DateTime StartDate, DateTime TargetDate) NormalizeGoalPeriod(
             DateTime startDate,
             DateTime targetDate)
         {
-            var currentYear = DateTime.UtcNow.Year;
+            var currentYear = _timeProvider.GetUtcNow().UtcDateTime.Year;
             if (startDate.Year != currentYear || targetDate.Year != currentYear)
             {
                 throw new InvalidOperationException("Savings goal start and due months must be in the current year.");
@@ -915,12 +919,12 @@ namespace KMLabs.ZakaInsights.Application.Services
                 throw new InvalidOperationException("Savings goal start month cannot be after the due month.");
             }
 
-            if (normalizedStartDate.Date < DateTime.UtcNow.Date)
+            if (normalizedStartDate.Date < _timeProvider.GetUtcNow().UtcDateTime.Date)
             {
                 throw new InvalidOperationException("Savings goal start month cannot be in the past.");
             }
 
-            if (normalizedTargetDate.Date < DateTime.UtcNow.Date)
+            if (normalizedTargetDate.Date < _timeProvider.GetUtcNow().UtcDateTime.Date)
             {
                 throw new InvalidOperationException("Savings goal due month cannot be in the past.");
             }
@@ -996,7 +1000,7 @@ namespace KMLabs.ZakaInsights.Application.Services
                 goal.Status = status;
                 if (status != GoalInProgress && !goal.CompletedAtUtc.HasValue)
                 {
-                    goal.CompletedAtUtc = DateTime.UtcNow;
+                    goal.CompletedAtUtc = _timeProvider.GetUtcNow().UtcDateTime;
                 }
 
                 hasChanges = true;
@@ -1008,13 +1012,13 @@ namespace KMLabs.ZakaInsights.Application.Services
             }
         }
 
-        private static string GetGoalStatus(
+        private string GetGoalStatus(
             SavingsGoalEntity goal,
             IReadOnlyDictionary<string, SavingsAccountInfo> savingsAccounts)
         {
             var savedAmount = GetGoalSavedAmount(goal, savingsAccounts);
 
-            if (goal.TargetDate.Date >= DateTime.UtcNow.Date)
+            if (goal.TargetDate.Date >= _timeProvider.GetUtcNow().UtcDateTime.Date)
             {
                 return GoalInProgress;
             }
@@ -1167,7 +1171,7 @@ namespace KMLabs.ZakaInsights.Application.Services
             return cleanAllocations;
         }
 
-        private static void AddAllocationCommit(
+        private void AddAllocationCommit(
             SavingsGoalEntity goal,
             IReadOnlyList<SavingsTargetAllocation> allocations,
             decimal budget,
@@ -1189,7 +1193,7 @@ namespace KMLabs.ZakaInsights.Application.Services
                 Amount = committedAmount,
                 CommittedBalance = currentBalance - (budget - committedAmount),
                 IsAutomatic = isAutomatic,
-                CreatedAtUtc = DateTime.UtcNow
+                CreatedAtUtc = _timeProvider.GetUtcNow().UtcDateTime
             };
 
             foreach (var allocation in allocations)
@@ -1212,7 +1216,7 @@ namespace KMLabs.ZakaInsights.Application.Services
             goal.AllocationCommits.Add(commit);
         }
 
-        private static bool AutoCommitAllocationIfEnabled(
+        private bool AutoCommitAllocationIfEnabled(
             SavingsGoalEntity goal,
             IReadOnlyDictionary<string, SavingsAccountInfo> savingsAccounts)
         {
@@ -1238,12 +1242,12 @@ namespace KMLabs.ZakaInsights.Application.Services
             return true;
         }
 
-        private static bool CaptureClosingBalance(
+        private bool CaptureClosingBalance(
             SavingsGoalEntity goal,
             IReadOnlyDictionary<string, SavingsAccountInfo> savingsAccounts)
         {
             if (goal.ClosingBalance.HasValue ||
-                goal.TargetDate.Date >= DateTime.UtcNow.Date)
+                goal.TargetDate.Date >= _timeProvider.GetUtcNow().UtcDateTime.Date)
             {
                 return false;
             }
@@ -1255,7 +1259,7 @@ namespace KMLabs.ZakaInsights.Application.Services
             return true;
         }
 
-        private static string GetGoalStatus(IReadOnlyList<SavingsTarget> targets)
+        private string GetGoalStatus(IReadOnlyList<SavingsTarget> targets)
         {
             if (targets.Count > 0 &&
                 targets.All(target => GetProgressPercentage(target) >= 100m))
@@ -1264,7 +1268,7 @@ namespace KMLabs.ZakaInsights.Application.Services
             }
 
             if (targets.Any(target =>
-                    target.TargetDate.Date < DateTime.UtcNow.Date &&
+                    target.TargetDate.Date < _timeProvider.GetUtcNow().UtcDateTime.Date &&
                     GetProgressPercentage(target) < 100m))
             {
                 return GoalFailed;

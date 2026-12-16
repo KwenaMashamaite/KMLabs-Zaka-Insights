@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { FinancialConversation } from '../src/features/chat/viewmodels/FinancialConversation.ts';
+import { FinancialConversation } from './support/financialConversation.mjs';
 import { savedChatTitle, savedTranscriptTurns } from '../src/features/chat/viewmodels/savedFinancialChat.ts';
 
 test('saved titles validate length and restored turns keep only image captions', () => {

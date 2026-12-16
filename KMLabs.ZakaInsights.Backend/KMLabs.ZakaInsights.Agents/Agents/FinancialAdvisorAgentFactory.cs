@@ -1,4 +1,5 @@
 using KMLabs.ZakaInsights.Agents.Services;
+using AgentRunContext = KMLabs.ZakaInsights.Agents.Services.AgentRunContext;
 using KMLabs.ZakaInsights.Agents.Interfaces;
 using Microsoft.Agents.AI;
 using Microsoft.Extensions.AI;

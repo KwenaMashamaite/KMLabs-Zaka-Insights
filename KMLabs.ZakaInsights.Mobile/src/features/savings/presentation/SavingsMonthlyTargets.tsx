@@ -27,7 +27,7 @@ export function SavingsMonthlyTargets({ goal, client, refresh, onAllocate, linke
   goal: SavingsGoal; client: ISavingsApiClient; refresh: () => void; onAllocate?: (id: number) => void; linkedTargetId?: number;
 }) {
   const { colors } = useAppTheme();
-  const [selected, setSelected] = useState<SavingsTarget>(() => linkedTargetId === undefined ? undefined : goal.targets.find(item => item.id === linkedTargetId));
+  const [selected, setSelected] = useState<SavingsTarget | undefined>(() => linkedTargetId === undefined ? undefined : goal.targets.find(item => item.id === linkedTargetId));
   const [draft, setDraft] = useState<TargetDraft>();
   const [editing, setEditing] = useState<number>();
   const [picker, setPicker] = useState(false);

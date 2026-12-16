@@ -1124,7 +1124,12 @@ internal sealed class SettingsControllerIntegrationTests : AuthenticatedIntegrat
         {
             Assert.That(activity.CanRead, Is.True);
             Assert.That(activity.CanWrite, Is.False);
-            Assert.That(activity.Operations.All(operation => operation.Kind == "read"), Is.True);
+            Assert.That(activity.Operations.Where(operation => operation.Kind == "read").Select(operation => operation.Key),
+                Is.EquivalentTo(new[] { "list", "summaries" }));
+            Assert.That(activity.Operations.Where(operation => operation.Kind == "write").Select(operation => operation.Key),
+                Is.EquivalentTo(new[] { "renameTransaction", "setDescription", "clearDescription", "setCategory", "clearCategory" }));
+            Assert.That(activity.Operations.Where(operation => operation.Kind == "read").All(operation => operation.IsEffective), Is.True);
+            Assert.That(activity.Operations.Where(operation => operation.Kind == "write").All(operation => !operation.IsAllowed && !operation.IsEffective), Is.True);
         });
     }
 

@@ -109,21 +109,21 @@ public sealed class TransactionsToolProvider : IAgentToolProvider
                 return new(false);
             }
 
-            var database = provider.Key == FinancialProviders.CapitecKey ? _capitec.Database : _discovery.Database;
-            await using var transaction = await database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
-            if (await LoadAsync(selected, ct) is not { } scope || changes(scope, request) is null ||
-                token != Stamp(scope) || !await commit(scope, request, ct))
+            return await _service.InBankWriteTransactionAsync(provider.Key, async transactionToken =>
             {
-                return new(false);
-            }
+                if (await LoadAsync(selected, transactionToken) is not { } scope || changes(scope, request) is null ||
+                    token != Stamp(scope) || !await commit(scope, request, transactionToken))
+                {
+                    return new AgentWriteCompletion(false);
+                }
 
-            await transaction.CommitAsync(ct);
-            // These update callbacks verify the exact identifier returned by the service.
-            var destination = kind == AgentMutationKind.Update
-                ? new FinancialChatRecordDestination(FinancialChatRecordKind.Transaction, scope.Record.Id,
-                    Period: DateOnly.FromDateTime(scope.Record.Date), Provider: scope.Provider)
-                : null;
-            return new(true, destination);
+                // The update callback verifies the exact identifier returned by the service.
+                var destination = kind == AgentMutationKind.Update
+                    ? new FinancialChatRecordDestination(FinancialChatRecordKind.Transaction, scope.Record.Id,
+                        Period: DateOnly.FromDateTime(scope.Record.Date), Provider: scope.Provider)
+                    : null;
+                return new AgentWriteCompletion(true, destination);
+            }, result => result.Applied, ct);
         }
 
         return new AgentTool(subArea, key, AgentPermissionKind.Write, schema,

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { FinancialConversation } from '../src/features/chat/viewmodels/FinancialConversation.ts';
+import { FinancialConversation } from './support/financialConversation.mjs';
 import { financialChatActivityLabel } from '../src/features/chat/models/chatActivity.ts';
 
 test('only known activity codes have display labels', () => {
