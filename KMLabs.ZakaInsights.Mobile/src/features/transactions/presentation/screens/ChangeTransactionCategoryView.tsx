@@ -1,8 +1,8 @@
+import { TransactionMatchPanel } from '../components/TransactionMatchPanel';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useEffect, useRef } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { ConfirmationActions } from '../../../../shared/components/ConfirmationActions';
-import { Panel } from '../../../../shared/components/Panel';
 import { Screen } from '../../../../shared/components/Screen';
 import { ScreenHeader } from '../../../../shared/components/ScreenHeader';
 import { SelectablePanel } from '../../../../shared/components/SelectablePanel';
@@ -73,7 +73,7 @@ export function ChangeTransactionCategoryView({ client, navigation, transaction,
         onCancel={goBack} onConfirm={() => void save()}
       />}
     >
-      <Panel style={styles.summary}>
+      <TransactionMatchPanel transaction={transaction} style={styles.summary}>
         <View style={styles.summaryRow}>
           <Text style={[styles.name, { color: colors.text }]}>{name}</Text>
           <Text style={[styles.amount, { color: transactionAmountColor(amount.direction, colors) }]}>{signedAmount}</Text>
@@ -81,7 +81,7 @@ export function ChangeTransactionCategoryView({ client, navigation, transaction,
         <Text style={[typography.caption, { color: colors.muted }]}>
           {[formatDate(transaction.date), transaction.provider, ledgerAccountSuffix(transaction.accountNumber)].filter(Boolean).join(' · ')}
         </Text>
-      </Panel>
+      </TransactionMatchPanel>
       <View style={styles.group}>
         {[
           ['Original description', transaction.originalDescription || transaction.description],

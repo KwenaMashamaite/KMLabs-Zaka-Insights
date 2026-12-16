@@ -19,6 +19,7 @@ export interface TransactionRecord {
   parentTransactionId?: number | null;
   isSplitParent: boolean;
   isMatchedInternalTransfer: boolean;
+  isMatchedCrossBankTransfer?: boolean;
   descriptionOverrideChangedAtUtc?: string | null;
   nameOverride?: string | null;
   categoryOverrideChangedAtUtc?: string | null;

@@ -1,3 +1,4 @@
+import { TransactionMatchPanel } from '../components/TransactionMatchPanel';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { StyleSheet, Text, View } from 'react-native';
 import { Panel } from '../../../../shared/components/Panel';
@@ -35,11 +36,11 @@ export function TransactionDetailsView({ navigation, transaction }: TransactionD
 
   return (
     <Screen header={<ScreenHeader title="Transaction details" onBack={() => navigation.goBack()} />}>
-      <Panel style={styles.summary}>
+      <TransactionMatchPanel transaction={transaction} style={styles.summary}>
         <Text style={[styles.name, { color: colors.text }]}>{name}</Text>
         <Text style={[styles.amount, { color: transactionAmountColor(amount.direction, colors) }]}>{signedAmount}</Text>
         <Text style={[typography.caption, { color: colors.muted }]}>{transaction.provider} · {ledgerAccountSuffix(transaction.accountNumber)}</Text>
-      </Panel>
+      </TransactionMatchPanel>
       <Panel>
         {details.map(([label, value], index) => (
           <View key={label} style={[styles.row, index > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderColor: colors.softBorder }]}>

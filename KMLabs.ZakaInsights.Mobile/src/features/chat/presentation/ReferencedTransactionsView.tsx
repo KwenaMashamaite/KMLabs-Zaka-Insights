@@ -2,7 +2,7 @@ import { useCallback } from 'react';
 import { View } from 'react-native';
 import { Screen } from '../../../shared/components/Screen';
 import { ScreenHeader } from '../../../shared/components/ScreenHeader';
-import { SheetAction } from '../../../shared/components/SheetAction';
+import { TransactionSheetAction } from '../../transactions/presentation/components/TransactionSheetAction';
 import { LoadBoundary } from '../../../shared/feedback/LoadBoundary';
 import { useLoadBoundary } from '../../../shared/feedback/useLoadBoundary';
 import { useLoadRefreshControl } from '../../../shared/feedback/useLoadRefreshControl';
@@ -33,7 +33,7 @@ export function ReferencedTransactionsView({ references, client, onBack, onOpen 
       empty={!state.data?.length} emptyTitle="Referenced transactions unavailable"
       emptyMessage="The original records could not all be matched. No broader results were opened." onRetry={refresh}>
       <View style={{ gap: spacing.sm }}>
-        {state.data?.map((row) => <SheetAction key={row.provider + '/' + row.id + '/' + row.date} label={row.description || 'Transaction'}
+        {state.data?.map((row) => <TransactionSheetAction transaction={row} key={row.provider + '/' + row.id + '/' + row.date} label={row.description || 'Transaction'}
           hint={row.provider + ' · ' + row.date.slice(0, 10)} icon="receipt" onPress={() => onOpen(row)} />)}
       </View>
     </LoadBoundary>

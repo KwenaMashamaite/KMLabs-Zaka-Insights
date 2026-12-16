@@ -1,3 +1,4 @@
+import { TransactionMatchPanel } from '../components/TransactionMatchPanel';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
@@ -137,13 +138,13 @@ export function SplitTransactionView({ client, navigation, transaction, originRo
       ) : <ActionButton label="Cancel" variant="secondary" onPress={goBack} />}
     >
       <View style={styles.content}>
-        <Panel style={styles.summary}>
+        <TransactionMatchPanel transaction={record} style={styles.summary}>
           <View style={styles.summaryRow}>
             <Text style={[styles.name, { color: colors.text }]}>{name}</Text>
             <Text style={[typography.contentHeading, { color: transactionAmountColor(amount.direction, colors) }]}>{signedAmount}</Text>
           </View>
           <Text style={[typography.caption, { color: colors.muted }]}>{meta}</Text>
-        </Panel>
+        </TransactionMatchPanel>
         <Text style={[typography.body, { color: colors.muted }]}>
           The original bank record stays visible. Budgets, reports and insights use the split lines while this split is active.
         </Text>

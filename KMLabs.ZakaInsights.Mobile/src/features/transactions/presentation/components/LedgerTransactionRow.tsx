@@ -6,6 +6,7 @@ import { useAppTheme } from '../../../../theme/AppThemeProvider';
 import { radius, spacing, typography } from '../../../../theme/layoutTokens';
 import { TransactionRecord } from '../../models/TransactionApiTypes';
 import { formatMoney } from '../../viewmodels/transactionFormatting';
+import { transferMatchPresentation } from '../../viewmodels/transferMatchPresentation';
 import { ledgerAccountSuffix, ledgerAmount, ledgerDateLabel, transactionAmountColor } from '../../viewmodels/transactionLedgerPresentation';
 
 interface LedgerTransactionRowProps {
@@ -17,19 +18,20 @@ interface LedgerTransactionRowProps {
 }
 
 export function LedgerTransactionRow({ transaction, onPress, rowRef, showBalance = false, showDate = false }: LedgerTransactionRowProps) {
-  const { colors } = useAppTheme();
+  const { colors, themeMode } = useAppTheme();
   const { amount, direction } = ledgerAmount(transaction);
   const description = transaction.nameOverride || transaction.descriptionOverride || transaction.description;
   const category = transaction.categoryOverride || transaction.category || 'Uncategorised';
   const metadata = [category, transaction.provider, ledgerAccountSuffix(transaction.accountNumber)].filter(Boolean).join(' · ');
   const sign = amount ? direction === 'in' ? '+' : direction === 'out' ? '−' : '' : '';
+  const match = transferMatchPresentation(transaction, themeMode);
   const flags = [
     transaction.isSplitParent ? 'Split' : transaction.parentTransactionId != null ? 'Split item' : '',
-    transaction.isMatchedInternalTransfer ? 'Matched' : '',
+    match?.label,
   ].filter(Boolean);
 
   return (
-    <Panel style={styles.panel}>
+    <Panel style={[styles.panel, match?.style]}>
       <Pressable ref={rowRef} accessibilityRole="button" onPress={onPress} style={({ pressed }) => [styles.main, pressed && styles.pressed]}>
         <View style={[styles.icon, { backgroundColor: colors.surfaceRaised }]}>
           <ControlIcon name="receipt" color={colors.muted} />

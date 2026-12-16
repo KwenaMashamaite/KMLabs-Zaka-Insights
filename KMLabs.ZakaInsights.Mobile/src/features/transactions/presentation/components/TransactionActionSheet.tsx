@@ -1,10 +1,11 @@
+import { TransactionSheetAction } from './TransactionSheetAction';
+import { TransactionMatchPanel } from './TransactionMatchPanel';
 import { useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { ActionButton } from '../../../../shared/components/ActionButton';
 import { BottomSheet } from '../../../../shared/components/BottomSheet';
 import { ConfirmationSheet } from '../../../../shared/components/ConfirmationSheet';
 import { ConfirmationActions } from '../../../../shared/components/ConfirmationActions';
-import { Panel } from '../../../../shared/components/Panel';
 import { SheetAction } from '../../../../shared/components/SheetAction';
 import { FeedbackNotice } from '../../../../shared/feedback/FeedbackNotice';
 import { useAppTheme } from '../../../../theme/AppThemeProvider';
@@ -127,7 +128,7 @@ export function TransactionActionSheet({ client, transaction, onClose, onNavigat
     >
       {page === 'actions' ? (
         <>
-          <Panel style={layout.summary}>
+          <TransactionMatchPanel transaction={selected} style={layout.summary}>
             <View style={layout.summaryRow}>
               <Text style={[layout.name, { color: colors.text }]}>{name}</Text>
               <Text style={[layout.amount, { color: transactionAmountColor(amount.direction, colors) }]}>{signedAmount}</Text>
@@ -135,7 +136,7 @@ export function TransactionActionSheet({ client, transaction, onClose, onNavigat
             <Text style={[typography.caption, { color: colors.muted }]}>{formatDate(selected.date)} · {selected.provider} · {ledgerAccountSuffix(selected.accountNumber)}</Text>
             {selected.fee != null ? <Text style={[typography.caption, { color: colors.muted }]}>Fee {formatMoney(selected.fee)}</Text> : null}
             {selected.balance != null && selected.accountNumber ? <Text style={[typography.caption, { color: colors.muted }]}>Balance {formatMoney(selected.balance)}</Text> : null}
-          </Panel>
+          </TransactionMatchPanel>
           {availableTransactionActions(selected).map((action) => (
             <SheetAction key={action} {...actionLabels[action]} label={action === 'split' && selected.isSplitParent ? 'Manage split' : action === 'name' && selected.nameOverride ? 'Edit transaction name' : actionLabels[action].label} onPress={() => handleAction(action)} />
           ))}
@@ -149,7 +150,7 @@ export function TransactionActionSheet({ client, transaction, onClose, onNavigat
           {!request.isLoading && !request.error ? lines.map((line) => {
             const value = ledgerAmount(line);
             const sign = value.direction === 'in' ? '+' : value.direction === 'out' ? '−' : '';
-            return <SheetAction key={ledgerRowKey(line)} icon="receipt" label={line.nameOverride || line.descriptionOverride || line.description}
+            return <TransactionSheetAction transaction={line} key={ledgerRowKey(line)} icon="receipt" label={line.nameOverride || line.descriptionOverride || line.description}
               value={{ label: sign + formatMoney(value.amount), color: transactionAmountColor(value.direction, colors) }}
               onPress={() => { setSelected(line); backToActions(); }} />;
           }) : null}
