@@ -49,7 +49,7 @@ public sealed class ZakaInsightsAgentFactory
     /// Creates the customer-facing coordinator factory and its specialist dependencies.
     /// </summary>
     /// <param name="chatClientFactory">The factory that creates the configured model client.</param>
-    /// <param name="financialDataAgentFactory">The factory for the read-only data specialist.</param>
+    /// <param name="financialDataAgentFactory">The factory for the restricted financial data specialist.</param>
     /// <param name="financialAdvisorAgentFactory">The factory for the restricted guidance specialist.</param>
     /// <param name="externalResearchTool">The constrained public-information research tool.</param>
     /// <param name="currentDateTimeTool">The always-available, read-only system clock tool.</param>
@@ -118,7 +118,7 @@ public sealed class ZakaInsightsAgentFactory
             var delegation = dataAgent.AsAIFunction(new AIFunctionFactoryOptions
             {
                 Name = "RetrieveFinancialFacts",
-                Description = "Retrieve or verify currently permitted facts from the authenticated user's financial data."
+                Description = "Retrieve or verify permitted facts, or propose an explicitly requested supported change to the authenticated user's financial data."
             });
             tools.Add(new AuthorizedAgentFunction(delegation, canDelegate));
         }

@@ -112,6 +112,7 @@ namespace KMLabs.ZakaInsights.Agents.Extensions
             services.AddScoped<IAgentToolProvider, FinancialDataAccountsToolProvider>();
             services.AddScoped<IAgentToolProvider, CategorizationToolProvider>();
             services.AddScoped<IAgentToolProvider, BudgetToolProvider>();
+            services.AddScoped<IAgentToolProvider, BudgetWriteToolProvider>();
             services.AddScoped<IAgentToolProvider, SavingsToolProvider>();
             services.AddScoped<IAgentToolProvider, SalaryToolProvider>();
             services.AddScoped<IAgentToolProvider, LoanToolProvider>();

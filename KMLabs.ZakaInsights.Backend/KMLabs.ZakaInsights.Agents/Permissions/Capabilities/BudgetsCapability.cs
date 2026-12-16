@@ -21,6 +21,11 @@ namespace KMLabs.ZakaInsights.Agents.Permissions.Capabilities
             public const string ItemsCompare = "compare";
             public const string PeriodsIncome = "income";
             public const string ItemsTransactions = "transactions";
+            public const string CreateBudget = "createBudget";
+            public const string UpdateBudget = "updateBudget";
+            public const string CreateItem = "createItem";
+            public const string UpdateItem = "updateItem";
+            public const string DeleteItem = "deleteItem";
         }
 
         /// <summary>Builds this capability, its sub-areas and supported operations.</summary>
@@ -39,6 +44,8 @@ namespace KMLabs.ZakaInsights.Agents.Permissions.Capabilities
                         [
                             Read(Operations.PeriodsView, "Budget totals", "Read budget totals from the signed-in account."),
                             Read(Operations.PeriodsList, "Budget periods", "Read budget periods from the signed-in account."),
+                            Write(Operations.CreateBudget, "Create budgets", "Create a confirmed budget for one eligible month."),
+                            Write(Operations.UpdateBudget, "Update budgets", "Update the amount or payday for one editable budget."),
                             Read(Operations.PeriodsIncome, "Payslip-backed budget proposal", "Read payslip-backed budget proposal from the signed-in account.")
                         ]),
                     new AgentSubAreaDescriptor(
@@ -46,11 +53,19 @@ namespace KMLabs.ZakaInsights.Agents.Permissions.Capabilities
                         "Budget items",
                         "Allow Financial Chat to read budget items.",
                         [
+                            Write(Operations.CreateItem, "Create budget items", "Add an ordinary item to one editable budget period."),
+                            Write(Operations.UpdateItem, "Update budget items", "Update an ordinary item without moving it to another budget."),
+                            Write(Operations.DeleteItem, "Delete budget items", "Remove one ordinary item when existing budget rules allow it."),
                             Read(Operations.ItemsView, "Budget items and rules", "Read budget items and rules from the signed-in account."),
                             Read(Operations.ItemsCompare, "Item spending across periods", "Read item spending across periods from the signed-in account."),
                             Read(Operations.ItemsTransactions, "Transactions that contribute to a budget item", "Read transactions that contribute to a budget item from the signed-in account.")
                         ])
                 ]);
+        }
+
+        private static AgentOperationDescriptor Write(string key, string name, string description)
+        {
+            return new AgentOperationDescriptor(key, name, description, AgentPermissionKind.Write);
         }
 
         private static AgentOperationDescriptor Read(string key, string name, string description)
