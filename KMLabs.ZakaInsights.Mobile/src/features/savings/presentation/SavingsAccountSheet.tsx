@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { BottomSheet } from '../../../shared/components/BottomSheet';
 import { ConfirmationActions } from '../../../shared/components/ConfirmationActions';
-import { ControlIcon } from '../../../shared/components/ControlIcon';
+import { SelectionMark } from '../../../shared/components/SelectionMark';
 import { Panel } from '../../../shared/components/Panel';
 import { useAppTheme } from '../../../theme/AppThemeProvider';
 import { spacing, typography } from '../../../theme/layoutTokens';
@@ -52,7 +52,7 @@ export function SavingsAccountSheet({ accounts, selectedKey, visible, onClose, o
             <Text style={[styles.title, { color: colors.text }]}>{title}</Text>
             <Text style={[typography.caption, { color: colors.muted }]}>{detail}</Text>
           </View>
-          {selected ? <ControlIcon name="check" color={colors.positive} /> : null}
+          <SelectionMark selected={selected} />
         </Panel>
       </Pressable>
     );
