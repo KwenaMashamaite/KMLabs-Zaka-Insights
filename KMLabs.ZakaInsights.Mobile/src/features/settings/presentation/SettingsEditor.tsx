@@ -1,6 +1,7 @@
 import { ActionButton, BackLink, FloatingField, SettingRow, SettingsNotice, SelectField, TimeField, Toggle } from 'kmlabs.components.reactnative';
 import { SettingsPanelFrame } from './SettingsPanelFrame';
-import { fieldHelp, settingHelp } from './SettingsInformation';
+import { settingHelp } from './SettingsInformation';
+import { preferenceInformation } from './FieldInformation';
 import { BudgetDeliveryValidationError } from '../services/SettingsReadClient';
 import { usePreventRemove } from '@react-navigation/native';
 import { useCallback, useRef, useState, type ReactNode } from 'react';
@@ -71,7 +72,7 @@ export function SettingsEditor({ client, definition, onBack, onReportSections, a
   }
 
   return <SettingsPanelFrame blocked={busy} title={definition.title} description={definition.description} icon="sliders"
-    information={settingHelp(definition.title, definition.description, definition.notice)}
+    information={definition.notice?.length ? settingHelp(definition.title, definition.description, definition.notice) : undefined}
     status={busy ? 'Saving…' : saved} onBack={busy ? undefined : onBack}
     refresh={busy ? undefined : state.refresh} refreshControl={busy ? undefined : refreshControl}
     footer={<ActionButton label="Save preferences" onPress={() => void save()} loading={busy}
@@ -91,7 +92,7 @@ export function SettingsEditor({ client, definition, onBack, onReportSections, a
         const value = preferenceValue(values, field.key);
         const disabled = busy || !!locked || !!field.readOnly || value === undefined;
         const error = preferenceValueError(field, value);
-        return <SettingRow key={field.key} label={field.label} hint={field.description} information={fieldHelp(field)}
+        return <SettingRow key={field.key} label={field.label} hint={field.description} information={preferenceInformation(path, field)}
           stacked={field.kind !== 'boolean'}>
           {field.kind === 'boolean' ? <Toggle accessibilityLabel={field.label} disabled={disabled || typeof value !== 'boolean'}
             value={value === true} onValueChange={(next) => change(field, next)} />

@@ -1,6 +1,8 @@
 import { ActionButton, SettingRow, SettingsGroup, SettingsNotice, Toggle } from 'kmlabs.components.reactnative';
 import { SettingsPanelFrame } from './SettingsPanelFrame';
-import { settingsHelp, settingHelp } from './SettingsInformation';
+import type { InformationDocument } from 'kmlabs.components.reactnative';
+import { settingsHelp } from './SettingsInformation';
+import { informationNote, toggleHelp } from './SettingsHelpFormats';
 import { ErrorNotice } from '../../../shared/feedback/ErrorNotice';
 import { toAppError } from '../../../shared/errors/errors';
 import type { AppError } from '../../../shared/errors/AppError';
@@ -41,8 +43,8 @@ export function AgentToolPermissionsView({ client, onBack }: { client: SettingsR
     }
   }
 
-  const row = (label: string, value: boolean, onChange: (value: boolean) => void, blocked = false, hint?: string) => (
-    <SettingRow key={label} label={label} hint={hint} information={hint ? settingHelp(label, hint) : undefined}>
+  const row = (label: string, value: boolean, onChange: (value: boolean) => void, blocked = false, hint?: string, information?: InformationDocument) => (
+    <SettingRow key={label} label={label} hint={hint} information={information}>
       <Toggle accessibilityLabel={label} value={value}
         disabled={saving || blocked || !!state.failure || !!error} onValueChange={onChange} />
     </SettingRow>
@@ -60,12 +62,22 @@ export function AgentToolPermissionsView({ client, onBack }: { client: SettingsR
         <ActionButton label={open === capability.key ? 'Hide permissions' : 'Show permissions'} variant="text"
           onPress={() => setOpen(open === capability.key ? '' : capability.key)} />
         {open === capability.key ? capability.subAreas.map(area => <SettingsGroup key={area.key} title={area.name} description="Choose available operations for this area.">
-          {area.supportsRead ? row('Read ' + area.name, area.canRead, canRead => { void save(capability.key, area, { canRead }); }) : null}
-          {area.supportsWrite ? row('Write ' + area.name, area.canWrite, canWrite => { void save(capability.key, area, { canWrite }); }) : null}
+          {area.supportsRead ? row('Read ' + area.name, area.canRead, canRead => { void save(capability.key, area, { canRead }); },
+            false, undefined, toggleHelp('read access', 'Control whether Financial Chat can view information in this area.',
+              'The assistant can use permitted read operations in this area to answer questions.',
+              'All read operations in this area are blocked.')) : null}
+          {area.supportsWrite ? row('Write ' + area.name, area.canWrite, canWrite => { void save(capability.key, area, { canWrite }); },
+            false, undefined, toggleHelp('write access', 'Control whether Financial Chat can make changes in this area.',
+              'The assistant can perform permitted write operations when you ask. Any required approvals still apply.',
+              'All write operations in this area are blocked.')) : null}
           {area.operations.filter(operation => operation.isSupported).map(operation => {
             const parent = operation.kind === 'read' ? area.canRead : area.canWrite;
             return row(operation.name, parent && operation.isAllowed, isAllowed => { void save(capability.key, area,
-              { operation: { key: operation.key, isAllowed } }); }, !parent, operation.description);
+              { operation: { key: operation.key, isAllowed } }); }, !parent, operation.description,
+              toggleHelp(operation.name, operation.description || 'Control access to this specific action.',
+                'Allow this operation when its parent permission is enabled.',
+                'Block this operation even when its parent permission is enabled.',
+                [informationNote('Permission hierarchy', 'This setting cannot override a disabled parent or bypass required approvals.')]));
           })}
         </SettingsGroup>) : null}
       </SettingsGroup>)}
