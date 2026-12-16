@@ -9,6 +9,28 @@ namespace KMLabs.ZakaInsights.Application.Services
     /// <inheritdoc />
     internal sealed class FinancialDataService : IFinancialDataService
     {
+        /// <inheritdoc />
+        public async Task<T> InCategoryWriteTransactionAsync<T>(Func<CancellationToken, Task<T>> write, Func<T, bool> isApplied, CancellationToken ct)
+        {
+            using var scope = new TransactionScope(TransactionScopeOption.Required,
+                new TransactionOptions { IsolationLevel = IsolationLevel.ReadCommitted }, TransactionScopeAsyncFlowOption.Enabled);
+            var result = await write(ct);
+            if (isApplied(result))
+            {
+                scope.Complete();
+            }
+
+            return result;
+        }
+
+        /// <inheritdoc />
+        public Task<T> InBankWriteTransactionAsync<T>(string provider, Func<CancellationToken, Task<T>> write, Func<T, bool> isApplied, CancellationToken ct) =>
+            GetProvider(provider).InWriteTransactionAsync(write, isApplied, ct);
+
+        /// <inheritdoc />
+        public Task<T> InTransferRuleWriteTransactionAsync<T>(Func<CancellationToken, Task<T>> write, Func<T, bool> isApplied, CancellationToken ct) =>
+            _transferRuleService.InWriteTransactionAsync(write, isApplied, ct);
+
         private readonly IReadOnlyDictionary<string, IFinancialProviderAdapter> _providers;
         private readonly ISavingsService _savingsService;
         private readonly IUserSettingsService _userSettingsService;

@@ -8,6 +8,31 @@ namespace KMLabs.ZakaInsights.Application.Interfaces
     /// </summary>
     public interface IFinancialDataService
     {
+        /// <summary>Runs a server-owned final validation and mutation against the same scoped store.</summary>
+        /// <typeparam name="T">The type of the write outcome.</typeparam>
+        /// <param name="write">The operation to validate and apply.</param>
+        /// <param name="isApplied">Determines whether the outcome should commit.</param>
+        /// <param name="ct">Cancels the operation.</param>
+        /// <returns>The operation outcome.</returns>
+        Task<T> InCategoryWriteTransactionAsync<T>(Func<CancellationToken, Task<T>> write, Func<T, bool> isApplied, CancellationToken ct);
+
+        /// <summary>Runs a server-owned final validation and write with the same scoped transaction.</summary>
+        /// <typeparam name="T">The type of the write outcome.</typeparam>
+        /// <param name="write">The server-owned validation and mutation callback.</param>
+        /// <param name="isApplied">Determines whether the operation committed a business change.</param>
+        /// <param name="ct">Cancels the operation and rolls back any uncommitted changes.</param>
+        /// <returns>The outcome after the service commits or rolls back.</returns>
+        Task<T> InTransferRuleWriteTransactionAsync<T>(Func<CancellationToken, Task<T>> write, Func<T, bool> isApplied, CancellationToken ct);
+
+        /// <summary>Runs a server-owned final validation and write with the same scoped transaction.</summary>
+        /// <typeparam name="T">The type of the write outcome.</typeparam>
+        /// <param name="provider">The selected financial provider.</param>
+        /// <param name="write">The server-owned validation and mutation callback.</param>
+        /// <param name="isApplied">Determines whether the operation committed a business change.</param>
+        /// <param name="ct">Cancels the operation and rolls back any uncommitted changes.</param>
+        /// <returns>The outcome after the service commits or rolls back.</returns>
+        Task<T> InBankWriteTransactionAsync<T>(string provider, Func<CancellationToken, Task<T>> write, Func<T, bool> isApplied, CancellationToken ct);
+
         /// <summary>
         /// Gets imported accounts for a financial institution.
         /// </summary>

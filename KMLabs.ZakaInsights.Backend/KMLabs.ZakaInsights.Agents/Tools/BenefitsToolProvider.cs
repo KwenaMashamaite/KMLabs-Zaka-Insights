@@ -2,11 +2,8 @@ using KMLabs.ZakaInsights.Agents.Models;
 using KMLabs.ZakaInsights.Agents.Permissions;
 using KMLabs.ZakaInsights.Agents.Permissions.Capabilities;
 using KMLabs.ZakaInsights.Application.Interfaces;
-using KMLabs.ZakaInsights.DataAccess.Benefits.PetrolCard.StandardBank.Context;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.AI;
 using System.ComponentModel;
-using System.Data;
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Text.Json;
@@ -19,15 +16,12 @@ public sealed class BenefitsToolProvider : IAgentToolProvider
     private static readonly JsonSerializerOptions InputOptions = new(JsonSerializerDefaults.Web);
 
     private readonly IBenefitsService _service;
-    private readonly StandardBankPetrolCardDbContext _database;
 
     /// <summary>Initializes a new instance of the <see cref="BenefitsToolProvider"/> class.</summary>
     /// <param name="service">The benefits service for the signed-in user.</param>
-    /// <param name="database">The scoped store for the supported petrol-card provider.</param>
-    public BenefitsToolProvider(IBenefitsService service, StandardBankPetrolCardDbContext database)
+    public BenefitsToolProvider(IBenefitsService service)
     {
         _service = service;
-        _database = database;
     }
 
     /// <inheritdoc />
@@ -68,15 +62,16 @@ public sealed class BenefitsToolProvider : IAgentToolProvider
             return false;
         }
 
-        await using var transaction = await _database.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
-        if (await PrepareAsync(request, ct) is not { } approved || approved.Plan.StateToken != stateToken)
+        return await _service.InPetrolCardWriteTransactionAsync(request.Provider, async token =>
         {
-            return false;
-        }
+            if (await PrepareAsync(request, token) is not { } approved || approved.Plan.StateToken != stateToken)
+            {
+                return false;
+            }
 
-        await _service.UpdatePetrolCardLimitAsync(approved.Provider, request.PetrolCardId, request.CompanyLimit, ct);
-        await transaction.CommitAsync(ct);
-        return true;
+            await _service.UpdatePetrolCardLimitAsync(approved.Provider, request.PetrolCardId, request.CompanyLimit, token);
+            return true;
+        }, applied => applied, ct);
     }
 
     private async Task<(AgentWritePlan Plan, string Provider)?> PrepareAsync(ChatTrackedPetrolCardLimitRequest request, CancellationToken ct)

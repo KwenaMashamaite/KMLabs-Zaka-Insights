@@ -7,6 +7,12 @@ namespace KMLabs.ZakaInsights.Application.Interfaces
     /// </summary>
     public interface ICustomTransactionCategoryService
     {
+        /// <summary>Reads the signed-in user's assignment-rule IDs for an owned custom category without changing them.</summary>
+        /// <param name="id">The exact owned custom category ID.</param>
+        /// <param name="ct">Cancels the query.</param>
+        /// <returns>The sorted assignment-rule IDs for the category.</returns>
+        Task<IReadOnlyList<int>> GetAssignmentRuleIdsAsync(int id, CancellationToken ct = default);
+
         /// <summary>Gets the current user's custom transaction categories.</summary>
         /// <param name="ct">A token used to cancel the request.</param>
         /// <returns>The custom transaction categories ordered by name.</returns>

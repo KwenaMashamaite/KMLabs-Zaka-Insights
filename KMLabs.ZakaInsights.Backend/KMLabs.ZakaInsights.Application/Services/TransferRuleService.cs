@@ -13,6 +13,10 @@ namespace KMLabs.ZakaInsights.Application.Services
     /// <inheritdoc />
     internal sealed class TransferRuleService : ITransferRuleService
     {
+        /// <inheritdoc />
+        public Task<T> InWriteTransactionAsync<T>(Func<CancellationToken, Task<T>> write, Func<T, bool> isApplied, CancellationToken ct) =>
+            KMLabs.ZakaInsights.Application.Services.ApplicationWriteTransaction.RunAsync(_transfersDb, write, isApplied, ct);
+
         private readonly TransfersDbContext _transfersDb;
         private readonly ICurrentUserContext _currentUser;
         private readonly IMapper _mapper;

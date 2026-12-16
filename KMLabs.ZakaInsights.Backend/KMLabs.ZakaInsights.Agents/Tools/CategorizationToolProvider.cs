@@ -3,15 +3,12 @@ using KMLabs.ZakaInsights.Agents.Permissions;
 using KMLabs.ZakaInsights.Agents.Permissions.Capabilities;
 using KMLabs.ZakaInsights.Application.Interfaces;
 using KMLabs.ZakaInsights.Application.Security;
-using KMLabs.ZakaInsights.DataAccess.Categorization.Context;
 using KMLabs.ZakaInsights.DTOs.Categorization;
 using KMLabs.ZakaInsights.DTOs.Financial;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.AI;
 using System.ComponentModel;
 using System.Security.Cryptography;
 using System.Text.Json;
-using System.Transactions;
 
 namespace KMLabs.ZakaInsights.Agents.Tools;
 
@@ -24,26 +21,22 @@ public sealed class CategorizationToolProvider : IAgentToolProvider
     private readonly ICustomTransactionCategoryService _customCategoryService;
     private readonly IFinancialDataService _financialData;
     private readonly ICurrentUserContext _currentUser;
-    private readonly CategorizationDbContext _database;
 
     /// <summary>Initializes a new instance of the <see cref="CategorizationToolProvider"/> class.</summary>
     /// <param name="categorizationService">The transaction categorization service.</param>
     /// <param name="customCategoryService">The custom category service.</param>
     /// <param name="financialData">The service that applies custom category changes across providers.</param>
     /// <param name="currentUser">The signed-in user context.</param>
-    /// <param name="database">The source for owned category assignment rule snapshots.</param>
     public CategorizationToolProvider(
         ITransactionCategorizationService categorizationService,
         ICustomTransactionCategoryService customCategoryService,
         IFinancialDataService financialData,
-        ICurrentUserContext currentUser,
-        CategorizationDbContext database)
+        ICurrentUserContext currentUser)
     {
         _categorizationService = categorizationService;
         _customCategoryService = customCategoryService;
         _financialData = financialData;
         _currentUser = currentUser;
-        _database = database;
     }
 
     /// <inheritdoc />
@@ -109,7 +102,7 @@ public sealed class CategorizationToolProvider : IAgentToolProvider
         return JsonSerializer.Serialize(result);
     }
 
-    private static AgentTool Write<T>(string operation, AgentMutationKind kind, AIFunction schema,
+    private AgentTool Write<T>(string operation, AgentMutationKind kind, AIFunction schema,
         Func<T, CancellationToken, Task<AgentWritePlan?>> prepare, Func<T, CancellationToken, Task<bool>> change,
         string argumentKey = "request")
     {
@@ -125,17 +118,11 @@ public sealed class CategorizationToolProvider : IAgentToolProvider
                         return false;
                     }
 
-                    using var scope = new TransactionScope(TransactionScopeOption.Required,
-                        new TransactionOptions { IsolationLevel = IsolationLevel.ReadCommitted },
-                        TransactionScopeAsyncFlowOption.Enabled);
-                    var current = await prepare(selected!, ct);
-                    if (current is null || current.StateToken != stateToken || !await change(selected!, ct))
+                    return await _financialData.InCategoryWriteTransactionAsync(async token =>
                     {
-                        return false;
-                    }
-
-                    scope.Complete();
-                    return true;
+                        var current = await prepare(selected!, token);
+                        return current is not null && current.StateToken == stateToken && await change(selected!, token);
+                    }, applied => applied, ct);
                 })
         };
     }
@@ -174,14 +161,10 @@ public sealed class CategorizationToolProvider : IAgentToolProvider
             return null;
         }
 
-        var ruleIds = await _database.TransactionCategoryRules.AsNoTracking()
-            .Where(rule => rule.UserId == _currentUser.UserId && rule.Category == category.Name)
-            .OrderBy(rule => rule.Id)
-            .Select(rule => rule.Id)
-            .ToArrayAsync(ct);
+        var ruleIds = await _customCategoryService.GetAssignmentRuleIdsAsync(category.Id, ct);
         var changes = delete
             ? new[] { $"Delete custom category: {category.Name} (#{category.Id}).",
-                $"Remove {ruleIds.Length} shared assignment rule(s) for this category.",
+                $"Remove {ruleIds.Count} shared assignment rule(s) for this category.",
                 "Existing matching bank-specific overrides and rules are cleared; affected transactions can fall back to their original category. No transactions are deleted.",
                 "The app blocks deletion while this category is used by a split." }
             : new[] { $"Rename {category.Name} (#{category.Id}) to {newName}.",

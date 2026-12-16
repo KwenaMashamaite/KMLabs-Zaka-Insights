@@ -2,12 +2,9 @@ using KMLabs.ZakaInsights.Agents.Models;
 using KMLabs.ZakaInsights.Agents.Permissions;
 using KMLabs.ZakaInsights.Agents.Permissions.Capabilities;
 using KMLabs.ZakaInsights.Application.Interfaces;
-using KMLabs.ZakaInsights.DataAccess.Savings.Context;
 using KMLabs.ZakaInsights.DTOs.Savings;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.AI;
 using System.ComponentModel;
-using System.Data;
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Text.Json;
@@ -20,15 +17,12 @@ public sealed class SavingsToolProvider : IAgentToolProvider
     private static readonly JsonSerializerOptions InputOptions = new(JsonSerializerDefaults.Web);
 
     private readonly ISavingsService _service;
-    private readonly SavingsDbContext _database;
 
     /// <summary>Initializes a new instance of the <see cref="SavingsToolProvider"/> class.</summary>
     /// <param name="service">The savings service for the signed-in user.</param>
-    /// <param name="database">The savings context used to atomically validate and apply writes.</param>
-    public SavingsToolProvider(ISavingsService service, SavingsDbContext database)
+    public SavingsToolProvider(ISavingsService service)
     {
         _service = service;
-        _database = database;
     }
 
     /// <inheritdoc />
@@ -120,15 +114,11 @@ public sealed class SavingsToolProvider : IAgentToolProvider
                         return false;
                     }
 
-                    await using var transaction = await _database.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
-                    var current = await prepare(input!, ct);
-                    if (current is null || current.Value.Plan.StateToken != stateToken || !await current.Value.Commit(ct))
+                    return await _service.InWriteTransactionAsync(async token =>
                     {
-                        return false;
-                    }
-
-                    await transaction.CommitAsync(ct);
-                    return true;
+                        var current = await prepare(input!, token);
+                        return current is { } approved && approved.Plan.StateToken == stateToken && await approved.Commit(token);
+                    }, applied => applied, ct);
                 })
         };
     }

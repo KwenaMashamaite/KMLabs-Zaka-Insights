@@ -9,6 +9,10 @@ namespace KMLabs.ZakaInsights.Application.Providers
 {
     internal sealed class DiscoveryFinancialProviderAdapter : IFinancialProviderAdapter
     {
+        /// <inheritdoc />
+        public Task<T> InWriteTransactionAsync<T>(Func<CancellationToken, Task<T>> write, Func<T, bool> isApplied, CancellationToken ct) =>
+            _bankService.InWriteTransactionAsync(write, isApplied, ct);
+
         private readonly IDiscoveryBankService _bankService;
         private readonly IMapper _mapper;
         private readonly IUserSettingsService _userSettingsService;

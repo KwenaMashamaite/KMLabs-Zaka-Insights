@@ -34,6 +34,10 @@ namespace KMLabs.ZakaInsights.Application.Services
     /// <inheritdoc />
     public sealed class BudgetService : IBudgetService, IBudgetWriteSnapshotReader, IBudgetPeriodAutomationService
     {
+        /// <inheritdoc />
+        public Task<T> InWriteTransactionAsync<T>(Func<CancellationToken, Task<T>> write, Func<T, bool> isApplied, CancellationToken ct) =>
+            KMLabs.ZakaInsights.Application.Services.ApplicationWriteTransaction.RunAsync(_budgetsDb, write, isApplied, ct);
+
         private const string SystemBudgetName = "Unallocated transactions";
         private const string IncomeSystemBudgetName = "Other Income";
         private const string SalaryCategoryName = "Salary";

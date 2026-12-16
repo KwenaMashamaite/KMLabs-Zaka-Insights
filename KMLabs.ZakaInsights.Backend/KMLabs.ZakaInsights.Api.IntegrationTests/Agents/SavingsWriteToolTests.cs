@@ -2,11 +2,8 @@ using KMLabs.ZakaInsights.Agents.Models;
 using KMLabs.ZakaInsights.Agents.Permissions;
 using KMLabs.ZakaInsights.Agents.Permissions.Capabilities;
 using KMLabs.ZakaInsights.Agents.Tools;
-using KMLabs.ZakaInsights.Api.IntegrationTests.Support;
 using KMLabs.ZakaInsights.Application.Interfaces;
-using KMLabs.ZakaInsights.DataAccess.Savings.Context;
 using KMLabs.ZakaInsights.DTOs.Savings;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.AI;
 using NSubstitute;
 
@@ -18,7 +15,7 @@ public sealed class SavingsWriteToolTests
     [Test]
     public void Writes_HaveExactPermissionsAndRequireManualConfirmation()
     {
-        using var test = new Fixture();
+        var test = new Fixture();
         var writes = test.Tools.Where(tool => tool.Kind == AgentPermissionKind.Write).ToArray();
         Assert.Multiple(() =>
         {
@@ -32,7 +29,7 @@ public sealed class SavingsWriteToolTests
     [Test]
     public async Task Allocate_PreviewsExactAmountWithoutPersistingOrRevealingAccount()
     {
-        using var test = new Fixture();
+        var test = new Fixture();
         test.Service.GetGoalsForApprovalAsync(Arg.Any<CancellationToken>()).Returns(new[] { Goal(100m, true) });
         var plan = await test.Find(SavingsCapability.Operations.CommitAllocation)
             .PrepareAsync(Args(new ChatSavingsAllocationRequest(11, 17, 40m)), CancellationToken.None);
@@ -52,7 +49,7 @@ public sealed class SavingsWriteToolTests
     [TestCase(11, 17, 101, false)]
     public async Task Allocate_DeniesUnknownReferencesAndOverBudget(int goalId, int targetId, int amount, bool autoCommit)
     {
-        using var test = new Fixture();
+        var test = new Fixture();
         test.Service.GetGoalsForApprovalAsync(Arg.Any<CancellationToken>()).Returns(new[] { Goal(100m, autoCommit) });
         var plan = await test.Find(SavingsCapability.Operations.CommitAllocation)
             .PrepareAsync(Args(new ChatSavingsAllocationRequest(goalId, targetId, amount)), CancellationToken.None);
@@ -62,7 +59,7 @@ public sealed class SavingsWriteToolTests
     [Test]
     public async Task DeleteTarget_ExplainsAllocationLossAndRejectsOtherAccounts()
     {
-        using var test = new Fixture();
+        var test = new Fixture();
         test.Service.GetGoalsForApprovalAsync(Arg.Any<CancellationToken>()).Returns(new[] { Goal(100m, false) });
         var writer = test.Find(SavingsCapability.Operations.DeleteTarget);
         var plan = await writer.PrepareAsync(new AIFunctionArguments { ["targetId"] = 17 }, CancellationToken.None);
@@ -78,19 +75,16 @@ public sealed class SavingsWriteToolTests
 
     private static AIFunctionArguments Args(object request) => new() { ["request"] = request };
 
-    private sealed class Fixture : IDisposable
+    private sealed class Fixture
     {
-        private readonly SavingsDbContext _database =
-            new(new DbContextOptionsBuilder<SavingsDbContext>().Options, new PlaintextTestDataEncryptor());
 
         public Fixture()
         {
-            Tools = new SavingsToolProvider(Service, _database).GetTools();
+            Tools = new SavingsToolProvider(Service).GetTools();
         }
 
         public ISavingsService Service { get; } = Substitute.For<ISavingsService>();
         public IReadOnlyList<AgentTool> Tools { get; }
         public AgentWriteContract Find(string key) => Tools.Single(tool => tool.OperationKey == key).WriteContract!;
-        public void Dispose() => _database.Dispose();
     }
 }
