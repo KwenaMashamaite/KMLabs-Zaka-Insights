@@ -10,6 +10,7 @@ using KMLabs.ZakaInsights.DTOs.Features;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.AspNetCore.DataProtection;
 
 namespace KMLabs.ZakaInsights.Application.Extensions
@@ -58,6 +59,8 @@ namespace KMLabs.ZakaInsights.Application.Extensions
 
             // Application services
             services.AddScoped<IAuthService, AuthService>();
+            services.AddScoped<IAuthRefreshSessionService, AuthRefreshSessionService>();
+            services.TryAddSingleton<TimeProvider>(TimeProvider.System);
             services.AddScoped<IPersonalAccessTokenService, PersonalAccessTokenService>();
             services.AddScoped<IAuthNotificationService, AuthNotificationService>();
             services.AddScoped<IDataDeletionService, DataDeletionService>();

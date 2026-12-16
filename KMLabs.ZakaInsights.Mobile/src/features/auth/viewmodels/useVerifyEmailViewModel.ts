@@ -53,8 +53,9 @@ export function useVerifyEmailViewModel({ email, navigation, onAuthenticated }: 
         () => setCodeVerified(true),
         async (token) => {
           await biometricAuthService.rememberAccount();
-          await onAuthenticated(token);
+          if (!signal.aborted) await onAuthenticated(token);
         },
+        signal,
       );
     });
   }, [code, codeVerified, email, onAuthenticated, requests.run, requests.showFeedback, session]);

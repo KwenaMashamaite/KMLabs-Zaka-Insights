@@ -1,4 +1,8 @@
 import { useCallback, useRef, useState } from 'react';
+import { useOnReconnect } from '../../../shared/connectivity/ConnectivityProvider';
+import type { AppError } from '../../../shared/errors/AppError';
+import { toAppError } from '../../../shared/errors/errors';
+import { SECURE_OPERATION_TIMEOUT_MS, withAuthDeadline } from '../services/authLifecycle';
 import { AuthStartupRoute } from '../models/AuthStartupRoute';
 import { BiometricPreferenceReadError, biometricAuthService } from '../services/BiometricAuthService';
 import { resolveAuthStartup } from '../services/resolveAuthStartup';
@@ -12,6 +16,8 @@ interface UseAuthStartupViewModelOptions {
 
 export interface AuthStartupViewModel {
   phase: 'splash' | 'biometric' | 'auth' | 'error';
+  error?: AppError;
+  showBiometricFailure: (error: unknown) => void;
   errorReason: 'connection' | 'secure-storage' | 'intro-storage';
   initialRoute: AuthStartupRoute;
   completeSplash: () => Promise<void>;
@@ -25,6 +31,8 @@ export function useAuthStartupViewModel({ onSplashComplete, skipStartup }: UseAu
   const [initialRoute, setInitialRoute] = useState<AuthStartupRoute>({ name: 'Welcome' });
   const [errorReason, setErrorReason] = useState<AuthStartupViewModel['errorReason']>('connection');
   const hasCompletedSplash = useRef(false);
+  const [error, setError] = useState<AppError>();
+  const biometricAttempt = useRef(false);
 
   const completeSplash = useCallback(async () => {
     if (hasCompletedSplash.current) {
@@ -32,17 +40,22 @@ export function useAuthStartupViewModel({ onSplashComplete, skipStartup }: UseAu
     }
 
     hasCompletedSplash.current = true;
+    setError(undefined);
 
     try {
       let biometricEnabled = false;
       const decision = await resolveAuthStartup({
         restoreSession: onSplashComplete,
-        getAvailability: () => biometricAuthService.getAvailability(),
+        getAvailability: () => withAuthDeadline(biometricAuthService.getAvailability(), SECURE_OPERATION_TIMEOUT_MS),
         isBiometricEnabled: async () => {
-          biometricEnabled = await biometricAuthService.isEnabledForStartup();
+          try {
+            biometricEnabled = await withAuthDeadline(biometricAuthService.isEnabledForStartup(), SECURE_OPERATION_TIMEOUT_MS);
+          } catch {
+            throw new BiometricPreferenceReadError();
+          }
           return biometricEnabled;
         },
-        hasAccountData: () => biometricAuthService.hasAccountData(),
+        hasAccountData: () => withAuthDeadline(biometricAuthService.hasAccountData(), SECURE_OPERATION_TIMEOUT_MS),
       });
 
       if (decision === 'restored') {
@@ -50,16 +63,19 @@ export function useAuthStartupViewModel({ onSplashComplete, skipStartup }: UseAu
       }
 
       if (decision === 'biometric') {
+        biometricAttempt.current = true;
         setPhase('biometric');
         return;
       }
 
       const destination = decision === 'login' ? 'Login' : 'Welcome';
-      const route = await resolveIntroRoute(destination, biometricEnabled, () => introPreferenceStore.hasSeen());
+      const route = await resolveIntroRoute(destination, biometricEnabled, () => withAuthDeadline(introPreferenceStore.hasSeen(), SECURE_OPERATION_TIMEOUT_MS)
+        .catch(() => { throw new IntroPreferenceError(); }));
       setInitialRoute(route);
       setPhase('auth');
     } catch (error) {
       setErrorReason(error instanceof BiometricPreferenceReadError ? 'secure-storage' : error instanceof IntroPreferenceError ? 'intro-storage' : 'connection');
+      setError(error instanceof BiometricPreferenceReadError || error instanceof IntroPreferenceError ? undefined : toAppError(error));
       hasCompletedSplash.current = false;
       setPhase('error');
     }
@@ -69,6 +85,15 @@ export function useAuthStartupViewModel({ onSplashComplete, skipStartup }: UseAu
     setPhase('splash');
     void completeSplash();
   }, [completeSplash]);
+
+  const showBiometricFailure = useCallback((reason: unknown) => {
+    hasCompletedSplash.current = false;
+    setErrorReason('connection');
+    setError(toAppError(reason));
+    setPhase('error');
+  }, []);
+  useOnReconnect(retryStartup, phase === 'error' && errorReason === 'connection' &&
+    !biometricAttempt.current && error?.isConnectivity === true);
 
   const continueWithPassword = useCallback(() => {
     setInitialRoute({ name: 'Login' });
@@ -83,6 +108,8 @@ export function useAuthStartupViewModel({ onSplashComplete, skipStartup }: UseAu
   return {
     phase,
     errorReason,
+    error,
+    showBiometricFailure,
     initialRoute,
     completeSplash,
     retryStartup,

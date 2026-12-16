@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import { AuthApiError } from '../services/AuthApiClient';
+import { authRequestFailure, authRequestWasCancelled } from '../services/authRequestFailure';
 import {
   PasswordRecoveryFeedback, PasswordRecoveryOperation, PasswordRecoveryRequestGate, passwordRecoveryFailure,
 } from '../services/passwordRecovery';
@@ -29,14 +29,12 @@ export function usePasswordRecoveryRequests() {
           try {
             await request(signal);
           } catch (error) {
-            if (error instanceof Error && error.name === 'AbortError') {
-              throw error;
-            }
-
-            setFeedback(passwordRecoveryFailure(
-              nextOperation,
-              error instanceof AuthApiError ? error.statusCode : undefined,
-            ));
+            if (authRequestWasCancelled(error, signal)) return;
+            const failure = authRequestFailure(error);
+            const needsOperationCopy = nextOperation === 'open-email' || failure.status === 400;
+            setFeedback(needsOperationCopy
+              ? passwordRecoveryFailure(nextOperation, failure.status)
+              : { title: failure.title, message: failure.message });
           }
         });
       } finally {

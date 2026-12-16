@@ -1,3 +1,6 @@
+import { ErrorNotice } from '../../../shared/feedback/ErrorNotice';
+import { toAppError } from '../../../shared/errors/errors';
+import type { AppError } from '../../../shared/errors/AppError';
 import { FinancialDataRow } from '../../../shared/components/FinancialDataRow';
 import { ListActionRow } from '../../../shared/components/ListActionRow';
 import { ChartProgress } from '../../../shared/charts/ChartTrack';
@@ -90,7 +93,7 @@ export function SavingsGoalDetailView({ client, id, accountKey, linkedTargetId, 
   const goal = state.data;
   const [confirm, setConfirm] = useState(false);
   const [closing, setClosing] = useState(false);
-  const [failure, setFailure] = useState(false);
+  const [failure, setFailure] = useState<AppError>();
   const [allocation, setAllocation] = useState<{ targetId?: number }>();
   const [allocationSaved, setAllocationSaved] = useState<string>();
   const [closed, setClosed] = useState(false);
@@ -101,14 +104,14 @@ export function SavingsGoalDetailView({ client, id, accountKey, linkedTargetId, 
     if (!goal || !canCloseSavingsGoal(goal) || flight.current) return;
     flight.current = true;
     setClosing(true);
-    setFailure(false);
+    setFailure(undefined);
     try {
       const result = await client.closeGoal(goal, new AbortController().signal);
       state.updateData(() => result);
       setConfirm(false);
       setClosed(true);
-    } catch {
-      setFailure(true);
+    } catch (cause) {
+      setFailure(toAppError(cause));
     } finally {
       setClosing(false);
       flight.current = false;
@@ -133,7 +136,7 @@ export function SavingsGoalDetailView({ client, id, accountKey, linkedTargetId, 
           {(isEditableGoal(goal) || canCloseSavingsGoal(goal)) ? <ListActionRow>
             {isEditableGoal(goal) ? <ActionButton label="Edit goal" icon="edit" variant="secondary" disabled={closing} onPress={() => onEdit(goal)} /> : null}
             {canCloseSavingsGoal(goal) ? <ActionButton label="Close goal" icon="check" disabled={closing}
-              onPress={() => { setFailure(false); setConfirm(true); }} /> : null}
+              onPress={() => { setFailure(undefined); setConfirm(true); }} /> : null}
           </ListActionRow> : null}
           <Panel style={styles.stack}>
             <Text accessibilityRole="header" style={[typography.contentHeading, { color: colors.text }]}>Balances and allocation</Text>
@@ -160,7 +163,7 @@ export function SavingsGoalDetailView({ client, id, accountKey, linkedTargetId, 
       <ConfirmationSheet visible={confirm} title="Close this savings goal?" confirmLabel="Close goal" busy={closing}
         subtitle="Closing records the final balance and makes this goal read-only. It doesn’t move money from your bank account."
         onCancel={() => { if (!flight.current) setConfirm(false); }} onConfirm={() => { void closeGoal(); }}>
-        {failure ? <FeedbackNotice title="Couldn’t close the goal" message="The app didn’t confirm closure. Check your connection or refresh the goal before retrying." /> : null}
+        {failure ? <ErrorNotice error={failure} title="Couldn’t close the goal" detail="Refresh the goal before trying again if the closure wasn’t confirmed." /> : null}
       </ConfirmationSheet>
     </Screen>
   );

@@ -1,3 +1,5 @@
+import { ErrorNotice } from '../../../../shared/feedback/ErrorNotice';
+import { ErrorState } from '../../../../shared/feedback/ErrorState';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
@@ -7,7 +9,7 @@ import { ScreenHeader } from '../../../../shared/components/ScreenHeader';
 import { SegmentedTabs } from '../../../../shared/components/SegmentedTabs';
 import { SelectField } from '../../../../shared/components/SelectField';
 import { TextField } from '../../../../shared/components/TextField';
-import { FeedbackNotice, loadFailureCopy } from '../../../../shared/feedback/FeedbackNotice';
+import { FeedbackNotice } from '../../../../shared/feedback/FeedbackNotice';
 import { LoadingSkeleton } from '../../../../shared/feedback/LoadingSkeleton';
 import { useLoadRefreshControl } from '../../../../shared/feedback/useLoadRefreshControl';
 import { useAppTheme } from '../../../../theme/AppThemeProvider';
@@ -101,10 +103,12 @@ export function TransactionScopeView({ client, filter, title = 'Filter transacti
       }>
       <View style={styles.fields}>
         {!ready && !viewModel.state.failure ? <LoadingSkeleton label="Loading banks and accounts" rows={1} /> : null}
-        {viewModel.state.failure ? (
-          <FeedbackNotice title={viewModel.state.failure.kind === 'connection' ? 'Connection unavailable' : ready ? 'Couldn’t refresh' : 'Couldn’t load filter choices'}
-            message={loadFailureCopy(viewModel.state.failure, ready)} tone={ready ? 'warning' : 'error'} actionLabel="Try again" onAction={() => void viewModel.refresh()} />
-        ) : null}
+        {viewModel.state.failure ? ready
+          ? <ErrorNotice error={viewModel.state.failure} title="Couldn’t refresh filter choices" retained
+            busy={viewModel.state.activity !== 'idle'} onRetry={() => void viewModel.refresh()} />
+          : <ErrorState error={viewModel.state.failure} title="Couldn’t load filter choices"
+            busy={viewModel.state.activity !== 'idle'} onRetry={() => void viewModel.refresh()} />
+          : null}
         <SelectField label="Banks" disabled={!ready} value={draft.providers.length ? draft.providers.join(', ') : 'All banks'} onPress={() => setSheet('banks')} />
         <SelectField label="Accounts" disabled={!ready} value={accountKeys.length ? accountKeys.length + (accountKeys.length === 1 ? ' account selected' : ' accounts selected') : 'All accounts'} onPress={() => setSheet('accounts')} />
         {scopeNotice ? <Text style={[typography.caption, { color: colors.muted }]}>Account selections were updated for the selected banks.</Text> : null}

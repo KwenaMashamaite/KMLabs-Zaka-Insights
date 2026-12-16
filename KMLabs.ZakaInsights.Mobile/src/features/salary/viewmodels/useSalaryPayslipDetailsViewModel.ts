@@ -1,9 +1,9 @@
+import { errorMessageOf } from '../../../shared/errors/errors';
 import { useCallback, useRef, useState } from 'react';
 import { useLoadBoundary } from '../../../shared/feedback/useLoadBoundary';
 import { PaySlip, SalaryBreakdownBasis, SalaryLineItemView } from '../models/SalaryApiTypes';
 import { ISalaryApiClient } from '../services/ISalaryApiClient';
 import { createPayslipRemoval } from './payslipRemoval';
-import { classifyLoadFailure } from '../../../shared/feedback/LoadController';
 import { exactPayslip } from './salaryPayslipDetails';
 
 export function useSalaryPayslipDetailsViewModel(client: ISalaryApiClient, selected: PaySlip) {
@@ -27,9 +27,7 @@ export function useSalaryPayslipDetailsViewModel(client: ISalaryApiClient, selec
     try {
       return await removal.current(selected, state.data, (recordId, signal) => client.deletePaySlip(recordId, signal));
     } catch (failure) {
-      setError(classifyLoadFailure(failure).kind === 'connection'
-        ? 'Connection unavailable. Refresh the payslip before trying again.'
-        : 'Couldn’t confirm that the payslip was deleted. Refresh or try again.');
+      setError(errorMessageOf(failure, 'Couldn’t confirm that the payslip was deleted. Refresh before trying again.'));
       return false;
     } finally {
       deleting.current = false;

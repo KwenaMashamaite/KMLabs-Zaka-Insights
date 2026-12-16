@@ -616,6 +616,88 @@ internal sealed class AuthControllerIntegrationTests
             Is.EqualTo(HttpStatusCode.Unauthorized));
     }
 
+    [Test]
+    public async Task MobileRefresh_WithExpiredBearer_RenewsAccountWithoutAWebToken()
+    {
+        var original = await RegisterMobileUserAsync();
+        await _factory.QueryDatabaseAsync(async database =>
+        {
+            var access = await database.AccessTokens.SingleAsync();
+            access.ExpiresAt = DateTime.UtcNow.AddMinutes(-1);
+            return await database.SaveChangesAsync();
+        });
+
+        using var expiredRequest = AuthorizedRequest(HttpMethod.Get, "/api/auth/profile", original.AccessToken);
+        Assert.That((await _client.SendAsync(expiredRequest)).StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
+        using var renewedResponse = await _client.PostAsJsonAsync(
+            "/api/auth/mobile/refresh", new RefreshTokenRequest(original.RefreshToken));
+        Assert.That(renewedResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+
+        var replacement = (await ReadAsync<MobileAuthTokenResponse>(renewedResponse)).Data!;
+        using var protectedRequest = AuthorizedRequest(HttpMethod.Get, "/api/auth/profile", replacement.AccessToken);
+        var protectedResponse = await _client.SendAsync(protectedRequest);
+        var person = (await ReadAsync<AuthProfile>(protectedResponse)).Data!;
+        Assert.Multiple(() =>
+        {
+            Assert.That(protectedResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+            Assert.That(replacement.AccessToken, Is.Not.EqualTo(original.AccessToken));
+            Assert.That(replacement.RefreshToken, Is.Not.EqualTo(original.RefreshToken));
+            Assert.That(replacement.RefreshExpiresAt, Is.EqualTo(original.RefreshExpiresAt));
+            Assert.That(person.Email, Is.EqualTo(Email));
+            Assert.That(person.Id, Is.EqualTo(original.Profile.Id));
+        });
+    }
+
+    [Test]
+    public async Task MobileLogout_WithRetiredCredential_RevokesReplacementWithoutChangingWebContract()
+    {
+        var webBearer = await RegisterVerifiedUserAsync();
+        using var login = await _client.PostAsJsonAsync(
+            "/api/auth/mobile/login", new LoginRequest { Email = Email, Password = Password });
+        var challenge = (await ReadAsync<MobileAuthSignInResponse>(login)).Data!;
+        Assert.Multiple(() =>
+        {
+            Assert.That(challenge.RequiresOtp, Is.True);
+            Assert.That(challenge.Token, Is.Null);
+        });
+        using var verified = await _client.PostAsJsonAsync("/api/auth/mobile/verify-sign-in-otp", new VerifySignInOtpRequest
+        {
+            OtpChallengeId = challenge.OtpChallengeId!,
+            Code = DeterministicVerificationCodeService.Code
+        });
+        Assert.That(verified.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        var original = (await ReadAsync<MobileAuthTokenResponse>(verified)).Data!;
+        using var rotated = await _client.PostAsJsonAsync(
+            "/api/auth/mobile/refresh", new RefreshTokenRequest(original.RefreshToken));
+        var replacement = (await ReadAsync<MobileAuthTokenResponse>(rotated)).Data!;
+
+        using var signedOut = await _client.PostAsJsonAsync(
+            "/api/auth/mobile/logout", new RefreshTokenRequest(original.RefreshToken));
+        using var expired = await _client.PostAsJsonAsync(
+            "/api/auth/mobile/refresh", new RefreshTokenRequest(replacement.RefreshToken));
+        using var mobileProfile = AuthorizedRequest(HttpMethod.Get, "/api/auth/profile", replacement.AccessToken);
+        using var webProfile = AuthorizedRequest(HttpMethod.Get, "/api/auth/profile", webBearer);
+        var mobileResponse = await _client.SendAsync(mobileProfile);
+        var webResponse = await _client.SendAsync(webProfile);
+        Assert.Multiple(() =>
+        {
+            Assert.That(signedOut.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+            Assert.That(expired.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
+            Assert.That(mobileResponse.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
+            Assert.That(webResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        });
+    }
+
+    private async Task<MobileAuthTokenResponse> RegisterMobileUserAsync()
+    {
+        Assert.That((await RegisterAsync()).StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        using var verified = await _client.PostAsJsonAsync("/api/auth/mobile/verify-email",
+            new VerifyEmailRequest { Email = Email, Code = DeterministicVerificationCodeService.Code });
+        Assert.That(verified.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+
+        return (await ReadAsync<MobileAuthTokenResponse>(verified)).Data!;
+    }
+
     private Task<HttpResponseMessage> RegisterAsync(string name = "Jane") =>
         _client.PostAsJsonAsync(
             "/api/auth/register",

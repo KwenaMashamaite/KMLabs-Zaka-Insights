@@ -1,3 +1,4 @@
+import type { AppError } from '../../../shared/errors/AppError';
 import type { ChatAttachment } from './ChatAttachment';
 import type { FinancialChatReply } from './FinancialChatReply';
 
@@ -19,5 +20,6 @@ export interface FinancialChatTurn {
   groupApprovalResults?: string[];
   activityText?: string;
   statusCode?: number;
+  error?: AppError;
   traceReference?: string;
 }

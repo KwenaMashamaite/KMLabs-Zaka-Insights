@@ -1,3 +1,4 @@
+import { toAppError } from '../../../shared/errors/errors.ts';
 import { financialChatTurnId, type FinancialChatFollowUpMode } from '../models/financialChatFollowUp';
 import type { FinancialChatTurnStatus } from '../models/FinancialChatTurnStatus';
 import { validChatTraceReference } from '../../../shared/http/ApiHttpError';
@@ -227,6 +228,11 @@ export class FinancialConversation {
       this.complete(turn, reply);
     } catch (error) {
       if (this.controller !== controller || controller.signal.aborted || this.interruptFlight) return;
+      const failure = toAppError(error);
+      if (failure.kind === 'cancelled') {
+        this.publish([...this.turns.slice(0, -1), { ...turn, state: 'stopped' }]);
+        return;
+      }
       const statusCode = error && typeof error === 'object' && 'statusCode' in error && typeof error.statusCode === 'number'
         ? error.statusCode : undefined;
       const traceReference = error && typeof error === 'object' && 'traceReference' in error ? validChatTraceReference(error.traceReference) : undefined;
@@ -234,7 +240,7 @@ export class FinancialConversation {
         this.unresolvedTurn = turn;
         this.pauseQueue = true;
       }
-      this.publish([...this.turns.slice(0, -1), { ...turn, state: 'failed', statusCode, traceReference }]);
+      this.publish([...this.turns.slice(0, -1), { ...turn, state: 'failed', statusCode, traceReference, error: failure }]);
     } finally {
       if (this.controller === controller) this.controller = undefined;
       this.drain();

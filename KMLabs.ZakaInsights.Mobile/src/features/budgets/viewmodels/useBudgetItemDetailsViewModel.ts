@@ -1,3 +1,4 @@
+import { errorMessageOf } from '../../../shared/errors/errors';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { useLoadBoundary } from '../../../shared/feedback/useLoadBoundary';
 import { canChangeBudgetItem } from './budgetMutationRules';
@@ -40,8 +41,8 @@ export function useBudgetItemDetailsViewModel(client: IBudgetsApiClient, scope: 
     try {
       await client.deleteBudgetItem(original.id, new AbortController().signal);
       return true;
-    } catch {
-      setActionError('Couldn’t remove this budget item. Try again.');
+    } catch (error) {
+      setActionError(errorMessageOf(error, 'Couldn’t remove this budget item. Try again.'));
       return false;
     } finally {
       deleting.current = false;

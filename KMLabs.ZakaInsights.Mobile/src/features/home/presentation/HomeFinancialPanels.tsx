@@ -1,10 +1,12 @@
+import { ErrorNotice } from '../../../shared/feedback/ErrorNotice';
+import { ErrorState } from '../../../shared/feedback/ErrorState';
 import { ReactNode, useState } from 'react';
 import { BankProviderIcon } from '../../../shared/components/BankProviderIcon';
 import { bankProviderPresentation } from '../../../shared/components/bankProviderPresentation';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { ControlIcon, ControlIconName } from '../../../shared/components/ControlIcon';
 import { Panel } from '../../../shared/components/Panel';
-import { FeedbackNotice, loadFailureCopy } from '../../../shared/feedback/FeedbackNotice';
+import { FeedbackNotice } from '../../../shared/feedback/FeedbackNotice';
 import { LoadSnapshot } from '../../../shared/feedback/LoadController';
 import { LoadingSkeleton } from '../../../shared/feedback/LoadingSkeleton';
 import { useAppTheme } from '../../../theme/AppThemeProvider';
@@ -27,15 +29,10 @@ function PanelState<T>({ state, onRetry, label, children }: PanelStateProps<T>) 
 
   return (
     <View style={styles.content}>
-      {state.failure ? (
-        <FeedbackNotice
-          title={state.data === undefined ? 'Couldn’t load ' + label : 'Couldn’t refresh ' + label}
-          message={loadFailureCopy(state.failure, state.data !== undefined)}
-          tone={state.data === undefined ? 'error' : 'warning'}
-          actionLabel="Try again"
-          onAction={onRetry}
-        />
-      ) : null}
+      {state.failure ? state.data === undefined
+        ? <ErrorState error={state.failure} title={'Couldn’t load ' + label} busy={state.activity !== 'idle'} onRetry={onRetry} />
+        : <ErrorNotice error={state.failure} title={'Couldn’t refresh ' + label} retained busy={state.activity !== 'idle'} onRetry={onRetry} />
+        : null}
       {state.data !== undefined ? children(state.data) : null}
     </View>
   );

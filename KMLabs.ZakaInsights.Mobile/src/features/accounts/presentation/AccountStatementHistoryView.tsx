@@ -1,3 +1,4 @@
+import { errorMessageOf } from '../../../shared/errors/errors';
 import { usePreventRemove } from '@react-navigation/native';
 import { ActionButton } from '../../../shared/components/ActionButton';
 import { ConfirmationSheet } from '../../../shared/components/ConfirmationSheet';
@@ -60,8 +61,8 @@ export function AccountStatementHistoryView({ identity, client, writer, onBack, 
       setPending(undefined);
       setRemoved(pending.month);
       void state.refresh();
-    } catch {
-      setFailure('Couldn’t confirm removal. The statement is still shown. Check your connection and refresh before retrying.');
+    } catch (error) {
+      setFailure(errorMessageOf(error, 'Couldn’t confirm removal. Refresh before trying again.'));
     } finally {
       flight.current = false;
       setBusy(false);

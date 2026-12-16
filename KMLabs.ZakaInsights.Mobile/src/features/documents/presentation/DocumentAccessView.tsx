@@ -1,10 +1,11 @@
+import { ErrorState } from '../../../shared/feedback/ErrorState';
 import { useCallback, useState } from 'react';
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { ActionButton } from '../../../shared/components/ActionButton';
 import { Screen } from '../../../shared/components/Screen';
 import { ScreenHeader } from '../../../shared/components/ScreenHeader';
-import { FeedbackNotice, loadFailureCopy } from '../../../shared/feedback/FeedbackNotice';
+import { FeedbackNotice } from '../../../shared/feedback/FeedbackNotice';
 import { LoadingSkeleton } from '../../../shared/feedback/LoadingSkeleton';
 import { useLoadBoundary } from '../../../shared/feedback/useLoadBoundary';
 import { useLoadRefreshControl } from '../../../shared/feedback/useLoadRefreshControl';
@@ -33,9 +34,8 @@ export function DocumentAccessView({ client, onBack, children }: DocumentAccessV
       refreshControl={refreshControl}>
       <View style={styles.stack}>
         {gate === 'checking' ? <LoadingSkeleton label="Checking document security" /> : null}
-        {gate === 'unavailable' ? <FeedbackNotice title="Couldn’t verify document access" variant="panel"
-          message={state.failure ? loadFailureCopy(state.failure, false) : 'Try again before opening protected documents.'}
-          actionLabel="Try again" onAction={refresh} /> : null}
+        {gate === 'unavailable' ? <ErrorState error={state.failure} title="Couldn’t verify document access"
+          busy={state.activity !== 'idle'} onRetry={refresh} /> : null}
         {gate === 'required' ? <FeedbackNotice title="Set a document password" variant="panel" tone="info"
           message="This separate password protects your stored PDFs." actionLabel="Set password" onAction={() => setOpen(true)} /> : null}
         {gate === 'ready' ? children ?? <>

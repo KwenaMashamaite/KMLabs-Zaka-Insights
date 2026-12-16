@@ -10,7 +10,7 @@ import { Screen } from '../../../../shared/components/Screen';
 import { ScreenHeader } from '../../../../shared/components/ScreenHeader';
 import { SearchField } from '../../../../shared/components/SearchField';
 import { LoadBoundary } from '../../../../shared/feedback/LoadBoundary';
-import { FeedbackNotice, loadFailureCopy } from '../../../../shared/feedback/FeedbackNotice';
+import { ErrorNotice } from '../../../../shared/feedback/ErrorNotice';
 import { useLoadRefreshControl } from '../../../../shared/feedback/useLoadRefreshControl';
 import { useAppTheme } from '../../../../theme/AppThemeProvider';
 import { spacing, typography } from '../../../../theme/layoutTokens';
@@ -111,8 +111,8 @@ export function TransactionsLedgerView({ client, navigation, filter, routeKey }:
               {!byDate ? <Text style={[typography.caption, { color: colors.muted }]}>{ledgerSortLabel(viewModel.filter.sort)}</Text> : null}
             </View>
             {sections.length > 0 && viewModel.state.failure ? (
-              <FeedbackNotice title={viewModel.state.failure.kind === 'connection' ? 'Connection unavailable' : 'Couldn’t refresh'}
-                message={loadFailureCopy(viewModel.state.failure, true)} tone="warning" actionLabel="Try again" onAction={() => void viewModel.refresh()} />
+              <ErrorNotice error={viewModel.state.failure} title="Couldn’t refresh transactions" retained
+                busy={viewModel.state.activity !== 'idle'} onRetry={() => void viewModel.refresh()} />
             ) : null}
           </View>
         }

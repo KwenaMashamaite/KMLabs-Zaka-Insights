@@ -69,7 +69,7 @@ test('a failed refresh retains the current record and rows and retry uses the sa
   await controller.activate();
   await controller.refresh();
   assert.deepEqual(controller.getSnapshot().data, rows);
-  assert.equal(controller.getSnapshot().failure.kind, 'connection');
+  assert.equal(controller.getSnapshot().failure.kind, 'network');
   await controller.refresh();
   assert.deepEqual(controller.getSnapshot().data, rows.slice(0, 1));
   assert.equal(controller.getSnapshot().failure, null);

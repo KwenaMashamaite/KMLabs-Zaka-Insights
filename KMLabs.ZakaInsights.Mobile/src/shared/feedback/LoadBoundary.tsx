@@ -6,7 +6,9 @@ import { Panel } from '../components/Panel';
 import { useAppTheme } from '../../theme/AppThemeProvider';
 import { spacing, typography } from '../../theme/layoutTokens';
 import { LoadSnapshot } from './LoadController';
-import { FeedbackNotice, loadFailureCopy } from './FeedbackNotice';
+import { FeedbackNotice } from './FeedbackNotice';
+import { ErrorNotice } from './ErrorNotice';
+import { ErrorState } from './ErrorState';
 import { LoadingSkeleton } from './LoadingSkeleton';
 
 interface LoadBoundaryProps<T> {
@@ -34,22 +36,14 @@ export function LoadBoundary<T>({
   }
 
   if (state.data === undefined && state.failure) {
-    return <FeedbackNotice title={failureTitle} message={loadFailureCopy(state.failure, false)} variant="panel" actionLabel="Try again" onAction={onRetry} />;
+    return <ErrorState error={state.failure} title={failureTitle} busy={state.activity !== 'idle'} onRetry={onRetry} />;
   }
 
   return (
     <View style={styles.content}>
-      {state.failure ? (
-        <FeedbackNotice
-          title={state.failure.kind === 'connection' ? 'Connection unavailable' : 'Couldn’t refresh'}
-          message={loadFailureCopy(state.failure, true)}
-          tone="warning"
-          actionLabel="Try again"
-          onAction={onRetry}
-        />
-      ) : null}
-      {state.activity === 'refresh' ? <FeedbackNotice title={refreshingLabel} tone="info" busy compact /> : null}
-      {empty ? (
+      {state.failure ? <ErrorNotice error={state.failure} title="Couldn’t refresh" retained busy={state.activity !== 'idle'} onRetry={onRetry} /> : null}
+      {state.activity === 'refresh' && !state.failure ? <FeedbackNotice title={refreshingLabel} tone="info" busy compact /> : null}
+      {empty && !state.failure ? (
         <Panel style={styles.empty}>
           <View style={[styles.icon, { backgroundColor: colors.surfaceRaised }]}><ControlIcon name="inbox" color={colors.muted} /></View>
           <Text style={[styles.title, { color: colors.text }]}>{emptyTitle}</Text>
@@ -58,7 +52,7 @@ export function LoadBoundary<T>({
             <ActionButton label={emptyActionLabel} onPress={onEmptyAction} style={styles.action} variant="secondary" />
           ) : null}
         </Panel>
-      ) : children}
+      ) : !empty ? children : null}
     </View>
   );
 }

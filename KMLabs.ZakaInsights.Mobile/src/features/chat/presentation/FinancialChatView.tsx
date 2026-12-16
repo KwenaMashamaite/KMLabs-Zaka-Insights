@@ -1,3 +1,4 @@
+import { ErrorNotice } from '../../../shared/feedback/ErrorNotice';
 import { financialChatProductName } from '../models/financialChatIdentity';
 import { canPasteChatImage, pasteChatImage } from '../services/pasteChatImage';
 import { useFocusEffect } from '@react-navigation/native';
@@ -403,15 +404,14 @@ export function FinancialChatView({ client, onRelated, onOpenRecord }: { client:
           </Panel> : null}
           {turn.state === 'interrupted' ? <FeedbackNotice title="Interrupted by your follow-up" tone="info" /> : null}
           {turn.state === 'failed' || turn.state === 'stopped' ? <>
-            <FeedbackNotice title={turn.state === 'stopped' ? 'Stopped waiting' : turn.statusCode === 403 || turn.statusCode === 401
-              ? 'Chat is unavailable for this account' : turn.statusCode === 0 ? 'Connection unavailable' : 'Couldn’t get a response'}
-              message={turn.state === 'stopped' || turn.statusCode === 0 || turn.statusCode == null
-                ? 'No reply was received. Retrying sends this message again.' : 'Your message is still here.'} />
-            {turn.state === 'failed' && turn.traceReference ? (
+            {turn.state === 'stopped' ? <FeedbackNotice title="Stopped waiting" message="No reply was received."
+              tone="info" /> : <ErrorNotice error={turn.error ?? { statusCode: turn.statusCode }}
+              title="Couldn’t get a response" detail="Your message is still here." />}
+            {turn.state === 'failed' && turn.traceReference && !turn.error?.referenceId ? (
               <Text selectable style={[typography.caption, { color: colors.muted }]}>Support reference: {turn.traceReference}</Text>
             ) : null}
             <View style={styles.actions}>
-              <ActionButton label="Retry" variant="secondary" disabled={turn.writeRetryBlocked || conversation.needsReconciliation()} onPress={() => void conversation.retry()} />
+              <ActionButton label="Retry" variant="secondary" disabled={turn.writeRetryBlocked || conversation.needsReconciliation() || turn.error?.kind === 'sessionExpired' || turn.error?.kind === 'forbidden'} onPress={() => void conversation.retry()} />
               <ActionButton label="Edit message" variant="secondary" disabled={conversation.needsReconciliation()} onPress={() => { setImages(turn.images ?? []); setDraft(conversation.edit() ?? draft); }} />
             </View>
           </> : null}

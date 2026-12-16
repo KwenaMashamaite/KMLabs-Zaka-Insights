@@ -302,6 +302,11 @@ namespace KMLabs.ZakaInsights.Application.Services
             user.SignInOtpChallengeHash = null;
             user.UpdatedAt = DateTime.UtcNow;
 
+            await using var transaction = await _db.Database.BeginTransactionAsync(ct);
+            await _db.RefreshSessions
+                .Where(session => session.UserId == user.Id)
+                .ExecuteDeleteAsync(ct);
+
             var activeTokens = await _db.AccessTokens
                 .Where(token => token.UserId == user.Id && token.RevokedAt == null)
                 .ToListAsync(ct);
@@ -312,6 +317,7 @@ namespace KMLabs.ZakaInsights.Application.Services
             }
 
             await _db.SaveChangesAsync(ct);
+            await transaction.CommitAsync(ct);
             await SendPasswordResetConfirmationAsync(user, ct);
             _logger.LogInformation("Password reset completed for {Email}.", user.Email);
         }
@@ -354,6 +360,14 @@ namespace KMLabs.ZakaInsights.Application.Services
                 return;
             }
 
+            if (storedToken.RefreshSessionId is Guid refreshSessionId)
+            {
+                await _db.RefreshSessions
+                    .Where(session => session.Id == refreshSessionId)
+                    .ExecuteDeleteAsync(ct);
+                return;
+            }
+
             storedToken.RevokedAt = DateTime.UtcNow;
             await _db.SaveChangesAsync(ct);
         }
@@ -374,6 +388,7 @@ namespace KMLabs.ZakaInsights.Application.Services
                 .Include(item => item.User)
                 .FirstOrDefaultAsync(item =>
                     item.TokenHash == tokenHash &&
+                    item.RefreshSessionId == null &&
                     item.RevokedAt == null &&
                     item.ExpiresAt > now,
                     ct)

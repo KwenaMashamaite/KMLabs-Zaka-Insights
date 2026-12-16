@@ -69,7 +69,7 @@ export async function requestPasswordResetCode(
   onSent: (params: { email: string }) => void,
 ): Promise<void> {
   await request({ email }, signal);
-  onSent({ email });
+  if (!signal.aborted) onSent({ email });
 }
 
 /** Clears the form only after the server confirms the password reset. */
@@ -80,5 +80,5 @@ export async function resetPasswordAccount(
   onSuccess: () => void,
 ): Promise<void> {
   await reset(body, signal);
-  onSuccess();
+  if (!signal.aborted) onSuccess();
 }

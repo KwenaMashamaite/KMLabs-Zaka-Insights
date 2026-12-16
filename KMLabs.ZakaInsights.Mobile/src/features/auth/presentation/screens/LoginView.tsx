@@ -16,7 +16,7 @@ import { AuthStackNavigation } from '../../models/AuthNavigation';
 import { useGoogleAuth } from '../../viewmodels/useGoogleAuth';
 import { useLoginViewModel } from '../../viewmodels/useLoginViewModel';
 
-export function LoginView({ colors, styles, themeMode, onAuthenticated }: AuthenticatedScreenProps) {
+export function LoginView({ colors, styles, themeMode, onAuthenticated, signInNotice }: AuthenticatedScreenProps & { signInNotice?: string }) {
   const navigation = useNavigation<AuthStackNavigation>();
   const viewModel = useLoginViewModel({ navigation, onAuthenticated });
   const googleAuth = useGoogleAuth();
@@ -57,6 +57,7 @@ export function LoginView({ colors, styles, themeMode, onAuthenticated }: Authen
       <LoginHeader colors={colors} onBack={viewModel.goBack} />
       <Text accessibilityRole="header" style={styles.title}>Sign in</Text>
       <Text style={styles.subtitle}>Pick up where you left off.</Text>
+      <AuthMessage message={signInNotice} styles={styles} type="notice" />
       <View style={styles.form}>
         <TextField
           autoCapitalize="none"

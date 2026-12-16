@@ -1,3 +1,4 @@
+import { errorMessageOf } from '../../../shared/errors/errors';
 import { useCallback, useRef, useState } from 'react';
 import { useLoadBoundary } from '../../../shared/feedback/useLoadBoundary';
 import { readProtectedDocument } from '../../documents/services/documentAccess';
@@ -9,7 +10,7 @@ import { SalaryApiError } from '../services/SalaryApiClient';
 
 type DocumentState =
   | { kind: 'ready'; bytes: ArrayBuffer }
-  | { kind: 'missing' | 'denied' | 'password' };
+  | { kind: 'missing' | 'password' };
 
 export function useSalaryDocumentViewModel(client: ISalaryApiClient, paySlip: PaySlip, passwordClient: Pick<IUploadsApiClient, 'getDocumentPasswordStatus'>) {
   const sharing = useRef(false);
@@ -25,7 +26,6 @@ export function useSalaryDocumentViewModel(client: ISalaryApiClient, paySlip: Pa
     } catch (error) {
       if (error instanceof SalaryApiError) {
         if (error.statusCode === 404) return { kind: 'missing' };
-        if (error.statusCode === 401 || error.statusCode === 403) return { kind: 'denied' };
         if (error.documentPasswordRequired) return { kind: 'password' };
       }
       throw error;
@@ -44,6 +44,8 @@ export function useSalaryDocumentViewModel(client: ISalaryApiClient, paySlip: Pa
       const result = await shareNativePayslipPdf(state.data.bytes);
       if (result === 'unsupported') setShareError('Sharing isn’t available on this device.');
       if (result === 'failed') setShareError('Couldn’t share the original PDF. Try again.');
+    } catch (error) {
+      setShareError(errorMessageOf(error, 'Couldn’t share the original PDF. Try again.'));
     } finally {
       sharing.current = false;
       setSharing(false);

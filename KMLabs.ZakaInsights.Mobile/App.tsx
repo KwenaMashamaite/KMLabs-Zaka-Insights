@@ -1,3 +1,4 @@
+import { ConnectivityProvider } from './src/shared/connectivity/ConnectivityProvider';
 import { RootNavigator } from './src/application/navigation/RootNavigator';
 import { AppThemeProvider } from './src/theme/AppThemeProvider';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -10,7 +11,7 @@ export default function App() {
   return (
     <SafeAreaProvider>
       <AppThemeProvider>
-        <AppContent />
+        <ConnectivityProvider><AppContent /></ConnectivityProvider>
       </AppThemeProvider>
     </SafeAreaProvider>
   );

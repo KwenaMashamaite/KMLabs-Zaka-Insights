@@ -1,3 +1,6 @@
+import { ErrorNotice } from '../../../shared/feedback/ErrorNotice';
+import { toAppError } from '../../../shared/errors/errors';
+import type { AppError } from '../../../shared/errors/AppError';
 import { BankProviderIcon } from '../../../shared/components/BankProviderIcon';
 import { bankProviderPresentation } from '../../../shared/components/bankProviderPresentation';
 import { usePreventRemove } from '@react-navigation/native';
@@ -53,7 +56,7 @@ export function PetrolStatementView({ client, identity, onBack, onPdf }: PetrolS
   const [tab, setTab] = useState<'transactions' | 'usage' | 'statements' | 'vehicle'>('transactions');
   const [limitDraft, setLimitDraft] = useState<string>();
   const [limitBusy, setLimitBusy] = useState(false);
-  const [limitFailed, setLimitFailed] = useState(false);
+  const [limitFailed, setLimitFailed] = useState<AppError>();
   const [limitSaved, setLimitSaved] = useState(false);
   const limitFlight = useRef(false);
   usePreventRemove(limitBusy, () => {});
@@ -75,14 +78,14 @@ export function PetrolStatementView({ client, identity, onBack, onPdf }: PetrolS
     if (limitFlight.current || !card || amount === undefined) return;
     limitFlight.current = true;
     setLimitBusy(true);
-    setLimitFailed(false);
+    setLimitFailed(undefined);
     try {
       const companyLimit = await client.updateCompanyLimit(card.provider, card.id, amount, new AbortController().signal);
       state.updateData((current) => current ? { ...current, card: { ...current.card, companyLimit } } : current);
       setLimitDraft(undefined);
       setLimitSaved(true);
-    } catch {
-      setLimitFailed(true);
+    } catch (cause) {
+      setLimitFailed(toAppError(cause));
     } finally {
       limitFlight.current = false;
       setLimitBusy(false);
@@ -127,7 +130,7 @@ export function PetrolStatementView({ client, identity, onBack, onPdf }: PetrolS
           </Panel>
           {limitSaved ? <FeedbackNotice title="Company limit updated" message="The contribution shown uses the saved limit." tone="success" /> : null}
           <SheetAction icon="edit" label="Company limit" hint="Edit the employer’s recurring monthly contribution"
-            onPress={() => { setLimitFailed(false); setLimitSaved(false); setLimitDraft(Number.isFinite(card.companyLimit) ? String(card.companyLimit) : ''); }} />
+            onPress={() => { setLimitFailed(undefined); setLimitSaved(false); setLimitDraft(Number.isFinite(card.companyLimit) ? String(card.companyLimit) : ''); }} />
           <Text accessibilityRole="header" style={[typography.contentHeading, { color: colors.text }]}>Statement transactions</Text>
           <SelectField label="Sort transactions" value={sortOptions.find(({ key }) => key === sort)?.label ?? 'Date'}
             expanded={draftSort !== undefined} onPress={() => setDraftSort(sort)} />
@@ -145,9 +148,9 @@ export function PetrolStatementView({ client, identity, onBack, onPdf }: PetrolS
           onCancel={() => setLimitDraft(undefined)} onConfirm={() => { void saveLimit(); }} />}>
         <TextField label="Monthly company limit (ZAR)" value={limitDraft} disabled={limitBusy} keyboardType="decimal-pad"
           error={limitDraft && amount === undefined ? 'Enter an amount of zero or more, with up to two decimal places.' : undefined}
-          onChangeText={(value) => { setLimitDraft(value); setLimitFailed(false); }} />
+          onChangeText={(value) => { setLimitDraft(value); setLimitFailed(undefined); }} />
         <FeedbackNotice title="Employee contribution" message="The amount above the company limit is the employee’s contribution." tone="info" />
-        {limitFailed ? <FeedbackNotice title="Couldn’t save the limit" message="Your entered amount has been kept. Check your connection and try again." /> : null}
+        {limitFailed ? <ErrorNotice error={limitFailed} title="Couldn’t save the limit" detail="Your entered amount has been kept." /> : null}
       </BottomSheet> : null}
       {draftSort !== undefined ? <BottomSheet visible title="Sort transactions" onClose={() => setDraftSort(undefined)}
         footer={<ActionButton label="Done" onPress={() => { setSort(draftSort); setDraftSort(undefined); }} />}>

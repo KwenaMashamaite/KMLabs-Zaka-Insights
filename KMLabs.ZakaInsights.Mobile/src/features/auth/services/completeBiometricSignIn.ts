@@ -5,6 +5,8 @@ import type { BiometricCredential } from '../models/BiometricCredential';
 export interface BiometricSignInDependencies {
   readCredential: () => Promise<BiometricCredential | null>;
   clearCredential: () => Promise<void>;
+  restoreSession?: (email: string) => Promise<boolean>;
+  onFailure?: (reason: unknown) => void;
   login: (credential: BiometricCredential) => Promise<AuthSignInResponse>;
   rememberAccount: () => Promise<void>;
   setPendingCredential: (credential: BiometricCredential) => void;
@@ -23,6 +25,10 @@ export async function completeBiometricSignIn(dependencies: BiometricSignInDepen
       dependencies.onCancelled();
       return;
     }
+
+    // The SecureStore credential read above performs native biometric unlock.
+    // Start a new password sign-in only if there is no recoverable session for this account.
+    if (await dependencies.restoreSession?.(credential.email)) return;
 
     const result = await dependencies.login(credential);
 
@@ -50,7 +56,9 @@ export async function completeBiometricSignIn(dependencies: BiometricSignInDepen
 
     await dependencies.rememberAccount();
     await dependencies.onAuthenticated(result.token);
-  } catch {
-    dependencies.onCancelled();
+  } catch (reason) {
+    if (dependencies.onFailure && (!(reason instanceof Error) ||
+      reason.name !== 'BiometricAuthenticationCancelledError')) dependencies.onFailure(reason);
+    else dependencies.onCancelled();
   }
 }

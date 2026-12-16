@@ -10,28 +10,33 @@ export interface IAuthTokenStore {
 }
 
 export class AuthTokenStore implements IAuthTokenStore {
-  public async read(): Promise<AuthSession | null> {
-    const value = await SecureStore.getItemAsync(sessionKey);
+  private pending = Promise.resolve();
 
-    if (!value) {
-      return null;
-    }
-
-    try {
-      return JSON.parse(value) as AuthSession;
-    } catch {
-      await this.clear();
-      return null;
-    }
+  public read(): Promise<AuthSession | null> {
+    return this.inOrder(async () => {
+      const value = await SecureStore.getItemAsync(sessionKey);
+      if (!value) return null;
+      try {
+        return JSON.parse(value) as AuthSession;
+      } catch {
+        await SecureStore.deleteItemAsync(sessionKey);
+        return null;
+      }
+    });
   }
 
-  public async write(session: AuthSession): Promise<void> {
-    await SecureStore.setItemAsync(sessionKey, JSON.stringify(session));
+  public write(session: AuthSession): Promise<void> {
+    return this.inOrder(() => SecureStore.setItemAsync(sessionKey, JSON.stringify(session)));
   }
 
-  public async clear(): Promise<void> {
-    await SecureStore.deleteItemAsync(sessionKey);
+  public clear(): Promise<void> {
+    return this.inOrder(() => SecureStore.deleteItemAsync(sessionKey));
+  }
+
+  private inOrder<T>(operation: () => Promise<T>): Promise<T> {
+    const result = this.pending.then(operation);
+    this.pending = result.then(() => undefined, () => undefined);
+    return result;
   }
 }
-
 export const authTokenStore = new AuthTokenStore();

@@ -1,3 +1,5 @@
+import { AppError } from '../../../shared/errors/AppError';
+import { toAppError } from '../../../shared/errors/errors';
 import { ApiHttpClient } from '../../../shared/http/ApiHttpClient';
 import { ApiHttpError } from '../../../shared/http/ApiHttpError';
 import { BudgetsApiClient } from '../../budgets/services/BudgetsApiClient';
@@ -21,7 +23,7 @@ interface OverviewSources {
 }
 
 type Source = keyof OverviewSources;
-export type InsightsSnapshot = Partial<OverviewSources> & { month: string; scope: TransactionFilterState; unavailable: Source[] };
+export type InsightsSnapshot = Partial<OverviewSources> & { month: string; scope: TransactionFilterState; unavailable: Source[]; partialFailure?: AppError };
 
 export class InsightsOverviewClient {
   private readonly transactions: TransactionsApiClient;
@@ -41,13 +43,16 @@ export class InsightsOverviewClient {
     const scope = requested ?? createTransactionFilter(month);
     const inScope = previous && sameInsightScope(previous.scope, scope);
     const unavailable: Source[] = [];
+    let partialFailure: AppError | undefined;
     const cached: Partial<OverviewSources> = previous ?? {};
 
     async function read<K extends Source>(source: K, operation: () => Promise<OverviewSources[K]>): Promise<OverviewSources[K] | undefined> {
       try {
         return await operation();
       } catch (error) {
-        if (signal.aborted) throw error;
+        const failure = toAppError(error);
+        if (signal.aborted || failure.kind === 'cancelled' || failure.kind === 'sessionExpired') throw error;
+        if (!partialFailure || failure.isConnectivity) partialFailure = failure;
         unavailable.push(source);
         return (source === 'summaries' && !inScope) || (source === 'budget' && previous?.month !== month) ? undefined : cached[source];
       }
@@ -80,8 +85,8 @@ export class InsightsOverviewClient {
       summaries = inScope ? previous?.summaries : undefined;
     }
 
-    if (unavailable.length === 5) throw new Error('No insight sources could be refreshed.');
-    return { month, scope, accounts, loans, budget, goals, summaries, unavailable };
+    if (unavailable.length === 5) throw partialFailure ?? new AppError('unexpected');
+    return { month, scope, accounts, loans, budget, goals, summaries, unavailable, partialFailure };
   }
 
   private async loans(signal: AbortSignal): Promise<InsightsLoanOverview> {
