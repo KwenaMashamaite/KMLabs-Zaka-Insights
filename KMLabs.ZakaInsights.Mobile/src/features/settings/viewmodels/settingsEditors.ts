@@ -1,3 +1,4 @@
+import { aiPreferenceRequest } from './aiPreferenceRequest';
 import { emailPreferences } from './emailPreferences';
 import { payslipScheduleRequest } from './schedulePreferences';
 import type { SettingsEditorDefinition } from '../models/SettingsEditorDefinition';
@@ -16,6 +17,15 @@ export const settingsEditors = {
       { key: 'maxTimes', label: 'Maximum reminders', kind: 'integer', min: 1, max: 2147483647, visible: (values) => values.enabled === true },
     ],
     toRequest: payslipScheduleRequest,
+  },
+  aiFeatures: {
+    title: 'AI features', subtitle: 'Choose what the assistant can do', path: 'ai',
+    notice: 'These choices apply to future replies only. They don’t change settings for saved conversations.',
+    fields: [
+      { key: 'financialAdvisorEnabled', label: 'Financial guidance', description: 'Allow AI-generated financial guidance.', kind: 'boolean' },
+      { key: 'externalResearchEnabled', label: 'Up-to-date information', description: 'Allow searches of public sources when needed.', kind: 'boolean' },
+    ],
+    toRequest: aiPreferenceRequest,
   },
   transactions: {
     title: 'Transaction preferences', subtitle: 'Display and transfer matching', path: 'financial',
