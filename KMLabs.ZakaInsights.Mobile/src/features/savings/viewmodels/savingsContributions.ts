@@ -46,5 +46,17 @@ export function contributionHistory(contributions: SavingsContribution[], accoun
     totals.set(key, (totals.get(key) ?? 0) + amount);
     sum += amount;
   }
-  return { rows, total: sum / 100, months: [...totals.entries()].reverse().map(([month, cents]) => ({ month, amount: cents / 100 })) };
+  const months: { month: string; amount: number }[] = [];
+  if (rows.length) {
+    const first = (scope.from || rows[rows.length - 1].date).slice(0, 7);
+    const last = scope.to.slice(0, 7);
+    const monthIndex = (key: string) => Number(key.slice(0, 4)) * 12 + Number(key.slice(5, 7)) - 1;
+    if (/^\d{4}-(0[1-9]|1[0-2])$/.test(first) && /^\d{4}-(0[1-9]|1[0-2])$/.test(last)) {
+      for (let index = monthIndex(first); index <= monthIndex(last); index++) {
+        const month = String(Math.floor(index / 12)).padStart(4, '0') + '-' + String(index % 12 + 1).padStart(2, '0');
+        months.push({ month, amount: (totals.get(month) ?? 0) / 100 });
+      }
+    }
+  }
+  return { rows, total: sum / 100, months };
 }
