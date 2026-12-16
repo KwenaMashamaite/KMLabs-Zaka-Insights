@@ -5,6 +5,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using OpenAI;
 using System.ClientModel;
+using System.ClientModel.Primitives;
 
 namespace KMLabs.ZakaInsights.Agents.Clients;
 
@@ -36,6 +37,14 @@ public sealed class AgentChatClientFactory : IAgentChatClientFactory
     }
 
     /// <inheritdoc />
+    public IChatClient CreateInteractive()
+    {
+        return _options.Provider.Equals("AzureOpenAI", StringComparison.OrdinalIgnoreCase)
+            ? CreateAzureOpenAIClient(singleAttempt: true)
+            : CreateOpenAIClient(singleAttempt: true);
+    }
+
+    /// <inheritdoc />
     public IChatClient CreateHostedToolsClient()
     {
         return _options.Provider.Equals("AzureOpenAI", StringComparison.OrdinalIgnoreCase)
@@ -43,7 +52,7 @@ public sealed class AgentChatClientFactory : IAgentChatClientFactory
             : CreateOpenAIResponsesClient();
     }
 
-    private IChatClient CreateOpenAIClient()
+    private IChatClient CreateOpenAIClient(bool singleAttempt = false)
     {
         var options = _options.OpenAI;
         if (string.IsNullOrWhiteSpace(options.ApiKey))
@@ -53,7 +62,7 @@ public sealed class AgentChatClientFactory : IAgentChatClientFactory
                 "Set it in appsettings.Development.json or via an environment variable.");
         }
 
-        var clientOptions = new OpenAIClientOptions();
+        var clientOptions = CreateClientOptions(singleAttempt);
         if (!string.IsNullOrWhiteSpace(options.BaseUrl))
         {
             clientOptions.Endpoint = new Uri(options.BaseUrl);
@@ -66,7 +75,7 @@ public sealed class AgentChatClientFactory : IAgentChatClientFactory
             .AsIChatClient();
     }
 
-    private IChatClient CreateAzureOpenAIClient()
+    private IChatClient CreateAzureOpenAIClient(bool singleAttempt = false)
     {
         var options = _options.AzureOpenAI;
         if (string.IsNullOrWhiteSpace(options.Endpoint))
@@ -86,11 +95,24 @@ public sealed class AgentChatClientFactory : IAgentChatClientFactory
             options.Endpoint,
             _options.Model);
 
+        var clientOptions = CreateClientOptions(singleAttempt);
+        clientOptions.Endpoint = new Uri(options.Endpoint);
         return new OpenAIClient(
                 new ApiKeyCredential(options.ApiKey),
-                new OpenAIClientOptions { Endpoint = new Uri(options.Endpoint) })
+                clientOptions)
             .GetChatClient(_options.Model)
             .AsIChatClient();
+    }
+
+    private static OpenAIClientOptions CreateClientOptions(bool singleAttempt)
+    {
+        var options = new OpenAIClientOptions();
+        if (singleAttempt)
+        {
+            options.RetryPolicy = new ClientRetryPolicy(0);
+        }
+
+        return options;
     }
 
     private IChatClient CreateOpenAIResponsesClient()
