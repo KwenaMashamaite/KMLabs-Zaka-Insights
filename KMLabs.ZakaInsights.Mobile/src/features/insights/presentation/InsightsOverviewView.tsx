@@ -9,6 +9,7 @@ import { Panel } from '../../../shared/components/Panel';
 import { Screen } from '../../../shared/components/Screen';
 import { ScreenHeader } from '../../../shared/components/ScreenHeader';
 import { SheetAction } from '../../../shared/components/SheetAction';
+import { SelectablePanel } from '../../../shared/components/SelectablePanel';
 import { FeedbackNotice } from '../../../shared/feedback/FeedbackNotice';
 import { LoadBoundary } from '../../../shared/feedback/LoadBoundary';
 import { useLoadBoundary } from '../../../shared/feedback/useLoadBoundary';
@@ -122,7 +123,7 @@ export function InsightsOverviewView({ session, onBack, onOpenBudgets, onOpenSav
       </BottomSheet>
       <BottomSheet visible={sheet === 'mode'} title="Choose insights view" onClose={() => setSheet(null)}>
         <View style={styles.stack}>
-          <SheetAction icon="chart" label="Financial overview" hint="Current view" onPress={() => setSheet(null)} />
+          <SelectablePanel label="Financial overview" description="Current view" selected onPress={() => setSheet(null)} />
           <SheetAction icon="info" label="Agent insights unavailable" hint="View availability information" onPress={() => setSheet('agent')} />
         </View>
       </BottomSheet>

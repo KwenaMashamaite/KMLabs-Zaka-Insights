@@ -2,6 +2,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { ActionButton } from '../../../../shared/components/ActionButton';
 import { BottomSheet } from '../../../../shared/components/BottomSheet';
 import { ControlIcon } from '../../../../shared/components/ControlIcon';
+import { SelectionMark } from '../../../../shared/components/SelectionMark';
 import { useAppTheme } from '../../../../theme/AppThemeProvider';
 import { radius, spacing, typography } from '../../../../theme/layoutTokens';
 import { UploadMode, UploadProviderOption } from '../../models/UploadApiTypes';
@@ -39,7 +40,7 @@ export function UploadProviderSheet({ visible, mode, selectedProviderId, provide
                 <Text style={[typography.contentHeading, { color: colors.text }]}>{provider.name}</Text>
                 <Text style={[typography.caption, { color: colors.muted }]}>{details.format}</Text>
               </View>
-              <ControlIcon name={selected ? 'check' : 'chevron-right'} color={colors.muted} />
+              <SelectionMark selected={selected} />
             </Pressable>
           );
         })}
