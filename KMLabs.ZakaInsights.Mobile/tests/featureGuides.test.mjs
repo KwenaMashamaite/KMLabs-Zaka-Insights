@@ -21,7 +21,7 @@ test('every live workspace is documented once, including nested Benefits and all
     assert.ok(guide.sections.length >= 2, id);
     assert.ok(guide.sections.every(([title, content]) => title.length && content.length), id);
   }
-  assert.match(featureGuides.loans.sections[1][1], /Car finance balances aren’t available/);
+  assert.match(featureGuides.loans.sections[2][1], /Car finance balances aren’t available/);
 });
 
 test('supported import formats and providers follow the actual Mobile import options', () => {
@@ -58,11 +58,11 @@ test('About is the single help UI, and each guide opens a registered workspace',
 
 test('each capability has distinct bundled 3D artwork, reusing the current Savings jar', async () => {
   const artwork = await source('features/about/presentation/guideArtwork.ts');
-  const entries = Array.from(artwork.matchAll(/(\w+): require\('\.\.\/\.\.\/\.\.\/\.\.\/(assets\/[^']+)'\)/g));
+  const entries = Array.from(artwork.split('export const detailArtwork')[0].matchAll(/(\w+): require\('\.\.\/\.\.\/\.\.\/\.\.\/(assets\/[^']+)'\)/g));
   assert.deepEqual(entries.map((match) => match[1]).sort(), Object.keys(featureGuides).sort());
   assert.equal(new Set(entries.map((match) => match[2])).size, entries.length);
   assert.match(artwork, /savings: require\('[^']*intro-budget-jar\.webp'\)/);
-  for (const [, id, file] of entries) {
+  for (const [, id, file] of artwork.matchAll(/(\w+): require\('\.\.\/\.\.\/\.\.\/\.\.\/(assets\/[^']+)'\)/g)) {
     const image = await readFile(new URL('../' + file, import.meta.url));
     assert.equal(image.subarray(8, 12).toString(), 'WEBP', id);
     assert.ok(image.length < 40_000, id);
@@ -76,4 +76,19 @@ test('specialised subsections distinguish file support, step-by-step budgeting a
   assert.match(view, /id === 'chat' && index === 2/);
   assert.match(featureGuides.chat.sections[2][0], /Review proposed changes/);
   assert.match(featureGuides.chat.sections[2][1], /Consequential actions still require a decision/);
+});
+
+test('feature details use meaning-specific artwork, including a separate credit-card detail', async () => {
+  const artwork = await source('features/about/presentation/guideArtwork.ts');
+  const keys = new Set([...artwork.split('export const detailArtwork')[1].matchAll(/^  (\w+): /gm)].map((m) => m[1]));
+  for (const [id, guide] of Object.entries(featureGuides)) {
+    for (const [heading, , image] of guide.sections) assert.ok(keys.has(image), id + ': ' + heading);
+  }
+  assert.deepEqual(featureGuides.loans.sections.slice(0, 2).map(([heading, , art]) => [heading, art]), [
+    ['Imported loan balances', 'loan'], ['Credit cards', 'creditCard'],
+  ]);
+  assert.equal(featureGuides.salary.sections[0][2], 'payslip');
+  assert.equal(featureGuides.transactions.sections[2][2], 'transfer');
+  assert.deepEqual(featureGuides.settings.sections.slice(0, 3).map(([, , art]) => art), ['appearance', 'email', 'shield']);
+  assert.deepEqual(featureGuides.chat.sections.slice(1).map(([, , art]) => art), ['shield', 'approval', 'history', 'globe']);
 });

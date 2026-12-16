@@ -4,26 +4,8 @@ import { ControlIcon } from '../../../shared/components/ControlIcon';
 import { Panel } from '../../../shared/components/Panel';
 import { useAppTheme } from '../../../theme/AppThemeProvider';
 import { radius, spacing, typography } from '../../../theme/layoutTokens';
-import { featureGuides, type FeatureGuideId } from '../viewmodels/featureGuides';
-import { guideArtwork } from './guideArtwork';
-
-const subsectionArt: Record<FeatureGuideId, readonly FeatureGuideId[]> = {
-  uploads: ['uploads', 'accounts', 'transactions', 'salary', 'benefits'],
-  home: ['accounts', 'insights'],
-  transactions: ['transactions', 'settings', 'accounts'],
-  accounts: ['accounts', 'documents', 'loans'],
-  budgets: ['budgets', 'settings', 'insights', 'reports'],
-  savings: ['savings', 'budgets', 'accounts'],
-  salary: ['salary', 'insights', 'benefits'],
-  benefits: ['documents', 'benefits'],
-  insights: ['insights', 'transactions'],
-  reports: ['reports', 'documents'],
-  documents: ['documents', 'settings'],
-  loans: ['loans', 'accounts'],
-  chat: ['chat', 'settings', 'profile', 'documents', 'insights'],
-  settings: ['settings', 'reports', 'profile', 'chat'],
-  profile: ['profile', 'settings', 'documents'],
-};
+import { featureGuides, type FeatureGuideId, type GuideDetailArtwork } from '../viewmodels/featureGuides';
+import { detailArtwork, guideArtwork } from './guideArtwork';
 
 const numbered: readonly FeatureGuideId[] = ['budgets'];
 const evidence: readonly FeatureGuideId[] = ['home', 'accounts', 'insights', 'loans'];
@@ -51,18 +33,16 @@ export function FeatureGuideSection({ id, expanded, onToggle, onOpen }: {
     </Pressable>
     {expanded ? <View style={[styles.details, { borderColor: colors.softBorder }]}>
       <View style={styles.location}>
-        <ControlIcon name={guide.icon} color={colors.informationText} size={17} />
         <Text style={[typography.compactLabel, styles.copy, { color: colors.informationText }]}>{guide.location}</Text>
       </View>
       {isUploads ? <>
-        <Subsection heading={body[0][0]} copy={body[0][1]} art="uploads" />
+        <Subsection heading={body[0][0]} copy={body[0][1]} art={body[0][2]} />
         <Panel style={styles.fileList}>
           <Text accessibilityRole="header" style={[typography.contentHeading, { color: colors.text }]}>Supported files and providers</Text>
-          {body.slice(1).map(([heading, copy], index) => <Subsection key={heading} heading={heading} copy={copy}
-            art={subsectionArt.uploads[index + 1]} separated={index > 0} />)}
+          {body.slice(1).map(([heading, copy, art], index) => <Subsection key={heading} heading={heading} copy={copy}
+            art={art} separated={index > 0} />)}
         </Panel>
-      </> : body.map(([heading, copy], index) => {
-        const art = subsectionArt[id][index] ?? id;
+      </> : body.map(([heading, copy, art], index) => {
         const content = <Subsection heading={heading} copy={copy} art={art}
           number={numbered.includes(id) ? index + 1 : undefined} separated={!evidence.includes(id) && index > 0} />;
         if (id === 'chat' && index === 2) {
@@ -80,13 +60,13 @@ export function FeatureGuideSection({ id, expanded, onToggle, onOpen }: {
 }
 
 function Subsection({ heading, copy, art, number, separated = false }: {
-  heading: string; copy: string; art: FeatureGuideId; number?: number; separated?: boolean;
+  heading: string; copy: string; art: GuideDetailArtwork; number?: number; separated?: boolean;
 }) {
   const { colors } = useAppTheme();
   return <View style={[styles.subsection, separated && { borderTopWidth: StyleSheet.hairlineWidth, borderColor: colors.softBorder }]}>
     <View style={[styles.subIcon, { backgroundColor: colors.surfaceRaised }]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
       {number ? <Text accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
-        style={[typography.compactLabel, { color: colors.text }]}>{number}</Text> : <Image source={guideArtwork[art]} style={styles.subArtwork} resizeMode="contain" accessibilityIgnoresInvertColors />}
+        style={[typography.compactLabel, { color: colors.text }]}>{number}</Text> : <Image source={detailArtwork[art]} style={styles.subArtwork} resizeMode="contain" accessibilityIgnoresInvertColors />}
     </View>
     <View style={styles.copy}>
       <Text accessibilityRole="header" style={[typography.bodyLarge, styles.subTitle, { color: colors.text }]}>{heading}</Text>
