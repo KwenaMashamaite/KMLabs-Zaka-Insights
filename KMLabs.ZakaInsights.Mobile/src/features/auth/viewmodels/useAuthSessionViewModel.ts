@@ -3,6 +3,8 @@ import { AppState } from 'react-native';
 import { useOnReconnect } from '../../../shared/connectivity/ConnectivityProvider';
 import { AppError } from '../../../shared/errors/AppError';
 import { toAppError } from '../../../shared/errors/errors';
+import { useInactivityTimeout } from '../../settings/viewmodels/useInactivityTimeout';
+import { dueSessionEnd, type SessionEndReason } from '../services/sessionInactivity';
 import { sessionEvents } from '../../../shared/http/sessionEvents';
 import type { AuthSessionActivator } from '../models/AuthApiTypes';
 import type { AuthSession } from '../models/AuthSession';
@@ -20,6 +22,11 @@ import {
 } from '../services/authLifecycle';
 
 export const SESSION_EXPIRED_NOTICE = 'Your session has ended. Please sign in again.';
+export const INACTIVITY_NOTICE = 'You were signed out because the app was inactive. Sign in to continue.';
+
+function endNotice(reason: SessionEndReason): string {
+  return reason === 'inactivity' ? INACTIVITY_NOTICE : SESSION_EXPIRED_NOTICE;
+}
 
 export interface AuthSessionViewModel {
   session: AuthSession | null;
@@ -29,6 +36,9 @@ export interface AuthSessionViewModel {
   resumeError?: AppError;
   resumeBusy: boolean;
   retryResume: () => void;
+  policyReady: boolean;
+  prepareStartup: () => Promise<boolean>;
+  recordInteraction: () => void;
   completeSplash: (biometricEmail?: string) => Promise<boolean>;
   authenticate: AuthSessionActivator;
   signOut: () => Promise<void>;
@@ -48,8 +58,16 @@ function validStoredSession(value: unknown): value is AuthSession {
 }
 
 const cleanupSession = () => withAuthDeadline(authTokenStore.clear(), SECURE_OPERATION_TIMEOUT_MS);
+const readSaved = () => withAuthDeadline(authTokenStore.readSnapshot(), SECURE_OPERATION_TIMEOUT_MS);
+const revokeSession = (refreshToken?: string) => refreshToken
+  ? withAuthNetworkDeadline((signal) => authApiClient.logout(refreshToken, signal), SECURE_OPERATION_TIMEOUT_MS).catch(() => undefined)
+  : Promise.resolve();
 
 export function useAuthSessionViewModel(): AuthSessionViewModel {
+  const { seconds, ready: policyReady } = useInactivityTimeout();
+  const schedule = useRef(() => undefined as void);
+  const selectedTimeout = useRef(seconds);
+  selectedTimeout.current = seconds;
   const [deletionNotice, setDeletionNotice] = useState<{ cleanupComplete: boolean } | null>(null);
   const [session, setSession] = useState<AuthSession | null>(null);
   const [showWelcomeAfterSignOut, setShowWelcomeAfterSignOut] = useState(false);
@@ -60,19 +78,24 @@ export function useAuthSessionViewModel(): AuthSessionViewModel {
   const lastValidatedAt = useRef(0);
   const resumeFlight = useRef<symbol | undefined>(undefined);
   const signingOut = useRef(false);
+  const endedReason = useRef<SessionEndReason | undefined>(undefined);
 
   const [renewal] = useState(() => new SessionRenewal({
     refresh: (token) => withAuthNetworkDeadline((signal) => authApiClient.refresh(token, signal), SESSION_VALIDATION_TIMEOUT_MS),
     save: (value) => withAuthDeadline(authTokenStore.write(value), SECURE_OPERATION_TIMEOUT_MS),
     now: Date.now,
-    onExpired: () => {
+    canStartRenewal: () => AppState.currentState !== 'background' && AppState.currentState !== 'inactive',
+    onDeadlineChanged: () => schedule.current(),
+    onExpired: (reason, active) => {
+      endedReason.current = reason;
       operations.cancel();
       resumeFlight.current = undefined;
       setResumeBusy(false);
       setResumeError(undefined);
-      setSignInNotice(SESSION_EXPIRED_NOTICE);
+      setSignInNotice(endNotice(reason));
       setSession(null);
-      void cleanupSession().catch(() => undefined);
+      void withAuthDeadline(authTokenStore.end(reason), SECURE_OPERATION_TIMEOUT_MS).catch(() => undefined);
+      void revokeSession(active.refreshToken);
     },
   }));
 
@@ -81,10 +104,39 @@ export function useAuthSessionViewModel(): AuthSessionViewModel {
     return () => { operations.cancel(); unregister(); };
   }, [operations, renewal]);
 
+  useEffect(() => {
+    if (policyReady) renewal.setInactivityTimeout(seconds);
+  }, [policyReady, seconds, renewal]);
+
+  const prepareStartup = useCallback(async () => {
+    const operation = operations.begin();
+    const { session: stored, reason } = await readSaved();
+    if (!operation.isCurrent()) return true;
+    if (reason) {
+      endedReason.current = reason;
+      setSignInNotice(endNotice(reason));
+      return true;
+    }
+    if (stored && validStoredSession(stored) && dueSessionEnd(stored, selectedTimeout.current, Date.now())) {
+      renewal.setInactivityTimeout(selectedTimeout.current);
+      renewal.replace(stored);
+      renewal.enforceDeadline();
+      return true;
+    }
+    return false;
+  }, [operations, renewal]);
+
+  const recordInteraction = useCallback(() => renewal.recordInteraction(), [renewal]);
+
   const completeSplash = useCallback(async (biometricEmail?: string) => {
     const operation = operations.begin();
     try {
-      const stored = await withAuthDeadline(authTokenStore.read(), SECURE_OPERATION_TIMEOUT_MS);
+      const { session: stored, reason } = await readSaved();
+      if (operation.isCurrent() && reason) {
+        endedReason.current = reason;
+        setSignInNotice(endNotice(reason));
+      }
+      if (biometricEmail && endedReason.current) throw new AppError('sessionExpired');
       if (!operation.isCurrent() || !stored) return false;
       if (!validStoredSession(stored)) {
         await cleanupSession();
@@ -92,10 +144,20 @@ export function useAuthSessionViewModel(): AuthSessionViewModel {
       }
       if (biometricEmail && stored.profile.email.toLowerCase() !== biometricEmail.trim().toLowerCase()) return false;
 
+      renewal.setInactivityTimeout(selectedTimeout.current);
       renewal.replace(stored);
+      if (renewal.enforceDeadline()) {
+        if (biometricEmail) throw new AppError('sessionExpired');
+        return false;
+      }
       const profile = await verifyAuthProfile(stored.accessToken, operation.signal);
       const active = renewal.current();
+      if (biometricEmail && endedReason.current) throw new AppError('sessionExpired');
       if (!operation.isCurrent() || !active) return false;
+      if (renewal.enforceDeadline()) {
+        if (biometricEmail) throw new AppError('sessionExpired');
+        return false;
+      }
       if (active.profile.id !== profile.id) throw new AppError('server');
       renewal.updateProfile(profile);
       lastValidatedAt.current = Date.now();
@@ -104,6 +166,12 @@ export function useAuthSessionViewModel(): AuthSessionViewModel {
       return true;
     } catch (error) {
       const failure = toAppError(error);
+      if (biometricEmail && (endedReason.current || failure.kind === 'sessionExpired' ||
+          failure.kind === 'cancelled' || !operation.isCurrent())) {
+        // false means there simply was no matching stored session. Expiry must
+        // stop biometric startup instead of falling back to stored passwords.
+        throw endedReason.current ? new AppError('sessionExpired') : failure;
+      }
       if (failure.kind === 'sessionExpired' || failure.kind === 'cancelled' || !operation.isCurrent()) return false;
       throw failure;
     }
@@ -116,7 +184,7 @@ export function useAuthSessionViewModel(): AuthSessionViewModel {
     if (!validStoredSession(token) || !token.refreshToken || !token.refreshExpiresAt || hasSessionExpired(token.refreshExpiresAt, Date.now())) {
       throw new AppError('server');
     }
-    const next = { ...token };
+    const next = { ...token, lastInteractionAt: Date.now() };
     await activateAuthenticatedSession(next, {
       save: async (value) => {
         try {
@@ -128,8 +196,11 @@ export function useAuthSessionViewModel(): AuthSessionViewModel {
       },
       activate: (value) => {
         if (!renewal.isCurrent(generation)) throw new AppError('cancelled');
+        renewal.setInactivityTimeout(selectedTimeout.current);
         renewal.replace(value);
+        if (renewal.enforceDeadline()) return;
         lastValidatedAt.current = Date.now();
+        endedReason.current = undefined;
         setSignInNotice(undefined);
         setResumeError(undefined);
         setShowWelcomeAfterSignOut(false);
@@ -149,6 +220,7 @@ export function useAuthSessionViewModel(): AuthSessionViewModel {
   }, [renewal]);
 
   const validateResume = useCallback(async (force = false) => {
+    if (renewal.enforceDeadline()) return;
     const active = renewal.current();
     if (!active || resumeFlight.current || signingOut.current) return;
     const now = Date.now();
@@ -162,7 +234,7 @@ export function useAuthSessionViewModel(): AuthSessionViewModel {
       // Retry any secure-store write without replaying the already completed rotation.
       void renewal.retryPersistence();
       const profile = await verifyAuthProfile(active.accessToken, operation.signal);
-      if (!operation.isCurrent()) return;
+      if (!operation.isCurrent() || renewal.enforceDeadline()) return;
       if (renewal.current()?.profile.id !== profile.id) throw new AppError('server');
       updateProfile(profile);
       lastValidatedAt.current = Date.now();
@@ -179,17 +251,42 @@ export function useAuthSessionViewModel(): AuthSessionViewModel {
     }
   }, [operations, renewal, updateProfile]);
 
-  const sessionAvailable = session !== null;
   useEffect(() => {
-    if (!sessionAvailable) return;
+    let endTimer: ReturnType<typeof setTimeout> | undefined;
+    let renewalTimer: ReturnType<typeof setTimeout> | undefined;
+    const cancelTimers = () => { clearTimeout(endTimer); clearTimeout(renewalTimer); };
+    schedule.current = () => {
+      cancelTimers();
+      const deadlines = renewal.deadlines();
+      if (!deadlines) return;
+      const now = Date.now();
+      endTimer = setTimeout(() => { renewal.enforceDeadline(); }, Math.max(0, deadlines.endAt - now));
+      if (deadlines.renewAt !== null && deadlines.renewAt > now) {
+        renewalTimer = setTimeout(() => {
+          if (renewal.enforceDeadline() || AppState.currentState !== 'active') return;
+          void validateResume(true);
+        }, deadlines.renewAt - now);
+      }
+    };
+    if (policyReady) schedule.current();
+    return () => { cancelTimers(); schedule.current = () => undefined; };
+  }, [policyReady, renewal, validateResume]);
+
+  useEffect(() => {
+    if (!policyReady) return;
     let previous = AppState.currentState;
     const listener = AppState.addEventListener('change', (next) => {
       const resumed = next === 'active' && previous !== 'active';
       previous = next;
-      if (resumed) void validateResume();
+      if (!resumed) return;
+      // OS suspension may have delayed both timers, so check elapsed time first.
+      if (!renewal.enforceDeadline()) {
+        schedule.current();
+        void validateResume();
+      }
     });
     return () => listener.remove();
-  }, [sessionAvailable, validateResume]);
+  }, [policyReady, renewal, validateResume]);
 
   const retryResume = useCallback(() => { void validateResume(true); }, [validateResume]);
   useOnReconnect(retryResume, Boolean(session && resumeError &&
@@ -203,9 +300,7 @@ export function useAuthSessionViewModel(): AuthSessionViewModel {
     setResumeBusy(false);
     const refreshToken = renewal.current()?.refreshToken;
     renewal.replace(null);
-    const revocation = refreshToken
-      ? withAuthNetworkDeadline((signal) => authApiClient.logout(refreshToken, signal), SECURE_OPERATION_TIMEOUT_MS).catch(() => undefined)
-      : Promise.resolve();
+    const revocation = revokeSession(refreshToken);
     try {
       await runAuthCleanup([
         cleanupSession,
@@ -238,6 +333,6 @@ export function useAuthSessionViewModel(): AuthSessionViewModel {
   return {
     session, finishAccountDeletion, deletionNotice, dismissDeletionNotice: () => setDeletionNotice(null),
     isAuthenticated: session !== null, showWelcomeAfterSignOut, signInNotice,
-    resumeError, resumeBusy, retryResume, completeSplash, authenticate, signOut, updateProfile,
+    resumeError, resumeBusy, retryResume, policyReady, prepareStartup, recordInteraction, completeSplash, authenticate, signOut, updateProfile,
   };
 }

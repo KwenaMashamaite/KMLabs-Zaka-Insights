@@ -94,7 +94,7 @@ export function TransactionScopeView({ client, filter, title = 'Filter transacti
 
   return (
     <Screen backdrop="home" refreshControl={refreshControl}
-      header={<ScreenHeader eyebrow={eyebrow} title={title} subtitle="Changes apply when you tap Apply filters." onBack={onCancel} />}
+      header={<ScreenHeader eyebrow={eyebrow} title={title} description="Choose what to include, then tap Apply filters to see the results." onBack={onCancel} />}
       footer={
         <View style={styles.actions}>
           <ActionButton label="Cancel" variant="secondary" onPress={onCancel} style={styles.secondary} />

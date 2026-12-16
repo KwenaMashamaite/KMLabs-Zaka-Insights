@@ -1,3 +1,4 @@
+import { ScreenHeading } from '../../../../shared/components/ScreenHeading';
 import { AuthLinkPrompt } from '../components/AuthLinkPrompt';
 import { useRef, useState } from 'react';
 import { StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
@@ -87,8 +88,7 @@ export function RegisterView({ colors, styles, themeMode, onAuthenticated }: Aut
   return (
     <AuthScreenLayout colors={colors} styles={styles} themeMode={themeMode} showHeader={false}>
       <LoginHeader colors={colors} onBack={viewModel.goBack} disabled={busy} />
-      <Text accessibilityRole="header" style={styles.title}>Create an account</Text>
-      <Text style={styles.subtitle}>Start with your name and email address.</Text>
+      <ScreenHeading title="Create an account" description="Enter your name and email address to get started." />
       <View style={local.form}>
         <View style={[local.names, stackNames && local.stacked]}>
           <View style={[local.column, stackNames && local.fullWidth]}>

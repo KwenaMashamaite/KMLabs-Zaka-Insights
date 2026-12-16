@@ -35,7 +35,7 @@ export function TransactionDetailsView({ navigation, transaction }: TransactionD
   ];
 
   return (
-    <Screen header={<ScreenHeader title="Transaction details" onBack={() => navigation.goBack()} />}>
+    <Screen header={<ScreenHeader title="Transaction details" description="Review the amount, account and category for this transaction." onBack={() => navigation.goBack()} />}>
       <TransactionMatchPanel transaction={transaction} style={styles.summary}>
         <Text style={[styles.name, { color: colors.text }]}>{name}</Text>
         <Text style={[styles.amount, { color: transactionAmountColor(amount.direction, colors) }]}>{signedAmount}</Text>

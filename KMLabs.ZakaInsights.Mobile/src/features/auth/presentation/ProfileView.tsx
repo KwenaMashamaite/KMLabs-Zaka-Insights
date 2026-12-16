@@ -92,7 +92,7 @@ export function ProfileView({ client, onBack, onProfileSaved, onAccountDeleted }
 
   const profile = state.data;
   return (
-    <Screen backdrop="home" header={<ScreenHeader title="Profile" subtitle="Your account information" onBack={busy ? undefined : onBack} />}
+    <Screen backdrop="home" header={<ScreenHeader title="Profile" description="Update your name and manage your ZakaInsights account." onBack={busy ? undefined : onBack} />}
       refreshControl={busy ? undefined : refreshControl}>
       <View style={styles.stack}>
         {saved ? <FeedbackNotice title="Profile updated" tone="success" actionLabel="Dismiss" onAction={() => setSaved(false)} /> : null}

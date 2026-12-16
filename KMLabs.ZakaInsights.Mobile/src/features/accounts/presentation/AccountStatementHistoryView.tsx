@@ -69,7 +69,7 @@ export function AccountStatementHistoryView({ identity, client, writer, onBack, 
     }
   }
 
-  return <Screen backdrop="home" header={<ScreenHeader title="Statement history" subtitle={subtitle} onBack={busy ? undefined : onBack} />} refreshControl={busy ? undefined : refreshControl}>
+  return <Screen backdrop="home" header={<ScreenHeader title="Statement history" description="Find imported statements and open their transactions or PDFs." subtitle={subtitle} onBack={busy ? undefined : onBack} />} refreshControl={busy ? undefined : refreshControl}>
     {removed ? <FeedbackNotice title="Statement removed" message={formatMonth(removed) + ' was removed from this account.'} tone="success" /> : null}
     <LoadBoundary state={state} loadingLabel="Loading statement history" failureTitle="Couldn’t load statement history"
       empty={!state.data?.statements.length} emptyTitle={state.data === null ? 'Account unavailable' : 'No imported statements'}

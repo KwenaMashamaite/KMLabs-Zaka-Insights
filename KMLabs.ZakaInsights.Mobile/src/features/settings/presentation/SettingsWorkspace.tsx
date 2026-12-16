@@ -39,7 +39,7 @@ export function SettingsWorkspace({ client, onBack, onOpen, onEditor, onTokenSea
   const matches = searchIndividualSettings(query, features);
 
   return (
-    <Screen backdrop="home" header={<ScreenHeader title="Settings" subtitle="Preferences, security and integrations" onBack={onBack} />}
+    <Screen backdrop="home" header={<ScreenHeader title="Settings" description="Change your preferences, security and integrations." onBack={onBack} />}
       refreshControl={refreshControl}>
       <View style={styles.stack}>
         <SearchField placeholder="Search settings" value={query} onChangeText={setQuery} />
@@ -53,7 +53,7 @@ export function SettingsWorkspace({ client, onBack, onOpen, onEditor, onTokenSea
             else onTokenSearch();
           }} />) : null}
         {(!query.trim() || !matches.length ? sections : []).map((section) => <Panel key={section.id} style={styles.stack}>
-          <SheetAction icon={section.id === 'security' ? 'lock' : section.id === 'notifications' ? 'mail' : section.id === 'financial' ? 'wallet' : section.id === 'reports' ? 'receipt' : 'info'} label={section.title} hint={query.trim() ? section.options.map(({ label }) => label).join(' · ') : section.summary}
+          <SheetAction icon={section.id === 'session' ? 'history' : section.id === 'security' ? 'lock' : section.id === 'notifications' ? 'mail' : section.id === 'financial' ? 'wallet' : section.id === 'reports' ? 'receipt' : 'info'} label={section.title} hint={query.trim() ? section.options.map(({ label }) => label).join(' · ') : section.summary}
             onPress={() => onOpen(section.id, [...features])} />
         </Panel>)}
         {!state.failure && !sections.length && !matches.length ? <FeedbackNotice title="No matching settings" message="Try searching for a section or a setting name."
@@ -78,7 +78,7 @@ export function SettingsSection({ client, id, featureNames, onBack, onEdit, onTo
   if (id === 'appearance') return <AppearanceSettings onBack={onBack} />;
 
   return (
-    <Screen header={<ScreenHeader eyebrow="Settings" title={section?.title ?? 'Settings'} subtitle={section?.summary} onBack={onBack} />}
+    <Screen header={<ScreenHeader eyebrow="Settings" title={section?.title ?? 'Settings'} description={section?.description ?? 'See what you can configure for your account.'} onBack={onBack} />}
       refreshControl={refreshControl}>
       <LoadBoundary state={state} loadingLabel="Loading settings" failureTitle="Settings unavailable" empty={!section?.options.length}
         emptyTitle="No options available" emptyMessage="This section does not have any available options." onRetry={refresh}>
@@ -134,7 +134,7 @@ function AppearanceSettings({ onBack }: { onBack: () => void }) {
     setOpen(false);
     try { await setThemePreference(value); } catch { setError(true); } finally { setSaving(false); }
   };
-  return <Screen header={<ScreenHeader eyebrow="Settings" title="Appearance" subtitle="Manage the appearance of this app" onBack={onBack} />}>
+  return <Screen header={<ScreenHeader eyebrow="Settings" title="Appearance" description="Choose light or dark mode, or follow your device." onBack={onBack} />}>
     <View style={styles.stack}>
       <SelectField label="Theme" value={themeChoices.find(({ value }) => value === preference)?.label ?? 'Follow device'}
         onPress={() => setOpen(true)} expanded={open} disabled={saving} />

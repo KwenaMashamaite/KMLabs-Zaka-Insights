@@ -27,13 +27,15 @@ interface AuthNavigatorProps {
   signInNotice?: string;
   onAuthenticated: AuthSessionActivator;
   skipStartup: boolean;
+  policyReady: boolean;
+  prepareStartup: () => Promise<boolean>;
 }
 
-export function AuthNavigator({ onSplashComplete, onAuthenticated, skipStartup, signInNotice }: AuthNavigatorProps) {
+export function AuthNavigator({ onSplashComplete, onAuthenticated, skipStartup, signInNotice, policyReady, prepareStartup }: AuthNavigatorProps) {
   const reducedMotion = useReducedMotion();
   const { colors, themeMode } = useAppTheme();
   const styles = useMemo(() => createAuthStyles(colors), [colors]);
-  const startupViewModel = useAuthStartupViewModel({ onSplashComplete, skipStartup });
+  const startupViewModel = useAuthStartupViewModel({ onSplashComplete, skipStartup, policyReady, prepareStartup });
 
   if (!signInNotice && startupViewModel.phase === 'splash') {
     return <SplashView colors={colors} onComplete={startupViewModel.completeSplash} styles={styles} themeMode={themeMode} />;

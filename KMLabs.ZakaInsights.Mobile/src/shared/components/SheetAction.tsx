@@ -1,3 +1,4 @@
+import { useSessionInteraction } from '../interaction/SessionActivity';
 import type { ReactElement } from 'react';
 import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import { useAppTheme } from '../../theme/AppThemeProvider';
@@ -19,13 +20,14 @@ type SheetActionProps = SheetActionContent & (
 
 export function SheetAction({ icon, leading, label, hint, value, style, onPress }: SheetActionProps) {
   const { colors } = useAppTheme();
+  const recordInteraction = useSessionInteraction();
 
   return (
     <Pressable
       accessibilityLabel={value ? `${label}, ${value.label}` : label}
       accessibilityHint={hint}
       accessibilityRole="button"
-      onPress={onPress}
+      onPress={() => { recordInteraction(); onPress(); }}
       style={({ pressed }) => [
         styles.row,
         { backgroundColor: pressed ? colors.surfaceRaised : colors.surface, borderColor: colors.softBorder },

@@ -96,6 +96,7 @@ export function AccountDetailView({ identity, client, writer, onBack, onCredit, 
 
   const kind = account ? portfolioKindLabel(account.kind) : '';
   return <Screen backdrop="home" header={<ScreenHeader title={account?.name || 'Account details'}
+    description="Review this account’s latest reported balances and details."
     subtitle={account ? portfolioProviderLabel(account.provider) + ' · ' + kind : undefined} onBack={removing ? undefined : onBack} />}
     refreshControl={removing ? undefined : refreshControl}>
     <LoadBoundary state={state} loadingLabel="Loading account" failureTitle="Account unavailable" empty={!account}

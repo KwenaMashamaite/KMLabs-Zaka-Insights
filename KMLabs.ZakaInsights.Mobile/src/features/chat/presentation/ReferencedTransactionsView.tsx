@@ -27,7 +27,7 @@ export function ReferencedTransactionsView({ references, client, onBack, onOpen 
   const state = useLoadBoundary('related-transactions:' + JSON.stringify(references), load);
   const refresh = () => { void state.refresh(); };
   const refreshControl = useLoadRefreshControl(state.activity, refresh);
-  return <Screen backdrop="home" header={<ScreenHeader eyebrow="Chat" title="Referenced transactions" onBack={onBack} />}
+  return <Screen backdrop="home" header={<ScreenHeader eyebrow="Chat" title="Referenced transactions" description="Open the transactions linked in this conversation." onBack={onBack} />}
     refreshControl={refreshControl}>
     <LoadBoundary state={state} loadingLabel="Finding referenced transactions" failureTitle="Couldn’t load the referenced transactions"
       empty={!state.data?.length} emptyTitle="Referenced transactions unavailable"

@@ -2,13 +2,11 @@ using System.Security.Cryptography;
 using AutoMapper;
 using KMLabs.ZakaInsights.Application.Exceptions;
 using KMLabs.ZakaInsights.Application.Interfaces;
-using KMLabs.ZakaInsights.Application.Options;
 using KMLabs.ZakaInsights.Application.Security;
 using KMLabs.ZakaInsights.DataAccess.Auth.Context;
 using KMLabs.ZakaInsights.DataAccess.Auth.Entities;
 using KMLabs.ZakaInsights.DTOs.Auth;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Options;
 
 namespace KMLabs.ZakaInsights.Application.Services
 {
@@ -20,20 +18,16 @@ namespace KMLabs.ZakaInsights.Application.Services
 
         private readonly AuthDbContext _db;
         private readonly IMapper _mapper;
-        private readonly AuthenticationOptions _options;
         private readonly TimeProvider _clock;
 
         /// <summary>Creates a refresh-session service for the active request.</summary>
         /// <param name="db">The authentication database.</param>
         /// <param name="mapper">The account profile mapper.</param>
-        /// <param name="options">The access-token settings shared with legacy auth.</param>
         /// <param name="clock">The UTC time provider.</param>
-        public AuthRefreshSessionService(AuthDbContext db, IMapper mapper,
-            IOptions<AuthenticationOptions> options, TimeProvider clock)
+        public AuthRefreshSessionService(AuthDbContext db, IMapper mapper, TimeProvider clock)
         {
             _db = db;
             _mapper = mapper;
-            _options = options.Value;
             _clock = clock;
         }
 
@@ -46,6 +40,11 @@ namespace KMLabs.ZakaInsights.Application.Services
                 .SingleOrDefaultAsync(item => item.TokenHash == digest && item.UserId == token.Profile.Id &&
                     item.RevokedAt == null && item.ExpiresAt > now && item.RefreshSessionId == null, ct)
                 ?? throw new AuthUnauthorizedException(ExpiredSessionMessage);
+
+            if (access.ExpiresAt - access.CreatedAt != MobileAccessToken.Lifetime)
+            {
+                throw new AuthUnauthorizedException(ExpiredSessionMessage);
+            }
 
             await _db.RefreshSessions
                 .Where(item => item.ExpiresAt <= now)
@@ -103,7 +102,7 @@ namespace KMLabs.ZakaInsights.Application.Services
 
             var replacement = CreateRefreshToken();
             var access = Convert.ToHexString(RandomNumberGenerator.GetBytes(64));
-            var accessExpiry = now.AddMinutes(_options.AccessTokenMinutes);
+            var accessExpiry = now.Add(MobileAccessToken.Lifetime);
             if (accessExpiry > session.ExpiresAt)
             {
                 accessExpiry = session.ExpiresAt;

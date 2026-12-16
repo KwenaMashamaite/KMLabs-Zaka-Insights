@@ -12,6 +12,8 @@ import { introPreferenceStore } from '../services/IntroPreferenceStore';
 interface UseAuthStartupViewModelOptions {
   onSplashComplete: () => Promise<boolean>;
   skipStartup: boolean;
+  policyReady: boolean;
+  prepareStartup: () => Promise<boolean>;
 }
 
 export interface AuthStartupViewModel {
@@ -26,7 +28,7 @@ export interface AuthStartupViewModel {
   continueToVerification: (route: AuthStartupRoute) => void;
 }
 
-export function useAuthStartupViewModel({ onSplashComplete, skipStartup }: UseAuthStartupViewModelOptions): AuthStartupViewModel {
+export function useAuthStartupViewModel({ onSplashComplete, skipStartup, policyReady, prepareStartup }: UseAuthStartupViewModelOptions): AuthStartupViewModel {
   const [phase, setPhase] = useState<AuthStartupViewModel['phase']>(skipStartup ? 'auth' : 'splash');
   const [initialRoute, setInitialRoute] = useState<AuthStartupRoute>({ name: 'Welcome' });
   const [errorReason, setErrorReason] = useState<AuthStartupViewModel['errorReason']>('connection');
@@ -35,7 +37,7 @@ export function useAuthStartupViewModel({ onSplashComplete, skipStartup }: UseAu
   const biometricAttempt = useRef(false);
 
   const completeSplash = useCallback(async () => {
-    if (hasCompletedSplash.current) {
+    if (!policyReady || hasCompletedSplash.current) {
       return;
     }
 
@@ -43,6 +45,13 @@ export function useAuthStartupViewModel({ onSplashComplete, skipStartup }: UseAu
     setError(undefined);
 
     try {
+      // Check persisted inactivity before an automatic biometric prompt is allowed.
+      if (await prepareStartup()) {
+        setInitialRoute({ name: 'Login' });
+        setPhase('auth');
+        return;
+      }
+
       let biometricEnabled = false;
       const decision = await resolveAuthStartup({
         restoreSession: onSplashComplete,
@@ -79,7 +88,7 @@ export function useAuthStartupViewModel({ onSplashComplete, skipStartup }: UseAu
       hasCompletedSplash.current = false;
       setPhase('error');
     }
-  }, [onSplashComplete]);
+  }, [onSplashComplete, policyReady, prepareStartup]);
 
   const retryStartup = useCallback(() => {
     setPhase('splash');

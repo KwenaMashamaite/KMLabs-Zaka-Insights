@@ -20,7 +20,7 @@ export function ManagedBudgetItemsView({ budget, client, onBack, onOpen }: { bud
   const refresh = () => { void state.refresh(); };
   const refreshControl = useLoadRefreshControl(state.activity, refresh);
   return (
-    <Screen header={<ScreenHeader title="Managed budget items" eyebrow="Budgets" subtitle={formatLongMonth(budget.month)} onBack={onBack} />}
+    <Screen header={<ScreenHeader title="Managed budget items" description="Review items that ZakaInsights manages automatically." eyebrow="Budgets" subtitle={formatLongMonth(budget.month)} onBack={onBack} />}
       refreshControl={refreshControl}>
       <FeedbackNotice title="Managed automatically" message="These items are not editable." tone="info" compact />
       <LoadBoundary state={state} loadingLabel="Loading managed items" failureTitle="Couldn’t load managed items"

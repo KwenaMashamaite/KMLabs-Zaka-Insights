@@ -89,6 +89,6 @@ test('feature details use meaning-specific artwork, including a separate credit-
   ]);
   assert.equal(featureGuides.salary.sections[0][2], 'payslip');
   assert.equal(featureGuides.transactions.sections[2][2], 'transfer');
-  assert.deepEqual(featureGuides.settings.sections.slice(0, 3).map(([, , art]) => art), ['appearance', 'email', 'shield']);
+  assert.deepEqual(featureGuides.settings.sections.map(([, , art]) => art), ['appearance', 'email', 'history', 'shield', 'chat']);
   assert.deepEqual(featureGuides.chat.sections.slice(1).map(([, , art]) => art), ['shield', 'approval', 'history', 'globe']);
 });

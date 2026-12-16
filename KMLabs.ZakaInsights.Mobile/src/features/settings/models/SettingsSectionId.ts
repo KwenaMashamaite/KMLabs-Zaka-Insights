@@ -1,1 +1,1 @@
-export type SettingsSectionId = 'appearance' | 'notifications' | 'financial' | 'reports' | 'ai' | 'security' | 'access';
+export type SettingsSectionId = 'session' | 'appearance' | 'notifications' | 'financial' | 'reports' | 'ai' | 'security' | 'access';

@@ -1,5 +1,6 @@
 import { View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { SessionActivityProvider } from '../../shared/interaction/SessionActivity';
 import { ErrorNotice } from '../../shared/feedback/ErrorNotice';
 import { AccountDeletedView } from '../../features/auth/presentation/screens/AccountDeletedView';
 import { useReducedMotion } from '../../shared/motion/useReducedMotion';
@@ -37,13 +38,17 @@ export function RootNavigator() {
       <Stack.Navigator key={authSessionViewModel.isAuthenticated ? 'signed-in' : 'signed-out'} screenOptions={pageTransitionOptions(reducedMotion)}>
         {authSessionViewModel.isAuthenticated && authSessionViewModel.session ? (
           <Stack.Screen name="Main">
-            {() => <View style={{ flex: 1 }}>
+            {() => <SessionActivityProvider record={authSessionViewModel.recordInteraction}>
+              <View style={{ flex: 1 }}
+                onStartShouldSetResponderCapture={() => { authSessionViewModel.recordInteraction(); return false; }}
+                onTouchEnd={authSessionViewModel.recordInteraction}>
               {authSessionViewModel.resumeError ? <SafeAreaView edges={['top', 'left', 'right']} style={{ backgroundColor: colors.surface }}>
                 <ErrorNotice error={authSessionViewModel.resumeError} title="Couldn’t refresh your session"
                   busy={authSessionViewModel.resumeBusy} onRetry={authSessionViewModel.retryResume} compact />
               </SafeAreaView> : null}
               <MainTabNavigator onSignOut={authSessionViewModel.signOut} onAccountDeleted={authSessionViewModel.finishAccountDeletion} onProfileSaved={authSessionViewModel.updateProfile} session={authSessionViewModel.session!} />
-            </View>}
+              </View>
+            </SessionActivityProvider>}
           </Stack.Screen>
         ) : (
           <Stack.Screen name="Auth">
@@ -51,6 +56,8 @@ export function RootNavigator() {
               onContinue={authSessionViewModel.dismissDeletionNotice} /> : (
               <AuthNavigator
                 onAuthenticated={authSessionViewModel.authenticate}
+                policyReady={authSessionViewModel.policyReady}
+                prepareStartup={authSessionViewModel.prepareStartup}
                 onSplashComplete={authSessionViewModel.completeSplash}
                 signInNotice={authSessionViewModel.signInNotice}
                 skipStartup={authSessionViewModel.showWelcomeAfterSignOut}

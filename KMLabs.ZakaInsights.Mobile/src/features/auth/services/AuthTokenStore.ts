@@ -1,28 +1,49 @@
 import * as SecureStore from 'expo-secure-store';
-import { AuthSession } from '../models/AuthSession';
+import type { AuthSession } from '../models/AuthSession';
+import type { SessionEndReason } from './sessionInactivity';
 
 const sessionKey = 'zaka-insights.auth.session';
+
+interface AuthStorageSnapshot {
+  session: AuthSession | null;
+  reason?: SessionEndReason;
+}
 
 export interface IAuthTokenStore {
   read(): Promise<AuthSession | null>;
   write(session: AuthSession): Promise<void>;
   clear(): Promise<void>;
+  readSnapshot(): Promise<AuthStorageSnapshot>;
+  end(reason: SessionEndReason): Promise<void>;
 }
 
 export class AuthTokenStore implements IAuthTokenStore {
   private pending = Promise.resolve();
 
-  public read(): Promise<AuthSession | null> {
+  public async read(): Promise<AuthSession | null> {
+    return (await this.readSnapshot()).session;
+  }
+
+  public readSnapshot(): Promise<AuthStorageSnapshot> {
     return this.inOrder(async () => {
       const value = await SecureStore.getItemAsync(sessionKey);
-      if (!value) return null;
+      if (!value) return { session: null };
       try {
-        return JSON.parse(value) as AuthSession;
+        const saved = JSON.parse(value);
+        if (saved?.ended === 'inactivity' || saved?.ended === 'sessionEnded') {
+          return { session: null, reason: saved.ended };
+        }
+        return { session: saved as AuthSession };
       } catch {
         await SecureStore.deleteItemAsync(sessionKey);
-        return null;
+        return { session: null };
       }
     });
+  }
+
+  /** Replaces credentials atomically with a non-secret sign-in explanation. */
+  public end(reason: SessionEndReason): Promise<void> {
+    return this.inOrder(() => SecureStore.setItemAsync(sessionKey, JSON.stringify({ ended: reason })));
   }
 
   public write(session: AuthSession): Promise<void> {

@@ -69,7 +69,7 @@ public sealed class AuthRefreshSessionServiceTests
         {
             Assert.That(updated.Profile.Id, Is.EqualTo(FirstAccount));
             Assert.That(updated.RefreshExpiresAt, Is.EqualTo(original.RefreshExpiresAt));
-            Assert.That(updated.ExpiresAt, Is.GreaterThan(_clock.Now.UtcDateTime));
+            Assert.That(updated.ExpiresAt, Is.EqualTo(_clock.Now.UtcDateTime.AddMinutes(2)));
             Assert.That(updated.AccessToken, Is.Not.EqualTo(original.AccessToken));
             Assert.That(updated.RefreshToken, Is.Not.EqualTo(original.RefreshToken));
             Assert.That(session.TokenHash, Is.EqualTo(TokenHasher.Hash(updated.RefreshToken)));
@@ -79,6 +79,7 @@ public sealed class AuthRefreshSessionServiceTests
             Assert.That(tokens[0].RevokedAt, Is.EqualTo(_clock.Now.UtcDateTime));
             Assert.That(tokens[1].TokenHash, Is.EqualTo(TokenHasher.Hash(updated.AccessToken)));
             Assert.That(tokens[1].RefreshSessionId, Is.EqualTo(session.Id));
+            Assert.That(tokens[1].ExpiresAt - tokens[1].CreatedAt, Is.EqualTo(TimeSpan.FromMinutes(2)));
         });
     }
 
@@ -195,11 +196,28 @@ public sealed class AuthRefreshSessionServiceTests
         Assert.That(await db.RefreshSessions.AnyAsync(), Is.False);
     }
 
+    [Test]
+    public async Task RotateAsync_NearRefreshExpiry_DoesNotExtendAccessPastTheSession()
+    {
+        var original = await IssueAsync(FirstAccount, "expiring-session-bearer");
+        _clock.Now = new DateTimeOffset(original.RefreshExpiresAt.AddSeconds(-30));
+
+        await using var db = CreateContext();
+        var rotated = await CreateService(db).RotateAsync(original.RefreshToken, CancellationToken.None);
+
+        var persisted = await db.AccessTokens.SingleAsync(item => item.RevokedAt == null);
+        Assert.Multiple(() =>
+        {
+            Assert.That(rotated.ExpiresAt, Is.EqualTo(original.RefreshExpiresAt));
+            Assert.That(persisted.ExpiresAt, Is.EqualTo(rotated.ExpiresAt));
+        });
+    }
+
     private async Task<MobileAuthTokenResponse> IssueAsync(string userId, string bearer)
     {
         await using var db = CreateContext();
         var now = _clock.Now.UtcDateTime;
-        var expiry = now.AddMinutes(10);
+        var expiry = now.AddMinutes(2);
         db.AccessTokens.Add(new AuthAccessToken
         {
             UserId = userId, TokenHash = TokenHasher.Hash(bearer), CreatedAt = now, ExpiresAt = expiry
@@ -212,7 +230,7 @@ public sealed class AuthRefreshSessionServiceTests
     private AuthDbContext CreateContext() => new(_dbOptions, new AesGcmDataEncryptor(new DataEncryptionOptions()));
 
     private AuthRefreshSessionService CreateService(AuthDbContext db) =>
-        new(db, _mapper, Microsoft.Extensions.Options.Options.Create(new AuthenticationOptions { AccessTokenMinutes = 10 }), _clock);
+        new(db, _mapper, _clock);
 
     private static AuthProfile Profile(string userId) => new(userId, "Test", "Account", userId + "@example.com", true);
 

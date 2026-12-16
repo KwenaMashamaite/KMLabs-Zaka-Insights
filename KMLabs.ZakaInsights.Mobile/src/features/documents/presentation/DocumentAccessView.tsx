@@ -30,7 +30,7 @@ export function DocumentAccessView({ client, onBack, children }: DocumentAccessV
   const refresh = () => { void state.refresh(); };
   const refreshControl = useLoadRefreshControl(state.activity, refresh);
   return (
-    <Screen backdrop="home" header={<ScreenHeader title="Documents" subtitle="Protected documents" onBack={onBack} />}
+    <Screen backdrop="home" header={<ScreenHeader title="Documents" description="Set a document password before opening protected files." onBack={onBack} />}
       refreshControl={refreshControl}>
       <View style={styles.stack}>
         {gate === 'checking' ? <LoadingSkeleton label="Checking document security" /> : null}

@@ -1,3 +1,4 @@
+import { useSessionInteraction } from '../interaction/SessionActivity';
 import { ReactNode, useCallback, useEffect, useMemo, useRef } from 'react';
 import {
   Animated,
@@ -39,6 +40,7 @@ export function BottomSheet({
   visible, title, eyebrow, subtitle, purposeTone, children, footer, dismissible = true, onClose,
 }: BottomSheetProps) {
   const { colors } = useAppTheme();
+  const recordInteraction = useSessionInteraction();
   const purposeColors = purposeTone ? colors.feedback[purposeTone] : undefined;
   const insets = useSafeAreaInsets();
   const offset = useRef(new Animated.Value(0)).current;
@@ -114,12 +116,14 @@ export function BottomSheet({
     <Modal
       animationType={reduced ? 'none' : 'fade'}
       navigationBarTranslucent
-      onRequestClose={() => { requestClose('back'); }}
+      onRequestClose={() => { recordInteraction(); requestClose('back'); }}
       statusBarTranslucent
       transparent
       visible={visible}
     >
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={styles.fill}>
+      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={styles.fill}
+        onStartShouldSetResponderCapture={() => { recordInteraction(); return false; }}
+        onTouchEnd={recordInteraction}>
         <Pressable
           accessibilityElementsHidden
           disabled={!dismissible}

@@ -9,7 +9,7 @@ import { completeBiometricSignIn } from '../src/features/auth/services/completeB
 const now = Date.parse('2026-12-16T10:00:00Z');
 const date = (offset) => new Date(now + offset).toISOString();
 const profile = { id: 'a', name: 'A', surname: 'B', email: 'test@example.invalid', emailVerified: true };
-const stored = { accessToken: 'old', expiresAt: date(-1), refreshToken: 'refresh-a', refreshExpiresAt: date(300_000), profile };
+const stored = { lastInteractionAt: now - 1_000, accessToken: 'old', expiresAt: date(-1), refreshToken: 'refresh-a', refreshExpiresAt: date(300_000), profile };
 const next = { accessToken: 'next', expiresAt: date(120_000), refreshToken: 'refresh-b', refreshExpiresAt: date(300_000), profile };
 function deferred() {
   let resolve, reject;
@@ -27,6 +27,7 @@ function setup(refresh, options = {}) {
     onExpired: () => { events.push(['expired']); },
     now: () => now,
   });
+  renewal.setInactivityTimeout(options.timeout ?? 300);
   renewal.replace(options.stored ?? stored);
   return { renewal, events, resolve: (origin, rejected) => renewal.access(origin, rejected) };
 }
@@ -120,7 +121,7 @@ test('a proactive refresh may use a still-valid bearer on a temporary failure, b
 });
 
 test('legacy sessions can keep using valid access, never exchange expired or missing credentials', async () => {
-  const legacy = { accessToken: 'old', expiresAt: date(30_000), profile };
+  const legacy = { lastInteractionAt: now - 1_000, accessToken: 'old', expiresAt: date(30_000), profile };
   const valid = setup(async () => assert.fail('Legacy access token must never be sent to refresh'), { stored: legacy });
   assert.equal(await valid.resolve('old'), 'old');
   await assert.rejects(valid.resolve('old', 'old'), { kind: 'sessionExpired' });

@@ -17,9 +17,8 @@ export function VerifyEmailView({ colors, styles, themeMode, onAuthenticated }: 
     <AuthScreenLayout colors={colors} styles={styles} themeMode={themeMode} showHeader={false}>
       <VerificationHeader
         colors={colors}
-        styles={styles}
         title="Verify your email"
-        subtitle={`Enter the code sent to ${viewModel.maskedEmail}.`}
+        description={`Enter the code sent to ${viewModel.maskedEmail}.`}
         onBack={viewModel.goBack}
         busy={viewModel.isBusy}
       />

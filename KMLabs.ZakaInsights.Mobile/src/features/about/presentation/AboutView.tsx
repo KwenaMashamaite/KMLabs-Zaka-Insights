@@ -43,7 +43,7 @@ export function AboutView({ onBack, onOpenWorkspace, initialTopic }: AboutViewPr
   }
 
   return (
-    <Screen backdrop="home" header={<ScreenHeader title="About ZakaInsights" subtitle="Your in-app guide" onBack={onBack} />}>
+    <Screen backdrop="home" header={<ScreenHeader title="About ZakaInsights" description="Find out what each part of the app does and how to use it." onBack={onBack} />}>
       <View style={styles.page}>
         <Panel style={styles.hero}>
           <View style={styles.brand}>

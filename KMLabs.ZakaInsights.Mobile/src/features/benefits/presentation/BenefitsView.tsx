@@ -44,7 +44,7 @@ export function BenefitsView({ client, provider, search, onProviderChange, onSea
   const providerLabel = (value: string) => value === allBenefitProviders ? 'All providers' : benefitProviderName(value);
 
   return (
-    <Screen header={<ScreenHeader eyebrow="Salary" title="Benefits" subtitle="Petrol-card statements" onBack={onBack} />}
+    <Screen header={<ScreenHeader eyebrow="Salary" title="Benefits" description="Browse imported petrol-card statements by provider." onBack={onBack} />}
       refreshControl={refreshControl}>
       <View style={styles.stack}>
         <SearchField label="Search petrol-card statements" placeholder="Month, company or provider" value={search} onChangeText={onSearchChange} />

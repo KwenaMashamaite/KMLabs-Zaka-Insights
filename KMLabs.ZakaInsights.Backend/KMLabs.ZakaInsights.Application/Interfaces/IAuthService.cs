@@ -1,3 +1,4 @@
+using KMLabs.ZakaInsights.Application.Models;
 using KMLabs.ZakaInsights.DTOs.Auth;
 
 namespace KMLabs.ZakaInsights.Application.Interfaces
@@ -24,12 +25,30 @@ namespace KMLabs.ZakaInsights.Application.Interfaces
         Task<AuthTokenResponse> VerifyEmailAsync(VerifyEmailRequest request, CancellationToken ct = default);
 
         /// <summary>
+        /// Verifies an email address using a verification code.
+        /// </summary>
+        /// <param name="request">The email and verification code.</param>
+        /// <param name="client">The calling client whose access-token lifetime applies.</param>
+        /// <param name="ct">A token used to cancel the request.</param>
+        /// <returns>An access token for the verified account.</returns>
+        Task<AuthTokenResponse> VerifyEmailAsync(VerifyEmailRequest request, AuthClient client, CancellationToken ct);
+
+        /// <summary>
         /// Signs in using an email address and password.
         /// </summary>
         /// <param name="request">The sign-in credentials.</param>
         /// <param name="ct">A token used to cancel the request.</param>
         /// <returns>A sign-in result requiring OTP verification or an access token when OTP is disabled.</returns>
         Task<AuthSignInResponse> LoginAsync(LoginRequest request, CancellationToken ct = default);
+
+        /// <summary>
+        /// Signs in using an email address and password.
+        /// </summary>
+        /// <param name="request">The sign-in credentials.</param>
+        /// <param name="client">The calling client whose access-token lifetime applies.</param>
+        /// <param name="ct">A token used to cancel the request.</param>
+        /// <returns>A sign-in result requiring OTP verification or an access token when OTP is disabled.</returns>
+        Task<AuthSignInResponse> LoginAsync(LoginRequest request, AuthClient client, CancellationToken ct);
 
         /// <summary>
         /// Signs in using a Google identity token.
@@ -40,6 +59,15 @@ namespace KMLabs.ZakaInsights.Application.Interfaces
         Task<AuthSignInResponse> GoogleLoginAsync(GoogleLoginRequest request, CancellationToken ct = default);
 
         /// <summary>
+        /// Signs in using a Google identity token.
+        /// </summary>
+        /// <param name="request">The Google sign-in token.</param>
+        /// <param name="client">The calling client whose access-token lifetime applies.</param>
+        /// <param name="ct">A token used to cancel the request.</param>
+        /// <returns>A sign-in result requiring OTP verification or an access token when OTP is disabled.</returns>
+        Task<AuthSignInResponse> GoogleLoginAsync(GoogleLoginRequest request, AuthClient client, CancellationToken ct);
+
+        /// <summary>
         /// Creates an account using a verified Google identity token.
         /// </summary>
         /// <param name="request">The Google registration token.</param>
@@ -48,12 +76,30 @@ namespace KMLabs.ZakaInsights.Application.Interfaces
         Task<AuthSignInResponse> GoogleRegisterAsync(GoogleLoginRequest request, CancellationToken ct = default);
 
         /// <summary>
+        /// Creates an account using a verified Google identity token.
+        /// </summary>
+        /// <param name="request">The Google registration token.</param>
+        /// <param name="client">The calling client whose access-token lifetime applies.</param>
+        /// <param name="ct">A token used to cancel the request.</param>
+        /// <returns>A sign-in result requiring OTP verification or an access token when OTP is disabled.</returns>
+        Task<AuthSignInResponse> GoogleRegisterAsync(GoogleLoginRequest request, AuthClient client, CancellationToken ct);
+
+        /// <summary>
         /// Verifies the one-time password sent after a successful sign-in attempt.
         /// </summary>
         /// <param name="request">The sign-in challenge and verification code.</param>
         /// <param name="ct">A token used to cancel the request.</param>
         /// <returns>An access token for the verified account.</returns>
         Task<AuthTokenResponse> VerifySignInOtpAsync(VerifySignInOtpRequest request, CancellationToken ct = default);
+
+        /// <summary>
+        /// Verifies the one-time password sent after a successful sign-in attempt.
+        /// </summary>
+        /// <param name="request">The sign-in challenge and verification code.</param>
+        /// <param name="client">The calling client whose access-token lifetime applies.</param>
+        /// <param name="ct">A token used to cancel the request.</param>
+        /// <returns>An access token for the verified account.</returns>
+        Task<AuthTokenResponse> VerifySignInOtpAsync(VerifySignInOtpRequest request, AuthClient client, CancellationToken ct);
 
         /// <summary>
         /// Resends the one-time password for an active sign-in challenge.

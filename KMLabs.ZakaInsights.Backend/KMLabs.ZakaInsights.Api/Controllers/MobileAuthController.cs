@@ -1,6 +1,7 @@
 using KMLabs.ZakaInsights.Api.Filters;
 using KMLabs.ZakaInsights.Api.Models;
 using KMLabs.ZakaInsights.Application.Interfaces;
+using KMLabs.ZakaInsights.Application.Models;
 using KMLabs.ZakaInsights.DTOs.Auth;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -34,7 +35,7 @@ namespace KMLabs.ZakaInsights.Api.Controllers
         [HttpPost("login")]
         public async Task<IActionResult> Login(LoginRequest request, CancellationToken ct)
         {
-            var signIn = await _authService.LoginAsync(request, ct);
+            var signIn = await _authService.LoginAsync(request, AuthClient.Mobile, ct);
 
             return await CompleteSignInAsync(signIn, "Signed in successfully.", ct);
         }
@@ -46,7 +47,7 @@ namespace KMLabs.ZakaInsights.Api.Controllers
         [HttpPost("verify-email")]
         public async Task<IActionResult> VerifyEmail(VerifyEmailRequest request, CancellationToken ct)
         {
-            var access = await _authService.VerifyEmailAsync(request, ct);
+            var access = await _authService.VerifyEmailAsync(request, AuthClient.Mobile, ct);
             var session = await _refreshSessions.StartAsync(access, ct);
 
             return Ok(ApiResponse<MobileAuthTokenResponse>.SuccessResponse("Email verified successfully.", session));
@@ -59,7 +60,7 @@ namespace KMLabs.ZakaInsights.Api.Controllers
         [HttpPost("google")]
         public async Task<IActionResult> GoogleLogin(GoogleLoginRequest request, CancellationToken ct)
         {
-            var signIn = await _authService.GoogleLoginAsync(request, ct);
+            var signIn = await _authService.GoogleLoginAsync(request, AuthClient.Mobile, ct);
 
             return await CompleteSignInAsync(signIn, "Signed in successfully.", ct);
         }
@@ -71,7 +72,7 @@ namespace KMLabs.ZakaInsights.Api.Controllers
         [HttpPost("google/register")]
         public async Task<IActionResult> GoogleRegister(GoogleLoginRequest request, CancellationToken ct)
         {
-            var signIn = await _authService.GoogleRegisterAsync(request, ct);
+            var signIn = await _authService.GoogleRegisterAsync(request, AuthClient.Mobile, ct);
 
             return await CompleteSignInAsync(signIn, "Account created successfully.", ct);
         }
@@ -83,7 +84,7 @@ namespace KMLabs.ZakaInsights.Api.Controllers
         [HttpPost("verify-sign-in-otp")]
         public async Task<IActionResult> VerifySignInOtp(VerifySignInOtpRequest request, CancellationToken ct)
         {
-            var access = await _authService.VerifySignInOtpAsync(request, ct);
+            var access = await _authService.VerifySignInOtpAsync(request, AuthClient.Mobile, ct);
             var session = await _refreshSessions.StartAsync(access, ct);
 
             return Ok(ApiResponse<MobileAuthTokenResponse>.SuccessResponse("Signed in successfully.", session));

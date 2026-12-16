@@ -91,7 +91,7 @@ export function TransactionNamesView({ client, onBack, originRouteKey }: Transac
   }
 
   return (
-    <Screen header={<ScreenHeader title="Transaction names" eyebrow="Transactions" subtitle="Manage saved display names."
+    <Screen header={<ScreenHeader title="Transaction names" eyebrow="Transactions" description="Review or change the display names saved for matching transactions."
       onBack={busy ? undefined : onBack} />} refreshControl={busy ? undefined : refreshControl}>
       <View style={styles.stack}>
         <SearchField placeholder="Search saved names" value={query} onChangeText={setQuery} />
