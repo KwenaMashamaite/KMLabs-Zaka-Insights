@@ -79,6 +79,10 @@ namespace KMLabs.ZakaInsights.Web.Clients
         Task<AgentWriteDecisionResult> DecideWriteAsync(string id, DecideAgentWriteApprovalRequest request,
             CancellationToken ct = default);
 
+        /// <summary>Submits one decision for the complete group reviewed by the user.</summary>
+        Task<AgentWriteGroupDecisionResult> DecideWriteGroupAsync(string id, DecideAgentWriteGroupRequest request,
+            CancellationToken ct = default);
+
         Task<int> DeleteSessionRangeAsync(DeleteChatHistoryRangeRequest request, CancellationToken ct = default);
     }
 }

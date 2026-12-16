@@ -100,6 +100,7 @@ export function SettingsSection({ client, id, featureNames, onBack, onEdit, onTo
           {id === 'ai' ? <SheetAction icon="info" label="AI features" onPress={() => onEdit('aiFeatures')} /> : null}
           {id === 'ai' ? <SheetAction icon="lock" label="Chat tool permissions" onPress={() => setShowPermissions(true)} /> : null}
           {id === 'ai' ? <SheetAction icon="chat" label="Chat context" onPress={() => onEdit('chatContext')} /> : null}
+          {id === 'ai' ? <SheetAction icon="check" label="Manual approval decision style" onPress={() => onEdit('chatWriteDecisions')} /> : null}
           {id === 'ai' ? <SheetAction icon="check" label="Chat write approval" onPress={() => onEdit('chatWriteApproval')} /> : null}
           {id === 'ai' ? <SheetAction icon="history" label="When chat opens" onPress={() => onEdit('chatOpening')} /> : null}
           {id === 'ai' ? <SheetAction icon="microphone" label="After voice input" onPress={() => onEdit('chatDictation')} /> : null}

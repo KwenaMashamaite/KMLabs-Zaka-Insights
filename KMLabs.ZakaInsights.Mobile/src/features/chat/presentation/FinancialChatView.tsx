@@ -162,6 +162,35 @@ export function FinancialChatView({ client, onBack, onRelated }: { client: Finan
     }
   }
 
+  async function decideGroup(approve: boolean) {
+    const group = last?.approvalGroup;
+    if (!group || approvalFlight.current || group.sessionId !== conversation.activeSessionId()) return;
+    if (group.items.some(item => Date.parse(item.expiresAt) <= Date.now())) {
+      conversation.finishApprovalGroup(group.id, 'This group expired. Ask again for a new proposal.');
+      return;
+    }
+    const controller = new AbortController();
+    approvalFlight.current = controller;
+    setDecidingApproval(true);
+    try {
+      const outcome = await client.decideWriteGroup(group.id, group.sessionId, group.items.map(item => item.id), approve, controller.signal);
+      if (controller.signal.aborted) return;
+      const results = outcome.items.map(item => {
+        const proposal = group.items.find(value => value.id === item.id);
+        const status = item.status === 'applied' ? 'Applied' : item.status === 'rejected' ? 'Rejected'
+          : item.status === 'unavailable' ? 'Not applied' : 'Outcome unknown; check record';
+        return `${proposal?.operation ?? 'Operation'} (${proposal?.target ?? 'record'}): ${status}`;
+      });
+      conversation.finishApprovalGroup(group.id, outcome.decision === 'accepted' ? 'Group approved. Check each operation’s result.'
+        : outcome.decision === 'rejected' ? 'Group rejected. No changes were applied.' : 'This group is no longer available.', results);
+    } catch {
+      if (!controller.signal.aborted) conversation.finishApprovalGroup(group.id, 'Couldn’t confirm the group outcome. Check the records before trying again.');
+    } finally {
+      approvalFlight.current = undefined;
+      if (!controller.signal.aborted) setDecidingApproval(false);
+    }
+  }
+
   function send() {
     if (approvalFlight.current) return;
     if ((!draft.trim() && !images.length) || waiting || needsAction || pickerFlight.current) return;
@@ -321,6 +350,17 @@ export function FinancialChatView({ client, onBack, onRelated }: { client: Finan
             <ActionButton label="Approve change" disabled={decidingApproval} busy={decidingApproval} onPress={() => { void decideApproval(true); }} />
             <ActionButton label="Reject" variant="secondary" disabled={decidingApproval} onPress={() => { void decideApproval(false); }} />
           </Panel> : null}
+          {turn.id === last?.id && turn.approvalGroup ? <Panel style={styles.stack}>
+            <FeedbackNotice title={`Review all ${turn.approvalGroup.items.length} changes`}
+              message="Approved operations run separately and can succeed or fail independently." tone="warning" />
+            {turn.approvalGroup.items.map(item => <View key={item.id} style={styles.stack}>
+              <Text style={[typography.contentHeading, { color: colors.text }]}>{item.operation} · {item.target}</Text>
+              {item.changes.map((change, index) => <Text key={index} style={[typography.body, { color: colors.text }]}>{change}</Text>)}
+            </View>)}
+            <ActionButton label="Approve all" disabled={decidingApproval} busy={decidingApproval} onPress={() => { void decideGroup(true); }} />
+            <ActionButton label="Reject all" variant="secondary" disabled={decidingApproval} onPress={() => { void decideGroup(false); }} />
+          </Panel> : null}
+          {turn.groupApprovalResults?.map((message, index) => <FeedbackNotice key={index} title={message} tone="info" />)}
           {turn.approvalStatus ? <FeedbackNotice title={turn.approvalStatus} tone="info" /> : null}
           {turn.legacyAssistantText ? <LegacyAssistantText value={turn.legacyAssistantText} /> : null}
           {turn.state === 'waiting' ? <Panel style={styles.stack}>

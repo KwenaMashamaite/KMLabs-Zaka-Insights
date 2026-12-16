@@ -122,7 +122,8 @@ namespace KMLabs.ZakaInsights.Agents.Services
 
             await _activity.ReportAsync(FinancialChatActivityStage.PreparingReply, ct);
             var proposal = _approvals.GetPending();
-            var normalizedResponse = proposal is null
+            var group = _approvals.SealPendingGroup();
+            var normalizedResponse = proposal is null && group is null
                 ? Normalize(_toolOutcomes.Apply(result.Result))
                 : new FinancialChatResponse { Summary = "Review the proposed change before Financial Chat can apply it." };
             await _historyProvider.StoreTranscriptTurnAsync(
@@ -135,7 +136,8 @@ namespace KMLabs.ZakaInsights.Agents.Services
             return new AgentChatResponse(
                 resolvedSessionId,
                 normalizedResponse,
-                proposal);
+                proposal,
+                group);
         }
 
         private static JsonSerializerOptions CreateSerializerOptions()

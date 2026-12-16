@@ -59,6 +59,10 @@ namespace KMLabs.ZakaInsights.Web.Features.Chat.Services
 
         public AgentWriteApproval? Approval { get; private set; }
 
+        public AgentWriteApprovalGroup? ApprovalGroup { get; private set; }
+
+        public IReadOnlyList<string> GroupApprovalResults { get; private set; } = [];
+
         public bool IsDecidingApproval { get; private set; }
 
         public string? ApprovalStatus { get; private set; }
@@ -100,6 +104,8 @@ namespace KMLabs.ZakaInsights.Web.Features.Chat.Services
             _messages.AddRange(messages);
             _sessionId = sessionId;
             Approval = null;
+            ApprovalGroup = null;
+            GroupApprovalResults = [];
             ApprovalStatus = null;
             _ownerUserId = userId;
             IsResponding = false;
@@ -130,6 +136,8 @@ namespace KMLabs.ZakaInsights.Web.Features.Chat.Services
             _messages.AddRange(messages);
             _sessionId = sessionId;
             Approval = null;
+            ApprovalGroup = null;
+            GroupApprovalResults = [];
             ApprovalStatus = null;
             _ownerUserId = userId;
             IsResponding = false;
@@ -149,6 +157,8 @@ namespace KMLabs.ZakaInsights.Web.Features.Chat.Services
                 return;
             }
             Approval = null;
+            ApprovalGroup = null;
+            GroupApprovalResults = [];
             ApprovalStatus = null;
             if (IsResponding || (string.IsNullOrWhiteSpace(text) && images.Count == 0))
             {
@@ -230,6 +240,64 @@ namespace KMLabs.ZakaInsights.Web.Features.Chat.Services
             }
         }
 
+        public async Task DecideApprovalGroupAsync(bool approve)
+        {
+            var group = ApprovalGroup;
+            if (group is null || IsDecidingApproval || IsResponding || group.SessionId != _sessionId)
+            {
+                return;
+            }
+
+            IsDecidingApproval = true;
+            NotifyStateChanged();
+            try
+            {
+                var result = await _agentClient.DecideWriteGroupAsync(group.Id, new DecideAgentWriteGroupRequest
+                {
+                    SessionId = group.SessionId,
+                    ItemIds = group.Items.Select(item => item.Id).ToArray(),
+                    Approve = approve
+                });
+                if (ApprovalGroup?.Id == group.Id)
+                {
+                    ApprovalStatus = result.Decision switch
+                    {
+                        "accepted" => "Group approved. Check each operation’s result below.",
+                        "rejected" => "Group rejected. No changes were applied.",
+                        _ => "This group is no longer available."
+                    };
+                    GroupApprovalResults = result.Items.Select(item =>
+                    {
+                        var original = group.Items.FirstOrDefault(proposal => proposal.Id == item.Id);
+                        var status = item.Status switch
+                        {
+                            "applied" => "Applied",
+                            "rejected" => "Rejected",
+                            "unavailable" => "Not applied",
+                            _ => "Outcome unknown; check the record"
+                        };
+                        return $"{original?.Operation ?? "Operation"} ({original?.Target ?? "record"}): {status}";
+                    }).ToArray();
+                }
+            }
+            catch
+            {
+                if (ApprovalGroup?.Id == group.Id)
+                {
+                    ApprovalStatus = "Couldn’t confirm the group outcome. Check the records before trying again.";
+                }
+            }
+            finally
+            {
+                if (ApprovalGroup?.Id == group.Id)
+                {
+                    ApprovalGroup = null;
+                }
+                IsDecidingApproval = false;
+                NotifyStateChanged();
+            }
+        }
+
         public void CancelResponse()
         {
             _responseCts?.Cancel();
@@ -247,6 +315,8 @@ namespace KMLabs.ZakaInsights.Web.Features.Chat.Services
             _messages.Clear();
             _sessionId = null;
             Approval = null;
+            ApprovalGroup = null;
+            GroupApprovalResults = [];
             ApprovalStatus = null;
             IsResponding = false;
             IsInitialized = true;
@@ -311,6 +381,8 @@ namespace KMLabs.ZakaInsights.Web.Features.Chat.Services
 
                 _sessionId = result.SessionId;
                 Approval = result.Approval?.SessionId == _sessionId ? result.Approval : null;
+                ApprovalGroup = result.ApprovalGroup?.SessionId == _sessionId ? result.ApprovalGroup : null;
+                GroupApprovalResults = [];
                 ApprovalStatus = null;
                 assistantMessage.Complete(result.Response);
             }

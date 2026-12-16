@@ -368,6 +368,38 @@ namespace KMLabs.ZakaInsights.Api.Controllers
             return Ok(ApiResponse<FinancialChatWriteApprovalSettings>.SuccessResponse("Chat write approval preference updated.", request));
         }
 
+        /// <summary>Gets the saved manual decision style and whether it is currently active.</summary>
+        /// <param name="ct">Cancels the settings lookup.</param>
+        /// <returns>The saved style even while Auto approve temporarily disables it.</returns>
+        [HttpGet("ai/write-decisions")]
+        public async Task<IActionResult> GetFinancialChatWriteDecisions(CancellationToken ct)
+        {
+            var bulk = await _userSettingsService.IsFinancialChatBulkDecisionsEnabledAsync(ct);
+            var manual = !await _userSettingsService.IsFinancialChatAutoWriteApprovalEnabledAsync(ct);
+            return Ok(ApiResponse<FinancialChatWriteDecisionSettings>.SuccessResponse(
+                "Chat write decision preference retrieved.", new(bulk ? "bulk" : "individual", manual)));
+        }
+
+        /// <summary>Saves the manual decision style without changing Auto approve.</summary>
+        /// <param name="request">The explicitly selected individual or bulk style.</param>
+        /// <param name="ct">Cancels the update.</param>
+        /// <returns>The confirmed preference, or why it is disabled.</returns>
+        [HttpPut("ai/write-decisions")]
+        public async Task<IActionResult> UpdateFinancialChatWriteDecisions(
+            [FromBody] FinancialChatWriteDecisionSettings request, CancellationToken ct)
+        {
+            if (request.Mode is not ("individual" or "bulk") ||
+                await _userSettingsService.IsFinancialChatAutoWriteApprovalEnabledAsync(ct))
+            {
+                return BadRequest(ApiResponse<FinancialChatWriteDecisionSettings>.ErrorResponse(
+                    "Choose Individual or Bulk while Manual approval is enabled."));
+            }
+
+            await _userSettingsService.UpdateFinancialChatBulkDecisionsAsync(request.Mode == "bulk", ct);
+            return Ok(ApiResponse<FinancialChatWriteDecisionSettings>.SuccessResponse(
+                "Chat write decision preference updated.", new(request.Mode, true)));
+        }
+
         /// <summary>Gets the available, selected and effective context settings.</summary>
         /// <param name="context">The configured Financial Chat context dependency.</param>
         /// <param name="ct">Stops the settings query when cancelled.</param>

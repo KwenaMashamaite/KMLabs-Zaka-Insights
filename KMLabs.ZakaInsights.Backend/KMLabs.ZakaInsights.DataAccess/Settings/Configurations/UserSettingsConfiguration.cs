@@ -60,6 +60,7 @@ public sealed class UserSettingsConfiguration : IEntityTypeConfiguration<UserSet
         builder.Property(settings => settings.OpenLastFinancialChat);
         builder.Property(settings => settings.FinancialToolPermissionPreferences).HasMaxLength(12_000);
         builder.Property(settings => settings.FinancialChatAutoWriteApproval).HasDefaultValue(false);
+        builder.Property(settings => settings.FinancialChatBulkDecisions).HasDefaultValue(false);
 
         builder.Property(settings => settings.ChatDictationAutoSend)
             .HasDefaultValue(false);

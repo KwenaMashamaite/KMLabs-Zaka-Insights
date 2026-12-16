@@ -9,6 +9,16 @@ import type { SettingsEditorDefinition } from '../models/SettingsEditorDefinitio
 export const settingsEditors = {
   email: emailPreferences,
   chatContext: chatContextPreferences,
+  chatWriteDecisions: {
+    title: 'Manual approval decision style',
+    subtitle: 'Review proposed changes individually or as a group',
+    path: 'ai/write-decisions',
+    notice: 'Bulk approves all changes you reviewed. Operations still succeed or fail separately.',
+    locked: (values) => values.manualApprovalEnabled !== true ? 'Switch to Manual approval to change this saved preference.' : undefined,
+    fields: [{ key: 'mode', label: 'Decision style', kind: 'choice',
+      choices: [{ value: 'individual', label: 'Individual' }, { value: 'bulk', label: 'Bulk' }] }],
+    toRequest: (values) => ({ mode: values.mode }),
+  },
   chatWriteApproval: {
     title: 'Financial Chat write approval',
     subtitle: 'Choose how eligible proposed changes are approved',

@@ -79,6 +79,12 @@ export class FinancialConversation {
     if (last?.approval?.id === id) this.publish([...this.turns.slice(0, -1), { ...last, approval: undefined, approvalStatus: status }]);
   };
 
+  public finishApprovalGroup = (id: string, status: string, results: string[] = []) => {
+    const last = this.turns[this.turns.length - 1];
+    if (last?.approvalGroup?.id === id) this.publish([...this.turns.slice(0, -1),
+      { ...last, approvalGroup: undefined, approvalStatus: status, groupApprovalResults: results }]);
+  };
+
   private async run(turn: FinancialChatTurn, turns: FinancialChatTurn[]) {
     const controller = new AbortController();
     this.controller = controller;
@@ -100,7 +106,8 @@ export class FinancialConversation {
         if (images.length > remaining) previous[index] = { ...previous[index], previewImages: undefined };
         else remaining -= images.length;
       }
-      this.publish([...previous, { ...turn, state: 'answered', response: reply.response, approval: reply.approval?.sessionId === reply.sessionId ? reply.approval : undefined, ...(turn.images?.length
+      this.publish([...previous, { ...turn, state: 'answered', response: reply.response, approval: reply.approval?.sessionId === reply.sessionId ? reply.approval : undefined,
+        approvalGroup: reply.approvalGroup?.sessionId === reply.sessionId ? reply.approvalGroup : undefined, ...(turn.images?.length
         ? { images: undefined, previewImages: turn.images, imageNames: turn.images.map(({ fileName }) => fileName) } : {}) }]);
     } catch (error) {
       if (this.controller !== controller || controller.signal.aborted) return;
