@@ -1,3 +1,5 @@
+import { SegmentedTabs } from '../../../shared/components/SegmentedTabs';
+import { PetrolUsagePanel } from './PetrolUsagePanel';
 import { useCallback, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { ActionButton } from '../../../shared/components/ActionButton';
@@ -39,6 +41,7 @@ const money = (value: number | null | undefined) => typeof value === 'number' &&
 
 export function PetrolStatementView({ client, identity, onBack }: PetrolStatementViewProps) {
   const { colors } = useAppTheme();
+  const [tab, setTab] = useState<'transactions' | 'usage'>('transactions');
   const [sort, setSort] = useState<PetrolSort>('recent');
   const [draftSort, setDraftSort] = useState<PetrolSort>();
   const [selectedId, setSelectedId] = useState<number>();
@@ -64,6 +67,9 @@ export function PetrolStatementView({ client, identity, onBack }: PetrolStatemen
       <LoadBoundary state={state} loadingLabel="Loading petrol-card statement" failureTitle="Couldn’t load this statement" empty={!statement}
         emptyTitle="Petrol-card statement unavailable" emptyMessage="Return to Benefits to select another imported statement." onRetry={refresh}>
         {statement && card ? <View style={styles.stack}>
+          <SegmentedTabs<'transactions' | 'usage'> label="Petrol card views" compact value={tab} onChange={setTab}
+            options={[{ value: 'transactions', label: 'Transactions' }, { value: 'usage', label: 'Usage' }]} />
+          {tab === 'usage' ? <PetrolUsagePanel statements={card.statements} /> : <>
           <Panel style={styles.stack}>
             <Text accessibilityRole="header" style={[typography.contentHeading, { color: colors.text }]}>{statement.companyName || 'Statement totals'}</Text>
             {fields([
@@ -80,6 +86,7 @@ export function PetrolStatementView({ client, identity, onBack }: PetrolStatemen
               hint={[item.transactionDate.slice(0, 10), unit(item.litres, 'L'), money(item.totalAmount)].filter(Boolean).join(' · ')}
               onPress={() => setSelectedId(item.id)} />
           ))}
+          </>}
         </View> : null}
       </LoadBoundary>
       {draftSort !== undefined ? <BottomSheet visible title="Sort transactions" onClose={() => setDraftSort(undefined)}
