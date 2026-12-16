@@ -11,7 +11,9 @@ export class ChatPcmCapture {
   private count = 0;
   private samples: Int16Array | undefined;
 
-  public constructor(private readonly maximumSeconds: number) {}
+  private readonly maximumSeconds: number;
+
+  public constructor(maximumSeconds: number) { this.maximumSeconds = maximumSeconds; }
 
   public get seconds() { return this.rate ? this.count / this.rate : 0; }
 
