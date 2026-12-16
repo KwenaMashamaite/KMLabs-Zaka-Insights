@@ -1,7 +1,7 @@
 import type { MoreDestinationId } from '../models/MoreMenuOption';
 import type { MoreStackParamList } from './MoreNavigation';
 
-const destinationRoutes: Record<MoreDestinationId, Exclude<keyof MoreStackParamList, 'SettingsSection' | 'HowItWorks' | 'FeatureGuides' | 'FeatureGuide' | 'ChatTransactions' | 'LibraryPdf' | 'BudgetReportHistory' | 'InsightsScope' | 'CreditUtilization' | 'SettingsEditor' | 'AccountDetail' | 'CombinedCredit' | 'PersonalAccessTokens'>> = {
+const destinationRoutes: Record<MoreDestinationId, Exclude<keyof MoreStackParamList, 'SettingsSection' | 'HowItWorks' | 'FeatureGuides' | 'FeatureGuide' | 'ChatTransactions' | 'LibraryPdf' | 'BudgetReportHistory' | 'InsightsScope' | 'InsightsBreakdown' | 'CreditUtilization' | 'SettingsEditor' | 'AccountDetail' | 'CombinedCredit' | 'PersonalAccessTokens'>> = {
   salary: 'Salary',
   uploads: 'Uploads',
   insights: 'Insights',
@@ -37,7 +37,7 @@ export function getActiveMoreDestination(state: { index: number; routes: readonl
 
   if (name === 'Settings' || name === 'SettingsSection' || name === 'SettingsEditor' || name === 'PersonalAccessTokens') return 'settings';
 
-  if (name === 'Insights' || name === 'InsightsScope') return 'insights';
+  if (name === 'Insights' || name === 'InsightsScope' || name === 'InsightsBreakdown') return 'insights';
   if (name === 'Reports' || name === 'BudgetReportHistory') return 'reports';
   if (name === 'Accounts' || name === 'CreditUtilization' || name === 'AccountDetail' || name === 'CombinedCredit') return 'accounts';
   if (name === 'Loans') return 'loans';
@@ -53,6 +53,6 @@ export function getActiveMoreDestination(state: { index: number; routes: readonl
   return undefined;
 }
 
-export function getMoreDestinationRoute(destination: MoreDestinationId): Exclude<keyof MoreStackParamList, 'SettingsSection' | 'HowItWorks' | 'FeatureGuides' | 'FeatureGuide' | 'ChatTransactions' | 'LibraryPdf' | 'BudgetReportHistory' | 'InsightsScope' | 'CreditUtilization' | 'SettingsEditor' | 'AccountDetail' | 'CombinedCredit' | 'PersonalAccessTokens'> {
+export function getMoreDestinationRoute(destination: MoreDestinationId): Exclude<keyof MoreStackParamList, 'SettingsSection' | 'HowItWorks' | 'FeatureGuides' | 'FeatureGuide' | 'ChatTransactions' | 'LibraryPdf' | 'BudgetReportHistory' | 'InsightsScope' | 'InsightsBreakdown' | 'CreditUtilization' | 'SettingsEditor' | 'AccountDetail' | 'CombinedCredit' | 'PersonalAccessTokens'> {
   return destinationRoutes[destination];
 }

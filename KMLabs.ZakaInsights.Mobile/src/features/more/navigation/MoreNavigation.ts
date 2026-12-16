@@ -14,6 +14,7 @@ export type MoreStackParamList = {
   Uploads: undefined;
   Salary: undefined;
   Insights: undefined;
+  InsightsBreakdown: { filter: TransactionFilterState; category?: string };
   InsightsScope: { filter: TransactionFilterState };
   Settings: undefined;
   PersonalAccessTokens: undefined;

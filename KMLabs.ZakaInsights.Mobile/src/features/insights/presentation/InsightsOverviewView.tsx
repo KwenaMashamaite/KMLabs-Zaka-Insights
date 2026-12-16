@@ -25,6 +25,7 @@ interface InsightsOverviewViewProps {
   onOpenBudgets: () => void;
   onOpenSavings: () => void;
   scope?: TransactionFilterState;
+  onBreakdown: (filter: TransactionFilterState) => void;
   onFilters: (filter: TransactionFilterState) => void;
   onOpenTransactions: (filter: TransactionFilterState) => void;
   onOpenUploads: () => void;
@@ -33,7 +34,7 @@ interface InsightsOverviewViewProps {
 const money = (value: number | null) => value === null ? 'Unavailable'
   : `R${value.toLocaleString('en-ZA', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
-export function InsightsOverviewView({ session, onBack, onOpenBudgets, onOpenSavings, onOpenTransactions, onOpenUploads, scope, onFilters }: InsightsOverviewViewProps) {
+export function InsightsOverviewView({ session, onBack, onOpenBudgets, onOpenSavings, onOpenTransactions, onOpenUploads, scope, onFilters, onBreakdown }: InsightsOverviewViewProps) {
   const { colors } = useAppTheme();
   const [sheet, setSheet] = useState<'status' | 'debt' | 'mode' | 'agent' | null>(null);
   const client = useMemo(() => new InsightsOverviewClient(createAuthenticatedApiHttpClient(session.accessToken)), [session.accessToken]);
@@ -91,6 +92,8 @@ export function InsightsOverviewView({ session, onBack, onOpenBudgets, onOpenSav
             <Metric label="Money out" value={movement.moneyOut} />
             <Metric label="Net movement" value={movement.net} />
           </Panel>
+          <SheetAction icon="chart" label="Category breakdown" hint="Review scoped money in, money out and fees"
+            onPress={() => onBreakdown(scope ?? snapshot?.scope ?? createTransactionFilter(monthKey(new Date())))} />
           <SheetAction icon="chart" label="Current financial status" hint="Budget, savings, debt and cash flow"
             onPress={() => setSheet('status')} />
         </View>

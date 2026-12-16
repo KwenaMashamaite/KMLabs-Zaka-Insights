@@ -1,3 +1,4 @@
+import { InsightsBreakdownView } from '../../insights/presentation/InsightsBreakdownView';
 import { LibraryPdfView } from '../../documents/presentation/LibraryPdfView';
 import { DocumentPdfClient } from '../../documents/services/DocumentPdfClient';
 import type { AccountIdentity } from '../../accounts/models/AccountIdentity';
@@ -152,6 +153,15 @@ export function MoreNavigator({ session, onProfileSaved, onAccountDeleted }: Mor
       <Stack.Screen name="SettingsEditor">{({ navigation, route }) => <SettingsEditor client={settingsClient}
         definition={route.params.id === 'reportSections' ? reportSectionPreferences(route.params.featureNames?.includes('AdvancedBudgetReports') === true) : settingsEditors[route.params.id]}
         onReportSections={route.params.id === 'reportGeneration' ? () => navigation.push('SettingsEditor', { id: 'reportSections', featureNames: route.params.featureNames }) : undefined} onBack={navigation.goBack} />}</Stack.Screen>
+      <Stack.Screen name="InsightsBreakdown">{({ navigation, route }) => {
+        const tabs = navigation.getParent() as BottomTabNavigationProp<MainTabParamList> | undefined;
+        const filter = route.params.category ? route.params.filter : insightsScope ?? route.params.filter;
+        return <InsightsBreakdownView client={accountsClient} filter={filter} selected={route.params.category} onBack={navigation.goBack}
+          onFilters={() => navigation.navigate('InsightsScope', { filter })}
+          onCategory={(category) => navigation.push('InsightsBreakdown', { filter, category })}
+          onSettings={() => tabs?.navigate('Transactions', { screen: 'TransactionCategories', params: { month: filter.month }, initial: false })}
+          onRecord={(transaction) => tabs?.navigate('Transactions', { screen: 'Details', params: { transaction }, initial: false })} />;
+      }}</Stack.Screen>
       <Stack.Screen name="InsightsScope">{({ navigation, route }) => (
         <TransactionScopeView client={accountsClient} filter={route.params.filter} title="Financial filters" eyebrow="Insights"
           onCancel={navigation.goBack} onApply={(filter) => { setInsightsScope(filter); navigation.goBack(); }} />
@@ -159,7 +169,7 @@ export function MoreNavigator({ session, onProfileSaved, onAccountDeleted }: Mor
       <Stack.Screen name="Insights">
         {({ navigation }) => {
           const tabs = navigation.getParent() as BottomTabNavigationProp<MainTabParamList> | undefined;
-          return <InsightsOverviewView session={session} scope={insightsScope} onFilters={(filter) => navigation.navigate('InsightsScope', { filter })} onBack={navigation.goBack} onOpenUploads={() => navigation.navigate('Uploads')}
+          return <InsightsOverviewView session={session} scope={insightsScope} onBreakdown={(filter) => navigation.navigate('InsightsBreakdown', { filter })} onFilters={(filter) => navigation.navigate('InsightsScope', { filter })} onBack={navigation.goBack} onOpenUploads={() => navigation.navigate('Uploads')}
             onOpenBudgets={() => tabs?.navigate('Budgets')} onOpenSavings={() => tabs?.navigate('Savings')}
             onOpenTransactions={(filter) => tabs?.navigate('Transactions', { screen: 'Ledger', params: { filter } })} />;
         }}
