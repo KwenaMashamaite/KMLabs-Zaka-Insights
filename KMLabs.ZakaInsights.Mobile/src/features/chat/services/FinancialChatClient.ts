@@ -114,6 +114,17 @@ export class FinancialChatClient {
     return payload.data.persistentChatHistoryEnabled;
   }
 
+  public async deleteSavedRange(startDate: string, endDate: string, timeZoneId: string, signal: AbortSignal): Promise<number> {
+    const response = await this.http.request('/api/agent/sessions/delete-range', 'POST',
+      { startDate, endDate, timeZoneId, confirmed: true }, signal);
+    if (!response.ok) throw new ApiHttpError('Date-range deletion could not be confirmed.', response.status);
+    const data = JSON.parse(response.body.replace(/^\uFEFF/, '')) as { deletedCount?: unknown };
+    if (typeof data.deletedCount !== 'number' || !Number.isSafeInteger(data.deletedCount) || data.deletedCount < 0) {
+      throw new Error('The saved chat deletion count was not confirmed.');
+    }
+    return data.deletedCount;
+  }
+
   public async listSaved(signal: AbortSignal) {
     const response = await this.http.request('/api/agent/sessions', 'GET', undefined, signal);
     if (!response.ok) throw new ApiHttpError('Saved conversations could not be loaded.', response.status);

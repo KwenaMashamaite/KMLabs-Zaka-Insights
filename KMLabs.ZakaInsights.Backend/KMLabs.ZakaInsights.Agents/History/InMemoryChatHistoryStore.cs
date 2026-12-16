@@ -89,6 +89,12 @@ namespace KMLabs.ZakaInsights.Agents.History
         }
 
         /// <inheritdoc />
+        public Task<int> DeleteByActivityRangeAsync(string userId, DateTime startUtc, DateTime endExclusiveUtc, CancellationToken ct = default)
+        {
+            throw new InvalidOperationException("Retained chat history is unavailable.");
+        }
+
+        /// <inheritdoc />
         public Task DeleteExpiredAsync(
             string userId,
             ChatHistoryRetentionPeriod retentionPeriod,

@@ -1,3 +1,7 @@
+export function getChatHistoryTimeZone() {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+}
+
 export function scrollToBottom(element) {
     if (element) {
         element.scrollTop = element.scrollHeight;

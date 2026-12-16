@@ -1,4 +1,5 @@
 using KMLabs.ZakaInsights.Agents.Interfaces;
+using KMLabs.ZakaInsights.Api.Models;
 using KMLabs.ZakaInsights.Agents.Services;
 using Microsoft.Extensions.Options;
 using System.Text.Json;
@@ -162,6 +163,32 @@ namespace KMLabs.ZakaInsights.Api.Controllers
             {
                 return Forbid();
             }
+        }
+
+        /// <summary>Clears saved conversations by their latest activity in the confirmed local date range.</summary>
+        /// <param name="request">The jointly confirmed dates and time zone.</param>
+        /// <param name="ct">Cancels the database operation.</param>
+        /// <returns>The actual deleted conversation count, or a failure without a success count.</returns>
+        [HttpPost("sessions/delete-range")]
+        public async Task<ActionResult<DeleteChatHistoryRangeResult>> DeleteSessionRange(
+            [FromBody] DeleteChatHistoryRangeRequest request,
+            CancellationToken ct)
+        {
+            if (!_chatHistoryService.PersistentStorageEnabled)
+            {
+                return Conflict("Saved chat history is unavailable.");
+            }
+
+            if (!request.Confirmed || !ChatHistoryLocalDateRange.TryResolve(
+                    request.StartDate, request.EndDate, request.TimeZoneId, out var start, out var end))
+            {
+                return BadRequest("Confirm a valid date range and time zone.");
+            }
+
+            var deleted = start == end
+                ? 0
+                : await _chatHistoryService.DeleteByActivityRangeAsync(_currentUser.UserId, start, end, ct);
+            return Ok(new DeleteChatHistoryRangeResult { DeletedCount = deleted });
         }
 
         /// <summary>
