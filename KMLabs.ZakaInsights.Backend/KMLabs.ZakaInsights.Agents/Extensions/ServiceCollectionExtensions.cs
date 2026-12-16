@@ -7,6 +7,7 @@ using KMLabs.ZakaInsights.Agents.Services;
 using KMLabs.ZakaInsights.Agents.Tools;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using KMLabs.ZakaInsights.Application.Interfaces;
 using KMLabs.ZakaInsights.Agents.Jobs;
 
@@ -67,6 +68,9 @@ namespace KMLabs.ZakaInsights.Agents.Extensions
                 .Validate(options => options.CleanupInterval > TimeSpan.Zero,
                     "ChatHistory:CleanupInterval must be greater than zero.")
                 .ValidateOnStart();
+
+            services.TryAddSingleton<TimeProvider>(TimeProvider.System);
+            services.AddSingleton<CurrentDateTimeTool>();
 
             // Services
             if (persistentChatHistoryEnabled)
