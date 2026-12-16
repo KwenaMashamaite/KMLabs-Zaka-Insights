@@ -1,3 +1,4 @@
+import type { AccountIdentity } from '../../accounts/models/AccountIdentity';
 import { ReferencedTransactionsView } from '../../chat/presentation/ReferencedTransactionsView';
 import { DocumentSecurityView } from '../../settings/presentation/DocumentSecurityView';
 import { FeatureGuideView, FeatureGuidesView } from '../../about/presentation/FeatureGuidesView';
@@ -53,6 +54,7 @@ interface MoreNavigatorProps {
 }
 
 export function MoreNavigator({ session, onProfileSaved, onAccountDeleted }: MoreNavigatorProps) {
+  const [removedAccount, setRemovedAccount] = useState<AccountIdentity>();
   const [insightsScope, setInsightsScope] = useState<TransactionFilterState>();
   const { settingsClient, reportsClient, budgetClient, accountsClient, profileClient, passwordClient, chatClient, documentClient, creditClient, accountDetailsClient, tokenClient, loansClient } = useMemo(() => {
     const http = createAuthenticatedApiHttpClient(session.accessToken);
@@ -113,12 +115,12 @@ export function MoreNavigator({ session, onProfileSaved, onAccountDeleted }: Mor
       }}</Stack.Screen>
       <Stack.Screen name="Documents">{({ navigation }) => <DocumentLibraryView client={documentClient} passwordClient={passwordClient} onBack={navigation.goBack} />}</Stack.Screen>
       <Stack.Screen name="Loans">{({ navigation }) => <LoansView client={loansClient} onBack={navigation.goBack} onUploads={() => navigation.navigate('Uploads')} />}</Stack.Screen>
-      <Stack.Screen name="Accounts">{({ navigation }) => <AccountsPortfolioView client={accountsClient} onBack={navigation.goBack}
+      <Stack.Screen name="Accounts">{({ navigation }) => <AccountsPortfolioView client={accountsClient} onBack={navigation.goBack} removedAccount={removedAccount} onDismissRemoval={() => setRemovedAccount(undefined)}
         onCredit={(account) => navigation.navigate('CreditUtilization', account)}
         onCombinedCredit={() => navigation.navigate('CombinedCredit')} onAccount={(account) => navigation.navigate('AccountDetail', account)} />}</Stack.Screen>
       <Stack.Screen name="CombinedCredit">{({ navigation }) => <CombinedCreditView accounts={accountsClient} client={creditClient} onBack={navigation.goBack} />}</Stack.Screen>
       <Stack.Screen name="AccountDetail">{({ navigation, route }) => <AccountDetailView client={accountsClient} writer={accountDetailsClient} identity={route.params}
-        onBack={navigation.goBack} onCredit={(account) => navigation.navigate('CreditUtilization', account)} />}</Stack.Screen>
+        onRemoved={(identity) => { setRemovedAccount(identity); navigation.goBack(); }} onBack={navigation.goBack} onCredit={(account) => navigation.navigate('CreditUtilization', account)} />}</Stack.Screen>
       <Stack.Screen name="CreditUtilization">{({ navigation, route }) => <CreditUtilizationView client={creditClient}
         account={route.params} onBack={navigation.goBack} />}</Stack.Screen>
       <Stack.Screen name="BudgetReportHistory">{({ navigation }) => {

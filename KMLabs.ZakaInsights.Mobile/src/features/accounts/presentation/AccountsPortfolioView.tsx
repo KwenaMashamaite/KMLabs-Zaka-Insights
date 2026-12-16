@@ -1,5 +1,6 @@
+import { FeedbackNotice } from '../../../shared/feedback/FeedbackNotice';
 import type { AccountIdentity } from '../models/AccountIdentity';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { ActionButton } from '../../../shared/components/ActionButton';
 import { BottomSheet } from '../../../shared/components/BottomSheet';
@@ -19,11 +20,13 @@ import { spacing, typography } from '../../../theme/layoutTokens';
 import { isEligibleCreditAccount } from '../viewmodels/creditUtilization';
 import type { CreditAccountIdentity } from '../viewmodels/creditUtilization';
 import type { ITransactionsApiClient } from '../../transactions/services/ITransactionsApiClient';
-import { accountBalanceFields, filteredPortfolio, maskedPortfolioNumber, portfolioKindLabel, portfolioProviderLabel } from '../viewmodels/accountPortfolio';
+import { accountBalanceFields, filteredPortfolio, maskedPortfolioNumber, portfolioKindLabel, portfolioProviderLabel, sameAccount } from '../viewmodels/accountPortfolio';
 
 interface AccountsPortfolioViewProps {
   client: Pick<ITransactionsApiClient, 'getAccounts'>;
   onCombinedCredit: () => void;
+  removedAccount?: AccountIdentity;
+  onDismissRemoval: () => void;
   onBack: () => void;
   onAccount: (account: AccountIdentity) => void;
   onCredit: (account: CreditAccountIdentity) => void;
@@ -37,7 +40,7 @@ interface PortfolioFilter {
 const clear: PortfolioFilter = { provider: null, kind: null };
 const money = new Intl.NumberFormat('en-ZA', { style: 'currency', currency: 'ZAR' });
 
-export function AccountsPortfolioView({ client, onBack, onCredit, onAccount, onCombinedCredit }: AccountsPortfolioViewProps) {
+export function AccountsPortfolioView({ client, onBack, onCredit, onAccount, onCombinedCredit, removedAccount, onDismissRemoval }: AccountsPortfolioViewProps) {
   const { colors } = useAppTheme();
   const [search, setSearch] = useState('');
   const [filters, setFilters] = useState(clear);
@@ -52,6 +55,9 @@ export function AccountsPortfolioView({ client, onBack, onCredit, onAccount, onC
   const state = useLoadBoundary('accounts-portfolio', load);
   const refresh = () => { void state.refresh(); };
   const refreshControl = useLoadRefreshControl(state.activity, refresh);
+  useEffect(() => {
+    if (removedAccount) state.updateData((rows) => rows.filter((account) => !sameAccount(account, removedAccount)));
+  }, [removedAccount, state.updateData]);
   const rows = state.data ?? [];
   const groups = filteredPortfolio(rows, filters.provider, filters.kind, search);
   const providers = [...new Map(rows.map(({ provider }) => [provider.toLowerCase(), provider])).values()]
@@ -67,6 +73,8 @@ export function AccountsPortfolioView({ client, onBack, onCredit, onAccount, onC
       refreshControl={refreshControl}>
       <View style={styles.stack}>
         <ActionButton label="Combined credit utilisation" variant="secondary" onPress={onCombinedCredit} />
+        {removedAccount ? <FeedbackNotice title="Imported account deleted" message="Its associated imported data was removed." tone="success"
+          actionLabel="Dismiss" onAction={onDismissRemoval} /> : null}
         <SearchField placeholder="Search accounts" value={search} onChangeText={setSearch} />
         <Text style={[typography.caption, { color: colors.muted }]}>{scope ? scope + ' · ' : ''}{state.data ? count + (count === 1 ? ' account' : ' accounts') : ''}</Text>
         <LoadBoundary state={state} loadingLabel="Loading accounts" failureTitle="Accounts unavailable" empty={!groups.length}

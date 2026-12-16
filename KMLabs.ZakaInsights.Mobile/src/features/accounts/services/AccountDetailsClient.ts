@@ -1,3 +1,4 @@
+import { confirmedImportedRemoval, importedAccountPath } from '../viewmodels/importedAccountRemoval';
 import type { TransactionAccount } from '../../transactions/models/TransactionAccount';
 import type { ApiHttpClient } from '../../../shared/http/ApiHttpClient';
 import { ApiHttpError } from '../../../shared/http/ApiHttpError';
@@ -6,6 +7,14 @@ import { sameAccount } from '../viewmodels/accountPortfolio';
 
 export class AccountDetailsClient {
   public constructor(private readonly http: Pick<ApiHttpClient, 'request'>) {}
+
+  public async remove(account: AccountIdentity, signal: AbortSignal): Promise<void> {
+    const path = importedAccountPath(account);
+    if (!path) throw new Error('Account reference is unavailable.');
+    const response = await this.http.request(path, 'DELETE', undefined, signal);
+    if (!response.ok) throw new ApiHttpError('Could not confirm account removal.', response.status);
+    if (!confirmedImportedRemoval(response.body)) throw new Error('Account removal was not confirmed.');
+  }
 
   public async rename(account: AccountIdentity, draft: string, signal: AbortSignal): Promise<TransactionAccount> {
     const name = draft.trim();
