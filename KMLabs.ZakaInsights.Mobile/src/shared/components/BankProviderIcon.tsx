@@ -1,24 +1,42 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { Image, StyleSheet, View } from 'react-native';
+import type { ImageSourcePropType } from 'react-native';
 import { useAppTheme } from '../../theme/AppThemeProvider';
 import { radius } from '../../theme/layoutTokens';
 import { bankProviderPresentation } from './bankProviderPresentation';
 import { ControlIcon } from './ControlIcon';
 
-export function BankProviderIcon({ provider }: { provider?: string | null }) {
-  const { colors } = useAppTheme();
-  const { monogram, color } = bankProviderPresentation(provider);
+const logoSources = {
+  capitec: require('../../../assets/provider-icons/capitec.jpg'),
+  discovery: require('../../../assets/provider-icons/discovery-bank.jpg'),
+  standardbank: require('../../../assets/provider-icons/standard-bank.jpg'),
+} satisfies Record<string, ImageSourcePropType>;
 
-  // The row's text or accessibility hint announces the provider; this badge is decorative.
+export function BankProviderIcon({ provider }: { provider?: string | null }) {
+  const { colors, themeMode } = useAppTheme();
+  const { logo } = bankProviderPresentation(provider);
+  const dark = themeMode === 'dark';
+
+  // The provider is announced by the row. Keep the logo artwork untouched and put the depth on the frame.
   return (
     <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
-      style={[styles.badge, { backgroundColor: color ?? colors.surfaceRaised }]}>
-      {monogram ? <Text allowFontScaling={false} style={styles.monogram}>{monogram}</Text>
+      style={[styles.badge, {
+        backgroundColor: colors.surfaceRaised,
+        borderColor: colors.softBorder,
+        borderTopColor: dark ? '#5A5855' : '#FFFFFF',
+        borderBottomColor: dark ? '#080808' : '#B8B2AA',
+      }]}>
+      {logo ? <Image source={logoSources[logo]} resizeMode="contain" style={styles.logo} />
         : <ControlIcon name="bank" color={colors.muted} size={18} />}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  badge: { width: 36, height: 36, flexShrink: 0, alignItems: 'center', justifyContent: 'center', borderRadius: radius.sm },
-  monogram: { color: '#FFFFFF', fontSize: 15, fontWeight: '800' },
+  badge: {
+    width: 36, height: 36, flexShrink: 0, alignItems: 'center', justifyContent: 'center',
+    borderRadius: radius.sm, borderWidth: 1, borderBottomWidth: 3,
+    shadowColor: '#000000', shadowOpacity: 0.22, shadowOffset: { width: 0, height: 2 },
+    shadowRadius: 2, elevation: 2,
+  },
+  logo: { width: 26, height: 26 },
 });

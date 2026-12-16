@@ -1,7 +1,7 @@
 const providers = {
-  capitec: { label: 'Capitec Bank', monogram: 'C', color: '#005B76' },
-  discovery: { label: 'Discovery Bank', monogram: 'D', color: '#17584E' },
-  standardbank: { label: 'Standard Bank', monogram: 'SB', color: '#003B79' },
+  capitec: { label: 'Capitec Bank', logo: 'capitec' },
+  discovery: { label: 'Discovery Bank', logo: 'discovery' },
+  standardbank: { label: 'Standard Bank', logo: 'standardbank' },
 } as const;
 
 export function bankProviderPresentation(provider: string | null | undefined) {
@@ -17,6 +17,6 @@ export function bankProviderPresentation(provider: string | null | undefined) {
     case 'standard bank':
       return providers.standardbank;
     default:
-      return { label: label || 'Bank not specified', monogram: null, color: null };
+      return { label: label || 'Bank not specified', logo: null };
   }
 }
