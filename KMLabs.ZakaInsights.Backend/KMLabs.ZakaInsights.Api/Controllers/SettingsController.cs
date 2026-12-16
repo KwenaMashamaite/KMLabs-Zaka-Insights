@@ -1,3 +1,4 @@
+using KMLabs.ZakaInsights.Api.Auth;
 using KMLabs.ZakaInsights.Api.Models;
 using KMLabs.ZakaInsights.Application.Interfaces;
 using KMLabs.ZakaInsights.DTOs.Settings;
@@ -6,7 +7,6 @@ using Microsoft.AspNetCore.Mvc;
 using KMLabs.ZakaInsights.Agents.Interfaces;
 using KMLabs.ZakaInsights.Agents.Services;
 using KMLabs.ZakaInsights.Agents.Permissions;
-using KMLabs.ZakaInsights.Agents.Interfaces;
 using KMLabs.ZakaInsights.Application.Security;
 
 namespace KMLabs.ZakaInsights.Api.Controllers
@@ -45,6 +45,46 @@ namespace KMLabs.ZakaInsights.Api.Controllers
             _paySlipUploadReminderSettingsService = paySlipUploadReminderSettingsService;
             _chatHistoryService = chatHistoryService;
             _currentUser = currentUser;
+        }
+
+        /// <summary>Gets the SuperAdmin's available and effective Financial Chat provider settings.</summary>
+        /// <param name="catalog">The host-managed provider catalog.</param>
+        /// <param name="ct">Stops the settings query when cancelled.</param>
+        /// <returns>The configured catalog, saved override, and effective selection.</returns>
+        [HttpGet("~/api/admin/financial-chat/provider")]
+        [Authorize(Policy = AuthorizationPolicies.SuperAdminSession)]
+        public async Task<IActionResult> GetFinancialChatProviderSettings(
+            [FromServices] FinancialChatProviderCatalog catalog,
+            CancellationToken ct)
+        {
+            var saved = await _userSettingsService.GetFinancialChatProviderOverrideAsync(ct);
+            return Ok(ApiResponse<FinancialChatProviderSettings>.SuccessResponse(
+                "Provider settings retrieved.", catalog.Describe(saved)));
+        }
+
+        /// <summary>Validates and saves the Financial Chat provider override, or clears it to follow the host.</summary>
+        /// <param name="request">The selected provider, model and effort; all null clears the override.</param>
+        /// <param name="catalog">The host-managed provider catalog.</param>
+        /// <param name="ct">Stops the settings update when cancelled.</param>
+        /// <returns>The effective settings or an error when the requested choice is unavailable.</returns>
+        [HttpPut("~/api/admin/financial-chat/provider")]
+        [Authorize(Policy = AuthorizationPolicies.SuperAdminSession)]
+        public async Task<IActionResult> UpdateFinancialChatProviderSettings(
+            [FromBody] FinancialChatProviderChoice request,
+            [FromServices] FinancialChatProviderCatalog catalog,
+            CancellationToken ct)
+        {
+            var reset = request is { Provider: null, Model: null, Reasoning: null };
+            if (!reset && !catalog.IsSupported(request))
+            {
+                return BadRequest(ApiResponse<FinancialChatProviderSettings>.ErrorResponse(
+                    "Choose a supported provider, model and reasoning combination."));
+            }
+
+            var selection = reset ? null : request;
+            await _userSettingsService.SaveFinancialChatProviderOverrideAsync(selection, ct);
+            return Ok(ApiResponse<FinancialChatProviderSettings>.SuccessResponse(
+                "Provider settings saved.", catalog.Describe(selection)));
         }
 
         /// <summary>

@@ -15,6 +15,8 @@ namespace KMLabs.ZakaInsights.Application.Services
     /// <inheritdoc />
     internal sealed class UserSettingsService : IUserSettingsService
     {
+        private const int FinancialChatProviderSettingId = 1;
+
         private readonly AuthDbContext _authDb;
         private readonly SettingsDbContext _settingsDb;
         private readonly ICurrentUserContext _currentUser;
@@ -591,6 +593,48 @@ namespace KMLabs.ZakaInsights.Application.Services
                 code,
                 _authenticationOptions.PasswordResetCodeMinutes,
                 ct);
+        }
+
+        /// <inheritdoc />
+        public async Task<FinancialChatProviderChoice?> GetFinancialChatProviderOverrideAsync(CancellationToken ct = default)
+        {
+            return await _settingsDb.FinancialChatProviderSettings.AsNoTracking()
+                .Where(item => item.Id == FinancialChatProviderSettingId)
+                .Select(item => new FinancialChatProviderChoice(item.Provider, item.Model, item.Reasoning))
+                .SingleOrDefaultAsync(ct);
+        }
+
+        /// <inheritdoc />
+        public async Task SaveFinancialChatProviderOverrideAsync(FinancialChatProviderChoice? choice, CancellationToken ct = default)
+        {
+            if (choice is not null &&
+                (string.IsNullOrWhiteSpace(choice.Provider) || string.IsNullOrWhiteSpace(choice.Model) ||
+                    choice.Provider.Length > 40 || choice.Model.Length > 120 || choice.Reasoning is { Length: > 20 }))
+            {
+                throw new ArgumentException("The provider override is incomplete or invalid.", nameof(choice));
+            }
+
+            var row = await _settingsDb.FinancialChatProviderSettings
+                .SingleOrDefaultAsync(item => item.Id == FinancialChatProviderSettingId, ct);
+            if (choice is null)
+            {
+                if (row is null) return;
+                _settingsDb.FinancialChatProviderSettings.Remove(row);
+            }
+            else
+            {
+                if (row is null)
+                {
+                    row = new FinancialChatProviderSetting { Id = FinancialChatProviderSettingId };
+                    _settingsDb.FinancialChatProviderSettings.Add(row);
+                }
+
+                row.Provider = choice.Provider!;
+                row.Model = choice.Model!;
+                row.Reasoning = choice.Reasoning;
+            }
+
+            await _settingsDb.SaveChangesAsync(ct);
         }
 
         private static NotificationSettings ToNotificationSettings(UserSettings settings)

@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using KMLabs.ZakaInsights.Agents.Options;
+using KMLabs.ZakaInsights.Agents.Clients;
 using KMLabs.ZakaInsights.Agents.Services;
 using KMLabs.ZakaInsights.Api.Auth;
 using KMLabs.ZakaInsights.DTOs.Settings;
@@ -12,6 +13,12 @@ namespace KMLabs.ZakaInsights.Api.IntegrationTests.Agents;
 [TestFixture]
 public sealed class FinancialChatProviderConfigurationTests
 {
+    private static FinancialChatProviderCatalog Catalog(AgentOptions host) =>
+        new(Options.Create(host), new AgentProviderRegistry([
+            new OpenAiAgentProvider(Options.Create(host.OpenAI)),
+            new AzureOpenAiAgentProvider(Options.Create(host.AzureOpenAI))
+        ]));
+
     [TestCase("approved-account", "session", true)]
     [TestCase("approved-account", "personal_access_token", false)]
     [TestCase("approved-account", "integration_api_key", false)]
@@ -45,22 +52,44 @@ public sealed class FinancialChatProviderConfigurationTests
     public void CatalogPreservesHostAndRejectsUnsupportedProvidersModelsAndEfforts()
     {
         var host = new AgentOptions { Provider = "OpenAI", Model = "existing-host-model" };
-        var empty = new FinancialChatProviderCatalog(Options.Create(host));
+        new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["Agent:ProviderCatalog:Providers:0:Key"] = "OpenAI",
+            ["Agent:ProviderCatalog:Providers:0:Models:0:Key"] = "new-preset",
+            ["Agent:ProviderCatalog:Providers:0:Models:0:ModelId"] = "configured-model-id",
+            ["Agent:ProviderCatalog:Providers:0:Models:0:Name"] = "Configured model",
+            ["Agent:ProviderCatalog:Providers:0:Models:0:ReasoningEfforts:0:Key"] = "medium",
+            ["Agent:ProviderCatalog:Providers:1:Key"] = "AzureOpenAI",
+            ["Agent:ProviderCatalog:Providers:1:Models:0:Key"] = "azure-model",
+            ["Agent:ProviderCatalog:Providers:1:Models:0:ModelId"] = "deployment-01"
+        }).Build().GetSection("Agent:ProviderCatalog").Bind(host.ProviderCatalog);
+        var empty = Catalog(host);
         Assert.That(empty.Host.Model, Is.EqualTo("existing-host-model"));
         Assert.That(empty.GetModels(), Is.Empty);
 
         host.OpenAI.ApiKey = "synthetic-key-for-test";
-        var catalog = new FinancialChatProviderCatalog(Options.Create(host));
+        var catalog = Catalog(host);
         Assert.Multiple(() =>
         {
-            Assert.That(catalog.IsSupported(new FinancialChatProviderChoice("OpenAI", "gpt-6.2-sol", "medium")), Is.True);
-            Assert.That(catalog.IsSupported(new FinancialChatProviderChoice("OpenAI", "gpt-6.2-sol", null)), Is.True);
-            Assert.That(catalog.IsSupported(new FinancialChatProviderChoice("OpenAI", "gpt-6.2-sol", "unsupported")), Is.False);
+            Assert.That(catalog.IsSupported(new FinancialChatProviderChoice("OpenAI", "configured-model-id", "medium")), Is.True);
+            Assert.That(catalog.IsSupported(new FinancialChatProviderChoice("OpenAI", "configured-model-id", null)), Is.True);
+            Assert.That(catalog.IsSupported(new FinancialChatProviderChoice("OpenAI", "configured-model-id", "unsupported")), Is.False);
             Assert.That(catalog.IsSupported(new FinancialChatProviderChoice("OpenAI", "arbitrary-model", null)), Is.False);
             Assert.That(catalog.IsSupported(new FinancialChatProviderChoice("AzureOpenAI", "unconfigured", null)), Is.False);
         });
 
         host.OpenAI.BaseUrl = "https://unverified.example";
         Assert.That(catalog.GetModels(), Is.Empty);
+
+        host.AzureOpenAI.ApiKey = "synthetic-key-for-test";
+        host.AzureOpenAI.Endpoint = "https://example.openai.azure.com";
+        host.AzureOpenAI.InteractiveHostedDeployment = "legacy-deployment";
+        Assert.Multiple(() =>
+        {
+            Assert.That(catalog.IsSupported(new FinancialChatProviderChoice("AzureOpenAI", "deployment-01", null)), Is.True);
+            Assert.That(catalog.IsSupported(new FinancialChatProviderChoice("AzureOpenAI", "legacy-deployment", null)), Is.True);
+            Assert.That(catalog.IsSupported(new FinancialChatProviderChoice("AzureOpenAI", "deployment-01", "medium")), Is.False);
+            Assert.That(catalog.IsSupported(new FinancialChatProviderChoice("OpenAI", "configured-model-id", null)), Is.False);
+        });
     }
 }

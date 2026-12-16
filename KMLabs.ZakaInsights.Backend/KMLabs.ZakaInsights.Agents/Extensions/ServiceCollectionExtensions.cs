@@ -107,8 +107,12 @@ namespace KMLabs.ZakaInsights.Agents.Extensions
             services.AddHttpClient<IAiUsageProvider, OpenAiUsageProvider>(client => client.Timeout = TimeSpan.FromSeconds(8))
                 .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false });
             services.AddScoped<FinancialChatProviderCatalog>();
-            services.AddScoped<FinancialChatProviderSettingsService>();
             services.AddScoped<FinancialChatExecutionSelection>();
+            services.Configure<OpenAIProviderOptions>(configuration.GetSection("Agent:OpenAI"));
+            services.Configure<AzureOpenAIProviderOptions>(configuration.GetSection("Agent:AzureOpenAI"));
+            services.AddScoped<IAgentProviderClientFactory, OpenAiAgentProvider>();
+            services.AddScoped<IAgentProviderClientFactory, AzureOpenAiAgentProvider>();
+            services.AddScoped<AgentProviderRegistry>();
             services.AddScoped<IAgentChatClientFactory, AgentChatClientFactory>();
             services.AddHostedService<ChatHistoryRetentionJob>();
             services.AddScoped<CapitecBankToolProvider>();

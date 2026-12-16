@@ -192,6 +192,16 @@ namespace KMLabs.ZakaInsights.Application.Interfaces
         /// <returns><c>true</c> when unprocessed transactions are displayed; otherwise <c>false</c>.</returns>
         Task<bool> IsUnprocessedTransactionsEnabledAsync(CancellationToken ct = default);
 
+        /// <summary>Gets the host-wide interactive Financial Chat provider override, if set.</summary>
+        /// <param name="ct">Stops the settings query when cancelled.</param>
+        /// <returns>The saved override, or null to follow host configuration.</returns>
+        Task<FinancialChatProviderChoice?> GetFinancialChatProviderOverrideAsync(CancellationToken ct = default);
+
+        /// <summary>Saves a validated host-wide Financial Chat provider override, or clears it.</summary>
+        /// <param name="choice">The validated selection, or null to follow host configuration.</param>
+        /// <param name="ct">Stops the settings update when cancelled.</param>
+        Task SaveFinancialChatProviderOverrideAsync(FinancialChatProviderChoice? choice, CancellationToken ct = default);
+
         /// <summary>
         /// Gets the document-password configuration state for the signed-in user.
         /// </summary>
