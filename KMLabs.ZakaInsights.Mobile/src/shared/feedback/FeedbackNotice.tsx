@@ -1,4 +1,4 @@
-import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { ActionButton } from '../components/ActionButton';
 import { ControlIcon, type ControlIconName } from '../components/ControlIcon';
 import { useAppTheme } from '../../theme/AppThemeProvider';
@@ -18,10 +18,11 @@ interface FeedbackNoticeProps {
   compact?: boolean;
   actionLabel?: string;
   onAction?: () => void;
+  onDismiss?: () => void;
 }
 
 export function FeedbackNotice({
-  title, message, tone = 'error', variant = 'inline', busy = false, compact = false, actionLabel, onAction, icon: customIcon,
+  title, message, tone = 'error', variant = 'inline', busy = false, compact = false, actionLabel, onAction, onDismiss, icon: customIcon,
 }: FeedbackNoticeProps) {
   const { colors } = useAppTheme();
   const { foreground, surface, border } = colors.feedback[tone];
@@ -47,6 +48,11 @@ export function FeedbackNotice({
           <ActionButton label={actionLabel} busy={busy} onPress={onAction} style={styles.action} variant="secondary" />
         ) : null}
       </View>
+      {onDismiss ? (
+        <Pressable accessibilityRole="button" accessibilityLabel={`Dismiss ${title}`} onPress={onDismiss} style={styles.dismiss}>
+          <ControlIcon name="close" size={18} color={foreground} />
+        </Pressable>
+      ) : null}
     </View>
   );
 }
@@ -61,6 +67,7 @@ const styles = StyleSheet.create({
   panel: { padding: spacing.lg },
   compact: { padding: spacing.sm },
   icon: { alignItems: 'center', justifyContent: 'center', minHeight: 24, minWidth: 24 },
+  dismiss: { alignItems: 'center', justifyContent: 'center', minHeight: 44, minWidth: 44 },
   compactIcon: { alignItems: 'center', justifyContent: 'center', minHeight: 20, minWidth: 20 },
   copyGroup: { flex: 1, minWidth: 0, gap: spacing.xs },
   copyText: { gap: spacing.xs },
