@@ -48,6 +48,11 @@ export class AuthApiClient implements IAuthApiClient {
     );
   }
 
+  public async getGoogleAvailability(signal: AbortSignal): Promise<boolean> {
+    const response = await this.request<boolean>('/api/auth/mobile/google/availability', 'GET', undefined, signal);
+    return response.data === true;
+  }
+
   public async googleLogin(
     request: { idToken: string },
     signal: AbortSignal,
@@ -112,9 +117,18 @@ export class AuthApiClient implements IAuthApiClient {
     await this.post<unknown>('/api/auth/mobile/logout', { refreshToken }, signal);
   }
 
-  private async post<T>(path: string, body: unknown, signal: AbortSignal): Promise<ApiResponse<T>> {
+  private post<T>(path: string, body: unknown, signal: AbortSignal): Promise<ApiResponse<T>> {
+    return this.request<T>(path, 'POST', body, signal);
+  }
+
+  private async request<T>(
+    path: string,
+    method: 'GET' | 'POST',
+    body: unknown,
+    signal: AbortSignal,
+  ): Promise<ApiResponse<T>> {
     try {
-      const response = await this.httpClient.request(path, 'POST', body, signal);
+      const response = await this.httpClient.request(path, method, body, signal);
       const payload = await this.readResponse<T>(response);
 
       if (!response.ok || !payload.success) {

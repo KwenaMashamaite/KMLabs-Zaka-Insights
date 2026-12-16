@@ -6,7 +6,9 @@ using KMLabs.ZakaInsights.Api.Models;
 using KMLabs.ZakaInsights.Application.Security;
 using KMLabs.ZakaInsights.DataAccess.Auth.Entities;
 using KMLabs.ZakaInsights.DTOs.Auth;
+using KMLabs.ZakaInsights.DTOs.Features;
 using Microsoft.EntityFrameworkCore;
+using NSubstitute;
 
 namespace KMLabs.ZakaInsights.Api.IntegrationTests.Controllers;
 
@@ -693,9 +695,62 @@ internal sealed class AuthControllerIntegrationTests
         });
     }
 
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task MobileGoogleAvailability_WithoutAuthentication_ReturnsCurrentUncachedFlag(bool enabled)
+    {
+        _factory.FeatureAvailabilityService.IsEnabledAsync(FeatureNames.MobileGoogleAuthentication, Arg.Any<CancellationToken>())
+            .Returns(enabled);
+
+        using var response = await _client.GetAsync("/api/auth/mobile/google/availability");
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        var body = await ReadAsync<bool>(response);
+        Assert.Multiple(() =>
+        {
+            Assert.That(body.Success, Is.True);
+            Assert.That(body.Data, Is.EqualTo(enabled));
+            Assert.That(response.Headers.CacheControl?.NoStore, Is.True);
+        });
+    }
+
+    [Test]
+    public async Task MobileGoogleEndpoints_FlagDisabled_RejectRequestsWithoutChangingWebAuth()
+    {
+        _factory.FeatureAvailabilityService.IsEnabledAsync(FeatureNames.MobileGoogleAuthentication, Arg.Any<CancellationToken>())
+            .Returns(false);
+        var request = new GoogleLoginRequest { IdToken = "valid-google-token" };
+
+        using var register = await _client.PostAsJsonAsync("/api/auth/mobile/google/register", request);
+        using var signIn = await _client.PostAsJsonAsync("/api/auth/mobile/google", request);
+        foreach (var response in new[] { register, signIn })
+        {
+            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Forbidden));
+            var body = await ReadAsync<object>(response);
+            Assert.Multiple(() =>
+            {
+                Assert.That(body.Success, Is.False);
+                Assert.That(body.Message, Is.EqualTo("Google sign-in and registration are not available in the mobile app."));
+                Assert.That(body.Data, Is.Null);
+            });
+        }
+
+        Assert.That(await UserCountAsync(), Is.Zero);
+        using var webRegister = await _client.PostAsJsonAsync("/api/auth/google/register", request);
+        using var webSignIn = await _client.PostAsJsonAsync("/api/auth/google", request);
+        Assert.Multiple(() =>
+        {
+            Assert.That(webRegister.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+            Assert.That(webSignIn.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        });
+        Assert.That(await UserCountAsync(), Is.EqualTo(1));
+    }
+
     [Test]
     public async Task MobileGoogleRegisterAndSignIn_IssueTwoMinuteBearers()
     {
+        _factory.FeatureAvailabilityService.IsEnabledAsync(FeatureNames.MobileGoogleAuthentication, Arg.Any<CancellationToken>())
+            .Returns(true);
         var request = new GoogleLoginRequest { IdToken = "valid-google-token" };
         using var register = await _client.PostAsJsonAsync("/api/auth/mobile/google/register", request);
         Assert.That(register.StatusCode, Is.EqualTo(HttpStatusCode.OK));

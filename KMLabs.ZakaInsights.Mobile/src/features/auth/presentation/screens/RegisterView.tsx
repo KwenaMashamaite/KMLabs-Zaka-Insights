@@ -15,12 +15,14 @@ import { AuthStackNavigation } from '../../models/AuthNavigation';
 import { RegistrationField } from '../../models/RegistrationForm';
 import { nextRegistrationField } from '../../services/RegistrationSubmission';
 import { useGoogleAuth } from '../../viewmodels/useGoogleAuth';
+import { useGoogleAuthAvailability } from '../../viewmodels/useGoogleAuthAvailability';
 import { useRegisterViewModel } from '../../viewmodels/useRegisterViewModel';
 
 export function RegisterView({ colors, styles, themeMode, onAuthenticated }: AuthenticatedScreenProps) {
   const navigation = useNavigation<AuthStackNavigation>();
   const viewModel = useRegisterViewModel({ navigation, onAuthenticated });
   const googleAuth = useGoogleAuth();
+  const googleEnabled = useGoogleAuthAvailability();
   const { width, fontScale } = useWindowDimensions();
   const stackNames = width < 360 || fontScale > 1.3;
   const surnameInput = useRef<TextInput>(null);
@@ -59,7 +61,7 @@ export function RegisterView({ colors, styles, themeMode, onAuthenticated }: Aut
   }
 
   async function registerWithGoogle() {
-    if (googleActive.current || viewModel.isBusy) {
+    if (!googleEnabled || googleActive.current || viewModel.isBusy) {
       return;
     }
 
@@ -185,16 +187,18 @@ export function RegisterView({ colors, styles, themeMode, onAuthenticated }: Aut
           disabled={googleBusy || !viewModel.canSubmit}
           onPress={() => { void submit(); }}
         />
-        <View>
-          <ActionButton
-            label="Continue with Google"
-            variant="secondary"
-            busy={googleBusy}
-            disabled={viewModel.isBusy || (googleAuth.isConfigured && !googleAuth.isReady)}
-            onPress={() => { void registerWithGoogle(); }}
-          />
-          {!googleBusy ? <Text accessibilityElementsHidden importantForAccessibility="no" pointerEvents="none" style={local.googleMark}>G</Text> : null}
-        </View>
+        {googleEnabled ? (
+          <View>
+            <ActionButton
+              label="Continue with Google"
+              variant="secondary"
+              busy={googleBusy}
+              disabled={viewModel.isBusy || (googleAuth.isConfigured && !googleAuth.isReady)}
+              onPress={() => { void registerWithGoogle(); }}
+            />
+            {!googleBusy ? <Text accessibilityElementsHidden importantForAccessibility="no" pointerEvents="none" style={local.googleMark}>G</Text> : null}
+          </View>
+        ) : null}
         <Text style={styles.termsText}>By creating an account, you agree to our Terms and Privacy Policy.</Text>
       </View>
       <AuthLinkPrompt prompt="Already have an account?" label="Sign in" disabled={busy} onPress={viewModel.goToLogin} />

@@ -53,3 +53,17 @@ test('auth links are visible, disable during a busy flow, and keep their existin
   assert.match(prompt, /flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center'/);
   assert.match(button, /variant === 'text' && typography.interactiveText/);
 });
+
+test('the Mobile Google flag gates both buttons and the sign-in divider, not password forms', () => {
+  for (const screen of ['LoginView', 'RegisterView']) {
+    const source = readProjectFile(`../src/features/auth/presentation/screens/${screen}.tsx`);
+    assert.match(source, /const googleEnabled = useGoogleAuthAvailability\(\)/);
+    assert.match(source, /if \(!googleEnabled \|\| googleActive.current/);
+    const googleSection = source.match(/\{googleEnabled \? \(([\s\S]*?)\n        \) : null\}/)?.[1];
+    assert.ok(googleSection?.includes('label="Continue with Google"'), screen);
+    assert.doesNotMatch(googleSection, /<TextField\b/);
+    if (screen === 'LoginView') {
+      assert.ok(googleSection.includes('style={local.divider}'));
+    }
+  }
+});
