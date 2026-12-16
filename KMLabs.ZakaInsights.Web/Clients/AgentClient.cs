@@ -39,18 +39,26 @@ namespace KMLabs.ZakaInsights.Web.Clients
                 SessionId = sessionId
             };
 
-            using var response = await _httpClient.PostAsJsonAsync("api/agent/chat", request, ct);
+            using var httpRequest = new HttpRequestMessage(HttpMethod.Post, "api/agent/chat") { Content = JsonContent.Create(request) };
+            httpRequest.Headers.Add(ChatTraceHeader, System.Diagnostics.ActivityTraceId.CreateRandom().ToHexString());
+            using var response = await _httpClient.SendAsync(httpRequest, ct);
 
             if (response.StatusCode == System.Net.HttpStatusCode.Unauthorized)
             {
                 await _sessionExpiryHandler.HandleAsync();
-                throw new InvalidOperationException("Your session expired. Sign in again to continue.");
+                throw ChatError("Your session expired. Sign in again to continue.", ResponseTrace(response));
             }
 
-            await EnsureSuccessAsync(response, ct);
-
-            return await response.Content.ReadFromJsonAsync<AgentChatResponse>(cancellationToken: ct)
-                ?? throw new InvalidOperationException("ZakaInsights returned an invalid response. Please try again.");
+            EnsureChatSuccess(response);
+            try
+            {
+                return await response.Content.ReadFromJsonAsync<AgentChatResponse>(cancellationToken: ct)
+                    ?? throw new JsonException();
+            }
+            catch (JsonException)
+            {
+                throw ChatError("ZakaInsights returned an invalid response. Please try again.", ResponseTrace(response));
+            }
         }
 
         /// <inheritdoc />
@@ -72,6 +80,7 @@ namespace KMLabs.ZakaInsights.Web.Clients
                 })
             };
             request.Headers.Accept.ParseAdd("application/x-ndjson");
+            request.Headers.Add(ChatTraceHeader, System.Diagnostics.ActivityTraceId.CreateRandom().ToHexString());
             using var response = await _httpClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
             if (response.StatusCode is System.Net.HttpStatusCode.NotFound or System.Net.HttpStatusCode.MethodNotAllowed)
             {
@@ -81,13 +90,13 @@ namespace KMLabs.ZakaInsights.Web.Clients
             if (response.StatusCode == System.Net.HttpStatusCode.Unauthorized)
             {
                 await _sessionExpiryHandler.HandleAsync();
-                throw new InvalidOperationException("Your session expired. Sign in again to continue.");
+                throw ChatError("Your session expired. Sign in again to continue.", ResponseTrace(response));
             }
 
-            await EnsureSuccessAsync(response, ct);
+            EnsureChatSuccess(response);
             if (response.Content.Headers.ContentType?.MediaType != "application/x-ndjson")
             {
-                throw new InvalidOperationException("Financial Chat returned an unexpected response.");
+                throw ChatError("Financial Chat returned an unexpected response.", ResponseTrace(response));
             }
 
             await using var stream = await response.Content.ReadAsStreamAsync(ct);
@@ -110,13 +119,36 @@ namespace KMLabs.ZakaInsights.Web.Clients
                 }
                 else if (item is { Kind: "error" })
                 {
-                    throw new InvalidOperationException(item.StatusCode == 403
+                    throw ChatError(item.StatusCode == 403
                         ? "Financial Chat is unavailable for this account."
-                        : "Financial Chat could not complete the response. Please try again.");
+                        : "Financial Chat could not complete the response. Please try again.",
+                        IsTrace(item.TraceReference) ? item.TraceReference : ResponseTrace(response));
                 }
             }
 
-            throw new InvalidOperationException("The connection ended before Financial Chat sent a reply.");
+            throw ChatError("The connection ended before Financial Chat sent a reply.", ResponseTrace(response));
+        }
+
+        private const string ChatTraceHeader = "X-Zaka-Chat-Ref";
+
+        private static string? ResponseTrace(HttpResponseMessage response) =>
+            response.Headers.TryGetValues(ChatTraceHeader, out var values)
+                ? values.FirstOrDefault(IsTrace) : null;
+
+        private static bool IsTrace(string? value) => value is { Length: 32 } &&
+            value.All(c => c is >= '0' and <= '9' or >= 'a' and <= 'f') && value.Any(c => c != '0');
+
+        private static FinancialChatClientException ChatError(string message, string? reference) =>
+            new(IsTrace(reference) ? $"{message} Support reference: {reference}." : message);
+
+        private static void EnsureChatSuccess(HttpResponseMessage response)
+        {
+            if (!response.IsSuccessStatusCode)
+            {
+                throw ChatError(response.StatusCode == System.Net.HttpStatusCode.Forbidden
+                    ? "Financial Chat is unavailable for this account."
+                    : "Financial Chat couldn’t respond. Please try again.", ResponseTrace(response));
+            }
         }
 
         /// <inheritdoc />

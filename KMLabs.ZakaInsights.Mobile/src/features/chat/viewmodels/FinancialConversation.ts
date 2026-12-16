@@ -1,3 +1,4 @@
+import { validChatTraceReference } from '../../../shared/http/ApiHttpError';
 import type { FinancialChatRecordDestination } from '../models/FinancialChatAnswer';
 import type { ChatAttachment } from '../models/ChatAttachment';
 import type { FinancialChatReply } from '../models/FinancialChatReply';
@@ -116,7 +117,8 @@ export class FinancialConversation {
       if (this.controller !== controller || controller.signal.aborted) return;
       const statusCode = error && typeof error === 'object' && 'statusCode' in error && typeof error.statusCode === 'number'
         ? error.statusCode : undefined;
-      this.publish([...this.turns.slice(0, -1), { ...turn, state: 'failed', statusCode }]);
+      const traceReference = error && typeof error === 'object' && 'traceReference' in error ? validChatTraceReference(error.traceReference) : undefined;
+      this.publish([...this.turns.slice(0, -1), { ...turn, state: 'failed', statusCode, traceReference }]);
     } finally {
       if (this.controller === controller) this.controller = undefined;
     }

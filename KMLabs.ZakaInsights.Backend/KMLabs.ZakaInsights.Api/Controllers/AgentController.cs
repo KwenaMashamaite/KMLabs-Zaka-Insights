@@ -203,6 +203,7 @@ namespace KMLabs.ZakaInsights.Api.Controllers
             string approvalId, [FromBody] DecideAgentWriteApprovalRequest request,
             [FromServices] FinancialChatWriteApprovalService approvals, CancellationToken ct)
         {
+            using var referenceScope = BeginTrace(out _);
             if (!Guid.TryParseExact(approvalId, "N", out _))
             {
                 return BadRequest();
@@ -243,6 +244,7 @@ namespace KMLabs.ZakaInsights.Api.Controllers
             string groupId, [FromBody] DecideAgentWriteGroupRequest request,
             [FromServices] FinancialChatWriteApprovalService approvals, CancellationToken ct)
         {
+            using var referenceScope = BeginTrace(out _);
             if (!Guid.TryParseExact(groupId, "N", out _) || request.ItemIds is null ||
                 request.ItemIds.Any(item => !Guid.TryParseExact(item, "N", out _)))
             {
@@ -292,7 +294,7 @@ namespace KMLabs.ZakaInsights.Api.Controllers
             catch (Exception exception)
             {
                 // The business mutation is already committed. Do not misreport it or encourage retries.
-                _logger.LogWarning(exception, "Could not retain a confirmed Financial Chat record destination.");
+                _logger.LogWarning("Could not retain a confirmed Financial Chat record destination. FailureType={FailureType}", exception.GetType().Name);
             }
         }
 
@@ -313,10 +315,10 @@ namespace KMLabs.ZakaInsights.Api.Controllers
             [FromBody] AgentChatRequest request,
             CancellationToken ct)
         {
-            _logger.LogInformation(
-                "Agent chat requested. SessionId: {SessionId}",
-                request.SessionId ?? "(new)");
-
+            using var referenceScope = BeginTrace(out _);
+            using var span = FinancialChatDiagnostics.Start("financial_chat.request");
+            var timer = System.Diagnostics.Stopwatch.StartNew();
+            var outcome = "complete";
             try
             {
                 var response = await _agent.RunAsync(request.Message, request.Images, request.SessionId, ct);
@@ -324,7 +326,22 @@ namespace KMLabs.ZakaInsights.Api.Controllers
             }
             catch (UnauthorizedAccessException)
             {
+                outcome = "denied";
                 return Forbid();
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested)
+            {
+                outcome = "cancelled";
+                throw;
+            }
+            catch
+            {
+                outcome = "failed";
+                return StatusCode(StatusCodes.Status500InternalServerError);
+            }
+            finally
+            {
+                FinancialChatDiagnostics.Record(_logger, span, "chat.json", outcome, timer.ElapsedMilliseconds);
             }
         }
 
@@ -343,6 +360,10 @@ namespace KMLabs.ZakaInsights.Api.Controllers
             [FromServices] IOptions<JsonOptions> jsonOptions,
             CancellationToken ct)
         {
+            using var referenceScope = BeginTrace(out var reference);
+            using var span = FinancialChatDiagnostics.Start("financial_chat.stream");
+            var timer = System.Diagnostics.Stopwatch.StartNew();
+            var outcome = "complete";
             Response.ContentType = "application/x-ndjson";
             Response.Headers.CacheControl = "no-store";
             Response.Headers["X-Accel-Buffering"] = "no";
@@ -360,20 +381,33 @@ namespace KMLabs.ZakaInsights.Api.Controllers
             }
             catch (OperationCanceledException) when (ct.IsCancellationRequested)
             {
-                // The client intentionally stopped the current response.
+                outcome = "cancelled";
             }
             catch (UnauthorizedAccessException)
             {
-                await ReportStreamErrorAsync(StatusCodes.Status403Forbidden, serializer, ct);
+                outcome = "denied";
+                await ReportStreamErrorAsync(StatusCodes.Status403Forbidden, reference, serializer, ct);
             }
-            catch (Exception ex)
+            catch
             {
-                _logger.LogWarning("Financial chat stream stopped. FailureType={FailureType}", ex.GetType().Name);
-                await ReportStreamErrorAsync(StatusCodes.Status500InternalServerError, serializer, ct);
+                outcome = "failed";
+                await ReportStreamErrorAsync(StatusCodes.Status500InternalServerError, reference, serializer, ct);
+            }
+            finally
+            {
+                FinancialChatDiagnostics.Record(_logger, span, "chat.stream", outcome, timer.ElapsedMilliseconds);
             }
         }
 
-        private async Task ReportStreamErrorAsync(int statusCode, JsonSerializerOptions serializer, CancellationToken ct)
+        private IDisposable BeginTrace(out string reference)
+        {
+            var header = Request.Headers[FinancialChatDiagnostics.Header];
+            var scope = FinancialChatDiagnostics.BeginRequest(header.Count == 1 ? header[0] : null, out reference);
+            Response.Headers[FinancialChatDiagnostics.Header] = reference;
+            return scope;
+        }
+
+        private async Task ReportStreamErrorAsync(int statusCode, string reference, JsonSerializerOptions serializer, CancellationToken ct)
         {
             if (ct.IsCancellationRequested)
             {
@@ -386,7 +420,7 @@ namespace KMLabs.ZakaInsights.Api.Controllers
                 return;
             }
 
-            await WriteChatEventAsync(new FinancialChatStreamEvent("error", StatusCode: statusCode), serializer, ct);
+            await WriteChatEventAsync(new FinancialChatStreamEvent("error", StatusCode: statusCode, TraceReference: reference), serializer, ct);
         }
 
         private async ValueTask WriteChatEventAsync(

@@ -1,4 +1,7 @@
 using System.Text.Json;
+using KMLabs.ZakaInsights.Agents.Services;
+using System.Diagnostics;
+using Microsoft.Extensions.Logging;
 using KMLabs.ZakaInsights.Agents.Permissions;
 using KMLabs.ZakaInsights.Agents.Interfaces;
 using KMLabs.ZakaInsights.Agents.Tools;
@@ -18,13 +21,14 @@ public sealed class FinancialChatWriteApprovalService : IAgentWriteApprovalGate
     private readonly IInteractiveAgentUserContext _currentUser;
     private readonly IUserSettingsService _settings;
     private readonly TimeProvider _clock;
+    private readonly ILogger<FinancialChatWriteApprovalService>? _logger;
     private string? _session;
     private string? _owner;
     private Guid _turn;
 
     internal FinancialChatWriteApprovalService(AgentWriteProposalStore store, IAgentPermissionService permissions,
          IEnumerable<IAgentToolProvider> providers, IInteractiveAgentUserContext currentUser,
-        IUserSettingsService settings, TimeProvider clock)
+        IUserSettingsService settings, TimeProvider clock, ILogger<FinancialChatWriteApprovalService>? logger = null)
     {
         _store = store;
         _permissions = permissions;
@@ -32,6 +36,7 @@ public sealed class FinancialChatWriteApprovalService : IAgentWriteApprovalGate
         _currentUser = currentUser;
         _settings = settings;
         _clock = clock;
+        _logger = logger;
     }
 
     /// <inheritdoc />
@@ -224,9 +229,26 @@ public sealed class FinancialChatWriteApprovalService : IAgentWriteApprovalGate
         }
 
         ct.ThrowIfCancellationRequested();
-        var completion = contract.CommitWithRecordAsync is { } commitWithRecord
-            ? await commitWithRecord(arguments, expected.StateToken, ct)
-            : new AgentWriteCompletion(await contract.CommitAsync(arguments, expected.StateToken, ct));
+        using var span = FinancialChatDiagnostics.Start("financial_chat.write_commit");
+        var timer = Stopwatch.StartNew();
+        var outcome = "failed";
+        AgentWriteCompletion completion;
+        try
+        {
+            completion = contract.CommitWithRecordAsync is { } commitWithRecord
+                ? await commitWithRecord(arguments, expected.StateToken, ct)
+                : new AgentWriteCompletion(await contract.CommitAsync(arguments, expected.StateToken, ct));
+            outcome = completion.Applied ? "complete" : "unavailable";
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            outcome = "cancelled";
+            throw;
+        }
+        finally
+        {
+            FinancialChatDiagnostics.Record(_logger, span, tool.Function.Name, outcome, timer.ElapsedMilliseconds);
+        }
         if (!completion.Applied)
         {
             return new("unavailable");

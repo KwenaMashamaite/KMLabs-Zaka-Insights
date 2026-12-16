@@ -63,3 +63,9 @@ Provider API keys and endpoints stay in host configuration. OpenAI presets are s
 The Web SuperAdmin panel shows local aggregate inference counts separately from provider billing. OpenAI billing requires `AiUsage__OpenAI__AdminApiKey` and the exact `AiUsage__OpenAI__ProjectId` on the API host. Do not use the regular chat API key. Unconfigured or unavailable billing is shown as unknown; the panel never falls back to organization-wide spend.
 
 An optional `AiUsage__OpenAI__MonthlyBudgetUsd` and `AiUsage__OpenAI__Thresholds` array enable in-dashboard alerts for the verified project's UTC month. These are local monitoring thresholds, not changes to an OpenAI budget or limit. Repeated views record a crossing only once per provider, project, month and threshold. No email or external alert is sent.
+
+### Financial Chat support references
+
+When a chat response fails, find its **Support reference** on Web or Mobile. In API logs, search for the 32-character `TraceReference`. Client metadata is validated separately; the server issues a new support reference per request. Logs contain bounded action names, outcome, duration and selected provider/model, not prompts, attachments, customer IDs, argument values, financial data or provider response bodies.
+
+For hosts already using OpenTelemetry, subscribe to the `KMLabs.ZakaInsights.FinancialChat` activity source if spans are useful. No exporter is added by default.

@@ -378,6 +378,9 @@ export function FinancialChatView({ client, onBack, onRelated, onOpenRecord }: {
               ? 'Financial chat is unavailable for this account' : turn.statusCode === 0 ? 'Connection unavailable' : 'Couldn’t get a response'}
               message={turn.state === 'stopped' || turn.statusCode === 0 || turn.statusCode == null
                 ? 'No reply was received. Retrying sends this message again.' : 'Your message is still here.'} />
+            {turn.state === 'failed' && turn.traceReference ? (
+              <Text selectable style={[typography.caption, { color: colors.muted }]}>Support reference: {turn.traceReference}</Text>
+            ) : null}
             <View style={styles.actions}>
               <ActionButton label="Retry" variant="secondary" onPress={() => void conversation.retry()} />
               <ActionButton label="Edit message" variant="secondary" onPress={() => { setImages(turn.images ?? []); setDraft(conversation.edit() ?? draft); }} />

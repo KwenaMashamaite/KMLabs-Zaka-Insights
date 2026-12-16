@@ -70,16 +70,6 @@ namespace KMLabs.ZakaInsights.Agents.Services
             await _executionSelection.LoadAsync(ct);
             var isNewSession = string.IsNullOrWhiteSpace(sessionId);
 
-            _logger.LogInformation(
-                "Agent run started. SessionId={SessionId} IsNewSession={IsNewSession}",
-                sessionId ?? "(new)",
-                isNewSession);
-
-            _logger.LogDebug(
-                "Sending message to agent. MessageLength={Length} ImageCount={ImageCount}",
-                message.Length,
-                images.Count);
-
             var contents = new List<AIContent>();
 
             if (!string.IsNullOrWhiteSpace(message))
@@ -108,7 +98,7 @@ namespace KMLabs.ZakaInsights.Agents.Services
 
             if (!isNewSession && await _historyProvider.RestoreSessionAsync(session, sessionId!, userId, ct))
             {
-                _logger.LogDebug("Restoring existing session {SessionId}.", sessionId);
+                _logger.LogDebug("Restored owned chat session.");
             }
             else
             {
@@ -131,10 +121,6 @@ namespace KMLabs.ZakaInsights.Agents.Services
                 cancellationToken: ct);
 
             var resolvedSessionId = _historyProvider.GetSessionId(session);
-
-            _logger.LogInformation(
-                "Agent run completed. SessionId={SessionId}",
-                resolvedSessionId);
 
             await _activity.ReportAsync(FinancialChatActivityStage.PreparingReply, ct);
             var proposal = _approvals.GetPending();

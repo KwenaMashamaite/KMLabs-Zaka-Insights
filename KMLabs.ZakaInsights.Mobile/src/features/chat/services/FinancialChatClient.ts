@@ -3,7 +3,7 @@ import { savedChatTitle, validSavedSummary } from '../viewmodels/savedFinancialC
 import type { SavedFinancialChat, SavedFinancialChatSummary } from '../models/SavedFinancialChat';
 import type { ChatAttachment } from '../models/ChatAttachment';
 import type { ApiHttpClient } from '../../../shared/http/ApiHttpClient';
-import { ApiHttpError } from '../../../shared/http/ApiHttpError';
+import { ApiHttpError, validChatTraceReference } from '../../../shared/http/ApiHttpError';
 import { financialChatActivityLabel } from '../models/chatActivity';
 import type { FinancialChatReply } from '../models/FinancialChatReply';
 import type { FinancialWriteApproval } from '../models/FinancialWriteApproval';
@@ -14,8 +14,12 @@ export class FinancialChatClient {
 
   public async send(message: string, sessionId: string | null, signal: AbortSignal, images: ChatAttachment[] = []): Promise<FinancialChatReply> {
     const result = await this.http.request('/api/agent/chat', 'POST', { message, sessionId, images }, signal);
-    if (!result.ok) throw new ApiHttpError('Financial chat could not respond.', result.status);
-    return this.validateReply(JSON.parse(result.body.replace(/^\uFEFF/, '')));
+    if (!result.ok) throw new ApiHttpError('Financial chat could not respond.', result.status, result.traceReference);
+    try {
+      return this.validateReply(JSON.parse(result.body.replace(/^\uFEFF/, '')));
+    } catch {
+      throw new ApiHttpError('Financial chat returned an invalid reply.', result.status, result.traceReference);
+    }
   }
 
   private validateReply(response: FinancialChatReply): FinancialChatReply {
@@ -80,9 +84,10 @@ export class FinancialChatClient {
     if (response.status === 404 || response.status === 405) {
       return this.send(message, sessionId, signal, images);
     }
-    if (!response.ok) throw new ApiHttpError('Financial chat could not respond.', response.status);
+    if (!response.ok) throw new ApiHttpError('Financial chat could not respond.', response.status, response.headers.get('X-Zaka-Chat-Ref'));
+    const trace = validChatTraceReference(response.headers.get('X-Zaka-Chat-Ref'));
     if (!response.body || !response.headers.get('content-type')?.startsWith('application/x-ndjson')) {
-      throw new Error('Financial chat did not open an activity stream.');
+      throw new ApiHttpError('Financial chat did not open an activity stream.', 500, trace);
     }
 
     const reader = response.body.getReader();
@@ -100,19 +105,23 @@ export class FinancialChatClient {
         for (const line of lines) {
           if (signal.aborted) break;
           if (!line.trim()) continue;
-          const item = JSON.parse(line) as { kind?: unknown; stage?: unknown; reply?: FinancialChatReply; statusCode?: number };
+          const item = JSON.parse(line) as { kind?: unknown; stage?: unknown; reply?: FinancialChatReply; statusCode?: number; traceReference?: unknown };
           if (item.kind === 'activity') {
             const label = financialChatActivityLabel(item.stage);
             if (label) onActivity(label);
           } else if (item.kind === 'reply' && item.reply) {
             return this.validateReply(item.reply);
           } else if (item.kind === 'error') {
-            throw new ApiHttpError('Financial chat could not respond.', item.statusCode === 403 ? 403 : 500);
+            throw new ApiHttpError('Financial chat could not respond.', item.statusCode === 403 ? 403 : 500,
+              validChatTraceReference(item.traceReference) ?? trace);
           }
         }
         if (chunk.done) break;
       }
-      throw new Error('Financial chat ended before a reply arrived.');
+      throw new ApiHttpError('Financial chat ended before a reply arrived.', 500, trace);
+    } catch (error) {
+      if (error instanceof ApiHttpError || signal.aborted) throw error;
+      throw new ApiHttpError('Financial chat could not read the reply.', 500, trace);
     } finally {
       try { await reader.cancel(); } catch { /* Already disconnected. */ }
       reader.releaseLock();
