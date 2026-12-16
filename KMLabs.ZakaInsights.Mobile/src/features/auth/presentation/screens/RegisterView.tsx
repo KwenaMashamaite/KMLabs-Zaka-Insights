@@ -1,9 +1,10 @@
+import { AuthLinkPrompt } from '../components/AuthLinkPrompt';
 import { useRef, useState } from 'react';
 import { StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { ActionButton } from '../../../../shared/components/ActionButton';
 import { TextField } from '../../../../shared/components/TextField';
-import { spacing, typography } from '../../../../theme/layoutTokens';
+import { spacing } from '../../../../theme/layoutTokens';
 import { AuthMessage } from '../components/AuthMessage';
 import { AuthScreenLayout } from '../components/AuthScreenLayout';
 import { LoginHeader } from '../components/LoginHeader';
@@ -196,10 +197,7 @@ export function RegisterView({ colors, styles, themeMode, onAuthenticated }: Aut
         </View>
         <Text style={styles.termsText}>By creating an account, you agree to our Terms and Privacy Policy.</Text>
       </View>
-      <Text style={[styles.footerText, local.footer]}>
-        Already have an account?{' '}
-        <Text accessibilityRole="link" onPress={busy ? undefined : viewModel.goToLogin} style={styles.footerLink}>Sign in</Text>
-      </Text>
+      <AuthLinkPrompt prompt="Already have an account?" label="Sign in" disabled={busy} onPress={viewModel.goToLogin} />
     </AuthScreenLayout>
   );
 }
@@ -211,5 +209,4 @@ const local = StyleSheet.create({
   column: { flex: 1, minWidth: 0 },
   fullWidth: { flex: 0, width: '100%' },
   googleMark: { color: '#4285F4', fontSize: 19, fontWeight: '800', left: spacing.lg, position: 'absolute', top: 10 },
-  footer: { marginTop: spacing.lg, ...typography.caption },
 });

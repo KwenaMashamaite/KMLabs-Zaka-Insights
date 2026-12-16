@@ -55,7 +55,7 @@ export function createAuthStyles(colors: AppColors) {
     },
     fieldShellFocused: { borderColor: colors.border },
     fieldInput: { ...typography.input, color: colors.text, flex: 1, paddingVertical: 13 },
-    fieldAction: { ...typography.button, color: colors.muted, paddingLeft: 10 },
+    fieldAction: { ...typography.button, ...typography.interactiveText, color: colors.muted, paddingLeft: 10 },
     biometricOption: { alignItems: 'center', flexDirection: 'row', gap: 12, marginTop: -2 },
     biometricCheckbox: { alignItems: 'center', borderColor: colors.border, borderRadius: 7, borderWidth: 1, height: 24, justifyContent: 'center', width: 24 },
     biometricCheckboxSelected: { backgroundColor: colors.action, borderColor: colors.action },

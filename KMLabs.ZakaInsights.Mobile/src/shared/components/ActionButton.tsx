@@ -43,7 +43,7 @@ export function ActionButton({ label, accessibilityLabel, onPress, variant = 'pr
       ]}
     >
       {busy ? <ActivityIndicator animating color={color} /> : icon ? <ControlIcon name={icon} color={color} /> : null}
-      <Text style={[styles.label, { color }]}>{label}</Text>
+      <Text style={[styles.label, variant === 'text' && typography.interactiveText, { color }]}>{label}</Text>
       {trailingIcon ? <ControlIcon name={trailingIcon} color={color} size={16} /> : null}
     </Pressable>
   );
