@@ -1,3 +1,6 @@
+import { BottomSheet } from '../../../shared/components/BottomSheet';
+import { SelectablePanel } from '../../../shared/components/SelectablePanel';
+import { SelectField } from '../../../shared/components/SelectField';
 import { useCallback, useState } from 'react';
 import { Text, View } from 'react-native';
 import { ActionButton } from '../../../shared/components/ActionButton';
@@ -19,7 +22,7 @@ import { loadTransactionLedger } from '../../transactions/viewmodels/loadTransac
 import { formatMoney, formatTransactionPeriod } from '../../transactions/viewmodels/transactionFormatting';
 import { DerivedCategoryBreakdownChart } from '../../transactions/presentation/components/DerivedCategoryBreakdownChart';
 import { LedgerTransactionRow } from '../../transactions/presentation/components/LedgerTransactionRow';
-import { insightCategoryRows, insightSpendingRows } from '../viewmodels/insightBreakdown';
+import { aggregateInsightItems, insightCategoryRows, insightSpendingRows } from '../viewmodels/insightBreakdown';
 
 type ViewMode = 'bars' | 'pie' | 'transactions';
 
@@ -29,6 +32,8 @@ export function InsightsBreakdownView({ client, selected, filter, onBack, onFilt
   onRecord: (record: TransactionRecord) => void;
 }) {
   const { colors } = useAppTheme();
+  const [aggregateLabel, setAggregateLabel] = useState<string>();
+  const [showSummaryPicker, setShowSummaryPicker] = useState(false);
   const [mode, setMode] = useState<ViewMode>('bars');
   const load = useCallback((signal: AbortSignal) => loadTransactionLedger(client, selected ? { ...filter, category: selected } : filter,
     filter, signal, undefined), [client, filter, selected]);
@@ -38,6 +43,9 @@ export function InsightsBreakdownView({ client, selected, filter, onBack, onFilt
   const summary = state.data;
   const records = summary?.transactions ?? [];
   const categories = insightCategoryRows(summary?.summaries ?? []);
+  const summaries = summary?.summaries ?? [];
+  const aggregate = summaries.find(({ name }) => name === aggregateLabel) ?? summaries[0];
+  const aggregateItems = aggregateInsightItems(aggregate);
   const charts = selected ? insightSpendingRows(records) : [];
   const currencyFacts = ['Money in', 'Money out', 'Fees'].map((label) => ({
     label, amount: summary?.summaries.find((row) => row.name.toLowerCase() === label.toLowerCase())?.total,
@@ -64,6 +72,11 @@ export function InsightsBreakdownView({ client, selected, filter, onBack, onFilt
             ? <DerivedCategoryBreakdownChart items={charts} mode={mode} /> : <FeedbackNotice title="No spending to plot" tone="info" />}
           <SheetAction label="Category settings" icon="category" onPress={onSettings} />
         </> : <>
+          {aggregate ? <>
+            <SelectField label="Summary" value={aggregate.name} expanded={showSummaryPicker} onPress={() => setShowSummaryPicker(true)} />
+            {aggregateItems.length ? <DerivedCategoryBreakdownChart items={aggregateItems} mode="bars" />
+              : <FeedbackNotice title="No breakdown for this summary" tone="info" />}
+          </> : <FeedbackNotice title="No summaries available for this scope" tone="info" />}
           <Text accessibilityRole="header" style={[typography.contentHeading, { color: colors.text }]}>Summary by category</Text>
           {categories.map(({ category, totals }) => {
             const hint = 'In ' + formatMoney(totals['money in']) + ' · Out ' + formatMoney(totals['money out']) + ' · Fees ' + formatMoney(totals.fees);
@@ -74,5 +87,9 @@ export function InsightsBreakdownView({ client, selected, filter, onBack, onFilt
         </>}
       </View>
     </LoadBoundary>
+    {!selected && showSummaryPicker ? <BottomSheet visible title="Choose summary" onClose={() => setShowSummaryPicker(false)}>
+      {summaries.map(({ name }) => <SelectablePanel key={name} label={name} selected={aggregate?.name === name}
+        onPress={() => { setAggregateLabel(name); setShowSummaryPicker(false); }} />)}
+    </BottomSheet> : null}
   </Screen>;
 }
