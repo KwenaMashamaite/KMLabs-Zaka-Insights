@@ -19,6 +19,13 @@ export const settingsEditors = {
       choices: [{ value: 'individual', label: 'Individual' }, { value: 'bulk', label: 'Bulk' }] }],
     toRequest: (values) => ({ mode: values.mode }),
   },
+  chatPublicWebSearch: {
+    title: 'Public web search', subtitle: 'Search public information from Financial Chat',
+    path: 'ai/public-web-search',
+    notice: 'Off by default and separate from financial research. When enabled, type /web followed by a public question. Leave out personal information and attachments.',
+    fields: [{ key: 'enabled', label: 'Enable public web search', kind: 'boolean' }],
+    toRequest: (values) => ({ enabled: values.enabled === true }),
+  },
   chatWriteApproval: {
     title: 'Financial Chat write approval',
     subtitle: 'Choose how eligible proposed changes are approved',
