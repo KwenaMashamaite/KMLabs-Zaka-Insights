@@ -1,3 +1,4 @@
+import { searchIndividualSettings } from '../viewmodels/settingsSearch';
 import { BottomSheet } from '../../../shared/components/BottomSheet';
 import { SelectablePanel } from '../../../shared/components/SelectablePanel';
 import { SelectField } from '../../../shared/components/SelectField';
@@ -23,8 +24,9 @@ import { settingsDirectory } from '../viewmodels/settingsDirectory';
 
 const unavailableFeatures = new Set<string>();
 
-export function SettingsWorkspace({ client, onBack, onOpen }: { client: SettingsReadClient; onBack: () => void;
-  onOpen: (id: SettingsSectionId, features: string[]) => void }) {
+export function SettingsWorkspace({ client, onBack, onOpen, onEditor, onTokenSearch }: { client: SettingsReadClient; onBack: () => void;
+  onOpen: (id: SettingsSectionId, features: string[]) => void;
+  onEditor: (id: SettingsEditorId, features: string[]) => void; onTokenSearch: () => void }) {
   const [query, setQuery] = useState('');
   const load = useCallback((signal: AbortSignal) => client.getAvailability(signal), [client]);
   const state = useLoadBoundary('settings-availability', load);
@@ -32,6 +34,7 @@ export function SettingsWorkspace({ client, onBack, onOpen }: { client: Settings
   const refreshControl = useLoadRefreshControl(state.activity, refresh);
   const features = state.data ?? unavailableFeatures;
   const sections = settingsDirectory(query, features);
+  const matches = searchIndividualSettings(query, features);
 
   return (
     <Screen backdrop="home" header={<ScreenHeader title="Settings" subtitle="Preferences, security and integrations" onBack={onBack} />}
@@ -41,11 +44,17 @@ export function SettingsWorkspace({ client, onBack, onOpen }: { client: Settings
         {state.failure ? <FeedbackNotice title={state.data ? 'Couldn’t refresh settings' : 'Some settings are unavailable'}
           message={loadFailureCopy(state.failure, !!state.data)} actionLabel="Try again" onAction={refresh} /> : null}
         {state.activity === 'initial' ? <FeedbackNotice title="Checking optional settings…" tone="info" compact /> : null}
-        {sections.map((section) => <Panel key={section.id} style={styles.stack}>
+        {query.trim() ? matches.map(({ label, section, detail, destination }) => <SheetAction key={section + label}
+          icon="search" label={label} hint={section + ' · ' + detail} onPress={() => {
+            if (destination.type === 'editor') onEditor(destination.id, [...features]);
+            else if (destination.type === 'section') onOpen(destination.id, [...features]);
+            else onTokenSearch();
+          }} />) : null}
+        {(!query.trim() || !matches.length ? sections : []).map((section) => <Panel key={section.id} style={styles.stack}>
           <SheetAction icon={section.id === 'security' ? 'lock' : section.id === 'notifications' ? 'mail' : section.id === 'financial' ? 'wallet' : section.id === 'reports' ? 'receipt' : 'info'} label={section.title} hint={query.trim() ? section.options.map(({ label }) => label).join(' · ') : section.summary}
             onPress={() => onOpen(section.id, [...features])} />
         </Panel>)}
-        {!sections.length ? <FeedbackNotice title="No matching settings" message="Try searching for a section or a setting name."
+        {!sections.length && !matches.length ? <FeedbackNotice title="No matching settings" message="Try searching for a section or a setting name."
           tone="info" variant="panel" actionLabel="Clear search" onAction={() => setQuery('')} /> : null}
       </View>
     </Screen>
