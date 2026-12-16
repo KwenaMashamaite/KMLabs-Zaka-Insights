@@ -6,7 +6,7 @@ import { BottomSheet } from '../../../shared/components/BottomSheet';
 import { Panel } from '../../../shared/components/Panel';
 import { Screen } from '../../../shared/components/Screen';
 import { ScreenHeader } from '../../../shared/components/ScreenHeader';
-import { SegmentedTabs } from '../../../shared/components/SegmentedTabs';
+import { PanelTabs } from '../../../shared/components/PanelTabs';
 import { BudgetHealthAnalysis } from './BudgetHealthAnalysis';
 import { SelectField } from '../../../shared/components/SelectField';
 import { SheetAction } from '../../../shared/components/SheetAction';
@@ -96,7 +96,7 @@ export function BudgetReportSnapshotView({ client, budgets, onBack, onHistory, o
     <Screen backdrop="home" header={<ScreenHeader title="Budget reports" description="Review planned and actual spending for the selected month." onBack={onBack}
       action={<ActionButton label="History" icon="history" variant="secondary" onPress={onHistory} />} />} refreshControl={refreshControl}>
       <View style={styles.stack}>
-        <SegmentedTabs label="Budget report view" value={mode} onChange={setMode}
+        <PanelTabs label="Budget report view" value={mode} onChange={setMode}
           options={[{ value: 'snapshot', label: 'Snapshot' }, { value: 'analysis', label: 'Analysis' }]} />
         <SelectField label="Report month" value={selected ? monthLabel(selected.month) : 'No report month'} expanded={picker === 'month'}
           disabled={!months.length || state.activity !== 'idle' || opening !== undefined} onPress={() => setPicker('month')} />

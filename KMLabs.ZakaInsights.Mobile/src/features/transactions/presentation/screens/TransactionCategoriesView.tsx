@@ -6,7 +6,7 @@ import { Panel } from '../../../../shared/components/Panel';
 import { Screen } from '../../../../shared/components/Screen';
 import { ScreenHeader } from '../../../../shared/components/ScreenHeader';
 import { SearchField } from '../../../../shared/components/SearchField';
-import { SegmentedTabs } from '../../../../shared/components/SegmentedTabs';
+import { PanelTabs } from '../../../../shared/components/PanelTabs';
 import { LoadBoundary } from '../../../../shared/feedback/LoadBoundary';
 import { useLoadRefreshControl } from '../../../../shared/feedback/useLoadRefreshControl';
 import { useAppTheme } from '../../../../theme/AppThemeProvider';
@@ -41,11 +41,11 @@ export function TransactionCategoriesView({ client, navigation, initialMonth }: 
       header={<ScreenHeader showBrand title="Categories" description="Manage the groups you use to organise transactions." subtitle={month ? formatMonth(month) : undefined}
         titleAction={<ActionButton label="Add" icon="plus" disabled={!snapshot} onPress={() => setAdding(true)} />} />}>
       <View style={styles.stack}>
-        <SegmentedTabs label="Transaction views" options={[...workspaces]} value="categories" onChange={(value) => {
+        <PanelTabs label="Transaction views" options={[...workspaces]} value="categories" onChange={(value) => {
           if (value === 'ledger') navigation.replace('Ledger');
           if (value === 'overrides') navigation.replace('FutureOverrides');
         }} />
-        <SegmentedTabs label="Category views" options={[...tabs]} value="managed" onChange={(value) => {
+        <PanelTabs level="nested" label="Category views" options={[...tabs]} value="managed" onChange={(value) => {
           if (value === 'derived') navigation.replace('DerivedCategories');
         }} />
         <SearchField placeholder="Search grouping categories" value={vm.search} onChangeText={vm.setSearch} />

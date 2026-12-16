@@ -7,7 +7,7 @@ import { ActionButton } from '../../../shared/components/ActionButton';
 import { Panel } from '../../../shared/components/Panel';
 import { Screen } from '../../../shared/components/Screen';
 import { ScreenHeader } from '../../../shared/components/ScreenHeader';
-import { SegmentedTabs } from '../../../shared/components/SegmentedTabs';
+import { PanelTabs } from '../../../shared/components/PanelTabs';
 import { LoadBoundary } from '../../../shared/feedback/LoadBoundary';
 import { useLoadBoundary } from '../../../shared/feedback/useLoadBoundary';
 import { useLoadRefreshControl } from '../../../shared/feedback/useLoadRefreshControl';
@@ -51,7 +51,7 @@ export function BudgetRecurringHistoryView({ client, navigation, budget, item }:
     <Screen header={<ScreenHeader eyebrow={item.name} title="Spending history" description="Compare spending on this recurring item across periods." subtitle={'Selected period: ' + formatLongMonth(budget.month)}
       onBack={navigation.goBack} />} refreshControl={refreshControl}>
       <View style={styles.stack}>
-        <SegmentedTabs compact label="Spending history view" options={modes} value={mode} onChange={setMode} />
+        <PanelTabs label="Spending history view" options={modes} value={mode} onChange={setMode} />
         <LoadBoundary state={state} empty={rows.length === 0} loadingLabel="Loading spending history" failureTitle="Couldn’t load spending history"
           emptyTitle="No recurring spending history" emptyMessage="Periods for this recurring budget item will appear here." onRetry={refresh}>
           <View style={styles.stack}>
