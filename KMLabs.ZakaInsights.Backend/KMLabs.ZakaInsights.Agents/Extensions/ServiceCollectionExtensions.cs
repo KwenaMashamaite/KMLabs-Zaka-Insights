@@ -85,6 +85,8 @@ namespace KMLabs.ZakaInsights.Agents.Extensions
 
             services.AddScoped<IChatHistoryService, ChatHistoryService>();
             services.Configure<ChatContextOptions>(configuration.GetSection(ChatContextOptions.SectionName));
+            services.Configure<ChatDictationOptions>(configuration.GetSection(ChatDictationOptions.SectionName));
+            services.AddScoped<IChatDictationProvider, OpenAiChatDictationProvider>();
             services.AddSingleton<SlidingWindowChatContextStrategy>();
             services.AddSingleton<IChatContextStrategy>(provider => provider.GetRequiredService<SlidingWindowChatContextStrategy>());
             services.AddScoped<IChatContextCheckpointStore, ChatContextCheckpointStore>();

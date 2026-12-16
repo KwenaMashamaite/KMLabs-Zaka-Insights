@@ -72,6 +72,35 @@ export class ApiHttpClient {
     }
   }
 
+  public async requestAudio(path: string, body: ArrayBuffer, signal: AbortSignal): Promise<ApiHttpResponse> {
+    const request = this.intercept({
+      body,
+      headers: { Accept: 'application/json', 'Content-Type': 'audio/wav' },
+      method: 'POST',
+      signal,
+      url: this.buildApiUrl(path),
+    });
+
+    try {
+      const response = await expoFetch(request.url, {
+        body: request.body as ArrayBuffer,
+        headers: request.headers,
+        method: request.method,
+        signal: request.signal,
+      });
+      return {
+        body: await response.text(),
+        contentType: response.headers.get('content-type') ?? '',
+        ok: response.ok,
+        status: response.status,
+        statusText: response.statusText,
+      };
+    } catch (error) {
+      if (signal.aborted) throw error;
+      throw new ApiHttpError('Unable to reach Financial chat to transcribe the recording.', 0);
+    }
+  }
+
   public async requestBytes(path: string, signal: AbortSignal): Promise<ApiHttpBinaryResponse> {
     const request = this.intercept({
       headers: { Accept: 'application/pdf' },
