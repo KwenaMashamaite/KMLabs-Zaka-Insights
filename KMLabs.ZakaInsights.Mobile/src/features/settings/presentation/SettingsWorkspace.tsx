@@ -81,6 +81,7 @@ export function SettingsSection({ client, id, featureNames, onBack, onEdit }: {
               {detail ? <Text style={[typography.body, { color: colors.muted }]}>{detail}</Text> : null}
             </Panel>;
           })}
+          {id === 'notifications' ? <SheetAction icon="mail" label="Payslip and budget reminders" onPress={() => onEdit('payslipSchedule')} /> : null}
           {id === 'notifications' ? <SheetAction icon="mail" label="Email preferences" onPress={() => onEdit('email')} /> : null}
           {id === 'financial' ? <SheetAction icon="edit" label="Transaction preferences" onPress={() => onEdit('transactions')} /> : null}
           {(id !== 'notifications' && id !== 'financial') ? <Text style={[typography.caption, { color: colors.muted }]}>This screen shows settings without changing them.</Text> : null}

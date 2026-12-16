@@ -16,6 +16,7 @@ export interface SettingsEditorDefinition {
   title: string;
   subtitle?: string;
   notice?: string;
+  showTimeZone?: boolean;
   path: PreferencePath;
   fields: PreferenceField[];
   locked?: (values: PreferenceValues) => string | undefined;
