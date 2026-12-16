@@ -31,6 +31,9 @@ public sealed class SettingsDbContext : DbContext
     /// </summary>
     public DbSet<UserSettings> UserSettings => Set<UserSettings>();
 
+    /// <summary>Gets the application-wide Financial Chat provider override.</summary>
+    public DbSet<FinancialChatProviderSetting> FinancialChatProviderSettings => Set<FinancialChatProviderSetting>();
+
     /// <inheritdoc />
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

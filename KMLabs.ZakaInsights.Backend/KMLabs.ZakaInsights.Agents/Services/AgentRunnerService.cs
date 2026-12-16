@@ -23,6 +23,7 @@ namespace KMLabs.ZakaInsights.Agents.Services
         private readonly FinancialToolOutcomeTracker _toolOutcomes;
         private readonly FinancialChatWriteApprovalService _approvals;
         private readonly PublicWebSearch _publicWebSearch;
+        private readonly FinancialChatExecutionSelection _executionSelection;
         private readonly ILogger<AgentRunnerService> _logger;
 
         /// <summary>
@@ -36,6 +37,7 @@ namespace KMLabs.ZakaInsights.Agents.Services
         /// <param name="approvals">Tracks a trusted approval proposed during this turn.</param>
         /// <param name="logger">The logger used for agent run diagnostics.</param>
         /// <param name="publicWebSearch">The isolated public-only search runner.</param>
+        /// <param name="executionSelection">Loads the currently validated interactive provider choice.</param>
         public AgentRunnerService(
             ZakaInsightsAgentFactory agentFactory,
             SessionChatHistoryProvider historyProvider,
@@ -44,7 +46,8 @@ namespace KMLabs.ZakaInsights.Agents.Services
             FinancialToolOutcomeTracker toolOutcomes,
             ILogger<AgentRunnerService> logger,
             FinancialChatWriteApprovalService approvals,
-            PublicWebSearch publicWebSearch)
+            PublicWebSearch publicWebSearch,
+            FinancialChatExecutionSelection executionSelection)
         {
             _agentFactory = agentFactory;
             _historyProvider = historyProvider;
@@ -54,6 +57,7 @@ namespace KMLabs.ZakaInsights.Agents.Services
             _logger = logger;
             _approvals = approvals;
             _publicWebSearch = publicWebSearch;
+            _executionSelection = executionSelection;
         }
 
         /// <inheritdoc />
@@ -63,6 +67,7 @@ namespace KMLabs.ZakaInsights.Agents.Services
             string? sessionId,
             CancellationToken ct = default)
         {
+            await _executionSelection.LoadAsync(ct);
             var isNewSession = string.IsNullOrWhiteSpace(sessionId);
 
             _logger.LogInformation(

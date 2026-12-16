@@ -1,0 +1,116 @@
+@using KMLabs.ZakaInsights.DTOs.Settings
+@using KMLabs.ZakaInsights.Web.Clients
+@inject IZakaInsightsClient Client
+
+@if (_settings is { } state)
+{
+    <div class="report-setting-panel" aria-label="SuperAdmin assistant provider settings">
+        <div class="settings-row">
+            <div>
+                <strong>Assistant provider configuration</strong>
+                <span>SuperAdmin only. Applies to new interactive Financial Chat requests. Credentials and background jobs remain host-managed.</span>
+                <span>Active: @state.Effective.Provider / @state.Effective.Model @(state.Effective.Reasoning is null ? "" : $"({state.Effective.Reasoning})")</span>
+            </div>
+        </div>
+        <MudSelect T="string" Label="Provider and model" Value="@_choice" ValueChanged="SelectModel"
+                   Disabled="@_busy" Dense="true" Variant="Variant.Outlined">
+            <MudSelectItem T="string" Value="@HostChoice">Use host configuration</MudSelectItem>
+            @foreach (var model in state.Models)
+            {
+                <MudSelectItem T="string" Value="@Key(model)">@model.Provider · @model.Label</MudSelectItem>
+            }
+        </MudSelect>
+        @if (SelectedModel is { ReasoningOptions.Count: > 0 } selected)
+        {
+            <MudSelect T="string" Label="Reasoning" @bind-Value="_reasoning" Disabled="@_busy"
+                       Dense="true" Variant="Variant.Outlined">
+                <MudSelectItem T="string" Value="@HostChoice">Model default</MudSelectItem>
+                @foreach (var effort in selected.ReasoningOptions)
+                {
+                    <MudSelectItem T="string" Value="@effort">@effort</MudSelectItem>
+                }
+            </MudSelect>
+        }
+        @if (_error)
+        {
+            <MudAlert Severity="Severity.Error">Couldn’t save the selection. The previous configuration remains in effect.</MudAlert>
+        }
+        @if (_saved)
+        {
+            <MudAlert Severity="Severity.Success">Provider configuration saved.</MudAlert>
+        }
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="@_busy" OnClick="SaveAsync">
+            Save provider configuration
+        </MudButton>
+    </div>
+}
+
+@code {
+    private const string Endpoint = "api/admin/financial-chat/provider";
+    private const string HostChoice = "";
+    private FinancialChatProviderSettings? _settings;
+    private string _choice = HostChoice;
+    private string _reasoning = HostChoice;
+    private bool _busy;
+    private bool _error;
+    private bool _saved;
+
+    private FinancialChatProviderModel? SelectedModel => _settings?.Models.SingleOrDefault(item => Key(item) == _choice);
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            Apply(await Client.GetAsync<FinancialChatProviderSettings>(Endpoint));
+        }
+        catch
+        {
+            // Regular users and unauthorized sessions never see this administrative component.
+        }
+    }
+
+    private static string Key(FinancialChatProviderModel model) => model.Provider + ":" + model.Model;
+
+    private void SelectModel(string model)
+    {
+        _choice = model;
+        _reasoning = HostChoice;
+        _saved = false;
+    }
+
+    private void Apply(FinancialChatProviderSettings state)
+    {
+        _settings = state;
+        var active = state.Models.SingleOrDefault(item => item.Provider == state.Saved?.Provider && item.Model == state.Saved?.Model);
+        _choice = active is null ? HostChoice : Key(active);
+        _reasoning = active is null ? HostChoice : state.Saved?.Reasoning ?? HostChoice;
+    }
+
+    private async Task SaveAsync()
+    {
+        if (_busy)
+        {
+            return;
+        }
+
+        _busy = true;
+        _saved = false;
+        _error = false;
+        try
+        {
+            var model = SelectedModel;
+            var request = new FinancialChatProviderChoice(model?.Provider, model?.Model,
+                model is null || string.IsNullOrEmpty(_reasoning) ? null : _reasoning);
+            Apply(await Client.PutAsync<FinancialChatProviderChoice, FinancialChatProviderSettings>(Endpoint, request));
+            _saved = true;
+        }
+        catch
+        {
+            _error = true;
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+}

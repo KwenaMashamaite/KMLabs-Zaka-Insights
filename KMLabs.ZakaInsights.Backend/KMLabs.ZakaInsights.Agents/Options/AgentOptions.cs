@@ -32,6 +32,9 @@ namespace KMLabs.ZakaInsights.Agents.Options
     public sealed class AzureOpenAIProviderOptions
     {
         public string Endpoint { get; set; } = string.Empty;
+
+        /// <summary>Optional alternate deployment confirmed by the host to support Responses and hosted tools.</summary>
+        public string? InteractiveHostedDeployment { get; set; }
         public string ApiKey { get; set; } = string.Empty;
     }
 }
