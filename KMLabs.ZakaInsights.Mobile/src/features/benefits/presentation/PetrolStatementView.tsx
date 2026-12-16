@@ -57,7 +57,11 @@ export function PetrolStatementView({ client, identity, onBack, onPdf }: PetrolS
   const [sort, setSort] = useState<PetrolSort>('recent');
   const [draftSort, setDraftSort] = useState<PetrolSort>();
   const [selectedId, setSelectedId] = useState<number>();
-  const load = useCallback(async (signal: AbortSignal) => exactPetrolStatement(await client.getPetrolCards(signal), identity), [client, identity]);
+  const load = useCallback(async (signal: AbortSignal) => {
+    const cards = await client.getPetrolCards(signal);
+    const exact = exactPetrolStatement(cards, identity);
+    return exact ? { ...exact, cards } : null;
+  }, [client, identity]);
   const state = useLoadBoundary('petrol-statement:' + JSON.stringify(identity), load);
   const refresh = () => { if (!limitBusy) void state.refresh(); };
   const refreshControl = useLoadRefreshControl(state.activity, refresh);
@@ -99,7 +103,7 @@ export function PetrolStatementView({ client, identity, onBack, onPdf }: PetrolS
         {statement && card ? <View style={styles.stack}>
           <SegmentedTabs<'transactions' | 'usage' | 'statements' | 'vehicle'> label="Petrol card views" compact value={tab} onChange={setTab}
             options={[{ value: 'transactions', label: 'Transactions' }, { value: 'vehicle', label: 'Vehicle' }, { value: 'statements', label: 'Statements' }, { value: 'usage', label: 'Usage' }]} />
-          {tab === 'vehicle' ? <PetrolVehiclePanel statement={statement} /> : tab === 'usage' ? <PetrolUsagePanel statements={card.statements} /> : tab === 'statements' ? <>
+          {tab === 'vehicle' ? <PetrolVehiclePanel statement={statement} /> : tab === 'usage' ? <PetrolUsagePanel card={card} cards={state.data?.cards ?? [card]} /> : tab === 'statements' ? <>
             <Text accessibilityRole="header" style={[typography.contentHeading, { color: colors.text }]}>Statement history</Text>
             {[...card.statements].sort((a, b) => b.statementMonth.localeCompare(a.statementMonth)).map((item) => {
               const title = benefitStatementMonth(item.statementMonth);
