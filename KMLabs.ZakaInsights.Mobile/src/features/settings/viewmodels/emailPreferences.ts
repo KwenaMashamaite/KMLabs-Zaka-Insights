@@ -2,7 +2,7 @@ import type { SettingsEditorDefinition } from '../models/SettingsEditorDefinitio
 
 export const emailPreferences = {
     title: 'Email preferences', description: 'Choose which optional emails you receive', path: 'notifications',
-    notice: 'Account verification, sign-in and password reset emails are essential and are not affected by these preferences.',
+    notice: ['Account verification, sign-in and password reset emails are essential and are not affected by these preferences.'],
     fields: [
       { key: 'paySlipUploadRemindersEnabled', label: 'Payslip and budget reminders', description: 'Reminders to upload a payslip or set up a budget.', kind: 'boolean' },
       { key: 'budgetPeriodUpdatesEnabled', label: 'Budget period updates', description: 'A notification when a new budget period is created.', kind: 'boolean' },

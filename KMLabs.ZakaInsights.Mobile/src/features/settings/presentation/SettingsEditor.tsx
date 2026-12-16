@@ -70,7 +70,7 @@ export function SettingsEditor({ client, definition, onBack, onReportSections }:
   }
 
   return <SettingsPanelFrame blocked={busy} title={definition.title} description={definition.description} icon="sliders"
-    information={settingHelp(definition.title, definition.description, definition.notice ? [definition.notice] : [])}
+    information={settingHelp(definition.title, definition.description, definition.notice)}
     status={busy ? 'Saving…' : saved} onBack={busy ? undefined : onBack}
     refresh={busy ? undefined : state.refresh} refreshControl={busy ? undefined : refreshControl}
     footer={<ActionButton label="Save preferences" onPress={() => void save()} loading={busy}
@@ -82,7 +82,7 @@ export function SettingsEditor({ client, definition, onBack, onReportSections }:
           : 'Automatic budget report emails are off. You can set a schedule now and enable delivery under Email preferences.'} /> : null}
       {definition.showTimeZone && typeof values.timeZoneId === 'string' ? <SettingsNotice text={'Schedule time zone: ' + values.timeZoneId} /> : null}
       <SettingsNotice text={(state.data && definition.stateNotice?.(state.data)) ?? ''} />
-      <SettingsNotice text={definition.notice ?? ''} />
+      <SettingsNotice text={definition.notice?.join(' ') ?? ''} />
       <SettingsNotice text={locked ?? ''} />
       <SettingsNotice error text={failure ?? ''} />
       {fields.map((field) => {
