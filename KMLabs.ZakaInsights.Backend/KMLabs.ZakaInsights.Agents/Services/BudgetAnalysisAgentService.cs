@@ -1,5 +1,5 @@
 using System.Text.Json;
-using KMLabs.ZakaInsights.Agents.Agents;
+using KMLabs.ZakaInsights.Agents.Definitions;
 using KMLabs.ZakaInsights.Application.Interfaces;
 using KMLabs.ZakaInsights.Application.Models;
 
@@ -9,11 +9,13 @@ namespace KMLabs.ZakaInsights.Agents.Services
     public sealed class BudgetAnalysisAgentService : IBudgetAnalysisAgent
     {
         private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
-        private readonly BudgetAnalysisAgentFactory _factory;
+        private readonly BudgetAnalysisAgent _agent;
 
-        public BudgetAnalysisAgentService(BudgetAnalysisAgentFactory factory)
+        /// <summary>Creates the report analysis service with its dedicated headless agent.</summary>
+        /// <param name="agent">The budget report analysis definition.</param>
+        public BudgetAnalysisAgentService(BudgetAnalysisAgent agent)
         {
-            _factory = factory;
+            _agent = agent;
         }
 
         /// <inheritdoc />
@@ -99,10 +101,9 @@ namespace KMLabs.ZakaInsights.Agents.Services
                 "Every content value must end with a complete sentence. Never use an ellipsis or leave a sentence unfinished. Remove secondary detail instead of trailing off. " +
                 sectionInstructions + " Values returned by the skills are already calculated; reproduce any value exactly and perform no arithmetic. " +
                 "Return JSON only, using this exact shape: " + responseShape;
-            using var origin = AgentRunContext.BeginSystem();
             using var span = FinancialChatDiagnostics.Start("assistant.analysis");
-            var response = await _factory.Create(input).RunAsync(prompt, cancellationToken: ct);
-            var json = ExtractJson(response.Text);
+            var response = await _agent.AnalyzeAsync(input, prompt, ct);
+            var json = ExtractJson(response);
 
             return JsonSerializer.Deserialize<T>(json, JsonOptions)
                 ?? throw new InvalidOperationException($"The budget analysis agent returned no structured content for {sectionName}.");

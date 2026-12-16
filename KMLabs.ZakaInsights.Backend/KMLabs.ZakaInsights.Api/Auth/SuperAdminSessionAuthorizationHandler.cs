@@ -10,14 +10,32 @@ public sealed class SuperAdminSessionAuthorizationHandler(IConfiguration configu
     /// <inheritdoc />
     protected override Task HandleRequirementAsync(AuthorizationHandlerContext context, SuperAdminSessionRequirement requirement)
     {
-        var id = context.User.FindFirstValue(ClaimTypes.NameIdentifier);
-        if (context.User.Identity?.IsAuthenticated == true && context.User.HasClaim("credential_type", "session") &&
-            !string.IsNullOrWhiteSpace(id) &&
-            configuration.GetSection("Authorization:SuperAdminUserIds").GetChildren().Any(option => string.Equals(option.Value, id, StringComparison.Ordinal)))
+        if (IsAuthorizedSession(context.User, configuration))
         {
             context.Succeed(requirement);
         }
 
         return Task.CompletedTask;
+    }
+
+    internal static bool IsAuthorizedSession(ClaimsPrincipal? principal, IConfiguration? configuration)
+    {
+        if (principal is null || configuration is null)
+        {
+            return false;
+        }
+
+        var allowedIds = configuration.GetSection("Authorization:SuperAdminUserIds").GetChildren();
+        return principal.Identities.Any(identity =>
+        {
+            if (!identity.IsAuthenticated || !identity.HasClaim("credential_type", "session"))
+            {
+                return false;
+            }
+
+            var id = identity.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+            return !string.IsNullOrWhiteSpace(id) &&
+                allowedIds.Any(option => string.Equals(option.Value, id, StringComparison.Ordinal));
+        });
     }
 }

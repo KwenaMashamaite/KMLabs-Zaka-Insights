@@ -1,47 +1,85 @@
+using KMLabs.ZakaInsights.Agents.Clients;
 using KMLabs.ZakaInsights.Agents.Options;
 using KMLabs.ZakaInsights.DTOs.Settings;
 using Microsoft.Extensions.Options;
 
 namespace KMLabs.ZakaInsights.Agents.Services;
 
-/// <summary>Lists validated selectable interactive providers without returning host credentials or endpoint URLs.</summary>
-public sealed class FinancialChatProviderCatalog(IOptions<AgentOptions> options)
+/// <summary>Resolves the host-managed catalog and validates administrator selections against it.</summary>
+public sealed class FinancialChatProviderCatalog(IOptions<AgentOptions> options, AgentProviderRegistry providers)
 {
     private readonly AgentOptions _host = options.Value;
 
-    /// <summary>Gets the existing server-configured fallback.</summary>
-    public FinancialChatProviderChoice Host => new(_host.Provider, _host.Model, null);
-
-    /// <summary>Gets only model choices that have a configured compatible provider.</summary>
-    public IReadOnlyList<FinancialChatProviderModel> GetModels()
+    /// <summary>Resolves the configured defaults, retaining existing explicit host overrides.</summary>
+    public FinancialChatProviderChoice Host
     {
-        var options = new List<FinancialChatProviderModel>();
-        if (!string.IsNullOrWhiteSpace(_host.OpenAI.ApiKey) && IsOfficialOpenAiEndpoint(_host.OpenAI.BaseUrl))
+        get
         {
-            options.Add(new("OpenAI", "gpt-6.2-sol", "GPT-6.2 Sol", ["low", "medium", "high"]));
-            options.Add(new("OpenAI", "gpt-6.3-astra", "GPT-6.3 Astra", ["low", "medium", "high"]));
-        }
+            var catalog = _host.ProviderCatalog;
+            var providerKey = FirstConfigured(_host.Provider, catalog.DefaultProviderKey, AgentOptions.DefaultProvider)!;
+            var provider = catalog.Providers.FirstOrDefault(candidate =>
+                string.Equals(candidate.Key, providerKey, StringComparison.OrdinalIgnoreCase));
+            if (!string.IsNullOrWhiteSpace(_host.Model))
+            {
+                return new(providerKey, _host.Model, null);
+            }
 
-        if (!string.IsNullOrWhiteSpace(_host.AzureOpenAI.ApiKey) &&
-            Uri.TryCreate(_host.AzureOpenAI.Endpoint, UriKind.Absolute, out var endpoint) &&
-            endpoint.Scheme == Uri.UriSchemeHttps &&
-            _host.AzureOpenAI.InteractiveHostedDeployment is { Length: > 0 and <= 120 } deployment &&
-            deployment.All(character => char.IsAsciiLetterOrDigit(character) || character is '-' or '_' or '.'))
-        {
-            options.Add(new("AzureOpenAI", deployment, "Configured Azure Responses deployment", []));
-        }
+            var model = string.Equals(providerKey, catalog.DefaultProviderKey, StringComparison.OrdinalIgnoreCase)
+                ? provider?.Models.FirstOrDefault(candidate => candidate.Key == catalog.DefaultModelKey)
+                : provider?.Models.FirstOrDefault();
+            if (model is null || string.IsNullOrWhiteSpace(model.ModelId))
+            {
+                throw new InvalidOperationException("The host assistant provider has no configured default model.");
+            }
 
-        return options;
+            var effort = model.ReasoningEfforts.FirstOrDefault(candidate => candidate.Key == catalog.DefaultReasoningEffortKey);
+            return new(providerKey, model.ModelId, effort?.Key);
+        }
     }
 
-    /// <summary>Checks whether the requested selection is still valid under current host configuration.</summary>
+    /// <summary>Gets the models configured by the host for adapters available in this deployment.</summary>
+    public IReadOnlyList<FinancialChatProviderModel> GetModels()
+    {
+        var result = new List<FinancialChatProviderModel>();
+        foreach (var provider in _host.ProviderCatalog.Providers)
+        {
+            var adapter = providers.Find(provider.Key);
+            if (adapter is null) continue;
+            foreach (var model in provider.Models)
+            {
+                if (string.IsNullOrWhiteSpace(model.Key) || string.IsNullOrWhiteSpace(model.ModelId) ||
+                    !adapter.IsInteractiveModelAvailable(model.ModelId)) continue;
+                result.Add(new(adapter.Key, model.ModelId, model.Name,
+                    model.ReasoningEfforts.Select(effort => effort.Key).ToArray()));
+            }
+        }
+
+        foreach (var adapter in providers.Providers)
+        {
+            if (adapter.GetLegacyInteractiveDeployment() is { Length: > 0 } deployment &&
+                adapter.IsInteractiveModelAvailable(deployment) &&
+                !result.Any(model => model.Provider == adapter.Key && model.Model == deployment))
+            {
+                result.Add(new(adapter.Key, deployment, "Configured Responses deployment", []));
+            }
+        }
+
+        return result;
+    }
+
+    /// <summary>Checks a requested selection against this host's configured provider, model and allowed effort.</summary>
     public bool IsSupported(FinancialChatProviderChoice choice) =>
+        choice.Provider is { Length: > 0 and <= 40 } &&
+        choice.Model is { Length: > 0 and <= 120 } &&
+        (choice.Reasoning is null or { Length: <= 20 }) &&
         GetModels().Any(model => string.Equals(model.Provider, choice.Provider, StringComparison.Ordinal) &&
             string.Equals(model.Model, choice.Model, StringComparison.Ordinal) &&
             (choice.Reasoning is null || model.ReasoningOptions.Contains(choice.Reasoning, StringComparer.Ordinal)));
 
-    private static bool IsOfficialOpenAiEndpoint(string? endpoint) =>
-        string.IsNullOrWhiteSpace(endpoint) || Uri.TryCreate(endpoint, UriKind.Absolute, out var uri) &&
-        uri.Scheme == Uri.UriSchemeHttps && uri.Host.Equals("api.openai.com", StringComparison.OrdinalIgnoreCase) &&
-        uri.IsDefaultPort && string.IsNullOrEmpty(uri.UserInfo);
+    /// <summary>Returns the effective selection and available options without exposing host secrets.</summary>
+    public FinancialChatProviderSettings Describe(FinancialChatProviderChoice? saved) =>
+        new(saved is not null && IsSupported(saved) ? saved : Host, saved, GetModels());
+
+    private static string? FirstConfigured(params string?[] values) =>
+        values.FirstOrDefault(value => !string.IsNullOrWhiteSpace(value))?.Trim();
 }

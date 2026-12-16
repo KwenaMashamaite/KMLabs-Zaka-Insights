@@ -1,3 +1,5 @@
+using KMLabs.ZakaInsights.Agents.Definitions;
+using KMLabs.ZakaInsights.Agents.Factories;
 ﻿using KMLabs.ZakaInsights.Agents.Permissions;
 using KMLabs.ZakaInsights.Agents.Agents;
 using KMLabs.ZakaInsights.Agents.Approvals;
@@ -107,8 +109,12 @@ namespace KMLabs.ZakaInsights.Agents.Extensions
             services.AddHttpClient<IAiUsageProvider, OpenAiUsageProvider>(client => client.Timeout = TimeSpan.FromSeconds(8))
                 .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false });
             services.AddScoped<FinancialChatProviderCatalog>();
-            services.AddScoped<FinancialChatProviderSettingsService>();
             services.AddScoped<FinancialChatExecutionSelection>();
+            services.Configure<OpenAIProviderOptions>(configuration.GetSection("Agent:OpenAI"));
+            services.Configure<AzureOpenAIProviderOptions>(configuration.GetSection("Agent:AzureOpenAI"));
+            services.AddScoped<IAgentProviderClientFactory, OpenAiAgentProvider>();
+            services.AddScoped<IAgentProviderClientFactory, AzureOpenAiAgentProvider>();
+            services.AddScoped<AgentProviderRegistry>();
             services.AddScoped<IAgentChatClientFactory, AgentChatClientFactory>();
             services.AddHostedService<ChatHistoryRetentionJob>();
             services.AddScoped<CapitecBankToolProvider>();
@@ -145,7 +151,8 @@ namespace KMLabs.ZakaInsights.Agents.Extensions
             services.AddScoped<ExternalResearchAgentFactory>();
             services.AddScoped<ExternalResearchTool>();
             services.AddScoped<ZakaInsightsAgentFactory>();
-            services.AddScoped<BudgetAnalysisAgentFactory>();
+            services.AddScoped<IHeadlessAgentRunner, HeadlessAgentRunner>();
+            services.AddScoped<BudgetAnalysisAgent>();
             services.AddScoped<IBudgetAnalysisAgent, BudgetAnalysisAgentService>();
 
             return services;
