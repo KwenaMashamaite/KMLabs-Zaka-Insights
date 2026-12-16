@@ -1,3 +1,4 @@
+import type { SavingsAllocationRequest } from '../viewmodels/savingsAllocation';
 import type { SavingsTarget } from '../models/SavingsTarget';
 import type { TargetWrite } from '../viewmodels/monthlyTargets';
 import { canCloseSavingsGoal, confirmedClosedGoal } from '../viewmodels/closeSavingsGoal';
@@ -51,6 +52,19 @@ export class SavingsApiClient implements ISavingsApiClient {
     const response = await this.http.request('/api/savings/targets/' + targetId, 'DELETE', undefined, signal);
     if (!response.ok) throw new ApiHttpError('Savings target could not be removed.', response.status);
     if (JSON.parse(response.body.replace(/^\uFEFF/, ''))?.success !== true) throw new Error('Target removal was not confirmed.');
+  }
+
+  public async commitAllocation(goal: SavingsGoal, request: SavingsAllocationRequest, signal: AbortSignal): Promise<SavingsGoal> {
+    if (!Number.isInteger(goal.id) || goal.id < 1 || goal.status.toLowerCase() !== 'in progress') throw new Error('The goal is not eligible.');
+    const response = await this.http.request('/api/savings/goals/' + goal.id + '/allocation-commits', 'POST', request, signal);
+    if (!response.ok) throw new ApiHttpError('Savings allocation could not be confirmed.', response.status);
+    const body: { success?: boolean; data?: SavingsGoal } = JSON.parse(response.body.replace(/^\uFEFF/, ''));
+    const data = body.data;
+    if (body.success !== true || !data || data.id !== goal.id || data.accountNumber !== goal.accountNumber || !Array.isArray(data.targets)
+      || !Number.isFinite(data.savedAmount) || !Number.isFinite(data.allocationBudget) || data.autoCommitAllocations !== request.autoCommitAllocations) {
+      throw new Error('Savings allocation response is incomplete.');
+    }
+    return data;
   }
 
   public async closeGoal(goal: SavingsGoal, signal: AbortSignal): Promise<SavingsGoal> {
