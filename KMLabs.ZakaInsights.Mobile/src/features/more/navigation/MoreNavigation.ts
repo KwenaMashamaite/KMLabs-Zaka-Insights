@@ -1,3 +1,4 @@
+import type { FinancialTransactionReference } from '../../chat/models/FinancialChatAnswer';
 import type { FeatureGuideId } from '../../about/viewmodels/featureGuides';
 import type { AccountIdentity } from '../../accounts/models/AccountIdentity';
 import type { SettingsSectionId } from '../../settings/models/SettingsSectionId';
@@ -26,6 +27,7 @@ export type MoreStackParamList = {
   Documents: undefined;
   Profile: undefined;
   Chat: undefined;
+  ChatTransactions: { references: FinancialTransactionReference[] };
   About: undefined;
   HowItWorks: undefined;
   FeatureGuides: undefined;
