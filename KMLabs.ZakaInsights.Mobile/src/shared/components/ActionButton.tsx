@@ -1,3 +1,4 @@
+import { useSessionInteraction } from '../interaction/SessionActivity';
 import { useState } from 'react';
 import { ActivityIndicator, Pressable, StyleProp, StyleSheet, Text, ViewStyle } from 'react-native';
 import { useAppTheme } from '../../theme/AppThemeProvider';
@@ -19,6 +20,7 @@ interface ActionButtonProps {
 
 export function ActionButton({ label, accessibilityLabel, onPress, variant = 'primary', icon, trailingIcon, disabled = false, busy = false, style }: ActionButtonProps) {
   const { colors } = useAppTheme();
+  const recordInteraction = useSessionInteraction();
   const styles = createStyles(colors);
   const [focused, setFocused] = useState(false);
   const unavailable = disabled || busy;
@@ -32,7 +34,7 @@ export function ActionButton({ label, accessibilityLabel, onPress, variant = 'pr
       disabled={unavailable}
       onBlur={() => setFocused(false)}
       onFocus={() => setFocused(true)}
-      onPress={onPress}
+      onPress={() => { recordInteraction(); onPress(); }}
       style={({ pressed }) => [
         styles.button,
         styles[variant],

@@ -1,7 +1,7 @@
 import { View } from 'react-native';
 import { Path, Svg } from 'react-native-svg';
 
-export type ControlIconName = 'search' | 'filter' | 'chevron-down' | 'check' | 'close' | 'split' | 'history' | 'edit' | 'undo' | 'category' | 'info' | 'alert' | 'error-circle' | 'refresh' | 'inbox' | 'mail' | 'lock' | 'upload' | 'budgets' | 'chevron-right' | 'wallet' | 'chart' | 'receipt' | 'bank' | 'plus' | 'paperclip' | 'arrow-up' | 'stop' | 'chat' | 'microphone' | 'calendar';
+export type ControlIconName = 'search' | 'filter' | 'chevron-down' | 'check' | 'close' | 'split' | 'history' | 'edit' | 'undo' | 'category' | 'info' | 'alert' | 'error-circle' | 'refresh' | 'inbox' | 'mail' | 'lock' | 'upload' | 'budgets' | 'chevron-right' | 'wallet' | 'chart' | 'receipt' | 'bank' | 'plus' | 'paperclip' | 'arrow-up' | 'stop' | 'chat' | 'microphone' | 'calendar' | 'wifi-off' | 'cloud-off';
 
 interface ControlIconProps {
   name: ControlIconName;
@@ -27,6 +27,8 @@ export function ControlIcon({ name, color, size = 20 }: ControlIconProps) {
 }
 
 const paths: Record<ControlIconName, string> = {
+  'wifi-off': 'M3 3l18 18M2 8a16 16 0 0 1 3-2m3-1a16 16 0 0 1 14 3M5 12a11 11 0 0 1 3-2m5 0a11 11 0 0 1 6 2M8 16a6 6 0 0 1 5-1m-1 5h.1',
+  'cloud-off': 'M3 3l18 18M7 8a5 5 0 0 0-1 10h12M10 5a6 6 0 0 1 7 5h1a4 4 0 0 1 3 6',
   plus: 'M12 5v14M5 12h14',
   paperclip: 'm8 13 6-6a2 2 0 0 1 3 3l-8 8a4 4 0 0 1-6-6l9-9a5 5 0 0 1 7 7l-8 8',
   'arrow-up': 'M12 19V5m-6 6 6-6 6 6',

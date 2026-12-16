@@ -1,5 +1,7 @@
 import { ApiResponse, AuthSignInResponse, AuthTokenResponse } from '../models/AuthApiTypes';
 import { ApiHttpClient } from '../../../shared/http/ApiHttpClient';
+import { AppError } from '../../../shared/errors/AppError';
+import { safeServerMessage } from '../../../shared/errors/errors';
 import { ApiHttpError } from '../../../shared/http/ApiHttpError';
 import { ApiHttpResponse } from '../../../shared/http/models/ApiHttpResponse';
 import { createPublicApiHttpClient } from '../../../shared/http/apiHttpClientFactory';
@@ -31,7 +33,7 @@ export class AuthApiClient implements IAuthApiClient {
     signal: AbortSignal,
   ): Promise<AuthTokenResponse> {
     return this.requireData(
-      await this.post<AuthTokenResponse>('/api/auth/verify-email', request, signal),
+      await this.post<AuthTokenResponse>('/api/auth/mobile/verify-email', request, signal),
       'Email verification did not return a session.',
     );
   }
@@ -41,7 +43,7 @@ export class AuthApiClient implements IAuthApiClient {
     signal: AbortSignal,
   ): Promise<AuthSignInResponse> {
     return this.requireData(
-      await this.post<AuthSignInResponse>('/api/auth/login', request, signal),
+      await this.post<AuthSignInResponse>('/api/auth/mobile/login', request, signal),
       'Sign-in did not return a result.',
     );
   }
@@ -51,7 +53,7 @@ export class AuthApiClient implements IAuthApiClient {
     signal: AbortSignal,
   ): Promise<AuthSignInResponse> {
     return this.requireData(
-      await this.post<AuthSignInResponse>('/api/auth/google', request, signal),
+      await this.post<AuthSignInResponse>('/api/auth/mobile/google', request, signal),
       'Google sign-in did not return a result.',
     );
   }
@@ -61,7 +63,7 @@ export class AuthApiClient implements IAuthApiClient {
     signal: AbortSignal,
   ): Promise<AuthSignInResponse> {
     return this.requireData(
-      await this.post<AuthSignInResponse>('/api/auth/google/register', request, signal),
+      await this.post<AuthSignInResponse>('/api/auth/mobile/google/register', request, signal),
       'Google registration did not return a result.',
     );
   }
@@ -71,7 +73,7 @@ export class AuthApiClient implements IAuthApiClient {
     signal: AbortSignal,
   ): Promise<AuthTokenResponse> {
     return this.requireData(
-      await this.post<AuthTokenResponse>('/api/auth/verify-sign-in-otp', request, signal),
+      await this.post<AuthTokenResponse>('/api/auth/mobile/verify-sign-in-otp', request, signal),
       'OTP verification did not return a session.',
     );
   }
@@ -99,13 +101,24 @@ export class AuthApiClient implements IAuthApiClient {
     return response.message;
   }
 
+  public async refresh(refreshToken: string, signal: AbortSignal): Promise<AuthTokenResponse> {
+    return this.requireData(
+      await this.post<AuthTokenResponse>('/api/auth/mobile/refresh', { refreshToken }, signal),
+      'The renewed session could not be read. Try reconnecting.',
+    );
+  }
+
+  public async logout(refreshToken: string, signal: AbortSignal): Promise<void> {
+    await this.post<unknown>('/api/auth/mobile/logout', { refreshToken }, signal);
+  }
+
   private async post<T>(path: string, body: unknown, signal: AbortSignal): Promise<ApiResponse<T>> {
     try {
       const response = await this.httpClient.request(path, 'POST', body, signal);
       const payload = await this.readResponse<T>(response);
 
       if (!response.ok || !payload.success) {
-        throw new AuthApiError(payload.message || 'The request could not be completed.', response.status);
+        throw new AuthApiError(safeServerMessage(payload.message) || 'The request could not be completed.', response.status);
       }
 
       return payload;
@@ -114,7 +127,7 @@ export class AuthApiClient implements IAuthApiClient {
         throw error;
       }
 
-      if (error instanceof AuthApiError) {
+      if (error instanceof AuthApiError || error instanceof AppError) {
         throw error;
       }
 
@@ -138,22 +151,11 @@ export class AuthApiClient implements IAuthApiClient {
     }
 
     try {
-      return JSON.parse(normalized) as ApiResponse<T>;
+      const parsed = JSON.parse(normalized) as Partial<ApiResponse<T>> | null;
+      if (!parsed || typeof parsed.success !== 'boolean') throw new Error('Invalid response envelope.');
+      return { success: parsed.success, message: typeof parsed.message === 'string' ? parsed.message : '', data: parsed.data };
     } catch {
-      const contentType = response.contentType;
-      const isHtml = contentType.includes('text/html') || normalized.startsWith('<');
-
-      if (isHtml) {
-        throw new AuthApiError(
-          `The API returned an HTML response (HTTP ${response.status}). Check that the ngrok tunnel is still running and points to the API.`,
-          response.status,
-        );
-      }
-
-      throw new AuthApiError(
-        `The API returned an invalid response (HTTP ${response.status}).`,
-        response.status,
-      );
+      throw new AuthApiError('The server returned an unreadable response. Try again.', response.ok ? 502 : response.status);
     }
   }
 

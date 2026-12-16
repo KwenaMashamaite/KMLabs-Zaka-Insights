@@ -81,12 +81,17 @@ export class VerificationSession {
     verify: () => Promise<AuthTokenResponse>,
     onVerified: () => void,
     authenticate: (token: AuthTokenResponse) => Promise<void>,
+    signal?: AbortSignal,
   ): Promise<void> {
+    if (signal?.aborted) return;
     if (!this.token) {
-      this.token = await verify();
+      const verified = await verify();
+      if (signal?.aborted) return;
+      this.token = verified;
       onVerified();
     }
 
+    if (signal?.aborted) return;
     try {
       await authenticate(this.token);
     } catch {

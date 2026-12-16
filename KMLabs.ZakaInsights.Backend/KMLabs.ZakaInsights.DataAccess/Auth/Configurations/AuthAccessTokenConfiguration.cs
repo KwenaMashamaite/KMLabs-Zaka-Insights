@@ -26,6 +26,11 @@ namespace KMLabs.ZakaInsights.DataAccess.Auth.Configurations
             builder.HasIndex(token => token.TokenHash)
                 .IsUnique();
 
+            builder.HasOne<AuthRefreshSession>()
+                .WithMany()
+                .HasForeignKey(token => token.RefreshSessionId)
+                .OnDelete(DeleteBehavior.Cascade);
+
             builder.HasOne(token => token.User)
                 .WithMany(user => user.AccessTokens)
                 .HasForeignKey(token => token.UserId)

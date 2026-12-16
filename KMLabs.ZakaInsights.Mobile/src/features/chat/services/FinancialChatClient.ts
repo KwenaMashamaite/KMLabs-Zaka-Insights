@@ -1,3 +1,6 @@
+import { AppError } from '../../../shared/errors/AppError';
+import { isDeviceOffline } from '../../../shared/connectivity/deviceNetwork';
+import { requestFailureToAppError } from '../../../shared/errors/errors';
 import { financialChatFollowUpMode, type FinancialChatFollowUpMode } from '../models/financialChatFollowUp';
 import type { FinancialChatTurnStatus } from '../models/FinancialChatTurnStatus';
 import { financialChatProductName, readFinancialChatIdentity } from '../models/financialChatIdentity';
@@ -149,8 +152,9 @@ export class FinancialChatClient {
       }
       throw new ApiHttpError('Financial chat ended before a reply arrived.', 500, trace);
     } catch (error) {
-      if (error instanceof ApiHttpError || signal.aborted) throw error;
-      throw new ApiHttpError('Financial chat could not read the reply.', 500, trace);
+      if (error instanceof ApiHttpError || error instanceof AppError || signal.aborted) throw error;
+      const failure = requestFailureToAppError(error, await isDeviceOffline());
+      throw new AppError(failure.kind, { referenceId: trace });
     } finally {
       try { await reader.cancel(); } catch { /* Already disconnected. */ }
       reader.releaseLock();

@@ -1,3 +1,4 @@
+import { errorMessageOf } from '../../../shared/errors/errors';
 import { useCallback, useRef, useState } from 'react';
 import { useLoadBoundary } from '../../../shared/feedback/useLoadBoundary';
 import { canFinalizeBudget } from './budgetMutationRules';
@@ -68,8 +69,8 @@ export function useBudgetsOverviewViewModel(client: IBudgetsApiClient, savedBudg
       }));
       await state.refresh();
       return true;
-    } catch {
-      setActionError('Couldn’t finalize the budget. Try again.');
+    } catch (error) {
+      setActionError(errorMessageOf(error, 'Couldn’t finalize the budget. Try again.'));
       return false;
     } finally {
       finalizing.current = false;

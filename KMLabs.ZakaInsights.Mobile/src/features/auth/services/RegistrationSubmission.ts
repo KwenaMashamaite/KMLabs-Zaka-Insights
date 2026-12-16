@@ -37,7 +37,7 @@ export async function registerPasswordAccount(
   onVerificationRequired: (params: { email: string }) => void,
 ): Promise<void> {
   await register(request, signal);
-  onVerificationRequired({ email: request.email });
+  if (!signal.aborted) onVerificationRequired({ email: request.email });
 }
 
 /** Provides customer-facing guidance for registration failures. */

@@ -73,7 +73,7 @@ test('breakdown retries the same category, month and accounts and retains the pr
   await controller.activate();
   await controller.refresh();
   assert.deepEqual(controller.getSnapshot().data, rows.slice(0, 3));
-  assert.equal(controller.getSnapshot().failure.kind, 'connection');
+  assert.equal(controller.getSnapshot().failure.kind, 'network');
   await controller.refresh();
   assert.equal(controller.getSnapshot().failure, null);
   assert.deepEqual(calls[0], calls[1]);

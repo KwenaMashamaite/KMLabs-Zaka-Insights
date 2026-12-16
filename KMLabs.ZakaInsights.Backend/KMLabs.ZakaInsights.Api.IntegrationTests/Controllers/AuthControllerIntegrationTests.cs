@@ -3,6 +3,7 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using KMLabs.ZakaInsights.Api.IntegrationTests.Support;
 using KMLabs.ZakaInsights.Api.Models;
+using KMLabs.ZakaInsights.Application.Security;
 using KMLabs.ZakaInsights.DataAccess.Auth.Entities;
 using KMLabs.ZakaInsights.DTOs.Auth;
 using Microsoft.EntityFrameworkCore;
@@ -614,6 +615,121 @@ internal sealed class AuthControllerIntegrationTests
         Assert.That(
             (await _client.SendAsync(profileRequest)).StatusCode,
             Is.EqualTo(HttpStatusCode.Unauthorized));
+    }
+
+    [Test]
+    public async Task MobileRefresh_WithExpiredBearer_RenewsAccountWithoutAWebToken()
+    {
+        var original = await RegisterMobileUserAsync();
+        await AssertBearerLifetimeAsync(original.AccessToken, TimeSpan.FromMinutes(2), original.ExpiresAt);
+        await _factory.QueryDatabaseAsync(async database =>
+        {
+            var access = await database.AccessTokens.SingleAsync();
+            access.ExpiresAt = DateTime.UtcNow.AddMinutes(-1);
+            return await database.SaveChangesAsync();
+        });
+
+        using var expiredRequest = AuthorizedRequest(HttpMethod.Get, "/api/auth/profile", original.AccessToken);
+        Assert.That((await _client.SendAsync(expiredRequest)).StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
+        using var renewedResponse = await _client.PostAsJsonAsync(
+            "/api/auth/mobile/refresh", new RefreshTokenRequest(original.RefreshToken));
+        Assert.That(renewedResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+
+        var replacement = (await ReadAsync<MobileAuthTokenResponse>(renewedResponse)).Data!;
+        await AssertBearerLifetimeAsync(replacement.AccessToken, TimeSpan.FromMinutes(2), replacement.ExpiresAt);
+        using var protectedRequest = AuthorizedRequest(HttpMethod.Get, "/api/auth/profile", replacement.AccessToken);
+        var protectedResponse = await _client.SendAsync(protectedRequest);
+        var person = (await ReadAsync<AuthProfile>(protectedResponse)).Data!;
+        Assert.Multiple(() =>
+        {
+            Assert.That(protectedResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+            Assert.That(replacement.AccessToken, Is.Not.EqualTo(original.AccessToken));
+            Assert.That(replacement.RefreshToken, Is.Not.EqualTo(original.RefreshToken));
+            Assert.That(replacement.RefreshExpiresAt, Is.EqualTo(original.RefreshExpiresAt));
+            Assert.That(person.Email, Is.EqualTo(Email));
+            Assert.That(person.Id, Is.EqualTo(original.Profile.Id));
+        });
+    }
+
+    [Test]
+    public async Task MobileLogout_WithRetiredCredential_RevokesReplacementWithoutChangingWebContract()
+    {
+        var webBearer = await RegisterVerifiedUserAsync();
+        await AssertBearerLifetimeAsync(webBearer, TimeSpan.FromMinutes(30));
+        using var login = await _client.PostAsJsonAsync(
+            "/api/auth/mobile/login", new LoginRequest { Email = Email, Password = Password });
+        var challenge = (await ReadAsync<MobileAuthSignInResponse>(login)).Data!;
+        Assert.Multiple(() =>
+        {
+            Assert.That(challenge.RequiresOtp, Is.True);
+            Assert.That(challenge.Token, Is.Null);
+        });
+        using var verified = await _client.PostAsJsonAsync("/api/auth/mobile/verify-sign-in-otp", new VerifySignInOtpRequest
+        {
+            OtpChallengeId = challenge.OtpChallengeId!,
+            Code = DeterministicVerificationCodeService.Code
+        });
+        Assert.That(verified.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        var original = (await ReadAsync<MobileAuthTokenResponse>(verified)).Data!;
+        await AssertBearerLifetimeAsync(original.AccessToken, TimeSpan.FromMinutes(2), original.ExpiresAt);
+        using var rotated = await _client.PostAsJsonAsync(
+            "/api/auth/mobile/refresh", new RefreshTokenRequest(original.RefreshToken));
+        var replacement = (await ReadAsync<MobileAuthTokenResponse>(rotated)).Data!;
+
+        using var signedOut = await _client.PostAsJsonAsync(
+            "/api/auth/mobile/logout", new RefreshTokenRequest(original.RefreshToken));
+        using var expired = await _client.PostAsJsonAsync(
+            "/api/auth/mobile/refresh", new RefreshTokenRequest(replacement.RefreshToken));
+        using var mobileProfile = AuthorizedRequest(HttpMethod.Get, "/api/auth/profile", replacement.AccessToken);
+        using var webProfile = AuthorizedRequest(HttpMethod.Get, "/api/auth/profile", webBearer);
+        var mobileResponse = await _client.SendAsync(mobileProfile);
+        var webResponse = await _client.SendAsync(webProfile);
+        Assert.Multiple(() =>
+        {
+            Assert.That(signedOut.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+            Assert.That(expired.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
+            Assert.That(mobileResponse.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
+            Assert.That(webResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        });
+    }
+
+    [Test]
+    public async Task MobileGoogleRegisterAndSignIn_IssueTwoMinuteBearers()
+    {
+        var request = new GoogleLoginRequest { IdToken = "valid-google-token" };
+        using var register = await _client.PostAsJsonAsync("/api/auth/mobile/google/register", request);
+        Assert.That(register.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+
+        var created = (await ReadAsync<MobileAuthSignInResponse>(register)).Data!.Token!;
+        await AssertBearerLifetimeAsync(created.AccessToken, TimeSpan.FromMinutes(2), created.ExpiresAt);
+
+        using var signIn = await _client.PostAsJsonAsync("/api/auth/mobile/google", request);
+        Assert.That(signIn.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+
+        var signedIn = (await ReadAsync<MobileAuthSignInResponse>(signIn)).Data!.Token!;
+        await AssertBearerLifetimeAsync(signedIn.AccessToken, TimeSpan.FromMinutes(2), signedIn.ExpiresAt);
+    }
+
+    private async Task AssertBearerLifetimeAsync(string bearer, TimeSpan lifetime, DateTime? reportedExpiry = null)
+    {
+        var hash = TokenHasher.Hash(bearer);
+        var token = await _factory.QueryDatabaseAsync(db =>
+            db.AccessTokens.AsNoTracking().SingleAsync(item => item.TokenHash == hash));
+        Assert.That(token.ExpiresAt - token.CreatedAt, Is.EqualTo(lifetime));
+        if (reportedExpiry.HasValue)
+        {
+            Assert.That(token.ExpiresAt, Is.EqualTo(reportedExpiry.Value));
+        }
+    }
+
+    private async Task<MobileAuthTokenResponse> RegisterMobileUserAsync()
+    {
+        Assert.That((await RegisterAsync()).StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        using var verified = await _client.PostAsJsonAsync("/api/auth/mobile/verify-email",
+            new VerifyEmailRequest { Email = Email, Code = DeterministicVerificationCodeService.Code });
+        Assert.That(verified.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+
+        return (await ReadAsync<MobileAuthTokenResponse>(verified)).Data!;
     }
 
     private Task<HttpResponseMessage> RegisterAsync(string name = "Jane") =>

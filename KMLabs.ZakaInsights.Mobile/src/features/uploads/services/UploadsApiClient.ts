@@ -1,5 +1,5 @@
 import { ApiHttpClient } from '../../../shared/http/ApiHttpClient';
-import { ApiHttpError } from '../../../shared/http/ApiHttpError';
+import { ApiHttpError, AppError, errorFromHttpStatus, safeServerMessage, toAppError } from '../../../shared/http/ApiHttpError';
 import { ApiHttpResponse } from '../../../shared/http/models/ApiHttpResponse';
 import { DocumentPasswordStatus, UpdateDocumentPasswordRequest, UploadApiResponse, UploadFile, UploadFileResult, UploadMode } from '../models/UploadApiTypes';
 import { IUploadsApiClient } from './IUploadsApiClient';
@@ -11,7 +11,7 @@ export class UploadsApiError extends Error {
   public readonly statusCode: number;
 
   public constructor(message: string, statusCode: number) {
-    super(message);
+    super(statusCode >= 400 ? errorFromHttpStatus(statusCode, message).message : safeServerMessage(message) ?? 'The request could not be completed.');
     this.name = 'UploadsApiError';
     this.statusCode = statusCode;
   }
@@ -61,7 +61,7 @@ export class UploadsApiClient implements IUploadsApiClient {
 
       return payload;
     } catch (error) {
-      if (error instanceof Error && error.name === 'AbortError') {
+      if (error instanceof AppError || (error instanceof Error && error.name === 'AbortError')) {
         throw error;
       }
 
@@ -73,7 +73,7 @@ export class UploadsApiClient implements IUploadsApiClient {
         throw new UploadsApiError(error.message, error.statusCode);
       }
 
-      throw new UploadsApiError('The upload request could not be completed.', 0);
+      throw toAppError(error);
     }
   }
 
@@ -90,7 +90,7 @@ export class UploadsApiClient implements IUploadsApiClient {
 
       return payload;
     } catch (error) {
-      if (error instanceof Error && error.name === 'AbortError') {
+      if (error instanceof AppError || (error instanceof Error && error.name === 'AbortError')) {
         throw error;
       }
 
@@ -102,7 +102,7 @@ export class UploadsApiClient implements IUploadsApiClient {
         throw new UploadsApiError(error.message, error.statusCode);
       }
 
-      throw new UploadsApiError('The file could not be imported.', 0);
+      throw toAppError(error);
     }
   }
 

@@ -1,3 +1,4 @@
+import { useSessionInteraction } from '../interaction/SessionActivity';
 import { ReactNode, Ref, useState } from 'react';
 import { StyleProp, StyleSheet, TextInput, TextInputProps, TextStyle } from 'react-native';
 import { useAppTheme } from '../../theme/AppThemeProvider';
@@ -17,9 +18,10 @@ interface TextFieldProps extends Omit<TextInputProps, 'style'> {
 
 export function TextField({
   label, error, disabled = false, leadingIcon, trailing, inputStyle, editable = true,
-  onFocus, onBlur, accessibilityLabel, multiline, inputRef, ...inputProps
+  onFocus, onBlur, onChangeText, onKeyPress, accessibilityLabel, multiline, inputRef, ...inputProps
 }: TextFieldProps) {
   const { colors } = useAppTheme();
+  const recordInteraction = useSessionInteraction();
   const [focused, setFocused] = useState(false);
   const unavailable = disabled || !editable;
 
@@ -37,6 +39,8 @@ export function TextField({
           setFocused(false);
           onBlur?.(event);
         }}
+        onChangeText={(text) => { recordInteraction(); onChangeText?.(text); }}
+        onKeyPress={(event) => { recordInteraction(); onKeyPress?.(event); }}
         onFocus={(event) => {
           setFocused(true);
           onFocus?.(event);

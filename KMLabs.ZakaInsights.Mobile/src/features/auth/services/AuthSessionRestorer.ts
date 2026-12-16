@@ -1,44 +1,27 @@
 import { createAuthenticatedApiHttpClient } from '../../../shared/http/apiHttpClientFactory';
-import { ApiResponse, AuthProfile } from '../models/AuthApiTypes';
-import { AuthSession } from '../models/AuthSession';
-import { authTokenStore } from './AuthTokenStore';
-import { isAuthProfile, restoreAuthSession } from './restoreAuthSession';
+import { AppError } from '../../../shared/errors/AppError';
+import { errorFromHttpStatus } from '../../../shared/errors/errors';
+import type { ApiResponse, AuthProfile } from '../models/AuthApiTypes';
+import { SESSION_VALIDATION_TIMEOUT_MS, withAuthNetworkDeadline } from './authLifecycle';
+import { isAuthProfile } from './restoreAuthSession';
 
-const verificationTimeoutMs = 15000;
-
-async function verifyProfile(accessToken: string): Promise<AuthProfile | null> {
+export async function verifyAuthProfile(accessToken: string, signal: AbortSignal): Promise<AuthProfile> {
   const client = createAuthenticatedApiHttpClient(accessToken);
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), verificationTimeoutMs);
+  return withAuthNetworkDeadline(async (requestSignal) => {
+    const response = await client.request('/api/auth/profile', 'GET', undefined, requestSignal);
+    // A rejected refresh is handled by the session owner. A second 401 from the
+    // profile endpoint alone does not prove that the newly rotated credential is invalid.
+    if (response.status === 401) throw new AppError('server', {
+      status: 401, safeMessage: 'Sign-in could not be confirmed. Try again.',
+    });
+    if (!response.ok) throw errorFromHttpStatus(response.status);
 
-  try {
-    const response = await client.request('/api/auth/profile', 'GET', undefined, controller.signal);
-
-    if (response.status === 401 || response.status === 403) {
-      return null;
+    try {
+      const payload = JSON.parse(response.body.replace(/^\uFEFF/, '').trim()) as ApiResponse<unknown>;
+      if (payload.success && isAuthProfile(payload.data)) return payload.data;
+    } catch {
+      // Invalid response, not a connectivity problem or a definitive session rejection.
     }
-
-    if (!response.ok) {
-      throw new Error('The session could not be verified.');
-    }
-
-    const payload = JSON.parse(response.body.replace(/^\uFEFF/, '').trim()) as ApiResponse<unknown>;
-
-    if (!payload.success || !isAuthProfile(payload.data)) {
-      throw new Error('The session could not be verified.');
-    }
-
-    return payload.data;
-  } finally {
-    clearTimeout(timeout);
-  }
-}
-
-export function restoreSavedSession(): Promise<AuthSession | null> {
-  return restoreAuthSession({
-    read: () => authTokenStore.read(),
-    clear: () => authTokenStore.clear(),
-    verify: verifyProfile,
-    now: Date.now,
-  });
+    throw new AppError('server');
+  }, SESSION_VALIDATION_TIMEOUT_MS, signal);
 }

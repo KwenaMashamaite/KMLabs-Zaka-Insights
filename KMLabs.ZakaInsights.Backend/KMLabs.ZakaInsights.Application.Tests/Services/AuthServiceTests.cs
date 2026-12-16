@@ -1,5 +1,6 @@
 using KMLabs.ZakaInsights.Application.Exceptions;
 using KMLabs.ZakaInsights.Application.Interfaces;
+using KMLabs.ZakaInsights.Application.Models;
 using KMLabs.ZakaInsights.Application.Options;
 using KMLabs.ZakaInsights.Application.Security;
 using KMLabs.ZakaInsights.Application.Services;
@@ -290,6 +291,32 @@ public sealed class AuthServiceTests
             Assert.That(result.RequiresOtp, Is.False);
             Assert.That(result.Token, Is.Not.Null);
             Assert.That(_db.AccessTokens.Count(), Is.EqualTo(1));
+        });
+    }
+
+    [Test]
+    public async Task LoginAsync_WhenOtpDisabled_UsesClientSpecificAccessTokenLifetime()
+    {
+        var user = CreateUser();
+        _db.Users.Add(user);
+        await _db.SaveChangesAsync();
+        _passwordHasher.VerifyPassword(user, "password-hash", Password).Returns(true);
+        _service = CreateService(otpVerificationEnabled: false);
+        var request = new LoginRequest { Email = Email, Password = Password };
+
+        var legacy = (await _service.LoginAsync(request)).Token!;
+        var mobile = (await _service.LoginAsync(request, AuthClient.Mobile, CancellationToken.None)).Token!;
+
+        var legacyHash = TokenHasher.Hash(legacy.AccessToken);
+        var mobileHash = TokenHasher.Hash(mobile.AccessToken);
+        var storedLegacy = await _db.AccessTokens.SingleAsync(item => item.TokenHash == legacyHash);
+        var storedMobile = await _db.AccessTokens.SingleAsync(item => item.TokenHash == mobileHash);
+        Assert.Multiple(() =>
+        {
+            Assert.That(storedLegacy.ExpiresAt - storedLegacy.CreatedAt, Is.EqualTo(TimeSpan.FromMinutes(30)));
+            Assert.That(storedLegacy.ExpiresAt, Is.EqualTo(legacy.ExpiresAt));
+            Assert.That(storedMobile.ExpiresAt - storedMobile.CreatedAt, Is.EqualTo(TimeSpan.FromMinutes(2)));
+            Assert.That(storedMobile.ExpiresAt, Is.EqualTo(mobile.ExpiresAt));
         });
     }
 

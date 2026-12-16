@@ -1,3 +1,5 @@
+import { ErrorNotice } from '../../../shared/feedback/ErrorNotice';
+import { errorMessageOf } from '../../../shared/errors/errors';
 import { usePreventRemove } from '@react-navigation/native';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
@@ -32,7 +34,7 @@ export function BudgetReportEmailAction({ client, document }: { client: BudgetRe
       if (!controller.signal.aborted) { setQueued(true); setConfirm(false); }
     } catch (failure) {
       if (!controller.signal.aborted) setError(failure instanceof BudgetReportEmailError ? failure.message
-        : 'Couldn’t confirm the email was queued. Check your connection and inbox before trying again.');
+        : errorMessageOf(failure, 'Couldn’t confirm the email was queued. Check your inbox before trying again.'));
     } finally {
       flight.current = undefined;
       if (!controller.signal.aborted) setBusy(false);
@@ -43,8 +45,8 @@ export function BudgetReportEmailAction({ client, document }: { client: BudgetRe
   return <View style={{ gap: spacing.sm }}>
     {queued ? <FeedbackNotice title="Email queued" message="The report was accepted for delivery to your registered email address." tone="success"
       actionLabel="Dismiss" onAction={() => setQueued(false)} /> : null}
-    {capability.failure ? <FeedbackNotice title="Couldn’t verify report email availability" tone="warning" actionLabel="Try again"
-      onAction={() => { void capability.refresh(); }} /> : null}
+    {capability.failure ? <ErrorNotice title="Couldn’t verify report email availability" error={capability.failure}
+      busy={capability.activity !== 'idle'} onRetry={() => { void capability.refresh(); }} /> : null}
     {capability.data === true && !capability.failure ? <ActionButton label={document ? 'Email budget report' : 'Email current budget progress'}
       variant="secondary" disabled={busy || queued || capability.activity !== 'idle'}
       onPress={() => { setError(undefined); setConfirm(true); }} /> : null}

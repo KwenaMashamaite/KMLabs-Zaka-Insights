@@ -51,9 +51,7 @@ export function SalaryDocumentView({ client, navigation, paySlip, passwordClient
       <LoadBoundary state={state} loadingLabel="Loading the original payslip PDF" failureTitle="Couldn’t open the PDF"
         empty={state.data?.kind === 'missing'} emptyTitle="Payslip PDF unavailable"
         emptyMessage="Re-import the original payslip if the retained PDF is missing." onRetry={refresh}>
-        {state.data?.kind === 'denied' ? (
-          <FeedbackNotice title="You don’t have access to this document" message="Return to your payslips and select an available PDF." variant="panel" />
-        ) : state.data?.kind === 'password' ? (
+        {state.data?.kind === 'password' ? (
           <FeedbackNotice title="Document password required" message="Set a document password before opening stored documents."
             variant="panel" actionLabel="Set document password" onAction={() => setSheet('password')} />
         ) : state.data?.kind === 'ready' ? (

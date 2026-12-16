@@ -1,3 +1,6 @@
+import { ErrorNotice } from '../../../shared/feedback/ErrorNotice';
+import { toAppError } from '../../../shared/errors/errors';
+import type { AppError } from '../../../shared/errors/AppError';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Screen } from '../../../shared/components/Screen';
@@ -18,10 +21,10 @@ export function AgentToolPermissionsView({ client, onBack }: { client: SettingsR
   const request = useRef<AbortController | undefined>(undefined);
   const [open, setOpen] = useState('');
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState(false);
+  const [error, setError] = useState<AppError>();
   const load = useCallback((signal: AbortSignal) => client.getAgentToolPermissions(signal), [client]);
   const state = useLoadBoundary('agent-tool-permissions', load);
-  const refresh = () => { if (!request.current) { setError(false); void state.refresh(); } };
+  const refresh = () => { if (!request.current) { setError(undefined); void state.refresh(); } };
   useEffect(() => () => request.current?.abort(), []);
 
   async function save(capability: string, area: AgentSubAreaPermission,
@@ -30,15 +33,15 @@ export function AgentToolPermissionsView({ client, onBack }: { client: SettingsR
     const controller = new AbortController();
     request.current = controller;
     setSaving(true);
-    setError(false);
+    setError(undefined);
     try {
       const result = await client.getAgentToolPermissions(controller.signal, { capabilities: [{ key: capability, subAreas: [{
         key: area.key, canRead: change.canRead ?? area.canRead, canWrite: change.canWrite ?? area.canWrite,
         operations: change.operation ? [change.operation] : [],
       }] }] });
       if (!controller.signal.aborted) state.updateData(() => result);
-    } catch {
-      if (!controller.signal.aborted) setError(true);
+    } catch (cause) {
+      if (!controller.signal.aborted) setError(toAppError(cause));
     } finally {
       request.current = undefined;
       if (!controller.signal.aborted) setSaving(false);
@@ -50,13 +53,13 @@ export function AgentToolPermissionsView({ client, onBack }: { client: SettingsR
       <View style={styles.label}><Text style={[typography.body, { color: colors.text }]}>{label}</Text>
         {hint ? <Text style={[typography.caption, { color: colors.muted }]}>{hint}</Text> : null}</View>
       <Toggle accessibilityLabel={label} accessibilityHint={hint} value={value}
-        disabled={saving || blocked || !!state.failure || error} onValueChange={onChange} />
+        disabled={saving || blocked || !!state.failure || !!error} onValueChange={onChange} />
     </View>
   );
 
   return <Screen backdrop="home" header={<ScreenHeader eyebrow="AI preferences" title="Chat tool permissions" description="Choose what the chat assistant can see and do." onBack={onBack} />}>
     <FeedbackNotice title="Control what Financial Chat can access" message="Read and Write apply to each area. Individual operations can be turned off underneath them." tone="info" />
-    {error ? <FeedbackNotice title="Couldn’t save tool permissions" actionLabel="Refresh" onAction={refresh} /> : null}
+    {error ? <ErrorNotice error={error} title="Couldn’t save permissions" detail="Review the current permissions before trying again." /> : null}
     <LoadBoundary state={state} loadingLabel="Loading chat tool permissions" failureTitle="Tool permissions unavailable"
       empty={!state.data?.capabilities.length} emptyTitle="No tool permissions"
       emptyMessage="No financial tool controls are available." onRetry={refresh}>

@@ -14,6 +14,7 @@ const editor = (id: SettingsEditorId, section: string, label: string, detail: st
   ({ label, section, detail, destination: { type: 'editor', id }, feature });
 
 const results: Result[] = [
+  { label: 'Inactivity timeout', section: 'App timeout', detail: 'Automatic sign-out session idle expiration inactivity duration', destination: { type: 'section', id: 'session' } },
   { label: 'App theme', section: 'Appearance', detail: 'Light dark follow device system appearance', destination: { type: 'section', id: 'appearance' } },
   { label: 'Document password', section: 'Document security', detail: 'Change reset recovery PDF protection OTP', destination: { type: 'section', id: 'security' } },
   { label: 'Personal access tokens', section: 'API access', detail: 'PAT API create revoke replace integrations', destination: { type: 'tokens' } },

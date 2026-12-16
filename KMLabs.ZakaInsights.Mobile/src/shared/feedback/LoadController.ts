@@ -1,18 +1,13 @@
-export interface LoadFailure {
-  kind: 'connection' | 'request';
+import type { AppError } from '../errors/AppError.ts';
+import { toAppError } from '../errors/errors.ts';
+
+export type LoadFailure = AppError;
+export const classifyLoadFailure = toAppError;
+
+/** Automatically retry reads blocked by a connection problem, only on a real reconnect. */
+export function shouldRecoverRead<T>(state: LoadSnapshot<T>): boolean {
+  return state.activity === 'idle' && (state.failure?.kind === 'offline' || state.failure?.kind === 'network');
 }
-
-export function classifyLoadFailure(error: unknown): LoadFailure {
-  if (error instanceof TypeError || (
-    typeof error === 'object' && error !== null && 'statusCode' in error && error.statusCode === 0
-  )) {
-    return { kind: 'connection' };
-  }
-
-  return { kind: 'request' };
-}
-
-
 
 export type LoadActivity = 'idle' | 'initial' | 'refresh' | 'revalidate';
 export type LoadOperation<T> = (signal: AbortSignal, previous: T | undefined) => Promise<T>;
@@ -83,6 +78,10 @@ export class LoadController<T> {
     return this.start('refresh');
   };
 
+  public reconnect = (): Promise<void> => {
+    return this.active && shouldRecoverRead(this.snapshot) ? this.start('revalidate') : Promise.resolve();
+  };
+
   private start(reason: 'refresh' | 'revalidate'): Promise<void> {
     if (this.flight) {
       if (reason === 'refresh' && this.snapshot.data !== undefined && this.snapshot.activity !== 'refresh') {
@@ -109,14 +108,15 @@ export class LoadController<T> {
       } catch (error) {
         if (this.flight === flight) {
           this.flight = null;
-          this.publish({ data: previous, failure: classifyLoadFailure(error), activity: 'idle' });
+          const failure = classifyLoadFailure(error);
+          this.publish({ data: previous, failure: failure.kind === 'cancelled' ? this.snapshot.failure : failure, activity: 'idle' });
         }
       }
     });
 
     this.publish({
       data: previous,
-      failure: null,
+      failure: this.snapshot.failure,
       activity: previous === undefined ? 'initial' : reason,
     });
     return flight.promise;

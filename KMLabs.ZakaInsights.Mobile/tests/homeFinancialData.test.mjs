@@ -190,7 +190,7 @@ test('independent failures retain prior panel data, retry and prevent overlappin
   const refresh = cash.refresh();
   assert.equal(cash.refresh(), refresh);
   await Promise.all([refresh, balance.refresh(), recent.refresh()]);
-  assert.deepEqual(cash.getSnapshot(), { data: previous, failure: { kind: 'connection' }, activity: 'idle' });
+  assert.deepEqual({ ...cash.getSnapshot(), failure: { kind: cash.getSnapshot().failure?.kind } }, { data: previous, failure: { kind: 'network' }, activity: 'idle' });
   assert.equal(balance.getSnapshot().failure, null);
   assert.equal(recent.getSnapshot().data[0].description, 'Groceries');
   assert.equal(calls, 4);

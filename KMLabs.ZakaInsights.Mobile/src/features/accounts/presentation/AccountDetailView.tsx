@@ -1,3 +1,7 @@
+import { errorMessageOf } from '../../../shared/errors/errors';
+import { ErrorNotice } from '../../../shared/feedback/ErrorNotice';
+import { toAppError } from '../../../shared/errors/errors';
+import type { AppError } from '../../../shared/errors/AppError';
 import { FinancialDataRow as Detail } from '../../../shared/components/FinancialDataRow';
 import { usePreventRemove } from '@react-navigation/native';
 import { ConfirmationSheet } from '../../../shared/components/ConfirmationSheet';
@@ -38,7 +42,7 @@ export function AccountDetailView({ identity, client, writer, onBack, onCredit, 
   const [saving, setSaving] = useState(false);
   const [removeOpen, setRemoveOpen] = useState(false);
   const [removing, setRemoving] = useState(false);
-  const [removeFailed, setRemoveFailed] = useState(false);
+  const [removeFailed, setRemoveFailed] = useState<AppError>();
   const [removed, setRemoved] = useState(false);
   const inFlight = useRef<AbortController | null>(null);
   useEffect(() => () => inFlight.current?.abort(), []);
@@ -61,8 +65,8 @@ export function AccountDetailView({ identity, client, writer, onBack, onCredit, 
     try {
       const saved = await writer.rename(account, draft, controller.signal);
       if (!controller.signal.aborted) { state.updateData(() => saved); setDraft(undefined); }
-    } catch {
-      if (!controller.signal.aborted) setFailure('Could not save the account name. Check your connection and try again.');
+    } catch (error) {
+      if (!controller.signal.aborted) setFailure(errorMessageOf(error, 'Couldn’t save the account name.'));
     } finally {
       inFlight.current = null;
       if (!controller.signal.aborted) setSaving(false);
@@ -78,12 +82,12 @@ export function AccountDetailView({ identity, client, writer, onBack, onCredit, 
     const controller = new AbortController();
     inFlight.current = controller;
     setRemoving(true);
-    setRemoveFailed(false);
+    setRemoveFailed(undefined);
     try {
       await writer.remove(account, controller.signal);
       if (!controller.signal.aborted) { setRemoved(true); setRemoveOpen(false); }
-    } catch {
-      if (!controller.signal.aborted) setRemoveFailed(true);
+    } catch (cause) {
+      if (!controller.signal.aborted) setRemoveFailed(toAppError(cause));
     } finally {
       inFlight.current = null;
       if (!controller.signal.aborted) setRemoving(false);
@@ -111,7 +115,7 @@ export function AccountDetailView({ identity, client, writer, onBack, onCredit, 
         <ActionButton label="Statement history" variant="secondary" disabled={removing} onPress={() => onStatements(identity)} />
         <ActionButton label="Edit account" variant="secondary" disabled={removing} onPress={() => setDraft(account.name)} />
         <ActionButton label="Delete imported account" variant="danger" disabled={saving || removing || removed || state.activity !== 'idle' || !!state.failure}
-          onPress={() => { setRemoveFailed(false); setRemoveOpen(true); }} />
+          onPress={() => { setRemoveFailed(undefined); setRemoveOpen(true); }} />
       </View> : null}
     </LoadBoundary>
     {account && removeOpen ? <ConfirmationSheet visible title="Delete imported account?" danger busy={removing}
@@ -119,7 +123,7 @@ export function AccountDetailView({ identity, client, writer, onBack, onCredit, 
       confirmLabel={removeFailed ? 'Retry deletion' : 'Delete account'}
       onCancel={() => { if (!inFlight.current) setRemoveOpen(false); }} onConfirm={() => { void remove(); }}>
       <FeedbackNotice title="This can’t be undone" tone="warning" message="This removes the imported account, its transactions, retained statement PDFs and related savings data from ZakaInsights. It doesn’t close your bank account." />
-      {removeFailed ? <FeedbackNotice title="Couldn’t confirm removal" message="The account is still shown. Check your connection and try again." /> : null}
+      {removeFailed ? <ErrorNotice error={removeFailed} title="Couldn’t confirm removal" detail="The account is still shown. Refresh before trying again." /> : null}
     </ConfirmationSheet> : null}
     {draft !== undefined && account ? <BottomSheet visible title="Edit account" onClose={close}
       footer={<ConfirmationActions confirmLabel={failure ? 'Try again' : 'Save name'} onCancel={close}

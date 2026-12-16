@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import { AuthApiError } from '../services/AuthApiClient';
+import { authRequestFailure, authRequestWasCancelled } from '../services/authRequestFailure';
 import {
   VerificationFeedback, VerificationOperation, VerificationRequestGate, VerificationSessionError, verificationFailure,
 } from '../services/verificationCode';
@@ -33,15 +33,12 @@ export function useVerificationRequestState() {
           try {
             await request(signal);
           } catch (error) {
-            if (error instanceof Error && error.name === 'AbortError') {
-              throw error;
-            }
-
-            setFeedback(verificationFailure(
-              operation,
-              error instanceof AuthApiError ? error.statusCode : undefined,
-              error instanceof VerificationSessionError,
-            ));
+            if (authRequestWasCancelled(error, signal)) return;
+            const failure = authRequestFailure(error);
+            const acceptedCode = error instanceof VerificationSessionError;
+            setFeedback(acceptedCode || failure.status === 400
+              ? verificationFailure(operation, failure.status, acceptedCode)
+              : { title: failure.title, message: failure.message });
           }
         });
       } finally {

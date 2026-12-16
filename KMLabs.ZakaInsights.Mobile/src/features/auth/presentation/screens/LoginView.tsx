@@ -17,7 +17,7 @@ import { AuthStackNavigation } from '../../models/AuthNavigation';
 import { useGoogleAuth } from '../../viewmodels/useGoogleAuth';
 import { useLoginViewModel } from '../../viewmodels/useLoginViewModel';
 
-export function LoginView({ colors, styles, themeMode, onAuthenticated }: AuthenticatedScreenProps) {
+export function LoginView({ colors, styles, themeMode, onAuthenticated, signInNotice }: AuthenticatedScreenProps & { signInNotice?: string }) {
   const navigation = useNavigation<AuthStackNavigation>();
   const viewModel = useLoginViewModel({ navigation, onAuthenticated });
   const googleAuth = useGoogleAuth();
@@ -58,6 +58,7 @@ export function LoginView({ colors, styles, themeMode, onAuthenticated }: Authen
       <LoginHeader colors={colors} onBack={viewModel.goBack} />
       <ScreenHeading title="Sign in" description="Sign in to access your imported records and plans." />
       <View style={styles.form}>
+        <AuthMessage message={signInNotice} styles={styles} type="notice" />
         <TextField
           autoCapitalize="none"
           autoComplete="username"
@@ -107,6 +108,10 @@ export function LoginView({ colors, styles, themeMode, onAuthenticated }: Authen
           label={viewModel.isBusy && !googleBusy ? 'Signing in...' : 'Sign in'}
           onPress={() => { void viewModel.submit(); }}
         />
+        {signInNotice && viewModel.hasSavedBiometricSignIn ? (
+          <ActionButton label="Sign in with biometrics" variant="secondary" disabled={busy}
+            onPress={() => { void viewModel.signInWithBiometrics(); }} />
+        ) : null}
         <View style={local.divider}>
           <View style={[local.line, { backgroundColor: colors.softBorder }]} />
           <Text style={[typography.caption, { color: colors.quiet }]}>or</Text>

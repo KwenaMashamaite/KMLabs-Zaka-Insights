@@ -1,3 +1,4 @@
+import { ErrorNotice } from '../../../shared/feedback/ErrorNotice';
 import { AgentToolPermissionsView } from './AgentToolPermissionsView';
 import { searchIndividualSettings } from '../viewmodels/settingsSearch';
 import { BottomSheet } from '../../../shared/components/BottomSheet';
@@ -12,7 +13,7 @@ import { Screen } from '../../../shared/components/Screen';
 import { ScreenHeader } from '../../../shared/components/ScreenHeader';
 import { SearchField } from '../../../shared/components/SearchField';
 import { SheetAction } from '../../../shared/components/SheetAction';
-import { FeedbackNotice, loadFailureCopy } from '../../../shared/feedback/FeedbackNotice';
+import { FeedbackNotice } from '../../../shared/feedback/FeedbackNotice';
 import { LoadBoundary } from '../../../shared/feedback/LoadBoundary';
 import { useLoadBoundary } from '../../../shared/feedback/useLoadBoundary';
 import { useLoadRefreshControl } from '../../../shared/feedback/useLoadRefreshControl';
@@ -42,8 +43,8 @@ export function SettingsWorkspace({ client, onBack, onOpen, onEditor, onTokenSea
       refreshControl={refreshControl}>
       <View style={styles.stack}>
         <SearchField placeholder="Search settings" value={query} onChangeText={setQuery} />
-        {state.failure ? <FeedbackNotice title={state.data ? 'Couldn’t refresh settings' : 'Some settings are unavailable'}
-          message={loadFailureCopy(state.failure, !!state.data)} actionLabel="Try again" onAction={refresh} /> : null}
+        {state.failure ? <ErrorNotice error={state.failure} title="Some settings are unavailable" retained={!!state.data}
+          busy={state.activity !== 'idle'} onRetry={refresh} /> : null}
         {state.activity === 'initial' ? <FeedbackNotice title="Checking optional settings…" tone="info" busy compact /> : null}
         {query.trim() ? matches.map(({ label, section, detail, destination }) => <SheetAction key={section + label}
           icon="search" label={label} hint={section + ' · ' + detail} onPress={() => {
@@ -52,10 +53,10 @@ export function SettingsWorkspace({ client, onBack, onOpen, onEditor, onTokenSea
             else onTokenSearch();
           }} />) : null}
         {(!query.trim() || !matches.length ? sections : []).map((section) => <Panel key={section.id} style={styles.stack}>
-          <SheetAction icon={section.id === 'security' ? 'lock' : section.id === 'notifications' ? 'mail' : section.id === 'financial' ? 'wallet' : section.id === 'reports' ? 'receipt' : 'info'} label={section.title} hint={query.trim() ? section.options.map(({ label }) => label).join(' · ') : section.summary}
+          <SheetAction icon={section.id === 'session' ? 'history' : section.id === 'security' ? 'lock' : section.id === 'notifications' ? 'mail' : section.id === 'financial' ? 'wallet' : section.id === 'reports' ? 'receipt' : 'info'} label={section.title} hint={query.trim() ? section.options.map(({ label }) => label).join(' · ') : section.summary}
             onPress={() => onOpen(section.id, [...features])} />
         </Panel>)}
-        {!sections.length && !matches.length ? <FeedbackNotice title="No matching settings" message="Try searching for a section or a setting name."
+        {!state.failure && !sections.length && !matches.length ? <FeedbackNotice title="No matching settings" message="Try searching for a section or a setting name."
           tone="info" variant="panel" actionLabel="Clear search" onAction={() => setQuery('')} /> : null}
       </View>
     </Screen>

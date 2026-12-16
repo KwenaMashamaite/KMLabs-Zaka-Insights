@@ -121,7 +121,7 @@ test('refresh preserves scoped query and last good data on failure, guards overl
   await refresh;
   assert.equal(calls.length, 2);
   assert.equal(controller.getSnapshot().data, before);
-  assert.equal(controller.getSnapshot().failure.kind, 'connection');
+  assert.equal(controller.getSnapshot().failure.kind, 'network');
   assert.deepEqual(searchLedger(controller.getSnapshot().data.transactions, search), [first]);
   assert.deepEqual(calls[1], calls[0]);
   await controller.refresh();

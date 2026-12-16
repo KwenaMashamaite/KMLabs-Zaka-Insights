@@ -1,14 +1,16 @@
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { ActionButton } from '../components/ActionButton';
-import { ControlIcon } from '../components/ControlIcon';
+import { ControlIcon, type ControlIconName } from '../components/ControlIcon';
 import { useAppTheme } from '../../theme/AppThemeProvider';
 import { radius, spacing, typography } from '../../theme/layoutTokens';
 import type { FeedbackTone } from '../../theme/appTheme';
 import type { LoadFailure } from './LoadController';
+import { errorPresentation } from './errorPresentation';
 import { feedbackPresentation } from './feedbackPresentation';
 
 interface FeedbackNoticeProps {
   title: string;
+  icon?: ControlIconName;
   message?: string;
   tone?: FeedbackTone;
   busy?: boolean;
@@ -19,7 +21,7 @@ interface FeedbackNoticeProps {
 }
 
 export function FeedbackNotice({
-  title, message, tone = 'error', variant = 'inline', busy = false, compact = false, actionLabel, onAction,
+  title, message, tone = 'error', variant = 'inline', busy = false, compact = false, actionLabel, onAction, icon: customIcon,
 }: FeedbackNoticeProps) {
   const { colors } = useAppTheme();
   const { foreground, surface, border } = colors.feedback[tone];
@@ -34,7 +36,7 @@ export function FeedbackNotice({
     ]}>
       <View accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
         style={compact ? styles.compactIcon : styles.icon}>
-        {busy ? <ActivityIndicator color={foreground} size="small" /> : <ControlIcon name={icon} color={foreground} />}
+        {busy ? <ActivityIndicator color={foreground} size="small" /> : <ControlIcon name={customIcon ?? icon} color={foreground} />}
       </View>
       <View style={styles.copyGroup}>
         <View accessibilityLiveRegion={liveRegion} accessibilityRole={role} style={styles.copyText}>
@@ -42,7 +44,7 @@ export function FeedbackNotice({
           {message ? <Text style={[styles.copy, { color: foreground }]}>{message}</Text> : null}
         </View>
         {actionLabel && onAction ? (
-          <ActionButton label={actionLabel} onPress={onAction} style={styles.action} variant="secondary" />
+          <ActionButton label={actionLabel} busy={busy} onPress={onAction} style={styles.action} variant="secondary" />
         ) : null}
       </View>
     </View>
@@ -50,15 +52,7 @@ export function FeedbackNotice({
 }
 
 export function loadFailureCopy(failure: LoadFailure, retained: boolean): string {
-  if (failure.kind === 'connection') {
-    return retained
-      ? 'You may be offline. Showing the last loaded results. Check your connection and try again.'
-      : 'Check your connection and try again.';
-  }
-
-  return retained
-    ? 'Showing the last loaded results. Try refreshing again.'
-    : 'Something went wrong. Please try again.';
+  return errorPresentation(failure, undefined, retained).message;
 }
 
 const styles = StyleSheet.create({

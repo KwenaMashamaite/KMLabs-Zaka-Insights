@@ -36,10 +36,16 @@ const sections: SettingDirectoryEntry[] = [
   { id: 'access', title: 'API access', summary: 'Personal access tokens for integrations', description: 'Manage tokens that give integrations access to your budgets.', options: [{ label: 'Personal access tokens' }] },
 ];
 
+const sessionSettingsDirectoryEntry: SettingDirectoryEntry & { description: string } = {
+  id: 'session', title: 'App timeout', summary: 'Inactivity and automatic sign-out',
+  description: 'Choose when inactivity signs you out of this phone.',
+  options: [{ label: 'Inactivity timeout' }],
+};
+
 export function settingsDirectory(query: string, features: ReadonlySet<string>) {
   const terms = query.toLowerCase().trim().split(/\s+/).filter(Boolean);
   const matches = (value: string) => terms.every((term) => value.toLowerCase().includes(term));
-  return sections.flatMap((section) => {
+  return [sessionSettingsDirectoryEntry, ...sections].flatMap((section) => {
     const options = section.options.filter((option) => !option.feature || features.has(option.feature));
     const matched = matches(section.title + ' ' + section.summary) ? options : options.filter(({ label }) => matches(section.title + ' ' + label));
     return matched.length ? [{ ...section, options: matched }] : [];

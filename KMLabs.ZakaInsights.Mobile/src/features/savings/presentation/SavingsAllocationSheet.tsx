@@ -1,3 +1,6 @@
+import { ErrorNotice } from '../../../shared/feedback/ErrorNotice';
+import { toAppError } from '../../../shared/errors/errors';
+import type { AppError } from '../../../shared/errors/AppError';
 import { usePreventRemove } from '@react-navigation/native';
 import { useRef, useState } from 'react';
 import { Text, View } from 'react-native';
@@ -25,7 +28,7 @@ export function SavingsAllocationSheet({ goal, targetId, client, onCancel, onSav
   const [autoCommit, setAutoCommit] = useState(goal.autoCommitAllocations);
   const [draft, setDraft] = useState<Record<number, string>>({});
   const [durable, setDurable] = useState(false);
-  const [error, setError] = useState(false);
+  const [error, setError] = useState<AppError>();
   const flight = useRef(false);
   usePreventRemove(durable, () => {});
   const targets = eligibleAllocationTargets(goal).filter((row) => targetId === undefined || row.id === targetId);
@@ -39,7 +42,7 @@ export function SavingsAllocationSheet({ goal, targetId, client, onCancel, onSav
     if (flight.current || !canSubmit) return;
     flight.current = true;
     setDurable(true);
-    setError(false);
+    setError(undefined);
     try {
       const confirmed = await client.commitAllocation(goal, {
         useAutomaticAllocation: mode === 'automatic',
@@ -47,8 +50,8 @@ export function SavingsAllocationSheet({ goal, targetId, client, onCancel, onSav
         allocations: mode === 'automatic' ? [] : manual.allocations ?? [],
       }, new AbortController().signal);
       onSaved(confirmed);
-    } catch {
-      setError(true);
+    } catch (cause) {
+      setError(toAppError(cause));
     } finally {
       flight.current = false;
       setDurable(false);
@@ -78,9 +81,9 @@ export function SavingsAllocationSheet({ goal, targetId, client, onCancel, onSav
       <Text style={[typography.contentHeading, { color: colors.text }]}>{target.name}</Text>
       <Text style={[typography.body, { color: colors.muted }]}>{money.format(forecast.find((row) => row.targetId === target.id)?.amount ?? 0)} suggested</Text>
     </Panel> : <TextField key={target.id} label={target.name + ' · ' + money.format(target.targetAmount - target.savedAmount) + ' remaining'}
-      keyboardType="decimal-pad" disabled={durable} value={draft[target.id] ?? ''} onChangeText={(value) => { setError(false); setDraft((old) => ({ ...old, [target.id]: value })); }} />)}
+      keyboardType="decimal-pad" disabled={durable} value={draft[target.id] ?? ''} onChangeText={(value) => { setError(undefined); setDraft((old) => ({ ...old, [target.id]: value })); }} />)}
     {mode === 'manual' && manual.error ? <FeedbackNotice title={manual.error} /> : null}
     <Text style={[typography.body, { color: colors.text }]}>Allocated · {money.format(allocated)} · Remaining {money.format(Math.max(0, goal.allocationBudget - allocated))}</Text>
-    {error ? <FeedbackNotice title="Couldn’t confirm this allocation" message="Your entries have been kept. Refresh the goal before retrying if the balance may have changed." /> : null}
+    {error ? <ErrorNotice error={error} title="Couldn’t confirm this allocation" detail="Refresh before retrying to check whether the allocation was applied." /> : null}
   </BottomSheet>;
 }

@@ -1,3 +1,4 @@
+import { AppTimeoutSettings } from '../../settings/presentation/AppTimeoutSettings';
 import { BudgetReportEmailClient } from '../../documents/services/BudgetReportEmailClient';
 import { AccountStatementHistoryView } from '../../accounts/presentation/AccountStatementHistoryView';
 import { AccountStatementPdfView } from '../../accounts/presentation/AccountStatementPdfView';
@@ -125,10 +126,13 @@ export function MoreNavigator({ session, onProfileSaved, onAccountDeleted }: Mor
         onOpen={(id, featureNames) => navigation.navigate('SettingsSection', { id, featureNames })}
         onEditor={(id, featureNames) => navigation.navigate('SettingsEditor', { id, featureNames })}
         onTokenSearch={() => navigation.navigate('PersonalAccessTokens')} />}</Stack.Screen>
-      <Stack.Screen name="SettingsSection">{({ navigation, route }) => route.params.id === 'security'
-        ? <DocumentSecurityView client={passwordClient} onBack={navigation.goBack} /> : <SettingsSection client={settingsClient}
-        id={route.params.id} featureNames={route.params.featureNames} onBack={navigation.goBack}
-        onEdit={(id) => navigation.navigate('SettingsEditor', { id, featureNames: route.params.featureNames })} onTokenAccess={() => navigation.navigate('PersonalAccessTokens')} />}</Stack.Screen>
+      <Stack.Screen name="SettingsSection">{({ navigation, route }) => {
+        if (route.params.id === 'session') return <AppTimeoutSettings onBack={navigation.goBack} />;
+        if (route.params.id === 'security') return <DocumentSecurityView client={passwordClient} onBack={navigation.goBack} />;
+        return <SettingsSection client={settingsClient} id={route.params.id} featureNames={route.params.featureNames} onBack={navigation.goBack}
+          onEdit={(id) => navigation.navigate('SettingsEditor', { id, featureNames: route.params.featureNames })}
+          onTokenAccess={() => navigation.navigate('PersonalAccessTokens')} />;
+      }}</Stack.Screen>
       <Stack.Screen name="PersonalAccessTokens">{({ navigation }) => <PersonalAccessTokensView client={tokenClient} onBack={navigation.goBack} />}</Stack.Screen>
       <Stack.Screen name="SettingsEditor">{({ navigation, route }) => <SettingsEditor client={settingsClient}
         definition={route.params.id === 'reportSections' ? reportSectionPreferences(route.params.featureNames?.includes('AdvancedBudgetReports') === true) : settingsEditors[route.params.id]}

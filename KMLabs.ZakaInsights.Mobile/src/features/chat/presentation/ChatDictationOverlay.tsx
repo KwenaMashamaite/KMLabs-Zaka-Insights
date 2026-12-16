@@ -1,3 +1,4 @@
+import { errorMessageOf } from '../../../shared/errors/errors';
 import { AudioModule, useAudioStream } from 'expo-audio';
 import type { AudioStreamBuffer } from 'expo-audio';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -187,9 +188,8 @@ export function ChatDictationOverlay({ maximumSeconds, client, onClose, onTransc
         pendingWave.current = null;
       }
       setNotice(status === 422 ? 'No speech was detected. Start another recording.'
-        : status === 401 || status === 403 ? 'Your session cannot transcribe audio. Check that you’re signed in.'
         : status === 400 || status === 413 ? 'This recording could not be accepted. Start a shorter recording.'
-        : 'Couldn’t transcribe the recording. Check your connection and retry, or discard it.');
+        : errorMessageOf(error, 'Couldn’t transcribe the recording. Try again or discard it.'));
       update('error');
     } finally {
       if (upload.current === controller) upload.current = null;

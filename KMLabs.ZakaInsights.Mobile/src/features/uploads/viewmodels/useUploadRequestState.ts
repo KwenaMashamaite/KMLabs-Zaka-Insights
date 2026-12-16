@@ -1,3 +1,4 @@
+import { errorMessageOf } from '../../../shared/errors/errors';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 export interface UploadRequestState {
@@ -28,7 +29,7 @@ export function useUploadRequestState(): UploadRequestState & {
         return undefined;
       }
 
-      const message = error instanceof Error ? error.message : 'The upload request could not be completed.';
+      const message = errorMessageOf(error, 'The upload request could not be completed.') || null;
       setState({ isLoading: false, error: message });
       return undefined;
     }

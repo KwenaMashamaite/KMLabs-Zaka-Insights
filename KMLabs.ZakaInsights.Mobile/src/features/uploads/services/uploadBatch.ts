@@ -1,3 +1,4 @@
+import { toAppError, safeServerMessage } from '../../../shared/errors/errors.ts';
 import type { UploadFile } from '../models/UploadFile';
 import type { UploadFileResult } from '../models/UploadFileResult';
 import type { UploadOutcome } from '../models/UploadOutcome';
@@ -14,10 +15,11 @@ export function parseUploadAcknowledgement(body: string): { success: boolean; me
 }
 
 function classifyUploadError(error: unknown): { state: 'failed' | 'uncertain'; stop: boolean; message: string } {
-  const status = error && typeof error === 'object' && 'statusCode' in error ? error.statusCode : undefined;
+  const failure = toAppError(error);
+  const status = failure.status;
   const message = error instanceof Error ? error.message.toLowerCase() : '';
-  if (status === 401 || status === 403) {
-    return { state: 'failed', stop: true, message: 'Access was denied. Verify your sign-in before importing again.' };
+  if (failure.kind === 'sessionExpired' || failure.kind === 'sessionRecoveredRetry' || failure.kind === 'forbidden') {
+    return { state: 'failed', stop: true, message: failure.message };
   }
   if (status === 428 || (status === 400 && message.includes('document password'))) {
     return { state: 'failed', stop: true, message: 'Check your document-password setup before trying again.' };
@@ -26,9 +28,9 @@ function classifyUploadError(error: unknown): { state: 'failed' | 'uncertain'; s
     return { state: 'failed', stop: false, message: 'The import conflicts with an existing record. Check your records before trying again.' };
   }
   if (typeof status === 'number' && status >= 400 && status < 500 && ![408, 425, 429, 499].includes(status)) {
-    return { state: 'failed', stop: false, message: 'The server rejected this file. Check that it is an original export for the selected provider.' };
+    return { state: 'failed', stop: false, message: safeServerMessage(error instanceof Error ? error.message : undefined) ?? 'The server rejected this file. Check it is an original export.' };
   }
-  return { state: 'uncertain', stop: true, message: 'The import could not be confirmed. Check your records before importing this file again.' };
+  return { state: 'uncertain', stop: true, message: [failure.message, 'The import wasn’t confirmed. Check your records before importing this file again.'].filter(Boolean).join(' ') };
 }
 
 export async function runUploadBatch(
@@ -56,7 +58,7 @@ export async function runUploadBatch(
       if (result.success === true) {
         rows[index] = { ...row, state: 'imported', message: 'The server confirmed this import.' };
       } else if (result.success === false) {
-        rows[index] = { ...row, state: 'failed', message: 'The server rejected this file. Check it before trying again.' };
+        rows[index] = { ...row, state: 'failed', message: safeServerMessage(result.message) ?? 'The server rejected this file. Check it before trying again.' };
       } else {
         rows[index] = { ...row, state: 'uncertain', message: 'The import could not be confirmed. Check your records before importing again.' };
         stopped = true;

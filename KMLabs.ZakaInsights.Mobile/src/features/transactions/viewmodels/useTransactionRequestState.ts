@@ -1,3 +1,4 @@
+import { errorMessageOf } from '../../../shared/errors/errors';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 export interface TransactionRequestState {
@@ -28,7 +29,7 @@ export function useTransactionRequestState(): TransactionRequestState & {
         return undefined;
       }
 
-      const message = error instanceof Error ? error.message : 'The request could not be completed.';
+      const message = errorMessageOf(error, 'The request could not be completed.') || null;
       setState({ isLoading: false, error: message });
       return undefined;
     }

@@ -1,5 +1,5 @@
 import { ApiHttpClient } from '../../../shared/http/ApiHttpClient';
-import { ApiHttpError } from '../../../shared/http/ApiHttpError';
+import { ApiHttpError, AppError, errorFromHttpStatus, safeServerMessage, toAppError } from '../../../shared/http/ApiHttpError';
 import { ApiHttpResponse } from '../../../shared/http/models/ApiHttpResponse';
 import { PaySlip, SalaryApiResponse } from '../models/SalaryApiTypes';
 import { ISalaryApiClient } from './ISalaryApiClient';
@@ -9,7 +9,7 @@ export class SalaryApiError extends Error {
   public readonly statusCode: number;
 
   public constructor(message: string, statusCode: number, public readonly documentPasswordRequired = false) {
-    super(message);
+    super(statusCode >= 400 ? errorFromHttpStatus(statusCode, message).message : safeServerMessage(message) ?? 'The request could not be completed.');
     this.name = 'SalaryApiError';
     this.statusCode = statusCode;
   }
@@ -44,7 +44,7 @@ export class SalaryApiClient implements ISalaryApiClient {
       }
       return response.body;
     } catch (error) {
-      if (error instanceof Error && error.name === 'AbortError') {
+      if (error instanceof AppError || (error instanceof Error && error.name === 'AbortError')) {
         throw error;
       }
 
@@ -56,7 +56,7 @@ export class SalaryApiClient implements ISalaryApiClient {
         throw new SalaryApiError(error.message, error.statusCode);
       }
 
-      throw new SalaryApiError('The payslip document could not be loaded.', 0);
+      throw toAppError(error);
     }
   }
 
@@ -74,7 +74,7 @@ export class SalaryApiClient implements ISalaryApiClient {
 
       return payload;
     } catch (error) {
-      if (error instanceof Error && error.name === 'AbortError') {
+      if (error instanceof AppError || (error instanceof Error && error.name === 'AbortError')) {
         throw error;
       }
 
@@ -86,7 +86,7 @@ export class SalaryApiClient implements ISalaryApiClient {
         throw new SalaryApiError(error.message, error.statusCode);
       }
 
-      throw new SalaryApiError('The salary request could not be completed.', 0);
+      throw toAppError(error);
     }
   }
 

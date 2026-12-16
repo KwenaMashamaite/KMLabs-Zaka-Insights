@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using KMLabs.ZakaInsights.Application.Exceptions;
 using KMLabs.ZakaInsights.Application.Interfaces;
+using KMLabs.ZakaInsights.Application.Models;
 using KMLabs.ZakaInsights.Application.Options;
 using KMLabs.ZakaInsights.Application.Security;
 using KMLabs.ZakaInsights.DTOs.Auth;
@@ -93,7 +94,12 @@ namespace KMLabs.ZakaInsights.Application.Services
         }
 
         /// <inheritdoc />
-        public async Task<AuthTokenResponse> VerifyEmailAsync(VerifyEmailRequest request, CancellationToken ct = default)
+        public Task<AuthTokenResponse> VerifyEmailAsync(VerifyEmailRequest request, CancellationToken ct = default)
+            => VerifyEmailAsync(request, AuthClient.Legacy, ct);
+
+        /// <inheritdoc />
+        public async Task<AuthTokenResponse> VerifyEmailAsync(
+            VerifyEmailRequest request, AuthClient client, CancellationToken ct)
         {
             var user = await FindByEmailAsync(request.Email, ct);
             if (user == null ||
@@ -110,11 +116,16 @@ namespace KMLabs.ZakaInsights.Application.Services
             user.UpdatedAt = DateTime.UtcNow;
             await _db.SaveChangesAsync(ct);
 
-            return await CreateTokenResponseAsync(user, ct);
+            return await CreateTokenResponseAsync(user, client, ct);
         }
 
         /// <inheritdoc />
-        public async Task<AuthSignInResponse> LoginAsync(LoginRequest request, CancellationToken ct = default)
+        public Task<AuthSignInResponse> LoginAsync(LoginRequest request, CancellationToken ct = default)
+            => LoginAsync(request, AuthClient.Legacy, ct);
+
+        /// <inheritdoc />
+        public async Task<AuthSignInResponse> LoginAsync(
+            LoginRequest request, AuthClient client, CancellationToken ct)
         {
             var user = await FindByEmailAsync(request.Email, ct);
             if (user == null || string.IsNullOrWhiteSpace(user.PasswordHash))
@@ -134,11 +145,16 @@ namespace KMLabs.ZakaInsights.Application.Services
                 throw new AuthUnauthorizedException("Please verify your email before signing in. A new code has been sent.");
             }
 
-            return await CreateSignInResponseAsync(user, ct);
+            return await CreateSignInResponseAsync(user, client, ct);
         }
 
         /// <inheritdoc />
-        public async Task<AuthSignInResponse> GoogleLoginAsync(GoogleLoginRequest request, CancellationToken ct = default)
+        public Task<AuthSignInResponse> GoogleLoginAsync(GoogleLoginRequest request, CancellationToken ct = default)
+            => GoogleLoginAsync(request, AuthClient.Legacy, ct);
+
+        /// <inheritdoc />
+        public async Task<AuthSignInResponse> GoogleLoginAsync(
+            GoogleLoginRequest request, AuthClient client, CancellationToken ct)
         {
             var googleProfile = await _googleTokenValidator.ValidateAsync(request.IdToken, ct);
             if (googleProfile == null)
@@ -167,11 +183,16 @@ namespace KMLabs.ZakaInsights.Application.Services
                 null,
                 null,
                 _authenticationOptions.VerificationCodeLength,
-                await CreateTokenResponseAsync(user, ct));
+                await CreateTokenResponseAsync(user, client, ct));
         }
 
         /// <inheritdoc />
-        public async Task<AuthSignInResponse> GoogleRegisterAsync(GoogleLoginRequest request, CancellationToken ct = default)
+        public Task<AuthSignInResponse> GoogleRegisterAsync(GoogleLoginRequest request, CancellationToken ct = default)
+            => GoogleRegisterAsync(request, AuthClient.Legacy, ct);
+
+        /// <inheritdoc />
+        public async Task<AuthSignInResponse> GoogleRegisterAsync(
+            GoogleLoginRequest request, AuthClient client, CancellationToken ct)
         {
             var googleProfile = await _googleTokenValidator.ValidateAsync(request.IdToken, ct);
             if (googleProfile == null)
@@ -209,13 +230,16 @@ namespace KMLabs.ZakaInsights.Application.Services
                 null,
                 null,
                 _authenticationOptions.VerificationCodeLength,
-                await CreateTokenResponseAsync(user, ct));
+                await CreateTokenResponseAsync(user, client, ct));
         }
 
         /// <inheritdoc />
+        public Task<AuthTokenResponse> VerifySignInOtpAsync(VerifySignInOtpRequest request, CancellationToken ct = default)
+            => VerifySignInOtpAsync(request, AuthClient.Legacy, ct);
+
+        /// <inheritdoc />
         public async Task<AuthTokenResponse> VerifySignInOtpAsync(
-            VerifySignInOtpRequest request,
-            CancellationToken ct = default)
+            VerifySignInOtpRequest request, AuthClient client, CancellationToken ct)
         {
             var user = await FindByOtpChallengeAsync(request.OtpChallengeId, ct);
             if (user == null ||
@@ -233,7 +257,7 @@ namespace KMLabs.ZakaInsights.Application.Services
             user.UpdatedAt = DateTime.UtcNow;
             await _db.SaveChangesAsync(ct);
 
-            return await CreateTokenResponseAsync(user, ct);
+            return await CreateTokenResponseAsync(user, client, ct);
         }
 
         /// <inheritdoc />
@@ -302,6 +326,11 @@ namespace KMLabs.ZakaInsights.Application.Services
             user.SignInOtpChallengeHash = null;
             user.UpdatedAt = DateTime.UtcNow;
 
+            await using var transaction = await _db.Database.BeginTransactionAsync(ct);
+            await _db.RefreshSessions
+                .Where(session => session.UserId == user.Id)
+                .ExecuteDeleteAsync(ct);
+
             var activeTokens = await _db.AccessTokens
                 .Where(token => token.UserId == user.Id && token.RevokedAt == null)
                 .ToListAsync(ct);
@@ -312,6 +341,7 @@ namespace KMLabs.ZakaInsights.Application.Services
             }
 
             await _db.SaveChangesAsync(ct);
+            await transaction.CommitAsync(ct);
             await SendPasswordResetConfirmationAsync(user, ct);
             _logger.LogInformation("Password reset completed for {Email}.", user.Email);
         }
@@ -354,6 +384,14 @@ namespace KMLabs.ZakaInsights.Application.Services
                 return;
             }
 
+            if (storedToken.RefreshSessionId is Guid refreshSessionId)
+            {
+                await _db.RefreshSessions
+                    .Where(session => session.Id == refreshSessionId)
+                    .ExecuteDeleteAsync(ct);
+                return;
+            }
+
             storedToken.RevokedAt = DateTime.UtcNow;
             await _db.SaveChangesAsync(ct);
         }
@@ -374,13 +412,14 @@ namespace KMLabs.ZakaInsights.Application.Services
                 .Include(item => item.User)
                 .FirstOrDefaultAsync(item =>
                     item.TokenHash == tokenHash &&
+                    item.RefreshSessionId == null &&
                     item.RevokedAt == null &&
                     item.ExpiresAt > now,
                     ct)
                 ?? throw new AuthUnauthorizedException("Your session has expired. Sign in again to continue.");
 
             storedToken.RevokedAt = now;
-            return await CreateTokenResponseAsync(storedToken.User, ct);
+            return await CreateTokenResponseAsync(storedToken.User, AuthClient.Legacy, ct);
         }
 
         /// <inheritdoc />
@@ -473,6 +512,7 @@ namespace KMLabs.ZakaInsights.Application.Services
 
         private async Task<AuthSignInResponse> CreateSignInResponseAsync(
             AuthUser user,
+            AuthClient client,
             CancellationToken ct)
         {
             if (!_authenticationOptions.OtpVerificationEnabled)
@@ -483,7 +523,7 @@ namespace KMLabs.ZakaInsights.Application.Services
                 null,
                 null,
                 _authenticationOptions.VerificationCodeLength,
-                await CreateTokenResponseAsync(user, ct));
+                await CreateTokenResponseAsync(user, client, ct));
             }
 
             var otpChallengeId = CreateToken();
@@ -514,16 +554,21 @@ namespace KMLabs.ZakaInsights.Application.Services
                 ct);
         }
 
-        private async Task<AuthTokenResponse> CreateTokenResponseAsync(AuthUser user, CancellationToken ct)
+        private async Task<AuthTokenResponse> CreateTokenResponseAsync(
+            AuthUser user, AuthClient client, CancellationToken ct)
         {
             var token = CreateToken();
-            var expiresAt = DateTime.UtcNow.AddMinutes(_authenticationOptions.AccessTokenMinutes);
+            var now = DateTime.UtcNow;
+            var lifetime = client == AuthClient.Mobile
+                ? MobileAccessToken.Lifetime
+                : TimeSpan.FromMinutes(_authenticationOptions.AccessTokenMinutes);
+            var expiresAt = now.Add(lifetime);
 
             _db.AccessTokens.Add(new AuthAccessToken
             {
                 UserId = user.Id,
                 TokenHash = TokenHasher.Hash(token),
-                CreatedAt = DateTime.UtcNow,
+                CreatedAt = now,
                 ExpiresAt = expiresAt
             });
 

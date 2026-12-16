@@ -145,7 +145,7 @@ export function TransactionActionSheet({ client, transaction, onClose, onNavigat
       ) : page === 'lines' ? (
         <>
           {request.isLoading ? <Text style={[typography.body, { color: colors.muted }]}>Loading split lines…</Text> : null}
-          {request.error ? <FeedbackNotice title="Couldn’t load split lines" message="Check your connection and try again." actionLabel="Try again" onAction={() => void openLines()} /> : null}
+          {request.error ? <FeedbackNotice title="Couldn’t load split lines" message={request.error} actionLabel="Try again" onAction={() => void openLines()} /> : null}
           {!request.isLoading && !request.error && lines.length === 0 ? <Text style={[typography.body, { color: colors.muted }]}>No split lines were found.</Text> : null}
           {!request.isLoading && !request.error ? lines.map((line) => {
             const value = ledgerAmount(line);

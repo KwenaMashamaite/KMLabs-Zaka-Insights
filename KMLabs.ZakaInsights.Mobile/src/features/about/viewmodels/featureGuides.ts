@@ -88,6 +88,7 @@ export const featureGuides = {
   settings: { title: 'Settings', intro: 'Choose your preferences, security, assistant controls and delivery options.', location: 'More → Preferences & app → Settings', sections: [
     ['Appearance and financial data', 'Follow the device theme or pick Light or Dark. Use financial settings to control transaction display and eligible internal or cross-bank matching. Search Settings to find an individual option.', 'appearance'],
     ['Reminders and reports', 'Manage email preferences, payslip and budget reminders, report options and budget report delivery schedules, where available.', 'email'],
+    ['App timeout', 'Choose when inactivity signs you out on this phone. The default is two minutes. A longer timeout lets the app renew your session while you’re active.', 'history'],
     ['Security and integrations', 'Set your document password separately from sign-in. Personal access tokens give eligible integrations account access. Keep them private and revoke tokens you no longer use.', 'shield'],
     ['AI preferences', 'Control access and actions, approval style, context, history, public search, dictation and follow-up behaviour. Availability depends on the account and feature settings.', 'chat'],
   ] },

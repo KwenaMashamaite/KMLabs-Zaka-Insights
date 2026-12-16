@@ -84,8 +84,8 @@ test('a rejected split write leaves its draft unchanged and retryable', async ()
   } });
   const lines = [fuel, snacks];
   const original = structuredClone(lines);
-  await assert.rejects(client.saveSplit('Bank A/1', 17, splitDraftRequest(lines, 655), signal), /Unavailable/);
-  await assert.rejects(client.removeSplit('Bank A/1', 17, signal), /Unavailable/);
+  await assert.rejects(client.saveSplit('Bank A/1', 17, splitDraftRequest(lines, 655), signal), /temporarily unavailable/i);
+  await assert.rejects(client.removeSplit('Bank A/1', 17, signal), /temporarily unavailable/i);
   assert.deepEqual(lines, original);
   assert.notEqual(splitDraftRequest(lines, 655), null);
 });

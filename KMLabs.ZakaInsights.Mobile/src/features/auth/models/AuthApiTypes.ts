@@ -15,6 +15,9 @@ export interface AuthProfile {
 export interface AuthTokenResponse {
   accessToken: string;
   expiresAt: string;
+  /** Absent in sessions written by older Mobile builds. */
+  refreshToken?: string;
+  refreshExpiresAt?: string;
   profile: AuthProfile;
 }
 

@@ -166,7 +166,7 @@ test('failed metadata refresh keeps the draft and the ledger query uses the comm
   await controller.activate();
   await controller.refresh();
   assert.equal(controller.getSnapshot().data, accounts);
-  assert.equal(controller.getSnapshot().failure.kind, 'connection');
+  assert.equal(controller.getSnapshot().failure.kind, 'network');
   assert.equal(draft.minimumMoneyIn, '50');
   assert.deepEqual(active, createTransactionFilter('2026-12'));
   const committed = commitTransactionDraft(draft, controller.getSnapshot().data);

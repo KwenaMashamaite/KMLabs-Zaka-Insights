@@ -37,6 +37,9 @@ namespace KMLabs.ZakaInsights.DataAccess.Auth.Migrations
                     b.Property<DateTime>("ExpiresAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<Guid?>("RefreshSessionId")
+                        .HasColumnType("uuid");
+
                     b.Property<DateTime?>("RevokedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -52,12 +55,62 @@ namespace KMLabs.ZakaInsights.DataAccess.Auth.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("RefreshSessionId");
+
                     b.HasIndex("TokenHash")
                         .IsUnique();
 
                     b.HasIndex("UserId");
 
                     b.ToTable("AccessTokens", "auth");
+                });
+
+            modelBuilder.Entity("KMLabs.ZakaInsights.DataAccess.Auth.Entities.AuthRefreshSession", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("TokenHash")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ExpiresAt");
+
+                    b.HasIndex("TokenHash")
+                        .IsUnique();
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("RefreshSessions", "auth");
+                });
+
+            modelBuilder.Entity("KMLabs.ZakaInsights.DataAccess.Auth.Entities.AuthUsedRefreshToken", b =>
+                {
+                    b.Property<string>("TokenHash")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<Guid>("SessionId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("TokenHash");
+
+                    b.HasIndex("SessionId");
+
+                    b.ToTable("UsedRefreshTokens", "auth");
                 });
 
             modelBuilder.Entity("KMLabs.ZakaInsights.DataAccess.Auth.Entities.AuthUser", b =>
@@ -230,6 +283,11 @@ namespace KMLabs.ZakaInsights.DataAccess.Auth.Migrations
 
             modelBuilder.Entity("KMLabs.ZakaInsights.DataAccess.Auth.Entities.AuthAccessToken", b =>
                 {
+                    b.HasOne("KMLabs.ZakaInsights.DataAccess.Auth.Entities.AuthRefreshSession", null)
+                        .WithMany()
+                        .HasForeignKey("RefreshSessionId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
                     b.HasOne("KMLabs.ZakaInsights.DataAccess.Auth.Entities.AuthUser", "User")
                         .WithMany("AccessTokens")
                         .HasForeignKey("UserId")
@@ -237,6 +295,26 @@ namespace KMLabs.ZakaInsights.DataAccess.Auth.Migrations
                         .IsRequired();
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("KMLabs.ZakaInsights.DataAccess.Auth.Entities.AuthRefreshSession", b =>
+                {
+                    b.HasOne("KMLabs.ZakaInsights.DataAccess.Auth.Entities.AuthUser", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("KMLabs.ZakaInsights.DataAccess.Auth.Entities.AuthUsedRefreshToken", b =>
+                {
+                    b.HasOne("KMLabs.ZakaInsights.DataAccess.Auth.Entities.AuthRefreshSession", null)
+                        .WithMany()
+                        .HasForeignKey("SessionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("KMLabs.ZakaInsights.DataAccess.Auth.Entities.PersonalAccessToken", b =>

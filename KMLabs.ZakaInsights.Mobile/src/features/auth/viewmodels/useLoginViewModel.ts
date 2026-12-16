@@ -6,6 +6,8 @@ import { BiometricCredential } from '../models/BiometricCredential';
 import { AuthApiError, authApiClient } from '../services/AuthApiClient';
 import { biometricAuthService } from '../services/BiometricAuthService';
 import { completeAuthenticatedSignIn, resolveBiometricPreference } from '../services/loginBiometricPreference';
+import { completeBiometricSignIn } from '../services/completeBiometricSignIn';
+import { BIOMETRIC_OPERATION_TIMEOUT_MS, SECURE_OPERATION_TIMEOUT_MS, SESSION_VALIDATION_TIMEOUT_MS, withAuthDeadline, withAuthNetworkDeadline } from '../services/authLifecycle';
 import { resolveLoginResult } from '../services/resolveLoginResult';
 import { AuthRequestState, useAuthRequestState } from './useAuthRequestState';
 import { defaultOtpCodeLength, isValidEmail, normalizeEmail } from './authValidation';
@@ -29,6 +31,8 @@ export interface LoginViewModel extends AuthRequestState {
   reportGoogleFailure: () => void;
   biometricLabel: string;
   isBiometricAvailable: boolean;
+  hasSavedBiometricSignIn: boolean;
+  signInWithBiometrics: () => Promise<void>;
   isBiometricReady: boolean;
   useBiometricSignIn: boolean;
   setUseBiometricSignIn: (value: boolean) => void;
@@ -167,6 +171,25 @@ export function useLoginViewModel({ navigation, onAuthenticated }: UseLoginViewM
     });
   }, [completeSignIn, requestState.showErrorMessage, runSignIn]);
 
+  const signInWithBiometrics = useCallback(async () => {
+    if (!availability.isAvailable || !wasBiometricEnabled || !useBiometricSignIn) return;
+
+    await runSignIn(async (signal) => {
+      await completeBiometricSignIn({
+        readCredential: () => withAuthDeadline(biometricAuthService.readCredential(), BIOMETRIC_OPERATION_TIMEOUT_MS),
+        clearCredential: () => withAuthDeadline(biometricAuthService.clearCredential(), SECURE_OPERATION_TIMEOUT_MS),
+        login: (credential) => withAuthNetworkDeadline((attempt) => authApiClient.login(credential, attempt),
+          SESSION_VALIDATION_TIMEOUT_MS, signal),
+        rememberAccount: () => withAuthDeadline(biometricAuthService.rememberAccount(), SECURE_OPERATION_TIMEOUT_MS),
+        setPendingCredential: (credential) => { if (!signal.aborted) biometricAuthService.setPendingCredential(credential); },
+        onAuthenticated: async (token) => { if (!signal.aborted) await onAuthenticated(token); },
+        onVerificationRequired: (params) => { if (!signal.aborted) navigation.replace('VerifySignIn', params); },
+        onCancelled: () => undefined,
+        onFailure: (reason) => { if (!signal.aborted) throw reason; },
+      });
+    });
+  }, [availability.isAvailable, navigation, onAuthenticated, runSignIn, useBiometricSignIn, wasBiometricEnabled]);
+
   return {
     ...requestState,
     email,
@@ -185,6 +208,8 @@ export function useLoginViewModel({ navigation, onAuthenticated }: UseLoginViewM
     ),
     biometricLabel: availability.label,
     isBiometricAvailable: availability.isAvailable,
+    hasSavedBiometricSignIn: availability.isAvailable && wasBiometricEnabled && useBiometricSignIn,
+    signInWithBiometrics,
     isBiometricReady,
     useBiometricSignIn,
     setUseBiometricSignIn,

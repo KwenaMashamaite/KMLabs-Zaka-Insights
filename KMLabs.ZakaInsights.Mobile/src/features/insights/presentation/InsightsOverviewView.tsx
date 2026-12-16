@@ -1,3 +1,5 @@
+import { ErrorNotice } from '../../../shared/feedback/ErrorNotice';
+import { useOnReconnect } from '../../../shared/connectivity/ConnectivityProvider';
 import { FinancialDataRow } from '../../../shared/components/FinancialDataRow';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
@@ -53,6 +55,7 @@ export function InsightsOverviewView({ session, onBack, onOpenBudgets, onOpenSav
     }
   }, [scope, state.refresh]);
   const snapshot = state.data;
+  useOnReconnect(refresh, !state.failure && (snapshot?.partialFailure?.kind === 'offline' || snapshot?.partialFailure?.kind === 'network'));
   const position = financialPosition(snapshot?.accounts, snapshot?.loans,
     !!snapshot?.unavailable.some((source) => source === 'accounts' || source === 'loans'));
   const movement = financialMovement(snapshot?.summaries);
@@ -73,9 +76,9 @@ export function InsightsOverviewView({ session, onBack, onOpenBudgets, onOpenSav
         empty={empty} emptyTitle="No financial data yet" emptyMessage="Import statements to build your financial overview."
         emptyActionLabel="Open Uploads" onEmptyAction={onOpenUploads} onRetry={refresh}>
         <View style={styles.stack}>
-          {snapshot?.unavailable.length ? <FeedbackNotice title="Some sources couldn’t refresh"
-            message="Showing the last available figures where possible. Missing data is marked unavailable." tone="warning"
-            actionLabel="Try again" onAction={refresh} /> : null}
+          {snapshot?.partialFailure && !state.failure ? <ErrorNotice error={snapshot.partialFailure} title="Some sources couldn’t refresh"
+            detail="Showing the last available figures where possible. Missing data is marked unavailable."
+            busy={state.activity !== 'idle'} onRetry={refresh} /> : null}
           <Panel style={styles.stack}>
             <Text accessibilityRole="header" style={[typography.contentHeading, { color: colors.text }]}>Net position</Text>
             <Text style={[typography.display, { color: position.net !== null && position.net < 0 ? colors.error : colors.text }]}>{money(position.net)}</Text>
