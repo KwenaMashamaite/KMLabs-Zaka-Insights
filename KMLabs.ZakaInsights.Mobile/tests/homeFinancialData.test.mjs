@@ -1,8 +1,9 @@
+import { pagerIndex as homeBalanceIndex, pagerIndexForOffset as homeBalancePage } from 'kmlabs.components.reactnative/pagerSelection';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import ts from 'typescript';
-import { homeBalance, homeBalanceIndex, homeBalancePage, homeCashFlow, homePeriod, homeRecent } from '../src/features/home/models/homeFinancialData.ts';
+import { homeBalance, homeCashFlow, homePeriod, homeRecent } from '../src/features/home/models/homeFinancialData.ts';
 import { LoadController } from '../src/shared/feedback/LoadController.ts';
 
 const source = await readFile(new URL('../src/features/home/viewmodels/homeFinancialRequests.ts', import.meta.url), 'utf8');

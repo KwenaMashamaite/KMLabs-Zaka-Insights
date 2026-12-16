@@ -45,6 +45,8 @@ jobs:
           token: ${{ secrets.EXPO_TOKEN }}
 
       - name: Install dependencies
+        env:
+          KMLABS_GITHUB_PACKAGES_TOKEN: ${{ secrets.KMLABS_GITHUB_PACKAGES_TOKEN }}
         run: npm ci
 
       - name: Type-check mobile project
