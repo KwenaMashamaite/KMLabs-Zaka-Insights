@@ -1,7 +1,7 @@
 import { View } from 'react-native';
 import { Path, Svg } from 'react-native-svg';
 
-export type ControlIconName = 'search' | 'chevron-down' | 'check' | 'close' | 'split' | 'history' | 'edit' | 'undo' | 'category' | 'info' | 'alert' | 'refresh' | 'inbox' | 'mail' | 'lock' | 'upload' | 'budgets' | 'chevron-right' | 'wallet' | 'chart' | 'receipt' | 'bank' | 'plus' | 'paperclip' | 'arrow-up' | 'stop' | 'chat' | 'microphone';
+export type ControlIconName = 'search' | 'chevron-down' | 'check' | 'close' | 'split' | 'history' | 'edit' | 'undo' | 'category' | 'info' | 'alert' | 'refresh' | 'inbox' | 'mail' | 'lock' | 'upload' | 'budgets' | 'chevron-right' | 'wallet' | 'chart' | 'receipt' | 'bank' | 'plus' | 'paperclip' | 'arrow-up' | 'stop' | 'chat' | 'microphone' | 'calendar';
 
 interface ControlIconProps {
   name: ControlIconName;
@@ -47,6 +47,7 @@ const paths: Record<ControlIconName, string> = {
   'chevron-right': 'm9 6 6 6-6 6',
   lock: 'M6 10h12v11H6zM8 10V7a4 4 0 0 1 8 0v3M12 14v3',
   split: 'M6 3v6c0 3 3 4 6 4s6 2 6 5v3M14 7l4-4 4 4M18 3v5c0 3-3 5-6 5S6 15 6 18v3',
+  calendar: 'M4 5h16v15H4zM4 9h16M8 3v4m8-4v4M8 13h2m4 0h2m-8 3h2m4 0h2',
   history: 'M3 12a9 9 0 1 0 3-6.7L3 8m0-5v5h5m4-1v5l3 2',
   edit: 'm4 20 4-1 12-12-4-4L4 15zM13 6l4 4',
   undo: 'M9 7 4 12l5 5M4 12h10a6 6 0 0 1 6 6',
