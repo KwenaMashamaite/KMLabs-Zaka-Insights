@@ -47,7 +47,8 @@ function MainTabs({ session, onProfileSaved, onAccountDeleted }: Pick<MainTabNav
     >
       <Tab.Screen name="Home">
         {({ navigation }) => (
-          <HomeView session={session} onQuickAction={(action) => navigateToHomeQuickAction(action, navigation)} />
+          <HomeView session={session} onQuickAction={(action) => navigateToHomeQuickAction(action, navigation)}
+            onProfile={() => navigation.navigate('More', { screen: 'Profile', pop: true })} />
         )}
       </Tab.Screen>
       <Tab.Screen name="Transactions">
