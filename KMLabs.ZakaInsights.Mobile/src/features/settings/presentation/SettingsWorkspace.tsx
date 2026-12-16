@@ -84,6 +84,7 @@ export function SettingsSection({ client, id, featureNames, onBack, onEdit, onTo
           {id === 'access' ? <SheetAction icon="lock" label="Personal access tokens" onPress={onTokenAccess} /> : null}
           {id === 'notifications' ? <SheetAction icon="mail" label="Payslip and budget reminders" onPress={() => onEdit('payslipSchedule')} /> : null}
           {id === 'notifications' ? <SheetAction icon="mail" label="Email preferences" onPress={() => onEdit('email')} /> : null}
+          {id === 'ai' ? <SheetAction icon="lock" label="Chat history" onPress={() => onEdit('chatRetention')} /> : null}
           {id === 'ai' ? <SheetAction icon="info" label="AI features" onPress={() => onEdit('aiFeatures')} /> : null}
           {id === 'reports' || id === 'notifications' ? <SheetAction icon="mail" label="Budget report delivery schedule" onPress={() => onEdit('budgetDelivery')} /> : null}
           {id === 'reports' ? <SheetAction icon="receipt" label="Budget report options" onPress={() => onEdit('reportGeneration')} /> : null}

@@ -1,3 +1,4 @@
+import { chatRetentionPreferences } from './chatRetention';
 import { reportGenerationPreferences, reportSectionPreferences } from './reportPreferences';
 import { aiPreferenceRequest } from './aiPreferenceRequest';
 import { emailPreferences } from './emailPreferences';
@@ -50,6 +51,7 @@ export const settingsEditors = {
       ? 'Schedule saved. The server has rescheduled the report for the current closed period.'
       : 'Delivery schedule saved.',
   },
+  chatRetention: { ...chatRetentionPreferences, toRequest: aiPreferenceRequest },
   transactions: {
     title: 'Transaction preferences', subtitle: 'Display and transfer matching', path: 'financial',
     notice: 'Matching changes how imported transfers are shown. Your personal rules and original transactions are not deleted.',

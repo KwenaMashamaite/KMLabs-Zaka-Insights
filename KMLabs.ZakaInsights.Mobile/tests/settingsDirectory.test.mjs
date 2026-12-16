@@ -11,9 +11,9 @@ test('search preserves matching sections and only shows matching options within 
   assert.ok(settingsDirectory('', empty).some(({ id }) => id === 'appearance'));
 });
 
-test('search excludes conditional report and chat options unless their actual capability is enabled', () => {
+test('search gates advanced reports and lets users find the chat storage explanation', () => {
   assert.deepEqual(settingsDirectory('advanced budget', new Set()), []);
-  assert.deepEqual(settingsDirectory('history retention', new Set()), []);
+  assert.equal(settingsDirectory('history retention', new Set())[0].id, 'ai');
   assert.equal(settingsDirectory('advanced budget', new Set(['AdvancedBudgetReports']))[0].id, 'reports');
   assert.equal(settingsDirectory('history retention', new Set(['PersistentChatHistory']))[0].id, 'ai');
 });

@@ -27,7 +27,7 @@ const sections: SettingDirectoryEntry[] = [
   { id: 'ai', title: 'AI preferences', summary: 'Financial guidance, external research and privacy', options: [
     { label: 'Financial guidance', field: 'financialAdvisorEnabled' },
     { label: 'External research', field: 'externalResearchEnabled' },
-    { label: 'Financial chat history retention', feature: 'PersistentChatHistory' },
+    { label: 'Financial chat history retention' },
   ] },
   { id: 'security', title: 'Document security', summary: 'Document password and recovery', options: [
     { label: 'Document password', field: 'isSet' },
