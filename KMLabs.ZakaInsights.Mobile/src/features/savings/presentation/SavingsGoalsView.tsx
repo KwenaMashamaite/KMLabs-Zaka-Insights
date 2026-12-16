@@ -1,4 +1,7 @@
-import { useCallback, useState } from 'react';
+import { usePreventRemove } from '@react-navigation/native';
+import { ConfirmationSheet } from '../../../shared/components/ConfirmationSheet';
+import { canCloseSavingsGoal } from '../viewmodels/closeSavingsGoal';
+import { useCallback, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { ActionButton } from '../../../shared/components/ActionButton';
 import { isEditableGoal } from '../viewmodels/savingsGoalDraft';
@@ -79,14 +82,42 @@ export function SavingsGoalDetailView({ client, id, accountKey, onEdit, onBack }
   const refresh = () => { void state.refresh(); };
   const refreshControl = useLoadRefreshControl(state.activity, refresh);
   const goal = state.data;
+  const [confirm, setConfirm] = useState(false);
+  const [closing, setClosing] = useState(false);
+  const [failure, setFailure] = useState(false);
+  const [closed, setClosed] = useState(false);
+  const flight = useRef(false);
+  usePreventRemove(closing, () => {});
+
+  async function closeGoal() {
+    if (!goal || !canCloseSavingsGoal(goal) || flight.current) return;
+    flight.current = true;
+    setClosing(true);
+    setFailure(false);
+    try {
+      const result = await client.closeGoal(goal, new AbortController().signal);
+      state.updateData(() => result);
+      setConfirm(false);
+      setClosed(true);
+    } catch {
+      setFailure(true);
+    } finally {
+      setClosing(false);
+      flight.current = false;
+    }
+  }
 
   return (
-    <Screen header={<ScreenHeader title={goal?.name ?? 'Savings goal'} eyebrow="Savings" subtitle={goal?.accountName} onBack={onBack}
-      action={goal && isEditableGoal(goal) ? <ActionButton label="Edit goal" variant="secondary" onPress={() => onEdit(goal)} /> : undefined} />}
-      refreshControl={refreshControl}>
+    <Screen header={<ScreenHeader title={goal?.name ?? 'Savings goal'} eyebrow="Savings" subtitle={goal?.accountName} onBack={closing ? undefined : onBack}
+      action={goal && isEditableGoal(goal) ? <ActionButton label="Edit goal" variant="secondary" disabled={closing} onPress={() => onEdit(goal)} /> : undefined} />}
+      refreshControl={closing ? undefined : refreshControl}
+      footer={goal && canCloseSavingsGoal(goal) ? <ActionButton label="Close goal" disabled={closing}
+        onPress={() => { setFailure(false); setConfirm(true); }} /> : undefined}>
       <LoadBoundary state={state} loadingLabel="Loading this savings goal" failureTitle="Couldn’t load this goal"
         empty={goal === null} emptyTitle="Savings goal unavailable" emptyMessage="This goal is no longer available in the selected account scope." onRetry={refresh}>
         {goal ? <View style={styles.stack}>
+          {closed ? <FeedbackNotice title="Savings goal closed" message="The goal is complete and is now read-only." tone="success" /> : null}
+          {canCloseSavingsGoal(goal) ? <FeedbackNotice title="Goal amount reached" message="You can close this goal when you’re ready." tone="info" /> : null}
           <Panel style={styles.stack}>
             <Text style={[typography.compactLabel, { color: colors.muted }]}>{goal.status}</Text>
             <Text accessibilityRole="header" style={[typography.sectionTitle, { color: colors.text }]}>{money(goal.savedAmount)} saved</Text>
@@ -106,6 +137,11 @@ export function SavingsGoalDetailView({ client, id, accountKey, onEdit, onBack }
           )) : <FeedbackNotice title="No monthly targets" message="This goal doesn’t have any monthly targets yet." tone="info" compact />}
         </View> : null}
       </LoadBoundary>
+      <ConfirmationSheet visible={confirm} title="Close this savings goal?" confirmLabel="Close goal" busy={closing}
+        subtitle="Closing records the final balance and makes this goal read-only. It doesn’t move money from your bank account."
+        onCancel={() => { if (!flight.current) setConfirm(false); }} onConfirm={() => { void closeGoal(); }}>
+        {failure ? <FeedbackNotice title="Couldn’t close the goal" message="The app didn’t confirm closure. Check your connection or refresh the goal before retrying." /> : null}
+      </ConfirmationSheet>
     </Screen>
   );
 }

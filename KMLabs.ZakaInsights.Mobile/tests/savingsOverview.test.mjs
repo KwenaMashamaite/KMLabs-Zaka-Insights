@@ -12,7 +12,8 @@ const compiled = ts.transpileModule(source, {
   "'../../../shared/http/ApiHttpError'",
   JSON.stringify(new URL('../src/shared/http/ApiHttpError.ts', import.meta.url).href),
 );
-const { SavingsApiClient } = await import('data:text/javascript;base64,' + Buffer.from(compiled).toString('base64'));
+const linked = compiled.replace("'../viewmodels/closeSavingsGoal'", JSON.stringify(new URL('../src/features/savings/viewmodels/closeSavingsGoal.ts', import.meta.url).href));
+const { SavingsApiClient } = await import('data:text/javascript;base64,' + Buffer.from(linked).toString('base64'));
 
 function account(overrides = {}) {
   return {
