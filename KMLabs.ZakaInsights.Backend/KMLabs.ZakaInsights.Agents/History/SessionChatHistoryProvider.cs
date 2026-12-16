@@ -1,6 +1,7 @@
 using Microsoft.Agents.AI;
 using Microsoft.Extensions.AI;
 using KMLabs.ZakaInsights.Agents.Interfaces;
+using KMLabs.ZakaInsights.Agents.Services;
 using KMLabs.ZakaInsights.DTOs.Agent;
 using System.Text.Json.Serialization;
 
@@ -14,15 +15,18 @@ namespace KMLabs.ZakaInsights.Agents.History
     public sealed class SessionChatHistoryProvider : ChatHistoryProvider
     {
         private readonly IChatHistoryService _chatHistoryService;
+        private readonly ChatContextManager _context;
         private readonly ProviderSessionState<SessionState> _sessionState;
 
         /// <summary>
         /// Creates a user-owned agent history provider.
         /// </summary>
         /// <param name="chatHistoryService">The user-owned conversation history service.</param>
-        public SessionChatHistoryProvider(IChatHistoryService chatHistoryService)
+        /// <param name="context">Selects model-facing context for this request without changing storage.</param>
+        public SessionChatHistoryProvider(IChatHistoryService chatHistoryService, ChatContextManager context)
         {
             _chatHistoryService = chatHistoryService;
+            _context = context;
             _sessionState = new ProviderSessionState<SessionState>(
                 stateInitializer: _ => throw new InvalidOperationException(
                     "The chat session must be initialized for an authenticated user."),
@@ -109,10 +113,10 @@ namespace KMLabs.ZakaInsights.Agents.History
             CancellationToken cancellationToken = default)
         {
             var state = _sessionState.GetOrInitializeState(context.Session);
-            return await _chatHistoryService.ReadAsync(
-                state.UserId,
-                state.SessionId,
-                cancellationToken) ?? [];
+            var history = await _chatHistoryService.ReadAsync(
+                state.UserId, state.SessionId, cancellationToken) ?? [];
+            return await _context.SelectAsync(
+                state.UserId, state.SessionId, history.ToArray(), context.RequestMessages, cancellationToken);
         }
 
         protected override async ValueTask StoreChatHistoryAsync(

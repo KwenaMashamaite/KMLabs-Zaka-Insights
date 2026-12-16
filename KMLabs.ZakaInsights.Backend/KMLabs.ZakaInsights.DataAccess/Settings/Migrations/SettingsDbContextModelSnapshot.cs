@@ -70,6 +70,10 @@ namespace KMLabs.ZakaInsights.DataAccess.Settings.Migrations
                         .HasColumnType("boolean")
                         .HasDefaultValue(true);
 
+                    b.Property<string>("ChatContextStrategyKey")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
                     b.Property<string>("ChatHistoryRetentionPeriod")
                         .IsRequired()
                         .ValueGeneratedOnAdd()

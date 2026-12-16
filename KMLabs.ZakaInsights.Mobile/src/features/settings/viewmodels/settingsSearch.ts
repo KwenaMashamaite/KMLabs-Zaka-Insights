@@ -38,6 +38,7 @@ const results: Result[] = [
   editor('reportSections', 'Report delivery', 'AI insights', 'Advanced budget reports AI-generated recommendations', 'AdvancedBudgetReports'),
   editor('aiFeatures', 'AI preferences', 'Financial guidance', 'AI financial advisor advice'),
   editor('aiFeatures', 'AI preferences', 'External research', 'Search public up-to-date sources'),
+  editor('chatContext', 'AI preferences', 'Chat context', 'Financial Chat model history recent-message sliding window effective strategy'),
   editor('chatRetention', 'AI preferences', 'Financial chat history retention', 'Keep saved conversations and chat privacy', 'PersistentChatHistory'),
 ];
 

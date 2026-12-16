@@ -168,6 +168,37 @@ namespace KMLabs.ZakaInsights.Application.Services
         }
 
         /// <inheritdoc />
+        public async Task<string?> GetChatContextStrategyKeyAsync(CancellationToken ct = default)
+        {
+            return await _settingsDb.UserSettings
+                .AsNoTracking()
+                .Where(settings => settings.UserId == _currentUser.UserId)
+                .Select(settings => settings.ChatContextStrategyKey)
+                .FirstOrDefaultAsync(ct);
+        }
+
+        /// <inheritdoc />
+        public async Task UpdateChatContextStrategyKeyAsync(string key, CancellationToken ct = default)
+        {
+            if (string.IsNullOrWhiteSpace(key) || key.Length > 32)
+            {
+                throw new ArgumentException("Choose a supported chat context strategy.", nameof(key));
+            }
+
+            var entity = await _settingsDb.UserSettings
+                .FirstOrDefaultAsync(settings => settings.UserId == _currentUser.UserId, ct);
+            if (entity is null)
+            {
+                entity = new UserSettings { UserId = _currentUser.UserId };
+                _settingsDb.UserSettings.Add(entity);
+            }
+
+            entity.ChatContextStrategyKey = key;
+            entity.UpdatedAt = DateTime.UtcNow;
+            await _settingsDb.SaveChangesAsync(ct);
+        }
+
+        /// <inheritdoc />
         public async Task<ChatHistoryRetentionPeriod> GetChatHistoryRetentionPeriodAsync(
             CancellationToken ct = default)
         {
