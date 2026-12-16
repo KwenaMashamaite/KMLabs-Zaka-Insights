@@ -12,7 +12,7 @@ import { chatDestination, financialWriteDestinations, tableRows } from '../viewm
 const relatedLabels = { transactions: 'View referenced transactions', budgets: 'Open Budgets', savings: 'Open Savings', accounts: 'Open Accounts',
   loans: 'Open Loans & credit', reports: 'Open Reports' } as const;
 
-export function StructuredChatAnswer({ answer, onOpen, onOpenRecord }: { answer: FinancialChatAnswer; onOpen: (destination: FinancialDestination) => void;
+export function StructuredChatAnswer({ assistantName, answer, onOpen, onOpenRecord }: { assistantName: string; answer: FinancialChatAnswer; onOpen: (destination: FinancialDestination) => void;
   onOpenRecord?: (destination: FinancialChatRecordDestination) => Promise<boolean> }) {
   const [openingRecord, setOpeningRecord] = useState(false);
   const [recordError, setRecordError] = useState(false);
@@ -23,7 +23,7 @@ export function StructuredChatAnswer({ answer, onOpen, onOpenRecord }: { answer:
   const rows = tableRows(answer.table?.columns, answer.table?.rows);
   return <View style={{ gap: spacing.sm }}>
     <Panel style={{ gap: spacing.sm }}>
-      <Text style={[typography.caption, { color: colors.muted }]}>ZakaInsights</Text>
+      <Text style={[typography.caption, { color: colors.muted }]}>{assistantName}</Text>
       <Text selectable style={[typography.body, { color: colors.text }]}>{answer.summary}</Text>
     </Panel>
     {Array.isArray(answer.metrics) && answer.metrics.length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
