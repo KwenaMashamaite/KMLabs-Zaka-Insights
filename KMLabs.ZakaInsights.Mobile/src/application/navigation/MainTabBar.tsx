@@ -13,17 +13,17 @@ import { MainTabParamList } from './navigationTypes';
 
 const iconNames: Record<keyof MainTabParamList, BottomTabIconName> = {
   Home: 'home',
+  Chat: 'chat',
   Transactions: 'transactions',
   Budgets: 'budgets',
-  Savings: 'savings',
   More: 'more',
 };
 
 const labels: Record<keyof MainTabParamList, string> = {
   Home: 'Home',
+  Chat: 'Chat',
   Transactions: 'Transactions',
   Budgets: 'Budgets',
-  Savings: 'Savings',
   More: 'More',
 };
 
@@ -53,7 +53,10 @@ export function MainTabBar({ descriptors, isMoreMenuOpen, navigation, onCloseMor
     }
 
     if (option !== activeDestination) {
-      navigation.navigate('More', { screen: getMoreDestinationRoute(option), pop: true });
+      const screen = getMoreDestinationRoute(option);
+      navigation.navigate('More', screen === 'Savings'
+        ? { screen, initial: false, pop: true }
+        : { screen, pop: true });
     }
   };
 

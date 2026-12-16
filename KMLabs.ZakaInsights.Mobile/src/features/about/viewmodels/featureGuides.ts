@@ -1,5 +1,5 @@
 export const featureGuides = {
-  chat: { title: 'Financial chat', intro: 'Ask about the financial records you’ve imported.', sections: [
+  chat: { title: 'Chat', intro: 'Ask about the financial records you’ve imported.', sections: [
     ['Ask a question', 'Use the chat to understand your transactions, budgets and other available records.'],
     ['AI preferences', 'Manage optional financial guidance and public-source research in Settings.'],
   ] },

@@ -1,7 +1,7 @@
 import type { MoreDestinationId } from '../models/MoreMenuOption';
 import type { MoreStackParamList } from './MoreNavigation';
 
-const destinationRoutes: Record<MoreDestinationId, Exclude<keyof MoreStackParamList, 'SettingsSection' | 'HowItWorks' | 'FeatureGuides' | 'FeatureGuide' | 'ChatTransactions' | 'LibraryPdf' | 'BudgetReportHistory' | 'InsightsScope' | 'InsightsBreakdown' | 'CreditUtilization' | 'SettingsEditor' | 'AccountDetail' | 'AccountStatementHistory' | 'AccountStatementPdf' | 'CombinedCredit' | 'PersonalAccessTokens'>> = {
+const destinationRoutes: Record<MoreDestinationId, Exclude<keyof MoreStackParamList, 'SettingsSection' | 'HowItWorks' | 'FeatureGuides' | 'FeatureGuide' | 'LibraryPdf' | 'BudgetReportHistory' | 'InsightsScope' | 'InsightsBreakdown' | 'CreditUtilization' | 'SettingsEditor' | 'AccountDetail' | 'AccountStatementHistory' | 'AccountStatementPdf' | 'CombinedCredit' | 'PersonalAccessTokens'>> = {
   salary: 'Salary',
   uploads: 'Uploads',
   insights: 'Insights',
@@ -10,7 +10,7 @@ const destinationRoutes: Record<MoreDestinationId, Exclude<keyof MoreStackParamL
   loans: 'Loans',
   documents: 'Documents',
   profile: 'Profile',
-  chat: 'Chat',
+  savings: 'Savings',
   about: 'About',
   settings: 'Settings',
 };
@@ -43,7 +43,7 @@ export function getActiveMoreDestination(state: { index: number; routes: readonl
   if (name === 'Loans') return 'loans';
   if (name === 'Documents' || name === 'LibraryPdf') return 'documents';
   if (name === 'Profile') return 'profile';
-  if (name === 'Chat' || name === 'ChatTransactions') return 'chat';
+  if (name === 'Savings') return 'savings';
   if (name === 'About' || name === 'HowItWorks' || name === 'FeatureGuides' || name === 'FeatureGuide') return 'about';
 
   if (name === 'Uploads') {
@@ -53,6 +53,6 @@ export function getActiveMoreDestination(state: { index: number; routes: readonl
   return undefined;
 }
 
-export function getMoreDestinationRoute(destination: MoreDestinationId): Exclude<keyof MoreStackParamList, 'SettingsSection' | 'HowItWorks' | 'FeatureGuides' | 'FeatureGuide' | 'ChatTransactions' | 'LibraryPdf' | 'BudgetReportHistory' | 'InsightsScope' | 'InsightsBreakdown' | 'CreditUtilization' | 'SettingsEditor' | 'AccountDetail' | 'AccountStatementHistory' | 'AccountStatementPdf' | 'CombinedCredit' | 'PersonalAccessTokens'> {
+export function getMoreDestinationRoute(destination: MoreDestinationId): Exclude<keyof MoreStackParamList, 'SettingsSection' | 'HowItWorks' | 'FeatureGuides' | 'FeatureGuide' | 'LibraryPdf' | 'BudgetReportHistory' | 'InsightsScope' | 'InsightsBreakdown' | 'CreditUtilization' | 'SettingsEditor' | 'AccountDetail' | 'AccountStatementHistory' | 'AccountStatementPdf' | 'CombinedCredit' | 'PersonalAccessTokens'> {
   return destinationRoutes[destination];
 }

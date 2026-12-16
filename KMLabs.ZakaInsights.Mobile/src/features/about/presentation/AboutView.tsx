@@ -13,7 +13,7 @@ const steps = [
   ['Import', 'Upload supported bank statements, payslips or petrol-card PDFs to bring in your financial records.'],
   ['Review', 'Use Transactions and Accounts to see your imported activity and reported balances.'],
   ['Plan', 'Set budget allocations and track savings using the accounts and transactions you import.'],
-  ['Understand', 'Review budget reports and use Financial chat to ask questions about your available financial data.'],
+  ['Understand', 'Review budget reports and use Chat to ask questions about your available financial data.'],
 ];
 
 export function AboutView({ onBack, onHowItWorks, onFeatureGuides }: { onBack: () => void; onHowItWorks: () => void; onFeatureGuides: () => void }) {

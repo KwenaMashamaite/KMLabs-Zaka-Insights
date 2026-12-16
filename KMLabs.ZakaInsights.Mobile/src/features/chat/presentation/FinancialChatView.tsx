@@ -38,7 +38,7 @@ import { resolveFinancialChatOpening } from '../viewmodels/resolveFinancialChatO
 const activityPreferenceKey = 'financial_chat_show_activity';
 const prompts = ['Where did my money go last month?', 'How is my budget doing?', 'Compare my last two months of spending.'];
 
-export function FinancialChatView({ client, onBack, onRelated, onOpenRecord }: { client: FinancialChatClient; onBack: () => void; onRelated: (destination: FinancialDestination) => void;
+export function FinancialChatView({ client, onRelated, onOpenRecord }: { client: FinancialChatClient; onRelated: (destination: FinancialDestination) => void;
   onOpenRecord?: (destination: FinancialChatRecordDestination) => Promise<boolean> }) {
   const { colors } = useAppTheme();
   const [showActivity, setShowActivity] = useState(false);
@@ -303,8 +303,8 @@ export function FinancialChatView({ client, onBack, onRelated, onOpenRecord }: {
     }} />;
 
   return (
-    <Screen backdrop="home" scroll={false} header={<ScreenHeader title={activeSaved?.title || 'Financial chat'}
-      subtitle={turns.length ? undefined : 'Ask about your ZakaInsights data'} showBrand={!turns.length} onBack={onBack}
+    <Screen backdrop="home" scroll={false} header={<ScreenHeader title={activeSaved?.title || 'Chat'}
+      subtitle={turns.length ? undefined : 'Ask about your ZakaInsights data'} showBrand={!turns.length}
       titleAction={<View style={styles.actions}>
         <ChatIconButton label="New chat" icon="plus" disabled={picking || waiting || pending.length > 0} onPress={() => { ++openingIntent.current; setNewChat(true); }} />
         {settings.data === true ? <ChatIconButton label="Saved chats" icon="history" disabled={waiting || picking || pending.length > 0 || conversation.needsReconciliation()} onPress={() => { ++openingIntent.current; clearPreviews(); setHistoryOpen(true); }} /> : null}
@@ -336,7 +336,7 @@ export function FinancialChatView({ client, onBack, onRelated, onOpenRecord }: {
             value={showActivity} onValueChange={toggleActivity} />
         </View>
         {conversation.needsReconciliation() ? <FeedbackNotice title="Check the previous response"
-          message="Financial Chat could not confirm that the last request stopped."
+          message="Chat could not confirm that the last request stopped."
           actionLabel="Check status" onAction={conversation.stop} /> : null}
         {pending.length ? <Panel style={styles.stack}>
           <Text accessibilityRole="header" style={[typography.contentHeading, { color: colors.text }]}>Queued follow-ups</Text>
@@ -348,13 +348,13 @@ export function FinancialChatView({ client, onBack, onRelated, onOpenRecord }: {
           {!waiting && !conversation.needsReconciliation() ? <ActionButton label="Resume queue" variant="secondary"
             onPress={conversation.resumePending} /> : null}
         </Panel> : null}
-        {openingChat ? <FeedbackNotice title="Opening Financial chat…" tone="info" compact /> : null}
+        {openingChat ? <FeedbackNotice title="Opening chat…" tone="info" compact /> : null}
         {openingError ? <FeedbackNotice title="Couldn’t reopen your last chat" tone="info" actionLabel="Try again" onAction={() => setOpeningRetry((value) => value + 1)} /> : null}
         {settings.data === false ? <FeedbackNotice title="Chat history is not retained" tone="info"
           message="This conversation is available in the current chat." /> : null}
         {settings.failure ? <FeedbackNotice title="Couldn’t check chat history settings" tone="info"
           actionLabel="Try again" onAction={refresh} /> : null}
-        {restricted ? <FeedbackNotice title="Financial chat is unavailable for this account"
+        {restricted ? <FeedbackNotice title="Chat is unavailable for this account"
           message="Your message is still here. You can go back to More or edit the draft." variant="panel" /> : null}
         {!turns.length ? <View style={styles.stack}>
           <ControlIcon name="chat" color={colors.muted} />
@@ -404,7 +404,7 @@ export function FinancialChatView({ client, onBack, onRelated, onOpenRecord }: {
           {turn.state === 'interrupted' ? <FeedbackNotice title="Interrupted by your follow-up" tone="info" /> : null}
           {turn.state === 'failed' || turn.state === 'stopped' ? <>
             <FeedbackNotice title={turn.state === 'stopped' ? 'Stopped waiting' : turn.statusCode === 403 || turn.statusCode === 401
-              ? 'Financial chat is unavailable for this account' : turn.statusCode === 0 ? 'Connection unavailable' : 'Couldn’t get a response'}
+              ? 'Chat is unavailable for this account' : turn.statusCode === 0 ? 'Connection unavailable' : 'Couldn’t get a response'}
               message={turn.state === 'stopped' || turn.statusCode === 0 || turn.statusCode == null
                 ? 'No reply was received. Retrying sends this message again.' : 'Your message is still here.'} />
             {turn.state === 'failed' && turn.traceReference ? (

@@ -15,7 +15,7 @@ import { SavingsView } from './SavingsView';
 
 const Stack = createNativeStackNavigator<SavingsStackParamList>();
 
-export function SavingsNavigator({ session, onOpenUploads }: { session: AuthSession; onOpenUploads: () => void }) {
+export function SavingsNavigator({ session, onBack, onOpenUploads }: { session: AuthSession; onBack: () => void; onOpenUploads: () => void }) {
   const reducedMotion = useReducedMotion();
   const client = useMemo(
     () => new SavingsApiClient(createAuthenticatedApiHttpClient(session.accessToken)),
@@ -30,6 +30,7 @@ export function SavingsNavigator({ session, onOpenUploads }: { session: AuthSess
         {({ navigation }) => (
           <SavingsView
             accounts={accounts}
+            onBack={onBack}
             onOpenUploads={onOpenUploads}
             onContributions={(accountKey) => navigation.navigate('Contributions', { accountKey })}
             onGoals={(accountKey) => navigation.navigate('Goals', { accountKey })}

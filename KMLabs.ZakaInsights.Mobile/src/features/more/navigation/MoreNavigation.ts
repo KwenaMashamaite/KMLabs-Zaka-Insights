@@ -1,5 +1,6 @@
 import type { LibraryDocument } from '../../documents/models/LibraryDocument';
-import type { FinancialTransactionReference } from '../../chat/models/FinancialChatAnswer';
+import type { NavigatorScreenParams } from '@react-navigation/native';
+import type { SavingsStackParamList } from '../../savings/presentation/SavingsNavigation';
 import type { FeatureGuideId } from '../../about/viewmodels/featureGuides';
 import type { AccountIdentity } from '../../accounts/models/AccountIdentity';
 import type { SettingsSectionId } from '../../settings/models/SettingsSectionId';
@@ -31,8 +32,7 @@ export type MoreStackParamList = {
   Documents: undefined;
   LibraryPdf: { document: LibraryDocument };
   Profile: undefined;
-  Chat: undefined;
-  ChatTransactions: { references: FinancialTransactionReference[] };
+  Savings: NavigatorScreenParams<SavingsStackParamList> | undefined;
   About: undefined;
   HowItWorks: undefined;
   FeatureGuides: undefined;
