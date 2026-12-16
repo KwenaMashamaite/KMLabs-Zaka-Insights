@@ -1,3 +1,6 @@
+import { LoanCreditCardsView, loanTabs } from './LoanCreditCardsView';
+import type { LoansTab } from './LoanCreditCardsView';
+import { ActionButton } from '../../../shared/components/ActionButton';
 import { useCallback, useState } from 'react';
 import { Text, View } from 'react-native';
 import { Panel } from '../../../shared/components/Panel';
@@ -12,24 +15,24 @@ import { useAppTheme } from '../../../theme/AppThemeProvider';
 import { spacing, typography } from '../../../theme/layoutTokens';
 import type { LoansClient } from '../services/LoansClient';
 
-type LoansTab = 'overview' | 'cards' | 'car';
 const money = new Intl.NumberFormat('en-ZA', { style: 'currency', currency: 'ZAR' });
 const percent = new Intl.NumberFormat('en-ZA', { maximumFractionDigits: 2 });
 
 export function LoansView({ client, onBack, onUploads }: { client: LoansClient; onBack: () => void; onUploads: () => void }) {
   const { colors } = useAppTheme();
   const [tab, setTab] = useState<LoansTab>('overview');
-  const load = useCallback((signal: AbortSignal) => client.getOverview(signal), [client]);
+  const load = useCallback((signal: AbortSignal) => tab === 'overview' ? client.getOverview(signal) : Promise.resolve(null), [client, tab]);
   const state = useLoadBoundary('loan-overview', load);
   const refresh = () => { void state.refresh(); };
   const refreshControl = useLoadRefreshControl(state.activity, refresh);
+  if (tab === 'cards') return <LoanCreditCardsView client={client} onBack={onBack} onTab={setTab} />;
   return <Screen backdrop="home" header={<ScreenHeader title="Loans & credit" subtitle="Based on imported statements" onBack={onBack} />}
     refreshControl={tab === 'overview' ? refreshControl : undefined}>
     <View style={{ gap: spacing.md }}>
       <SegmentedTabs<LoansTab> compact label="Loans views" value={tab} onChange={setTab}
-        options={[{ value: 'overview', label: 'Overview' }, { value: 'cards', label: 'Credit cards', disabled: true }, { value: 'car', label: 'Car finance' }]} />
-      {tab === 'car' ? <FeedbackNotice title="Car finance isn’t available" message="ZakaInsights doesn’t show car finance balances at present."
-        tone="info" variant="panel" /> : <LoadBoundary state={state} loadingLabel="Loading debt overview" failureTitle="Couldn’t load your overview"
+        options={loanTabs} />
+      {tab === 'car' ? <><FeedbackNotice title="Car finance isn’t available" message="ZakaInsights doesn’t show car finance balances at present."
+        tone="info" variant="panel" /><ActionButton label="View credit cards" variant="secondary" onPress={() => setTab('cards')} /></> : <LoadBoundary state={state} loadingLabel="Loading debt overview" failureTitle="Couldn’t load your overview"
         empty={state.data?.categories.length === 0} emptyTitle="No debt information yet"
         emptyMessage="No amounts are owed in the categories covered by your imported statements."
         emptyActionLabel="Go to Uploads" onEmptyAction={onUploads} onRetry={refresh}>
