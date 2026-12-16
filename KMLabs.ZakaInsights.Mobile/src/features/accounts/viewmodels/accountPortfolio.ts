@@ -43,3 +43,8 @@ export function accountBalanceFields(account: TransactionAccount) {
   const fields = [{ label: 'Current balance', value: account.currentBalance }, { label: 'Available balance', value: account.availableBalance }];
   return fields.filter((field): field is { label: string; value: number } => typeof field.value === 'number' && Number.isFinite(field.value));
 }
+
+export function sameAccount(left: import('../models/AccountIdentity').AccountIdentity, right: import('../models/AccountIdentity').AccountIdentity): boolean {
+  return left.provider.toLowerCase() === right.provider.toLowerCase()
+    && left.accountNumber.toLowerCase() === right.accountNumber.toLowerCase();
+}
