@@ -1,0 +1,44 @@
+@using System.Text.Json
+@using KMLabs.ZakaInsights.Web.Features.Privacy.Models
+
+<p class="privacy-disclosure">
+    @if (Registration)
+    {
+        <text>@Policy.RegistrationDisclosure </text>
+    }
+    <a href="#privacy-policy" data-enhance-nav="false" data-privacy-policy-open aria-haspopup="dialog" aria-controls="privacy-policy">@Policy.Title</a>@(Registration ? "." : "")
+</p>
+
+<dialog id="privacy-policy" class="privacy-dialog" aria-labelledby="privacy-policy-heading">
+    <header class="privacy-dialog-header">
+        <div>
+            <h2 id="privacy-policy-heading">@Policy.Title</h2>
+            <p>Last updated <time datetime="@Policy.LastUpdated">@Policy.LastUpdatedLabel</time></p>
+        </div>
+        <button type="button" data-privacy-policy-close autofocus>Close</button>
+    </header>
+    <div class="privacy-dialog-body" tabindex="0" role="region" aria-label="Privacy Policy text">
+        @foreach (var section in Policy.Sections)
+        {
+            <section>
+                <h3>@section.Title</h3>
+                <p>@section.Body</p>
+            </section>
+        }
+        <a href="@($"mailto:{Policy.SupportEmail}")">@Policy.SupportEmail</a>
+    </div>
+</dialog>
+
+@code {
+    [Parameter] public bool Registration { get; set; }
+
+    private static PrivacyPolicyDocument Policy { get; } = LoadPolicy();
+
+    private static PrivacyPolicyDocument LoadPolicy()
+    {
+        using var stream = typeof(PrivacyPolicyLink).Assembly.GetManifestResourceStream("ZakaInsights.PrivacyPolicy.json")
+            ?? throw new InvalidOperationException("The bundled privacy policy is missing.");
+        return JsonSerializer.Deserialize<PrivacyPolicyDocument>(stream, new JsonSerializerOptions(JsonSerializerDefaults.Web))
+            ?? throw new InvalidOperationException("The bundled privacy policy is empty.");
+    }
+}
