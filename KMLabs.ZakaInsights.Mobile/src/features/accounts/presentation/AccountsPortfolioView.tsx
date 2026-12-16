@@ -23,6 +23,7 @@ import { accountBalanceFields, filteredPortfolio, maskedPortfolioNumber, portfol
 
 interface AccountsPortfolioViewProps {
   client: Pick<ITransactionsApiClient, 'getAccounts'>;
+  onCombinedCredit: () => void;
   onBack: () => void;
   onAccount: (account: AccountIdentity) => void;
   onCredit: (account: CreditAccountIdentity) => void;
@@ -36,7 +37,7 @@ interface PortfolioFilter {
 const clear: PortfolioFilter = { provider: null, kind: null };
 const money = new Intl.NumberFormat('en-ZA', { style: 'currency', currency: 'ZAR' });
 
-export function AccountsPortfolioView({ client, onBack, onCredit, onAccount }: AccountsPortfolioViewProps) {
+export function AccountsPortfolioView({ client, onBack, onCredit, onAccount, onCombinedCredit }: AccountsPortfolioViewProps) {
   const { colors } = useAppTheme();
   const [search, setSearch] = useState('');
   const [filters, setFilters] = useState(clear);
@@ -65,6 +66,7 @@ export function AccountsPortfolioView({ client, onBack, onCredit, onAccount }: A
       titleAction={<ActionButton label="Filters" variant="secondary" disabled={!state.data} onPress={() => setDraft(filters)} />} />}
       refreshControl={refreshControl}>
       <View style={styles.stack}>
+        <ActionButton label="Combined credit utilisation" variant="secondary" onPress={onCombinedCredit} />
         <SearchField placeholder="Search accounts" value={search} onChangeText={setSearch} />
         <Text style={[typography.caption, { color: colors.muted }]}>{scope ? scope + ' · ' : ''}{state.data ? count + (count === 1 ? ' account' : ' accounts') : ''}</Text>
         <LoadBoundary state={state} loadingLabel="Loading accounts" failureTitle="Accounts unavailable" empty={!groups.length}
