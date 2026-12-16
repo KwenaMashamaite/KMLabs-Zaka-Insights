@@ -53,6 +53,14 @@ export class FinancialConversation {
     return last.message;
   };
 
+  public resume = (sessionId: string, turns: FinancialChatTurn[]) => {
+    if (!sessionId.trim() || this.controller) return false;
+    this.sessionId = sessionId;
+    this.nextId = Math.max(0, ...turns.map(({ id }) => id)) + 1;
+    this.publish([...turns]);
+    return true;
+  };
+
   public newChat = () => {
     this.stop();
     this.sessionId = null;

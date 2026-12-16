@@ -1,3 +1,6 @@
+import { SavedConversationsView } from './SavedConversationsView';
+import { savedTranscriptTurns } from '../viewmodels/savedFinancialChat';
+import type { SavedFinancialChat } from '../models/SavedFinancialChat';
 import { BottomSheet } from '../../../shared/components/BottomSheet';
 import { pickChatAttachments } from '../services/pickChatAttachments';
 import type { ChatAttachment } from '../models/ChatAttachment';
@@ -35,6 +38,8 @@ export function FinancialChatView({ client, onBack, onRelated }: { client: Finan
   const [preview, setPreview] = useState<ChatAttachment>();
   const [previewFailed, setPreviewFailed] = useState(false);
   const pickerFlight = useRef(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [activeSaved, setActiveSaved] = useState<{ id: string; title: string }>();
   const [newChat, setNewChat] = useState(false);
   const scroll = useRef<ScrollView>(null);
   const last = turns[turns.length - 1];
@@ -73,10 +78,27 @@ export function FinancialChatView({ client, onBack, onRelated }: { client: Finan
     }
   }
 
+  function openSaved(chat: SavedFinancialChat) {
+    if (!conversation.resume(chat.sessionId, savedTranscriptTurns(chat))) return;
+    setActiveSaved({ id: chat.sessionId, title: chat.title });
+    setDraft('');
+    setImages([]);
+    setAttachError(undefined);
+    setHistoryOpen(false);
+  }
+
+  if (historyOpen) return <SavedConversationsView client={client} onBack={() => setHistoryOpen(false)} onOpen={openSaved}
+    onNew={() => { setHistoryOpen(false); setNewChat(true); }}
+    onRename={(id, title) => setActiveSaved((active) => active?.id === id ? { id, title } : active)}
+    onDelete={(id) => { if (activeSaved?.id === id) { setActiveSaved(undefined); conversation.newChat(); } }} />;
+
   return (
-    <Screen backdrop="home" scroll={false} header={<ScreenHeader title="Financial chat"
+    <Screen backdrop="home" scroll={false} header={<ScreenHeader title={activeSaved?.title || "Financial chat"}
       subtitle="Ask about your ZakaInsights data" onBack={onBack}
-      action={turns.length || draft || images.length ? <ActionButton label="New chat" variant="secondary" onPress={() => setNewChat(true)} /> : undefined} />}
+      action={<View style={styles.actions}>
+        {settings.data === true ? <ActionButton label="Saved chats" variant="secondary" disabled={waiting || picking} onPress={() => setHistoryOpen(true)} /> : null}
+        {turns.length || draft || images.length ? <ActionButton label="New chat" variant="secondary" disabled={picking} onPress={() => setNewChat(true)} /> : null}
+      </View>} />}
       footer={<View style={{ gap: spacing.xs }}>
         {attachError ? <FeedbackNotice title={attachError} compact /> : null}
         {images.length ? <ScrollView horizontal keyboardShouldPersistTaps="handled" contentContainerStyle={styles.actions}>
@@ -104,10 +126,10 @@ export function FinancialChatView({ client, onBack, onRelated }: { client: Finan
           {prompts.map((prompt) => <SheetAction key={prompt} label={prompt} icon="info" onPress={() => setDraft(prompt)} />)}
         </Panel> : null}
         {turns.map((turn) => <View key={turn.id} style={styles.stack}>
-          <Panel style={styles.user}><Text style={[typography.caption, { color: colors.muted }]}>You</Text>
+          {!turn.assistantOnly ? <Panel style={styles.user}><Text style={[typography.caption, { color: colors.muted }]}>You</Text>
             {turn.message ? <Text selectable style={[typography.body, { color: colors.text }]}>{turn.message}</Text> : null}
             {(turn.imageNames ?? turn.images?.map(({ fileName }) => fileName))?.map((name, i) =>
-              <Text key={i} style={[typography.caption, { color: colors.muted }]}>{name}</Text>)}</Panel>
+              <Text key={i} style={[typography.caption, { color: colors.muted }]}>{name}</Text>)}</Panel> : null}
           {turn.state === 'answered' && turn.response ? <StructuredChatAnswer answer={turn.response} onOpen={onRelated} /> : null}
           {turn.state === 'waiting' ? <FeedbackNotice title="Waiting for a response…" tone="info" /> : null}
           {turn.state === 'failed' || turn.state === 'stopped' ? <>
@@ -132,8 +154,8 @@ export function FinancialChatView({ client, onBack, onRelated }: { client: Finan
           <Image source={{ uri: 'data:' + preview.mediaType + ';base64,' + preview.data }} resizeMode="contain"
             accessibilityLabel={preview.fileName} style={{ width: '100%', height: 320 }} onError={() => setPreviewFailed(true)} />}
       </BottomSheet> : null}
-      <ConfirmationSheet visible={newChat} title="Start a new chat?" subtitle="The current conversation and any unsent draft will be cleared from this view."
-        confirmLabel="New chat" onCancel={() => setNewChat(false)} onConfirm={() => { conversation.newChat(); setDraft(''); setImages([]); setAttachError(undefined); setNewChat(false); }} />
+      <ConfirmationSheet visible={newChat} title="Start a new chat?" subtitle="This clears the current view and draft. Saved conversations stay in history."
+        confirmLabel="New chat" onCancel={() => setNewChat(false)} onConfirm={() => { conversation.newChat(); setActiveSaved(undefined); setDraft(''); setImages([]); setAttachError(undefined); setNewChat(false); }} />
     </Screen>
   );
 }
