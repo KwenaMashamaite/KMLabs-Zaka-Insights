@@ -1,3 +1,4 @@
+import { BudgetDeliveryValidationError } from '../services/SettingsReadClient';
 import { usePreventRemove } from '@react-navigation/native';
 import { useCallback, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
@@ -69,11 +70,11 @@ export function SettingsEditor({ client, definition, onBack, onReportSections }:
       if (definition.fields.filter((field) => !field.visible || field.visible(changed))
         .some((field) => preferenceValueError(field, preferenceValue(changed, field.key)))) throw new Error('Invalid settings.');
       const result = await client.savePreferences(path, definition.toRequest ? definition.toRequest(changed) : changed, signal);
-      state.updateData(() => result);
+      state.updateData(() => path === 'budget-document-delivery' ? { ...result, generatedReportEmailsEnabled: fresh.generatedReportEmailsEnabled } : result);
       setDraft({});
       setSaved(definition.savedMessage?.(result) ?? 'Preferences saved');
     } catch (error) {
-      setFailure(loadFailureCopy(classifyLoadFailure(error), false));
+      setFailure(error instanceof BudgetDeliveryValidationError ? error.message : loadFailureCopy(classifyLoadFailure(error), false));
     } finally {
       flight.current = false;
       setBusy(false);
@@ -87,6 +88,10 @@ export function SettingsEditor({ client, definition, onBack, onReportSections }:
     <LoadBoundary state={state} empty={false} loadingLabel="Loading preferences" failureTitle="Couldn’t load preferences"
       emptyTitle="No preferences" emptyMessage="" onRetry={refresh}>
       <View style={styles.stack}>
+        {path === 'budget-document-delivery' && typeof values.generatedReportEmailsEnabled === 'boolean' ? <FeedbackNotice
+          title={values.generatedReportEmailsEnabled ? 'Automatic budget report emails are enabled' : 'Automatic budget report emails are off'}
+          message={values.generatedReportEmailsEnabled ? 'This schedule doesn’t affect manually requested reports.' : 'You can set a schedule now. Turn on generated report emails under Email preferences before reports can be sent automatically.'}
+          tone="info" /> : null}
         {definition.showTimeZone && typeof values.timeZoneId === 'string' ? <FeedbackNotice title={'Schedule time zone: ' + values.timeZoneId} tone="info" /> : null}
         {definition.notice ? <FeedbackNotice title={definition.notice} tone="info" /> : null}
         {locked ? <FeedbackNotice title={locked} tone="info" /> : null}

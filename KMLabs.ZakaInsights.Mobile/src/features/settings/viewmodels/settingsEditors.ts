@@ -1,7 +1,7 @@
 import { reportGenerationPreferences, reportSectionPreferences } from './reportPreferences';
 import { aiPreferenceRequest } from './aiPreferenceRequest';
 import { emailPreferences } from './emailPreferences';
-import { payslipScheduleRequest } from './schedulePreferences';
+import { budgetDeliveryRequest, payslipScheduleRequest } from './schedulePreferences';
 import type { SettingsEditorDefinition } from '../models/SettingsEditorDefinition';
 
 export const settingsEditors = {
@@ -30,6 +30,26 @@ export const settingsEditors = {
   },
   reportGeneration: reportGenerationPreferences,
   reportSections: reportSectionPreferences(false),
+  budgetDelivery: {
+    title: 'Budget report delivery', subtitle: 'Automatic email delivery of budget reports', path: 'budget-document-delivery',
+    notice: 'A custom delivery date must be after the previous budget period closes and before the next period closes. Shorter months use the last calendar day.',
+    showTimeZone: true,
+    fields: [
+      { key: 'usesDefaultSchedule', label: 'Use default delivery schedule', kind: 'boolean' },
+      { key: 'defaultDayOfMonth', label: 'Default delivery day', kind: 'integer', readOnly: true, min: 1, max: 31,
+        visible: (values) => values.usesDefaultSchedule === true },
+      { key: 'defaultRunAt', label: 'Default delivery time', kind: 'time', readOnly: true,
+        visible: (values) => values.usesDefaultSchedule === true },
+      { key: 'dayOfMonth', label: 'Day of month', kind: 'choice',
+        choices: Array.from({ length: 31 }, (_, i) => ({ value: i + 1, label: 'Day ' + (i + 1) })),
+        visible: (values) => values.usesDefaultSchedule === false },
+      { key: 'runAt', label: 'Delivery time', kind: 'time', visible: (values) => values.usesDefaultSchedule === false },
+    ],
+    toRequest: budgetDeliveryRequest,
+    savedMessage: (values) => values.currentReportWillBeResent === true
+      ? 'Schedule saved. The server has rescheduled the report for the current closed period.'
+      : 'Delivery schedule saved.',
+  },
   transactions: {
     title: 'Transaction preferences', subtitle: 'Display and transfer matching', path: 'financial',
     notice: 'Matching changes how imported transfers are shown. Your personal rules and original transactions are not deleted.',
