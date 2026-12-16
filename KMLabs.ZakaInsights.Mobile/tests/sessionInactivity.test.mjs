@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
-import { AppError } from '../src/shared/errors/AppError.ts';
-import { completeBiometricSignIn } from '../src/features/auth/services/completeBiometricSignIn.ts';
-import { SessionRenewal } from '../src/features/auth/services/SessionRenewal.ts';
-import { dueSessionEnd, sessionDeadlines } from '../src/features/auth/services/sessionInactivity.ts';
+import './support/typescript.mjs';
+const { AppError } = await import('../src/shared/errors/AppError.ts');
+const { completeBiometricSignIn } = await import('../src/features/auth/services/completeBiometricSignIn.ts');
+const { SessionRenewal } = await import('../src/features/auth/services/SessionRenewal.ts');
+const { dueSessionEnd, sessionDeadlines } = await import('../src/features/auth/services/sessionInactivity.ts');
 
 const start = Date.parse('2026-12-16T10:00:00Z');
 const at = (ms) => new Date(start + ms).toISOString();
