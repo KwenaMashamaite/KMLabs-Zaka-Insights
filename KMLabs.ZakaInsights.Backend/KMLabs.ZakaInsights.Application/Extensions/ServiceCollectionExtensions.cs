@@ -81,7 +81,9 @@ namespace KMLabs.ZakaInsights.Application.Extensions
             services.AddScoped<IStoredDocumentPasswordRotationService, StoredDocumentPasswordRotationService>();
             services.AddScoped<IDocumentService, DocumentService>();
             services.AddScoped<IDocumentRetentionService, DocumentRetentionService>();
-            services.AddScoped<IBudgetService, BudgetService>();
+            services.AddScoped<BudgetService>();
+            services.AddScoped<IBudgetService>(provider => provider.GetRequiredService<BudgetService>());
+            services.AddScoped<IBudgetWriteSnapshotReader>(provider => provider.GetRequiredService<BudgetService>());
             services.AddScoped<IReportsService, ReportsService>();
             services.AddScoped<IDocumentGenerationService, DocumentGenerationService>();
             services.AddScoped<IBudgetDocumentDeliveryService, BudgetDocumentDeliveryService>();

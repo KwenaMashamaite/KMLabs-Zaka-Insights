@@ -8,7 +8,7 @@ using Microsoft.Extensions.Logging;
 namespace KMLabs.ZakaInsights.Agents.Agents;
 
 /// <summary>
-/// Builds the read-only specialist that retrieves and calculates facts from authenticated financial data.
+/// Builds the restricted specialist for financial reads and user-requested supported changes.
 /// </summary>
 public sealed class FinancialDataAgentFactory
 {
@@ -63,7 +63,7 @@ public sealed class FinancialDataAgentFactory
             new ChatClientAgentOptions
             {
                 Name = "FinancialDataAgent",
-                Description = "Retrieves and calculates facts from the authenticated user's financial data without giving advice.",
+                Description = "Retrieves account-scoped facts or proposes explicitly requested supported changes without giving advice.",
                 ChatOptions = new ChatOptions
                 {
                     Instructions = Instructions,

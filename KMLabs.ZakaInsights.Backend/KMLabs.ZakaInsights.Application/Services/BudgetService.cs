@@ -32,7 +32,7 @@ using TransactionCategoryEntity = KMLabs.ZakaInsights.DataAccess.Categorization.
 namespace KMLabs.ZakaInsights.Application.Services
 {
     /// <inheritdoc />
-    public sealed class BudgetService : IBudgetService, IBudgetPeriodAutomationService
+    public sealed class BudgetService : IBudgetService, IBudgetWriteSnapshotReader, IBudgetPeriodAutomationService
     {
         private const string SystemBudgetName = "Unallocated transactions";
         private const string IncomeSystemBudgetName = "Other Income";
@@ -116,7 +116,18 @@ namespace KMLabs.ZakaInsights.Application.Services
             CancellationToken ct = default)
         {
             await EnsureStartedBudgetPeriodsAsync(ct);
+            return await ReadBudgetItemsCoreAsync(budgetMonth, name, ct);
+        }
 
+        /// <inheritdoc />
+        public Task<IReadOnlyList<BudgetItem>> ReadBudgetItemsForApprovalAsync(DateTime? month, CancellationToken ct = default)
+        {
+            return ReadBudgetItemsCoreAsync(month, null, ct);
+        }
+
+        private async Task<IReadOnlyList<BudgetItem>> ReadBudgetItemsCoreAsync(
+            DateTime? budgetMonth, string? name, CancellationToken ct)
+        {
             var query = _budgetsDb.BudgetItems
                 .AsNoTracking()
                 .Include(budgetItem => budgetItem.Budget)
@@ -241,7 +252,12 @@ namespace KMLabs.ZakaInsights.Application.Services
         public async Task<IReadOnlyList<Budget>> GetBudgetsAsync(CancellationToken ct = default)
         {
             await EnsureStartedBudgetPeriodsAsync(ct);
+            return await ReadBudgetsForApprovalAsync(ct);
+        }
 
+        /// <inheritdoc />
+        public async Task<IReadOnlyList<Budget>> ReadBudgetsForApprovalAsync(CancellationToken ct = default)
+        {
             var budgets = await _budgetsDb.Budgets
                 .AsNoTracking()
                 .Where(budgetPeriod => budgetPeriod.UserId == _currentUser.UserId)
@@ -293,9 +309,9 @@ namespace KMLabs.ZakaInsights.Application.Services
                 throw new InvalidOperationException("Confirm the budget before saving it.");
             }
 
+            await using var transaction = await _budgetsDb.Database.BeginTransactionAsync(
+                System.Data.IsolationLevel.Serializable, ct);
             await EnsureBudgetMonthsAreAvailableAsync(fromMonth, toMonth, null, ct);
-
-            await using var transaction = await _budgetsDb.Database.BeginTransactionAsync(ct);
             var budget = new BudgetEntity
             {
                 UserId = _currentUser.UserId,

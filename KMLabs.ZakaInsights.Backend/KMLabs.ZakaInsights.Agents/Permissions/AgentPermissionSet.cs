@@ -71,10 +71,13 @@ namespace KMLabs.ZakaInsights.Agents.Permissions
                 return false;
             }
 
-            return !_operationGrants.TryGetValue(
-                (capabilityKey, subAreaKey, operationKey),
-                out var operationAllowed)
-                || operationAllowed;
+            if (_operationGrants.TryGetValue((capabilityKey, subAreaKey, operationKey), out var operationAllowed))
+            {
+                return operationAllowed;
+            }
+
+            // Writes require their own affirmative operation grant; switching on the parent cannot opt in to new writes.
+            return kind == AgentPermissionKind.Read;
         }
     }
 }

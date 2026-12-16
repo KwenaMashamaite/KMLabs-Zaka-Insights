@@ -330,7 +330,7 @@ namespace KMLabs.ZakaInsights.Agents.Services
             var isConfigured = savedOperations.TryGetValue(
                 (capabilityKey, subAreaKey, operation.Key),
                 out var saved);
-            var isAllowed = supported && (!isConfigured || saved!.IsAllowed);
+            var isAllowed = supported && (isConfigured ? saved!.IsAllowed : operation.Kind == AgentPermissionKind.Read);
             var parentAllowed = operation.Kind == AgentPermissionKind.Read
                 ? parentRead
                 : parentWrite;
