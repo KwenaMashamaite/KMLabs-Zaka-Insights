@@ -1,3 +1,4 @@
+import { knownDeliveryValidation } from '../viewmodels/schedulePreferences';
 import type { ApiHttpClient } from '../../../shared/http/ApiHttpClient';
 import { ApiHttpError } from '../../../shared/http/ApiHttpError';
 import type { PreferencePath, PreferenceValues } from '../models/SettingsEditorDefinition';
@@ -31,7 +32,11 @@ export class SettingsReadClient {
   }
 
   public async getPreferences(path: PreferencePath, signal: AbortSignal): Promise<PreferenceValues> {
-    return this.get<PreferenceValues>('/api/settings/' + path, signal);
+    const settings = await this.get<PreferenceValues>('/api/settings/' + path, signal);
+    if (path !== 'budget-document-delivery') return settings;
+    const email = await this.get<{ generatedReportEmailsEnabled: boolean }>('/api/settings/notifications', signal);
+    if (typeof email.generatedReportEmailsEnabled !== 'boolean') throw new Error('Email preferences were not returned.');
+    return { ...settings, generatedReportEmailsEnabled: email.generatedReportEmailsEnabled };
   }
 
   public async savePreferences(path: PreferencePath, values: unknown, signal: AbortSignal): Promise<PreferenceValues> {
@@ -40,9 +45,18 @@ export class SettingsReadClient {
 
   private async get<T>(path: string, signal: AbortSignal, values?: unknown): Promise<T> {
     const response = await this.http.request(path, values === undefined ? 'GET' : 'PUT', values, signal);
-    if (!response.ok) throw new ApiHttpError('Settings could not be loaded.', response.status);
+    if (!response.ok) {
+      if (response.status === 400 && path.endsWith('/budget-document-delivery')) {
+        let copy: string | undefined;
+        try { copy = knownDeliveryValidation(JSON.parse(response.body.replace(/^\uFEFF/, '')).message); } catch { /* Invalid response. */ }
+        if (copy) throw new BudgetDeliveryValidationError(copy);
+      }
+      throw new ApiHttpError('Settings could not be loaded.', response.status);
+    }
     const payload: { success?: boolean; data?: T } = JSON.parse(response.body.replace(/^\uFEFF/, ''));
     if (payload?.success !== true || payload.data == null) throw new Error('Settings were not returned.');
     return payload.data;
   }
 }
+
+export class BudgetDeliveryValidationError extends Error {}
