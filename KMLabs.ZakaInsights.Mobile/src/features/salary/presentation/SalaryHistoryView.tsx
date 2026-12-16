@@ -61,7 +61,7 @@ export function SalaryHistoryView({ client, navigation, filters, setFilters, mod
 
   return (
     <Screen header={<ScreenHeader title={increasing ? 'Salary increase' : 'Salary history'} eyebrow="Salary" onBack={navigation.goBack}
-      subtitle={increasing ? 'Compare the earliest and latest imported months.' : undefined} />} refreshControl={refreshControl}>
+      description={increasing ? 'Compare pay from the earliest and latest imported months.' : 'Track how your imported pay changes over time.'} />} refreshControl={refreshControl}>
       <View style={styles.stack}>
         <SalaryWorkspaceTabs active="history" onChange={(value) => { if (value === 'payslips') navigation.popTo('Payslips'); }} />
         {!increasing ? <View style={styles.footer}>

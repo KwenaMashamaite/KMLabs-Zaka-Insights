@@ -7,7 +7,7 @@ const periods = [
 ];
 
 export const reportGenerationPreferences: SettingsEditorDefinition = {
-  title: 'Budget report options', subtitle: 'Control future report generation', path: 'financial',
+  title: 'Budget report options', description: 'Choose which periods and data future reports cover.', path: 'financial',
   fields: [
     { key: 'interimBudgetReportsEnabled', label: 'Interim reports', description: 'Allow a report for an active budget.', kind: 'boolean' },
     { key: 'spendingAnalysisPeriod', label: 'Spending comparison', kind: 'choice', choices: periods },
@@ -24,5 +24,5 @@ export function reportSectionPreferences(advanced: boolean): SettingsEditorDefin
     { key: 'reportContent.includeBenefits', label: 'Benefits', kind: 'boolean' },
     { key: 'reportContent.includeAiInsights', label: 'AI insights', description: advanced ? undefined : 'Advanced reports are unavailable.', kind: 'boolean', readOnly: !advanced },
   ];
-  return { title: 'Included report sections', path: 'financial', fields };
+  return { title: 'Included report sections', description: 'Choose which topics your budget reports cover.', path: 'financial', fields };
 }

@@ -48,7 +48,7 @@ export function BudgetRecurringHistoryView({ client, navigation, budget, item }:
   const chart = [...rows].reverse();
 
   return (
-    <Screen header={<ScreenHeader eyebrow={item.name} title="Spending history" subtitle={'Selected period: ' + formatLongMonth(budget.month)}
+    <Screen header={<ScreenHeader eyebrow={item.name} title="Spending history" description="Compare spending on this recurring item across periods." subtitle={'Selected period: ' + formatLongMonth(budget.month)}
       onBack={navigation.goBack} />} refreshControl={refreshControl}>
       <View style={styles.stack}>
         <SegmentedTabs compact label="Spending history view" options={modes} value={mode} onChange={setMode} />

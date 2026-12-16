@@ -17,10 +17,9 @@ export function ForgotPasswordView({ colors, styles, themeMode }: AuthScreenProp
     <AuthScreenLayout colors={colors} styles={styles} themeMode={themeMode} showHeader={false}>
       <PasswordRecoveryHeader
         colors={colors}
-        styles={styles}
         icon="lock"
         title="Reset your password"
-        subtitle="Enter the email you use to sign in. We’ll send instructions if an account matches."
+        description="Enter the email you use to sign in. We’ll send instructions if an account matches."
         onBack={viewModel.goBack}
         busy={viewModel.isBusy}
       />

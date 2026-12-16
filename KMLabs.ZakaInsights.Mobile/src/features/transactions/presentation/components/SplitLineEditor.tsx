@@ -38,7 +38,7 @@ export function SplitLineEditor({
 
   return (
     <Screen
-      header={<ScreenHeader eyebrow="Transactions" title="Edit split line" subtitle={name + ' · ' + parent.provider} onBack={onCancel} />}
+      header={<ScreenHeader eyebrow="Transactions" title="Edit split line" description="Adjust the description, category and amount for this part of the transaction." subtitle={name + ' · ' + parent.provider} onBack={onCancel} />}
       footer={<ConfirmationActions confirmLabel={direct ? 'Save line' : 'Apply line'} busy={busy}
         confirmDisabled={!valid || !fits} onCancel={onCancel} onConfirm={() => onConfirm(draft)} />}
     >

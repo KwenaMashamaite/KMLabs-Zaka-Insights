@@ -60,7 +60,7 @@ export function CreditUtilizationView({ client, account, onBack }: {
   }
 
   return (
-    <Screen header={<ScreenHeader eyebrow="Accounts" title="Credit utilisation"
+    <Screen header={<ScreenHeader eyebrow="Accounts" title="Credit utilisation" description="Track credit usage and set a utilisation target for this account."
       subtitle={portfolioProviderLabel(account.provider) + ' · ' + maskedPortfolioNumber(account.accountNumber)} onBack={busy ? undefined : onBack} />}
       refreshControl={busy ? undefined : refreshControl}>
       <LoadBoundary state={state} loadingLabel="Loading utilisation history" failureTitle="Couldn’t load credit utilisation"

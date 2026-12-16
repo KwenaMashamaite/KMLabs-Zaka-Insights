@@ -61,7 +61,7 @@ export function EditTransactionNameView({ client, transaction, originRouteKey, o
 
   return (
     <Screen header={<ScreenHeader eyebrow="Transactions" title={transaction.nameOverride ? 'Edit transaction name' : 'Name transaction'}
-      subtitle="Use a name that’s easier to recognise." onBack={busy ? undefined : onBack} />}
+      description="Use a name that’s easier to recognise." onBack={busy ? undefined : onBack} />}
       footer={<ConfirmationActions confirmLabel="Save name" busy={busy} confirmDisabled={!name.trim() || saved}
         onCancel={onBack} onConfirm={() => void save()} />}>
       <View style={styles.stack}>

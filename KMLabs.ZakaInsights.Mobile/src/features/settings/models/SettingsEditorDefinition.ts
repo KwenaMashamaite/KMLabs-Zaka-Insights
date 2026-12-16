@@ -15,7 +15,7 @@ export interface PreferenceField {
 
 export interface SettingsEditorDefinition {
   title: string;
-  subtitle?: string;
+  description: string;
   notice?: string;
   showTimeZone?: boolean;
   path: PreferencePath;

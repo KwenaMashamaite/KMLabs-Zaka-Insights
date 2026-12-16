@@ -49,7 +49,7 @@ export function SavingsGoalsView({ client, initialAccountKey, onOpen, onCreate, 
   const account = accounts.find((item) => savingsAccountKey(item) === accountKey);
   const rows = filterSavingsGoals(state.data?.goals ?? [], accounts, accountKey, search);
   return (
-    <Screen header={<ScreenHeader title="Savings goals" eyebrow="Savings" onBack={onBack}
+    <Screen header={<ScreenHeader title="Savings goals" description="Find goals and see how close you are to each target." eyebrow="Savings" onBack={onBack}
       titleAction={accounts.length ? <ActionButton label="Add goal" icon="plus" onPress={() => onCreate(accountKey)} /> : undefined} />} refreshControl={refreshControl}>
       <View style={styles.stack}>
         <SelectField label="Account" value={account ? `${savingsAccountLabel(account)} · ${account.accountNumber.slice(-4)}`
@@ -116,7 +116,8 @@ export function SavingsGoalDetailView({ client, id, accountKey, linkedTargetId, 
   }
 
   return (
-    <Screen header={<ScreenHeader title={goal?.name ?? 'Savings goal'} eyebrow="Savings" subtitle={goal?.accountName} onBack={closing ? undefined : onBack} />}
+    <Screen header={<ScreenHeader title={goal?.name ?? 'Savings goal'} eyebrow="Savings"
+      description={goal && isEditableGoal(goal) ? 'Track progress and allocate savings to monthly targets.' : 'Review this goal’s progress and monthly targets.'} subtitle={goal?.accountName} onBack={closing ? undefined : onBack} />}
       refreshControl={closing ? undefined : refreshControl}>
       <LoadBoundary state={state} loadingLabel="Loading this savings goal" failureTitle="Couldn’t load this goal"
         empty={goal === null} emptyTitle="Savings goal unavailable" emptyMessage="This goal is no longer available in the selected account scope." onRetry={refresh}>

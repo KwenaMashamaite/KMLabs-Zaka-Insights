@@ -59,7 +59,7 @@ export function EditTransactionDescriptionView({ client, navigation, transaction
 
   return (
     <Screen
-      header={<ScreenHeader eyebrow="Transactions" title="Edit description" subtitle={transaction.provider}
+      header={<ScreenHeader eyebrow="Transactions" title="Edit description" description="Replace the imported description with one you recognise." subtitle={transaction.provider}
         onBack={() => { if (!saving.current) { navigation.goBack(); } }} />}
       footer={<ConfirmationActions confirmLabel="Save description" busy={viewModel.isLoading}
         onCancel={() => navigation.goBack()} onConfirm={() => void save()} />}

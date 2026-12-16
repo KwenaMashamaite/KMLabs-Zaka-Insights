@@ -129,7 +129,7 @@ export function PersonalAccessTokensView({ client, onBack }: { client: PersonalA
     ? new Date(value).toLocaleString('en-ZA') : undefined;
 
   return <Screen header={<ScreenHeader eyebrow="Settings" title={creating ? 'Create access token' : inspecting !== undefined ? 'Access token details' : 'API access'}
-    subtitle={creating ? 'Set the expiration and budget permissions' : inspecting !== undefined ? token?.name : 'Manage scoped tokens for integrations'} onBack={busy ? undefined : creating ? () => setCreating(false) : back} />}
+    description={creating ? 'Set when the token expires and what budgets it can access.' : inspecting !== undefined ? 'Review this token’s permissions and expiry.' : 'Manage tokens that give integrations access to your budgets.'} subtitle={inspecting !== undefined ? token?.name : undefined} onBack={busy ? undefined : creating ? () => setCreating(false) : back} />}
     refreshControl={creating || busy ? undefined : inspecting !== undefined ? detailRefreshControl : refreshControl}
     footer={creating ? <ConfirmationActions confirmLabel="Create token" confirmDisabled={!canCreate} busy={busy}
       onCancel={() => setCreating(false)} onConfirm={() => { void create(); }} /> : undefined}>

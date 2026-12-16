@@ -11,7 +11,7 @@ export const settingsEditors = {
   chatContext: chatContextPreferences,
   chatWriteDecisions: {
     title: 'Manual approval decision style',
-    subtitle: 'Review proposed changes individually or as a group',
+    description: 'Review proposed changes individually or as a group',
     path: 'ai/write-decisions',
     notice: 'Bulk approves all changes you reviewed. Operations still succeed or fail separately.',
     locked: (values) => values.manualApprovalEnabled !== true ? 'Switch to Manual approval to change this saved preference.' : undefined,
@@ -20,7 +20,7 @@ export const settingsEditors = {
     toRequest: (values) => ({ mode: values.mode }),
   },
   chatPublicWebSearch: {
-    title: 'Public web search', subtitle: 'Search public information from Financial Chat',
+    title: 'Public web search', description: 'Search public information from Financial Chat',
     path: 'ai/public-web-search',
     notice: 'Off by default and separate from financial research. When enabled, type /web followed by a public question. Leave out personal information and attachments.',
     fields: [{ key: 'enabled', label: 'Enable public web search', kind: 'boolean' }],
@@ -28,7 +28,7 @@ export const settingsEditors = {
   },
   chatWriteApproval: {
     title: 'Financial Chat write approval',
-    subtitle: 'Choose how eligible proposed changes are approved',
+    description: 'Choose how eligible proposed changes are approved',
     path: 'ai/write-approval',
     notice: 'Manual is the default. Deletions and other consequential operations always require an explicit decision.',
     fields: [{ key: 'mode', label: 'Write approval', kind: 'choice',
@@ -36,7 +36,7 @@ export const settingsEditors = {
     toRequest: (values) => ({ mode: values.mode }),
   },
   chatFollowUp: {
-    title: 'Follow-ups during a response', subtitle: 'Choose what happens when you send another message',
+    title: 'Follow-ups during a response', description: 'Choose what happens when you send another message',
     path: 'ai/follow-up',
     notice: 'Queue runs follow-ups in order. Send immediately stops the active response before the new one starts. Stopping does not undo changes that already happened.',
     fields: [{ key: 'mode', label: 'Follow-up behavior', kind: 'choice',
@@ -44,7 +44,7 @@ export const settingsEditors = {
     toRequest: (values) => ({ mode: values.mode }),
   },
   chatOpening: {
-    title: 'When Financial chat opens', subtitle: 'Start a new conversation or reopen the most recent saved chat',
+    title: 'When Financial chat opens', description: 'Start a new conversation or reopen the most recent saved chat',
     path: 'ai/opening',
     notice: 'Reopening the last chat requires retained history. If no saved chat can be opened, a new chat opens instead.',
     stateNotice: (values) => values.mode === 'default' ? 'Using this app’s existing opening behavior.' :
@@ -55,7 +55,7 @@ export const settingsEditors = {
     toRequest: (values) => ({ mode: values.mode }),
   },
   chatDictation: {
-    title: 'After voice input', subtitle: 'Choose what happens when Financial Chat finishes transcribing',
+    title: 'After voice input', description: 'Choose what happens when Financial Chat finishes transcribing',
     path: 'ai/dictation',
     notice: 'If your message already has text, or the composer changes, the transcript stays in the draft for review.',
     locked: (values) => values.enabled !== true ? 'Dictation is unavailable under the current app settings.' : undefined,
@@ -64,7 +64,7 @@ export const settingsEditors = {
     toRequest: (values) => ({ mode: values.mode }),
   },
   payslipSchedule: {
-    title: 'Payslip reminders', subtitle: 'Schedule payslip and budget setup reminders', path: 'payslip-upload-reminders',
+    title: 'Payslip reminders', description: 'Schedule payslip and budget setup reminders', path: 'payslip-upload-reminders',
     notice: 'Turning off reminders clears their custom schedule. Other email preferences are unchanged.',
     showTimeZone: true,
     fields: [
@@ -77,7 +77,7 @@ export const settingsEditors = {
     toRequest: payslipScheduleRequest,
   },
   aiFeatures: {
-    title: 'AI features', subtitle: 'Choose what the assistant can do', path: 'ai',
+    title: 'AI features', description: 'Choose what the assistant can do', path: 'ai',
     notice: 'These choices apply to future replies only. They don’t change settings for saved conversations.',
     fields: [
       { key: 'financialAdvisorEnabled', label: 'Financial guidance', description: 'Allow AI-generated financial guidance.', kind: 'boolean' },
@@ -88,7 +88,7 @@ export const settingsEditors = {
   reportGeneration: reportGenerationPreferences,
   reportSections: reportSectionPreferences(false),
   budgetDelivery: {
-    title: 'Budget report delivery', subtitle: 'Automatic email delivery of budget reports', path: 'budget-document-delivery',
+    title: 'Budget report delivery', description: 'Choose when to receive budget reports by email.', path: 'budget-document-delivery',
     notice: 'A custom delivery date must be after the previous budget period closes and before the next period closes. Shorter months use the last calendar day.',
     showTimeZone: true,
     fields: [
@@ -109,7 +109,7 @@ export const settingsEditors = {
   },
   chatRetention: { ...chatRetentionPreferences, toRequest: aiPreferenceRequest },
   transactions: {
-    title: 'Transaction preferences', subtitle: 'Display and transfer matching', path: 'financial',
+    title: 'Transaction preferences', description: 'Choose which transactions to show and how to match transfers.', path: 'financial',
     notice: 'Matching changes how imported transfers are shown. Your personal rules and original transactions are not deleted.',
     fields: [
       { key: 'unprocessedTransactionsEnabled', label: 'Unprocessed transactions', description: 'Show transactions that haven’t been processed yet.', kind: 'boolean' },

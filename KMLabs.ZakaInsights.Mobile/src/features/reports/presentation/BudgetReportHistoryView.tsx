@@ -86,7 +86,7 @@ export function BudgetReportHistoryView({ client, budgets, onBack, onOpen }: Bud
   }
 
   return (
-    <Screen backdrop="home" header={<ScreenHeader eyebrow="Budget reports" title="Budget history" subtitle="Compare previous budget periods" onBack={onBack} />}
+    <Screen backdrop="home" header={<ScreenHeader eyebrow="Budget reports" title="Budget history" description="Compare planned and actual spending across past budget periods." onBack={onBack} />}
       refreshControl={busy ? undefined : refreshControl}>
       <View style={styles.stack}>
         <SegmentedTabs label="Budget history view" value={mode} onChange={setMode}

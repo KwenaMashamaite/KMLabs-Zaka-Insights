@@ -62,7 +62,7 @@ export function ProtectedPdfView({ scope, title, subtitle, fileName, passwordCli
     }
   }
 
-  return <Screen backdrop="home" header={<ScreenHeader title={title} subtitle={subtitle} onBack={busy ? undefined : onBack} />}
+  return <Screen backdrop="home" header={<ScreenHeader title={title} description="Preview or share the retained PDF." subtitle={subtitle} onBack={busy ? undefined : onBack} />}
     refreshControl={busy ? undefined : refreshControl}
     footer={<View style={{ gap: spacing.sm }}>
       {Platform.OS === 'android' ? <ActionButton label="Preview PDF" variant="secondary" busy={busy === 'preview'} disabled={!enabled}

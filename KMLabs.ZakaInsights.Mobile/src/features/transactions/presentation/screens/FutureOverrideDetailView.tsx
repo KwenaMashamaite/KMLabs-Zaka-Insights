@@ -64,7 +64,7 @@ export function FutureOverrideDetailView({ client, navigation, rule }: FutureOve
   const fields = [['Matching description', rule.description], ['Original category', rule.category], ['Replacement category', rule.overrideCategory]];
 
   return (
-    <Screen header={<ScreenHeader eyebrow="Transactions" title="Future override"
+    <Screen header={<ScreenHeader eyebrow="Transactions" title="Future override" description="Review how this rule categorises matching future imports."
       subtitle={rule.provider + ' · ' + futureOverrideDate(rule.createdAtUtc)} onBack={goBack} />}
       footer={<ConfirmationActions cancelLabel="Back" confirmLabel="Cancel rule" danger busy={busy}
         onCancel={goBack} onConfirm={() => setConfirming(true)} />}>

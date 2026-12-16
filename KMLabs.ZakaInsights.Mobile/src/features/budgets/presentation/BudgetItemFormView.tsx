@@ -101,9 +101,14 @@ export function BudgetItemFormView({ budget, budgetItem, client, items, navigati
     ?? (model.categoryId !== null ? budgetItem?.transactionCategoryName ?? 'Selected category' : 'None selected');
   const title = section === 'components' ? 'Budget components' : section === 'classification' ? 'Classification'
     : budgetItem ? 'Edit budget item' : 'New budget item';
+  const description = model.readOnly ? 'This budget item can’t be changed.'
+    : section === 'components' ? 'Choose which other budget items to include or exclude.'
+    : section === 'classification' ? 'Choose a category and rules for matching transactions.'
+    : budgetItem ? 'Update the name, planned amount or dates for this item.'
+    : 'Name the item and set a planned amount for it.';
 
   return (
-    <Screen header={<ScreenHeader title={title} eyebrow="Budgets"
+    <Screen header={<ScreenHeader title={title} description={description} eyebrow="Budgets"
       subtitle={section === 'item' ? formatLongMonth(budget.month) : model.name || 'Budget item'}
       onBack={isSaving ? undefined : goBack} />}
       refreshControl={refreshControl}

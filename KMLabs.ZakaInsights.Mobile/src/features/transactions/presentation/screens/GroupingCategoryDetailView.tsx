@@ -86,7 +86,7 @@ export function GroupingCategoryDetailView({ client, navigation, categoryId, mon
   }
 
   return (
-    <Screen refreshControl={refreshControl} header={<ScreenHeader eyebrow="Transactions" title={category?.name ?? 'Grouping category'}
+    <Screen refreshControl={refreshControl} header={<ScreenHeader eyebrow="Transactions" title={category?.name ?? 'Grouping category'} description="Review matching transactions and the rules that group them."
       subtitle={formatMonth(month) + ' · Grouping category'} onBack={() => navigation.goBack()}
       titleAction={category ? <ActionButton label="Actions" icon="edit" variant="secondary" onPress={() => setModal('actions')} /> : undefined} />}>
       <LoadBoundary state={state} empty={false} loadingLabel="Loading grouping category" failureTitle="Couldn’t load the grouping category"

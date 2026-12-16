@@ -21,7 +21,7 @@ import { ActionButton } from '../../../shared/components/ActionButton';
 import { ConfirmationSheet } from '../../../shared/components/ConfirmationSheet';
 import { Panel } from '../../../shared/components/Panel';
 import { Screen } from '../../../shared/components/Screen';
-import { ScreenHeader } from '../../../shared/components/ScreenHeader';
+import { ChatTopBar } from './ChatTopBar';
 import * as SecureStore from 'expo-secure-store';
 import { Toggle } from '../../../shared/components/Toggle';
 import { SheetAction } from '../../../shared/components/SheetAction';
@@ -303,9 +303,8 @@ export function FinancialChatView({ client, onRelated, onOpenRecord }: { client:
     }} />;
 
   return (
-    <Screen backdrop="home" scroll={false} header={<ScreenHeader title={activeSaved?.title || 'Chat'}
-      subtitle={turns.length ? undefined : 'Ask about your ZakaInsights data'} showBrand={!turns.length}
-      titleAction={<View style={styles.actions}>
+    <Screen backdrop="home" scroll={false} header={<ChatTopBar title={activeSaved?.title || 'Chat'}
+      actions={<View style={styles.actions}>
         <ChatIconButton label="New chat" icon="plus" disabled={picking || waiting || pending.length > 0} onPress={() => { ++openingIntent.current; setNewChat(true); }} />
         {settings.data === true ? <ChatIconButton label="Saved chats" icon="history" disabled={waiting || picking || pending.length > 0 || conversation.needsReconciliation()} onPress={() => { ++openingIntent.current; clearPreviews(); setHistoryOpen(true); }} /> : null}
       </View>} />}

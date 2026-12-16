@@ -39,7 +39,7 @@ export function LoanCreditCardsView({ client, onBack, onTab }: { client: LoansCl
   const matches = detail ? cards.filter((card) => cardKey(card) === detail) : [];
   const card = matches.length === 1 ? matches[0] : undefined;
 
-  return <Screen backdrop="home" header={<ScreenHeader title="Loans & credit" subtitle="Based on imported statements" onBack={onBack} />}
+  return <Screen backdrop="home" header={<ScreenHeader title="Loans & credit" description="Compare balances, limits and available credit from your statements." onBack={onBack} />}
     refreshControl={refreshControl}>
     <View style={{ gap: spacing.md }}>
       <SegmentedTabs<LoansTab> label="Loans views" compact value="cards" onChange={onTab} options={loanTabs} />
