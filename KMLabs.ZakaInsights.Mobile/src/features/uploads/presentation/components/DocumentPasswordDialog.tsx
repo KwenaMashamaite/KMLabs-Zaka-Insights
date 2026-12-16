@@ -57,10 +57,15 @@ export function DocumentPasswordDialog({ client, required, visible, onCancel, on
         <TextField {...secure} label="Confirm password" placeholder="Enter it again" value={model.confirmation}
           error={model.confirmation ? model.validation.confirmation : undefined} onChangeText={model.setConfirmation}
           inputRef={confirmation} returnKeyType="done" onSubmitEditing={() => { if (model.canSave) void save(); }} />
-        {!required ? <View style={styles.row}>
-          <Text style={[typography.body, styles.fill, { color: colors.text }]}>Update existing protected documents</Text>
-          <Toggle accessibilityLabel="Update existing protected documents" value={model.reprotect} onValueChange={model.setReprotect} disabled={busy} />
-        </View> : null}
+        {!required ? <>
+          <View style={styles.row}>
+            <Text style={[typography.body, styles.fill, { color: colors.text }]}>Reprotect existing uploads</Text>
+            <Toggle accessibilityLabel="Reprotect existing uploads" value={model.reprotect} onValueChange={model.setReprotect} disabled={busy} />
+          </View>
+          <FeedbackNotice title={model.reprotect ? 'Update retained uploads' : 'Keep previous uploads unchanged'}
+            message={model.reprotect ? 'The app will try to apply the new password to eligible retained uploads. Copies you downloaded separately do not change.'
+              : 'Existing retained uploads keep their previous protection. Keep the old password if you still need it.'} tone="info" compact />
+        </> : null}
         {model.error ? <FeedbackNotice title={model.error} compact /> : null}
       </View>
     </BottomSheet>

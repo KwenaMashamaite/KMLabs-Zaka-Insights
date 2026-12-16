@@ -1,3 +1,4 @@
+import { DocumentSecurityView } from '../../settings/presentation/DocumentSecurityView';
 import { FeatureGuideView, FeatureGuidesView } from '../../about/presentation/FeatureGuidesView';
 import { LoansView } from '../../loans/presentation/LoansView';
 import { LoansClient } from '../../loans/services/LoansClient';
@@ -118,7 +119,8 @@ export function MoreNavigator({ session, onProfileSaved, onAccountDeleted }: Mor
       }}</Stack.Screen>
       <Stack.Screen name="Settings">{({ navigation }) => <SettingsWorkspace client={settingsClient} onBack={navigation.goBack}
         onOpen={(id, featureNames) => navigation.navigate('SettingsSection', { id, featureNames })} />}</Stack.Screen>
-      <Stack.Screen name="SettingsSection">{({ navigation, route }) => <SettingsSection client={settingsClient}
+      <Stack.Screen name="SettingsSection">{({ navigation, route }) => route.params.id === 'security'
+        ? <DocumentSecurityView client={passwordClient} onBack={navigation.goBack} /> : <SettingsSection client={settingsClient}
         id={route.params.id} featureNames={route.params.featureNames} onBack={navigation.goBack}
         onEdit={(id) => navigation.navigate('SettingsEditor', { id, featureNames: route.params.featureNames })} onTokenAccess={() => navigation.navigate('PersonalAccessTokens')} />}</Stack.Screen>
       <Stack.Screen name="PersonalAccessTokens">{({ navigation }) => <PersonalAccessTokensView client={tokenClient} onBack={navigation.goBack} />}</Stack.Screen>
