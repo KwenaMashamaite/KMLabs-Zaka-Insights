@@ -15,12 +15,15 @@ import { useLoadBoundary } from '../../../shared/feedback/useLoadBoundary';
 import { useLoadRefreshControl } from '../../../shared/feedback/useLoadRefreshControl';
 import { useAppTheme } from '../../../theme/AppThemeProvider';
 import { spacing, typography } from '../../../theme/layoutTokens';
+import { isEligibleCreditAccount } from '../viewmodels/creditUtilization';
+import type { CreditAccountIdentity } from '../viewmodels/creditUtilization';
 import type { ITransactionsApiClient } from '../../transactions/services/ITransactionsApiClient';
 import { accountBalanceFields, filteredPortfolio, maskedPortfolioNumber, portfolioKindLabel, portfolioProviderLabel } from '../viewmodels/accountPortfolio';
 
 interface AccountsPortfolioViewProps {
   client: Pick<ITransactionsApiClient, 'getAccounts'>;
   onBack: () => void;
+  onCredit: (account: CreditAccountIdentity) => void;
 }
 
 interface PortfolioFilter {
@@ -31,7 +34,7 @@ interface PortfolioFilter {
 const clear: PortfolioFilter = { provider: null, kind: null };
 const money = new Intl.NumberFormat('en-ZA', { style: 'currency', currency: 'ZAR' });
 
-export function AccountsPortfolioView({ client, onBack }: AccountsPortfolioViewProps) {
+export function AccountsPortfolioView({ client, onBack, onCredit }: AccountsPortfolioViewProps) {
   const { colors } = useAppTheme();
   const [search, setSearch] = useState('');
   const [filters, setFilters] = useState(clear);
@@ -84,6 +87,8 @@ export function AccountsPortfolioView({ client, onBack }: AccountsPortfolioViewP
                       <Text style={[typography.compactLabel, { color: colors.text }]}>{money.format(value)}</Text>
                     </View>) : <Text style={[typography.caption, { color: colors.muted }]}>Balance unavailable</Text>}
                   </View>
+                  {isEligibleCreditAccount(account) ? <ActionButton label="Credit utilisation" variant="secondary"
+                    onPress={() => onCredit({ provider: account.provider, accountNumber: account.accountNumber, kind: account.kind })} /> : null}
                 </Panel>;
               })}
             </View>)}
