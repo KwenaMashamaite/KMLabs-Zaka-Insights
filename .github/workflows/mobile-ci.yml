@@ -84,8 +84,16 @@ jobs:
         run: |
           set -euo pipefail
 
+          mobile_version="$(tr -d '[:space:]' < VERSION)"
+          if [[ ! "$mobile_version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z][0-9A-Za-z.-]*)?$ ]]; then
+            echo "VERSION must contain a semantic version."
+            exit 1
+          fi
+
           eas_output="$RUNNER_TEMP/eas-build.json"
-          apk_path="$RUNNER_TEMP/zakainsights-android.apk"
+          apk_path="$RUNNER_TEMP/ZakaInsights-v${mobile_version}-build.${GITHUB_RUN_NUMBER}.apk"
+          echo "MOBILE_VERSION=${mobile_version}" >> "$GITHUB_ENV"
+          echo "APK_PATH=${apk_path}" >> "$GITHUB_ENV"
 
           eas build \
             --platform android \
@@ -112,20 +120,16 @@ jobs:
         run: |
           set -euo pipefail
 
-          mobile_version="$(tr -d '[:space:]' < VERSION)"
-          if [[ ! "$mobile_version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z][0-9A-Za-z.-]*)?$ ]]; then
-            echo "VERSION must contain a semantic version."
-            exit 1
-          fi
+          mobile_version="$MOBILE_VERSION"
 
           release_tag="zakainsights-mobile-v${mobile_version}-build.${GITHUB_RUN_NUMBER}"
           release_name="ZakaInsights Mobile ${mobile_version} (Build ${GITHUB_RUN_NUMBER})"
-          apk_path="$RUNNER_TEMP/zakainsights-android.apk"
+          apk_path="$APK_PATH"
 
           if gh release view "$release_tag" > /dev/null 2>&1; then
-            gh release upload "$release_tag" "$apk_path#ZakaInsights-${mobile_version}-build.${GITHUB_RUN_NUMBER}.apk" --clobber
+            gh release upload "$release_tag" "$apk_path" --clobber
           else
-            gh release create "$release_tag" "$apk_path#ZakaInsights-${mobile_version}-build.${GITHUB_RUN_NUMBER}.apk" \
+            gh release create "$release_tag" "$apk_path" \
               --target "$GITHUB_SHA" \
               --title "$release_name" \
               --latest
