@@ -89,6 +89,7 @@ export function TransactionLedgerSummaryView({ client, navigation, filter, summa
               ? dayLabel.format(new Date(value + 'T12:00:00Z'))
               : monthLabel.format(new Date(value + '-01T12:00:00Z'))}
             seriesLabels={graph === 'cash' ? ['Money in', 'Money out'] : undefined}
+            interval={isCategory ? undefined : graph === 'daily' ? 'day' : 'month'} count={graph === 'volume'}
             line={potentiallyLine && display === 'line'} /> : null}
         </LoadBoundary>
       </View>

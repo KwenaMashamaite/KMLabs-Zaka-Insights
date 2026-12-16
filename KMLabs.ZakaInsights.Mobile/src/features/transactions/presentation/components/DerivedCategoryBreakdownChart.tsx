@@ -1,8 +1,9 @@
 import { StyleSheet, Text, View } from 'react-native';
-import Svg, { Circle } from 'react-native-svg';
+import { ChartTrack, ChartTrackScale } from '../../../../shared/charts/ChartTrack';
+import { CompositionRing } from '../../../../shared/charts/CompositionRing';
 import { Panel } from '../../../../shared/components/Panel';
 import { useAppTheme } from '../../../../theme/AppThemeProvider';
-import { radius, spacing, typography } from '../../../../theme/layoutTokens';
+import { spacing, typography } from '../../../../theme/layoutTokens';
 import { formatMoney } from '../../viewmodels/transactionFormatting';
 
 interface CategoryBreakdownItem {
@@ -13,52 +14,26 @@ interface CategoryBreakdownItem {
 
 export function DerivedCategoryBreakdownChart({ items, mode }: { items: CategoryBreakdownItem[]; mode: 'bars' | 'pie' }) {
   const { colors } = useAppTheme();
-  const palette = [colors.informationText, colors.positive, colors.muted, colors.border, colors.text];
-  const slices = items.filter((item) => item.percentage > 0);
-  const circumference = 2 * Math.PI * 43;
-  let used = 0;
+  const palette = [colors.informationText, colors.positive, colors.muted, colors.quiet, colors.text];
+  const percentage = (fraction: number) => (100 * fraction).toLocaleString('en-ZA', { maximumFractionDigits: 1 }) + '%';
 
   return (
     <View style={styles.stack}>
-      {mode === 'pie' && slices.length > 0 ? (
-        <Panel style={styles.pie}>
-          <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-            <Svg width={124} height={124} viewBox="0 0 124 124">
-              <Circle cx={62} cy={62} r={43} fill="none" stroke={colors.softBorder} strokeWidth={22} />
-              {slices.map((item, index) => {
-                const offset = used;
-                const length = Math.min(circumference - used, circumference * item.percentage);
-                used += length;
-                return <Circle key={item.name} cx={62} cy={62} r={43} fill="none"
-                  stroke={palette[index % palette.length]} strokeWidth={22}
-                  strokeDasharray={length < circumference ? [length, circumference - length] : undefined}
-                  strokeDashoffset={-offset} transform="rotate(-90 62 62)" />;
-              })}
-            </Svg>
-          </View>
-          <View style={styles.legend}>
-            {slices.map((item, index) => (
-              <View key={item.name} accessible accessibilityLabel={item.name + ', ' + Math.round(item.percentage * 100) + '%'}
-                style={styles.legendRow}>
-                <View style={[styles.swatch, { backgroundColor: palette[index % palette.length] }]} />
-                <Text style={[typography.caption, styles.legendText, { color: colors.text }]}>{item.name}</Text>
-              </View>
-            ))}
-          </View>
-        </Panel>
-      ) : mode === 'pie' ? (
-        <Text style={[typography.body, { color: colors.muted }]}>There are no amounts to plot for this period.</Text>
-      ) : null}
-      {items.map((item) => (
+      {mode === 'pie' ? <Panel style={styles.barCard}>
+        <Text accessibilityRole="header" style={[typography.contentHeading, { color: colors.text }]}>Share of plotted amounts</Text>
+        <CompositionRing slices={items.map((item, index) => ({ key: item.name, label: item.name, fraction: item.percentage,
+          color: palette[index % palette.length], value: formatMoney(item.amount) + ' · ' + percentage(item.percentage) }))} />
+      </Panel> : <ChartTrackScale maximum={1} formatValue={percentage} />}
+      {items.filter((item) => mode === 'bars' || item.percentage <= 0).map((item) => (
         <Panel key={item.name} style={styles.barCard}>
           <View style={styles.barHeading}>
             <Text style={[styles.name, { color: colors.text }]}>{item.name}</Text>
             <Text style={[styles.amount, { color: colors.text }]}>{formatMoney(item.amount)}</Text>
           </View>
-          <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
-            style={[styles.track, { backgroundColor: colors.softBorder }]}>
-            <View style={[styles.fill, { backgroundColor: colors.informationText, width: `${item.percentage * 100}%` }]} />
-          </View>
+          {mode === 'bars' ? <>
+            <ChartTrack color={colors.informationText} percent={item.percentage * 100} />
+            <Text style={[typography.caption, { color: colors.muted }]}>{percentage(item.percentage)} of plotted amounts</Text>
+          </> : null}
         </Panel>
       ))}
     </View>
@@ -67,15 +42,8 @@ export function DerivedCategoryBreakdownChart({ items, mode }: { items: Category
 
 const styles = StyleSheet.create({
   stack: { gap: spacing.sm },
-  pie: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.md },
-  legend: { flexGrow: 1, flexShrink: 1, flexBasis: 100, gap: spacing.sm },
-  legendRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  legendText: { flexShrink: 1 },
-  swatch: { width: 10, height: 10, borderRadius: radius.round },
   barCard: { gap: spacing.sm },
   barHeading: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: 'space-between', gap: spacing.sm },
   name: { ...typography.body, flexGrow: 1, flexShrink: 1, fontWeight: '700' },
   amount: { ...typography.body, fontWeight: '800' },
-  track: { height: 5, borderRadius: radius.round, overflow: 'hidden' },
-  fill: { height: '100%', borderRadius: radius.round },
 });

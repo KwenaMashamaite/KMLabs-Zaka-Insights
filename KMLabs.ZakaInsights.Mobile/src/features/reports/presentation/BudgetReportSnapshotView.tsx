@@ -1,3 +1,4 @@
+import { ChartTrack } from '../../../shared/charts/ChartTrack';
 import { useCallback, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { ActionButton } from '../../../shared/components/ActionButton';
@@ -118,9 +119,8 @@ export function BudgetReportSnapshotView({ client, budgets, onBack, onHistory, o
                   <Text style={[typography.body, { color: colors.muted }]}>{label}</Text>
                   <Text style={[typography.compactLabel, { color: colors.text }]}>{value}</Text>
                 </View>)}
-                <View style={[styles.track, { backgroundColor: colors.surfaceRaised }]}>
-                  <View style={[styles.track, { width: `${Math.min(100, Math.max(0, summary.usage))}%` as const, backgroundColor: colors.positive }]} />
-                </View>
+                {summary.target > 0 ? <ChartTrack percent={summary.usage}
+                  color={summary.usage > 100 ? colors.error : colors.positive} /> : null}
               </Panel>
               {summary.priority.length ? <Text accessibilityRole="header" style={[typography.contentHeading, { color: colors.text }]}>Priority items</Text> : null}
               {summary.priority.map((item) => <Panel key={item.budgetItemId} style={styles.stack}>
@@ -150,5 +150,4 @@ export function BudgetReportSnapshotView({ client, budgets, onBack, onHistory, o
 
 const styles = StyleSheet.create({
   stack: { gap: spacing.md }, row: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, justifyContent: 'space-between' },
-  track: { height: 5, borderRadius: 3, overflow: 'hidden' },
 });

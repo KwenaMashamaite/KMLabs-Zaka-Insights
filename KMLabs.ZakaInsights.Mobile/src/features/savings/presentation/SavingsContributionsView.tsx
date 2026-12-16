@@ -1,5 +1,7 @@
 import { useCallback, useMemo, useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
+import { CartesianChart } from '../../../shared/charts/CartesianChart';
+import { datePosition } from '../../../shared/charts/chartScale';
 import { BottomSheet } from '../../../shared/components/BottomSheet';
 import { CalendarDatePicker } from '../../../shared/components/CalendarDatePicker';
 import { ConfirmationActions } from '../../../shared/components/ConfirmationActions';
@@ -51,7 +53,6 @@ export function SavingsContributionsView({ client, accountKey, onBack }: Savings
   const model = useMemo(() => state.data && (scope === null || account)
     ? contributionHistory(state.data.contributions, state.data.accounts, account ?? null, { from: bounds.from, to: bounds.to })
     : undefined, [account, bounds.from, bounds.to, scope, state.data]);
-  const max = (model?.months ?? []).reduce((value, item) => Math.max(value, item.amount), 1);
   const earliest = (state.data?.contributions ?? []).reduce((value, row) => row.date.slice(0, 10) < value ? row.date.slice(0, 10) : value, range.from);
   const latest = contributionDates('all', range).to;
   const label = period === 'custom' ? range.from + ' to ' + range.to : contributionPeriods.find(({ key }) => key === period)?.label;
@@ -70,16 +71,10 @@ export function SavingsContributionsView({ client, accountKey, onBack }: Savings
             <Panel style={styles.stack}>
               <Text style={[typography.caption, { color: colors.muted }]}>Total contributions</Text>
               <Text style={[typography.contentHeading, { color: colors.text }]}>{money.format(model.total)}</Text>
-              <ScrollView horizontal showsHorizontalScrollIndicator>
-                <View style={styles.chart}>{model.months.map(({ month, amount }) => (
-                  <View key={month} accessibilityLabel={monthLabel.format(new Date(month + '-01T12:00:00Z')) + ': ' + money.format(amount)}
-                    accessible style={styles.column}>
-                    <View style={[styles.bar, { height: amount / max * 85, backgroundColor: colors.positive }]} />
-                    <Text style={[typography.caption, { color: colors.muted }]}>{monthLabel.format(new Date(month + '-01T12:00:00Z'))}</Text>
-                    <Text style={[typography.caption, { color: colors.text }]}>{money.format(amount)}</Text>
-                  </View>
-                ))}</View>
-              </ScrollView>
+              <CartesianChart points={model.months.map(({ month, amount }) => ({ key: month,
+                label: monthLabel.format(new Date(month + '-01T12:00:00Z')), position: datePosition(month, 'month'),
+                values: [amount] }))} series={[{ label: 'Contributions', color: colors.positive }]}
+                unitLabel="Amount (ZAR)" formatValue={(value) => money.format(value)} valueLabel="monthly values" />
             </Panel>
             <Text accessibilityRole="header" style={[typography.contentHeading, { color: colors.text }]}>Contribution history</Text>
             {model.rows.map((row, index) => <Panel key={row.date + ':' + index} style={styles.row}>
@@ -115,6 +110,5 @@ export function SavingsContributionsView({ client, accountKey, onBack }: Savings
 
 const styles = StyleSheet.create({
   stack: { gap: spacing.md }, row: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, alignItems: 'center' },
-  grow: { flexGrow: 1, flexShrink: 1, flexBasis: 130 }, chart: { flexDirection: 'row', alignItems: 'flex-end', gap: spacing.md },
-  column: { gap: spacing.xs, minWidth: 64, alignItems: 'center' }, bar: { width: 22, borderTopLeftRadius: 4, borderTopRightRadius: 4 },
+  grow: { flexGrow: 1, flexShrink: 1, flexBasis: 130 },
 });

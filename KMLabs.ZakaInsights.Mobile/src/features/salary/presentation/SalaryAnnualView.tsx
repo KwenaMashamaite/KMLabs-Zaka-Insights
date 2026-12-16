@@ -1,6 +1,7 @@
 import { useCallback, useState } from 'react';
-import { ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
-import Svg, { Line, Rect } from 'react-native-svg';
+import { StyleSheet, Text, View } from 'react-native';
+import { CartesianChart } from '../../../shared/charts/CartesianChart';
+import { datePosition } from '../../../shared/charts/chartScale';
 import { Panel } from '../../../shared/components/Panel';
 import { Screen } from '../../../shared/components/Screen';
 import { ScreenHeader } from '../../../shared/components/ScreenHeader';
@@ -24,7 +25,6 @@ export function SalaryAnnualView({ client, provider, onProviderChange, onBack }:
   client: ISalaryApiClient; provider: string; onProviderChange: (provider: string) => void; onBack: () => void;
 }) {
   const { colors } = useAppTheme();
-  const { width } = useWindowDimensions();
   const [sheet, setSheet] = useState<'provider' | 'metric' | null>(null);
   const [metric, setMetric] = useState('all');
   const load = useCallback((signal: AbortSignal) => client.getPaySlips(signal), [client]);
@@ -35,14 +35,7 @@ export function SalaryAnnualView({ client, provider, onProviderChange, onBack }:
   const metrics = allMetrics.filter((name) => name !== 'bonus' || rows.some((row) => row.bonus !== 0));
   const active = metrics.find((name) => name === metric);
   const visible = active ? [active] : metrics;
-  const values = rows.flatMap((row) => visible.map((name) => row[name]));
-  const high = Math.max(1, ...values);
-  const low = Math.min(0, ...values);
-  const chartWidth = Math.max(250, width - spacing.screen * 2 - spacing.lg * 2, rows.length * 85);
-  const step = chartWidth / Math.max(1, rows.length);
-  const bar = Math.min(18, step * 0.7 / visible.length);
-  const y = (value: number) => 145 - (value - low) / (high - low) * 130;
-  const palette = { ctc: colors.positive, gross: colors.text, bonus: colors.informationText, nett: colors.border, deductions: colors.muted };
+  const palette = { ctc: colors.positive, gross: colors.text, bonus: colors.informationText, nett: colors.muted, deductions: colors.error };
 
   return (
     <Screen header={<ScreenHeader title="Annual salary" eyebrow="Salary history" subtitle="Imported totals by calendar year" onBack={onBack} />}
@@ -58,26 +51,11 @@ export function SalaryAnnualView({ client, provider, onProviderChange, onBack }:
             <Panel style={styles.stack}>
               <Text accessibilityRole="header" style={[typography.contentHeading, { color: colors.text }]}>All years</Text>
               <Text style={[typography.body, { color: colors.muted }]}>Totals include only imported months.</Text>
-              <View style={styles.axis}>
-                {[low, (low + high) / 2, high].map((tick) => <Text key={tick} style={[typography.caption, { color: colors.muted }]}>{formatCurrency(tick)}</Text>)}
-              </View>
-              <ScrollView horizontal>
-                <View style={{ width: chartWidth }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-                  <Svg width={chartWidth} height={155}>
-                    {[low, 0, high].filter((value, index, ticks) => ticks.indexOf(value) === index).map((value) => (
-                      <Line key={value} x1={0} x2={chartWidth} y1={y(value)} y2={y(value)} stroke={colors.softBorder} />
-                    ))}
-                    {rows.flatMap((row, index) => visible.map((name, series) => (
-                      <Rect key={`${row.year}:${name}`} x={step * (index + 0.5) + (series - visible.length / 2) * bar}
-                        y={Math.min(y(0), y(row[name]))} width={Math.max(1, bar - 1)} height={Math.abs(y(0) - y(row[name]))} fill={palette[name]} />
-                    )))}
-                  </Svg>
-                  <View style={styles.line}>{rows.map(({ year }) => <Text key={year} style={[typography.caption, { width: step, textAlign: 'center', color: colors.muted }]}>{year}</Text>)}</View>
-                </View>
-              </ScrollView>
-              <View style={styles.legend}>{visible.map((name) => <View key={name} style={styles.line}>
-                <View style={[styles.dot, { backgroundColor: palette[name] }]} /><Text style={[typography.caption, { color: colors.text }]}>{labels[name]}</Text>
-              </View>)}</View>
+              <CartesianChart points={rows.map((row) => ({ key: row.year, label: row.year,
+                detailLabel: row.year + ' · ' + row.months + ' of 12 months imported', position: datePosition(row.year, 'year'),
+                values: visible.map((name) => row[name]) }))}
+                series={visible.map((name) => ({ label: labels[name], color: palette[name] }))}
+                unitLabel="Amount (ZAR)" formatValue={formatCurrency} valueLabel="annual values" />
             </Panel>
             {rows.map((row) => <Panel key={row.year} style={styles.stack}>
               <Text accessibilityRole="header" style={[typography.contentHeading, { color: colors.text }]}>{row.year} · {row.months} of 12 months imported</Text>
@@ -101,7 +79,4 @@ export function SalaryAnnualView({ client, provider, onProviderChange, onBack }:
 const styles = StyleSheet.create({
   stack: { gap: spacing.md },
   axis: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: spacing.sm },
-  line: { flexDirection: 'row', alignItems: 'center' },
-  legend: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md },
-  dot: { width: 8, height: 8, borderRadius: 4, marginRight: spacing.xs },
 });

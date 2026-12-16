@@ -1,3 +1,4 @@
+import { ChartProgress } from '../../../shared/charts/ChartTrack';
 import { usePreventRemove } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useEffect, useState } from 'react';
@@ -11,12 +12,12 @@ import { FeedbackNotice } from '../../../shared/feedback/FeedbackNotice';
 import { LoadBoundary } from '../../../shared/feedback/LoadBoundary';
 import { useLoadRefreshControl } from '../../../shared/feedback/useLoadRefreshControl';
 import { useAppTheme } from '../../../theme/AppThemeProvider';
-import { radius, spacing, typography } from '../../../theme/layoutTokens';
+import { spacing, typography } from '../../../theme/layoutTokens';
 import { Budget } from '../models/Budget';
 import { BudgetChartType } from '../models/BudgetChartType';
 import { BudgetItem } from '../models/BudgetItem';
 import { IBudgetsApiClient } from '../services/IBudgetsApiClient';
-import { clampPercentage, formatCurrency, formatDayMonth, formatLongMonth } from '../viewmodels/budgetFormatting';
+import { formatCurrency, formatDayMonth, formatLongMonth } from '../viewmodels/budgetFormatting';
 import { useBudgetItemDetailsViewModel } from '../viewmodels/useBudgetItemDetailsViewModel';
 import { BudgetStackParamList } from './BudgetNavigation';
 import { getBudgetKey } from '../viewmodels/useBudgetsOverviewViewModel';
@@ -116,7 +117,7 @@ function ItemSummary({ item }: { item: BudgetItem }) {
   const { colors } = useAppTheme();
   const under = item.isMinimumAmount && item.spentAmount < item.amount;
   const over = !item.isMinimumAmount && item.spentAmount > item.amount;
-  const percent = item.amount > 0 ? clampPercentage(item.spentAmount / item.amount * 100) : 0;
+  const percent = item.amount > 0 ? item.spentAmount / item.amount * 100 : undefined;
   const statusText = over ? 'Over this maximum' : under ? 'Below minimum target' : 'Remaining';
   const difference = over ? item.spentAmount - item.amount : Math.max(0, item.amount - item.spentAmount);
 
@@ -132,13 +133,9 @@ function ItemSummary({ item }: { item: BudgetItem }) {
             </>
           )}
         </View>
-        {!item.isSystemGenerated ? (
-          <View accessibilityRole="progressbar" accessibilityLabel="Spend toward target"
-            accessibilityValue={{ min: 0, max: 100, now: Math.round(percent) }}
-            style={[styles.track, { backgroundColor: colors.surfaceRaised }]}>
-            <View style={[styles.track, { width: `${percent}%`, backgroundColor: over ? colors.error : colors.positive }]} />
-          </View>
-        ) : null}
+        {!item.isSystemGenerated && percent !== undefined ? <ChartProgress percent={percent}
+          color={over ? colors.error : colors.positive} label={item.isMinimumAmount ? 'Progress toward minimum' : 'Maximum target used'}
+          valueText={percent.toLocaleString('en-ZA', { maximumFractionDigits: 1 }) + '%'} /> : null}
       </Panel>
       {over && !item.isSystemGenerated ? (
         <FeedbackNotice title="Over this maximum" message={`Spending is ${formatCurrency(difference)} above the item’s limit.`} tone="warning" compact />
@@ -163,5 +160,4 @@ const styles = StyleSheet.create({
   stack: { gap: spacing.md },
   stats: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   stat: { flexGrow: 1, flexBasis: 99, gap: spacing.xs },
-  track: { height: 6, borderRadius: radius.round },
 });

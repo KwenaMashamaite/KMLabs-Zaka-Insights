@@ -1,7 +1,9 @@
 import { SheetActionFooter } from '../../../../shared/components/SheetActionFooter';
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import Svg, { Circle } from 'react-native-svg';
+import { ChartLegend } from '../../../../shared/charts/ChartLegend';
+import { ChartTrack, ChartTrackScale } from '../../../../shared/charts/ChartTrack';
+import { CompositionRing } from '../../../../shared/charts/CompositionRing';
 import { ActionButton } from '../../../../shared/components/ActionButton';
 import { BottomSheet } from '../../../../shared/components/BottomSheet';
 import { Panel } from '../../../../shared/components/Panel';
@@ -9,7 +11,7 @@ import { SegmentedTabs } from '../../../../shared/components/SegmentedTabs';
 import { SelectField } from '../../../../shared/components/SelectField';
 import { FeedbackNotice } from '../../../../shared/feedback/FeedbackNotice';
 import { useAppTheme } from '../../../../theme/AppThemeProvider';
-import { radius, spacing, typography } from '../../../../theme/layoutTokens';
+import { spacing, typography } from '../../../../theme/layoutTokens';
 import { Budget } from '../../models/Budget';
 import { BudgetChartType } from '../../models/BudgetChartType';
 import { BudgetItem } from '../../models/BudgetItem';
@@ -40,9 +42,7 @@ export function BudgetBreakdownView({ budget, items, mode, chartType, onModeChan
   const total = mode === 'budgeted' ? budget.amount : rows.reduce((sum, row) => sum + row.amount, 0);
   const max = Math.max(1, ...rows.map((row) => Math.max(row.amount, row.target ?? 0)));
   const ringTotal = rows.reduce((sum, row) => sum + row.amount, 0);
-  const ringLength = 2 * Math.PI * 48;
-  const palette = [colors.positive, colors.informationText, colors.text, colors.border, colors.muted];
-  let drawn = 0;
+  const palette = [colors.positive, colors.informationText, colors.text, colors.quiet, colors.muted];
   const pie = chartType === 'pie' && mode !== 'expectations';
 
   return (
@@ -59,38 +59,26 @@ export function BudgetBreakdownView({ budget, items, mode, chartType, onModeChan
             {labels[mode]}{mode !== 'expectations' ? ` · ${formatCurrency(total)}` : ''}
           </Text>
           <Panel style={styles.stack}>
-            {pie ? (
-              <View style={styles.ring} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-                <Svg height={120} width={120}>
-                  {rows.map((row, index) => {
-                    const length = row.amount / ringTotal * ringLength;
-                    const offset = -drawn;
-                    drawn += length;
-                    return <Circle key={row.key} cx={60} cy={60} r={48} fill="none"
-                      stroke={palette[index % palette.length]} strokeWidth={18}
-                      strokeDasharray={[length, ringLength]} strokeDashoffset={offset} rotation={-90} originX={60} originY={60} />;
-                  })}
-                </Svg>
-              </View>
-            ) : null}
-            {rows.map((row, index) => (
+            {pie ? <CompositionRing slices={rows.map((row, index) => ({
+              key: row.key, label: row.name, fraction: row.amount / ringTotal, color: palette[index % palette.length],
+              value: formatCurrency(row.amount) + ' · ' + (100 * row.amount / ringTotal).toLocaleString('en-ZA', { maximumFractionDigits: 1 }) + '%',
+            }))} /> : <ChartTrackScale maximum={max} formatValue={formatCurrency} />}
+            {rows.filter((row) => !pie || row.amount <= 0).map((row) => (
               <View key={row.key} style={styles.entry} accessible accessibilityLabel={`${row.name}, ${formatCurrency(row.amount)}${mode === 'expectations' && row.target !== null ? `, target ${formatCurrency(row.target)}` : ''}`}>
                 <View style={styles.row}>
-                  {pie ? <View style={[styles.dot, { backgroundColor: palette[index % palette.length] }]} /> : null}
                   <Text style={[typography.body, styles.label, { color: colors.text }]}>{row.name}</Text>
                   <Text style={[typography.compactLabel, { color: colors.text }]}>{formatCurrency(row.amount)}</Text>
                 </View>
-                {!pie ? (
-                  <View style={[styles.track, { backgroundColor: colors.surfaceRaised }]}>
-                    <View style={[styles.fill, { backgroundColor: colors.positive, width: `${row.amount / max * 100}%` }]} />
-                    {mode === 'expectations' && row.target !== null ? (
-                      <View style={[styles.marker, { backgroundColor: colors.text, left: `${Math.min(99, row.target / max * 100)}%` }]} />
-                    ) : null}
-                  </View>
-                ) : null}
+                {!pie ? <ChartTrack percent={row.amount / max * 100}
+                  marker={mode === 'expectations' && row.target !== null ? row.target / max * 100 : undefined} /> : null}
+                {mode === 'expectations' && row.target !== null ? <Text style={[typography.caption, { color: colors.muted }]}>
+                  Target · {formatCurrency(row.target)}
+                </Text> : null}
               </View>
             ))}
-            {mode === 'expectations' ? <Text style={[typography.caption, { color: colors.muted }]}>Actual spend · Target marker</Text> : null}
+            {mode === 'expectations' ? <ChartLegend entries={[
+              { label: 'Actual spend', color: colors.positive }, { label: 'Target marker', color: colors.text, shape: 'line' },
+            ]} /> : null}
           </Panel>
           {pie && amounts.unallocated > 0 ? <Text style={[typography.body, { color: colors.muted }]}>Unallocated included: {formatCurrency(amounts.unallocated)}</Text> : null}
           {pie && mode === 'actual' ? <Text style={[typography.body, { color: colors.muted }]}>Remaining salary is not included in actual spend.</Text> : null}
@@ -118,9 +106,4 @@ const styles = StyleSheet.create({
   entry: { gap: spacing.xs },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   label: { flex: 1 },
-  track: { height: 7, borderRadius: radius.round, justifyContent: 'center' },
-  fill: { height: 5, borderRadius: radius.round },
-  marker: { width: 2, height: 13, position: 'absolute' },
-  ring: { alignItems: 'center' },
-  dot: { height: 8, width: 8, borderRadius: radius.round },
 });
