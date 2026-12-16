@@ -9,6 +9,9 @@ namespace KMLabs.ZakaInsights.Agents.Permissions.Capabilities
         /// <summary>The Activity sub-area key.</summary>
         public const string Activity = "activity";
 
+        /// <summary>Editable splits of imported transactions.</summary>
+        public const string Splits = "splits";
+
         /// <summary>The Categories sub-area key.</summary>
         public const string Categories = "categories";
 
@@ -20,6 +23,14 @@ namespace KMLabs.ZakaInsights.Agents.Permissions.Capabilities
         {
             public const string ActivityList = "list";
             public const string ActivitySummaries = "summaries";
+            public const string RenameTransaction = "renameTransaction";
+            public const string SetDescription = "setDescription";
+            public const string ClearDescription = "clearDescription";
+            public const string SetCategory = "setCategory";
+            public const string ClearCategory = "clearCategory";
+            public const string CreateSplit = "createSplit";
+            public const string UpdateSplit = "updateSplit";
+            public const string RevertSplit = "revertSplit";
             public const string CategoriesView = "view";
             public const string CategoriesCustom = "custom";
             public const string CategoriesRules = "rules";
@@ -38,7 +49,7 @@ namespace KMLabs.ZakaInsights.Agents.Permissions.Capabilities
             return new AgentCapabilityDescriptor(
                 Key,
                 "Transactions",
-                "Read supported transactions information from the account.",
+                "Read transactions and propose supported changes to individual owned records.",
                 [
                     new AgentSubAreaDescriptor(
                         Activity,
@@ -46,7 +57,21 @@ namespace KMLabs.ZakaInsights.Agents.Permissions.Capabilities
                         "Allow Financial Chat to read activity.",
                         [
                             Read(Operations.ActivityList, "Imported transactions", "Read imported transactions from the signed-in account."),
-                            Read(Operations.ActivitySummaries, "Transaction summaries", "Read transaction summaries from the signed-in account.")
+                            Read(Operations.ActivitySummaries, "Transaction summaries", "Read transaction summaries from the signed-in account."),
+                            Write(Operations.RenameTransaction, "Rename one transaction", "Change the display name for only the selected record."),
+                            Write(Operations.SetDescription, "Set one description override", "Change one imported transaction’s displayed description."),
+                            Write(Operations.ClearDescription, "Clear one description override", "Restore one original transaction description."),
+                            Write(Operations.SetCategory, "Set one category override", "Change the category for only the selected record."),
+                            Write(Operations.ClearCategory, "Clear one category override", "Restore one original transaction category.")
+                        ]),
+                    new AgentSubAreaDescriptor(
+                        Splits,
+                        "Splits",
+                        "Create, edit or revert splits without deleting the imported bank record.",
+                        [
+                            Write(Operations.CreateSplit, "Create a transaction split", "Split the exact imported transaction into approved allocations."),
+                            Write(Operations.UpdateSplit, "Edit a split part", "Update the exact split part without changing the imported record."),
+                            Write(Operations.RevertSplit, "Revert a transaction split", "Remove the reviewed split parts and restore the imported transaction to reporting.")
                         ]),
                     new AgentSubAreaDescriptor(
                         Categories,
@@ -70,6 +95,11 @@ namespace KMLabs.ZakaInsights.Agents.Permissions.Capabilities
                             Read(Operations.RulesSystemTransfers, "System transfer rules", "Read system transfer rules from the signed-in account.")
                         ])
                 ]);
+        }
+
+        private static AgentOperationDescriptor Write(string key, string name, string description)
+        {
+            return new AgentOperationDescriptor(key, name, description, AgentPermissionKind.Write);
         }
 
         private static AgentOperationDescriptor Read(string key, string name, string description)
