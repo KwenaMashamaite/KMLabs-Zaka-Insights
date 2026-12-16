@@ -42,6 +42,16 @@ namespace KMLabs.ZakaInsights.Application.Interfaces
             UpdateNotificationSettingsRequest request,
             CancellationToken ct = default);
 
+        /// <summary>Gets the signed-in user's persisted Financial Chat context selection.</summary>
+        /// <param name="ct">Stops the settings query when cancelled.</param>
+        /// <returns>The saved key, or null for existing behavior.</returns>
+        Task<string?> GetChatContextStrategyKeyAsync(CancellationToken ct = default);
+
+        /// <summary>Persists the signed-in user's validated Financial Chat context selection.</summary>
+        /// <param name="key">The strategy selected from the application catalog.</param>
+        /// <param name="ct">Stops the settings update when cancelled.</param>
+        Task UpdateChatContextStrategyKeyAsync(string key, CancellationToken ct = default);
+
         /// <summary>
         /// Gets the signed-in user's retention period for persistent AI conversations.
         /// </summary>

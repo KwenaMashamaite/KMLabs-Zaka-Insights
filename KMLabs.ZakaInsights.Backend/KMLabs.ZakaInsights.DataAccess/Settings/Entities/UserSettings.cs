@@ -44,6 +44,9 @@ public sealed class UserSettings
     /// <summary>Gets or sets how long persistent AI conversations are retained.</summary>
     public ChatHistoryRetentionPeriod ChatHistoryRetentionPeriod { get; set; } = ChatHistoryRetentionPeriod.Never;
 
+    /// <summary>Gets or sets the optional model-facing context strategy key.</summary>
+    public string? ChatContextStrategyKey { get; set; }
+
     /// <summary>
     /// Gets or sets a value indicating whether the user permits AI-generated financial guidance.
     /// </summary>

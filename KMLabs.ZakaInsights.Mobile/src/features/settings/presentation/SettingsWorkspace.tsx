@@ -95,6 +95,7 @@ export function SettingsSection({ client, id, featureNames, onBack, onEdit, onTo
           {id === 'notifications' ? <SheetAction icon="mail" label="Email preferences" onPress={() => onEdit('email')} /> : null}
           {id === 'ai' ? <SheetAction icon="lock" label="Chat history" onPress={() => onEdit('chatRetention')} /> : null}
           {id === 'ai' ? <SheetAction icon="info" label="AI features" onPress={() => onEdit('aiFeatures')} /> : null}
+          {id === 'ai' ? <SheetAction icon="chat" label="Chat context" onPress={() => onEdit('chatContext')} /> : null}
           {id === 'reports' || id === 'notifications' ? <SheetAction icon="mail" label="Budget report delivery schedule" onPress={() => onEdit('budgetDelivery')} /> : null}
           {id === 'reports' ? <SheetAction icon="receipt" label="Budget report options" onPress={() => onEdit('reportGeneration')} /> : null}
           {id === 'financial' ? <SheetAction icon="edit" label="Transaction preferences" onPress={() => onEdit('transactions')} /> : null}
