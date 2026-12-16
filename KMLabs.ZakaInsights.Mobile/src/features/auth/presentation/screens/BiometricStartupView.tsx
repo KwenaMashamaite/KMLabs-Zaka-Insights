@@ -9,6 +9,8 @@ import { AuthTokenResponse } from '../../models/AuthApiTypes';
 interface BiometricStartupViewProps extends AuthScreenProps {
   onAuthenticated: (token: AuthTokenResponse) => Promise<void>;
   onCancelled: () => void;
+  onRestoreSession: (email: string) => Promise<boolean>;
+  onFailure: (error: unknown) => void;
   onVerificationRequired: (params: AuthStackParamList['VerifySignIn']) => void;
 }
 
@@ -17,9 +19,11 @@ export function BiometricStartupView({
   themeMode,
   onAuthenticated,
   onCancelled,
+  onRestoreSession,
+  onFailure,
   onVerificationRequired,
 }: BiometricStartupViewProps) {
-  const viewModel = useBiometricStartupViewModel({ onAuthenticated, onCancelled, onVerificationRequired });
+  const viewModel = useBiometricStartupViewModel({ onAuthenticated, onCancelled, onRestoreSession, onFailure, onVerificationRequired });
 
   useEffect(() => {
     void viewModel.authenticate();

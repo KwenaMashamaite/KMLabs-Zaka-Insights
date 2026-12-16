@@ -1,4 +1,5 @@
 import { useReducedMotion } from '../../../shared/motion/useReducedMotion';
+import { pageTransitionOptions } from '../../../shared/motion/pageTransitionOptions';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { useMemo } from 'react';
 import { AuthSession } from '../../auth/models/AuthSession';
@@ -24,7 +25,7 @@ export function BudgetNavigator({ session }: BudgetNavigatorProps) {
   const reducedMotion = useReducedMotion();
   const client = useMemo(() => new BudgetsApiClient(createAuthenticatedApiHttpClient(session.accessToken)), [session.accessToken]);
 
-  return <Stack.Navigator initialRouteName="Overview" screenOptions={{ animation: reducedMotion ? 'none' : 'slide_from_right', headerShown: false }}>
+  return <Stack.Navigator initialRouteName="Overview" screenOptions={pageTransitionOptions(reducedMotion)}>
     <Stack.Screen name="Overview">{({ navigation, route }) => <BudgetsOverviewView client={client} navigation={navigation} savedPeriod={route.params} />}</Stack.Screen>
     <Stack.Screen name="ManagedBudgetItems">{({ navigation, route }) => <ManagedBudgetItemsView budget={route.params.budget} client={client} onBack={navigation.goBack} onOpen={(budgetItem) => navigation.push('BudgetItemDetail', { budget: route.params.budget, budgetItem })} />}</Stack.Screen>
     <Stack.Screen name="RecurringHistory">{({ navigation, route }) => <BudgetRecurringHistoryView client={client} navigation={navigation}

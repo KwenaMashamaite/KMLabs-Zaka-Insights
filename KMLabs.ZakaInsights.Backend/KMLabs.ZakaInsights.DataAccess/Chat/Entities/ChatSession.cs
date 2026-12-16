@@ -30,6 +30,13 @@ namespace KMLabs.ZakaInsights.DataAccess.Chat.Entities
         [Encrypted]
         public string TranscriptJson { get; set; } = "[]";
 
+        /// <summary>Gets or sets the encrypted model-only context checkpoint.</summary>
+        [Encrypted]
+        public string? ContextCheckpointJson { get; set; }
+
+        /// <summary>Gets or sets the compare-and-set revision of the optional checkpoint.</summary>
+        public long ContextCheckpointRevision { get; set; }
+
         /// <summary>Gets or sets the UTC creation time.</summary>
         public DateTime CreatedAt { get; set; }
 

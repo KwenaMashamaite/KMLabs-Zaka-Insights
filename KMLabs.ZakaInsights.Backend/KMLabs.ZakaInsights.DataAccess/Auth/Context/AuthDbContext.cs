@@ -33,6 +33,12 @@ namespace KMLabs.ZakaInsights.DataAccess.Auth.Context
         /// </summary>
         public DbSet<AuthAccessToken> AccessTokens => Set<AuthAccessToken>();
 
+        /// <summary>Gets the independently expiring native refresh sessions.</summary>
+        public DbSet<AuthRefreshSession> RefreshSessions => Set<AuthRefreshSession>();
+
+        /// <summary>Gets retired digests for native replay detection.</summary>
+        public DbSet<AuthUsedRefreshToken> UsedRefreshTokens => Set<AuthUsedRefreshToken>();
+
         /// <summary>
         /// Gets user-managed personal access tokens.
         /// </summary>

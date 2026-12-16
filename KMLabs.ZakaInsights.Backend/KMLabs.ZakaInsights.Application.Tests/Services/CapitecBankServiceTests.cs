@@ -1,4 +1,5 @@
 using AutoMapper;
+using KMLabs.ZakaInsights.Application.Exceptions;
 using KMLabs.ZakaInsights.Application.Mapping;
 using KMLabs.ZakaInsights.Application.Security;
 using KMLabs.ZakaInsights.Application.Services;
@@ -378,6 +379,34 @@ public sealed class CapitecBankServiceTests
             Assert.That(children.Select(child => child.Fee), Is.EqualTo(new decimal?[] { -5m, null }));
         });
 
+        var otherAccount = await AddAccountAsync("2222", "Transactional", "Other", "other-user");
+        var otherStatement = AddStatement(otherAccount, new DateTime(2026, 7, 1), new DateTime(2026, 7, 31));
+        var foreignTransaction = Transaction(otherStatement, general, new DateTime(2026, 7, 10), "Other purchase", -100m);
+        _db.Transactions.Add(foreignTransaction);
+        await _db.SaveChangesAsync();
+
+        var expectedIds = new[] { parent.Id, children[0].Id, children[1].Id };
+        var byParent = await _service.GetTransactionSplitAsync(parent.Id);
+        var byChild = await _service.GetTransactionSplitAsync(children[0].Id);
+        Assert.Multiple(() =>
+        {
+            Assert.That(byParent.Select(item => item.Id), Is.EqualTo(expectedIds));
+            Assert.That(byChild.Select(item => item.Id), Is.EqualTo(expectedIds));
+            Assert.That(byChild[0].IsSplitParent, Is.True);
+            Assert.That(byChild.Select(item => item.AccountNumber), Is.All.EqualTo("1111"));
+        });
+
+        Assert.ThrowsAsync<TransactionSplitConflictException>(() => _service.SaveTransactionSplitAsync(
+            parent.Id,
+            [
+                new SaveZInTransactionSplitChildRequest("First", 30m, "Food"),
+                new SaveZInTransactionSplitChildRequest("Second", 70m, "Home")
+            ],
+            expectUnsplit: true));
+        Assert.That((await _service.GetTransactionSplitAsync(parent.Id)).Select(item => item.Id), Is.EqualTo(expectedIds));
+        Assert.That(await _service.GetTransactionSplitAsync(int.MaxValue), Is.Empty);
+        Assert.That(await _service.GetTransactionSplitAsync(foreignTransaction.Id), Is.Empty);
+
         var edited = await _service.UpdateSplitTransactionAsync(
             children[0].Id,
             new UpdateZInSplitTransactionRequest("Fresh groceries", 40m, "Food"));
@@ -393,7 +422,7 @@ public sealed class CapitecBankServiceTests
         Assert.Multiple(() =>
         {
             Assert.That(restored.Id, Is.EqualTo(parent.Id));
-            Assert.That(transactionCount, Is.EqualTo(1));
+            Assert.That(transactionCount, Is.EqualTo(2));
         });
     }
 

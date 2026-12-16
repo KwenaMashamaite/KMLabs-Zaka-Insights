@@ -87,7 +87,7 @@ test('invalid input and a cancelled draft perform no write; a failed save can re
   draft = '';
   assert.equal(calls.length, 0);
   draft = '  Weekly shop  ';
-  await assert.rejects(saveTransactionDescription(client, original, draft, true, signal), /Unavailable/);
+  await assert.rejects(saveTransactionDescription(client, original, draft, true, signal), /temporarily unavailable/i);
   assert.equal(draft, '  Weekly shop  ');
   assert.equal(original.descriptionOverride, null);
   const result = await saveTransactionDescription(client, original, draft, true, signal);
@@ -102,7 +102,7 @@ test('a confirmed change updates only the selected provider row and survives a f
   const filter = { month: '2026-11', providers: ['Bank A', 'Bank B'] };
   let fail = false;
   const controller = new LoadController(async () => {
-    if (fail) { throw new TypeError('offline'); }
+    if (fail) { throw new TypeError('Network request failed'); }
     return { filter, transactions: [first, other] };
   });
   await controller.activate();
@@ -111,7 +111,7 @@ test('a confirmed change updates only the selected provider row and survives a f
   fail = true;
   await controller.refresh();
   const retained = controller.getSnapshot();
-  assert.equal(retained.failure.kind, 'connection');
+  assert.equal(retained.failure.kind, 'network');
   assert.equal(retained.data.filter, filter);
   assert.deepEqual(retained.data.transactions, [updated, other]);
   assert.deepEqual(searchLedger(retained.data.transactions, 'Old name', ledgerRowKey(updated)), [updated]);

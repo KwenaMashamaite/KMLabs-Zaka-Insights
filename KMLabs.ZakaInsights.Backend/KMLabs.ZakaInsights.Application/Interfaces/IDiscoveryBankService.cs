@@ -11,6 +11,14 @@ namespace KMLabs.ZakaInsights.Application.Interfaces
     /// </summary>
     public interface IDiscoveryBankService
     {
+        /// <summary>Runs a server-owned final validation and write with the same scoped transaction.</summary>
+        /// <typeparam name="T">The type of the write outcome.</typeparam>
+        /// <param name="write">The server-owned validation and mutation callback.</param>
+        /// <param name="isApplied">Determines whether the operation committed a business change.</param>
+        /// <param name="ct">Cancels the operation and rolls back any uncommitted changes.</param>
+        /// <returns>The outcome after the service commits or rolls back.</returns>
+        Task<T> InWriteTransactionAsync<T>(Func<CancellationToken, Task<T>> write, Func<T, bool> isApplied, CancellationToken ct);
+
         /// <summary>
         /// Imports an official Discovery Bank PDF statement from the supplied stream.
         /// </summary>
@@ -113,15 +121,23 @@ namespace KMLabs.ZakaInsights.Application.Interfaces
             DiscoveryBankTransactionFilter filter,
             CancellationToken ct = default);
 
+        /// <summary>Gets the split family for an owned transaction without loading the account ledger.</summary>
+        /// <param name="transactionId">The imported transaction or one of its split children.</param>
+        /// <param name="ct">A token used to cancel the request.</param>
+        /// <returns>The owned parent transaction and its current split lines.</returns>
+        Task<IReadOnlyList<DiscoveryBankTransaction>> GetTransactionSplitAsync(int transactionId, CancellationToken ct = default);
+
         /// <summary>Splits an authoritative imported transaction into independently managed children.</summary>
         /// <param name="transactionId">The imported parent transaction identifier.</param>
         /// <param name="children">The child descriptions, amounts and categories.</param>
         /// <param name="ct">A token used to cancel the request.</param>
+        /// <param name="expectUnsplit">True to reject creation when the transaction already has split lines.</param>
         /// <returns>The created child transactions.</returns>
         Task<IReadOnlyList<DiscoveryBankTransaction>> SaveTransactionSplitAsync(
             int transactionId,
             IReadOnlyList<SaveZInTransactionSplitChildRequest> children,
-            CancellationToken ct = default);
+            CancellationToken ct = default,
+            bool expectUnsplit = false);
 
         /// <summary>Updates one child transaction while preserving its parent's split total and direction.</summary>
         /// <param name="transactionId">The split child transaction identifier.</param>
@@ -303,8 +319,9 @@ namespace KMLabs.ZakaInsights.Application.Interfaces
         /// Provides Discovery Bank transaction types for spend matching.
         /// </summary>
         /// <param name="ct">A token used to cancel the request.</param>
+        /// <param name="includeOverrides">Include category names applied as transaction overrides.</param>
         /// <returns>The imported Discovery Bank transaction types.</returns>
-        Task<IReadOnlyList<string>> GetTransactionCategoriesAsync(CancellationToken ct = default);
+        Task<IReadOnlyList<string>> GetTransactionCategoriesAsync(CancellationToken ct = default, bool includeOverrides = false);
 
         /// <summary>
         /// Provides Discovery Bank transaction descriptions for spend matching.

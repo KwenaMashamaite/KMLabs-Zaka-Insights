@@ -1,10 +1,11 @@
+import { ErrorState } from '../../../shared/feedback/ErrorState';
 import { useCallback, useState } from 'react';
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { ActionButton } from '../../../shared/components/ActionButton';
 import { Screen } from '../../../shared/components/Screen';
 import { ScreenHeader } from '../../../shared/components/ScreenHeader';
-import { FeedbackNotice, loadFailureCopy } from '../../../shared/feedback/FeedbackNotice';
+import { FeedbackNotice } from '../../../shared/feedback/FeedbackNotice';
 import { LoadingSkeleton } from '../../../shared/feedback/LoadingSkeleton';
 import { useLoadBoundary } from '../../../shared/feedback/useLoadBoundary';
 import { useLoadRefreshControl } from '../../../shared/feedback/useLoadRefreshControl';
@@ -29,13 +30,12 @@ export function DocumentAccessView({ client, onBack, children }: DocumentAccessV
   const refresh = () => { void state.refresh(); };
   const refreshControl = useLoadRefreshControl(state.activity, refresh);
   return (
-    <Screen backdrop="home" header={<ScreenHeader title="Documents" subtitle="Protected documents" onBack={onBack} />}
+    <Screen backdrop="home" header={<ScreenHeader title="Documents" description="Set a document password before opening protected files." onBack={onBack} />}
       refreshControl={refreshControl}>
       <View style={styles.stack}>
         {gate === 'checking' ? <LoadingSkeleton label="Checking document security" /> : null}
-        {gate === 'unavailable' ? <FeedbackNotice title="Couldn’t verify document access" variant="panel"
-          message={state.failure ? loadFailureCopy(state.failure, false) : 'Try again before opening protected documents.'}
-          actionLabel="Try again" onAction={refresh} /> : null}
+        {gate === 'unavailable' ? <ErrorState error={state.failure} title="Couldn’t verify document access"
+          busy={state.activity !== 'idle'} onRetry={refresh} /> : null}
         {gate === 'required' ? <FeedbackNotice title="Set a document password" variant="panel" tone="info"
           message="This separate password protects your stored PDFs." actionLabel="Set password" onAction={() => setOpen(true)} /> : null}
         {gate === 'ready' ? children ?? <>

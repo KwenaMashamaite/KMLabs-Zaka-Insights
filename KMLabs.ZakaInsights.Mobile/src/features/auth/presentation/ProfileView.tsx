@@ -1,3 +1,5 @@
+import { ErrorNotice } from '../../../shared/feedback/ErrorNotice';
+import type { AppError } from '../../../shared/errors/AppError';
 import { ConfirmationSheet } from '../../../shared/components/ConfirmationSheet';
 import { usePreventRemove } from '@react-navigation/native';
 import { useCallback, useRef, useState } from 'react';
@@ -42,7 +44,7 @@ export function ProfileView({ client, onBack, onProfileSaved, onAccountDeleted }
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState<string>();
   const [deleteOpen, setDeleteOpen] = useState(false);
-  const [deleteFailed, setDeleteFailed] = useState(false);
+  const [deleteFailed, setDeleteFailed] = useState<AppError>();
   const flight = useRef(false);
   usePreventRemove(busy, () => {});
 
@@ -76,12 +78,12 @@ export function ProfileView({ client, onBack, onProfileSaved, onAccountDeleted }
     if (flight.current) return;
     flight.current = true;
     setBusy(true);
-    setDeleteFailed(false);
+    setDeleteFailed(undefined);
     try {
       await client.deleteAccount(new AbortController().signal);
       await onAccountDeleted();
-    } catch {
-      setDeleteFailed(true);
+    } catch (failure) {
+      setDeleteFailed(classifyLoadFailure(failure));
     } finally {
       flight.current = false;
       setBusy(false);
@@ -90,7 +92,7 @@ export function ProfileView({ client, onBack, onProfileSaved, onAccountDeleted }
 
   const profile = state.data;
   return (
-    <Screen backdrop="home" header={<ScreenHeader title="Profile" subtitle="Your account information" onBack={busy ? undefined : onBack} />}
+    <Screen backdrop="home" header={<ScreenHeader title="Profile" description="Update your name and manage your ZakaInsights account." onBack={busy ? undefined : onBack} />}
       refreshControl={busy ? undefined : refreshControl}>
       <View style={styles.stack}>
         {saved ? <FeedbackNotice title="Profile updated" tone="success" actionLabel="Dismiss" onAction={() => setSaved(false)} /> : null}
@@ -109,7 +111,7 @@ export function ProfileView({ client, onBack, onProfileSaved, onAccountDeleted }
             }} />
           </> : null}
         </LoadBoundary>
-        {profile ? <ActionButton label="Delete account" variant="danger" disabled={busy} onPress={() => { setDeleteFailed(false); setDeleteOpen(true); }} /> : null}
+        {profile ? <ActionButton label="Delete account" variant="danger" disabled={busy} onPress={() => { setDeleteFailed(undefined); setDeleteOpen(true); }} /> : null}
         <ActionButton disabled={busy} label="Sign out" variant="secondary" onPress={signOut} />
       </View>
       <ConfirmationSheet visible={deleteOpen} title="Delete your account?" subtitle="This can’t be undone."
@@ -118,8 +120,8 @@ export function ProfileView({ client, onBack, onProfileSaved, onAccountDeleted }
         <FeedbackNotice title="This permanently removes your ZakaInsights account"
           message="It removes account access and associated data, including imported bank records, budgets and savings data. Files you downloaded separately stay on your device."
           tone="warning" />
-        {busy ? <FeedbackNotice title="Deleting account…" message="Please wait. This may take a moment." tone="info" /> : null}
-        {deleteFailed ? <FeedbackNotice title="Couldn’t confirm deletion" message="Your session hasn’t been cleared. Check your connection before trying again." /> : null}
+        {busy ? <FeedbackNotice title="Deleting account…" message="Please wait. This may take a moment." tone="info" busy /> : null}
+        {deleteFailed ? <ErrorNotice error={deleteFailed} title="Couldn’t confirm deletion" detail="Check whether your account is still available before trying again." /> : null}
       </ConfirmationSheet>
       {draft && profile ? <BottomSheet visible title="Edit profile" subtitle="Your email address can’t be changed here."
         dismissible={!busy} onClose={close} footer={<ConfirmationActions confirmLabel="Save profile" confirmDisabled={!profileUpdate(draft)}

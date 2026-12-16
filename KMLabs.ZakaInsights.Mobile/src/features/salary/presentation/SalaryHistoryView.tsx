@@ -1,3 +1,4 @@
+import { SheetActionFooter } from '../../../shared/components/SheetActionFooter';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -60,7 +61,7 @@ export function SalaryHistoryView({ client, navigation, filters, setFilters, mod
 
   return (
     <Screen header={<ScreenHeader title={increasing ? 'Salary increase' : 'Salary history'} eyebrow="Salary" onBack={navigation.goBack}
-      subtitle={increasing ? 'Compare the earliest and latest imported months.' : undefined} />} refreshControl={refreshControl}>
+      description={increasing ? 'Compare pay from the earliest and latest imported months.' : 'Track how your imported pay changes over time.'} />} refreshControl={refreshControl}>
       <View style={styles.stack}>
         <SalaryWorkspaceTabs active="history" onChange={(value) => { if (value === 'payslips') navigation.popTo('Payslips'); }} />
         {!increasing ? <View style={styles.footer}>
@@ -82,7 +83,7 @@ export function SalaryHistoryView({ client, navigation, filters, setFilters, mod
           emptyActionLabel={increasing ? 'Choose period' : undefined}
           onEmptyAction={increasing ? () => setOverlay('period') : undefined} onRetry={refresh}>
           {increasing ? comparison ? <SalaryIncreaseComparison metric={filters.metric} {...comparison} /> : null
-            : <SalaryHistoryChart metric={filters.metric} points={model.points} latest={model.latest} summaryLabel={model.summaryLabel} summaryValue={model.summaryValue} />}
+            : <SalaryHistoryChart metric={filters.metric} points={model.points} observed={model.observed} latest={model.latest} summaryLabel={model.summaryLabel} summaryValue={model.summaryValue} />}
         </LoadBoundary>
       </View>
       {overlay === 'provider' ? <SalaryProviderSheet label="Choose provider" providers={model.providers} selectedProvider={filters.provider}
@@ -103,11 +104,11 @@ export function SalaryHistoryView({ client, navigation, filters, setFilters, mod
           if (metric) setFilters({ ...filters, metric });
         }} />
       {range && !calendar ? <BottomSheet visible title="Custom date range" onClose={() => setRange(null)}
-        footer={<View style={styles.footer}>
+        footer={<SheetActionFooter>
           <ActionButton label="Cancel" variant="secondary" onPress={() => setRange(null)} />
-          <ActionButton label="Apply dates" style={styles.fill} disabled={!!rangeError}
+          <ActionButton label="Apply dates" disabled={!!rangeError}
             onPress={() => { setFilters({ ...filters, ...range, period: 'custom' }); setRange(null); }} />
-        </View>}>
+        </SheetActionFooter>}>
         <View style={styles.stack}>
           <SelectField label="From" value={formatting(range.from)} onPress={() => setCalendar('from')} />
           <SelectField label="To" value={formatting(range.to)} onPress={() => setCalendar('to')} />

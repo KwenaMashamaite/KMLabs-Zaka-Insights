@@ -1,22 +1,29 @@
-import { Text, View } from 'react-native';
+import { useState } from 'react';
+import { sourceCitationUrl } from '../viewmodels/sourceCitation';
+import { Linking, Text, View } from 'react-native';
 import { ActionButton } from '../../../shared/components/ActionButton';
 import { Panel } from '../../../shared/components/Panel';
 import { FeedbackNotice } from '../../../shared/feedback/FeedbackNotice';
 import { useAppTheme } from '../../../theme/AppThemeProvider';
 import { spacing, typography } from '../../../theme/layoutTokens';
-import type { FinancialChatAnswer, FinancialDestination } from '../models/FinancialChatAnswer';
-import { chatDestination, tableRows } from '../viewmodels/structuredAnswer';
+import type { FinancialChatAnswer, FinancialChatRecordDestination, FinancialDestination } from '../models/FinancialChatAnswer';
+import { chatDestination, financialWriteDestinations, tableRows } from '../viewmodels/structuredAnswer';
 
 const relatedLabels = { transactions: 'View referenced transactions', budgets: 'Open Budgets', savings: 'Open Savings', accounts: 'Open Accounts',
   loans: 'Open Loans & credit', reports: 'Open Reports' } as const;
 
-export function StructuredChatAnswer({ answer, onOpen }: { answer: FinancialChatAnswer; onOpen: (destination: FinancialDestination) => void }) {
+export function StructuredChatAnswer({ assistantName, answer, onOpen, onOpenRecord }: { assistantName: string; answer: FinancialChatAnswer; onOpen: (destination: FinancialDestination) => void;
+  onOpenRecord?: (destination: FinancialChatRecordDestination) => Promise<boolean> }) {
+  const [openingRecord, setOpeningRecord] = useState(false);
+  const [recordError, setRecordError] = useState(false);
+  const records = financialWriteDestinations(answer.writeDestinations);
+  const [sourceError, setSourceError] = useState(false);
   const { colors } = useAppTheme();
   const related = answer.relatedPage && chatDestination(answer.relatedPage.page, answer.relatedPage.transactionReferences);
   const rows = tableRows(answer.table?.columns, answer.table?.rows);
   return <View style={{ gap: spacing.sm }}>
     <Panel style={{ gap: spacing.sm }}>
-      <Text style={[typography.caption, { color: colors.muted }]}>ZakaInsights</Text>
+      <Text style={[typography.caption, { color: colors.muted }]}>{assistantName}</Text>
       <Text selectable style={[typography.body, { color: colors.text }]}>{answer.summary}</Text>
     </Panel>
     {Array.isArray(answer.metrics) && answer.metrics.length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
@@ -46,12 +53,27 @@ export function StructuredChatAnswer({ answer, onOpen }: { answer: FinancialChat
       <Text selectable key={i} style={[typography.body, { color: colors.text }]}>{item}</Text>) : null}
     {Array.isArray(answer.sources) && answer.sources.length ? <Panel style={{ gap: spacing.sm }}>
       <Text accessibilityRole="header" style={[typography.contentHeading, { color: colors.text }]}>Sources</Text>
-      {answer.sources.filter((item) => typeof item?.title === 'string').slice(0, 12).map((item, i) => <View key={i} style={{ gap: spacing.xs }}>
-        <Text selectable style={[typography.body, { color: colors.text }]}>{item.title}</Text>
-        <Text selectable style={[typography.caption, { color: colors.muted }]}>{[item.publisher, item.publishedDate, item.url]
-          .filter((value) => typeof value === 'string' && value.trim()).join(' · ')}</Text>
-      </View>)}
+      {answer.sources.filter((item) => typeof item?.title === 'string').slice(0, 12).map((item, i) => {
+        const url = sourceCitationUrl(item.url);
+        return <View key={i} style={{ gap: spacing.xs }}>
+          {url ? <ActionButton label={item.title} variant="secondary" onPress={() => {
+            setSourceError(false);
+            void Linking.openURL(url).catch(() => setSourceError(true));
+          }} /> : <Text selectable style={[typography.body, { color: colors.text }]}>{item.title}</Text>}
+          <Text selectable style={[typography.caption, { color: colors.muted }]}>{[item.publisher, item.publishedDate]
+            .filter((value) => typeof value === 'string' && value.trim()).join(' · ')}</Text>
+        </View>;
+      })}
+      {sourceError ? <FeedbackNotice title="Couldn’t open this source" message="Your chat is unchanged. Try again in a moment." /> : null}
     </Panel> : null}
+    {onOpenRecord ? records.map(record => <ActionButton key={`${record.kind}-${record.recordId}-${record.period}-${record.provider ?? ''}`}
+      label={record.kind === 2 ? 'Open budget item' : record.kind === 3 ? 'Open transaction' : record.kind === 4 ? 'Open savings goal' : record.kind === 5 ? 'Open savings target' : 'Open budget period'} variant="secondary" disabled={openingRecord} onPress={() => {
+        setOpeningRecord(true);
+        setRecordError(false);
+        void onOpenRecord(record).then(opened => setRecordError(!opened)).catch(() => setRecordError(true))
+          .finally(() => setOpeningRecord(false));
+      }} />) : null}
+    {recordError ? <FeedbackNotice title="This exact record could not be opened" tone="warning" /> : null}
     {related ? <ActionButton label={relatedLabels[related.page]} variant="secondary" onPress={() => onOpen(related)} /> :
       answer.relatedPage ? <FeedbackNotice title="Related records aren’t available" tone="info" /> : null}
   </View>;

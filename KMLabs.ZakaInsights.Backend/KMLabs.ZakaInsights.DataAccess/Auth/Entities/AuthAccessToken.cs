@@ -8,6 +8,9 @@ namespace KMLabs.ZakaInsights.DataAccess.Auth.Entities
 
         public AuthUser User { get; set; } = null!;
 
+        /// <summary>Gets or sets the owning native sign-in, if this is a Mobile bearer.</summary>
+        public Guid? RefreshSessionId { get; set; }
+
         public string TokenHash { get; set; } = string.Empty;
 
         public DateTime CreatedAt { get; set; }

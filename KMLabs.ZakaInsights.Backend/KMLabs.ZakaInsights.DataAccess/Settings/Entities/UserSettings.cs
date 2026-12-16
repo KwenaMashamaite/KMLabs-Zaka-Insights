@@ -44,6 +44,30 @@ public sealed class UserSettings
     /// <summary>Gets or sets how long persistent AI conversations are retained.</summary>
     public ChatHistoryRetentionPeriod ChatHistoryRetentionPeriod { get; set; } = ChatHistoryRetentionPeriod.Never;
 
+    /// <summary>Gets or sets the optional model-facing context strategy key.</summary>
+    public string? ChatContextStrategyKey { get; set; }
+
+    /// <summary>Gets or sets whether this account permits automatically sending chat dictations.</summary>
+    public bool ChatDictationAutoSend { get; set; }
+
+    /// <summary>Gets or sets the optional choice for opening Financial Chat.</summary>
+    public bool? OpenLastFinancialChat { get; set; }
+
+    /// <summary>Gets or sets serialized Financial Chat tool restrictions and write opt-ins for this account.</summary>
+    public string? FinancialToolPermissionPreferences { get; set; }
+
+    /// <summary>Gets or sets whether eligible Financial Chat writes may bypass manual approval.</summary>
+    public bool FinancialChatAutoWriteApproval { get; set; }
+
+    /// <summary>Gets or sets whether manual chat approvals may be reviewed as a group.</summary>
+    public bool FinancialChatBulkDecisions { get; set; }
+
+    /// <summary>Gets or sets whether the owner enabled public-only search in interactive Financial Chat.</summary>
+    public bool FinancialChatGeneralWebSearch { get; set; }
+
+    /// <summary>Gets or sets whether a follow-up interrupts the current Financial Chat response.</summary>
+    public bool FinancialChatInterruptOnFollowUp { get; set; }
+
     /// <summary>
     /// Gets or sets a value indicating whether the user permits AI-generated financial guidance.
     /// </summary>

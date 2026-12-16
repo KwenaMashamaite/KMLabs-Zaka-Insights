@@ -1,3 +1,4 @@
+import { ChartTrack } from '../../../shared/charts/ChartTrack';
 import { useCallback, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { ActionButton } from '../../../shared/components/ActionButton';
@@ -57,8 +58,8 @@ export function BudgetReportSnapshotView({ client, budgets, onBack, onHistory, o
   const visiblePeriods = periods.filter((row) => !effectiveMonth || row.month.slice(0, 7) === effectiveMonth);
   const now = new Date();
   const today = [now.getFullYear(), String(now.getMonth() + 1).padStart(2, '0'), String(now.getDate()).padStart(2, '0')].join('-');
-  const summary = budgetReportSnapshot(state.data?.selectedPeriodItems ?? [],
-    !!selected && selected.periodStartDate.slice(0, 10) <= today && today <= selected.periodEndDate.slice(0, 10));
+  const currentPeriod = !!selected && selected.periodStartDate.slice(0, 10) <= today && today <= selected.periodEndDate.slice(0, 10);
+  const summary = budgetReportSnapshot(state.data?.selectedPeriodItems ?? [], currentPeriod);
 
   function choose(row: ReportPeriod) {
     if (state.activity !== 'idle') return;
@@ -92,8 +93,8 @@ export function BudgetReportSnapshotView({ client, budgets, onBack, onHistory, o
   }
 
   return (
-    <Screen backdrop="home" header={<ScreenHeader title="Budget reports" subtitle="Monthly snapshot" onBack={onBack}
-      action={<ActionButton label="History" variant="secondary" onPress={onHistory} />} />} refreshControl={refreshControl}>
+    <Screen backdrop="home" header={<ScreenHeader title="Budget reports" description="Review planned and actual spending for the selected month." onBack={onBack}
+      action={<ActionButton label="History" icon="history" variant="secondary" onPress={onHistory} />} />} refreshControl={refreshControl}>
       <View style={styles.stack}>
         <SegmentedTabs label="Budget report view" value={mode} onChange={setMode}
           options={[{ value: 'snapshot', label: 'Snapshot' }, { value: 'analysis', label: 'Analysis' }]} />
@@ -107,7 +108,7 @@ export function BudgetReportSnapshotView({ client, budgets, onBack, onHistory, o
           <View style={styles.stack}>
             {!state.data?.selectedPeriodItems.length ? <FeedbackNotice title="No report activity"
               message="This budget period has no reportable budget items yet." tone="info" variant="panel" /> : mode === 'analysis'
-              ? <BudgetHealthAnalysis rows={state.data.selectedPeriodItems} opening={opening} openError={openError}
+              ? <BudgetHealthAnalysis currentPeriod={currentPeriod} rows={state.data.selectedPeriodItems} opening={opening} openError={openError}
                 canOpen={opening === undefined && state.activity === 'idle'} onOpen={(id) => void openBudget(id)} /> : <>
               <Panel style={styles.stack}>
                 <Text accessibilityRole="header" style={[typography.contentHeading, { color: colors.text }]}>{summary.health ?? 'Budget usage'}</Text>
@@ -118,9 +119,8 @@ export function BudgetReportSnapshotView({ client, budgets, onBack, onHistory, o
                   <Text style={[typography.body, { color: colors.muted }]}>{label}</Text>
                   <Text style={[typography.compactLabel, { color: colors.text }]}>{value}</Text>
                 </View>)}
-                <View style={[styles.track, { backgroundColor: colors.surfaceRaised }]}>
-                  <View style={[styles.track, { width: `${Math.min(100, Math.max(0, summary.usage))}%` as const, backgroundColor: colors.positive }]} />
-                </View>
+                {summary.target > 0 ? <ChartTrack percent={summary.usage}
+                  color={summary.usage > 100 ? colors.error : colors.positive} /> : null}
               </Panel>
               {summary.priority.length ? <Text accessibilityRole="header" style={[typography.contentHeading, { color: colors.text }]}>Priority items</Text> : null}
               {summary.priority.map((item) => <Panel key={item.budgetItemId} style={styles.stack}>
@@ -150,5 +150,4 @@ export function BudgetReportSnapshotView({ client, budgets, onBack, onHistory, o
 
 const styles = StyleSheet.create({
   stack: { gap: spacing.md }, row: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, justifyContent: 'space-between' },
-  track: { height: 5, borderRadius: 3, overflow: 'hidden' },
 });

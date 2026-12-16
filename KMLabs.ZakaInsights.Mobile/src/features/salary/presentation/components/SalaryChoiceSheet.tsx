@@ -1,3 +1,4 @@
+import { SelectionMark } from '../../../../shared/components/SelectionMark';
 import { Pressable, Text } from 'react-native';
 import { BottomSheet } from '../../../../shared/components/BottomSheet';
 import { SalaryStyles } from '../salaryStyles';
@@ -20,7 +21,7 @@ export function SalaryChoiceSheet({ title = 'Basis', labelFor, onClose, onSelect
         <Pressable key={option} accessibilityRole="radio" accessibilityState={{ checked: option === selected }}
           onPress={() => { onSelect(option); onClose(); }} style={[styles.providerOption, option === selected && styles.providerOptionActive]}>
           <Text style={styles.providerOptionText}>{labelFor(option)}</Text>
-          {option === selected ? <Text style={styles.providerOptionCheck}>✓</Text> : null}
+          <SelectionMark selected={option === selected} />
         </Pressable>
       ))}
     </BottomSheet>

@@ -1,3 +1,5 @@
+import { SelectablePanel } from '../../../../shared/components/SelectablePanel';
+import { SheetActionFooter } from '../../../../shared/components/SheetActionFooter';
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { ActionButton } from '../../../../shared/components/ActionButton';
@@ -48,14 +50,14 @@ export function BudgetRuleSheet({ model, onClose }: { model: BudgetItemFormViewM
   return (
     <BottomSheet visible title={stage === 'rule' ? (edit ? 'Edit matching rule' : 'Add matching rule') : titles[stage]}
       subtitle={stage === 'rule' ? 'Match imported transactions to this budget item.' : undefined} onClose={close}
-      footer={<View style={styles.actions}>
+      footer={<SheetActionFooter>
         <ActionButton label="Cancel" variant="secondary" onPress={close} />
         {stage === 'rule' ? (
-          <ActionButton label={edit ? 'Save rule' : 'Add rule'} style={styles.fill} disabled={!model.canAddRule}
+          <ActionButton label={edit ? 'Save rule' : 'Add rule'} disabled={!model.canAddRule}
             onPress={() => { if (model.addRule()) onClose(); }} />
-        ) : <ActionButton label="Done" style={styles.fill} onPress={applyChoice}
+        ) : <ActionButton label="Done" onPress={applyChoice}
           disabled={stage === 'description' && !selection.length} />}
-      </View>}>
+      </SheetActionFooter>}>
       <View style={styles.stack}>
         {stage === 'rule' ? (
           <>
@@ -83,8 +85,8 @@ export function BudgetRuleSheet({ model, onClose }: { model: BudgetItemFormViewM
             {stage !== 'match' ? <SearchField placeholder="Search options" value={query} onChangeText={setQuery} /> : null}
             {matches.length ? matches.map(({ value, label }) => {
               const selected = selection.includes(value);
-              return <ActionButton key={value} label={label} accessibilityLabel={`${label}${selected ? ', selected' : ''}`}
-                variant={selected ? 'primary' : 'secondary'} onPress={() => setSelection((previous) => stage === 'providers'
+              return <SelectablePanel key={value} label={label} selected={selected} multiple={stage === 'providers'}
+                onPress={() => setSelection((previous) => stage === 'providers'
                   ? (selected ? previous.filter((entry) => entry !== value) : [...previous, value]) : [value])} />;
             }) : <Text style={[typography.body, { color: colors.muted }]}>{query.trim() ? 'No matching options.' : 'No options available.'}</Text>}
           </>
@@ -96,6 +98,4 @@ export function BudgetRuleSheet({ model, onClose }: { model: BudgetItemFormViewM
 
 const styles = StyleSheet.create({
   stack: { gap: spacing.sm },
-  actions: { flexDirection: 'row', gap: spacing.sm },
-  fill: { flex: 1 },
 });

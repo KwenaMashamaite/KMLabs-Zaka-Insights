@@ -4,7 +4,7 @@ import { ScreenHeader } from '../../../../shared/components/ScreenHeader';
 import { FeedbackNotice } from '../../../../shared/feedback/FeedbackNotice';
 
 export function AccountDeletedView({ cleanupComplete, onContinue }: { cleanupComplete: boolean; onContinue: () => void }) {
-  return <Screen backdrop="home" header={<ScreenHeader title="Account deleted" subtitle="Your session has ended" />}
+  return <Screen backdrop="home" header={<ScreenHeader title="Account deleted" description="Continue to the welcome screen." />}
     footer={<ActionButton label="Continue" onPress={onContinue} />}>
     <FeedbackNotice title="Account removed" message="Your ZakaInsights account was deleted." tone="success" />
     {!cleanupComplete ? <FeedbackNotice title="Some sign-in data may remain on this device"

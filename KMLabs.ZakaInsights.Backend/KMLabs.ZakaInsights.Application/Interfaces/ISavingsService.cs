@@ -7,6 +7,14 @@ namespace KMLabs.ZakaInsights.Application.Interfaces
     /// </summary>
     public interface ISavingsService
     {
+        /// <summary>Runs a server-owned final validation and mutation against the same scoped store.</summary>
+        /// <typeparam name="T">The type of the write outcome.</typeparam>
+        /// <param name="write">The operation to validate and apply.</param>
+        /// <param name="isApplied">Determines whether the outcome should commit.</param>
+        /// <param name="ct">Cancels the operation.</param>
+        /// <returns>The operation outcome.</returns>
+        Task<T> InWriteTransactionAsync<T>(Func<CancellationToken, Task<T>> write, Func<T, bool> isApplied, CancellationToken ct);
+
         /// <summary>
         /// Gets accounts that the user has marked as savings accounts.
         /// </summary>
@@ -34,6 +42,11 @@ namespace KMLabs.ZakaInsights.Application.Interfaces
         /// <param name="ct">A token used to cancel the request.</param>
         /// <returns>The user's savings goals.</returns>
         Task<IReadOnlyList<SavingsGoal>> GetGoalsAsync(CancellationToken ct = default);
+
+        /// <summary>Reads owned savings goals for a proposed change without refreshing or committing goal state.</summary>
+        /// <param name="ct">A token used to cancel the request.</param>
+        /// <returns>Current saved goals, targets, and allocation balances.</returns>
+        Task<IReadOnlyList<SavingsGoal>> GetGoalsForApprovalAsync(CancellationToken ct = default);
 
         /// <summary>
         /// Gets savings goals with allocations recorded on or before the specified date.
@@ -111,6 +124,13 @@ namespace KMLabs.ZakaInsights.Application.Interfaces
         /// <param name="ct">A token used to cancel the request.</param>
         /// <returns>The updated savings goal.</returns>
         Task<SavingsGoal> CommitAllocationAsync(int goalId, CommitSavingsAllocationRequest request, CancellationToken ct = default);
+
+        /// <summary>Records one approved manual allocation without changing preferences or automatically committing the remainder.</summary>
+        /// <param name="goalId">The exact owned goal identifier.</param>
+        /// <param name="allocation">The approved target and amount.</param>
+        /// <param name="ct">A token used to cancel the request.</param>
+        /// <returns>The goal after committing the approved allocation.</returns>
+        Task<SavingsGoal> CommitApprovedAllocationAsync(int goalId, SavingsTargetAllocation allocation, CancellationToken ct = default);
 
         /// <summary>
         /// Closes a savings goal that has already been met.

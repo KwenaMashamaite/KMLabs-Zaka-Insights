@@ -1,6 +1,6 @@
 {
   "name": "kmlabs.zakainsights.mobile",
-  "version": "1.1.0",
+  "version": "2.0.0",
   "main": "index.ts",
   "dependencies": {
     "@expo/metro-runtime": "~57.0.8",
@@ -10,12 +10,15 @@
     "@react-navigation/native-stack": "^7.18.8",
     "expo": "~57.0.11",
     "expo-application": "~57.0.2",
+    "expo-asset": "57.0.9",
+    "expo-audio": "~57.0.5",
     "expo-auth-session": "~57.0.6",
     "expo-clipboard": "~57.0.1",
     "expo-document-picker": "~57.0.1",
     "expo-file-system": "~57.0.2",
     "expo-intent-launcher": "~57.0.1",
     "expo-local-authentication": "~57.0.2",
+    "expo-network": "~57.0.1",
     "expo-secure-store": "~57.0.1",
     "expo-sharing": "~57.0.10",
     "expo-status-bar": "~57.0.1",

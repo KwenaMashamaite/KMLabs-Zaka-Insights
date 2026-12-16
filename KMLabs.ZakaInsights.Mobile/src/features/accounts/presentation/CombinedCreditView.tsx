@@ -47,14 +47,14 @@ export function CombinedCreditView({ client, accounts, onBack }: {
   const today = creditPreset(6).to;
   const firstDay = draft && draft.from < earliest ? draft.from : earliest;
   const providerName = provider ? portfolioProviderLabel(provider) : 'All providers';
-  return <Screen header={<ScreenHeader eyebrow="Accounts" title="Credit utilisation" subtitle="Combined imported credit accounts" onBack={onBack} />} refreshControl={refreshControl}>
+  return <Screen header={<ScreenHeader eyebrow="Accounts" title="Credit utilisation" description="Compare credit usage across your imported accounts." onBack={onBack} />} refreshControl={refreshControl}>
     <View style={{ gap: spacing.md }}>
       <SelectField label="Provider" value={providerName} onPress={() => setPicker('provider')} />
       <SelectField label="Period" value={period === 'custom' ? dates.from + ' to ' + dates.to : 'Last ' + period + ' months'} onPress={() => setPicker('period')} />
       <LoadBoundary state={state} loadingLabel="Loading combined utilisation" failureTitle="Couldn’t load combined utilisation"
         empty={state.data?.count === 0} emptyTitle="No eligible credit accounts" emptyMessage="Credit accounts appear after eligible statements are imported."
         onRetry={refresh}>
-        {state.data?.data ? <CreditUtilizationPanel value={creditMonthlyPoints(state.data.data, dates)} /> : null}
+        {state.data?.data ? <CreditUtilizationPanel combined value={creditMonthlyPoints(state.data.data, dates)} /> : null}
       </LoadBoundary>
     </View>
     {picker ? <BottomSheet visible title={picker === 'provider' ? 'Select provider' : 'Select period'} onClose={() => setPicker(undefined)}>

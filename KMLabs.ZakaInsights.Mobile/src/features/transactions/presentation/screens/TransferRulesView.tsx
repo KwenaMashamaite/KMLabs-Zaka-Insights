@@ -43,7 +43,7 @@ export function TransferRulesView({ client, navigation, deletedRuleId, deletedRu
   const personal = state.data?.personal.filter(({ id }) => id !== deletedRuleId) ?? [];
 
   return (
-    <Screen edges={['top', 'left', 'right']} header={<ScreenHeader showBrand title="Transfers" subtitle="System and personal matching rules" onBack={navigation.goBack} />}
+    <Screen edges={['top', 'left', 'right']} header={<ScreenHeader showBrand title="Transfers" description="Browse the rules that match transfers between accounts." onBack={navigation.goBack} />}
       refreshControl={refreshControl}>
       <View style={styles.stack}>
         <SegmentedTabs label="Transfer rules" value={tab} onChange={setTab}
@@ -102,7 +102,7 @@ export function TransferRuleDetailView({ route, navigation, client }: NativeStac
   }
 
   return (
-    <Screen header={<ScreenHeader title={rule.name} eyebrow="Transfer rule" subtitle={transferRuleType(rule.type)} onBack={busy ? undefined : navigation.goBack} />}>
+    <Screen header={<ScreenHeader title={rule.name} description="Review how this rule identifies matching transfers." eyebrow="Transfer rule" subtitle={transferRuleType(rule.type)} onBack={busy ? undefined : navigation.goBack} />}>
       <View style={styles.stack}>
         {detail.kind === 'system' ? <>
           <FeedbackNotice title={detail.rule.isEnabled ? 'Enabled in settings' : 'Disabled in settings'}

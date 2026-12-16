@@ -1,7 +1,10 @@
+import { ScreenHeading } from '../../../../shared/components/ScreenHeading';
 import { useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { ActionButton } from '../../../../shared/components/ActionButton';
+import { TextLink } from '../../../../shared/components/TextLink';
+import { AuthLinkPrompt } from '../components/AuthLinkPrompt';
 import { TextField } from '../../../../shared/components/TextField';
 import { spacing, typography } from '../../../../theme/layoutTokens';
 import { AuthMessage } from '../components/AuthMessage';
@@ -12,18 +15,20 @@ import { PasswordVisibilityButton } from '../components/PasswordVisibilityButton
 import { AuthenticatedScreenProps } from './AuthScreenProps';
 import { AuthStackNavigation } from '../../models/AuthNavigation';
 import { useGoogleAuth } from '../../viewmodels/useGoogleAuth';
+import { useGoogleAuthAvailability } from '../../viewmodels/useGoogleAuthAvailability';
 import { useLoginViewModel } from '../../viewmodels/useLoginViewModel';
 
-export function LoginView({ colors, styles, themeMode, onAuthenticated }: AuthenticatedScreenProps) {
+export function LoginView({ colors, styles, themeMode, onAuthenticated, signInNotice }: AuthenticatedScreenProps & { signInNotice?: string }) {
   const navigation = useNavigation<AuthStackNavigation>();
   const viewModel = useLoginViewModel({ navigation, onAuthenticated });
   const googleAuth = useGoogleAuth();
+  const googleEnabled = useGoogleAuthAvailability();
   const [googleBusy, setGoogleBusy] = useState(false);
   const googleActive = useRef(false);
   const busy = viewModel.isBusy || googleBusy || !viewModel.isBiometricReady;
 
   async function signInWithGoogle() {
-    if (googleActive.current || viewModel.isBusy || !viewModel.isBiometricReady) {
+    if (!googleEnabled || googleActive.current || viewModel.isBusy || !viewModel.isBiometricReady) {
       return;
     }
 
@@ -53,9 +58,9 @@ export function LoginView({ colors, styles, themeMode, onAuthenticated }: Authen
   return (
     <AuthScreenLayout colors={colors} styles={styles} themeMode={themeMode} showHeader={false}>
       <LoginHeader colors={colors} onBack={viewModel.goBack} />
-      <Text accessibilityRole="header" style={styles.title}>Sign in</Text>
-      <Text style={styles.subtitle}>Pick up where you left off.</Text>
+      <ScreenHeading title="Sign in" description="Sign in to access your imported records and plans." />
       <View style={styles.form}>
+        <AuthMessage message={signInNotice} styles={styles} type="notice" />
         <TextField
           autoCapitalize="none"
           autoComplete="username"
@@ -88,13 +93,7 @@ export function LoginView({ colors, styles, themeMode, onAuthenticated }: Authen
             />
           }
         />
-        <Text
-          accessibilityRole="link"
-          onPress={busy ? undefined : viewModel.goToForgotPassword}
-          style={[styles.link, local.forgot, { color: colors.text }]}
-        >
-          Forgot password?
-        </Text>
+        <TextLink label="Forgot password?" disabled={busy} onPress={viewModel.goToForgotPassword} style={local.forgot} />
         {viewModel.isBiometricAvailable ? (
           <BiometricSignInToggle
             disabled={busy}
@@ -111,37 +110,38 @@ export function LoginView({ colors, styles, themeMode, onAuthenticated }: Authen
           label={viewModel.isBusy && !googleBusy ? 'Signing in...' : 'Sign in'}
           onPress={() => { void viewModel.submit(); }}
         />
-        <View style={local.divider}>
-          <View style={[local.line, { backgroundColor: colors.softBorder }]} />
-          <Text style={[typography.caption, { color: colors.quiet }]}>or</Text>
-          <View style={[local.line, { backgroundColor: colors.softBorder }]} />
-        </View>
-        <View>
-          <ActionButton
-            busy={googleBusy}
-            disabled={viewModel.isBusy || !viewModel.isBiometricReady || (googleAuth.isConfigured && !googleAuth.isReady)}
-            label="Continue with Google"
-            onPress={() => { void signInWithGoogle(); }}
-            variant="secondary"
-          />
-          {!googleBusy ? <Text accessibilityElementsHidden importantForAccessibility="no" pointerEvents="none" style={local.googleMark}>G</Text> : null}
-        </View>
+        {signInNotice && viewModel.hasSavedBiometricSignIn ? (
+          <ActionButton label="Sign in with biometrics" variant="secondary" disabled={busy}
+            onPress={() => { void viewModel.signInWithBiometrics(); }} />
+        ) : null}
+        {googleEnabled ? (
+          <>
+            <View style={local.divider}>
+              <View style={[local.line, { backgroundColor: colors.softBorder }]} />
+              <Text style={[typography.caption, { color: colors.quiet }]}>or</Text>
+              <View style={[local.line, { backgroundColor: colors.softBorder }]} />
+            </View>
+            <View>
+              <ActionButton
+                busy={googleBusy}
+                disabled={viewModel.isBusy || !viewModel.isBiometricReady || (googleAuth.isConfigured && !googleAuth.isReady)}
+                label="Continue with Google"
+                onPress={() => { void signInWithGoogle(); }}
+                variant="secondary"
+              />
+              {!googleBusy ? <Text accessibilityElementsHidden importantForAccessibility="no" pointerEvents="none" style={local.googleMark}>G</Text> : null}
+            </View>
+          </>
+        ) : null}
       </View>
-      <View style={local.footer}>
-        <Text style={[typography.caption, { color: colors.muted }]}>New to ZakaInsights?</Text>
-        <Text accessibilityRole="link" onPress={busy ? undefined : viewModel.goToRegister} style={[styles.footerLink, local.register, { color: colors.text }]}>
-          Create an account
-        </Text>
-      </View>
+      <AuthLinkPrompt prompt="New to ZakaInsights?" label="Create an account" disabled={busy} onPress={viewModel.goToRegister} />
     </AuthScreenLayout>
   );
 }
 
 const local = StyleSheet.create({
-  forgot: { alignSelf: 'flex-end', marginTop: -spacing.sm },
+  forgot: { alignSelf: 'flex-end' },
   divider: { alignItems: 'center', flexDirection: 'row', gap: spacing.md },
   line: { flex: 1, height: 1 },
   googleMark: { color: '#4285F4', fontSize: 19, fontWeight: '800', left: spacing.lg, position: 'absolute', top: 10 },
-  footer: { alignItems: 'center', gap: spacing.xs, marginTop: spacing.lg },
-  register: { ...typography.body, fontWeight: '800' },
 });

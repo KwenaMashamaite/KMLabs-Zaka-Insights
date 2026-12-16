@@ -1,6 +1,7 @@
+import { TransactionMatchPanel } from '../components/TransactionMatchPanel';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useEffect, useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { ActionButton } from '../../../../shared/components/ActionButton';
 import { ConfirmationActions } from '../../../../shared/components/ConfirmationActions';
 import { ConfirmationSheet } from '../../../../shared/components/ConfirmationSheet';
@@ -12,11 +13,12 @@ import { FeedbackNotice, loadFailureCopy } from '../../../../shared/feedback/Fee
 import { LoadingSkeleton } from '../../../../shared/feedback/LoadingSkeleton';
 import { useAppTheme } from '../../../../theme/AppThemeProvider';
 import { spacing, typography } from '../../../../theme/layoutTokens';
+import type { TransactionSplit } from '../../models/TransactionSplit';
 import { TransactionRecord } from '../../models/TransactionApiTypes';
 import { TransactionStackParamList } from '../../models/TransactionNavigation';
 import { ITransactionsApiClient } from '../../services/ITransactionsApiClient';
 import { formatDate, formatMoney } from '../../viewmodels/transactionFormatting';
-import { ledgerAccountSuffix, ledgerAmount } from '../../viewmodels/transactionLedgerPresentation';
+import { ledgerAccountSuffix, ledgerAmount, transactionAmountColor } from '../../viewmodels/transactionLedgerPresentation';
 import { splitAmountCents, SplitDraftLine } from '../../viewmodels/transactionSplitDraft';
 import { useSplitTransactionViewModel } from '../../viewmodels/useSplitTransactionViewModel';
 import { SplitLineEditor } from '../components/SplitLineEditor';
@@ -27,11 +29,12 @@ interface SplitTransactionViewProps {
   navigation: NativeStackNavigationProp<TransactionStackParamList, 'Split'>;
   transaction: TransactionRecord;
   originRouteKey: string;
+  split?: TransactionSplit;
 }
 
-export function SplitTransactionView({ client, navigation, transaction, originRouteKey }: SplitTransactionViewProps) {
+export function SplitTransactionView({ client, navigation, transaction, originRouteKey, split }: SplitTransactionViewProps) {
   const { colors } = useAppTheme();
-  const viewModel = useSplitTransactionViewModel(client, transaction);
+  const viewModel = useSplitTransactionViewModel(client, transaction, split);
   const { refreshOrigin } = useTransactionChanges();
   const [editing, setEditing] = useState<string | null>(transaction.parentTransactionId != null ? 'saved-' + transaction.id : null);
   const [direct, setDirect] = useState(transaction.parentTransactionId != null);
@@ -46,7 +49,7 @@ export function SplitTransactionView({ client, navigation, transaction, originRo
   const signedAmount = amount.amount == null ? '—'
     : (amount.direction === 'in' ? '+' : amount.direction === 'out' ? '−' : '') + formatMoney(amount.amount);
   const currentLine = viewModel.children.find((line) => line.key === editing);
-  const busy = viewModel.isSaving;
+  const busy = viewModel.isSaving || viewModel.isRefreshing;
   const title = direct ? 'Edit split line' : record.isSplitParent ? 'Manage split' : 'Split transaction';
   const balance = viewModel.balance;
   const balanceText = balance.remainingCents === 0 ? 'Balanced'
@@ -112,7 +115,9 @@ export function SplitTransactionView({ client, navigation, transaction, originRo
 
   return (
     <Screen
-      header={<ScreenHeader eyebrow="Transactions" title={title} subtitle={meta} onBack={goBack} />}
+      refreshControl={!viewModel.draftChanged ? <RefreshControl refreshing={viewModel.isRefreshing}
+        onRefresh={() => void viewModel.refresh()} /> : undefined}
+      header={<ScreenHeader eyebrow="Transactions" title={title} description={direct ? 'Adjust how this part of the transaction is recorded.' : record.isSplitParent ? 'Review or change how this transaction is divided.' : 'Divide one transaction into parts without changing its total.'} subtitle={meta} onBack={goBack} />}
       footer={parent ? (
         <View style={styles.footer}>
           <View style={styles.balance} accessibilityLiveRegion="polite">
@@ -133,13 +138,13 @@ export function SplitTransactionView({ client, navigation, transaction, originRo
       ) : <ActionButton label="Cancel" variant="secondary" onPress={goBack} />}
     >
       <View style={styles.content}>
-        <Panel style={styles.summary}>
+        <TransactionMatchPanel transaction={record} style={styles.summary}>
           <View style={styles.summaryRow}>
             <Text style={[styles.name, { color: colors.text }]}>{name}</Text>
-            <Text style={[typography.contentHeading, { color: amount.direction === 'in' ? colors.positive : colors.text }]}>{signedAmount}</Text>
+            <Text style={[typography.contentHeading, { color: transactionAmountColor(amount.direction, colors) }]}>{signedAmount}</Text>
           </View>
           <Text style={[typography.caption, { color: colors.muted }]}>{meta}</Text>
-        </Panel>
+        </TransactionMatchPanel>
         <Text style={[typography.body, { color: colors.muted }]}>
           The original bank record stays visible. Budgets, reports and insights use the split lines while this split is active.
         </Text>
@@ -176,6 +181,9 @@ export function SplitTransactionView({ client, navigation, transaction, originRo
               );
             })}
             <ActionButton label="Add line" variant="secondary" disabled={busy} onPress={viewModel.addChild} />
+            {viewModel.splitConflict ? <FeedbackNotice title="This transaction already has a split"
+              message="Return to the ledger and reopen the transaction to see its saved split lines."
+              actionLabel="Back to ledger" onAction={() => { refreshOrigin(originRouteKey); goBack(); }} /> : null}
             {!confirmRevert && viewModel.writeFailure ? (
               <FeedbackNotice title="Couldn’t save the split" message={loadFailureCopy(viewModel.writeFailure, false)} />
             ) : null}

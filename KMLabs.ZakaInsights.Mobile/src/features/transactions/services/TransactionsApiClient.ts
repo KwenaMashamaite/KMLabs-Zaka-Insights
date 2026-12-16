@@ -3,7 +3,7 @@ import type { UpdateNameRuleRequest } from '../models/UpdateNameRuleRequest';
 import type { PersonalTransferRule } from '../models/PersonalTransferRule';
 import type { SystemTransferRule } from '../models/SystemTransferRule';
 import { ApiHttpClient } from '../../../shared/http/ApiHttpClient';
-import { ApiHttpError } from '../../../shared/http/ApiHttpError';
+import { ApiHttpError, AppError, errorFromHttpStatus, safeServerMessage, toAppError } from '../../../shared/http/ApiHttpError';
 import { ApiHttpResponse } from '../../../shared/http/models/ApiHttpResponse';
 import {
   CustomTransactionCategory,
@@ -33,7 +33,7 @@ export class TransactionsApiError extends Error {
   public readonly statusCode: number;
 
   public constructor(message: string, statusCode: number) {
-    super(message);
+    super(statusCode >= 400 ? errorFromHttpStatus(statusCode, message).message : safeServerMessage(message) ?? 'The request could not be completed.');
     this.name = 'TransactionsApiError';
     this.statusCode = statusCode;
   }
@@ -135,6 +135,13 @@ export class TransactionsApiClient implements ITransactionsApiClient {
     );
   }
 
+  public async getSplit(provider: string, transactionId: number, signal: AbortSignal): Promise<TransactionRecord[]> {
+    return this.requireData(
+      await this.request<TransactionRecord[]>(`/api/financial-data/providers/${encodeURIComponent(provider)}/transactions/${transactionId}/split`, 'GET', undefined, signal),
+      'The transaction split was not returned by the API.',
+    );
+  }
+
   public async saveSplit(provider: string, transactionId: number, request: SaveSplitRequest, signal: AbortSignal): Promise<void> {
     await this.mutate(`/api/financial-data/providers/${encodeURIComponent(provider)}/transactions/${transactionId}/split`, 'PUT', request, signal);
   }
@@ -174,6 +181,14 @@ export class TransactionsApiClient implements ITransactionsApiClient {
     return this.requireData(await this.request<TransactionQueryResult>(`/api/transaction-categories/${id}/transactions/query`, 'POST', filter, signal), 'Grouping category transactions were not returned by the API.');
   }
 
+  public async getCategoryOptions(signal: AbortSignal, provider?: string): Promise<TransactionCategoryRuleOptions[]> {
+    const filter = provider ? `&provider=${encodeURIComponent(provider)}` : '';
+    return this.requireData(
+      await this.request<TransactionCategoryRuleOptions[]>(`/api/transaction-categories/rule-options?includeDescriptions=false${filter}`, 'GET', undefined, signal),
+      'Category options were not returned by the API.',
+    );
+  }
+
   public async getCategoryRuleOptions(signal: AbortSignal): Promise<TransactionCategoryRuleOptions[]> {
     return this.requireData(await this.request<TransactionCategoryRuleOptions[]>('/api/transaction-categories/rule-options', 'GET', undefined, signal), 'Category rule options were not returned by the API.');
   }
@@ -209,7 +224,7 @@ export class TransactionsApiClient implements ITransactionsApiClient {
 
       return payload;
     } catch (error) {
-      if (error instanceof Error && error.name === 'AbortError') {
+      if (error instanceof AppError || (error instanceof Error && error.name === 'AbortError')) {
         throw error;
       }
 
@@ -221,7 +236,7 @@ export class TransactionsApiClient implements ITransactionsApiClient {
         throw new TransactionsApiError(error.message, error.statusCode);
       }
 
-      throw new TransactionsApiError('The transaction request could not be completed.', 0);
+      throw toAppError(error);
     }
   }
 

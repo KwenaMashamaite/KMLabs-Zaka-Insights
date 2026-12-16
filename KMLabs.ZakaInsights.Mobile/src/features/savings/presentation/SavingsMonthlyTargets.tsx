@@ -1,3 +1,4 @@
+import { errorMessageOf } from '../../../shared/errors/errors';
 import { usePreventRemove } from '@react-navigation/native';
 import { useRef, useState } from 'react';
 import { Text, View } from 'react-native';
@@ -23,11 +24,11 @@ const money = new Intl.NumberFormat('en-ZA', { style: 'currency', currency: 'ZAR
 const months = new Intl.DateTimeFormat('en-ZA', { month: 'long', year: 'numeric', timeZone: 'UTC' });
 const monthLabel = (month: string) => months.format(new Date(month + '-01T12:00:00Z'));
 
-export function SavingsMonthlyTargets({ goal, client, refresh, onAllocate }: {
-  goal: SavingsGoal; client: ISavingsApiClient; refresh: () => void; onAllocate?: (id: number) => void;
+export function SavingsMonthlyTargets({ goal, client, refresh, onAllocate, linkedTargetId }: {
+  goal: SavingsGoal; client: ISavingsApiClient; refresh: () => void; onAllocate?: (id: number) => void; linkedTargetId?: number;
 }) {
   const { colors } = useAppTheme();
-  const [selected, setSelected] = useState<SavingsTarget>();
+  const [selected, setSelected] = useState<SavingsTarget | undefined>(() => linkedTargetId === undefined ? undefined : goal.targets.find(item => item.id === linkedTargetId));
   const [draft, setDraft] = useState<TargetDraft>();
   const [editing, setEditing] = useState<number>();
   const [picker, setPicker] = useState(false);
@@ -62,8 +63,8 @@ export function SavingsMonthlyTargets({ goal, client, refresh, onAllocate }: {
       setResult(editing !== undefined ? 'Monthly target updated' : 'Monthly target saved');
       setDraft(undefined);
       refresh();
-    } catch {
-      setError('Couldn’t save the target. Check that the month is still available and try again.');
+    } catch (failure) {
+      setError(errorMessageOf(failure, 'Couldn’t save the target. Check that the month is still available and try again.'));
     } finally {
       flight.current = false;
       setBusy(false);
@@ -81,8 +82,8 @@ export function SavingsMonthlyTargets({ goal, client, refresh, onAllocate }: {
       setResult('Monthly target removed');
       setRemove(undefined);
       refresh();
-    } catch {
-      setError('Couldn’t remove this target. It’s still shown; try again after checking your connection.');
+    } catch (failure) {
+      setError(errorMessageOf(failure, 'Couldn’t remove this target. Refresh before trying again.'));
     } finally {
       flight.current = false;
       setBusy(false);

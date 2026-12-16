@@ -23,6 +23,85 @@ namespace KMLabs.ZakaInsights.DataAccess.Settings.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("KMLabs.ZakaInsights.DataAccess.Settings.Entities.AiBudgetThreshold", b =>
+                {
+                    b.Property<DateOnly>("Month")
+                        .HasColumnType("date");
+
+                    b.Property<string>("ProjectId")
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
+                    b.Property<string>("Provider")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<int>("Threshold")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Provider", "ProjectId", "Month", "Threshold");
+
+                    b.ToTable("AiBudgetThreshold", "settings");
+                });
+
+            modelBuilder.Entity("KMLabs.ZakaInsights.DataAccess.Settings.Entities.AiWorkloadUsage", b =>
+                {
+                    b.Property<DateOnly>("Day")
+                        .HasColumnType("date");
+
+                    b.Property<long>("InputTokens")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("Model")
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
+                    b.Property<long>("OutputTokens")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("Provider")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<long>("Requests")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("RequestsWithUsage")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("Workload")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.HasKey("Day", "Provider", "Model", "Workload");
+
+                    b.ToTable("AiWorkloadUsage", "settings");
+                });
+
+            modelBuilder.Entity("KMLabs.ZakaInsights.DataAccess.Settings.Entities.FinancialChatProviderSetting", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Model")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
+                    b.Property<string>("Provider")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<string>("Reasoning")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("FinancialChatProviderSettings", "settings");
+                });
+
             modelBuilder.Entity("KMLabs.ZakaInsights.DataAccess.Settings.Entities.UserSettings", b =>
                 {
                     b.Property<string>("UserId")
@@ -69,6 +148,15 @@ namespace KMLabs.ZakaInsights.DataAccess.Settings.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("boolean")
                         .HasDefaultValue(true);
+
+                    b.Property<string>("ChatContextStrategyKey")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<bool>("ChatDictationAutoSend")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false);
 
                     b.Property<string>("ChatHistoryRetentionPeriod")
                         .IsRequired()
@@ -144,6 +232,33 @@ namespace KMLabs.ZakaInsights.DataAccess.Settings.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("boolean")
                         .HasDefaultValue(false);
+
+                    b.Property<bool>("FinancialChatAutoWriteApproval")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false);
+
+                    b.Property<bool>("FinancialChatBulkDecisions")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false);
+
+                    b.Property<bool>("FinancialChatInterruptOnFollowUp")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false);
+
+                    b.Property<bool>("FinancialChatGeneralWebSearch")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false);
+
+                    b.Property<string>("FinancialToolPermissionPreferences")
+                        .HasMaxLength(12000)
+                        .HasColumnType("character varying(12000)");
+
+                    b.Property<bool?>("OpenLastFinancialChat")
+                        .HasColumnType("boolean");
 
                     b.Property<string>("ProtectedDocumentPassword")
                         .HasMaxLength(2000)

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useAppTheme } from '../../theme/AppThemeProvider';
 import { spacing, typography } from '../../theme/layoutTokens';
-import { ControlIcon } from './ControlIcon';
+import { SelectionMark } from './SelectionMark';
 import { Panel } from './Panel';
 
 interface SelectablePanelProps {
@@ -31,7 +31,7 @@ export function SelectablePanel({ label, description, selected, onPress, multipl
           <Text style={[styles.label, { color: colors.text }]}>{label}</Text>
           {description ? <Text style={[typography.body, { color: colors.muted }]}>{description}</Text> : null}
         </View>
-        {selected ? <ControlIcon name="check" color={colors.text} /> : null}
+        <SelectionMark selected={selected} multiple={multiple} />
       </Panel>
     </Pressable>
   );

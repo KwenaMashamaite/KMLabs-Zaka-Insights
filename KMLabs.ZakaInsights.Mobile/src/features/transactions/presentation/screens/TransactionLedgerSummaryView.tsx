@@ -70,7 +70,7 @@ export function TransactionLedgerSummaryView({ client, navigation, filter, summa
   const categories = [...(moneyOut?.items ?? [])].sort((a, b) => Math.abs(b.amount) - Math.abs(a.amount)).slice(0, 3);
 
   if (graph) return (
-    <Screen backdrop="home" header={<ScreenHeader title="Transaction insights" subtitle={formatTransactionPeriod(filter, true) + ' · Active ledger filters'}
+    <Screen backdrop="home" header={<ScreenHeader title="Transaction insights" description="Visualise the transactions that match your filters." subtitle={formatTransactionPeriod(filter, true) + ' · Active ledger filters'}
       onBack={() => setGraph(undefined)} />} refreshControl={refreshControl}
       footer={<ActionButton label="Back to summary" onPress={() => setGraph(undefined)} />}>
       <View style={styles.content}>
@@ -89,6 +89,7 @@ export function TransactionLedgerSummaryView({ client, navigation, filter, summa
               ? dayLabel.format(new Date(value + 'T12:00:00Z'))
               : monthLabel.format(new Date(value + '-01T12:00:00Z'))}
             seriesLabels={graph === 'cash' ? ['Money in', 'Money out'] : undefined}
+            interval={isCategory ? undefined : graph === 'daily' ? 'day' : 'month'} count={graph === 'volume'}
             line={potentiallyLine && display === 'line'} /> : null}
         </LoadBoundary>
       </View>
@@ -97,7 +98,7 @@ export function TransactionLedgerSummaryView({ client, navigation, filter, summa
   );
 
   return (
-    <Screen backdrop="home" header={<ScreenHeader title="Summary" subtitle={formatTransactionPeriod(filter, true) + ' · Active ledger filters'} onBack={() => navigation.goBack()} />} refreshControl={refreshControl}>
+    <Screen backdrop="home" header={<ScreenHeader title="Summary" description="Review totals and breakdowns for the filtered transactions." subtitle={formatTransactionPeriod(filter, true) + ' · Active ledger filters'} onBack={() => navigation.goBack()} />} refreshControl={refreshControl}>
       <View style={styles.content}>
         <ActionButton label="Choose a graph" icon="chart" variant="secondary" onPress={() => setPicker(true)} />
         <Text style={[typography.caption, { color: colors.muted }]}>Agent insights are not available in this view.</Text>

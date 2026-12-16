@@ -48,7 +48,7 @@ test('failed refresh retains successful empty data and passes it to the next att
   });
   await controller.activate();
   await controller.refresh();
-  assert.deepEqual(controller.getSnapshot(), { data: [], failure: { kind: 'connection' }, activity: 'idle' });
+  assert.deepEqual({ ...controller.getSnapshot(), failure: { kind: controller.getSnapshot().failure?.kind } }, { data: [], failure: { kind: 'network' }, activity: 'idle' });
   await controller.refresh();
   assert.deepEqual(previous, [undefined, [], []]);
   assert.deepEqual(controller.getSnapshot().data, ['recovered']);
@@ -64,7 +64,7 @@ test('initial failure can be retried without treating it as cached data', async 
     return ['loaded'];
   });
   await controller.activate();
-  assert.deepEqual(controller.getSnapshot(), { data: undefined, failure: { kind: 'request' }, activity: 'idle' });
+  assert.deepEqual({ ...controller.getSnapshot(), failure: { kind: controller.getSnapshot().failure?.kind } }, { data: undefined, failure: { kind: 'unexpected' }, activity: 'idle' });
   const retry = controller.refresh();
   assert.equal(controller.getSnapshot().activity, 'initial');
   await retry;
@@ -108,12 +108,15 @@ test('focus revalidation preserves data and a manual gesture joins the same requ
   assert.equal(controller.getSnapshot().activity, 'refresh');
   pending.reject(new Error('unavailable'));
   await revalidation;
-  assert.deepEqual(controller.getSnapshot(), { data: ['saved'], failure: { kind: 'request' }, activity: 'idle' });
+  assert.deepEqual({ ...controller.getSnapshot(), failure: { kind: controller.getSnapshot().failure?.kind } }, { data: ['saved'], failure: { kind: 'unexpected' }, activity: 'idle' });
 });
 
-test('failure classification never exposes server or connection messages', () => {
-  assert.deepEqual(classifyLoadFailure(new TypeError('Network request failed')), { kind: 'connection' });
-  assert.deepEqual(classifyLoadFailure({ statusCode: 0, message: 'private URL' }), { kind: 'connection' });
-  assert.deepEqual(classifyLoadFailure({ statusCode: 500, message: 'private details' }), { kind: 'request' });
-  assert.deepEqual(classifyLoadFailure(null), { kind: 'request' });
+test('failure classification distinguishes server, programming, transport and cancellation', () => {
+  assert.equal(classifyLoadFailure(new TypeError('Network request failed')).kind, 'network');
+  assert.equal(classifyLoadFailure(new TypeError('offline')).kind, 'unexpected');
+  assert.equal(classifyLoadFailure({ statusCode: 0, message: 'private URL' }).kind, 'network');
+  const failure = classifyLoadFailure({ statusCode: 500, message: 'private details' });
+  assert.equal(failure.kind, 'server');
+  assert.doesNotMatch(failure.message, /private/);
+  assert.equal(classifyLoadFailure(null).kind, 'unexpected');
 });

@@ -23,10 +23,9 @@ export function ResetPasswordView({ colors, styles, themeMode }: AuthScreenProps
       <AuthScreenLayout colors={colors} styles={styles} themeMode={themeMode} showHeader={false}>
         <PasswordRecoveryHeader
           colors={colors}
-          styles={styles}
           icon="check"
           title="Password updated"
-          subtitle="Your new password is ready to use. Sign in to continue."
+          description="Your new password is ready to use. Sign in to continue."
           onBack={viewModel.goToLogin}
           busy={false}
         />
@@ -41,10 +40,9 @@ export function ResetPasswordView({ colors, styles, themeMode }: AuthScreenProps
     <AuthScreenLayout colors={colors} styles={styles} themeMode={themeMode} showHeader={false}>
       <PasswordRecoveryHeader
         colors={colors}
-        styles={styles}
         icon="lock"
         title="Set a new password"
-        subtitle={'Resetting the password for ' + viewModel.maskedEmail + '.'}
+        description={'Resetting the password for ' + viewModel.maskedEmail + '.'}
         onBack={viewModel.goBack}
         busy={viewModel.isBusy}
       />

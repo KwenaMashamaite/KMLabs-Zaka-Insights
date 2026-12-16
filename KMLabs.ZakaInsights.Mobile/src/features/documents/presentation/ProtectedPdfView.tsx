@@ -5,7 +5,6 @@ import { Platform, View } from 'react-native';
 import { ActionButton } from '../../../shared/components/ActionButton';
 import { Screen } from '../../../shared/components/Screen';
 import { ScreenHeader } from '../../../shared/components/ScreenHeader';
-import { ApiHttpError } from '../../../shared/http/ApiHttpError';
 import { FeedbackNotice } from '../../../shared/feedback/FeedbackNotice';
 import { LoadBoundary } from '../../../shared/feedback/LoadBoundary';
 import { useLoadBoundary } from '../../../shared/feedback/useLoadBoundary';
@@ -16,7 +15,7 @@ import type { IUploadsApiClient } from '../../uploads/services/IUploadsApiClient
 import { readProtectedDocument } from '../services/documentAccess';
 import { openNativePdf } from '../services/nativePdfActions';
 
-type PdfState = { kind: 'ready'; data: ArrayBuffer } | { kind: 'missing' | 'password' | 'denied' };
+type PdfState = { kind: 'ready'; data: ArrayBuffer } | { kind: 'missing' | 'password' };
 
 export function ProtectedPdfView({ scope, title, subtitle, fileName, passwordClient, read, onBack, actions }: {
   scope: string; title: string; subtitle?: string; fileName?: string; passwordClient: IUploadsApiClient;
@@ -28,17 +27,9 @@ export function ProtectedPdfView({ scope, title, subtitle, fileName, passwordCli
   const flight = useRef(false);
   usePreventRemove(!!busy, () => {});
   const load = useCallback(async (signal: AbortSignal): Promise<PdfState> => {
-    try {
-      const result = await readProtectedDocument(passwordClient, signal, () => read(signal));
-      if (result.kind === 'password') return result;
-      return result.data === null ? { kind: 'missing' } : { kind: 'ready', data: result.data };
-    } catch (problem) {
-      if (problem instanceof ApiHttpError) {
-        if (problem.statusCode === 404) return { kind: 'missing' };
-        if (problem.statusCode === 401 || problem.statusCode === 403) return { kind: 'denied' };
-      }
-      throw problem;
-    }
+    const result = await readProtectedDocument(passwordClient, signal, () => read(signal));
+    if (result.kind === 'password') return result;
+    return result.data === null ? { kind: 'missing' } : { kind: 'ready', data: result.data };
   }, [passwordClient, read]);
   const state = useLoadBoundary('protected-pdf:' + scope, load);
   const refresh = () => { void state.refresh(); };
@@ -62,7 +53,7 @@ export function ProtectedPdfView({ scope, title, subtitle, fileName, passwordCli
     }
   }
 
-  return <Screen backdrop="home" header={<ScreenHeader title={title} subtitle={subtitle} onBack={busy ? undefined : onBack} />}
+  return <Screen backdrop="home" header={<ScreenHeader title={title} description="Preview or share the retained PDF." subtitle={subtitle} onBack={busy ? undefined : onBack} />}
     refreshControl={busy ? undefined : refreshControl}
     footer={<View style={{ gap: spacing.sm }}>
       {Platform.OS === 'android' ? <ActionButton label="Preview PDF" variant="secondary" busy={busy === 'preview'} disabled={!enabled}
@@ -73,7 +64,6 @@ export function ProtectedPdfView({ scope, title, subtitle, fileName, passwordCli
       emptyTitle="PDF unavailable" emptyMessage="This document no longer has an accessible retained PDF." onRetry={refresh}>
       {state.data?.kind === 'password' ? <FeedbackNotice title="Document password required" message="Set a document password before opening this PDF."
         actionLabel="Set document password" onAction={() => setPassword(true)} /> : null}
-      {state.data?.kind === 'denied' ? <FeedbackNotice title="You don’t have access to this PDF" /> : null}
       {state.data?.kind === 'ready' ? <FeedbackNotice title="Original password-protected PDF"
         message="Use your document password if your PDF viewer asks for it." tone="info" variant="panel" /> : null}
       {state.data?.kind === 'ready' && !state.failure ? actions : null}

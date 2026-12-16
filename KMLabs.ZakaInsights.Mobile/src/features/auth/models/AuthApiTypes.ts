@@ -15,6 +15,9 @@ export interface AuthProfile {
 export interface AuthTokenResponse {
   accessToken: string;
   expiresAt: string;
+  /** Absent in sessions written by older Mobile builds. */
+  refreshToken?: string;
+  refreshExpiresAt?: string;
   profile: AuthProfile;
 }
 
@@ -26,3 +29,6 @@ export interface AuthSignInResponse {
   otpCodeLength: number;
   token?: AuthTokenResponse | null;
 }
+
+/** Persists a verified session and runs optional setup before the authenticated UI is shown. */
+export type AuthSessionActivator = (token: AuthTokenResponse, beforeActivation?: () => Promise<void>) => Promise<void>;

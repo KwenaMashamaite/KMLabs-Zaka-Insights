@@ -1,4 +1,7 @@
 @using KMLabs.ZakaInsights.DTOs.Agent
+@using KMLabs.ZakaInsights.DTOs.Budgets
+@using KMLabs.ZakaInsights.Web.Clients
+@inject IZakaInsightsClient BudgetClient
 @inject NavigationManager Navigation
 
 <article class="financial-response">
@@ -109,6 +112,23 @@
         </section>
     }
 
+    @if (Response.WriteDestinations.Any(destination => destination.IsValid))
+    {
+        <div class="response-actions">
+            @foreach (var destination in Response.WriteDestinations.Where(destination => destination.IsValid).Distinct())
+            {
+                <button type="button" class="response-link" disabled="@_openingRecord" @onclick="() => OpenWriteDestinationAsync(destination)">
+                    <span>@(destination.Kind switch { FinancialChatRecordKind.BudgetItem => "Open budget item", FinancialChatRecordKind.Transaction => "Open transaction", FinancialChatRecordKind.SavingsGoal => "Open savings goal", FinancialChatRecordKind.SavingsTarget => "Open savings target", _ => "Open budget period" })</span>
+                    <MudIcon Icon="@Icons.Material.Rounded.ArrowForward" Size="Size.Small" />
+                </button>
+            }
+        </div>
+        @if (_recordUnavailable)
+        {
+            <p role="status">This exact record could not be opened. It may no longer be available.</p>
+        }
+    }
+
     @if (Response.RelatedPage is not null && CanOpenRelatedPage(Response.RelatedPage))
     {
         <div class="response-actions">
@@ -127,6 +147,78 @@
     /// </summary>
     [Parameter, EditorRequired]
     public FinancialChatResponse Response { get; set; } = default!;
+
+    private bool _openingRecord;
+    private bool _recordUnavailable;
+
+    private async Task OpenWriteDestinationAsync(FinancialChatRecordDestination destination)
+    {
+        if (!destination.IsValid || _openingRecord)
+        {
+            return;
+        }
+
+        _openingRecord = true;
+        _recordUnavailable = false;
+        try
+        {
+            if (destination.Kind is FinancialChatRecordKind.SavingsGoal or FinancialChatRecordKind.SavingsTarget)
+            {
+                var goalId = destination.ParentId ?? destination.RecordId;
+                Navigation.NavigateTo(destination.Kind == FinancialChatRecordKind.SavingsTarget
+                    ? $"/savings?goalId={goalId}&targetId={destination.RecordId}"
+                    : $"/savings?goalId={goalId}");
+                return;
+            }
+
+            if (destination.Period is not DateOnly period)
+            {
+                _recordUnavailable = true;
+                return;
+            }
+
+            var month = period.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+            if (destination.Kind == FinancialChatRecordKind.Transaction)
+            {
+                Navigation.NavigateTo(Navigation.GetUriWithQueryParameters("/transactions", new Dictionary<string, object?>
+                {
+                    ["refs"] = $"{destination.Provider}:{destination.RecordId}:{month}"
+                }));
+                return;
+            }
+            var periodId = destination.ParentId ?? destination.RecordId;
+            var periods = await BudgetClient.GetAsync<IReadOnlyList<Budget>>("api/budgets");
+            if (!periods.Any(item => item.Id == periodId && DateOnly.FromDateTime(item.Month) == period))
+            {
+                _recordUnavailable = true;
+                return;
+            }
+
+            var route = $"/budgets?budgetPeriodId={periodId}&linkedBudgetMonth={month}";
+            if (destination.Kind == FinancialChatRecordKind.BudgetItem)
+            {
+                var items = await BudgetClient.GetAsync<IReadOnlyList<BudgetItem>>($"api/budgets/items?budgetMonth={month}");
+                if (!items.Any(item => item.Id == destination.RecordId && item.BudgetId == periodId &&
+                    item.BudgetMonth is DateTime itemMonth && DateOnly.FromDateTime(itemMonth) == period))
+                {
+                    _recordUnavailable = true;
+                    return;
+                }
+
+                route += $"&budgetItemId={destination.RecordId}";
+            }
+
+            Navigation.NavigateTo(route);
+        }
+        catch
+        {
+            _recordUnavailable = true;
+        }
+        finally
+        {
+            _openingRecord = false;
+        }
+    }
 
     private static string ToneClass(FinancialChatTone tone) => tone switch
     {

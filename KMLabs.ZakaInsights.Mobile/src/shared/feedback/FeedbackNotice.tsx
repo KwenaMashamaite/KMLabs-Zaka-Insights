@@ -1,14 +1,19 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { ActionButton } from '../components/ActionButton';
-import { ControlIcon } from '../components/ControlIcon';
+import { ControlIcon, type ControlIconName } from '../components/ControlIcon';
 import { useAppTheme } from '../../theme/AppThemeProvider';
 import { radius, spacing, typography } from '../../theme/layoutTokens';
-import { LoadFailure } from './LoadController';
+import type { FeedbackTone } from '../../theme/appTheme';
+import type { LoadFailure } from './LoadController';
+import { errorPresentation } from './errorPresentation';
+import { feedbackPresentation } from './feedbackPresentation';
 
 interface FeedbackNoticeProps {
   title: string;
+  icon?: ControlIconName;
   message?: string;
-  tone?: 'error' | 'warning' | 'info' | 'success';
+  tone?: FeedbackTone;
+  busy?: boolean;
   variant?: 'panel' | 'inline';
   compact?: boolean;
   actionLabel?: string;
@@ -16,28 +21,30 @@ interface FeedbackNoticeProps {
 }
 
 export function FeedbackNotice({
-  title, message, tone = 'error', variant = 'inline', compact = false, actionLabel, onAction,
+  title, message, tone = 'error', variant = 'inline', busy = false, compact = false, actionLabel, onAction, icon: customIcon,
 }: FeedbackNoticeProps) {
   const { colors } = useAppTheme();
-  const foreground = tone === 'error' ? colors.error : tone === 'success' ? colors.positive : colors.text;
-  const background = variant === 'panel'
-    ? colors.surface
-    : tone === 'error' ? colors.errorSurface : tone === 'success' ? colors.noticeSurface : colors.surfaceRaised;
-  const icon = tone === 'success' ? 'check' : tone === 'info' ? 'refresh' : 'alert';
+  const { foreground, surface, border } = colors.feedback[tone];
+  const { icon, liveRegion, role } = feedbackPresentation[tone];
 
   return (
-    <View
-      accessibilityLiveRegion="polite"
-      style={[styles.notice, compact && styles.compact, { backgroundColor: background, borderColor: colors.softBorder }]}
-    >
-      <View style={[styles.icon, { backgroundColor: colors.surfaceRaised }, compact && styles.compactIcon]}>
-        <ControlIcon name={icon} color={foreground} />
+    <View style={[
+      styles.notice,
+      variant === 'panel' && styles.panel,
+      compact && styles.compact,
+      { backgroundColor: surface, borderColor: border, borderStartColor: foreground },
+    ]}>
+      <View accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
+        style={compact ? styles.compactIcon : styles.icon}>
+        {busy ? <ActivityIndicator color={foreground} size="small" /> : <ControlIcon name={customIcon ?? icon} color={foreground} />}
       </View>
       <View style={styles.copyGroup}>
-        <Text style={[styles.title, { color: variant === 'panel' ? colors.text : foreground }]}>{title}</Text>
-        {message ? <Text style={[styles.copy, { color: tone === 'error' && variant === 'inline' ? colors.error : colors.muted }]}>{message}</Text> : null}
+        <View accessibilityLiveRegion={liveRegion} accessibilityRole={role} style={styles.copyText}>
+          <Text style={[styles.title, { color: foreground }]}>{title}</Text>
+          {message ? <Text style={[styles.copy, { color: foreground }]}>{message}</Text> : null}
+        </View>
         {actionLabel && onAction ? (
-          <ActionButton label={actionLabel} onPress={onAction} style={styles.action} variant="secondary" />
+          <ActionButton label={actionLabel} busy={busy} onPress={onAction} style={styles.action} variant="secondary" />
         ) : null}
       </View>
     </View>
@@ -45,23 +52,18 @@ export function FeedbackNotice({
 }
 
 export function loadFailureCopy(failure: LoadFailure, retained: boolean): string {
-  if (failure.kind === 'connection') {
-    return retained
-      ? 'You may be offline. Showing the last loaded results. Check your connection and try again.'
-      : 'Check your connection and try again.';
-  }
-
-  return retained
-    ? 'Showing the last loaded results. Try refreshing again.'
-    : 'Something went wrong. Please try again.';
+  return errorPresentation(failure, undefined, retained).message;
 }
 
 const styles = StyleSheet.create({
-  notice: { borderRadius: radius.lg, borderWidth: 1, gap: spacing.xs, padding: spacing.lg },
-  compact: { alignItems: 'flex-start', flexDirection: 'row', gap: spacing.sm, padding: spacing.md },
-  icon: { alignItems: 'center', borderRadius: radius.sm, height: 32, justifyContent: 'center', marginBottom: spacing.xs, width: 32 },
-  compactIcon: { backgroundColor: 'transparent', height: 20, marginBottom: 0, width: 20 },
-  copyGroup: { flexShrink: 1, gap: spacing.xs },
+  notice: { alignItems: 'flex-start', borderRadius: radius.lg, borderWidth: 1, borderStartWidth: 3,
+    flexDirection: 'row', gap: spacing.sm, padding: spacing.md },
+  panel: { padding: spacing.lg },
+  compact: { padding: spacing.sm },
+  icon: { alignItems: 'center', justifyContent: 'center', minHeight: 24, minWidth: 24 },
+  compactIcon: { alignItems: 'center', justifyContent: 'center', minHeight: 20, minWidth: 20 },
+  copyGroup: { flex: 1, minWidth: 0, gap: spacing.xs },
+  copyText: { gap: spacing.xs },
   title: { ...typography.contentHeading },
   copy: typography.body,
   action: { alignSelf: 'flex-start', marginTop: spacing.sm },

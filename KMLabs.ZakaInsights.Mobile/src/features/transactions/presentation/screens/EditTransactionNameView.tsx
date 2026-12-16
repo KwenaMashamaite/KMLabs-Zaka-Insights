@@ -1,8 +1,8 @@
+import { TransactionMatchPanel } from '../components/TransactionMatchPanel';
 import { usePreventRemove } from '@react-navigation/native';
 import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { ConfirmationActions } from '../../../../shared/components/ConfirmationActions';
-import { Panel } from '../../../../shared/components/Panel';
 import { Screen } from '../../../../shared/components/Screen';
 import { ScreenHeader } from '../../../../shared/components/ScreenHeader';
 import { SelectablePanel } from '../../../../shared/components/SelectablePanel';
@@ -14,7 +14,7 @@ import { spacing, typography } from '../../../../theme/layoutTokens';
 import type { TransactionRecord } from '../../models/TransactionRecord';
 import type { ITransactionsApiClient } from '../../services/ITransactionsApiClient';
 import { formatDate, formatMoney } from '../../viewmodels/transactionFormatting';
-import { ledgerAccountSuffix, ledgerAmount } from '../../viewmodels/transactionLedgerPresentation';
+import { ledgerAccountSuffix, ledgerAmount, transactionAmountColor } from '../../viewmodels/transactionLedgerPresentation';
 import { useTransactionChanges } from '../TransactionChanges';
 
 interface EditTransactionNameViewProps {
@@ -61,17 +61,19 @@ export function EditTransactionNameView({ client, transaction, originRouteKey, o
 
   return (
     <Screen header={<ScreenHeader eyebrow="Transactions" title={transaction.nameOverride ? 'Edit transaction name' : 'Name transaction'}
-      subtitle="Use a name that’s easier to recognise." onBack={busy ? undefined : onBack} />}
+      description="Use a name that’s easier to recognise." onBack={busy ? undefined : onBack} />}
       footer={<ConfirmationActions confirmLabel="Save name" busy={busy} confirmDisabled={!name.trim() || saved}
         onCancel={onBack} onConfirm={() => void save()} />}>
       <View style={styles.stack}>
-        <Panel style={styles.stack}>
-          <Text style={[typography.contentHeading, { color: colors.text }]}>{transaction.nameOverride || transaction.descriptionOverride || transaction.description} · {signedAmount}</Text>
+        <TransactionMatchPanel transaction={transaction} style={styles.stack}>
+          <Text style={[typography.contentHeading, { color: colors.text }]}>{transaction.nameOverride || transaction.descriptionOverride || transaction.description}
+            {' · '}<Text style={{ color: transactionAmountColor(amount.direction, colors) }}>{signedAmount}</Text>
+          </Text>
           <Text style={[typography.caption, { color: colors.muted }]}>{formatDate(transaction.date)} · {transaction.provider} · {ledgerAccountSuffix(transaction.accountNumber)}</Text>
           <Text style={[typography.caption, { color: colors.muted }]}>Imported description</Text>
           <Text style={[typography.body, { color: colors.text }]}>{transaction.originalDescription || transaction.description}</Text>
           {transaction.descriptionOverride ? <Text style={[typography.body, { color: colors.text }]}>Description override: {transaction.descriptionOverride}</Text> : null}
-        </Panel>
+        </TransactionMatchPanel>
         <TextField label="Transaction name" placeholder="Enter a name" value={name} onChangeText={setName} disabled={busy} />
         <SelectablePanel multiple label="Matching existing transactions" description="Also name existing transactions with this imported description."
           selected={existing} onPress={() => { if (!flight.current) setExisting(!existing); }} />

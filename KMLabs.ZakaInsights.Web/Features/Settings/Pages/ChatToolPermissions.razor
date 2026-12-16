@@ -1,0 +1,130 @@
+@using KMLabs.ZakaInsights.DTOs.Settings
+@using KMLabs.ZakaInsights.Web.Clients
+@inject IZakaInsightsClient Client
+
+<div class="report-setting-panel">
+    <div class="settings-row">
+        <div>
+            <strong>Financial Chat tool permissions</strong>
+            <span>Control Read and Write by area and choose the individual operations Chat may use.</span>
+        </div>
+    </div>
+    @if (_loading)
+    {
+        <MudText Typo="Typo.body2" role="status">Loading tool permissions…</MudText>
+    }
+    else if (_settings is not null)
+    {
+        <MudExpansionPanels MultiExpansion="true">
+            @foreach (var capability in _settings.Capabilities)
+            {
+                <MudExpansionPanel Text="@capability.Name">
+                    <MudText Typo="Typo.body2">@capability.Description</MudText>
+                    @foreach (var area in capability.SubAreas)
+                    {
+                        <MudStack Spacing="0">
+                            <MudText Typo="Typo.subtitle2">@area.Name</MudText>
+                            @if (area.SupportsRead)
+                            {
+                                <MudSwitch T="bool" Label="@($"Read {area.Name}")" Value="@area.CanRead"
+                                           ValueChanged="@(value => SaveAsync(capability.Key, area, read: value))" Disabled="@(_saving || _error)" />
+                            }
+                            @if (area.SupportsWrite)
+                            {
+                                <MudSwitch T="bool" Label="@($"Write {area.Name}")" Value="@area.CanWrite"
+                                           ValueChanged="@(value => SaveAsync(capability.Key, area, write: value))" Disabled="@(_saving || _error)" />
+                            }
+                            @foreach (var operation in area.Operations.Where(item => item.IsSupported))
+                            {
+                                var parentAllowed = operation.Kind == "read" ? area.CanRead : area.CanWrite;
+                                <MudSwitch T="bool" Label="@operation.Name" Value="@(parentAllowed && operation.IsAllowed)"
+                                           ValueChanged="@(value => SaveAsync(capability.Key, area, operation: new SaveAgentOperationPermission
+                                               { Key = operation.Key, IsAllowed = value }))"
+                                           Disabled="@(_saving || _error || !parentAllowed)" />
+                                <MudText Typo="Typo.caption">@operation.Description</MudText>
+                            }
+                        </MudStack>
+                    }
+                </MudExpansionPanel>
+            }
+        </MudExpansionPanels>
+    }
+    @if (_error)
+    {
+        <MudAlert Severity="Severity.Error">Couldn’t confirm tool permissions.</MudAlert>
+        <MudButton Variant="Variant.Text" OnClick="LoadAsync">Refresh permissions</MudButton>
+    }
+</div>
+
+@code {
+    private const string Endpoint = "api/settings/ai/permissions";
+    private AgentPermissionSettings? _settings;
+    private bool _loading;
+    private bool _saving;
+    private bool _error;
+
+    protected override Task OnInitializedAsync()
+    {
+        return LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        if (_loading || _saving)
+        {
+            return;
+        }
+
+        _loading = true;
+        _error = false;
+        try
+        {
+            _settings = await Client.GetAsync<AgentPermissionSettings>(Endpoint);
+        }
+        catch
+        {
+            _error = true;
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private async Task SaveAsync(string capability, AgentSubAreaPermission area,
+        bool? read = null, bool? write = null, SaveAgentOperationPermission? operation = null)
+    {
+        if (_loading || _saving || _error)
+        {
+            return;
+        }
+
+        _saving = true;
+        try
+        {
+            _settings = await Client.PutAsync<SaveAgentPermissionsRequest, AgentPermissionSettings>(Endpoint,
+                new SaveAgentPermissionsRequest
+                {
+                    Capabilities = [new SaveAgentCapabilityPermission
+                    {
+                        Key = capability,
+                        SubAreas = [new SaveAgentSubAreaPermission
+                        {
+                            Key = area.Key,
+                            CanRead = read ?? area.CanRead,
+                            CanWrite = write ?? area.CanWrite,
+                            Operations = operation is null ? [] : [operation]
+                        }]
+                    }]
+                });
+        }
+        catch
+        {
+            _error = true;
+        }
+        finally
+        {
+            _saving = false;
+        }
+    }
+}

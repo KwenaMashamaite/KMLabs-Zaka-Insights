@@ -1,4 +1,5 @@
 using KMLabs.ZakaInsights.DTOs.Agent;
+using KMLabs.ZakaInsights.DTOs.Settings;
 using KMLabs.ZakaInsights.Web.Features.Chat.Models;
 using KMLabs.ZakaInsights.Web.Features.Chat.Services;
 using KMLabs.ZakaInsights.Web.Clients;
@@ -26,8 +27,16 @@ namespace KMLabs.ZakaInsights.Web.Features.Chat.Pages
         [Inject] private ChatConversationService Conversation { get; set; } = default!;
         [Inject] private AuthenticationStateProvider AuthenticationStateProvider { get; set; } = default!;
         [Inject] private IAgentClient AgentClient { get; set; } = default!;
+        [Inject] private IZakaInsightsClient ChatSettingsClient { get; set; } = default!;
 
+        private string _assistantName = FinancialChatIdentity.ProductName;
         private string? _draftMessage;
+        private CancellationTokenSource? _openingRequest;
+        private bool _isOpeningChat;
+        private string? _chatOpeningError;
+        private int _dictationEpoch;
+        private bool _dictationBusy;
+        private IReadOnlyList<ChatImageAttachment>? _dictationStartImages;
         private string? _attachmentErrorMessage;
         private ElementReference _messagesContainer;
         private IJSObjectReference? _chatModule;
@@ -37,6 +46,17 @@ namespace KMLabs.ZakaInsights.Web.Features.Chat.Pages
         private bool _isDisposed;
         private string? _storageUserId;
         private bool _persistentHistoryEnabled;
+        private bool _showDeleteRange;
+        private bool _confirmDeleteRange;
+        private bool _deleteRangeBusy;
+        private bool _deleteRangeRefreshPending;
+        private string? _deleteRangeError;
+        private string? _deleteRangeResult;
+        private DateTime _deleteRangeStart;
+        private DateTime _deleteRangeEnd;
+        private string _deleteRangeTimeZone = "UTC";
+        private bool CanDeleteRange => _persistentHistoryEnabled && !_deleteRangeBusy &&
+            !Conversation.IsResponding && !_dictationBusy && _loadingHistorySessionId is null;
         private bool _isLoadingHistory;
         private string? _loadingHistorySessionId;
         private string? _historyErrorMessage;
@@ -61,18 +81,27 @@ namespace KMLabs.ZakaInsights.Web.Features.Chat.Pages
 
             if (firstRender)
             {
+                var identityTask = LoadAssistantIdentityAsync();
+                var followUpTask = LoadFollowUpModeAsync();
                 var userId = await GetAuthenticatedUserIdAsync();
-                if (!Conversation.IsOwnedBy(userId))
+                var handled = await ApplyChatOpeningPreferenceAsync(userId);
+                if (!handled)
                 {
-                    await RestoreFromStorageAsync(userId);
-                }
-                else
-                {
-                    _storageUserId = userId;
-                    await PersistToStorageAsync();
+                    if (!Conversation.IsOwnedBy(userId))
+                    {
+                        await RestoreFromStorageAsync(userId);
+                    }
+                    else
+                    {
+                        _storageUserId = userId;
+                        await PersistToStorageAsync();
+                    }
                 }
 
+                await LoadActivityPreferenceAsync(chatModule, userId);
                 await LoadHistoryAsync();
+                await identityTask;
+                await followUpTask;
 
                 StateHasChanged();
             }
@@ -81,6 +110,196 @@ namespace KMLabs.ZakaInsights.Web.Features.Chat.Pages
                 "attachComposer",
                 "chat-message-input",
                 "chat-image-input");
+        }
+
+        private async Task LoadFollowUpModeAsync()
+        {
+            using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+            try
+            {
+                var preference = await ChatSettingsClient.GetAsync<FinancialChatFollowUpSettings>("api/settings/ai/follow-up", deadline.Token);
+                if (!_isDisposed)
+                {
+                    Conversation.FollowUpMode = preference.Mode == FinancialChatFollowUpSettings.Immediate
+                        ? FinancialChatFollowUpSettings.Immediate : FinancialChatFollowUpSettings.Queue;
+                }
+            }
+            catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException or InvalidOperationException or JsonException)
+            {
+                Conversation.FollowUpMode = FinancialChatFollowUpSettings.Queue;
+            }
+        }
+
+        private async Task LoadAssistantIdentityAsync()
+        {
+            using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+            try
+            {
+                var identity = await AgentClient.GetIdentityAsync(deadline.Token);
+                if (!_isDisposed && !string.IsNullOrWhiteSpace(identity.DisplayName))
+                {
+                    _assistantName = identity.DisplayName;
+                }
+            }
+            catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException or InvalidOperationException or JsonException)
+            {
+                // Keep the product name when an older backend or a transient failure prevents lookup.
+            }
+        }
+
+        private async Task<bool> ApplyChatOpeningPreferenceAsync(string userId)
+        {
+            var version = _dictationEpoch;
+            bool SafeToApply()
+            {
+                return !_isDisposed && version == _dictationEpoch && !Conversation.IsResponding && !_dictationBusy &&
+                    Conversation.Pending.Count == 0 && !Conversation.NeedsReconciliation && !Conversation.IsOwnedBy(userId) &&
+                    _loadingHistorySessionId is null && string.IsNullOrWhiteSpace(_draftMessage) &&
+                    _selectedImages.Count == 0 && !Conversation.Messages.Any(message => message.ErrorMessage is not null);
+            }
+
+            if (!SafeToApply())
+            {
+                return true;
+            }
+
+            _openingRequest?.Cancel();
+            var request = new CancellationTokenSource();
+            _openingRequest = request;
+            var ct = request.Token;
+            var explicitMode = false;
+            _chatOpeningError = null;
+            try
+            {
+                var setting = await ChatSettingsClient.GetAsync<ChatOpeningSettings>("api/settings/ai/opening", ct);
+                if (!SafeToApply() || ct.IsCancellationRequested)
+                {
+                    return true;
+                }
+
+                if (setting.Mode is not (ChatOpeningSettings.NewChat or ChatOpeningSettings.LastChat))
+                {
+                    return false;
+                }
+
+                explicitMode = true;
+                _storageUserId = userId;
+                if (setting.Mode == ChatOpeningSettings.NewChat || !setting.PersistentHistoryEnabled)
+                {
+                    Conversation.Replace([], null, userId);
+                    await PersistToStorageAsync();
+                    return true;
+                }
+
+                _isOpeningChat = true;
+                StateHasChanged();
+                var history = await AgentClient.GetHistoryAsync(ct);
+                if (!SafeToApply() || ct.IsCancellationRequested)
+                {
+                    return true;
+                }
+
+                var newest = history.PersistentStorageEnabled ? history.Sessions.FirstOrDefault() : null;
+                if (newest is null)
+                {
+                    Conversation.Replace([], null, userId);
+                }
+                else
+                {
+                    var session = await AgentClient.GetSessionAsync(newest.SessionId, ct);
+                    if (!SafeToApply() || ct.IsCancellationRequested)
+                    {
+                        return true;
+                    }
+
+                    if (!string.Equals(session.SessionId, newest.SessionId, StringComparison.Ordinal))
+                    {
+                        Conversation.Replace([], null, userId);
+                    }
+                    else
+                    {
+                        Conversation.Replace(ConversationMessages(session), session.SessionId, userId);
+                    }
+                }
+
+                await PersistToStorageAsync();
+                return true;
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested)
+            {
+                return true;
+            }
+            catch (Exception)
+            {
+                if (!SafeToApply())
+                {
+                    return true;
+                }
+
+                if (explicitMode)
+                {
+                    Conversation.Replace([], null, userId);
+                    _chatOpeningError = "The last chat couldn’t be reopened. You can start a new chat or retry.";
+                    return true;
+                }
+
+                return false;
+            }
+            finally
+            {
+                if (ReferenceEquals(_openingRequest, request))
+                {
+                    _openingRequest = null;
+                    _isOpeningChat = false;
+                }
+
+                request.Dispose();
+            }
+        }
+
+        private async Task RetryChatOpeningAsync()
+        {
+            var userId = await GetAuthenticatedUserIdAsync();
+            await ApplyChatOpeningPreferenceAsync(userId);
+        }
+
+        private static IEnumerable<ChatConversationMessage> ConversationMessages(AgentChatSession session)
+        {
+            return session.Messages.Select(message => new ChatConversationMessage(
+                message.IsUser,
+                message.Text,
+                message.Response,
+                message.Images.Select(image => new ChatImageAttachment(
+                    image.FileName, image.MediaType, image.Data)).ToArray()));
+        }
+
+        private async Task LoadActivityPreferenceAsync(IJSObjectReference module, string userId)
+        {
+            try
+            {
+                var value = await module.InvokeAsync<string?>("loadFromStorage", GetStorageKey("showActivity", userId));
+                Conversation.ShowAssistantActivity = value == "true";
+            }
+            catch (JSException)
+            {
+                Conversation.ShowAssistantActivity = false;
+            }
+        }
+
+        private async Task ToggleAssistantActivityAsync(ChangeEventArgs args)
+        {
+            Conversation.ShowAssistantActivity = args.Value is true;
+            try
+            {
+                var chatModule = await GetChatModuleAsync();
+                var userId = _storageUserId ?? await GetAuthenticatedUserIdAsync();
+                await chatModule.InvokeVoidAsync("saveToStorage", GetStorageKey("showActivity", userId),
+                    Conversation.ShowAssistantActivity ? "true" : "false");
+            }
+            catch (JSException)
+            {
+                // The preference remains usable for the current circuit when storage is unavailable.
+            }
         }
 
         private async Task RestoreFromStorageAsync(string userId)
@@ -165,7 +384,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Chat.Pages
             var text = _draftMessage?.Trim();
             var images = _selectedImages.ToArray();
 
-            if ((string.IsNullOrWhiteSpace(text) && images.Length == 0) || Conversation.IsResponding)
+            if ((string.IsNullOrWhiteSpace(text) && images.Length == 0) || !Conversation.CanSubmit || _dictationBusy || _deleteRangeBusy || _showDeleteRange || _deleteRangeRefreshPending)
             {
                 return;
             }
@@ -179,13 +398,204 @@ namespace KMLabs.ZakaInsights.Web.Features.Chat.Pages
             await ScrollToBottomAsync();
         }
 
+        private void ResetDictation()
+        {
+            _dictationEpoch++;
+            _dictationBusy = false;
+            _dictationStartImages = null;
+        }
+
+        private void SetDictationBusy(int ownerEpoch, bool busy)
+        {
+            if (!_isDisposed && ownerEpoch == _dictationEpoch)
+            {
+                _dictationBusy = busy;
+                if (busy)
+                {
+                    _dictationStartImages = _selectedImages.ToArray();
+                }
+            }
+        }
+
+        private async Task HandleDictationAsync(int ownerEpoch, VoiceInputTranscript transcript)
+        {
+            if (_isDisposed || ownerEpoch != _dictationEpoch || _dictationStartImages is not { } startImages ||
+                string.IsNullOrWhiteSpace(transcript.Text))
+            {
+                return;
+            }
+
+            // Consume this capture once. Never auto-send text or attachments from another composer state.
+            _dictationStartImages = null;
+            var previous = _draftMessage ?? string.Empty;
+            var emptyDraft = string.IsNullOrWhiteSpace(previous);
+            var text = transcript.Text.Trim();
+            _draftMessage = emptyDraft
+                ? text
+                : previous + (char.IsWhiteSpace(previous[^1]) ? string.Empty : " ") + text;
+
+            if (transcript.AutoSend && emptyDraft && !_dictationBusy && !Conversation.IsResponding &&
+                _loadingHistorySessionId is null && _selectedImages.SequenceEqual(startImages, ReferenceEqualityComparer.Instance))
+            {
+                await SendMessageAsync();
+            }
+        }
+
         private void CancelResponse()
         {
             Conversation.CancelResponse();
         }
 
+        private async Task ShowDeleteRangeAsync()
+        {
+            if (!CanDeleteRange || _deleteRangeRefreshPending || _showDeleteRange)
+            {
+                return;
+            }
+
+            _deleteRangeBusy = true;
+            _deleteRangeTimeZone = "UTC";
+            var today = DateTime.UtcNow.Date;
+            try
+            {
+                var module = await GetChatModuleAsync();
+                var zone = await module.InvokeAsync<string>("getChatHistoryTimeZone");
+                if (TimeZoneInfo.TryFindSystemTimeZoneById(zone, out var localZone))
+                {
+                    _deleteRangeTimeZone = zone;
+                    today = TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, localZone).Date;
+                }
+            }
+            catch (JSException)
+            {
+                // The confirmation explicitly states UTC when the browser zone is unavailable.
+            }
+            finally
+            {
+                _deleteRangeBusy = false;
+            }
+
+            if (!_isDisposed && CanDeleteRange)
+            {
+                _deleteRangeStart = _deleteRangeEnd = today;
+                _deleteRangeError = _deleteRangeResult = null;
+                _confirmDeleteRange = false;
+                _showDeleteRange = true;
+            }
+        }
+
+        private void ReviewDeleteRange()
+        {
+            if (_showDeleteRange && CanDeleteRange && _deleteRangeStart.Year >= 2 &&
+                _deleteRangeEnd.Year <= 9998 && _deleteRangeStart <= _deleteRangeEnd)
+            {
+                _deleteRangeError = null;
+                _confirmDeleteRange = true;
+            }
+        }
+
+        private void DismissDeleteRange()
+        {
+            if (!_deleteRangeBusy)
+            {
+                _showDeleteRange = false;
+                _confirmDeleteRange = false;
+                _deleteRangeError = null;
+            }
+        }
+
+        private async Task DeleteRangeAsync()
+        {
+            if (!_showDeleteRange || !_confirmDeleteRange || !CanDeleteRange || _deleteRangeError is not null)
+            {
+                return;
+            }
+
+            _deleteRangeBusy = true;
+            try
+            {
+                var count = await AgentClient.DeleteSessionRangeAsync(new DeleteChatHistoryRangeRequest
+                {
+                    StartDate = DateOnly.FromDateTime(_deleteRangeStart),
+                    EndDate = DateOnly.FromDateTime(_deleteRangeEnd),
+                    TimeZoneId = _deleteRangeTimeZone,
+                    Confirmed = true
+                });
+
+                _showDeleteRange = _confirmDeleteRange = false;
+                _deleteRangeResult = count switch
+                {
+                    0 => "No saved chats matched these dates.",
+                    1 => "Deleted 1 saved chat.",
+                    _ => $"Deleted {count} saved chats."
+                };
+                if (count > 0)
+                {
+                    await ReconcileDeletedHistoryAsync();
+                }
+            }
+            catch
+            {
+                _deleteRangeRefreshPending = true;
+                _deleteRangeError = "Couldn’t confirm deletion. Close this dialog and refresh saved chats before trying again.";
+            }
+            finally
+            {
+                _deleteRangeBusy = false;
+            }
+        }
+
+        private async Task ReconcileDeletedHistoryAsync()
+        {
+            _deleteRangeRefreshPending = true;
+            try
+            {
+                var previousId = Conversation.SessionId;
+                var wasSaved = previousId is not null && _historySessions.Any(row => row.SessionId == previousId);
+                var result = await AgentClient.GetHistoryAsync();
+                if (!result.PersistentStorageEnabled)
+                {
+                    return;
+                }
+
+                _historySessions = result.Sessions;
+                if (wasSaved && Conversation.SessionId == previousId && !Conversation.IsResponding &&
+                    !_historySessions.Any(row => row.SessionId == previousId))
+                {
+                    ResetDictation();
+                    Conversation.Clear();
+                    CancelTitleEdit();
+                    await RemoveStoredConversationAsync();
+                }
+
+                _deleteRangeRefreshPending = false;
+            }
+            catch
+            {
+                // A failed refresh is reported separately from a confirmed deletion.
+            }
+        }
+
+        private async Task RetryDeleteRangeRefreshAsync()
+        {
+            if (_deleteRangeRefreshPending && CanDeleteRange)
+            {
+                _deleteRangeBusy = true;
+                try
+                {
+                    await ReconcileDeletedHistoryAsync();
+                }
+                finally
+                {
+                    _deleteRangeBusy = false;
+                }
+            }
+        }
+
         private async Task ClearConversationAsync()
         {
+            if (Conversation.Pending.Count > 0 || Conversation.NeedsReconciliation) return;
+            ResetDictation();
             var sessionId = Conversation.SessionId;
             if (_persistentHistoryEnabled && sessionId is not null)
             {
@@ -217,6 +627,8 @@ namespace KMLabs.ZakaInsights.Web.Features.Chat.Pages
 
         private async Task StartNewConversationAsync()
         {
+            if (Conversation.Pending.Count > 0 || Conversation.IsResponding) return;
+            ResetDictation();
             Conversation.Clear();
             _selectedImages.Clear();
             _fileInputKey++;
@@ -228,13 +640,14 @@ namespace KMLabs.ZakaInsights.Web.Features.Chat.Pages
 
         private async Task SelectHistorySessionAsync(string sessionId)
         {
-            if (Conversation.IsResponding || _loadingHistorySessionId is not null)
+            if (Conversation.IsResponding || Conversation.Pending.Count > 0 || Conversation.NeedsReconciliation || _loadingHistorySessionId is not null || _deleteRangeBusy || _showDeleteRange || _deleteRangeRefreshPending)
             {
                 return;
             }
 
             try
             {
+                ResetDictation();
                 _loadingHistorySessionId = sessionId;
                 _historyErrorMessage = null;
                 CancelTitleEdit();
@@ -242,15 +655,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Chat.Pages
 
                 var session = await AgentClient.GetSessionAsync(sessionId);
                 _storageUserId ??= await GetAuthenticatedUserIdAsync();
-                var messages = session.Messages.Select(message => new ChatConversationMessage(
-                    message.IsUser,
-                    message.Text,
-                    message.Response,
-                    message.Images.Select(image => new ChatImageAttachment(
-                        image.FileName,
-                        image.MediaType,
-                        image.Data)).ToArray()));
-                Conversation.Replace(messages, session.SessionId, _storageUserId);
+                Conversation.Replace(ConversationMessages(session), session.SessionId, _storageUserId);
                 await PersistToStorageAsync();
                 await ScrollToBottomAsync();
             }
@@ -546,6 +951,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Chat.Pages
         public async ValueTask DisposeAsync()
         {
             _isDisposed = true;
+            _openingRequest?.Cancel();
             Conversation.StateChanged -= HandleConversationStateChanged;
 
             if (_chatModule is not null)

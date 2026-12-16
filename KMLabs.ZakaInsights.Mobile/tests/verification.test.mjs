@@ -1,3 +1,5 @@
+import { activateAuthenticatedSession } from '../src/features/auth/services/activateAuthenticatedSession.ts';
+import { completeAuthenticatedSignIn } from '../src/features/auth/services/loginBiometricPreference.ts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
@@ -99,4 +101,32 @@ test('a successful resend replaces the challenge and retains omitted display det
     requiresOtp: true, otpChallengeId: null, otpCodeLength: 0, maskedEmail: '',
   }), { ...current, otpExpiresAt: null });
   assert.equal(current.otpChallengeId, 'old-challenge');
+});
+
+test('OTP is accepted before deferred biometric enrollment and Home waits for enrollment', async () => {
+  const session = new VerificationSession();
+  const events = [];
+  let finishEnrollment, startedEnrollment;
+  const started = new Promise(resolve => { startedEnrollment = resolve; });
+  const complete = session.complete(
+    async () => { events.push('verify OTP'); return token; },
+    () => { events.push('verified'); },
+    value => completeAuthenticatedSignIn(value, {
+      rememberAccount: async () => { events.push('remember'); },
+      authenticate: (verified, beforeActivation) => activateAuthenticatedSession(verified, {
+        save: async () => { events.push('saved'); },
+        activate: () => { events.push('Home'); },
+      }, beforeActivation),
+      applyPreference: async () => {
+        events.push('enroll');
+        await new Promise(resolve => { finishEnrollment = resolve; startedEnrollment(); });
+      },
+      onPreferenceError: () => { events.push('warning'); },
+    }),
+  );
+  await started;
+  assert.deepEqual(events, ['verify OTP', 'verified', 'remember', 'saved', 'enroll']);
+  finishEnrollment();
+  await complete;
+  assert.equal(events.at(-1), 'Home');
 });

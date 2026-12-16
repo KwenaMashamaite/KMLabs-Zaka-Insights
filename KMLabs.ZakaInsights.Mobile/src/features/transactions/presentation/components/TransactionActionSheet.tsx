@@ -1,21 +1,24 @@
+import { TransactionSheetAction } from './TransactionSheetAction';
+import { TransactionMatchPanel } from './TransactionMatchPanel';
 import { useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { ActionButton } from '../../../../shared/components/ActionButton';
 import { BottomSheet } from '../../../../shared/components/BottomSheet';
 import { ConfirmationSheet } from '../../../../shared/components/ConfirmationSheet';
 import { ConfirmationActions } from '../../../../shared/components/ConfirmationActions';
-import { Panel } from '../../../../shared/components/Panel';
 import { SheetAction } from '../../../../shared/components/SheetAction';
 import { FeedbackNotice } from '../../../../shared/feedback/FeedbackNotice';
 import { useAppTheme } from '../../../../theme/AppThemeProvider';
 import { spacing, typography } from '../../../../theme/layoutTokens';
 import { TransactionRecord } from '../../models/TransactionApiTypes';
+import type { TransactionSplit } from '../../models/TransactionSplit';
+import { loadTransactionSplit } from '../../viewmodels/transactionSplitLoading';
 import { ITransactionsApiClient } from '../../services/ITransactionsApiClient';
-import { availableTransactionActions, loadTransactionSplitLines, transactionActionDestination, TransactionAction, TransactionActionRoute } from '../../viewmodels/transactionActions';
+import { availableTransactionActions, transactionActionDestination, TransactionAction, TransactionActionRoute } from '../../viewmodels/transactionActions';
 import { useTransactionActionsViewModel } from '../../viewmodels/useTransactionActionsViewModel';
 import { useTransactionRequestState } from '../../viewmodels/useTransactionRequestState';
 import { formatDate, formatMoney } from '../../viewmodels/transactionFormatting';
-import { ledgerAccountSuffix, ledgerAmount, ledgerRowKey } from '../../viewmodels/transactionLedgerPresentation';
+import { ledgerAccountSuffix, ledgerAmount, ledgerRowKey, transactionAmountColor } from '../../viewmodels/transactionLedgerPresentation';
 import { SelectablePanel } from '../../../../shared/components/SelectablePanel';
 import type { TransactionChangeKind } from '../TransactionChanges';
 
@@ -23,7 +26,7 @@ interface TransactionActionSheetProps {
   client: ITransactionsApiClient;
   transaction: TransactionRecord;
   onClose: () => void;
-  onNavigate: (route: TransactionActionRoute, transaction: TransactionRecord) => void;
+  onNavigate: (route: TransactionActionRoute, transaction: TransactionRecord, split?: TransactionSplit) => void;
   onUpdated: (transaction: TransactionRecord, kind: TransactionChangeKind) => void;
 }
 
@@ -34,7 +37,8 @@ export function TransactionActionSheet({ client, transaction, onClose, onNavigat
   const [selected, setSelected] = useState(transaction);
   const [page, setPage] = useState<SheetPage>('actions');
   const [matching, setMatching] = useState(false);
-  const [lines, setLines] = useState<TransactionRecord[]>([]);
+  const [split, setSplit] = useState<TransactionSplit>();
+  const lines = split?.lines ?? [];
   const request = useTransactionRequestState();
   const viewModel = useTransactionActionsViewModel(client, selected);
   const busy = useRef(false);
@@ -50,9 +54,9 @@ export function TransactionActionSheet({ client, transaction, onClose, onNavigat
     }
     busy.current = true;
     setPage('lines');
-    const result = await request.run((signal) => loadTransactionSplitLines(client, selected, signal));
+    const result = await request.run((signal) => loadTransactionSplit(client, selected, signal));
     if (result) {
-      setLines(result);
+      setSplit(result);
     }
     busy.current = false;
   };
@@ -60,7 +64,7 @@ export function TransactionActionSheet({ client, transaction, onClose, onNavigat
   const handleAction = (action: TransactionAction) => {
     const destination = transactionActionDestination(action, selected);
     if (destination) {
-      onNavigate(destination.route, destination.transaction);
+      onNavigate(destination.route, destination.transaction, destination.route === 'Split' ? split : undefined);
     } else if (action === 'splitLines') {
       void openLines();
 
@@ -124,15 +128,15 @@ export function TransactionActionSheet({ client, transaction, onClose, onNavigat
     >
       {page === 'actions' ? (
         <>
-          <Panel style={layout.summary}>
+          <TransactionMatchPanel transaction={selected} style={layout.summary}>
             <View style={layout.summaryRow}>
               <Text style={[layout.name, { color: colors.text }]}>{name}</Text>
-              <Text style={[layout.amount, { color: amount.direction === 'in' ? colors.positive : colors.text }]}>{signedAmount}</Text>
+              <Text style={[layout.amount, { color: transactionAmountColor(amount.direction, colors) }]}>{signedAmount}</Text>
             </View>
             <Text style={[typography.caption, { color: colors.muted }]}>{formatDate(selected.date)} · {selected.provider} · {ledgerAccountSuffix(selected.accountNumber)}</Text>
             {selected.fee != null ? <Text style={[typography.caption, { color: colors.muted }]}>Fee {formatMoney(selected.fee)}</Text> : null}
             {selected.balance != null && selected.accountNumber ? <Text style={[typography.caption, { color: colors.muted }]}>Balance {formatMoney(selected.balance)}</Text> : null}
-          </Panel>
+          </TransactionMatchPanel>
           {availableTransactionActions(selected).map((action) => (
             <SheetAction key={action} {...actionLabels[action]} label={action === 'split' && selected.isSplitParent ? 'Manage split' : action === 'name' && selected.nameOverride ? 'Edit transaction name' : actionLabels[action].label} onPress={() => handleAction(action)} />
           ))}
@@ -141,12 +145,15 @@ export function TransactionActionSheet({ client, transaction, onClose, onNavigat
       ) : page === 'lines' ? (
         <>
           {request.isLoading ? <Text style={[typography.body, { color: colors.muted }]}>Loading split lines…</Text> : null}
-          {request.error ? <FeedbackNotice title="Couldn’t load split lines" message="Check your connection and try again." actionLabel="Try again" onAction={() => void openLines()} /> : null}
+          {request.error ? <FeedbackNotice title="Couldn’t load split lines" message={request.error} actionLabel="Try again" onAction={() => void openLines()} /> : null}
           {!request.isLoading && !request.error && lines.length === 0 ? <Text style={[typography.body, { color: colors.muted }]}>No split lines were found.</Text> : null}
-          {!request.isLoading && !request.error ? lines.map((line) => (
-            <SheetAction key={ledgerRowKey(line)} icon="receipt" label={line.nameOverride || line.descriptionOverride || line.description}
-              hint={formatMoney(ledgerAmount(line).amount)} onPress={() => { setSelected(line); backToActions(); }} />
-          )) : null}
+          {!request.isLoading && !request.error ? lines.map((line) => {
+            const value = ledgerAmount(line);
+            const sign = value.direction === 'in' ? '+' : value.direction === 'out' ? '−' : '';
+            return <TransactionSheetAction transaction={line} key={ledgerRowKey(line)} label={line.nameOverride || line.descriptionOverride || line.description}
+              value={{ label: sign + formatMoney(value.amount), color: transactionAmountColor(value.direction, colors) }}
+              onPress={() => { setSelected(line); backToActions(); }} />;
+          }) : null}
         </>
       ) : (
         <SelectablePanel multiple label="Also revert matching transactions"

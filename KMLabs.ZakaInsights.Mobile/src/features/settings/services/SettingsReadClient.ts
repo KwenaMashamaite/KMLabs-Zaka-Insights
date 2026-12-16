@@ -1,3 +1,4 @@
+import type { AgentToolPermissionsSettings, SaveAgentPermissionsRequest } from '../models/AgentToolPermissionsSettings';
 import { knownDeliveryValidation } from '../viewmodels/schedulePreferences';
 import type { ApiHttpClient } from '../../../shared/http/ApiHttpClient';
 import { ApiHttpError } from '../../../shared/http/ApiHttpError';
@@ -41,6 +42,19 @@ export class SettingsReadClient {
 
   public async savePreferences(path: PreferencePath, values: unknown, signal: AbortSignal): Promise<PreferenceValues> {
     return this.get<PreferenceValues>('/api/settings/' + path, signal, values);
+  }
+
+  public async getAgentToolPermissions(signal: AbortSignal, request?: SaveAgentPermissionsRequest): Promise<AgentToolPermissionsSettings> {
+    const result = await this.get<AgentToolPermissionsSettings>('/api/settings/ai/permissions', signal, request);
+    if (!Array.isArray(result.capabilities) || result.capabilities.some(capability =>
+      typeof capability?.key !== 'string' || typeof capability.name !== 'string' || !Array.isArray(capability.subAreas) ||
+      capability.subAreas.some(area => typeof area?.key !== 'string' || typeof area.name !== 'string' ||
+        typeof area.canRead !== 'boolean' || typeof area.canWrite !== 'boolean' || !Array.isArray(area.operations) ||
+        area.operations.some(operation => typeof operation?.key !== 'string' || typeof operation.name !== 'string' ||
+          (operation.kind !== 'read' && operation.kind !== 'write') || typeof operation.isAllowed !== 'boolean')))) {
+      throw new Error('Tool permissions were not returned.');
+    }
+    return result;
   }
 
   private async get<T>(path: string, signal: AbortSignal, values?: unknown): Promise<T> {

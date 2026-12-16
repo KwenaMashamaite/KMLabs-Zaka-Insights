@@ -19,7 +19,31 @@ namespace KMLabs.ZakaInsights.Web.Clients
             string message,
             IReadOnlyList<AgentChatImage> images,
             string? sessionId,
-            CancellationToken ct = default);
+            CancellationToken ct = default,
+            Guid? turnId = null);
+
+        /// <summary>
+        /// Sends a message once while reporting safe activities from the same request.
+        /// </summary>
+        Task<AgentChatResponse> SendWithActivityAsync(
+            string message,
+            IReadOnlyList<AgentChatImage> images,
+            string? sessionId,
+            Action<string> onActivity,
+            CancellationToken ct = default,
+            Guid? turnId = null);
+
+        /// <summary>Gets the current Financial Chat dictation capability.</summary>
+        Task<ChatDictationCapabilities> GetDictationCapabilitiesAsync(CancellationToken ct = default);
+
+        /// <summary>Submits a bounded recording for chat-only transcription.</summary>
+        Task<ChatDictationResult> TranscribeAsync(Stream audio, CancellationToken ct = default);
+
+        /// <summary>Gets the assistant identity configured on the backend.</summary>
+        Task<FinancialChatIdentity> GetIdentityAsync(CancellationToken ct = default);
+
+        /// <summary>Interrupts an owned turn and returns its reconciled outcome.</summary>
+        Task<FinancialChatTurnStatus> InterruptTurnAsync(Guid turnId, CancellationToken ct = default);
 
         /// <summary>
         /// Gets persistent history availability and conversation summaries for the signed-in user.
@@ -55,5 +79,18 @@ namespace KMLabs.ZakaInsights.Web.Clients
         /// <param name="ct">A token used to cancel the request.</param>
         /// <returns>A task that represents the asynchronous deletion request.</returns>
         Task DeleteSessionAsync(string sessionId, CancellationToken ct = default);
+
+        /// <summary>Deletes owned saved chats within a confirmed date range.</summary>
+        /// <param name="request">The explicit date range and zone displayed to the user.</param>
+        /// <param name="ct">Cancels the deletion request.</param>
+        /// <returns>The number of deleted conversations confirmed by the server.</returns>
+        Task<AgentWriteDecisionResult> DecideWriteAsync(string id, DecideAgentWriteApprovalRequest request,
+            CancellationToken ct = default);
+
+        /// <summary>Submits one decision for the complete group reviewed by the user.</summary>
+        Task<AgentWriteGroupDecisionResult> DecideWriteGroupAsync(string id, DecideAgentWriteGroupRequest request,
+            CancellationToken ct = default);
+
+        Task<int> DeleteSessionRangeAsync(DeleteChatHistoryRangeRequest request, CancellationToken ct = default);
     }
 }

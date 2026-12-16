@@ -108,9 +108,9 @@ test('recent activity sorts across providers, excludes split parents, and preser
     transaction({ id: 5, date: '2026-12-01' }),
   ];
   assert.deepEqual(homeRecent(rows), [
-    { key: 'Discovery:3', description: 'Groceries', date: '2026-12-16', amount: 300, isTransfer: true },
-    { key: 'Capitec:2', description: 'Lunch', date: '2026-12-14', amount: -25, isTransfer: false },
-    { key: 'Capitec:4', description: 'Groceries', date: '2026-12-13', amount: null, isTransfer: false },
+    { key: 'Discovery:3', provider: 'Discovery', description: 'Groceries', date: '2026-12-16', amount: 300, isTransfer: true },
+    { key: 'Capitec:2', provider: 'Capitec', description: 'Lunch', date: '2026-12-14', amount: -25, isTransfer: false },
+    { key: 'Capitec:4', provider: 'Capitec', description: 'Groceries', date: '2026-12-13', amount: null, isTransfer: false },
   ]);
   assert.equal(homeRecent([transaction({ moneyOut: 0 })])[0].amount, 0);
   assert.equal(homeRecent([transaction({ moneyIn: 0, moneyOut: 12 })])[0].amount, -12);
@@ -190,7 +190,7 @@ test('independent failures retain prior panel data, retry and prevent overlappin
   const refresh = cash.refresh();
   assert.equal(cash.refresh(), refresh);
   await Promise.all([refresh, balance.refresh(), recent.refresh()]);
-  assert.deepEqual(cash.getSnapshot(), { data: previous, failure: { kind: 'connection' }, activity: 'idle' });
+  assert.deepEqual({ ...cash.getSnapshot(), failure: { kind: cash.getSnapshot().failure?.kind } }, { data: previous, failure: { kind: 'network' }, activity: 'idle' });
   assert.equal(balance.getSnapshot().failure, null);
   assert.equal(recent.getSnapshot().data[0].description, 'Groceries');
   assert.equal(calls, 4);

@@ -108,6 +108,10 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
         [SupplyParameterFromQuery(Name = "budgetItemId")]
         public int? InitialBudgetItemId { get; set; }
 
+        /// <summary>Gets the exact month supplied by a trusted record navigation link.</summary>
+        [SupplyParameterFromQuery(Name = "linkedBudgetMonth")]
+        public string? LinkedBudgetMonth { get; set; }
+
         private IReadOnlyList<BudgetItem> budgets = [];
         private IReadOnlyList<BudgetItem> recurringBudgetHistoryItems = [];
         private IReadOnlyList<Budget> salaries = [];
@@ -769,7 +773,22 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
             try
             {
                 await LoadSalariesAsync();
+                if (applyNavigationTarget && LinkedBudgetMonth is not null &&
+                    (SelectedSalary?.Id != InitialBudgetPeriodId ||
+                        !string.Equals(SelectedSalary?.Month.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), LinkedBudgetMonth, StringComparison.Ordinal)))
+                {
+                    errorMessage = "This exact budget period is no longer available.";
+                    return;
+                }
+
                 await LoadCurrentBudgetItemsAsync();
+                if (applyNavigationTarget && LinkedBudgetMonth is not null && InitialBudgetItemId is int linkedItem &&
+                    !budgets.Any(item => item.Id == linkedItem && item.BudgetId == InitialBudgetPeriodId &&
+                        string.Equals(item.BudgetMonth?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), LinkedBudgetMonth, StringComparison.Ordinal)))
+                {
+                    errorMessage = "This exact budget item is no longer available.";
+                    return;
+                }
                 if (applyNavigationTarget &&
                     InitialBudgetItemId.HasValue &&
                     budgets.Any(budget => budget.Id == InitialBudgetItemId.Value))
@@ -822,7 +841,8 @@ namespace KMLabs.ZakaInsights.Web.Features.Budgets.Pages
                 var currentSalaryKey = selectedSalaryKey;
                 salaries = await ZakaInsightsClient.GetAsync<IReadOnlyList<Budget>>("api/budgets");
                 var requestedSalary = applyNavigationTarget && InitialBudgetPeriodId.HasValue
-                    ? salaries.FirstOrDefault(salary => salary.Id == InitialBudgetPeriodId.Value)
+                    ? salaries.FirstOrDefault(salary => salary.Id == InitialBudgetPeriodId.Value &&
+                        (LinkedBudgetMonth is null || string.Equals(salary.Month.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), LinkedBudgetMonth, StringComparison.Ordinal)))
                     : null;
 
                 selectedSalaryKey = requestedSalary != null

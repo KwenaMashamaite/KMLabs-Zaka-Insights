@@ -1,6 +1,8 @@
+import { peakCreditPeriod } from '../viewmodels/creditPeriods';
 import { useCallback, useRef, useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
-import Svg, { Line, Rect } from 'react-native-svg';
+import { StyleSheet, Text, View } from 'react-native';
+import { CartesianChart } from '../../../shared/charts/CartesianChart';
+import { datePosition } from '../../../shared/charts/chartScale';
 import { BottomSheet } from '../../../shared/components/BottomSheet';
 import { ConfirmationActions } from '../../../shared/components/ConfirmationActions';
 import { Panel } from '../../../shared/components/Panel';
@@ -58,7 +60,7 @@ export function CreditUtilizationView({ client, account, onBack }: {
   }
 
   return (
-    <Screen header={<ScreenHeader eyebrow="Accounts" title="Credit utilisation"
+    <Screen header={<ScreenHeader eyebrow="Accounts" title="Credit utilisation" description="Track credit usage and set a utilisation target for this account."
       subtitle={portfolioProviderLabel(account.provider) + ' · ' + maskedPortfolioNumber(account.accountNumber)} onBack={busy ? undefined : onBack} />}
       refreshControl={busy ? undefined : refreshControl}>
       <LoadBoundary state={state} loadingLabel="Loading utilisation history" failureTitle="Couldn’t load credit utilisation"
@@ -82,38 +84,39 @@ export function CreditUtilizationView({ client, account, onBack }: {
   );
 }
 
-export function CreditUtilizationPanel({ value }: { value: CreditUtilization }) {
+export function CreditUtilizationPanel({ value, combined = false }: { value: CreditUtilization; combined?: boolean }) {
   const { colors } = useAppTheme();
   const rows = [...value.points].sort((a, b) => a.date.localeCompare(b.date));
   const last = rows[rows.length - 1];
   const points = rows.flatMap((row) => {
     const usage = creditUsage(row.utilizedAmount, row.creditLimit);
-    return usage === undefined ? [] : [{ date: row.date, usage, target: row.targetAmount == null ? undefined : creditUsage(row.targetAmount, row.creditLimit) }];
+    return usage === undefined && !combined ? [] : [{ date: row.date, usage, used: row.utilizedAmount, target: row.targetAmount == null ? undefined : creditUsage(row.targetAmount, row.creditLimit) }];
   });
-  const max = points.reduce((v, p) => Math.max(v, p.usage, p.target ?? 0), 100);
-  const width = Math.max(points.length * 20, 240), step = width / Math.max(points.length, 1);
-  const y = (amount: number) => 110 - Math.max(0, amount) / max * 100;
+  const peak = combined ? peakCreditPeriod(value) : undefined;
+  const chartPoints = points.map((point, index) => {
+    const date = point.date.slice(0, 10);
+    return { key: date + ':' + index, label: date, position: datePosition(date, 'month') };
+  });
   return <View style={styles.stack}>
     {last ? <Panel style={styles.stack}>
       <Text style={[typography.caption, { color: colors.muted }]}>Latest utilisation · {last.date.slice(0, 10)}</Text>
       <Text style={[typography.display, { color: colors.text }]}>{percent(creditUsage(last.utilizedAmount, last.creditLimit))}</Text>
       <Text style={[typography.body, { color: colors.muted }]}>{money.format(last.utilizedAmount)} used of {money.format(last.creditLimit)}</Text>
+      {combined && peak !== undefined ? <Text style={[typography.compactLabel, { color: colors.text }]}>Peak for this period · {percent(peak)}</Text> : null}
     </Panel> : <FeedbackNotice title="No utilisation history for this period" tone="info" />}
     {points.length ? <Panel style={styles.stack}>
       <Text accessibilityRole="header" style={[typography.contentHeading, { color: colors.text }]}>Utilisation history</Text>
-      <Text style={[typography.caption, { color: colors.muted }]}>Bars: credit used · Line: target when available</Text>
-      <ScrollView horizontal accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-        <Svg width={width} height={118}>
-          <Line x1={0} x2={width} y1={110} y2={110} stroke={colors.border} />
-          {points.map((point, index) => <Rect key={'used-' + index} x={index * step + 2} y={y(point.usage)} width={Math.min(20, step - 3)}
-            height={110 - y(point.usage)} fill={colors.positive} />)}
-          {points.map(({ target }, index) => target === undefined ? null : <Line key={'target-' + index}
-            x1={index * step} x2={(index + 1) * step} y1={y(target)} y2={y(target)} stroke={colors.text} strokeWidth={2} />)}
-        </Svg>
-      </ScrollView>
-      {points.map((point, index) => <Text key={point.date + index} style={[typography.caption, { color: colors.muted }]}>
-        {point.date.slice(0, 10)}: {percent(point.usage)} used{point.target === undefined ? '' : ' · target ' + percent(point.target)}
-      </Text>)}
+      <CartesianChart points={chartPoints.map((point, index) => ({ ...point,
+        values: combined ? [points[index].usage] : [points[index].usage, points[index].target] }))}
+        series={combined ? [{ label: 'Utilisation', color: colors.positive }] : [
+          { label: 'Utilisation', color: colors.positive }, { label: 'Target', color: colors.informationText, kind: 'marker' },
+        ]} maximum={100} unitLabel="Utilisation (%)" formatValue={percent} valueLabel="utilisation values" />
+    </Panel> : null}
+    {combined && points.length ? <Panel style={styles.stack}>
+      <Text accessibilityRole="header" style={[typography.contentHeading, { color: colors.text }]}>Balance used history</Text>
+      <CartesianChart points={chartPoints.map((point, index) => ({ ...point, values: [points[index].used] }))}
+        series={[{ label: 'Balance used', color: colors.informationText, kind: 'line' }]}
+        unitLabel="Amount (ZAR)" formatValue={(amount) => money.format(amount)} valueLabel="balance values" />
     </Panel> : null}
   </View>;
 }

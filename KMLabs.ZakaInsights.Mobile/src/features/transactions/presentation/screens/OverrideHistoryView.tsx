@@ -1,3 +1,4 @@
+import { TransactionMatchPanel } from '../components/TransactionMatchPanel';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { StyleSheet, Text, View } from 'react-native';
 import { ActionButton } from '../../../../shared/components/ActionButton';
@@ -13,7 +14,7 @@ import { TransactionRecord } from '../../models/TransactionApiTypes';
 import { TransactionStackParamList } from '../../models/TransactionNavigation';
 import { ITransactionsApiClient } from '../../services/ITransactionsApiClient';
 import { formatDate, formatMoney } from '../../viewmodels/transactionFormatting';
-import { ledgerAccountSuffix, ledgerAmount } from '../../viewmodels/transactionLedgerPresentation';
+import { ledgerAccountSuffix, ledgerAmount, transactionAmountColor } from '../../viewmodels/transactionLedgerPresentation';
 import { describeOverrideHistory, formatOverrideHistoryDate } from '../../viewmodels/transactionOverrideHistory';
 import { useOverrideHistoryViewModel } from '../../viewmodels/useOverrideHistoryViewModel';
 
@@ -37,21 +38,21 @@ export function OverrideHistoryView({ client, navigation, transaction }: Overrid
 
   return (
     <Screen
-      header={<ScreenHeader eyebrow="Transactions" title="Override history"
+      header={<ScreenHeader eyebrow="Transactions" title="Override history" description="See which overrides were applied or reverted for this transaction."
         subtitle={name + ' · ' + transaction.provider} onBack={close} />}
       footer={<ActionButton label="Close" onPress={close} />}
       refreshControl={refreshControl}
     >
       <View style={styles.content}>
-        <Panel style={styles.summary}>
+        <TransactionMatchPanel transaction={transaction} style={styles.summary}>
           <View style={styles.summaryRow}>
             <Text style={[styles.name, { color: colors.text }]}>{name}</Text>
-            <Text style={[typography.contentHeading, { color: amount.direction === 'in' ? colors.positive : colors.text }]}>{signedAmount}</Text>
+            <Text style={[typography.contentHeading, { color: transactionAmountColor(amount.direction, colors) }]}>{signedAmount}</Text>
           </View>
           <Text style={[typography.caption, { color: colors.muted }]}>
             {[formatDate(transaction.date), transaction.provider, ledgerAccountSuffix(transaction.accountNumber)].filter(Boolean).join(' · ')}
           </Text>
-        </Panel>
+        </TransactionMatchPanel>
 
         <LoadBoundary state={state} loadingLabel="Loading override history" failureTitle="Couldn’t load history"
           empty={entries.length === 0} emptyTitle="No override history"

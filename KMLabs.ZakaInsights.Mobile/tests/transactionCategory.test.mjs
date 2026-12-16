@@ -83,6 +83,6 @@ test('a failed or incomplete category response never yields a transaction to pub
   const signal = new AbortController().signal;
   const failed = new TransactionsApiClient({ async request() { return response(null, 503); } });
   const incomplete = new TransactionsApiClient({ async request() { return response(null); } });
-  await assert.rejects(saveTransactionCategory(failed, transaction, 'Household', ['Household'], false, false, signal), /Unavailable/);
+  await assert.rejects(saveTransactionCategory(failed, transaction, 'Household', ['Household'], false, false, signal), /temporarily unavailable/i);
   await assert.rejects(revertTransactionCategory(incomplete, transaction, false, signal), /restored transaction was not returned/);
 });

@@ -1,3 +1,8 @@
+import { ErrorNotice } from '../../../shared/feedback/ErrorNotice';
+import { toAppError } from '../../../shared/errors/errors';
+import type { AppError } from '../../../shared/errors/AppError';
+import { BankProviderIcon } from '../../../shared/components/BankProviderIcon';
+import { bankProviderPresentation } from '../../../shared/components/bankProviderPresentation';
 import { usePreventRemove } from '@react-navigation/native';
 import { ConfirmationActions } from '../../../shared/components/ConfirmationActions';
 import { TextField } from '../../../shared/components/TextField';
@@ -30,7 +35,8 @@ import type { PetrolSort } from '../viewmodels/petrolStatementDetail';
 
 const sortOptions: { key: PetrolSort; label: string }[] = [
   { key: 'recent', label: 'Date · newest first' }, { key: 'oldest', label: 'Date · oldest first' },
-  { key: 'odometer', label: 'Odometer · highest first' }, { key: 'litres', label: 'Litres · highest first' },
+  { key: 'odometer', label: 'Odometer · highest first' }, { key: 'odometerLowest', label: 'Odometer · lowest first' },
+  { key: 'litres', label: 'Litres · highest first' }, { key: 'litresLowest', label: 'Litres · lowest first' },
   { key: 'highest', label: 'Amount · highest first' }, { key: 'lowest', label: 'Amount · lowest first' },
 ];
 
@@ -50,14 +56,18 @@ export function PetrolStatementView({ client, identity, onBack, onPdf }: PetrolS
   const [tab, setTab] = useState<'transactions' | 'usage' | 'statements' | 'vehicle'>('transactions');
   const [limitDraft, setLimitDraft] = useState<string>();
   const [limitBusy, setLimitBusy] = useState(false);
-  const [limitFailed, setLimitFailed] = useState(false);
+  const [limitFailed, setLimitFailed] = useState<AppError>();
   const [limitSaved, setLimitSaved] = useState(false);
   const limitFlight = useRef(false);
   usePreventRemove(limitBusy, () => {});
   const [sort, setSort] = useState<PetrolSort>('recent');
   const [draftSort, setDraftSort] = useState<PetrolSort>();
   const [selectedId, setSelectedId] = useState<number>();
-  const load = useCallback(async (signal: AbortSignal) => exactPetrolStatement(await client.getPetrolCards(signal), identity), [client, identity]);
+  const load = useCallback(async (signal: AbortSignal) => {
+    const cards = await client.getPetrolCards(signal);
+    const exact = exactPetrolStatement(cards, identity);
+    return exact ? { ...exact, cards } : null;
+  }, [client, identity]);
   const state = useLoadBoundary('petrol-statement:' + JSON.stringify(identity), load);
   const refresh = () => { if (!limitBusy) void state.refresh(); };
   const refreshControl = useLoadRefreshControl(state.activity, refresh);
@@ -68,14 +78,14 @@ export function PetrolStatementView({ client, identity, onBack, onPdf }: PetrolS
     if (limitFlight.current || !card || amount === undefined) return;
     limitFlight.current = true;
     setLimitBusy(true);
-    setLimitFailed(false);
+    setLimitFailed(undefined);
     try {
       const companyLimit = await client.updateCompanyLimit(card.provider, card.id, amount, new AbortController().signal);
       state.updateData((current) => current ? { ...current, card: { ...current.card, companyLimit } } : current);
       setLimitDraft(undefined);
       setLimitSaved(true);
-    } catch {
-      setLimitFailed(true);
+    } catch (cause) {
+      setLimitFailed(toAppError(cause));
     } finally {
       limitFlight.current = false;
       setLimitBusy(false);
@@ -93,13 +103,13 @@ export function PetrolStatementView({ client, identity, onBack, onPdf }: PetrolS
   ) : null);
 
   return (
-    <Screen header={<ScreenHeader eyebrow="Benefits" title="Petrol card" subtitle={scope} onBack={limitBusy ? undefined : onBack} />} refreshControl={limitBusy ? undefined : refreshControl}>
+    <Screen header={<ScreenHeader eyebrow="Benefits" title="Petrol card" description="Review fuel usage, card activity and your company limit." subtitle={scope} onBack={limitBusy ? undefined : onBack} />} refreshControl={limitBusy ? undefined : refreshControl}>
       <LoadBoundary state={state} loadingLabel="Loading petrol-card statement" failureTitle="Couldn’t load this statement" empty={!statement}
         emptyTitle="Petrol-card statement unavailable" emptyMessage="Return to Benefits to select another imported statement." onRetry={refresh}>
         {statement && card ? <View style={styles.stack}>
           <SegmentedTabs<'transactions' | 'usage' | 'statements' | 'vehicle'> label="Petrol card views" compact value={tab} onChange={setTab}
             options={[{ value: 'transactions', label: 'Transactions' }, { value: 'vehicle', label: 'Vehicle' }, { value: 'statements', label: 'Statements' }, { value: 'usage', label: 'Usage' }]} />
-          {tab === 'vehicle' ? <PetrolVehiclePanel statement={statement} /> : tab === 'usage' ? <PetrolUsagePanel statements={card.statements} /> : tab === 'statements' ? <>
+          {tab === 'vehicle' ? <PetrolVehiclePanel statement={statement} /> : tab === 'usage' ? <PetrolUsagePanel card={card} cards={state.data?.cards ?? [card]} /> : tab === 'statements' ? <>
             <Text accessibilityRole="header" style={[typography.contentHeading, { color: colors.text }]}>Statement history</Text>
             {[...card.statements].sort((a, b) => b.statementMonth.localeCompare(a.statementMonth)).map((item) => {
               const title = benefitStatementMonth(item.statementMonth);
@@ -120,13 +130,13 @@ export function PetrolStatementView({ client, identity, onBack, onPdf }: PetrolS
           </Panel>
           {limitSaved ? <FeedbackNotice title="Company limit updated" message="The contribution shown uses the saved limit." tone="success" /> : null}
           <SheetAction icon="edit" label="Company limit" hint="Edit the employer’s recurring monthly contribution"
-            onPress={() => { setLimitFailed(false); setLimitSaved(false); setLimitDraft(Number.isFinite(card.companyLimit) ? String(card.companyLimit) : ''); }} />
+            onPress={() => { setLimitFailed(undefined); setLimitSaved(false); setLimitDraft(Number.isFinite(card.companyLimit) ? String(card.companyLimit) : ''); }} />
           <Text accessibilityRole="header" style={[typography.contentHeading, { color: colors.text }]}>Statement transactions</Text>
           <SelectField label="Sort transactions" value={sortOptions.find(({ key }) => key === sort)?.label ?? 'Date'}
             expanded={draftSort !== undefined} onPress={() => setDraftSort(sort)} />
           {!transactions.length ? <FeedbackNotice title="No imported transactions on this statement" tone="info" /> : transactions.map((item) => (
-            <SheetAction key={item.id} icon="receipt" label={item.merchant || item.description || 'Statement transaction'}
-              hint={[item.transactionDate.slice(0, 10), unit(item.litres, 'L'), money(item.totalAmount)].filter(Boolean).join(' · ')}
+            <SheetAction key={item.id} leading={<BankProviderIcon provider={identity.provider} />} label={item.merchant || item.description || 'Statement transaction'}
+              hint={[item.transactionDate.slice(0, 10), bankProviderPresentation(identity.provider).label, unit(item.litres, 'L'), money(item.totalAmount)].filter(Boolean).join(' · ')}
               onPress={() => setSelectedId(item.id)} />
           ))}
           </>}
@@ -138,9 +148,9 @@ export function PetrolStatementView({ client, identity, onBack, onPdf }: PetrolS
           onCancel={() => setLimitDraft(undefined)} onConfirm={() => { void saveLimit(); }} />}>
         <TextField label="Monthly company limit (ZAR)" value={limitDraft} disabled={limitBusy} keyboardType="decimal-pad"
           error={limitDraft && amount === undefined ? 'Enter an amount of zero or more, with up to two decimal places.' : undefined}
-          onChangeText={(value) => { setLimitDraft(value); setLimitFailed(false); }} />
+          onChangeText={(value) => { setLimitDraft(value); setLimitFailed(undefined); }} />
         <FeedbackNotice title="Employee contribution" message="The amount above the company limit is the employee’s contribution." tone="info" />
-        {limitFailed ? <FeedbackNotice title="Couldn’t save the limit" message="Your entered amount has been kept. Check your connection and try again." /> : null}
+        {limitFailed ? <ErrorNotice error={limitFailed} title="Couldn’t save the limit" detail="Your entered amount has been kept." /> : null}
       </BottomSheet> : null}
       {draftSort !== undefined ? <BottomSheet visible title="Sort transactions" onClose={() => setDraftSort(undefined)}
         footer={<ActionButton label="Done" onPress={() => { setSort(draftSort); setDraftSort(undefined); }} />}>

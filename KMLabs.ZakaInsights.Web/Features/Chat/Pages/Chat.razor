@@ -10,7 +10,7 @@
     var isConversationEmpty = Conversation.Messages.Count == 0;
 }
 
-<section class="chat-page" aria-label="ZakaInsights financial assistant">
+<section class="chat-page" aria-label="@($"{_assistantName} financial assistant")">
     <div class="chat-shell @(_persistentHistoryEnabled ? "with-history" : null)">
     @if (_persistentHistoryEnabled)
     {
@@ -20,12 +20,24 @@
                 <MudTooltip Text="New chat">
                     <MudIconButton Icon="@Icons.Material.Rounded.Add"
                                    Size="Size.Small"
-                                   Disabled="Conversation.IsResponding"
+                                   Disabled="@(Conversation.IsResponding || Conversation.Pending.Count > 0)"
                                    OnClick="StartNewConversationAsync"
                                    aria-label="Start a new chat" />
                 </MudTooltip>
             </div>
+            <MudButton Variant="Variant.Text" Size="Size.Small" Disabled="@(!CanDeleteRange || _deleteRangeRefreshPending)"
+                       OnClick="ShowDeleteRangeAsync">Delete chats by date</MudButton>
             <div class="chat-history-list">
+                @if (_deleteRangeResult is not null)
+                {
+                    <span class="chat-history-state" role="status">@_deleteRangeResult</span>
+                }
+                @if (_deleteRangeRefreshPending)
+                {
+                    <span class="chat-history-state error" role="alert">Saved chats need refreshing.</span>
+                    <MudButton Variant="Variant.Text" Size="Size.Small" Disabled="@(!CanDeleteRange)"
+                               OnClick="RetryDeleteRangeRefreshAsync">Refresh chats</MudButton>
+                }
                 @if (!string.IsNullOrWhiteSpace(_historyErrorMessage))
                 {
                     <span class="chat-history-state error" role="alert">@_historyErrorMessage</span>
@@ -44,7 +56,7 @@
                     {
                         <button type="button"
                                 class="chat-history-item @(Conversation.SessionId == session.SessionId ? "active" : null)"
-                                disabled="@(Conversation.IsResponding || _loadingHistorySessionId is not null)"
+                                disabled="@(Conversation.IsResponding || Conversation.Pending.Count > 0 || Conversation.NeedsReconciliation || _loadingHistorySessionId is not null)"
                                 aria-busy="@(_loadingHistorySessionId == session.SessionId)"
                                 @onclick="() => SelectHistorySessionAsync(session.SessionId)">
                             <span>@session.Title</span>
@@ -56,12 +68,23 @@
         </aside>
     }
     <div class="chat-workspace @(isConversationEmpty ? "empty" : "active")">
+        @if (_chatOpeningError is not null)
+        {
+            <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true">
+                @_chatOpeningError <MudButton Variant="Variant.Text" OnClick="RetryChatOpeningAsync">Retry</MudButton>
+            </MudAlert>
+        }
         <div class="chat-toolbar">
             <span class="chat-status" aria-live="polite">
-                @if (Conversation.IsResponding)
+                @if (_isOpeningChat)
                 {
                     <span class="chat-status-dot streaming"></span>
-                    <span>Thinking…</span>
+                    <span>Opening your last chat…</span>
+                }
+                else if (Conversation.IsResponding)
+                {
+                    <span class="chat-status-dot streaming"></span>
+                    <span>@(Conversation.ActivityText ?? "Thinking…")</span>
                 }
                 else
                 {
@@ -69,6 +92,11 @@
                     <span>Ready</span>
                 }
             </span>
+
+            <label class="chat-activity-setting">
+                <input type="checkbox" checked="@Conversation.ShowAssistantActivity" @onchange="ToggleAssistantActivityAsync" />
+                Show assistant activity
+            </label>
 
             <div class="chat-title-area">
                 @if (!isConversationEmpty)
@@ -134,7 +162,7 @@
             <div class="chat-empty-state">
                 <span class="chat-assistant-mark large" aria-hidden="true">Z</span>
                 <h1>What would you like to know?</h1>
-                <p>Ask about your accounts, spending, transactions, or financial patterns.</p>
+                <p>Ask @(_assistantName) about your accounts, spending, transactions, or financial patterns.</p>
             </div>
         }
         else
@@ -151,7 +179,7 @@
                         <div class="chat-bubble @(message.IsUser ? "user" : "assistant")">
                             @if (!message.IsUser && message.IsPending)
                             {
-                                <span class="chat-typing" aria-label="ZakaInsights is responding">
+                                <span class="chat-typing" aria-label="@($"{_assistantName} is responding")">
                                     <i></i><i></i><i></i>
                                 </span>
                             }
@@ -163,7 +191,7 @@
                                         <strong>Response not completed</strong>
                                         <p>@message.ErrorMessage</p>
                                         <button type="button"
-                                                disabled="@Conversation.IsResponding"
+                                                disabled="@(Conversation.IsResponding || Conversation.NeedsReconciliation || message.WriteRetryBlocked)"
                                                 @onclick="() => RetryResponse(message)">
                                             <MudIcon Icon="@Icons.Material.Rounded.Refresh" Size="Size.Small" />
                                             <span>Retry</span>
@@ -229,6 +257,73 @@
             </div>
         }
 
+        @if (Conversation.Approval is { } pending && !Conversation.IsResponding)
+        {
+            <MudPaper Class="pa-4" Elevation="0" role="group" aria-label="Proposed Financial Chat change">
+                <MudText Typo="Typo.subtitle1">@pending.Operation</MudText>
+                <MudText Typo="Typo.body2">@pending.Target</MudText>
+                @foreach (var change in pending.Changes)
+                {
+                    <MudText Typo="Typo.body2">@change</MudText>
+                }
+                <MudText Typo="Typo.caption">This proposal expires after five minutes. Only approve it if the details are correct.</MudText>
+                <MudButton Variant="Variant.Text" Disabled="Conversation.IsDecidingApproval" OnClick="@(() => Conversation.DecideApprovalAsync(false))">Reject</MudButton>
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="Conversation.IsDecidingApproval"
+                           OnClick="@(() => Conversation.DecideApprovalAsync(true))">Approve change</MudButton>
+            </MudPaper>
+        }
+        @if (Conversation.ApprovalGroup is { } group && !Conversation.IsResponding)
+        {
+            <MudPaper Class="pa-4" Elevation="0" role="group" aria-label="Proposed Financial Chat changes">
+                <MudText Typo="Typo.subtitle1">Review all @group.Items.Count changes</MudText>
+                @foreach (var proposal in group.Items)
+                {
+                    <MudText Typo="Typo.subtitle2">@proposal.Operation · @proposal.Target</MudText>
+                    @foreach (var change in proposal.Changes)
+                    {
+                        <MudText Typo="Typo.body2">@change</MudText>
+                    }
+                }
+                <MudText Typo="Typo.caption">Approved operations run separately and can succeed or fail independently.</MudText>
+                <MudButton Variant="Variant.Text" Disabled="Conversation.IsDecidingApproval"
+                           OnClick="@(() => Conversation.DecideApprovalGroupAsync(false))">Reject all</MudButton>
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="Conversation.IsDecidingApproval"
+                           OnClick="@(() => Conversation.DecideApprovalGroupAsync(true))">Approve all</MudButton>
+            </MudPaper>
+        }
+        @foreach (var result in Conversation.GroupApprovalResults)
+        {
+            <MudText Typo="Typo.body2" role="status">@result</MudText>
+        }
+        @if (Conversation.ApprovalStatus is { } approvalStatus)
+        {
+            <MudText role="status" Typo="Typo.body2">@approvalStatus</MudText>
+        }
+        @if (Conversation.NeedsReconciliation)
+        {
+            <MudButton OnClick="@(() => Conversation.ReconcileAsync())">Check prior response</MudButton>
+        }
+        @if (Conversation.Pending.Count > 0)
+        {
+            <section aria-label="Queued follow-ups">
+                <MudText Typo="Typo.subtitle2">Queued follow-ups</MudText>
+                @foreach (var pendingItem in Conversation.Pending)
+                {
+                    <div @key="pendingItem">
+                        <span>@(string.IsNullOrWhiteSpace(pendingItem.Text) ? "Image message" : pendingItem.Text)</span>
+                        @if (pendingItem.Images.Count > 0)
+                        {
+                            <span> (@pendingItem.Images.Count attachment(s))</span>
+                        }
+                        <MudButton OnClick="@(() => Conversation.RemovePending(pendingItem))">Remove</MudButton>
+                    </div>
+                }
+                @if (Conversation.IsQueuePaused && !Conversation.NeedsReconciliation && !Conversation.IsResponding)
+                {
+                    <MudButton OnClick="Conversation.ResumePending">Resume queue</MudButton>
+                }
+            </section>
+        }
         <div class="chat-composer-panel">
             <div class="chat-compose">
                 @if (_selectedImages.Count > 0)
@@ -250,7 +345,7 @@
                                 <button type="button"
                                         class="chat-remove-image"
                                         aria-label="Remove @image.FileName"
-                                        disabled="@Conversation.IsResponding"
+
                                         @onclick="() => RemoveSelectedImage(image)">
                                     <MudIcon Icon="@Icons.Material.Rounded.Close" Size="Size.Small" />
                                 </button>
@@ -259,7 +354,7 @@
                     </div>
                 }
 
-                <label class="chat-attach-btn @(Conversation.IsResponding || _selectedImages.Count >= AgentChatRequest.MaximumImageCount ? "disabled" : null)"
+                <label class="chat-attach-btn @(!Conversation.CanSubmit || _selectedImages.Count >= AgentChatRequest.MaximumImageCount ? "disabled" : null)"
                        title="Attach or paste up to three images"
                        aria-label="Attach or paste up to three images">
                     <MudIcon Icon="@Icons.Material.Rounded.AttachFile" Size="Size.Small" />
@@ -268,21 +363,28 @@
                                class="chat-image-input"
                                accept="image/png,image/jpeg,image/webp,image/gif"
                                multiple
-                               disabled="@(Conversation.IsResponding || _selectedImages.Count >= AgentChatRequest.MaximumImageCount)"
+                               disabled="@(!Conversation.CanSubmit || _selectedImages.Count >= AgentChatRequest.MaximumImageCount)"
                                OnChange="HandleImageSelectedAsync" />
                 </label>
+
+                @{ var dictationOwnerEpoch = _dictationEpoch; }
+                <div class="chat-voice-slot">
+                    <FinancialChatDictation @key="dictationOwnerEpoch"
+                                             Disabled="@(Conversation.IsResponding || _loadingHistorySessionId is not null)"
+                                             OnActiveChanged="@(busy => SetDictationBusy(dictationOwnerEpoch, busy))"
+                                             OnTranscribed="@(transcript => HandleDictationAsync(dictationOwnerEpoch, transcript))" />
+                </div>
 
                 <MudTextField T="string"
                               @bind-Value="_draftMessage"
                               InputId="chat-message-input"
-                              Placeholder="@(isConversationEmpty ? "Ask ZakaInsights a question…" : "Ask a follow-up…")"
+                              Placeholder="@(isConversationEmpty ? $"Ask {_assistantName} a question…" : "Ask a follow-up…")"
                               Variant="Variant.Outlined"
                               Margin="Margin.Dense"
                               Immediate="true"
                               Lines="1"
                               Sizing="InputSizing.Auto"
                               MaxLines="6"
-                              Disabled="Conversation.IsResponding"
                               Class="chat-textarea" />
 
                 @if (Conversation.IsResponding)
@@ -294,16 +396,13 @@
                         <MudIcon Icon="@Icons.Material.Rounded.Stop" Size="Size.Small" />
                     </button>
                 }
-                else
-                {
-                    <button class="chat-send-btn"
+                <button class="chat-send-btn"
                             type="button"
                             aria-label="Send message"
-                            disabled="@(string.IsNullOrWhiteSpace(_draftMessage) && _selectedImages.Count == 0)"
+                            disabled="@(!Conversation.CanSubmit || _dictationBusy || (string.IsNullOrWhiteSpace(_draftMessage) && _selectedImages.Count == 0))"
                             @onclick="SendMessageAsync">
                         <MudIcon Icon="@Icons.Material.Rounded.ArrowUpward" Size="Size.Small" />
                     </button>
-                }
             </div>
 
             <p class="chat-privacy-note">
@@ -313,6 +412,46 @@
         </div>
     </div>
     </div>
+
+    <MudDialog @bind-Visible="_showDeleteRange" Options="@(new DialogOptions { BackdropClick = false, CloseOnEscapeKey = false })">
+        <TitleContent>@(_confirmDeleteRange ? "Permanently delete saved chats?" : "Delete saved chats by date")</TitleContent>
+        <DialogContent>
+            <MudText>Matches each chat’s latest activity, not its creation date. Both dates are included in @_deleteRangeTimeZone.</MudText>
+            @if (_confirmDeleteRange)
+            {
+                <MudText Typo="Typo.subtitle2">@_deleteRangeStart.ToString("yyyy-MM-dd") to @_deleteRangeEnd.ToString("yyyy-MM-dd")</MudText>
+                <MudAlert Severity="Severity.Warning">This cannot be undone. Other chats, your unsent draft and your retention setting are unchanged.</MudAlert>
+            }
+            else
+            {
+                <MudStack Spacing="2">
+                    <label class="auth-field"><span>Start date</span><input type="date" @bind="_deleteRangeStart" @bind:format="yyyy-MM-dd" /></label>
+                    <label class="auth-field"><span>End date</span><input type="date" @bind="_deleteRangeEnd" @bind:format="yyyy-MM-dd" /></label>
+                </MudStack>
+                @if (_deleteRangeStart > _deleteRangeEnd)
+                {
+                    <MudAlert Severity="Severity.Warning">End date must be on or after the start date.</MudAlert>
+                }
+            }
+            @if (_deleteRangeError is not null)
+            {
+                <MudAlert Severity="Severity.Error">@_deleteRangeError</MudAlert>
+            }
+        </DialogContent>
+        <DialogActions>
+            <MudButton Disabled="_deleteRangeBusy" OnClick="DismissDeleteRange">Cancel</MudButton>
+            @if (_confirmDeleteRange)
+            {
+                <MudButton Color="Color.Error" Variant="Variant.Filled" Disabled="@(!CanDeleteRange || _deleteRangeError is not null)"
+                           OnClick="DeleteRangeAsync">Delete saved chats</MudButton>
+            }
+            else
+            {
+                <MudButton Color="Color.Primary" Variant="Variant.Filled" Disabled="@(!CanDeleteRange || _deleteRangeStart > _deleteRangeEnd)"
+                           OnClick="ReviewDeleteRange">Review deletion</MudButton>
+            }
+        </DialogActions>
+    </MudDialog>
 
     @if (_previewImage?.DataUrl is not null)
     {

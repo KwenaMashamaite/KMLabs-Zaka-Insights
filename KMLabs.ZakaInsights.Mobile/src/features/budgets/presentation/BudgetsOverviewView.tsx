@@ -1,3 +1,4 @@
+import { BudgetItemListCard } from './components/BudgetItemListCard';
 import { usePreventRemove } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useState } from 'react';
@@ -39,7 +40,7 @@ export function BudgetsOverviewView({ client, navigation, savedPeriod }: Budgets
   const [finalizeKey, setFinalizeKey] = useState<string | null>(null);
   const [spendView, setSpendView] = useState<SpendView>('budgeted');
   const [chartType, setChartType] = useState<BudgetChartType>('bar');
-  const model = useBudgetsOverviewViewModel(client, savedPeriod?.savedBudgetKey ?? savedPeriod?.itemBudgetKey);
+  const model = useBudgetsOverviewViewModel(client, savedPeriod?.savedBudgetKey ?? savedPeriod?.itemBudgetKey, savedPeriod?.linkedBudgetKey);
   const { state, selectedBudget: budget } = model;
   usePreventRemove(model.isFinalizing, () => {});
   const refresh = () => { void state.refresh(); };
@@ -59,8 +60,8 @@ export function BudgetsOverviewView({ client, navigation, savedPeriod }: Budgets
 
   return (
     <Screen edges={['top', 'left', 'right']} refreshControl={refreshControl}
-      header={<ScreenHeader title="Budgets" showBrand subtitle="Planning workspace"
-        titleAction={<ActionButton label="New period" variant="secondary" disabled={!state.data} onPress={addPeriod} />} />}>
+      header={<ScreenHeader title="Budgets" showBrand description="Plan your spending and compare it with actual transactions."
+        titleAction={<ActionButton label="New period" icon="calendar" variant="secondary" disabled={!state.data} onPress={addPeriod} />} />}>
       <BudgetWorkspaceTabs active={model.workspaceView} onChange={model.setWorkspaceView} />
       <LoadBoundary state={state} loadingLabel="Loading budget period" failureTitle="Couldn’t load budgets"
         empty={!budget} emptyTitle="Plan a budget period" emptyMessage="Create a period before adding budget items."
@@ -117,9 +118,7 @@ export function BudgetsOverviewView({ client, navigation, savedPeriod }: Budgets
                     : <FeedbackNotice title="No budget items yet" message="There are no editable items for this period."
                       tone="info" variant="panel" actionLabel={!budget.isFinalized ? 'Add budget item' : undefined} onAction={addItem} />
                 ) : list.map((item) => (
-                  <SheetAction key={item.id} icon={item.isMinimumAmount ? 'wallet' : 'category'}
-                    label={`${item.name} · ${formatCurrency(item.amount)}`}
-                    hint={`${formatCurrency(item.spentAmount)} spent · ${item.transactionCount} ${item.transactionCount === 1 ? 'transaction' : 'transactions'}${item.isRecurring ? ' · Recurring' : ''}${item.isMinimumAmount ? ' · Minimum target' : ''}`}
+                  <BudgetItemListCard key={item.id} item={item}
                     onPress={() => navigation.navigate('BudgetItemDetail', { budget, budgetItem: item })} />
                 ))}
               </>

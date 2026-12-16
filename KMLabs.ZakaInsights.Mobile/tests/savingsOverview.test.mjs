@@ -100,7 +100,7 @@ test('refresh retains the last data and selected scope on failure, then includes
   assert.equal(controller.refresh(), refresh);
   await refresh;
   const failed = controller.getSnapshot();
-  assert.equal(failed.failure.kind, 'connection');
+  assert.equal(failed.failure.kind, 'network');
   assert.equal(savingsBalances(failed.data, selection).total, 18250);
   await controller.refresh();
   const updated = controller.getSnapshot();
@@ -122,7 +122,7 @@ test('initial failure does not become an empty success and retry can recover', a
   assert.equal(controller.getSnapshot().activity, 'initial');
   await initial;
   assert.equal(controller.getSnapshot().data, undefined);
-  assert.equal(controller.getSnapshot().failure.kind, 'request');
+  assert.equal(controller.getSnapshot().failure.kind, 'unexpected');
   await controller.refresh();
   assert.deepEqual(controller.getSnapshot().data, []);
   assert.equal(controller.getSnapshot().failure, null);

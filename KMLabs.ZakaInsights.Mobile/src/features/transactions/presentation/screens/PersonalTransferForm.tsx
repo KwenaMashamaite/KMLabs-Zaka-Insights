@@ -9,6 +9,7 @@ import { SearchField } from '../../../../shared/components/SearchField';
 import { SelectablePanel } from '../../../../shared/components/SelectablePanel';
 import { SelectField } from '../../../../shared/components/SelectField';
 import { SegmentedTabs } from '../../../../shared/components/SegmentedTabs';
+import { TransactionSheetAction } from '../components/TransactionSheetAction';
 import { SheetAction } from '../../../../shared/components/SheetAction';
 import { TextField } from '../../../../shared/components/TextField';
 import { FeedbackNotice, loadFailureCopy } from '../../../../shared/feedback/FeedbackNotice';
@@ -129,7 +130,7 @@ export function PersonalTransferForm({ client, rule, onBack, onSaved }: Personal
     : picker === 'out' ? 'Money-out example' : 'Money-in example';
 
   return (
-    <Screen header={<ScreenHeader eyebrow={'Transfer rule · Step ' + step + ' of 2'} title={step === 2 ? 'Transfer examples' : rule ? 'Edit transfer rule' : 'Add transfer rule'}
+    <Screen header={<ScreenHeader eyebrow={'Transfer rule · Step ' + step + ' of 2'} title={step === 2 ? 'Transfer examples' : rule ? 'Edit transfer rule' : 'Add transfer rule'} description={step === 2 ? 'Select examples of the two sides of the transfer.' : rule ? 'Update how matching transfers are identified.' : 'Set up a rule for transfers between your accounts.'}
       onBack={busy ? undefined : step === 2 ? () => setStep(1) : onBack} />} refreshControl={step === 1 && !busy ? refreshControl : undefined}
       footer={<ConfirmationActions cancelLabel={step === 2 ? 'Back' : 'Cancel'} confirmLabel={step === 2 ? 'Save rule' : 'Continue'}
         busy={busy} confirmDisabled={step === 2 ? !request : !allowed || !name.trim()}
@@ -168,8 +169,8 @@ export function PersonalTransferForm({ client, rule, onBack, onSaved }: Personal
             else setDestination(transferAccountKey(account));
             invalidateExamples(); setPicker(undefined);
           }} />
-        )) : visibleExamples.map((item) => <SheetAction key={item.id} label={item.description}
-          hint={item.category + ' · ' + formatDate(item.date)} icon="receipt" onPress={() => {
+        )) : visibleExamples.map((item) => <TransactionSheetAction transaction={item} key={item.id} label={item.description}
+          hint={item.category + ' · ' + formatDate(item.date)} onPress={() => {
             if (picker === 'out') setOut(item.id); else setIn(item.id);
             setPicker(undefined);
           }} />)}

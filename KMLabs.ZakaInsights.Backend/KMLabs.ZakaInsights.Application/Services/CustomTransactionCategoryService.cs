@@ -11,6 +11,17 @@ namespace KMLabs.ZakaInsights.Application.Services
     /// <inheritdoc />
     public sealed class CustomTransactionCategoryService : ICustomTransactionCategoryService
     {
+        /// <inheritdoc />
+        public async Task<IReadOnlyList<int>> GetAssignmentRuleIdsAsync(int id, CancellationToken ct = default)
+        {
+            var category = await GetOwnedCategoryAsync(id, tracking: false, ct);
+            return await _db.TransactionCategoryRules.AsNoTracking()
+                .Where(rule => rule.UserId == _currentUser.UserId && rule.Category == category.Name)
+                .OrderBy(rule => rule.Id)
+                .Select(rule => rule.Id)
+                .ToArrayAsync(ct);
+        }
+
         private readonly CategorizationDbContext _db;
         private readonly ICurrentUserContext _currentUser;
         private readonly IMapper _mapper;

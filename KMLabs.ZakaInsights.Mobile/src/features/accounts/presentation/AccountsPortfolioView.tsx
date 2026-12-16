@@ -7,6 +7,7 @@ import { BottomSheet } from '../../../shared/components/BottomSheet';
 import { ConfirmationActions } from '../../../shared/components/ConfirmationActions';
 import { ControlIcon } from '../../../shared/components/ControlIcon';
 import { Panel } from '../../../shared/components/Panel';
+import { ListActionRow } from '../../../shared/components/ListActionRow';
 import { Screen } from '../../../shared/components/Screen';
 import { ScreenHeader } from '../../../shared/components/ScreenHeader';
 import { SearchField } from '../../../shared/components/SearchField';
@@ -68,11 +69,13 @@ export function AccountsPortfolioView({ client, onBack, onCredit, onAccount, onC
   const providerLabel = (value: string | null) => value ? portfolioProviderLabel(value) : 'All providers';
 
   return (
-    <Screen backdrop="home" header={<ScreenHeader title="Accounts" subtitle="Your imported account portfolio" onBack={onBack}
-      titleAction={<ActionButton label="Filters" variant="secondary" disabled={!state.data} onPress={() => setDraft(filters)} />} />}
+    <Screen backdrop="home" header={<ScreenHeader title="Accounts" description="Browse balances and credit across your imported accounts." onBack={onBack} />}
       refreshControl={refreshControl}>
       <View style={styles.stack}>
-        <ActionButton label="Combined credit utilisation" variant="secondary" onPress={onCombinedCredit} />
+        <ListActionRow>
+          <ActionButton label="Filters" variant="secondary" disabled={!state.data} onPress={() => setDraft(filters)} />
+          <ActionButton label="Combined credit utilisation" variant="secondary" onPress={onCombinedCredit} />
+        </ListActionRow>
         {removedAccount ? <FeedbackNotice title="Imported account deleted" message="Its associated imported data was removed." tone="success"
           actionLabel="Dismiss" onAction={onDismissRemoval} /> : null}
         <SearchField placeholder="Search accounts" value={search} onChangeText={setSearch} />

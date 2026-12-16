@@ -1,3 +1,4 @@
+import { errorMessageOf } from '../../../shared/errors/errors';
 import { useCallback, useRef, useState } from 'react';
 import { useLoadBoundary } from '../../../shared/feedback/useLoadBoundary';
 import { Budget } from '../models/Budget';
@@ -46,7 +47,7 @@ export function useBudgetPeriodViewModel(client: IBudgetsApiClient, existingBudg
       setError(message.includes('already set') ? 'An existing budget overlaps these months. Choose another month.'
         : message.includes('no payslip') ? 'The required payslip is missing. Upload it before creating this period.'
         : message.includes('no longer be changed') || message.includes('finalized') ? 'This budget is now read-only.'
-        : 'Couldn’t save the budget period. Check your connection and try again.');
+        : errorMessageOf(failure, 'Couldn’t save the budget period. Try again.'));
       return null;
     } finally {
       saving.current = false;

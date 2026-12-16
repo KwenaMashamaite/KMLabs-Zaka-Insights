@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AuthApiError } from '../services/AuthApiClient';
+import { authRequestFailure } from '../services/authRequestFailure';
 
 export interface AuthRequestState {
   isBusy: boolean;
@@ -32,22 +32,9 @@ export function useAuthRequestState(): AuthRequestState {
     setNoticeMessage(undefined);
   }, []);
 
-  const showError = useCallback((error: unknown) => {
-    if (error instanceof Error && error.name === 'AbortError') {
-      return;
-    }
-
-    if (error instanceof AuthApiError) {
-      setErrorMessage(error.message);
-      return;
-    }
-
-    setErrorMessage('Something went wrong. Please try again.');
-  }, []);
-
   const runRequest = useCallback(
     async (request: (signal: AbortSignal) => Promise<void>): Promise<void> => {
-      activeRequest.current?.abort();
+      if (activeRequest.current) return;
       const controller = new AbortController();
       activeRequest.current = controller;
       setIsBusy(true);
@@ -56,7 +43,10 @@ export function useAuthRequestState(): AuthRequestState {
       try {
         await request(controller.signal);
       } catch (error) {
-        showError(error);
+        if (activeRequest.current === controller && !controller.signal.aborted) {
+          const failure = authRequestFailure(error);
+          if (failure.kind !== 'cancelled') setErrorMessage(failure.message);
+        }
       } finally {
         if (activeRequest.current === controller) {
           activeRequest.current = null;
@@ -64,10 +54,14 @@ export function useAuthRequestState(): AuthRequestState {
         }
       }
     },
-    [clearMessages, showError],
+    [clearMessages],
   );
 
-  useEffect(() => () => activeRequest.current?.abort(), []);
+  useEffect(() => () => {
+    const controller = activeRequest.current;
+    activeRequest.current = null;
+    controller?.abort();
+  }, []);
 
   return {
     isBusy,

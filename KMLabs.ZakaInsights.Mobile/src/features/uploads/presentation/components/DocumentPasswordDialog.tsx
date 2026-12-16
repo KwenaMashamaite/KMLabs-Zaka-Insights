@@ -1,3 +1,4 @@
+import { SheetActionFooter } from '../../../../shared/components/SheetActionFooter';
 import { useRef } from 'react';
 import { Keyboard, StyleSheet, Text, TextInput, View } from 'react-native';
 import { ActionButton } from '../../../../shared/components/ActionButton';
@@ -36,11 +37,11 @@ export function DocumentPasswordDialog({ client, required, visible, onCancel, on
     <BottomSheet visible={visible} title={required ? 'Set a PDF password' : 'Reset document password'}
       eyebrow="Document security" subtitle="This password is separate from your sign-in password."
       onClose={onCancel} dismissible={!busy}
-      footer={<View style={styles.row}>
+      footer={<SheetActionFooter>
         <ActionButton label="Cancel" variant="secondary" onPress={onCancel} disabled={busy} />
-        <ActionButton label={model.activity === 'saving' ? 'Saving…' : 'Save password'} style={styles.fill}
+        <ActionButton label={model.activity === 'saving' ? 'Saving…' : 'Save password'}
           disabled={!model.canSave} busy={model.activity === 'saving'} onPress={() => { void save(); }} />
-      </View>}>
+      </SheetActionFooter>}>
       <View style={styles.stack}>
         <FeedbackNotice title="Use at least 8 characters" message="You’ll need this password to open protected documents. Keep it somewhere safe." tone="info" />
         {!required ? (

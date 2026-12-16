@@ -3,6 +3,8 @@ using KMLabs.ZakaInsights.Application.Interfaces;
 using KMLabs.ZakaInsights.Application.Services;
 using KMLabs.ZakaInsights.DataAccess.Auth.Context;
 using KMLabs.ZakaInsights.DataAccess.Auth.Entities;
+using KMLabs.ZakaInsights.DataAccess.Chat.Context;
+using KMLabs.ZakaInsights.DataAccess.Chat.Entities;
 using KMLabs.ZakaInsights.DataAccess.Settings.Context;
 using KMLabs.ZakaInsights.DataAccess.Settings.Entities;
 using Microsoft.Data.Sqlite;
@@ -18,8 +20,10 @@ public sealed class DataDeletionServiceTests
     private const string UserId = "user-1";
     private SqliteConnection _connection = null!;
     private SqliteConnection _settingsConnection = null!;
+    private SqliteConnection _chatConnection = null!;
     private AuthDbContext _db = null!;
     private SettingsDbContext _settingsDb = null!;
+    private ChatDbContext _chatDb = null!;
     private ICapitecBankService _capitec = null!;
     private IDiscoveryBankService _discovery = null!;
     private ISavingsService _savings = null!;
@@ -33,8 +37,10 @@ public sealed class DataDeletionServiceTests
     {
         _connection = new SqliteConnection("Data Source=:memory:");
         _settingsConnection = new SqliteConnection("Data Source=:memory:");
+        _chatConnection = new SqliteConnection("Data Source=:memory:");
         await _connection.OpenAsync();
         await _settingsConnection.OpenAsync();
+        await _chatConnection.OpenAsync();
         var options = new DbContextOptionsBuilder<AuthDbContext>()
             .UseSqlite(_connection)
             .ConfigureWarnings(warnings =>
@@ -49,6 +55,13 @@ public sealed class DataDeletionServiceTests
             .Options;
         _settingsDb = new SettingsDbContext(settingsOptions, new TestDataEncryptor());
         await _settingsDb.Database.EnsureCreatedAsync();
+        var chatOptions = new DbContextOptionsBuilder<ChatDbContext>()
+            .UseSqlite(_chatConnection)
+            .ConfigureWarnings(warnings =>
+                warnings.Ignore(RelationalEventId.AmbientTransactionWarning))
+            .Options;
+        _chatDb = new ChatDbContext(chatOptions, new TestDataEncryptor());
+        await _chatDb.Database.EnsureCreatedAsync();
 
         _capitec = Substitute.For<ICapitecBankService>();
         _discovery = Substitute.For<IDiscoveryBankService>();
@@ -65,6 +78,7 @@ public sealed class DataDeletionServiceTests
             _categorization,
             _db,
             _settingsDb,
+            _chatDb,
             NullLogger<DataDeletionService>.Instance);
     }
 
@@ -73,8 +87,10 @@ public sealed class DataDeletionServiceTests
     {
         await _db.DisposeAsync();
         await _settingsDb.DisposeAsync();
+        await _chatDb.DisposeAsync();
         await _connection.DisposeAsync();
         await _settingsConnection.DisposeAsync();
+        await _chatConnection.DisposeAsync();
     }
 
     [Test]
@@ -214,6 +230,29 @@ public sealed class DataDeletionServiceTests
         {
             Assert.That(_db.AccessTokens.AsNoTracking(), Is.Empty);
             Assert.That(_db.Users.AsNoTracking(), Is.Empty);
+        });
+    }
+
+    [Test]
+    public async Task DeleteUserDataAsync_DeletesOnlyTheOwnersAssistantPermissions()
+    {
+        ConfigureAllSuccessful();
+        var updatedAt = new DateTime(2026, 9, 1, 10, 0, 0, DateTimeKind.Utc);
+        _chatDb.AgentToolPermissions.AddRange(
+            new AgentToolPermission { OwnerUserId = UserId, CapabilityKey = "budgets", SubAreaKey = "details", UpdatedAt = updatedAt },
+            new AgentToolPermission { OwnerUserId = "other-user", CapabilityKey = "budgets", SubAreaKey = "details", UpdatedAt = updatedAt });
+        _chatDb.AgentToolOperationPermissions.AddRange(
+            new AgentToolOperationPermission { OwnerUserId = UserId, CapabilityKey = "budgets", SubAreaKey = "details", OperationKey = "read", UpdatedAt = updatedAt },
+            new AgentToolOperationPermission { OwnerUserId = "other-user", CapabilityKey = "budgets", SubAreaKey = "details", OperationKey = "read", UpdatedAt = updatedAt });
+        await _chatDb.SaveChangesAsync();
+        _chatDb.ChangeTracker.Clear();
+
+        await _service.DeleteUserDataAsync(UserId);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(_chatDb.AgentToolPermissions.AsNoTracking().Select(row => row.OwnerUserId), Is.EqualTo(new[] { "other-user" }));
+            Assert.That(_chatDb.AgentToolOperationPermissions.AsNoTracking().Select(row => row.OwnerUserId), Is.EqualTo(new[] { "other-user" }));
         });
     }
 

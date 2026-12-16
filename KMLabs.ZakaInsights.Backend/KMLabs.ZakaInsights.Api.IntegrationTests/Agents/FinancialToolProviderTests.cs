@@ -1,5 +1,7 @@
 using KMLabs.ZakaInsights.Agents.Tools;
+using KMLabs.ZakaInsights.Agents.Permissions;
 using KMLabs.ZakaInsights.Application.Interfaces;
+using KMLabs.ZakaInsights.Application.Security;
 using KMLabs.ZakaInsights.DTOs.Budgets;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -23,38 +25,44 @@ public sealed class FinancialToolProviderTests
         Assert.Multiple(() =>
         {
             Assert.That(tools, Has.Count.EqualTo(2));
-            Assert.That(tools.Any(tool => tool.Description.Contains("debt overview", StringComparison.OrdinalIgnoreCase)), Is.True);
-            Assert.That(tools.Any(tool => tool.Description.Contains("credit limit", StringComparison.OrdinalIgnoreCase)), Is.True);
-            Assert.That(tools.Any(tool => tool.Description.Contains("available credit", StringComparison.OrdinalIgnoreCase)), Is.True);
-            Assert.That(tools.Any(tool => tool.Description.Contains("utilization", StringComparison.OrdinalIgnoreCase)), Is.True);
+            Assert.That(tools.Any(tool => tool.Function.Description.Contains("debt overview", StringComparison.OrdinalIgnoreCase)), Is.True);
+            Assert.That(tools.Any(tool => tool.Function.Description.Contains("credit limit", StringComparison.OrdinalIgnoreCase)), Is.True);
+            Assert.That(tools.Any(tool => tool.Function.Description.Contains("available credit", StringComparison.OrdinalIgnoreCase)), Is.True);
+            Assert.That(tools.Any(tool => tool.Function.Description.Contains("utilization", StringComparison.OrdinalIgnoreCase)), Is.True);
         });
     }
 
     [Test]
-    public void FinancialDataTools_Registered_ExposeReadOperations()
+    public void FinancialTools_Registered_SeparateResponsibilitiesWithoutChangingInventory()
     {
-        Assert.That(
-            new FinancialDataToolProvider(Substitute.For<IFinancialDataService>()).GetTools(),
-            Has.Count.EqualTo(7));
+        var service = Substitute.For<IFinancialDataService>();
+        var transactions = new TransactionsToolProvider(service);
+        var rules = new TransactionRulesToolProvider(service);
+        var accounts = new AccountsToolProvider(service);
+        var tools = transactions.GetTools().Concat(rules.GetTools()).Concat(accounts.GetTools()).ToArray();
+        Assert.Multiple(() =>
+        {
+            Assert.That(transactions.GetTools().Count, Is.EqualTo(8));
+            Assert.That(rules.GetTools().Count, Is.EqualTo(11));
+            Assert.That(accounts.GetTools().Count, Is.EqualTo(4));
+            Assert.That(tools.Count(tool => tool.Kind == AgentPermissionKind.Read), Is.EqualTo(7));
+            Assert.That(tools.Count(tool => tool.Kind == AgentPermissionKind.Write), Is.EqualTo(16));
+            Assert.That(tools.Select(tool => tool.Function.Name), Is.Unique);
+        });
     }
 
     [Test]
     public void BankTools_AllProvidersRegistered_UseUniqueProviderQualifiedNames()
     {
-        var tools = new CapitecBankToolProvider(
-                Substitute.For<ICapitecBankService>(),
-                NullLogger<CapitecBankToolProvider>.Instance)
-            .GetTools()
-            .Concat(new DiscoveryBankToolProvider(
-                    Substitute.For<IDiscoveryBankService>(),
-                    NullLogger<DiscoveryBankToolProvider>.Instance)
-                .GetTools())
-            .ToList();
+        var capitec = new CapitecBankToolProvider(Substitute.For<ICapitecBankService>(), NullLogger<CapitecBankToolProvider>.Instance);
+        var discovery = new DiscoveryBankToolProvider(Substitute.For<IDiscoveryBankService>(), NullLogger<DiscoveryBankToolProvider>.Instance);
+        var tools = capitec.GetTools().Concat(new CapitecBankAccountsToolProvider(capitec).GetTools())
+            .Concat(discovery.GetTools()).Concat(new DiscoveryBankAccountsToolProvider(discovery).GetTools()).ToList();
 
         Assert.Multiple(() =>
         {
-            Assert.That(tools.Select(tool => tool.Name), Is.Unique);
-            Assert.That(tools.Select(tool => tool.Name), Is.EquivalentTo(new[]
+            Assert.That(tools.Select(tool => tool.Function.Name), Is.Unique);
+            Assert.That(tools.Select(tool => tool.Function.Name), Is.EquivalentTo(new[]
             {
                 "GetCapitecAccounts",
                 "GetCapitecTransactions",
@@ -69,17 +77,25 @@ public sealed class FinancialToolProviderTests
     [Test]
     public void CategorizationTools_Registered_ExposeReadOperations()
     {
-        Assert.That(
-            new CategorizationToolProvider(
-                Substitute.For<ITransactionCategorizationService>(),
-                Substitute.For<ICustomTransactionCategoryService>()).GetTools(),
-            Has.Count.EqualTo(4));
+        var tools = new CategorizationToolProvider(Substitute.For<ITransactionCategorizationService>(),
+            Substitute.For<ICustomTransactionCategoryService>(), Substitute.For<IFinancialDataService>(),
+            Substitute.For<ICurrentUserContext>()).GetTools();
+        Assert.Multiple(() =>
+        {
+            Assert.That(tools.Count(tool => tool.Kind == AgentPermissionKind.Read), Is.EqualTo(4));
+            Assert.That(tools.Count(tool => tool.Kind == AgentPermissionKind.Write), Is.EqualTo(3));
+        });
     }
 
     [Test]
     public void BudgetTools_Registered_ExposeReadOperations()
     {
-        Assert.That(new BudgetToolProvider(Substitute.For<IBudgetService>()).GetTools(), Has.Count.EqualTo(6));
+        var tools = CreateBudgetProvider(Substitute.For<IBudgetService>()).GetTools();
+        Assert.Multiple(() =>
+        {
+            Assert.That(tools.Count(tool => tool.Kind == AgentPermissionKind.Read), Is.EqualTo(6));
+            Assert.That(tools.Count(tool => tool.Kind == AgentPermissionKind.Write), Is.EqualTo(5));
+        });
     }
 
     [Test]
@@ -97,9 +113,9 @@ public sealed class FinancialToolProviderTests
                 Arg.Any<string?>(),
                 Arg.Any<CancellationToken>())
             .Returns(items);
-        var tool = new BudgetToolProvider(service)
+        var tool = CreateBudgetProvider(service)
             .GetTools()
-            .Single(candidate => candidate.Name.Contains("GetBudgetItems", StringComparison.Ordinal));
+            .Select(tool => tool.Function).Single(candidate => candidate.Name.Contains("GetBudgetItems", StringComparison.Ordinal));
         var budgetMonth = new DateTime(2026, 9, 1);
 
         var result = await tool.InvokeAsync(new AIFunctionArguments
@@ -163,9 +179,9 @@ public sealed class FinancialToolProviderTests
                 Arg.Any<DateTime>(),
                 Arg.Any<CancellationToken>())
             .Returns(summaries);
-        var tool = new BudgetToolProvider(service)
+        var tool = CreateBudgetProvider(service)
             .GetTools()
-            .Single(candidate => candidate.Name.Contains("GetBudgetItemSpendSummaries", StringComparison.Ordinal));
+            .Select(tool => tool.Function).Single(candidate => candidate.Name.Contains("GetBudgetItemSpendSummaries", StringComparison.Ordinal));
 
         var result = await tool.InvokeAsync(new AIFunctionArguments
         {
@@ -196,7 +212,12 @@ public sealed class FinancialToolProviderTests
     [Test]
     public void SavingsTools_Registered_ExposeReadOperations()
     {
-        Assert.That(new SavingsToolProvider(Substitute.For<ISavingsService>()).GetTools(), Has.Count.EqualTo(6));
+        var tools = new SavingsToolProvider(Substitute.For<ISavingsService>()).GetTools();
+        Assert.Multiple(() =>
+        {
+            Assert.That(tools.Count(tool => tool.Kind == AgentPermissionKind.Read), Is.EqualTo(6));
+            Assert.That(tools.Count(tool => tool.Kind == AgentPermissionKind.Write), Is.EqualTo(6));
+        });
     }
 
     [Test]
@@ -208,7 +229,12 @@ public sealed class FinancialToolProviderTests
     [Test]
     public void BenefitsTools_Registered_ExposeReadOperations()
     {
-        Assert.That(new BenefitsToolProvider(Substitute.For<IBenefitsService>()).GetTools(), Has.Count.EqualTo(1));
+        var tools = new BenefitsToolProvider(Substitute.For<IBenefitsService>()).GetTools();
+        Assert.Multiple(() =>
+        {
+            Assert.That(tools.Count(tool => tool.Kind == AgentPermissionKind.Read), Is.EqualTo(1));
+            Assert.That(tools.Count(tool => tool.Kind == AgentPermissionKind.Write), Is.EqualTo(1));
+        });
     }
 
     [Test]
@@ -261,5 +287,9 @@ public sealed class FinancialToolProviderTests
             JsonElement element => element.GetRawText(),
             _ => throw new AssertionException($"Expected a serialized tool result but received {result?.GetType().Name ?? "null"}.")
         };
+    }
+    private static BudgetToolProvider CreateBudgetProvider(IBudgetService service)
+    {
+        return new BudgetToolProvider(service, Substitute.For<IBudgetWriteSnapshotReader>());
     }
 }

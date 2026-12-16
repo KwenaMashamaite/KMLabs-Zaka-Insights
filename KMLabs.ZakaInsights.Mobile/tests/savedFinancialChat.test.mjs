@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { FinancialConversation } from '../src/features/chat/viewmodels/FinancialConversation.ts';
+import { FinancialConversation } from './support/financialConversation.mjs';
 import { savedChatTitle, savedTranscriptTurns } from '../src/features/chat/viewmodels/savedFinancialChat.ts';
 
 test('saved titles validate length and restored turns keep only image captions', () => {
@@ -23,4 +23,19 @@ test('resuming passes the verified stored session while a new chat resets only l
   conversation.newChat();
   await conversation.submit('New topic');
   assert.deepEqual(ids, ['owned-session', null]);
+});
+
+test('reopening a saved chat keeps legacy, structured and assistant-only replies in order', () => {
+  const turns = savedTranscriptTurns({ messages: [
+    { isUser: false, text: '# Older context' },
+    { isUser: true, text: 'Question' },
+    { isUser: false, text: ' **Older reply** ' },
+    { isUser: false, text: 'Second answer' },
+    { isUser: false, text: ' ' },
+    { isUser: false, text: 'fallback', response: { summary: 'Structured' } },
+  ] });
+  assert.deepEqual(turns.map(({ message, assistantOnly, legacyAssistantText, response }) => [message, assistantOnly, legacyAssistantText, response?.summary]), [
+    ['', true, '# Older context', undefined], ['Question', undefined, ' **Older reply** ', undefined],
+    ['', true, 'Second answer', undefined], ['', true, undefined, 'Structured'],
+  ]);
 });

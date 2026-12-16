@@ -1,3 +1,4 @@
+import { AppTimeoutSettings } from '../../settings/presentation/AppTimeoutSettings';
 import { BudgetReportEmailClient } from '../../documents/services/BudgetReportEmailClient';
 import { AccountStatementHistoryView } from '../../accounts/presentation/AccountStatementHistoryView';
 import { AccountStatementPdfView } from '../../accounts/presentation/AccountStatementPdfView';
@@ -5,9 +6,7 @@ import { InsightsBreakdownView } from '../../insights/presentation/InsightsBreak
 import { LibraryPdfView } from '../../documents/presentation/LibraryPdfView';
 import { DocumentPdfClient } from '../../documents/services/DocumentPdfClient';
 import type { AccountIdentity } from '../../accounts/models/AccountIdentity';
-import { ReferencedTransactionsView } from '../../chat/presentation/ReferencedTransactionsView';
 import { DocumentSecurityView } from '../../settings/presentation/DocumentSecurityView';
-import { FeatureGuideView, FeatureGuidesView } from '../../about/presentation/FeatureGuidesView';
 import { LoansView } from '../../loans/presentation/LoansView';
 import { LoansClient } from '../../loans/services/LoansClient';
 import { reportSectionPreferences } from '../../settings/viewmodels/reportPreferences';
@@ -18,9 +17,9 @@ import { AccountDetailView } from '../../accounts/presentation/AccountDetailView
 import { AccountDetailsClient } from '../../accounts/services/AccountDetailsClient';
 import { useMemo, useState } from 'react';
 import { createAuthenticatedApiHttpClient } from '../../../shared/http/apiHttpClientFactory';
-import { AboutView, HowItWorksView } from '../../about/presentation/AboutView';
-import { FinancialChatView } from '../../chat/presentation/FinancialChatView';
-import { FinancialChatClient } from '../../chat/services/FinancialChatClient';
+import { AboutView } from '../../about/presentation/AboutView';
+import type { FeatureGuideId } from '../../about/viewmodels/featureGuides';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { DocumentLibraryView } from '../../documents/presentation/DocumentLibraryView';
 import { DocumentLibraryClient } from '../../documents/services/DocumentLibraryClient';
 import { UploadsApiClient } from '../../uploads/services/UploadsApiClient';
@@ -45,8 +44,10 @@ import { InsightsOverviewView } from '../../insights/presentation/InsightsOvervi
 import { TransactionScopeView } from '../../transactions/presentation/screens/TransactionFiltersView';
 import type { TransactionFilterState } from '../../transactions/models/TransactionFilterState';
 import { useReducedMotion } from '../../../shared/motion/useReducedMotion';
+import { pageTransitionOptions } from '../../../shared/motion/pageTransitionOptions';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { AuthSession } from '../../auth/models/AuthSession';
+import { SavingsNavigator } from '../../savings/presentation/SavingsNavigator';
 import { SalaryNavigator } from '../../salary/presentation/SalaryNavigator';
 import { UploadsView } from '../../uploads/presentation/UploadsView';
 import { MoreStackParamList } from '../navigation/MoreNavigation';
@@ -62,63 +63,29 @@ interface MoreNavigatorProps {
 export function MoreNavigator({ session, onProfileSaved, onAccountDeleted }: MoreNavigatorProps) {
   const [removedAccount, setRemovedAccount] = useState<AccountIdentity>();
   const [insightsScope, setInsightsScope] = useState<TransactionFilterState>();
-  const { settingsClient, reportsClient, budgetClient, accountsClient, profileClient, passwordClient, chatClient, documentClient, documentPdfClient, budgetEmailClient, creditClient, accountDetailsClient, tokenClient, loansClient } = useMemo(() => {
+  const { settingsClient, reportsClient, budgetClient, accountsClient, profileClient, passwordClient, documentClient, documentPdfClient, budgetEmailClient, creditClient, accountDetailsClient, tokenClient, loansClient } = useMemo(() => {
     const http = createAuthenticatedApiHttpClient(session.accessToken);
-    return { loansClient: new LoansClient(http), settingsClient: new SettingsReadClient(http), reportsClient: new BudgetReportsClient(http), budgetClient: new BudgetsApiClient(http), accountsClient: new TransactionsApiClient(http), profileClient: new ProfileApiClient(http, session.profile.id), passwordClient: new UploadsApiClient(http), chatClient: new FinancialChatClient(http), documentClient: new DocumentLibraryClient(http), documentPdfClient: new DocumentPdfClient(http), budgetEmailClient: new BudgetReportEmailClient(http), tokenClient: new PersonalAccessTokenClient(http), accountDetailsClient: new AccountDetailsClient(http), creditClient: new CreditUtilizationClient(http) };
+    return { loansClient: new LoansClient(http), settingsClient: new SettingsReadClient(http), reportsClient: new BudgetReportsClient(http), budgetClient: new BudgetsApiClient(http), accountsClient: new TransactionsApiClient(http), profileClient: new ProfileApiClient(http, session.profile.id), passwordClient: new UploadsApiClient(http), documentClient: new DocumentLibraryClient(http), documentPdfClient: new DocumentPdfClient(http), budgetEmailClient: new BudgetReportEmailClient(http), tokenClient: new PersonalAccessTokenClient(http), accountDetailsClient: new AccountDetailsClient(http), creditClient: new CreditUtilizationClient(http) };
   }, [session.accessToken, session.profile.id]);
   const reducedMotion = useReducedMotion();
   return (
-    <Stack.Navigator initialRouteName="Uploads" screenOptions={{ animation: reducedMotion ? 'none' : 'slide_from_right', headerShown: false }}>
+    <Stack.Navigator initialRouteName="Uploads" screenOptions={pageTransitionOptions(reducedMotion)}>
       <Stack.Screen name="Uploads">
         {() => <UploadsView session={session} />}
+      </Stack.Screen>
+      <Stack.Screen name="Savings">
+        {({ navigation }) => <SavingsNavigator session={session} onBack={navigation.goBack}
+          onOpenUploads={() => navigation.navigate('Uploads', undefined, { pop: true })} />}
       </Stack.Screen>
       <Stack.Screen name="Salary">
         {() => <SalaryNavigator session={session} />}
       </Stack.Screen>
       <Stack.Screen name="Profile">{({ navigation }) => <ProfileView client={profileClient} onBack={navigation.goBack} onProfileSaved={onProfileSaved} onAccountDeleted={onAccountDeleted} />}</Stack.Screen>
-      <Stack.Screen name="About">{({ navigation }) => <AboutView onBack={navigation.goBack}
-        onHowItWorks={() => navigation.navigate('HowItWorks')} onFeatureGuides={() => navigation.navigate('FeatureGuides')} />}</Stack.Screen>
-      <Stack.Screen name="FeatureGuides">{({ navigation }) => <FeatureGuidesView onBack={navigation.goBack}
-        onOpenGuide={(id) => navigation.navigate('FeatureGuide', { id })} />}</Stack.Screen>
-      <Stack.Screen name="FeatureGuide">{({ navigation, route }) => {
-        const tabs = navigation.getParent() as BottomTabNavigationProp<MainTabParamList> | undefined;
-        const id = route.params.id;
-        return <FeatureGuideView id={id} onBack={navigation.goBack} onOpen={() => {
-          switch (id) {
-            case 'transactions': tabs?.navigate('Transactions', { screen: 'Ledger' }); break;
-            case 'budgets': tabs?.navigate('Budgets'); break;
-            case 'savings': tabs?.navigate('Savings'); break;
-            case 'chat': navigation.navigate('Chat'); break;
-            case 'insights': navigation.navigate('Insights'); break;
-            case 'salary': navigation.navigate('Salary'); break;
-            case 'reports': navigation.navigate('Reports'); break;
-            case 'accounts': navigation.navigate('Accounts'); break;
-            case 'documents': navigation.navigate('Documents'); break;
-            case 'uploads': navigation.navigate('Uploads'); break;
-            case 'settings': navigation.navigate('Settings'); break;
-            case 'loans': navigation.navigate('Loans'); break;
-          }
-        }} />;
-      }}</Stack.Screen>
-      <Stack.Screen name="HowItWorks">{({ navigation }) => <HowItWorksView onBack={navigation.goBack} />}</Stack.Screen>
-      <Stack.Screen name="Chat">{({ navigation }) => {
-        const tabs = navigation.getParent() as BottomTabNavigationProp<MainTabParamList> | undefined;
-        return <FinancialChatView client={chatClient} onBack={navigation.goBack} onRelated={(destination) => {
-          switch (destination.page) {
-            case 'transactions': navigation.navigate('ChatTransactions', { references: destination.references }); break;
-            case 'budgets': tabs?.navigate('Budgets'); break;
-            case 'savings': tabs?.navigate('Savings'); break;
-            case 'accounts': navigation.navigate('Accounts'); break;
-            case 'loans': navigation.navigate('Loans'); break;
-            case 'reports': navigation.navigate('Reports'); break;
-          }
-        }} />;
-      }}</Stack.Screen>
-      <Stack.Screen name="ChatTransactions">{({ route, navigation }) => {
-        const tabs = navigation.getParent() as BottomTabNavigationProp<MainTabParamList> | undefined;
-        return <ReferencedTransactionsView client={accountsClient} references={route.params.references} onBack={navigation.goBack}
-          onOpen={(transaction) => tabs?.navigate('Transactions', { screen: 'Details', params: { transaction }, initial: false })} />;
-      }}</Stack.Screen>
+      <Stack.Screen name="About">{({ navigation }) => renderAbout(navigation)}</Stack.Screen>
+      {/* Older navigation targets open the same on-page guide; there is no separate help UI. */}
+      <Stack.Screen name="FeatureGuides">{({ navigation }) => renderAbout(navigation)}</Stack.Screen>
+      <Stack.Screen name="FeatureGuide">{({ navigation, route }) => renderAbout(navigation, route.params.id)}</Stack.Screen>
+      <Stack.Screen name="HowItWorks">{({ navigation }) => renderAbout(navigation)}</Stack.Screen>
       <Stack.Screen name="Documents">{({ navigation }) => <DocumentLibraryView client={documentClient} emailClient={budgetEmailClient} passwordClient={passwordClient}
         onBack={navigation.goBack} onOpen={(document) => navigation.navigate('LibraryPdf', { document })} />}</Stack.Screen>
       <Stack.Screen name="LibraryPdf">{({ navigation, route }) => <LibraryPdfView client={documentClient} pdf={documentPdfClient} emailClient={budgetEmailClient}
@@ -156,11 +123,16 @@ export function MoreNavigator({ session, onProfileSaved, onAccountDeleted }: Mor
           }} />;
       }}</Stack.Screen>
       <Stack.Screen name="Settings">{({ navigation }) => <SettingsWorkspace client={settingsClient} onBack={navigation.goBack}
-        onOpen={(id, featureNames) => navigation.navigate('SettingsSection', { id, featureNames })} />}</Stack.Screen>
-      <Stack.Screen name="SettingsSection">{({ navigation, route }) => route.params.id === 'security'
-        ? <DocumentSecurityView client={passwordClient} onBack={navigation.goBack} /> : <SettingsSection client={settingsClient}
-        id={route.params.id} featureNames={route.params.featureNames} onBack={navigation.goBack}
-        onEdit={(id) => navigation.navigate('SettingsEditor', { id, featureNames: route.params.featureNames })} onTokenAccess={() => navigation.navigate('PersonalAccessTokens')} />}</Stack.Screen>
+        onOpen={(id, featureNames) => navigation.navigate('SettingsSection', { id, featureNames })}
+        onEditor={(id, featureNames) => navigation.navigate('SettingsEditor', { id, featureNames })}
+        onTokenSearch={() => navigation.navigate('PersonalAccessTokens')} />}</Stack.Screen>
+      <Stack.Screen name="SettingsSection">{({ navigation, route }) => {
+        if (route.params.id === 'session') return <AppTimeoutSettings onBack={navigation.goBack} />;
+        if (route.params.id === 'security') return <DocumentSecurityView client={passwordClient} onBack={navigation.goBack} />;
+        return <SettingsSection client={settingsClient} id={route.params.id} featureNames={route.params.featureNames} onBack={navigation.goBack}
+          onEdit={(id) => navigation.navigate('SettingsEditor', { id, featureNames: route.params.featureNames })}
+          onTokenAccess={() => navigation.navigate('PersonalAccessTokens')} />;
+      }}</Stack.Screen>
       <Stack.Screen name="PersonalAccessTokens">{({ navigation }) => <PersonalAccessTokensView client={tokenClient} onBack={navigation.goBack} />}</Stack.Screen>
       <Stack.Screen name="SettingsEditor">{({ navigation, route }) => <SettingsEditor client={settingsClient}
         definition={route.params.id === 'reportSections' ? reportSectionPreferences(route.params.featureNames?.includes('AdvancedBudgetReports') === true) : settingsEditors[route.params.id]}
@@ -182,10 +154,32 @@ export function MoreNavigator({ session, onProfileSaved, onAccountDeleted }: Mor
         {({ navigation }) => {
           const tabs = navigation.getParent() as BottomTabNavigationProp<MainTabParamList> | undefined;
           return <InsightsOverviewView session={session} scope={insightsScope} onBreakdown={(filter) => navigation.navigate('InsightsBreakdown', { filter })} onFilters={(filter) => navigation.navigate('InsightsScope', { filter })} onBack={navigation.goBack} onOpenUploads={() => navigation.navigate('Uploads')}
-            onOpenBudgets={() => tabs?.navigate('Budgets')} onOpenSavings={() => tabs?.navigate('Savings')}
+            onOpenBudgets={() => tabs?.navigate('Budgets')} onOpenSavings={() => navigation.navigate('Savings')}
             onOpenTransactions={(filter) => tabs?.navigate('Transactions', { screen: 'Ledger', params: { filter } })} />;
         }}
       </Stack.Screen>
     </Stack.Navigator>
   );
+}
+
+function renderAbout(navigation: NativeStackNavigationProp<MoreStackParamList>, initialTopic?: FeatureGuideId) {
+  const tabs = navigation.getParent() as BottomTabNavigationProp<MainTabParamList> | undefined;
+  const destinations: Record<FeatureGuideId, () => void> = {
+    home: () => tabs?.navigate('Home'),
+    chat: () => tabs?.navigate('Chat'),
+    transactions: () => tabs?.navigate('Transactions', { screen: 'Ledger' }),
+    budgets: () => tabs?.navigate('Budgets'),
+    uploads: () => navigation.navigate('Uploads'),
+    accounts: () => navigation.navigate('Accounts'),
+    savings: () => navigation.navigate('Savings'),
+    salary: () => navigation.navigate('Salary', { screen: 'Payslips' }),
+    benefits: () => navigation.navigate('Salary', { screen: 'Benefits', initial: false }),
+    insights: () => navigation.navigate('Insights'),
+    reports: () => navigation.navigate('Reports'),
+    documents: () => navigation.navigate('Documents'),
+    loans: () => navigation.navigate('Loans'),
+    settings: () => navigation.navigate('Settings'),
+    profile: () => navigation.navigate('Profile'),
+  };
+  return <AboutView initialTopic={initialTopic} onBack={navigation.goBack} onOpenWorkspace={(id) => destinations[id]()} />;
 }

@@ -36,6 +36,7 @@ export interface HomeCashFlow {
 }
 
 export interface HomeActivityItem {
+  provider: string;
   key: string;
   description: string;
   date: string;
@@ -162,6 +163,7 @@ export function homeRecent(transactions: TransactionRecord[]): HomeActivityItem[
         : incoming !== null || outgoing !== null || fee !== null ? 0 : null;
       return {
         key: transaction.provider + ':' + transaction.id,
+        provider: transaction.provider,
         description: transaction.nameOverride || transaction.descriptionOverride || transaction.description || 'Transaction',
         date: datePart(transaction.date)!,
         amount,

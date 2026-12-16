@@ -3,6 +3,7 @@ import { AuthStackNavigation } from '../models/AuthNavigation';
 import { AuthSignInResponse, AuthTokenResponse } from '../models/AuthApiTypes';
 import { RegistrationErrors, RegistrationField, RegistrationFormValues } from '../models/RegistrationForm';
 import { AuthApiError, authApiClient } from '../services/AuthApiClient';
+import { authRequestFailure, authRequestWasCancelled } from '../services/authRequestFailure';
 import { biometricAuthService } from '../services/BiometricAuthService';
 import { RegistrationSubmission, registerPasswordAccount, registrationErrorMessage } from '../services/RegistrationSubmission';
 import { AuthRequestState, useAuthRequestState } from './useAuthRequestState';
@@ -47,7 +48,8 @@ export function useRegisterViewModel({ navigation, onAuthenticated }: UseRegiste
     requestState.clearMessages();
   }, [requestState.clearMessages]);
 
-  const completeGoogleRegistration = useCallback(async (result: AuthSignInResponse) => {
+  const completeGoogleRegistration = useCallback(async (result: AuthSignInResponse, signal: AbortSignal) => {
+    if (signal.aborted) return;
     if (result.requiresOtp) {
       if (!result.otpChallengeId) {
         throw new AuthApiError('The sign-in challenge was not created. Please try again.', 200);
@@ -68,7 +70,7 @@ export function useRegisterViewModel({ navigation, onAuthenticated }: UseRegiste
     }
 
     await biometricAuthService.rememberAccount();
-    await onAuthenticated(result.token);
+    if (!signal.aborted) await onAuthenticated(result.token);
   }, [navigation, onAuthenticated]);
 
   const submit = useCallback(async (): Promise<RegistrationField | null> => {
@@ -88,12 +90,10 @@ export function useRegisterViewModel({ navigation, onAuthenticated }: UseRegiste
           (params) => navigation.replace('VerifyEmail', params),
         );
       } catch (error) {
-        if (error instanceof Error && error.name === 'AbortError') {
-          throw error;
-        }
-
-        throw new AuthApiError(registrationErrorMessage(error instanceof AuthApiError ? error.statusCode : 0),
-          error instanceof AuthApiError ? error.statusCode : 0);
+        if (authRequestWasCancelled(error, signal)) return;
+        const failure = authRequestFailure(error);
+        if (failure.status === 409) throw new AuthApiError(registrationErrorMessage(409), 409);
+        throw failure;
       }
     }));
 
@@ -111,15 +111,13 @@ export function useRegisterViewModel({ navigation, onAuthenticated }: UseRegiste
       try {
         result = await authApiClient.googleRegister({ idToken }, signal);
       } catch (error) {
-        if (error instanceof Error && error.name === 'AbortError') {
-          throw error;
-        }
-
-        const status = error instanceof AuthApiError ? error.statusCode : 0;
-        throw new AuthApiError(registrationErrorMessage(status), status);
+        if (authRequestWasCancelled(error, signal)) return;
+        const failure = authRequestFailure(error);
+        if (failure.status === 409) throw new AuthApiError(registrationErrorMessage(409), 409);
+        throw failure;
       }
 
-      await completeGoogleRegistration(result);
+      await completeGoogleRegistration(result, signal);
     }));
   }, [completeGoogleRegistration, requestState.runRequest, requestState.showErrorMessage, submission]);
 

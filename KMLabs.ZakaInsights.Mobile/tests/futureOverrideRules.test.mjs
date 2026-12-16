@@ -65,7 +65,7 @@ test('a failed cancellation does not remove a rule and an unavailable list retai
   await controller.activate();
   await assert.rejects(cancelFutureOverride(client, fuel, new AbortController().signal), /Cannot cancel rule/);
   await controller.refresh();
-  assert.equal(controller.getSnapshot().failure.kind, 'connection');
+  assert.equal(controller.getSnapshot().failure.kind, 'network');
   assert.deepEqual(controller.getSnapshot().data, fixture);
   await controller.refresh();
   assert.equal(controller.getSnapshot().failure, null);

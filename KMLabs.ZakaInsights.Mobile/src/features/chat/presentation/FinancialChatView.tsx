@@ -1,3 +1,12 @@
+import { ErrorNotice } from '../../../shared/feedback/ErrorNotice';
+import { financialChatProductName } from '../models/financialChatIdentity';
+import { canPasteChatImage, pasteChatImage } from '../services/pasteChatImage';
+import { useFocusEffect } from '@react-navigation/native';
+import { LegacyAssistantText } from './LegacyAssistantText';
+import { ChatIconButton } from './ChatIconButton';
+import { ChatDictationOverlay } from './ChatDictationOverlay';
+import { appendChatDictation, planChatDictation } from '../models/chatDictation';
+import { ControlIcon } from '../../../shared/components/ControlIcon';
 import { SavedConversationsView } from './SavedConversationsView';
 import { savedTranscriptTurns } from '../viewmodels/savedFinancialChat';
 import type { SavedFinancialChat } from '../models/SavedFinancialChat';
@@ -6,14 +15,16 @@ import { pickChatAttachments } from '../services/pickChatAttachments';
 import type { ChatAttachment } from '../models/ChatAttachment';
 import { maximumChatImages } from '../viewmodels/chatAttachments';
 import { StructuredChatAnswer } from './StructuredChatAnswer';
-import type { FinancialDestination } from '../models/FinancialChatAnswer';
+import type { FinancialChatRecordDestination, FinancialDestination } from '../models/FinancialChatAnswer';
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { Image, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, AppState, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { ActionButton } from '../../../shared/components/ActionButton';
 import { ConfirmationSheet } from '../../../shared/components/ConfirmationSheet';
 import { Panel } from '../../../shared/components/Panel';
 import { Screen } from '../../../shared/components/Screen';
-import { ScreenHeader } from '../../../shared/components/ScreenHeader';
+import { ChatTopBar } from './ChatTopBar';
+import * as SecureStore from 'expo-secure-store';
+import { Toggle } from '../../../shared/components/Toggle';
 import { SheetAction } from '../../../shared/components/SheetAction';
 import { TextField } from '../../../shared/components/TextField';
 import { FeedbackNotice } from '../../../shared/feedback/FeedbackNotice';
@@ -22,16 +33,71 @@ import { useLoadRefreshControl } from '../../../shared/feedback/useLoadRefreshCo
 import { useAppTheme } from '../../../theme/AppThemeProvider';
 import { spacing, typography } from '../../../theme/layoutTokens';
 import type { FinancialChatClient } from '../services/FinancialChatClient';
-import { FinancialConversation } from '../viewmodels/FinancialConversation';
+import { financialConversationSession } from '../viewmodels/financialConversationSession';
+import { resolveFinancialChatOpening } from '../viewmodels/resolveFinancialChatOpening';
 
+const activityPreferenceKey = 'financial_chat_show_activity';
 const prompts = ['Where did my money go last month?', 'How is my budget doing?', 'Compare my last two months of spending.'];
 
-export function FinancialChatView({ client, onBack, onRelated }: { client: FinancialChatClient; onBack: () => void; onRelated: (destination: FinancialDestination) => void }) {
+export function FinancialChatView({ client, onRelated, onOpenRecord }: { client: FinancialChatClient; onRelated: (destination: FinancialDestination) => void;
+  onOpenRecord?: (destination: FinancialChatRecordDestination) => Promise<boolean> }) {
   const { colors } = useAppTheme();
-  const conversation = useMemo(() => new FinancialConversation((prompt, session, signal, attachments) => client.send(prompt, session, signal, attachments)), [client]);
+  const [showActivity, setShowActivity] = useState(false);
+  const [assistantName, setAssistantName] = useState(financialChatProductName);
+
+  useEffect(() => {
+    const request = new AbortController();
+    setAssistantName(financialChatProductName);
+    void client.getIdentity(request.signal).then((name) => {
+      if (!request.signal.aborted) setAssistantName(name);
+    }).catch(() => {});
+    return () => request.abort();
+  }, [client]);
+  const { conversation, activity: showActivityRef } = useMemo(() => financialConversationSession(client), [client]);
+  useFocusEffect(useCallback(() => {
+    const controller = new AbortController();
+    void client.getFollowUpMode(controller.signal).then((mode) => {
+      if (!controller.signal.aborted) conversation.followUpMode(mode);
+    }).catch(() => {});
+    return () => controller.abort();
+  }, [client, conversation]));
+
+  useEffect(() => {
+    let active = true;
+    void SecureStore.getItemAsync(activityPreferenceKey).then((value) => {
+      if (!active) return;
+      showActivityRef.current = value === 'true';
+      setShowActivity(showActivityRef.current);
+    }).catch(() => {});
+    return () => { active = false; };
+  }, []);
+
+  function toggleActivity(value: boolean) {
+    showActivityRef.current = value;
+    setShowActivity(value);
+    void SecureStore.setItemAsync(activityPreferenceKey, String(value)).catch(() => {});
+  }
   const turns = useSyncExternalStore(conversation.subscribe, conversation.snapshot, conversation.snapshot);
+  const pending = useSyncExternalStore(conversation.subscribe, conversation.pendingSnapshot, conversation.pendingSnapshot);
   const [draft, setDraft] = useState('');
+  const approvalFlight = useRef<AbortController | undefined>(undefined);
+  const [decidingApproval, setDecidingApproval] = useState(false);
+  useEffect(() => () => approvalFlight.current?.abort(), [client]);
+  const [dictationSeconds, setDictationSeconds] = useState<number | null>(null);
+  const [dictationOpen, setDictationOpen] = useState(false);
+  useEffect(() => {
+    const controller = new AbortController();
+    void client.getDictationMaximumSeconds(controller.signal).then((limit) => {
+      if (!controller.signal.aborted) setDictationSeconds(limit);
+    }).catch(() => { if (!controller.signal.aborted) setDictationSeconds(null); });
+    return () => controller.abort();
+  }, [client]);
   const [images, setImages] = useState<ChatAttachment[]>([]);
+  const currentDraft = useRef(draft);
+  currentDraft.current = draft;
+  const currentImages = useRef(images);
+  currentImages.current = images;
+  const dictationStartImages = useRef<readonly ChatAttachment[] | null>(null);
   const [attachOpen, setAttachOpen] = useState(false);
   const [picking, setPicking] = useState(false);
   const [attachError, setAttachError] = useState<string>();
@@ -39,20 +105,114 @@ export function FinancialChatView({ client, onBack, onRelated }: { client: Finan
   const [previewFailed, setPreviewFailed] = useState(false);
   const pickerFlight = useRef(false);
   const [historyOpen, setHistoryOpen] = useState(false);
+  const currentHistoryOpen = useRef(historyOpen);
+  currentHistoryOpen.current = historyOpen;
+  const openingIntent = useRef(0);
+  const [openingRetry, setOpeningRetry] = useState(0);
+  const [openingChat, setOpeningChat] = useState(false);
+  const [openingError, setOpeningError] = useState(false);
   const [activeSaved, setActiveSaved] = useState<{ id: string; title: string }>();
   const [newChat, setNewChat] = useState(false);
   const scroll = useRef<ScrollView>(null);
   const last = turns[turns.length - 1];
   const waiting = last?.state === 'waiting';
-  const needsAction = last?.state === 'failed' || last?.state === 'stopped';
+  const restricted = last?.state === 'failed' && (last.statusCode === 401 || last.statusCode === 403);
+  const needsAction = (last?.state === 'failed' || last?.state === 'stopped') && !last.writeRetryBlocked;
   const getSettings = useCallback((signal: AbortSignal) => client.getHistoryAvailability(signal), [client]);
   const settings = useLoadBoundary('chat-preferences', getSettings);
   const refresh = () => { void settings.refresh(); };
   const refreshControl = useLoadRefreshControl(settings.activity, refresh);
-  useEffect(() => () => { conversation.stop(); }, [conversation]);
+  const clearPreviews = useCallback(() => { conversation.clearSentPreviews(); setPreview(undefined); }, [conversation]);
+  useFocusEffect(useCallback(() => clearPreviews, [clearPreviews]));
+  useFocusEffect(useCallback(() => {
+    const controller = new AbortController();
+    const intent = openingIntent.current;
+    const safe = () => {
+      const currentTurns = conversation.snapshot();
+      const tail = currentTurns[currentTurns.length - 1];
+      return intent === openingIntent.current && !currentDraft.current.trim() && !currentImages.current.length
+        && !currentTurns.length && !conversation.pendingSnapshot().length && !currentHistoryOpen.current && !pickerFlight.current && !dictationStartImages.current && (!tail || tail.state === 'answered');
+    };
+    if (!safe()) return () => controller.abort();
+    setOpeningChat(true);
+    setOpeningError(false);
+    void resolveFinancialChatOpening(client, controller.signal, safe).then((outcome) => {
+      if (controller.signal.aborted || !safe()) return;
+      if (outcome.type === 'new') {
+        conversation.newChat();
+        setActiveSaved(undefined);
+      } else if (outcome.type === 'last' && conversation.resume(outcome.chat.sessionId, savedTranscriptTurns(outcome.chat))) {
+        setActiveSaved({ id: outcome.chat.sessionId, title: outcome.chat.title });
+      } else if (outcome.type === 'error') {
+        setOpeningError(true);
+      }
+    }).finally(() => {
+      if (!controller.signal.aborted) setOpeningChat(false);
+    });
+    return () => { controller.abort(); setOpeningChat(false); };
+  }, [client, conversation, openingRetry]));
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (state) => { if (state !== 'active') clearPreviews(); });
+    return () => sub.remove();
+  }, [clearPreviews]);
+
+  async function decideApproval(approve: boolean) {
+    const approval = last?.approval;
+    if (!approval || approvalFlight.current || approval.sessionId !== conversation.activeSessionId()) return;
+    if (Date.parse(approval.expiresAt) <= Date.now()) {
+      conversation.finishApproval(approval.id, 'This proposal expired. Ask again for a new proposal.');
+      return;
+    }
+    const controller = new AbortController();
+    approvalFlight.current = controller;
+    setDecidingApproval(true);
+    try {
+      const result = await client.decideWriteWithDestination(approval.id, approval.sessionId, approve, controller.signal);
+      if (!controller.signal.aborted) conversation.finishApproval(approval.id, result.status === 'applied' ? 'Change applied.'
+        : result.status === 'rejected' ? 'Change rejected.' : 'This proposal is no longer available. Ask again for a new proposal.',
+        result.destination ? [result.destination] : []);
+    } catch {
+      if (!controller.signal.aborted) conversation.finishApproval(approval.id, 'Couldn’t confirm the outcome. Check the record before trying again.');
+    } finally {
+      approvalFlight.current = undefined;
+      if (!controller.signal.aborted) setDecidingApproval(false);
+    }
+  }
+
+  async function decideGroup(approve: boolean) {
+    const group = last?.approvalGroup;
+    if (!group || approvalFlight.current || group.sessionId !== conversation.activeSessionId()) return;
+    if (group.items.some(item => Date.parse(item.expiresAt) <= Date.now())) {
+      conversation.finishApprovalGroup(group.id, 'This group expired. Ask again for a new proposal.');
+      return;
+    }
+    const controller = new AbortController();
+    approvalFlight.current = controller;
+    setDecidingApproval(true);
+    try {
+      const outcome = await client.decideWriteGroup(group.id, group.sessionId, group.items.map(item => item.id), approve, controller.signal);
+      if (controller.signal.aborted) return;
+      const results = outcome.items.map(item => {
+        const proposal = group.items.find(value => value.id === item.id);
+        const status = item.status === 'applied' ? 'Applied' : item.status === 'rejected' ? 'Rejected'
+          : item.status === 'unavailable' ? 'Not applied' : 'Outcome unknown; check record';
+        return `${proposal?.operation ?? 'Operation'} (${proposal?.target ?? 'record'}): ${status}`;
+      });
+      conversation.finishApprovalGroup(group.id, outcome.decision === 'accepted' ? 'Group approved. Check each operation’s result.'
+        : outcome.decision === 'rejected' ? 'Group rejected. No changes were applied.' : 'This group is no longer available.', results,
+        outcome.items.flatMap(item => item.status === 'applied' && item.destination ? [item.destination] : []));
+    } catch {
+      if (!controller.signal.aborted) conversation.finishApprovalGroup(group.id, 'Couldn’t confirm the group outcome. Check the records before trying again.');
+    } finally {
+      approvalFlight.current = undefined;
+      if (!controller.signal.aborted) setDecidingApproval(false);
+    }
+  }
 
   function send() {
-    if ((!draft.trim() && !images.length) || waiting || needsAction || pickerFlight.current) return;
+    if (approvalFlight.current) return;
+    if ((!draft.trim() && !images.length) || !conversation.canSubmit() || needsAction || pickerFlight.current) return;
+    ++openingIntent.current;
     const message = draft;
     setDraft('');
     void conversation.submit(message, images);
@@ -78,7 +238,27 @@ export function FinancialChatView({ client, onBack, onRelated }: { client: Finan
     }
   }
 
+  async function paste() {
+    if (pickerFlight.current || images.length >= maximumChatImages || !canPasteChatImage) return;
+    pickerFlight.current = true;
+    setPicking(true);
+    setAttachOpen(false);
+    setAttachError(undefined);
+    try {
+      const image = await pasteChatImage();
+      if (image) setImages((current) => current.length < maximumChatImages ? [...current, image] : current);
+      else setAttachError('No supported image was pasted. Copy an image up to 4 MiB and try again.');
+    } catch {
+      setAttachError('Couldn’t paste an image. Check clipboard permission or choose a file.');
+    } finally {
+      pickerFlight.current = false;
+      setPicking(false);
+    }
+  }
+
   function openSaved(chat: SavedFinancialChat) {
+    ++openingIntent.current;
+    dictationStartImages.current = null;
     if (!conversation.resume(chat.sessionId, savedTranscriptTurns(chat))) return;
     setActiveSaved({ id: chat.sessionId, title: chat.title });
     setDraft('');
@@ -87,17 +267,47 @@ export function FinancialChatView({ client, onBack, onRelated }: { client: Finan
     setHistoryOpen(false);
   }
 
+  function finishDictation(text: string, autoSend: boolean) {
+    const start = dictationStartImages.current;
+    dictationStartImages.current = null;
+    setDictationOpen(false);
+    if (!start) return;
+    const attachments = currentImages.current;
+    const unchanged = attachments.length === start.length && attachments.every((image, index) => image === start[index]);
+    const beforeTurns = conversation.snapshot();
+    const lastBefore = beforeTurns[beforeTurns.length - 1];
+    const eligible = unchanged && (!lastBefore || lastBefore.state === 'answered') && !pickerFlight.current;
+    const plan = planChatDictation(currentDraft.current, text, autoSend, eligible);
+    if (!plan) return;
+    if (plan.send) {
+      void conversation.submit(plan.text, attachments);
+      if (conversation.snapshot() !== beforeTurns) {
+        setDraft('');
+        setImages([]);
+        setAttachError(undefined);
+        return;
+      }
+    }
+    setDraft((latest) => appendChatDictation(latest, text));
+  }
+
   if (historyOpen) return <SavedConversationsView client={client} onBack={() => setHistoryOpen(false)} onOpen={openSaved}
     onNew={() => { setHistoryOpen(false); setNewChat(true); }}
     onRename={(id, title) => setActiveSaved((active) => active?.id === id ? { id, title } : active)}
-    onDelete={(id) => { if (activeSaved?.id === id) { setActiveSaved(undefined); conversation.newChat(); } }} />;
+    onDelete={(id) => { if (activeSaved?.id === id) { setActiveSaved(undefined); conversation.newChat(); } }}
+    onHistoryReconciled={(removed) => {
+      const id = activeSaved?.id ?? conversation.activeSessionId();
+      if (id && removed.has(id)) {
+        setActiveSaved(undefined);
+        conversation.newChat();
+      }
+    }} />;
 
   return (
-    <Screen backdrop="home" scroll={false} header={<ScreenHeader title={activeSaved?.title || "Financial chat"}
-      subtitle="Ask about your ZakaInsights data" onBack={onBack}
-      action={<View style={styles.actions}>
-        {settings.data === true ? <ActionButton label="Saved chats" variant="secondary" disabled={waiting || picking} onPress={() => setHistoryOpen(true)} /> : null}
-        {turns.length || draft || images.length ? <ActionButton label="New chat" variant="secondary" disabled={picking} onPress={() => setNewChat(true)} /> : null}
+    <Screen backdrop="home" scroll={false} header={<ChatTopBar title={activeSaved?.title || 'Chat'}
+      actions={<View style={styles.actions}>
+        <ChatIconButton label="New chat" icon="plus" disabled={picking || waiting || pending.length > 0} onPress={() => { ++openingIntent.current; setNewChat(true); }} />
+        {settings.data === true ? <ChatIconButton label="Saved chats" icon="history" disabled={waiting || picking || pending.length > 0 || conversation.needsReconciliation()} onPress={() => { ++openingIntent.current; clearPreviews(); setHistoryOpen(true); }} /> : null}
       </View>} />}
       footer={<View style={{ gap: spacing.xs }}>
         {attachError ? <FeedbackNotice title={attachError} compact /> : null}
@@ -107,46 +317,111 @@ export function FinancialChatView({ client, onBack, onRelated }: { client: Finan
             <ActionButton label={'Remove image ' + (index + 1)} variant="secondary" disabled={picking} onPress={() => setImages((rows) => rows.filter((_, i) => index !== i))} />
           </View>)}
         </ScrollView> : null}
-        <View style={styles.composer}>
-        <ActionButton label="Attach" variant="secondary" disabled={waiting || needsAction || picking || images.length >= maximumChatImages} busy={picking}
-          onPress={() => setAttachOpen(true)} />
-        <View style={styles.input}><TextField label="Message" placeholder="Ask about your finances" value={draft} multiline
-          disabled={waiting || needsAction} onChangeText={setDraft} inputStyle={styles.textInput} /></View>
-        <ActionButton label={waiting ? 'Stop' : 'Send'} icon={waiting ? 'close' : undefined} disabled={!waiting && ((!draft.trim() && !images.length) || needsAction || picking)}
-          onPress={waiting ? conversation.stop : send} />
+        <View style={[styles.composer, { backgroundColor: colors.surface, borderColor: colors.softBorder }]}>
+          <ChatIconButton label="Attach images" icon="paperclip" disabled={needsAction || picking || images.length >= maximumChatImages}
+            onPress={() => setAttachOpen(true)} />
+          {dictationSeconds !== null ? <ChatIconButton label="Record voice message" icon="microphone" disabled={waiting || needsAction || picking}
+            onPress={() => { dictationStartImages.current = [...currentImages.current]; setDictationOpen(true); }} /> : null}
+          <View style={styles.input}><TextField accessibilityLabel="Message" placeholder={`Ask ${assistantName} a question…`} value={draft} multiline
+            disabled={needsAction} onChangeText={(text) => { ++openingIntent.current; currentDraft.current = text; setDraft(text); }} inputStyle={styles.textInput} /></View>
+          {waiting ? <ChatIconButton label="Stop response" icon="stop" onPress={conversation.stop} /> : null}
+          <ChatIconButton label={waiting ? 'Send follow-up' : 'Send message'} icon="arrow-up" primary
+            disabled={(!draft.trim() && !images.length) || !conversation.canSubmit() || needsAction || picking} onPress={send} />
       </View></View>}>
       <ScrollView ref={scroll} refreshControl={refreshControl} contentContainerStyle={styles.stack}
         keyboardShouldPersistTaps="handled" onContentSizeChange={() => { if (turns.length) scroll.current?.scrollToEnd(); }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm }}>
+          <Text style={[typography.caption, { color: colors.muted }]}>Show assistant activity</Text>
+          <Toggle accessibilityLabel="Show assistant activity" accessibilityHint={`Show what ${assistantName} is checking as it responds`}
+            value={showActivity} onValueChange={toggleActivity} />
+        </View>
+        {conversation.needsReconciliation() ? <FeedbackNotice title="Check the previous response"
+          message="Chat could not confirm that the last request stopped."
+          actionLabel="Check status" onAction={conversation.stop} /> : null}
+        {pending.length ? <Panel style={styles.stack}>
+          <Text accessibilityRole="header" style={[typography.contentHeading, { color: colors.text }]}>Queued follow-ups</Text>
+          {pending.map((item) => <View key={item.id} style={styles.stack}>
+            <Text style={[typography.body, { color: colors.text }]}>{item.message || 'Image message'}
+              {item.images?.length ? ' · ' + item.images.length + ' attachment(s)' : ''}</Text>
+            <ActionButton label="Remove follow-up" variant="secondary" onPress={() => conversation.removePending(item.id)} />
+          </View>)}
+          {!waiting && !conversation.needsReconciliation() ? <ActionButton label="Resume queue" variant="secondary"
+            onPress={conversation.resumePending} /> : null}
+        </Panel> : null}
+        {openingChat ? <FeedbackNotice title="Opening chat…" tone="info" busy compact /> : null}
+        {openingError ? <FeedbackNotice title="Couldn’t reopen your last chat" tone="warning" actionLabel="Try again" onAction={() => setOpeningRetry((value) => value + 1)} /> : null}
         {settings.data === false ? <FeedbackNotice title="Chat history is not retained" tone="info"
           message="This conversation is available in the current chat." /> : null}
-        {settings.failure ? <FeedbackNotice title="Couldn’t check chat history settings" tone="info"
+        {settings.failure ? <FeedbackNotice title="Couldn’t check chat history settings" tone="warning"
           actionLabel="Try again" onAction={refresh} /> : null}
-        {!turns.length ? <Panel style={styles.stack}>
+        {restricted ? <FeedbackNotice title="Chat is unavailable for this account"
+          message="Your message is still here. You can go back to More or edit the draft." variant="panel" /> : null}
+        {!turns.length ? <View style={styles.stack}>
+          <ControlIcon name="chat" color={colors.muted} />
           <Text accessibilityRole="header" style={[typography.contentHeading, { color: colors.text }]}>What would you like to know?</Text>
-          {prompts.map((prompt) => <SheetAction key={prompt} label={prompt} icon="info" onPress={() => setDraft(prompt)} />)}
-        </Panel> : null}
+          <Text style={[typography.body, { color: colors.muted }]}>Ask {assistantName} about your accounts, spending, transactions, or financial patterns.</Text>
+          {prompts.map((prompt) => <SheetAction key={prompt} label={prompt} icon="chat" onPress={() => { ++openingIntent.current; currentDraft.current = prompt; setDraft(prompt); }} />)}
+        </View> : null}
         {turns.map((turn) => <View key={turn.id} style={styles.stack}>
           {!turn.assistantOnly ? <Panel style={styles.user}><Text style={[typography.caption, { color: colors.muted }]}>You</Text>
             {turn.message ? <Text selectable style={[typography.body, { color: colors.text }]}>{turn.message}</Text> : null}
-            {(turn.imageNames ?? turn.images?.map(({ fileName }) => fileName))?.map((name, i) =>
-              <Text key={i} style={[typography.caption, { color: colors.muted }]}>{name}</Text>)}</Panel> : null}
-          {turn.state === 'answered' && turn.response ? <StructuredChatAnswer answer={turn.response} onOpen={onRelated} /> : null}
-          {turn.state === 'waiting' ? <FeedbackNotice title="Waiting for a response…" tone="info" /> : null}
+            {(turn.imageNames ?? turn.images?.map(({ fileName }) => fileName))?.map((name, i) => {
+              const current = (turn.previewImages ?? turn.images)?.[i];
+              return current ? <Pressable key={i} accessibilityRole="button" accessibilityLabel={'Preview ' + name}
+                onPress={() => { setPreviewFailed(false); setPreview(current); }}>
+                <Image source={{ uri: 'data:' + current.mediaType + ';base64,' + current.data }} resizeMode="cover"
+                  accessibilityIgnoresInvertColors style={styles.thumbnail} />
+              </Pressable> : <Text key={i} style={[typography.caption, { color: colors.muted }]}>{name} · Preview unavailable</Text>;
+            })}</Panel> : null}
+          {(turn.state === 'answered' || turn.state === 'interrupted' || turn.state === 'stopped') && turn.response ? <StructuredChatAnswer assistantName={assistantName} answer={turn.response} onOpen={onRelated} onOpenRecord={onOpenRecord} /> : null}
+          {turn.id === last?.id && turn.approval ? <Panel style={styles.stack}>
+            <FeedbackNotice title={turn.approval.operation} message={turn.approval.target} tone="warning" />
+            {turn.approval.changes.map((change, index) => <Text key={index} style={[typography.body, { color: colors.text }]}>{change}</Text>)}
+            <Text style={[typography.caption, { color: colors.muted }]}>Review the exact change before approving. The proposal lasts five minutes.</Text>
+            <ActionButton label="Approve change" disabled={decidingApproval} busy={decidingApproval} onPress={() => { void decideApproval(true); }} />
+            <ActionButton label="Reject" variant="secondary" disabled={decidingApproval} onPress={() => { void decideApproval(false); }} />
+          </Panel> : null}
+          {turn.id === last?.id && turn.approvalGroup ? <Panel style={styles.stack}>
+            <FeedbackNotice title={`Review all ${turn.approvalGroup.items.length} changes`}
+              message="Approved operations run separately and can succeed or fail independently." tone="warning" />
+            {turn.approvalGroup.items.map(item => <View key={item.id} style={styles.stack}>
+              <Text style={[typography.contentHeading, { color: colors.text }]}>{item.operation} · {item.target}</Text>
+              {item.changes.map((change, index) => <Text key={index} style={[typography.body, { color: colors.text }]}>{change}</Text>)}
+            </View>)}
+            <ActionButton label="Approve all" disabled={decidingApproval} busy={decidingApproval} onPress={() => { void decideGroup(true); }} />
+            <ActionButton label="Reject all" variant="secondary" disabled={decidingApproval} onPress={() => { void decideGroup(false); }} />
+          </Panel> : null}
+          {turn.groupApprovalResults?.map((message, index) => <FeedbackNotice key={index} title={message} tone="info" />)}
+          {turn.approvalStatus ? <FeedbackNotice title={turn.approvalStatus} tone="info" /> : null}
+          {turn.legacyAssistantText ? <LegacyAssistantText value={turn.legacyAssistantText} /> : null}
+          {turn.state === 'waiting' ? <Panel style={styles.stack}>
+            <View style={styles.actions} accessibilityLiveRegion="polite">
+              <ActivityIndicator color={colors.muted} size="small" />
+              <Text style={[typography.contentHeading, { color: colors.text }]}>{(showActivity && turn.activityText) || 'Preparing your answer…'}</Text>
+            </View>
+            <Text style={[typography.caption, { color: colors.muted }]}>You can stop waiting for this response.</Text>
+          </Panel> : null}
+          {turn.state === 'interrupted' ? <FeedbackNotice title="Interrupted by your follow-up" tone="info" /> : null}
           {turn.state === 'failed' || turn.state === 'stopped' ? <>
-            <FeedbackNotice title={turn.state === 'stopped' ? 'Stopped waiting' : turn.statusCode === 403 || turn.statusCode === 401
-              ? 'Financial chat is unavailable for this account' : turn.statusCode === 0 ? 'Connection unavailable' : 'Couldn’t get a response'}
-              message={turn.state === 'stopped' || turn.statusCode === 0 || turn.statusCode == null
-                ? 'No reply was received. Retrying sends this message again.' : 'Your message is still here.'} />
+            {turn.state === 'stopped' ? <FeedbackNotice title="Stopped waiting" message="No reply was received."
+              tone="info" /> : <ErrorNotice error={turn.error ?? { statusCode: turn.statusCode }}
+              title="Couldn’t get a response" detail="Your message is still here." />}
+            {turn.state === 'failed' && turn.traceReference && !turn.error?.referenceId ? (
+              <Text selectable style={[typography.caption, { color: colors.muted }]}>Support reference: {turn.traceReference}</Text>
+            ) : null}
             <View style={styles.actions}>
-              <ActionButton label="Retry" variant="secondary" onPress={() => void conversation.retry()} />
-              <ActionButton label="Edit message" variant="secondary" onPress={() => { setImages(turn.images ?? []); setDraft(conversation.edit() ?? draft); }} />
+              <ActionButton label="Retry" variant="secondary" disabled={turn.writeRetryBlocked || conversation.needsReconciliation() || turn.error?.kind === 'sessionExpired' || turn.error?.kind === 'forbidden'} onPress={() => void conversation.retry()} />
+              <ActionButton label="Edit message" variant="secondary" disabled={conversation.needsReconciliation()} onPress={() => { setImages(turn.images ?? []); setDraft(conversation.edit() ?? draft); }} />
             </View>
           </> : null}
         </View>)}
       </ScrollView>
+      {dictationOpen && dictationSeconds !== null ? <ChatDictationOverlay maximumSeconds={dictationSeconds} client={client}
+        onClose={() => { dictationStartImages.current = null; setDictationOpen(false); }} onTranscribed={finishDictation} /> : null}
       <BottomSheet visible={attachOpen} title="Attach images" subtitle="Up to 3 images, 4 MiB each." onClose={() => setAttachOpen(false)}
         footer={<ActionButton label="Cancel" variant="secondary" onPress={() => setAttachOpen(false)} />}>
         <SheetAction icon="upload" label="Choose images" hint="PNG, JPEG, WebP or GIF" onPress={() => { void pick(); }} />
+        {canPasteChatImage ? <SheetAction icon="paperclip" label="Paste image" hint="Import an image you copied" onPress={() => { void paste(); }} /> : null}
       </BottomSheet>
       {preview ? <BottomSheet visible title="Image preview" subtitle={preview.fileName} onClose={() => setPreview(undefined)}
         footer={<ActionButton label="Done" onPress={() => setPreview(undefined)} />}>
@@ -161,7 +436,8 @@ export function FinancialChatView({ client, onBack, onRelated }: { client: Finan
 }
 
 const styles = StyleSheet.create({
-  stack: { gap: spacing.md, paddingBottom: spacing.sm }, composer: { flexDirection: 'row', gap: spacing.sm, alignItems: 'center' },
+  stack: { gap: spacing.md, paddingBottom: spacing.sm }, composer: { flexDirection: 'row', gap: spacing.xs, alignItems: 'flex-end', borderWidth: 1, borderRadius: 14, padding: spacing.xs },
   input: { flexGrow: 1, flexShrink: 1, minWidth: 0 }, textInput: { minHeight: 40, maxHeight: 96 },
+  thumbnail: { width: 94, height: 76, borderRadius: 8 },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }, user: { alignSelf: 'flex-end', gap: spacing.xs, maxWidth: '92%' },
 });

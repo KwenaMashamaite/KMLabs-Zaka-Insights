@@ -3,7 +3,9 @@ import { classifyLoadFailure, LoadFailure } from '../../../shared/feedback/LoadC
 import { TransactionRecord } from '../models/TransactionApiTypes';
 import { ITransactionsApiClient } from '../services/ITransactionsApiClient';
 import { providerCategoryOptions } from './transactionCategoryOperations';
-import { absoluteAmountFor, monthEnd, monthStart } from './transactionFormatting';
+import type { TransactionSplit } from '../models/TransactionSplit';
+import { loadSplitEditorData, TransactionSplitLoadError } from './transactionSplitLoading';
+import { absoluteAmountFor } from './transactionFormatting';
 import { newSplitLine, removeSplitLine, replaceSplitLine, splitBalance, splitDraftRequest, splitLineRequest, SplitDraftLine } from './transactionSplitDraft';
 import { useTransactionRequestState } from './useTransactionRequestState';
 
@@ -13,14 +15,17 @@ interface LoadedSplit {
   existing: SplitDraftLine[];
 }
 
-export function useSplitTransactionViewModel(client: ITransactionsApiClient, transaction: TransactionRecord) {
+export function useSplitTransactionViewModel(client: ITransactionsApiClient, transaction: TransactionRecord, snapshot?: TransactionSplit) {
   const [loaded, setLoaded] = useState<LoadedSplit | null>(null);
   const [children, setChildren] = useState<SplitDraftLine[]>([]);
   const [loadFailure, setLoadFailure] = useState<LoadFailure | null>(null);
+  const [isRefreshing, setIsRefreshing] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [splitConflict, setSplitConflict] = useState(false);
   const [writeFailure, setWriteFailure] = useState<LoadFailure | null>(null);
   const load = useTransactionRequestState();
   const write = useTransactionRequestState();
+  const refreshInFlight = useRef(false);
   const nextDraftKey = useRef(0);
   const writing = useRef(false);
   const parent = loaded?.parent;
@@ -28,50 +33,23 @@ export function useSplitTransactionViewModel(client: ITransactionsApiClient, tra
   const balance = splitBalance(children, parentAmount);
   const request = splitDraftRequest(children, parentAmount);
 
-  const reload = useCallback(async () => {
+  const reload = useCallback(async (initial = false) => {
     setLoadError(null);
     setLoadFailure(null);
     await load.run(async (signal) => {
       try {
-        const [result, ruleOptions] = await Promise.all([
-          client.queryTransactions([{
-            provider: transaction.provider,
-            filter: {
-              accountNumbers: [transaction.accountNumber],
-              fromDate: monthStart(transaction.date.slice(0, 7)),
-              toDate: monthEnd(transaction.date.slice(0, 7)),
-              sort: { sortBy: 1, direction: 1 },
-            },
-          }], signal),
-          client.getCategoryRuleOptions(signal),
-        ]);
+        const [split, ruleOptions] = await loadSplitEditorData(client, transaction, signal, initial, snapshot);
         if (signal.aborted) {
           return;
         }
 
-        const records = result.transactions.filter((item) =>
-          item.provider.toLowerCase() === transaction.provider.toLowerCase() && item.accountNumber === transaction.accountNumber);
-        const selectedParentId = transaction.parentTransactionId ?? transaction.id;
-        const selectedParent = records.find((item) => item.id === selectedParentId && item.parentTransactionId == null)
-          ?? (!transaction.isSplitParent && transaction.parentTransactionId == null ? transaction : undefined);
-        if (!selectedParent) {
-          setLoadError('The imported parent transaction could not be found.');
-          return;
-        }
-        const existing = records
-          .filter((item) => item.parentTransactionId === selectedParent.id)
-          .sort((left, right) => left.id - right.id)
-          .map((item): SplitDraftLine => ({
-            key: 'saved-' + item.id, transactionId: item.id,
-            description: item.descriptionOverride || item.description,
-            amount: absoluteAmountFor(item).toFixed(2),
-            category: item.categoryOverride || item.category,
-          }));
-        if ((transaction.parentTransactionId != null && !existing.some((line) => line.transactionId === transaction.id))
-          || (selectedParent.isSplitParent && existing.length < 2)) {
-          setLoadError('The saved split lines could not be loaded.');
-          return;
-        }
+        const selectedParent = split.parent;
+        const existing = split.lines.map((item): SplitDraftLine => ({
+          key: 'saved-' + item.id, transactionId: item.id,
+          description: item.descriptionOverride || item.description,
+          amount: absoluteAmountFor(item).toFixed(2),
+          category: item.categoryOverride || item.category,
+        }));
         if (!selectedParent.isSplitParent && existing.length === 0 && absoluteAmountFor(selectedParent) < 0.02) {
           setLoadError('This transaction is too small to split into two positive amounts.');
           return;
@@ -86,21 +64,48 @@ export function useSplitTransactionViewModel(client: ITransactionsApiClient, tra
         nextDraftKey.current = 3;
       } catch (error) {
         if (!signal.aborted) {
-          setLoadFailure(classifyLoadFailure(error));
+          if (error instanceof TransactionSplitLoadError) {
+            setLoadError(error.message);
+          } else {
+            setLoadFailure(classifyLoadFailure(error));
+          }
         }
         throw error;
       }
     });
-  }, [client, load.run, transaction]);
+  }, [client, load.run, transaction, snapshot]);
 
-  useEffect(() => { void reload(); }, [reload]);
+  useEffect(() => { void reload(true); }, [reload]);
+
+  const draftChanged = Boolean(loaded && (loaded.existing.length ? (
+    children.length !== loaded.existing.length || children.some((line, index) => {
+      const saved = loaded.existing[index];
+      return !saved || line.key !== saved.key || line.description !== saved.description
+        || line.amount !== saved.amount || line.category !== saved.category;
+    })
+  ) : children.length !== 2 || children.some((line) => line.description || line.amount || line.category)));
+
+  async function refresh() {
+    if (draftChanged || writing.current || load.isLoading || refreshInFlight.current) {
+      return;
+    }
+    refreshInFlight.current = true;
+    setIsRefreshing(true);
+    try {
+      await reload();
+    } finally {
+      refreshInFlight.current = false;
+      setIsRefreshing(false);
+    }
+  }
 
   async function runWrite(operation: (signal: AbortSignal) => Promise<unknown>): Promise<boolean> {
-    if (writing.current) {
+    if (writing.current || refreshInFlight.current) {
       return false;
     }
     writing.current = true;
     setWriteFailure(null);
+    setSplitConflict(false);
     try {
       return await write.run(async (signal) => {
         try {
@@ -108,7 +113,11 @@ export function useSplitTransactionViewModel(client: ITransactionsApiClient, tra
           return !signal.aborted;
         } catch (error) {
           if (!signal.aborted) {
-            setWriteFailure(classifyLoadFailure(error));
+            if (typeof error === 'object' && error !== null && 'statusCode' in error && error.statusCode === 409) {
+              setSplitConflict(true);
+            } else {
+              setWriteFailure(classifyLoadFailure(error));
+            }
           }
           throw error;
         }
@@ -125,10 +134,11 @@ export function useSplitTransactionViewModel(client: ITransactionsApiClient, tra
 
   return {
     parent, parentAmount, balance, children, categoryOptions: loaded?.categoryOptions ?? [],
-    isLoading: load.isLoading || (!loaded && !loadFailure && !loadError),
+    isLoading: (load.isLoading && !isRefreshing) || (!loaded && !loadFailure && !loadError && !isRefreshing),
+    isRefreshing, refresh, draftChanged,
     isSaving: write.isLoading, canSave: Boolean(parent && request),
-    loadFailure, loadError, writeFailure, reload, changedLineFits,
-    clearWriteFailure: () => setWriteFailure(null),
+    loadFailure, loadError, writeFailure, splitConflict, reload, changedLineFits,
+    clearWriteFailure: () => { setWriteFailure(null); setSplitConflict(false); },
     addChild: () => {
       const key = 'draft-' + nextDraftKey.current++;
       setChildren((current) => [...current, newSplitLine(key)]);
@@ -136,7 +146,7 @@ export function useSplitTransactionViewModel(client: ITransactionsApiClient, tra
     removeChild: (key: string) => setChildren((current) => removeSplitLine(current, key)),
     setChild: (line: SplitDraftLine) => setChildren((current) => replaceSplitLine(current, line, parentAmount)),
     save: () => parent && request
-      ? runWrite((signal) => client.saveSplit(parent.provider, parent.id, request, signal))
+      ? runWrite((signal) => client.saveSplit(parent.provider, parent.id, { ...request, expectUnsplit: !parent.isSplitParent }, signal))
       : Promise.resolve(false),
     saveLine: (line: SplitDraftLine) => {
       const values = splitLineRequest(line);

@@ -1,3 +1,4 @@
+import { SheetActionFooter } from '../../../shared/components/SheetActionFooter';
 import { usePreventRemove } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useEffect, useState } from 'react';
@@ -58,7 +59,7 @@ export function BudgetPeriodFormView({ budget, budgets, client, navigation }: Bu
 
   if (budget && model.readOnly) {
     return (
-      <Screen header={<ScreenHeader title="Budget period" eyebrow="Budgets" subtitle={formatLongMonth(budget.month)} onBack={navigation.goBack} />}>
+      <Screen header={<ScreenHeader title="Budget period" description="Review the committed dates and planned amount." eyebrow="Budgets" subtitle={formatLongMonth(budget.month)} onBack={navigation.goBack} />}>
         <View style={styles.stack}>
           <PeriodSummary amount={budget.amount} payDay={budget.payDay} />
           <FeedbackNotice title={budget.isFinalized ? 'Budget finalized' : 'Budget period committed'}
@@ -91,14 +92,15 @@ export function BudgetPeriodFormView({ budget, budgets, client, navigation }: Bu
 
   return (
     <Screen header={<ScreenHeader title={budget ? 'Edit budget period' : 'New budget period'} eyebrow="Budgets"
+      description={budget ? 'Update the dates and planned amount for this period.' : 'Choose the dates and amount to plan for.'}
       subtitle={formatLongMonth(model.fromMonth)} onBack={isSaving ? undefined : navigation.goBack} />}
       refreshControl={budget ? undefined : refreshControl}
-      footer={<View style={styles.actions}>
+      footer={<SheetActionFooter>
         <ActionButton label="Cancel" variant="secondary" disabled={isSaving} onPress={navigation.goBack} />
-        <ActionButton label={budget ? 'Save changes' : 'Continue'} style={styles.submit}
+        <ActionButton label={budget ? 'Save changes' : 'Continue'}
           busy={isSaving && !confirm} disabled={!model.canSave || !!saved}
           onPress={() => { Keyboard.dismiss(); if (budget) void save(); else setConfirm(true); }} />
-      </View>}>
+      </SheetActionFooter>}>
       <View style={styles.stack}>
         {!budget ? <>
           <SelectField label="Budget month" value={formatLongMonth(model.fromMonth)} disabled={isSaving} onPress={() => openMonth('from')} />

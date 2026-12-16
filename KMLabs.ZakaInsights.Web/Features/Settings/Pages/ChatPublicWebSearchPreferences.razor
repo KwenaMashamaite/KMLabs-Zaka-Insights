@@ -1,0 +1,73 @@
+@using KMLabs.ZakaInsights.DTOs.Settings
+@using KMLabs.ZakaInsights.Web.Clients
+@inject IZakaInsightsClient Client
+
+<div class="report-setting-panel">
+    <div class="settings-row">
+        <div>
+            <strong>Public web search</strong>
+            <span>Off by default and separate from financial research. When enabled, type /web followed by a public question. Leave out personal information and attachments.</span>
+        </div>
+        @if (_enabled is bool enabled)
+        {
+            <MudSwitch T="bool" Value="@enabled" ValueChanged="SaveAsync" Disabled="@_busy"
+                       Color="Color.Primary" aria-label="Enable public web search" />
+        }
+    </div>
+    @if (_error)
+    {
+        <MudAlert Severity="Severity.Error">Couldn’t confirm the public web search preference.</MudAlert>
+        <MudButton Variant="Variant.Text" Disabled="@_busy" OnClick="LoadAsync">Refresh preference</MudButton>
+    }
+</div>
+
+@code {
+    private const string Endpoint = "api/settings/ai/public-web-search";
+    private bool? _enabled;
+    private bool _busy;
+    private bool _error;
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        _busy = true;
+        _error = false;
+        try
+        {
+            _enabled = (await Client.GetAsync<FinancialChatPublicWebSearchSettings>(Endpoint)).Enabled;
+        }
+        catch
+        {
+            _error = true;
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task SaveAsync(bool enabled)
+    {
+        if (_busy)
+        {
+            return;
+        }
+
+        _busy = true;
+        _error = false;
+        try
+        {
+            _enabled = (await Client.PutAsync<FinancialChatPublicWebSearchSettings, FinancialChatPublicWebSearchSettings>(
+                Endpoint, new(enabled))).Enabled;
+        }
+        catch
+        {
+            _error = true;
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+}

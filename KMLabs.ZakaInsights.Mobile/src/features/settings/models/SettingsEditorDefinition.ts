@@ -1,4 +1,4 @@
-export type PreferencePath = 'financial' | 'notifications' | 'payslip-upload-reminders' | 'ai' | 'budget-document-delivery';
+export type PreferencePath = 'financial' | 'notifications' | 'payslip-upload-reminders' | 'ai' | 'ai/context' | 'ai/dictation' | 'ai/opening' | 'ai/follow-up' | 'ai/write-approval' | 'ai/write-decisions' | 'ai/public-web-search' | 'budget-document-delivery';
 export type PreferenceValues = Record<string, unknown>;
 
 export interface PreferenceField {
@@ -15,11 +15,13 @@ export interface PreferenceField {
 
 export interface SettingsEditorDefinition {
   title: string;
-  subtitle?: string;
+  description: string;
   notice?: string;
   showTimeZone?: boolean;
   path: PreferencePath;
   fields: PreferenceField[];
+  resolveFields?: (values: PreferenceValues) => PreferenceField[];
+  stateNotice?: (values: PreferenceValues) => string;
   locked?: (values: PreferenceValues) => string | undefined;
   toRequest?: (values: PreferenceValues) => unknown;
   savedMessage?: (values: PreferenceValues) => string;

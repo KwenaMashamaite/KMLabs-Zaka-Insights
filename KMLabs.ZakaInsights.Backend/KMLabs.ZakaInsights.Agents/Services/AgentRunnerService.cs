@@ -1,4 +1,7 @@
+using KMLabs.ZakaInsights.Agents.Options;
+using Microsoft.Extensions.Options;
 using KMLabs.ZakaInsights.Agents.Agents;
+using KMLabs.ZakaInsights.Agents.Approvals;
 using KMLabs.ZakaInsights.Agents.History;
 using KMLabs.ZakaInsights.Agents.Interfaces;
 using KMLabs.ZakaInsights.Application.Security;
@@ -18,6 +21,12 @@ namespace KMLabs.ZakaInsights.Agents.Services
         private readonly ZakaInsightsAgentFactory _agentFactory;
         private readonly SessionChatHistoryProvider _historyProvider;
         private readonly ICurrentUserContext _currentUser;
+        private readonly FinancialChatActivity _activity;
+        private readonly FinancialToolOutcomeTracker _toolOutcomes;
+        private readonly FinancialChatWriteApprovalService _approvals;
+        private readonly PublicWebSearch _publicWebSearch;
+        private readonly FinancialChatExecutionSelection _executionSelection;
+        private readonly FinancialChatIdentity _assistantIdentity;
         private readonly ILogger<AgentRunnerService> _logger;
 
         /// <summary>
@@ -26,17 +35,35 @@ namespace KMLabs.ZakaInsights.Agents.Services
         /// <param name="agentFactory">The factory that creates the customer-facing ZakaInsights coordinator.</param>
         /// <param name="historyProvider">The provider that restores and stores session history.</param>
         /// <param name="currentUser">The authenticated owner of the conversation.</param>
+        /// <param name="activity">Publishes safe progress for the current request.</param>
+        /// <param name="toolOutcomes">Prevents incomplete tool results from appearing as verified answers.</param>
+        /// <param name="approvals">Tracks a trusted approval proposed during this turn.</param>
         /// <param name="logger">The logger used for agent run diagnostics.</param>
+        /// <param name="publicWebSearch">The isolated public-only search runner.</param>
+        /// <param name="executionSelection">Loads the currently validated interactive provider choice.</param>
+        /// <param name="agentOptions">The host-managed assistant identity.</param>
         public AgentRunnerService(
             ZakaInsightsAgentFactory agentFactory,
             SessionChatHistoryProvider historyProvider,
             ICurrentUserContext currentUser,
-            ILogger<AgentRunnerService> logger)
+            FinancialChatActivity activity,
+            FinancialToolOutcomeTracker toolOutcomes,
+            ILogger<AgentRunnerService> logger,
+            FinancialChatWriteApprovalService approvals,
+            PublicWebSearch publicWebSearch,
+            FinancialChatExecutionSelection executionSelection,
+            IOptions<AgentOptions> agentOptions)
         {
             _agentFactory = agentFactory;
             _historyProvider = historyProvider;
             _currentUser = currentUser;
+            _activity = activity;
+            _toolOutcomes = toolOutcomes;
             _logger = logger;
+            _approvals = approvals;
+            _publicWebSearch = publicWebSearch;
+            _executionSelection = executionSelection;
+            _assistantIdentity = agentOptions.Value.GetAssistantIdentity();
         }
 
         /// <inheritdoc />
@@ -46,30 +73,8 @@ namespace KMLabs.ZakaInsights.Agents.Services
             string? sessionId,
             CancellationToken ct = default)
         {
+            await _executionSelection.LoadAsync(ct);
             var isNewSession = string.IsNullOrWhiteSpace(sessionId);
-
-            _logger.LogInformation(
-                "Agent run started. SessionId={SessionId} IsNewSession={IsNewSession}",
-                sessionId ?? "(new)",
-                isNewSession);
-
-            var agent = await _agentFactory.CreateAsync(ct);
-            var session = await agent.CreateSessionAsync(cancellationToken: ct);
-            var userId = _currentUser.UserId;
-
-            if (!isNewSession && await _historyProvider.RestoreSessionAsync(session, sessionId!, userId, ct))
-            {
-                _logger.LogDebug("Restoring existing session {SessionId}.", sessionId);
-            }
-            else
-            {
-                await _historyProvider.StartSessionAsync(session, userId, ct);
-            }
-
-            _logger.LogDebug(
-                "Sending message to agent. MessageLength={Length} ImageCount={ImageCount}",
-                message.Length,
-                images.Count);
 
             var contents = new List<AIContent>();
 
@@ -93,29 +98,101 @@ namespace KMLabs.ZakaInsights.Agents.Services
 
             var userMessage = new ChatMessage(ChatRole.User, contents);
 
-            var result = await agent.RunAsync<FinancialChatResponse>(
-                userMessage,
-                session,
-                ResponseSerializerOptions,
-                cancellationToken: ct);
+            var agent = await _agentFactory.CreateAsync(userMessage, ct);
+            var session = await agent.CreateSessionAsync(cancellationToken: ct);
+            var userId = _currentUser.UserId;
 
-            var resolvedSessionId = _historyProvider.GetSessionId(session);
+            if (!isNewSession && await _historyProvider.RestoreSessionAsync(session, sessionId!, userId, ct))
+            {
+                _logger.LogDebug("Restored owned chat session.");
+            }
+            else
+            {
+                await _historyProvider.StartSessionAsync(session, userId, ct);
+            }
 
-            _logger.LogInformation(
-                "Agent run completed. SessionId={SessionId}",
-                resolvedSessionId);
+            var ownedSessionId = _historyProvider.GetSessionId(session);
+            _activity.RecordSession(ownedSessionId);
+            _approvals.BeginTurn(ownedSessionId);
+            var transcriptStarted = false;
+            try
+            {
+                await _activity.ReportAsync(FinancialChatActivityStage.Working, ct);
+                var directReply = FinancialChatIdentityReply.Create(message, images.Count > 0, _assistantIdentity) ??
+                    await _publicWebSearch.SearchIfRequestedAsync(message, images.Count > 0, ct);
+                if (directReply is not null)
+                {
+                    await _activity.ReportAsync(FinancialChatActivityStage.PreparingReply, ct);
+                    transcriptStarted = true;
+                    await _historyProvider.StoreTranscriptTurnAsync(session, message, images, directReply, ct);
+                    return new AgentChatResponse(_historyProvider.GetSessionId(session), directReply, null, null);
+                }
 
-            var normalizedResponse = Normalize(result.Result);
-            await _historyProvider.StoreTranscriptTurnAsync(
-                session,
-                message,
-                images,
-                normalizedResponse,
-                ct);
+                var result = await agent.RunAsync<FinancialChatResponse>(
+                    userMessage,
+                    session,
+                    ResponseSerializerOptions,
+                    cancellationToken: ct);
 
-            return new AgentChatResponse(
-                resolvedSessionId,
-                normalizedResponse);
+                var resolvedSessionId = _historyProvider.GetSessionId(session);
+
+                await _activity.ReportAsync(FinancialChatActivityStage.PreparingReply, ct);
+                var proposal = _approvals.GetPending();
+                var group = _approvals.SealPendingGroup();
+                var normalizedResponse = proposal is null && group is null
+                    ? Normalize(_toolOutcomes.Apply(result.Result), _approvals.GetCompletedRecords())
+                    : new FinancialChatResponse
+                    {
+                        Summary = "Review the proposed change before Financial Chat can apply it.",
+                        WriteDestinations = _approvals.GetCompletedRecords()
+                    };
+                transcriptStarted = true;
+                await _historyProvider.StoreTranscriptTurnAsync(
+                    session,
+                    message,
+                    images,
+                    normalizedResponse,
+                    ct);
+
+                return new AgentChatResponse(
+                    resolvedSessionId,
+                    normalizedResponse,
+                    proposal,
+                    group);
+            }
+            catch
+            {
+                _approvals.AbandonTurn();
+                var confirmed = _approvals.GetCompletedRecords();
+                var unknown = _approvals.WriteOutcomeUnknown;
+                using var recovery = new CancellationTokenSource(TimeSpan.FromSeconds(3));
+                try
+                {
+                    if (confirmed.Count > 0 || unknown)
+                    {
+                        await _historyProvider.RecordInterruptedWriteContextAsync(session, confirmed, unknown, recovery.Token);
+                    }
+
+                    if (ct.IsCancellationRequested && !transcriptStarted)
+                    {
+                        var summary = unknown
+                            ? "Response interrupted. A write may have completed. Verify it before retrying."
+                            : confirmed.Count > 0
+                                ? "Response interrupted. Confirmed changes were kept."
+                                : "Response interrupted.";
+                        await _historyProvider.StoreTranscriptTurnAsync(session, message, images,
+                            new FinancialChatResponse { Summary = summary, WriteDestinations = confirmed }, recovery.Token);
+                    }
+                }
+                catch (Exception)
+                {
+                    unknown |= confirmed.Count > 0;
+                    _logger.LogWarning("Financial Chat interruption recovery could not be persisted.");
+                }
+
+                _activity.RecordInterruptedWrites(confirmed, unknown);
+                throw;
+            }
         }
 
         private static JsonSerializerOptions CreateSerializerOptions()
@@ -125,7 +202,8 @@ namespace KMLabs.ZakaInsights.Agents.Services
             return options;
         }
 
-        private static FinancialChatResponse Normalize(FinancialChatResponse response)
+        private static FinancialChatResponse Normalize(FinancialChatResponse response,
+            IReadOnlyList<FinancialChatRecordDestination> completedRecords)
         {
             var metrics = response.Metrics
                 .Where(metric => !string.IsNullOrWhiteSpace(metric.Value) && !string.IsNullOrWhiteSpace(metric.Label))
@@ -206,7 +284,8 @@ namespace KMLabs.ZakaInsights.Agents.Services
                 Highlights = highlights,
                 Details = details,
                 Sources = sources,
-                RelatedPage = relatedPage
+                RelatedPage = relatedPage,
+                WriteDestinations = completedRecords
             };
         }
 

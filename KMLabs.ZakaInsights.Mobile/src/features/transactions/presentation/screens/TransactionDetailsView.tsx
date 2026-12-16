@@ -1,3 +1,4 @@
+import { TransactionMatchPanel } from '../components/TransactionMatchPanel';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { StyleSheet, Text, View } from 'react-native';
 import { Panel } from '../../../../shared/components/Panel';
@@ -8,7 +9,7 @@ import { spacing, typography } from '../../../../theme/layoutTokens';
 import { TransactionRecord } from '../../models/TransactionApiTypes';
 import { TransactionStackParamList } from '../../models/TransactionNavigation';
 import { formatDate, formatMoney } from '../../viewmodels/transactionFormatting';
-import { ledgerAccountSuffix, ledgerAmount } from '../../viewmodels/transactionLedgerPresentation';
+import { ledgerAccountSuffix, ledgerAmount, transactionAmountColor } from '../../viewmodels/transactionLedgerPresentation';
 
 interface TransactionDetailsViewProps {
   navigation: NativeStackNavigationProp<TransactionStackParamList, 'Details'>;
@@ -34,12 +35,12 @@ export function TransactionDetailsView({ navigation, transaction }: TransactionD
   ];
 
   return (
-    <Screen header={<ScreenHeader title="Transaction details" onBack={() => navigation.goBack()} />}>
-      <Panel style={styles.summary}>
+    <Screen header={<ScreenHeader title="Transaction details" description="Review the amount, account and category for this transaction." onBack={() => navigation.goBack()} />}>
+      <TransactionMatchPanel transaction={transaction} style={styles.summary}>
         <Text style={[styles.name, { color: colors.text }]}>{name}</Text>
-        <Text style={[styles.amount, { color: amount.direction === 'in' ? colors.positive : colors.text }]}>{signedAmount}</Text>
+        <Text style={[styles.amount, { color: transactionAmountColor(amount.direction, colors) }]}>{signedAmount}</Text>
         <Text style={[typography.caption, { color: colors.muted }]}>{transaction.provider} · {ledgerAccountSuffix(transaction.accountNumber)}</Text>
-      </Panel>
+      </TransactionMatchPanel>
       <Panel>
         {details.map(([label, value], index) => (
           <View key={label} style={[styles.row, index > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderColor: colors.softBorder }]}>

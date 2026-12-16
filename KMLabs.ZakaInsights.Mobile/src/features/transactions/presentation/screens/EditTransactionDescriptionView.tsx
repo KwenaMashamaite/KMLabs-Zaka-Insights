@@ -1,8 +1,8 @@
+import { TransactionMatchPanel } from '../components/TransactionMatchPanel';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useEffect, useRef } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { ConfirmationActions } from '../../../../shared/components/ConfirmationActions';
-import { Panel } from '../../../../shared/components/Panel';
 import { Screen } from '../../../../shared/components/Screen';
 import { ScreenHeader } from '../../../../shared/components/ScreenHeader';
 import { TextField } from '../../../../shared/components/TextField';
@@ -13,7 +13,7 @@ import { TransactionRecord } from '../../models/TransactionApiTypes';
 import { TransactionStackParamList } from '../../models/TransactionNavigation';
 import { ITransactionsApiClient } from '../../services/ITransactionsApiClient';
 import { formatDate, formatMoney } from '../../viewmodels/transactionFormatting';
-import { ledgerAccountSuffix, ledgerAmount } from '../../viewmodels/transactionLedgerPresentation';
+import { ledgerAccountSuffix, ledgerAmount, transactionAmountColor } from '../../viewmodels/transactionLedgerPresentation';
 import { useEditTransactionDescriptionViewModel } from '../../viewmodels/useEditTransactionDescriptionViewModel';
 import { useTransactionChanges } from '../TransactionChanges';
 import { SelectablePanel } from '../../../../shared/components/SelectablePanel';
@@ -59,20 +59,20 @@ export function EditTransactionDescriptionView({ client, navigation, transaction
 
   return (
     <Screen
-      header={<ScreenHeader eyebrow="Transactions" title="Edit description" subtitle={transaction.provider}
+      header={<ScreenHeader eyebrow="Transactions" title="Edit description" description="Replace the imported description with one you recognise." subtitle={transaction.provider}
         onBack={() => { if (!saving.current) { navigation.goBack(); } }} />}
       footer={<ConfirmationActions confirmLabel="Save description" busy={viewModel.isLoading}
         onCancel={() => navigation.goBack()} onConfirm={() => void save()} />}
     >
-      <Panel style={local.summary}>
+      <TransactionMatchPanel transaction={transaction} style={local.summary}>
         <View style={local.summaryRow}>
           <Text style={[local.name, { color: colors.text }]}>{transaction.nameOverride || transaction.descriptionOverride || transaction.description}</Text>
-          <Text style={[local.amount, { color: amount.direction === 'in' ? colors.positive : colors.text }]}>{signedAmount}</Text>
+          <Text style={[local.amount, { color: transactionAmountColor(amount.direction, colors) }]}>{signedAmount}</Text>
         </View>
         <Text style={[typography.caption, { color: colors.muted }]}>
           {[formatDate(transaction.date), transaction.provider, ledgerAccountSuffix(transaction.accountNumber)].filter(Boolean).join(' · ')}
         </Text>
-      </Panel>
+      </TransactionMatchPanel>
       <View style={local.details}>
         {[
           ['Original description', transaction.originalDescription || transaction.description],

@@ -1,3 +1,4 @@
+import { errorMessageOf } from '../../../shared/errors/errors';
 import { usePreventRemove } from '@react-navigation/native';
 import { ActionButton } from '../../../shared/components/ActionButton';
 import { ConfirmationSheet } from '../../../shared/components/ConfirmationSheet';
@@ -60,15 +61,15 @@ export function AccountStatementHistoryView({ identity, client, writer, onBack, 
       setPending(undefined);
       setRemoved(pending.month);
       void state.refresh();
-    } catch {
-      setFailure('Couldn’t confirm removal. The statement is still shown. Check your connection and refresh before retrying.');
+    } catch (error) {
+      setFailure(errorMessageOf(error, 'Couldn’t confirm removal. Refresh before trying again.'));
     } finally {
       flight.current = false;
       setBusy(false);
     }
   }
 
-  return <Screen backdrop="home" header={<ScreenHeader title="Statement history" subtitle={subtitle} onBack={busy ? undefined : onBack} />} refreshControl={busy ? undefined : refreshControl}>
+  return <Screen backdrop="home" header={<ScreenHeader title="Statement history" description="Find imported statements and open their transactions or PDFs." subtitle={subtitle} onBack={busy ? undefined : onBack} />} refreshControl={busy ? undefined : refreshControl}>
     {removed ? <FeedbackNotice title="Statement removed" message={formatMonth(removed) + ' was removed from this account.'} tone="success" /> : null}
     <LoadBoundary state={state} loadingLabel="Loading statement history" failureTitle="Couldn’t load statement history"
       empty={!state.data?.statements.length} emptyTitle={state.data === null ? 'Account unavailable' : 'No imported statements'}

@@ -9,6 +9,10 @@ namespace KMLabs.ZakaInsights.Application.Providers
 {
     internal sealed class CapitecFinancialProviderAdapter : IFinancialProviderAdapter
     {
+        /// <inheritdoc />
+        public Task<T> InWriteTransactionAsync<T>(Func<CancellationToken, Task<T>> write, Func<T, bool> isApplied, CancellationToken ct) =>
+            _bankService.InWriteTransactionAsync(write, isApplied, ct);
+
         private readonly ICapitecBankService _bankService;
         private readonly IMapper _mapper;
         private readonly IUserSettingsService _userSettingsService;
@@ -110,12 +114,19 @@ namespace KMLabs.ZakaInsights.Application.Providers
                 unprocessedTransactionsEnabled);
         }
 
+        /// <inheritdoc />
+        public async Task<IReadOnlyList<ZInTransaction>> GetTransactionSplitAsync(int transactionId, CancellationToken ct)
+        {
+            var records = await _bankService.GetTransactionSplitAsync(transactionId, ct);
+            return _mapper.Map<IReadOnlyList<ZInTransaction>>(records);
+        }
+
         public async Task<IReadOnlyList<ZInTransaction>> SaveTransactionSplitAsync(
             int transactionId,
             SaveZInTransactionSplitRequest request,
             CancellationToken ct)
         {
-            var children = await _bankService.SaveTransactionSplitAsync(transactionId, request.Children, ct);
+            var children = await _bankService.SaveTransactionSplitAsync(transactionId, request.Children, ct, request.ExpectUnsplit);
             return _mapper.Map<IReadOnlyList<ZInTransaction>>(children);
         }
 

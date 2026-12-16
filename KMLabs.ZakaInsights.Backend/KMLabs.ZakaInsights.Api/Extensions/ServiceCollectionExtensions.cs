@@ -22,6 +22,7 @@ namespace KMLabs.ZakaInsights.Api.Extensions
             services.AddScoped<HttpContextCurrentUserContext>();
             services.AddScoped<ICurrentUserContext>(provider => provider.GetRequiredService<HttpContextCurrentUserContext>());
             services.AddScoped<IUserExecutionContext>(provider => provider.GetRequiredService<HttpContextCurrentUserContext>());
+            services.AddScoped<IInteractiveAgentUserContext>(provider => provider.GetRequiredService<HttpContextCurrentUserContext>());
             services.AddScoped<IAuthPasswordHasher, AspNetAuthPasswordHasher>();
             services.AddScoped<IGoogleTokenValidator, GoogleTokenValidator>();
 
@@ -65,6 +66,7 @@ namespace KMLabs.ZakaInsights.Api.Extensions
         public static IServiceCollection AddZakaInsightsAuthorization(
             this IServiceCollection services)
         {
+            services.AddSingleton<IAuthorizationHandler, SuperAdminSessionAuthorizationHandler>();
             services.AddAuthorization(options =>
             {
                 var integrationApiKeyPolicyBuilder = new AuthorizationPolicyBuilder(
@@ -86,6 +88,10 @@ namespace KMLabs.ZakaInsights.Api.Extensions
                         "personal_access_token"));
 
                 var sessionOnlyPolicy = sessionPolicyBuilder.Build();
+                options.AddPolicy(AuthorizationPolicies.SuperAdminSession, policy => policy
+                    .AddAuthenticationSchemes(BearerTokenAuthenticationHandler.SchemeName)
+                    .RequireAuthenticatedUser()
+                    .AddRequirements(new SuperAdminSessionRequirement()));
                 options.DefaultPolicy = sessionOnlyPolicy;
                 options.AddPolicy(
                     AuthorizationPolicies.SessionOnly,

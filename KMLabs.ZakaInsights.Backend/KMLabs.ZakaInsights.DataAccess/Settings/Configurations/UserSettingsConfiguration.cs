@@ -57,6 +57,19 @@ public sealed class UserSettingsConfiguration : IEntityTypeConfiguration<UserSet
         builder.Property(settings => settings.InterimBudgetReportsEnabled)
             .HasDefaultValue(false);
 
+        builder.Property(settings => settings.OpenLastFinancialChat);
+        builder.Property(settings => settings.FinancialToolPermissionPreferences).HasMaxLength(12_000);
+        builder.Property(settings => settings.FinancialChatAutoWriteApproval).HasDefaultValue(false);
+        builder.Property(settings => settings.FinancialChatBulkDecisions).HasDefaultValue(false);
+        builder.Property(settings => settings.FinancialChatGeneralWebSearch).HasDefaultValue(false);
+        builder.Property(settings => settings.FinancialChatInterruptOnFollowUp).HasDefaultValue(false);
+
+        builder.Property(settings => settings.ChatDictationAutoSend)
+            .HasDefaultValue(false);
+
+        builder.Property(settings => settings.ChatContextStrategyKey)
+            .HasMaxLength(32);
+
         builder.Property(settings => settings.ChatHistoryRetentionPeriod)
             .HasConversion<string>()
             .HasMaxLength(32)

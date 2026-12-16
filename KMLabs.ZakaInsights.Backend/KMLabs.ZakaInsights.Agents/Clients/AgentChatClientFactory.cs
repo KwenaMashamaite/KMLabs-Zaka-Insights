@@ -1,148 +1,46 @@
 using KMLabs.ZakaInsights.Agents.Interfaces;
-using KMLabs.ZakaInsights.Agents.Options;
+using KMLabs.ZakaInsights.Agents.Models;
+using KMLabs.ZakaInsights.Agents.Services;
+using KMLabs.ZakaInsights.DTOs.Settings;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Options;
-using OpenAI;
-using System.ClientModel;
 
 namespace KMLabs.ZakaInsights.Agents.Clients;
 
 /// <inheritdoc />
-public sealed class AgentChatClientFactory : IAgentChatClientFactory
+public sealed class AgentChatClientFactory(
+    FinancialChatProviderCatalog catalog,
+    AgentProviderRegistry providers,
+    ILogger<AgentChatClientFactory> logger,
+    FinancialChatExecutionSelection? selection = null,
+    AiWorkloadUsageRecorder? usage = null) : IAgentChatClientFactory
 {
-    private readonly AgentOptions _options;
-    private readonly ILogger<AgentChatClientFactory> _logger;
-
-    /// <summary>
-    /// Creates a shared agent chat-client factory from the configured provider settings.
-    /// </summary>
-    /// <param name="options">The configured provider, model, endpoint, and credentials.</param>
-    /// <param name="logger">The logger used for client-construction diagnostics.</param>
-    public AgentChatClientFactory(
-        IOptions<AgentOptions> options,
-        ILogger<AgentChatClientFactory> logger)
-    {
-        _options = options.Value;
-        _logger = logger;
-    }
+    /// <inheritdoc />
+    public IChatClient Create() => CreateClient(
+        hosted: false, singleAttempt: false, selection?.IsInteractiveTurn == true ? "Interactive specialist" : "Background assistant");
 
     /// <inheritdoc />
-    public IChatClient Create()
-    {
-        return _options.Provider.Equals("AzureOpenAI", StringComparison.OrdinalIgnoreCase)
-            ? CreateAzureOpenAIClient()
-            : CreateOpenAIClient();
-    }
+    public IChatClient CreateInteractive() => CreateClient(hosted: false, singleAttempt: true, "Financial Chat");
 
     /// <inheritdoc />
-    public IChatClient CreateHostedToolsClient()
+    public IChatClient CreateHostedToolsClient() => CreateClient(hosted: true, singleAttempt: false, "Hosted web research");
+
+    /// <inheritdoc />
+    public bool SupportsPublicWebSearch()
     {
-        return _options.Provider.Equals("AzureOpenAI", StringComparison.OrdinalIgnoreCase)
-            ? CreateAzureOpenAIResponsesClient()
-            : CreateOpenAIResponsesClient();
+        var chosen = GetChoice();
+        return providers.Find(chosen.Provider)?.SupportsPublicWebSearch(chosen.Model ?? "") == true;
     }
 
-    private IChatClient CreateOpenAIClient()
+    private IChatClient CreateClient(bool hosted, bool singleAttempt, string workload)
     {
-        var options = _options.OpenAI;
-        if (string.IsNullOrWhiteSpace(options.ApiKey))
-        {
-            throw new InvalidOperationException(
-                "Agent:OpenAI:ApiKey is not configured. " +
-                "Set it in appsettings.Development.json or via an environment variable.");
-        }
-
-        var clientOptions = new OpenAIClientOptions();
-        if (!string.IsNullOrWhiteSpace(options.BaseUrl))
-        {
-            clientOptions.Endpoint = new Uri(options.BaseUrl);
-            _logger.LogDebug("Using custom OpenAI base URL: {BaseUrl}", options.BaseUrl);
-        }
-
-        _logger.LogDebug("Building OpenAI chat client with model={Model}.", _options.Model);
-        return new OpenAIClient(new ApiKeyCredential(options.ApiKey), clientOptions)
-            .GetChatClient(_options.Model)
-            .AsIChatClient();
+        var chosen = GetChoice();
+        var provider = providers.GetRequired(chosen.Provider!);
+        var model = chosen.Model ?? throw new InvalidOperationException("The assistant model is not configured.");
+        var selected = selection?.Current is not null;
+        var client = provider.Create(new AgentProviderClientRequest(model, hosted, selected || singleAttempt, selected, chosen.Reasoning));
+        return usage is null ? client : new UsageReportingChatClient(client, usage, provider.Key, model, workload, logger);
     }
 
-    private IChatClient CreateAzureOpenAIClient()
-    {
-        var options = _options.AzureOpenAI;
-        if (string.IsNullOrWhiteSpace(options.Endpoint))
-        {
-            throw new InvalidOperationException(
-                "Agent:AzureOpenAI:Endpoint must be configured when Agent:Provider is 'AzureOpenAI'.");
-        }
-
-        if (string.IsNullOrWhiteSpace(options.ApiKey))
-        {
-            throw new InvalidOperationException(
-                "Agent:AzureOpenAI:ApiKey must be configured when Agent:Provider is 'AzureOpenAI'.");
-        }
-
-        _logger.LogDebug(
-            "Building Azure OpenAI chat client with endpoint={Endpoint}, model={Model}.",
-            options.Endpoint,
-            _options.Model);
-
-        return new OpenAIClient(
-                new ApiKeyCredential(options.ApiKey),
-                new OpenAIClientOptions { Endpoint = new Uri(options.Endpoint) })
-            .GetChatClient(_options.Model)
-            .AsIChatClient();
-    }
-
-    private IChatClient CreateOpenAIResponsesClient()
-    {
-        var options = _options.OpenAI;
-        if (string.IsNullOrWhiteSpace(options.ApiKey))
-        {
-            throw new InvalidOperationException(
-                "Agent:OpenAI:ApiKey is not configured. " +
-                "Set it in appsettings.Development.json or via an environment variable.");
-        }
-
-        var clientOptions = new OpenAIClientOptions();
-        if (!string.IsNullOrWhiteSpace(options.BaseUrl))
-        {
-            clientOptions.Endpoint = new Uri(options.BaseUrl);
-        }
-
-        _logger.LogDebug("Building OpenAI Responses client with model={Model}.", _options.Model);
-#pragma warning disable OPENAI001 // Responses API support is required for provider-hosted web search.
-        return new OpenAIClient(new ApiKeyCredential(options.ApiKey), clientOptions)
-            .GetResponsesClient()
-            .AsIChatClient(_options.Model);
-#pragma warning restore OPENAI001
-    }
-
-    private IChatClient CreateAzureOpenAIResponsesClient()
-    {
-        var options = _options.AzureOpenAI;
-        if (string.IsNullOrWhiteSpace(options.Endpoint))
-        {
-            throw new InvalidOperationException(
-                "Agent:AzureOpenAI:Endpoint must be configured when Agent:Provider is 'AzureOpenAI'.");
-        }
-
-        if (string.IsNullOrWhiteSpace(options.ApiKey))
-        {
-            throw new InvalidOperationException(
-                "Agent:AzureOpenAI:ApiKey must be configured when Agent:Provider is 'AzureOpenAI'.");
-        }
-
-        _logger.LogDebug(
-            "Building Azure OpenAI Responses client with endpoint={Endpoint}, model={Model}.",
-            options.Endpoint,
-            _options.Model);
-
-#pragma warning disable OPENAI001 // Responses API support is required for provider-hosted web search.
-        return new OpenAIClient(
-                new ApiKeyCredential(options.ApiKey),
-                new OpenAIClientOptions { Endpoint = new Uri(options.Endpoint) })
-            .GetResponsesClient()
-            .AsIChatClient(_options.Model);
-#pragma warning restore OPENAI001
-    }
+    private FinancialChatProviderChoice GetChoice() => selection?.Current ?? catalog.Host;
 }

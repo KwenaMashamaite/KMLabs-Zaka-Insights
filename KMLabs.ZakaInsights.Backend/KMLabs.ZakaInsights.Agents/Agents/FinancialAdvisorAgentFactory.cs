@@ -1,3 +1,5 @@
+using KMLabs.ZakaInsights.Agents.Services;
+using AgentRunContext = KMLabs.ZakaInsights.Agents.Services.AgentRunContext;
 using KMLabs.ZakaInsights.Agents.Interfaces;
 using Microsoft.Agents.AI;
 using Microsoft.Extensions.AI;
@@ -45,7 +47,7 @@ public sealed class FinancialAdvisorAgentFactory
                 Description = "Provides practical financial guidance using only evidence supplied by the coordinator.",
                 ChatOptions = new ChatOptions
                 {
-                    Instructions = Instructions
+                    Instructions = $"{Instructions}\n\n{AgentRunContext.InstructionsForCurrentRun()}"
                 },
                 AllowConcurrentInvocation = false
             },

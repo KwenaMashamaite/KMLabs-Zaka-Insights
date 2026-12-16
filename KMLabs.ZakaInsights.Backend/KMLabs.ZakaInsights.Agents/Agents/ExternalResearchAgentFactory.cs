@@ -1,3 +1,5 @@
+using KMLabs.ZakaInsights.Agents.Services;
+using AgentRunContext = KMLabs.ZakaInsights.Agents.Services.AgentRunContext;
 using KMLabs.ZakaInsights.Agents.Interfaces;
 using Microsoft.Agents.AI;
 using Microsoft.Extensions.AI;
@@ -45,7 +47,7 @@ public sealed class ExternalResearchAgentFactory
                 Description = "Researches current public financial and economic evidence without accessing customer data or providing advice.",
                 ChatOptions = new ChatOptions
                 {
-                    Instructions = Instructions,
+                    Instructions = $"{Instructions}\n\n{AgentRunContext.InstructionsForCurrentRun()}",
                     Tools = [new HostedWebSearchTool()]
                 },
                 AllowConcurrentInvocation = false

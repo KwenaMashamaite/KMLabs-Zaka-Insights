@@ -5,6 +5,9 @@ namespace KMLabs.ZakaInsights.DTOs.Features
     /// </summary>
     public static class FeatureNames
     {
+        /// <summary>Gets the feature name for native Google sign-in and registration.</summary>
+        public const string MobileGoogleAuthentication = nameof(MobileGoogleAuthentication);
+
         /// <summary>Gets the feature name for reasoning-enhanced budget reports.</summary>
         public const string AdvancedBudgetReports = nameof(AdvancedBudgetReports);
 
@@ -30,6 +33,7 @@ namespace KMLabs.ZakaInsights.DTOs.Features
         public static IReadOnlyCollection<string> All { get; } =
             Array.AsReadOnly(
             [
+                MobileGoogleAuthentication,
                 AdvancedBudgetReports,
                 OnDemandDocumentEmails,
                 EmailQueueProcessing,

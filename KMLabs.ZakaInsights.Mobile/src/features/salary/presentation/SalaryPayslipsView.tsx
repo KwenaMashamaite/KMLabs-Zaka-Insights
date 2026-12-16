@@ -41,8 +41,8 @@ export function SalaryPayslipsView({ client, navigation, removedPayslips, lastRe
   const visiblePaySlips = model.filteredPaySlips.filter((record) => !removedPayslips.has(payslipRemovalKey(record)));
 
   return (
-    <Screen header={<ScreenHeader title="Salary" eyebrow="Payslips and salary history"
-        titleAction={<ActionButton label="Benefits" variant="secondary" onPress={() => navigation.navigate('Benefits')} />} onBack={navigation.getParent() ? () => navigation.getParent()?.goBack() : undefined} />}
+    <Screen header={<ScreenHeader title="Salary" description="Browse imported payslips and follow changes in your pay."
+        titleAction={<ActionButton label="Benefits" icon="wallet" variant="secondary" onPress={() => navigation.navigate('Benefits')} />} onBack={navigation.getParent() ? () => navigation.getParent()?.goBack() : undefined} />}
       refreshControl={refreshControl}>
       <View style={styles.stack}>
         <SalaryWorkspaceTabs active="payslips" onChange={(value) => { if (value === 'history') navigation.navigate('History'); }} />
@@ -78,6 +78,7 @@ export function SalaryPayslipsView({ client, navigation, removedPayslips, lastRe
                         <Text style={[typography.caption, { color: colors.muted }]}>Nett pay</Text>
                         <Text style={[typography.compactLabel, { color: colors.text }]}>{amount}</Text>
                       </View>
+                      <ControlIcon name="chevron-right" color={colors.muted} size={16} />
                     </Panel>
                   </Pressable>
                 );

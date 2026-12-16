@@ -8,6 +8,15 @@ namespace KMLabs.ZakaInsights.Application.Interfaces;
 /// </summary>
 public interface IBenefitsService
 {
+    /// <summary>Runs a server-owned final validation and mutation against the same scoped store.</summary>
+    /// <typeparam name="T">The type of the write outcome.</typeparam>
+    /// <param name="write">The operation to validate and apply.</param>
+    /// <param name="isApplied">Determines whether the outcome should commit.</param>
+    /// <param name="ct">Cancels the operation.</param>
+    /// <param name="provider">The selected petrol-card provider.</param>
+    /// <returns>The operation outcome.</returns>
+    Task<T> InPetrolCardWriteTransactionAsync<T>(string provider, Func<CancellationToken, Task<T>> write, Func<T, bool> isApplied, CancellationToken ct);
+
     /// <summary>
     /// Gets the current user's petrol cards with their complete imported statement history.
     /// </summary>

@@ -38,8 +38,8 @@ export function TransactionCategoriesView({ client, navigation, initialMonth }: 
 
   return (
     <Screen backdrop="home" edges={['top', 'left', 'right']} refreshControl={refreshControl}
-      header={<ScreenHeader showBrand title="Categories" subtitle={month ? formatMonth(month) : undefined}
-        titleAction={<ActionButton label="Add" disabled={!snapshot} onPress={() => setAdding(true)} />} />}>
+      header={<ScreenHeader showBrand title="Categories" description="Manage the groups you use to organise transactions." subtitle={month ? formatMonth(month) : undefined}
+        titleAction={<ActionButton label="Add" icon="plus" disabled={!snapshot} onPress={() => setAdding(true)} />} />}>
       <View style={styles.stack}>
         <SegmentedTabs label="Transaction views" options={[...workspaces]} value="categories" onChange={(value) => {
           if (value === 'ledger') navigation.replace('Ledger');

@@ -36,6 +36,12 @@ namespace KMLabs.ZakaInsights.DataAccess.Chat.Configurations
                 .HasColumnType("text")
                 .IsRequired();
 
+            builder.Property(session => session.ContextCheckpointJson)
+                .HasColumnType("text");
+
+            builder.Property(session => session.ContextCheckpointRevision)
+                .HasDefaultValue(0L);
+
             builder.Property(session => session.CreatedAt)
                 .IsRequired();
 

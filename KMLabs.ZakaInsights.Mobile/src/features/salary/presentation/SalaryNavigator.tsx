@@ -1,6 +1,7 @@
 import { PetrolStatementPdfView } from '../../benefits/presentation/PetrolStatementPdfView';
 import { DocumentPdfClient } from '../../documents/services/DocumentPdfClient';
 import { useReducedMotion } from '../../../shared/motion/useReducedMotion';
+import { pageTransitionOptions } from '../../../shared/motion/pageTransitionOptions';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { useCallback, useMemo, useState } from 'react';
 import { AuthSession } from '../../auth/models/AuthSession';
@@ -44,7 +45,7 @@ export function SalaryNavigator({ session }: SalaryNavigatorProps) {
   }, [session.accessToken]);
 
   return (
-    <Stack.Navigator initialRouteName="Payslips" screenOptions={{ animation: reducedMotion ? 'none' : 'slide_from_right', headerShown: false }}>
+    <Stack.Navigator initialRouteName="Payslips" screenOptions={pageTransitionOptions(reducedMotion)}>
       <Stack.Screen name="Payslips">{({ navigation }) => <SalaryPayslipsView client={client} navigation={navigation}
         removedPayslips={removedPayslips} lastRemovedPayslip={lastRemovedPayslip} onDismissRemoval={() => setLastRemovedPayslip(undefined)} />}</Stack.Screen>
       <Stack.Screen name="Benefits">{({ navigation }) => <BenefitsView client={benefitsClient} provider={benefitProvider}

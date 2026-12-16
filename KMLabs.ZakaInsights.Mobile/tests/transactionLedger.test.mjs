@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import ts from 'typescript';
-import { groupLedgerByDate, ledgerAccountSuffix, ledgerAmount, ledgerDateLabel, ledgerRowKey, ledgerSortLabel, ledgerSummary, searchLedger } from '../src/features/transactions/viewmodels/transactionLedgerPresentation.ts';
+import { groupLedgerByDate, ledgerAccountSuffix, ledgerAmount, ledgerDateLabel, ledgerRowKey, ledgerSortLabel, ledgerSummary, searchLedger, transactionAmountColor } from '../src/features/transactions/viewmodels/transactionLedgerPresentation.ts';
 import { createTransactionFilter } from '../src/features/transactions/viewmodels/transactionFormatting.ts';
 import { LoadController } from '../src/shared/feedback/LoadController.ts';
 
@@ -121,7 +121,7 @@ test('refresh preserves scoped query and last good data on failure, guards overl
   await refresh;
   assert.equal(calls.length, 2);
   assert.equal(controller.getSnapshot().data, before);
-  assert.equal(controller.getSnapshot().failure.kind, 'connection');
+  assert.equal(controller.getSnapshot().failure.kind, 'network');
   assert.deepEqual(searchLedger(controller.getSnapshot().data.transactions, search), [first]);
   assert.deepEqual(calls[1], calls[0]);
   await controller.refresh();
@@ -178,4 +178,15 @@ test('refresh retains the selected default period when newer statements arrive',
   assert.equal(ledgerSummary(controller.getSnapshot().data.summaries, 'out').total, 0);
   assert.equal(ledgerSortLabel({ sortBy: 1, direction: 2 }), 'Date ↓');
   assert.equal(ledgerSortLabel({ sortBy: 8, direction: 1 }), 'Amount ↑');
+});
+test('direction colors distinguish both flows from descriptions and keep unknown amounts neutral in both themes', () => {
+  for (const colors of [
+    { text: '#ffffff', positive: '#319b75', error: '#ff8f8f' },
+    { text: '#111315', positive: '#227a5b', error: '#b3261e' },
+  ]) {
+    assert.equal(transactionAmountColor('in', colors), colors.positive);
+    assert.equal(transactionAmountColor('out', colors), colors.error);
+    assert.equal(transactionAmountColor('unknown', colors), colors.text);
+    assert.equal(new Set(['in', 'out', 'unknown'].map((direction) => transactionAmountColor(direction, colors))).size, 3);
+  }
 });

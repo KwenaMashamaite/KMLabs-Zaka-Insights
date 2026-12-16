@@ -116,6 +116,21 @@ namespace KMLabs.ZakaInsights.Agents.History
         }
 
         /// <inheritdoc />
+        public async Task AppendAssistantTranscriptAsync(
+            string userId, string sessionId, FinancialChatResponse response, CancellationToken ct = default)
+        {
+            ArgumentNullException.ThrowIfNull(response);
+            var session = await GetRequiredSessionAsync(userId, sessionId, ct);
+            var transcript = session.Transcript.Append(new AgentChatHistoryMessage
+            {
+                IsUser = false,
+                Response = response
+            }).ToArray();
+
+            await _store.SaveAsync(session with { Transcript = transcript, UpdatedAt = DateTime.UtcNow }, ct);
+        }
+
+        /// <inheritdoc />
         public async Task<IReadOnlyList<AgentChatSessionSummary>> ListAsync(
             string userId,
             CancellationToken ct = default)
@@ -209,6 +224,23 @@ namespace KMLabs.ZakaInsights.Agents.History
         {
             ValidateOwnerAndSession(userId, sessionId);
             return _store.DeleteAsync(userId, sessionId, ct);
+        }
+
+        /// <inheritdoc />
+        public Task<int> DeleteByActivityRangeAsync(string userId, DateTime startUtc, DateTime endExclusiveUtc, CancellationToken ct = default)
+        {
+            ArgumentException.ThrowIfNullOrWhiteSpace(userId);
+            if (!_store.IsPersistent)
+            {
+                throw new InvalidOperationException("Retained chat history is unavailable.");
+            }
+
+            if (startUtc.Kind != DateTimeKind.Utc || endExclusiveUtc.Kind != DateTimeKind.Utc || endExclusiveUtc <= startUtc)
+            {
+                throw new ArgumentException("The activity interval must be a valid UTC range.");
+            }
+
+            return _store.DeleteByActivityRangeAsync(userId, startUtc, endExclusiveUtc, ct);
         }
 
         /// <inheritdoc />

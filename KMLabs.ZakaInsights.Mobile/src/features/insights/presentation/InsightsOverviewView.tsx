@@ -1,3 +1,6 @@
+import { ErrorNotice } from '../../../shared/feedback/ErrorNotice';
+import { useOnReconnect } from '../../../shared/connectivity/ConnectivityProvider';
+import { FinancialDataRow } from '../../../shared/components/FinancialDataRow';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { ActionButton } from '../../../shared/components/ActionButton';
@@ -52,6 +55,7 @@ export function InsightsOverviewView({ session, onBack, onOpenBudgets, onOpenSav
     }
   }, [scope, state.refresh]);
   const snapshot = state.data;
+  useOnReconnect(refresh, !state.failure && (snapshot?.partialFailure?.kind === 'offline' || snapshot?.partialFailure?.kind === 'network'));
   const position = financialPosition(snapshot?.accounts, snapshot?.loans,
     !!snapshot?.unavailable.some((source) => source === 'accounts' || source === 'loans'));
   const movement = financialMovement(snapshot?.summaries);
@@ -66,15 +70,15 @@ export function InsightsOverviewView({ session, onBack, onOpenBudgets, onOpenSav
   const period = snapshot?.scope ? formatTransactionPeriod(snapshot.scope, true) : '';
 
   return (
-    <Screen edges={['top', 'left', 'right']} header={<ScreenHeader showBrand title="Insights" subtitle="Financial overview" onBack={onBack}
-      action={<ActionButton label="Overview" variant="secondary" onPress={() => setSheet('mode')} />} />} refreshControl={refreshControl}>
+    <Screen edges={['top', 'left', 'right']} header={<ScreenHeader showBrand title="Insights" description="See your net position and cash flow in one place." onBack={onBack}
+      action={<ActionButton label="Overview" icon="chart" variant="secondary" onPress={() => setSheet('mode')} />} />} refreshControl={refreshControl}>
       <LoadBoundary state={state} loadingLabel="Loading financial overview" failureTitle="Couldn’t load financial insights"
         empty={empty} emptyTitle="No financial data yet" emptyMessage="Import statements to build your financial overview."
         emptyActionLabel="Open Uploads" onEmptyAction={onOpenUploads} onRetry={refresh}>
         <View style={styles.stack}>
-          {snapshot?.unavailable.length ? <FeedbackNotice title="Some sources couldn’t refresh"
-            message="Showing the last available figures where possible. Missing data is marked unavailable." tone="warning"
-            actionLabel="Try again" onAction={refresh} /> : null}
+          {snapshot?.partialFailure && !state.failure ? <ErrorNotice error={snapshot.partialFailure} title="Some sources couldn’t refresh"
+            detail="Showing the last available figures where possible. Missing data is marked unavailable."
+            busy={state.activity !== 'idle'} onRetry={refresh} /> : null}
           <Panel style={styles.stack}>
             <Text accessibilityRole="header" style={[typography.contentHeading, { color: colors.text }]}>Net position</Text>
             <Text style={[typography.display, { color: position.net !== null && position.net < 0 ? colors.error : colors.text }]}>{money(position.net)}</Text>
@@ -131,11 +135,7 @@ export function InsightsOverviewView({ session, onBack, onOpenBudgets, onOpenSav
 }
 
 function Metric({ label, value }: { label: string; value: number | null }) {
-  const { colors } = useAppTheme();
-  return <View style={styles.row}>
-    <Text style={[typography.body, styles.label, { color: colors.muted }]}>{label}</Text>
-    <Text style={[typography.contentHeading, { color: colors.text }]}>{money(value)}</Text>
-  </View>;
+  return <FinancialDataRow label={label} value={money(value)} emphasized />;
 }
 
-const styles = StyleSheet.create({ stack: { gap: spacing.md }, row: { flexDirection: 'row', alignItems: 'baseline', gap: spacing.sm }, label: { flex: 1 } });
+const styles = StyleSheet.create({ stack: { gap: spacing.md } });

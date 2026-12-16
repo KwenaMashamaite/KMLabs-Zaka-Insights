@@ -13,3 +13,11 @@ test('merchant charts exclude matched transfers and split parents without changi
     { description: 'Transfer', moneyOut: 40, isMatchedInternalTransfer: true }, { description: 'Fee', fee: 3 }]);
   assert.deepEqual(chart, [{ name: 'Shop', amount: 100, percentage: 1 }]);
 });
+
+test('aggregate summaries preserve server ordering by amount and retain negative values', async () => {
+  const { aggregateInsightItems } = await import('../src/features/insights/viewmodels/insightBreakdown.ts');
+  assert.deepEqual(aggregateInsightItems({ items: [{ name: 'A', amount: -10 }, { name: 'B', amount: 30 }] }), [
+    { name: 'B', amount: 30, percentage: .75 }, { name: 'A', amount: -10, percentage: .25 },
+  ]);
+  assert.deepEqual(aggregateInsightItems(), []);
+});

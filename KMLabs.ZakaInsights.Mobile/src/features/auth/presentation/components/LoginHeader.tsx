@@ -1,7 +1,8 @@
-import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
+import { BrandLockup } from '../../../../shared/components/BrandLockup';
 import { AppColors } from '../../../../theme/appTheme';
-import { radius, spacing, typography } from '../../../../theme/layoutTokens';
+import { radius, spacing } from '../../../../theme/layoutTokens';
 
 interface LoginHeaderProps {
   colors: AppColors;
@@ -28,14 +29,7 @@ export function LoginHeader({ colors, onBack, disabled = false }: LoginHeaderPro
           <Path d="M19 12H5m6-6-6 6 6 6" fill="none" stroke={colors.text} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
         </Svg>
       </Pressable>
-      <Image
-        accessibilityElementsHidden
-        importantForAccessibility="no"
-        resizeMode="contain"
-        source={require('../../../../../assets/splash-icon.png')}
-        style={styles.logo}
-      />
-      <Text style={[styles.brand, { color: colors.text }]}>ZakaInsights</Text>
+      <BrandLockup markSize={30} isHeading={false} />
     </View>
   );
 }
@@ -43,7 +37,5 @@ export function LoginHeader({ colors, onBack, disabled = false }: LoginHeaderPro
 const styles = StyleSheet.create({
   header: { alignItems: 'center', flexDirection: 'row', gap: spacing.sm, marginBottom: spacing.xl },
   back: { alignItems: 'center', borderRadius: radius.md, borderWidth: 1, height: 44, justifyContent: 'center', width: 44 },
-  logo: { height: 30, width: 30 },
-  brand: { ...typography.contentHeading },
   pressed: { opacity: 0.75 },
 });

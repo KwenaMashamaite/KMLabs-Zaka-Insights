@@ -39,7 +39,7 @@ export function SettingsEditor({ client, definition, onBack, onReportSections }:
   const refresh = () => { void state.refresh(); };
   const refreshControl = useLoadRefreshControl(state.activity, refresh);
   const values = applyPreferenceDraft(state.data ?? {}, draft);
-  const fields = definition.fields.filter((field) => !field.visible || field.visible(values));
+  const fields = (definition.resolveFields?.(values) ?? definition.fields).filter((field) => !field.visible || field.visible(values));
   const dirty = Object.keys(draft).length > 0;
   const locked = state.data ? definition.locked?.(state.data) : undefined;
   const invalid = fields.some((field) => preferenceValueError(field, preferenceValue(values, field.key)) !== undefined);
@@ -67,7 +67,7 @@ export function SettingsEditor({ client, definition, onBack, onReportSections }:
       const fresh = await client.getPreferences(path, signal);
       if (definition.locked?.(fresh)) throw new Error('The selected preference is no longer editable.');
       const changed = applyPreferenceDraft(fresh, draft);
-      if (definition.fields.filter((field) => !field.visible || field.visible(changed))
+      if ((definition.resolveFields?.(changed) ?? definition.fields).filter((field) => !field.visible || field.visible(changed))
         .some((field) => preferenceValueError(field, preferenceValue(changed, field.key)))) throw new Error('Invalid settings.');
       const result = await client.savePreferences(path, definition.toRequest ? definition.toRequest(changed) : changed, signal);
       state.updateData(() => path === 'budget-document-delivery' ? { ...result, generatedReportEmailsEnabled: fresh.generatedReportEmailsEnabled } : result);
@@ -81,7 +81,7 @@ export function SettingsEditor({ client, definition, onBack, onReportSections }:
     }
   }
 
-  return <Screen header={<ScreenHeader eyebrow="Settings" title={definition.title} subtitle={definition.subtitle} onBack={busy ? undefined : onBack} />}
+  return <Screen header={<ScreenHeader eyebrow="Settings" title={definition.title} description={definition.description} onBack={busy ? undefined : onBack} />}
     refreshControl={busy ? undefined : refreshControl}
     footer={<ActionButton label="Save preferences" onPress={() => void save()} busy={busy}
       disabled={!state.data || !!locked || !dirty || invalid || state.activity !== 'idle'} />}>
@@ -93,6 +93,7 @@ export function SettingsEditor({ client, definition, onBack, onReportSections }:
           message={values.generatedReportEmailsEnabled ? 'This schedule doesn’t affect manually requested reports.' : 'You can set a schedule now. Turn on generated report emails under Email preferences before reports can be sent automatically.'}
           tone="info" /> : null}
         {definition.showTimeZone && typeof values.timeZoneId === 'string' ? <FeedbackNotice title={'Schedule time zone: ' + values.timeZoneId} tone="info" /> : null}
+        {state.data && definition.stateNotice ? <FeedbackNotice title={definition.stateNotice(state.data)} tone="info" /> : null}
         {definition.notice ? <FeedbackNotice title={definition.notice} tone="info" /> : null}
         {locked ? <FeedbackNotice title={locked} tone="info" /> : null}
         {saved ? <FeedbackNotice title={saved} tone="success" /> : null}

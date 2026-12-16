@@ -84,8 +84,26 @@ test('a rejected split write leaves its draft unchanged and retryable', async ()
   } });
   const lines = [fuel, snacks];
   const original = structuredClone(lines);
-  await assert.rejects(client.saveSplit('Bank A/1', 17, splitDraftRequest(lines, 655), signal), /Unavailable/);
-  await assert.rejects(client.removeSplit('Bank A/1', 17, signal), /Unavailable/);
+  await assert.rejects(client.saveSplit('Bank A/1', 17, splitDraftRequest(lines, 655), signal), /temporarily unavailable/i);
+  await assert.rejects(client.removeSplit('Bank A/1', 17, signal), /temporarily unavailable/i);
   assert.deepEqual(lines, original);
   assert.notEqual(splitDraftRequest(lines, 655), null);
+});
+
+test('split reads address one transaction and category-only reads are scoped by provider', async () => {
+  const calls = [];
+  const signal = new AbortController().signal;
+  const client = new TransactionsApiClient({ async request(...args) {
+    calls.push(args);
+    return { ok: true, status: 200, statusText: 'OK', contentType: 'application/json',
+      body: JSON.stringify({ success: true, data: [] }) };
+  } });
+  await client.getSplit('Bank A/1', 17, signal);
+  await client.getCategoryOptions(signal, 'Bank A/1');
+  await client.getCategoryOptions(signal);
+  assert.deepEqual(calls, [
+    ['/api/financial-data/providers/Bank%20A%2F1/transactions/17/split', 'GET', undefined, signal],
+    ['/api/transaction-categories/rule-options?includeDescriptions=false&provider=Bank%20A%2F1', 'GET', undefined, signal],
+    ['/api/transaction-categories/rule-options?includeDescriptions=false', 'GET', undefined, signal],
+  ]);
 });

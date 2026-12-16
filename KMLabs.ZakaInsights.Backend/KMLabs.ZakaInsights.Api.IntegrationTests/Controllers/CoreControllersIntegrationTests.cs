@@ -399,7 +399,7 @@ internal sealed class AgentControllerIntegrationTests : AuthenticatedIntegration
     }
 
     [Test]
-    public async Task Chat_WhenAgentFails_ReturnsInternalServerErrorEnvelope()
+    public async Task Chat_WhenAgentFails_ReturnsSafeInternalServerError()
     {
         Factory.FinancialInsightsAgent
             .RunAsync("fail", Arg.Any<IReadOnlyList<AgentChatImage>>(), null, Arg.Any<CancellationToken>())
@@ -412,9 +412,14 @@ internal sealed class AgentControllerIntegrationTests : AuthenticatedIntegration
         var response = await Client.SendAsync(request);
 
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.InternalServerError));
-        Assert.That(
-            (await ReadAsync<object>(response)).Message,
-            Is.EqualTo("An unexpected error occurred."));
+        var reference = response.Headers.GetValues(
+            KMLabs.ZakaInsights.Agents.Services.FinancialChatDiagnostics.Header).Single();
+        var body = await response.Content.ReadAsStringAsync();
+        Assert.Multiple(() =>
+        {
+            Assert.That(KMLabs.ZakaInsights.Agents.Services.FinancialChatDiagnostics.IsReference(reference), Is.True);
+            Assert.That(body, Does.Not.Contain("Agent failed safely."));
+        });
     }
 
     [Test]

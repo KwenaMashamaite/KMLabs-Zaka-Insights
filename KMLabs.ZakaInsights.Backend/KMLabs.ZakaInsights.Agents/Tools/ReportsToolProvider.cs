@@ -1,3 +1,5 @@
+using KMLabs.ZakaInsights.Agents.Permissions;
+using KMLabs.ZakaInsights.Agents.Permissions.Capabilities;
 using KMLabs.ZakaInsights.Application.Interfaces;
 using Microsoft.Extensions.AI;
 using System.ComponentModel;
@@ -18,12 +20,12 @@ public sealed class ReportsToolProvider : IAgentToolProvider
     }
 
     /// <inheritdoc />
-    public string ProviderName => "Reports";
+    public string CapabilityKey => ReportsCapability.Key;
 
     /// <inheritdoc />
-    public IReadOnlyList<AIFunction> GetTools()
+    public IReadOnlyList<AgentTool> GetTools()
     {
-        return [AIFunctionFactory.Create(GetBudgetReportAsync)];
+        return [new AgentTool(ReportsCapability.Budget, ReportsCapability.Operations.BudgetSummary, AgentPermissionKind.Read, AIFunctionFactory.Create(GetBudgetReportAsync), new AgentToolPermissionRequirement(BudgetsCapability.Key, BudgetsCapability.Periods, BudgetsCapability.Operations.PeriodsView, AgentPermissionKind.Read), new AgentToolPermissionRequirement(BudgetsCapability.Key, BudgetsCapability.Items, BudgetsCapability.Operations.ItemsView, AgentPermissionKind.Read), new AgentToolPermissionRequirement(TransactionsCapability.Key, TransactionsCapability.Activity, TransactionsCapability.Operations.ActivitySummaries, AgentPermissionKind.Read), new AgentToolPermissionRequirement(SalaryCapability.Key, SalaryCapability.Payslips, SalaryCapability.Operations.PayslipsView, AgentPermissionKind.Read))];
     }
 
     [Description("Gets a calculated budget report for a selected period or month, optionally including bounded historical comparison periods.")]

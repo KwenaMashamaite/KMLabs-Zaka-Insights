@@ -1,4 +1,5 @@
 import { useReducedMotion } from '../../../shared/motion/useReducedMotion';
+import { pageTransitionOptions } from '../../../shared/motion/pageTransitionOptions';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { useMemo } from 'react';
 import { createAuthenticatedApiHttpClient } from '../../../shared/http/apiHttpClientFactory';
@@ -14,7 +15,7 @@ import { SavingsView } from './SavingsView';
 
 const Stack = createNativeStackNavigator<SavingsStackParamList>();
 
-export function SavingsNavigator({ session, onOpenUploads }: { session: AuthSession; onOpenUploads: () => void }) {
+export function SavingsNavigator({ session, onBack, onOpenUploads }: { session: AuthSession; onBack: () => void; onOpenUploads: () => void }) {
   const reducedMotion = useReducedMotion();
   const client = useMemo(
     () => new SavingsApiClient(createAuthenticatedApiHttpClient(session.accessToken)),
@@ -24,11 +25,12 @@ export function SavingsNavigator({ session, onOpenUploads }: { session: AuthSess
   const accounts = useSavingsAccounts(client);
 
   return (
-    <Stack.Navigator initialRouteName="Current" screenOptions={{ headerShown: false, animation: reducedMotion ? 'none' : 'slide_from_right' }}>
+    <Stack.Navigator initialRouteName="Current" screenOptions={pageTransitionOptions(reducedMotion)}>
       <Stack.Screen name="Current">
         {({ navigation }) => (
           <SavingsView
             accounts={accounts}
+            onBack={onBack}
             onOpenUploads={onOpenUploads}
             onContributions={(accountKey) => navigation.navigate('Contributions', { accountKey })}
             onGoals={(accountKey) => navigation.navigate('Goals', { accountKey })}
@@ -54,7 +56,7 @@ export function SavingsNavigator({ session, onOpenUploads }: { session: AuthSess
       </Stack.Screen>
       <Stack.Screen name="GoalDetail">
         {({ navigation, route }) => <SavingsGoalDetailView client={client} id={route.params.id}
-          accountKey={route.params.accountKey} onEdit={(goal) => navigation.navigate('GoalForm', { goal, accountKey: route.params.accountKey })}
+          accountKey={route.params.accountKey} linkedTargetId={route.params.linkedTargetId} onEdit={(goal) => navigation.navigate('GoalForm', { goal, accountKey: route.params.accountKey })}
           onBack={navigation.goBack} />}
       </Stack.Screen>
       <Stack.Screen name="BalanceBreakdown">

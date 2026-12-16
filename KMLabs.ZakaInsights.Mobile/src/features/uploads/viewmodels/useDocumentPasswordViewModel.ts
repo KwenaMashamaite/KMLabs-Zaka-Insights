@@ -1,3 +1,4 @@
+import { errorMessageOf } from '../../../shared/errors/errors';
 import { useEffect, useRef, useState } from 'react';
 import { IUploadsApiClient } from '../services/IUploadsApiClient';
 import { documentPasswordPayload, validateDocumentPassword } from './documentPasswordRules';
@@ -25,10 +26,10 @@ export function useDocumentPasswordViewModel(client: IUploadsApiClient, required
     try {
       const result = await work(controller.signal);
       return controller.signal.aborted ? undefined : result;
-    } catch {
+    } catch (failure) {
       if (!controller.signal.aborted) {
-        setError(kind === 'saving' ? 'Couldn’t save the document password. Check your entries and try again.'
-          : 'Couldn’t send the one-time code. Try again.');
+        setError(errorMessageOf(failure, kind === 'saving' ? 'Couldn’t save the document password. Try again.'
+          : 'Couldn’t send the one-time code. Try again.') || null);
       }
       return undefined;
     } finally {

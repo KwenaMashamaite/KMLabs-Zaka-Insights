@@ -8,6 +8,14 @@ namespace KMLabs.ZakaInsights.Application.Providers;
 /// </summary>
 public interface IPetrolCardProviderAdapter
 {
+    /// <summary>Runs a server-owned final validation and mutation against the same scoped store.</summary>
+    /// <typeparam name="T">The type of the write outcome.</typeparam>
+    /// <param name="write">The operation to validate and apply.</param>
+    /// <param name="isApplied">Determines whether the outcome should commit.</param>
+    /// <param name="ct">Cancels the operation.</param>
+    /// <returns>The operation outcome.</returns>
+    Task<T> InWriteTransactionAsync<T>(Func<CancellationToken, Task<T>> write, Func<T, bool> isApplied, CancellationToken ct);
+
     /// <summary>
     /// Gets the provider represented by this adapter.
     /// </summary>

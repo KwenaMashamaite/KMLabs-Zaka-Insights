@@ -1,3 +1,5 @@
+using KMLabs.ZakaInsights.Agents.Permissions;
+using KMLabs.ZakaInsights.Agents.Permissions.Capabilities;
 using KMLabs.ZakaInsights.Application.Interfaces;
 using Microsoft.Extensions.AI;
 using System.ComponentModel;
@@ -18,15 +20,15 @@ public sealed class SalaryToolProvider : IAgentToolProvider
     }
 
     /// <inheritdoc />
-    public string ProviderName => "Salary";
+    public string CapabilityKey => SalaryCapability.Key;
 
     /// <inheritdoc />
-    public IReadOnlyList<AIFunction> GetTools()
+    public IReadOnlyList<AgentTool> GetTools()
     {
         return
         [
-            AIFunctionFactory.Create(GetPaySlipsAsync),
-            AIFunctionFactory.Create(GetPaySlipAsync)
+            new AgentTool(SalaryCapability.Payslips, SalaryCapability.Operations.PayslipsList, AgentPermissionKind.Read, AIFunctionFactory.Create(GetPaySlipsAsync)),
+            new AgentTool(SalaryCapability.Payslips, SalaryCapability.Operations.PayslipsView, AgentPermissionKind.Read, AIFunctionFactory.Create(GetPaySlipAsync))
         ];
     }
 

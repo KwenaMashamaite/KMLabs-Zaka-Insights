@@ -5,11 +5,12 @@ import { useMemo } from 'react';
 import { SectionList, StyleSheet, Text, View } from 'react-native';
 import { MainTabParamList } from '../../../../application/navigation/navigationTypes';
 import { ActionButton } from '../../../../shared/components/ActionButton';
+import { ListActionRow } from '../../../../shared/components/ListActionRow';
 import { Screen } from '../../../../shared/components/Screen';
 import { ScreenHeader } from '../../../../shared/components/ScreenHeader';
 import { SearchField } from '../../../../shared/components/SearchField';
 import { LoadBoundary } from '../../../../shared/feedback/LoadBoundary';
-import { FeedbackNotice, loadFailureCopy } from '../../../../shared/feedback/FeedbackNotice';
+import { ErrorNotice } from '../../../../shared/feedback/ErrorNotice';
 import { useLoadRefreshControl } from '../../../../shared/feedback/useLoadRefreshControl';
 import { useAppTheme } from '../../../../theme/AppThemeProvider';
 import { spacing, typography } from '../../../../theme/layoutTokens';
@@ -60,9 +61,8 @@ export function TransactionsLedgerView({ client, navigation, filter, routeKey }:
   return (
     <Screen edges={['top', 'right', 'left']} backdrop="home" scroll={false} contentStyle={local.listFrame}
       header={
-        <ScreenHeader showBrand title="Transactions"
+        <ScreenHeader showBrand title="Transactions" description="Review and manage your imported transactions."
           subtitle={viewModel.state.data ? viewModel.visibleTransactions.length + ' entries · ' + formatTransactionPeriod(viewModel.filter) : formatTransactionPeriod(viewModel.filter)}
-          titleAction={<ActionButton label="Filters" variant="secondary" onPress={() => navigation.navigate('Filters', { filter: viewModel.filter })} />}
         />
       }>
       <SectionList<TransactionRecord, { date: string; data: TransactionRecord[] }>
@@ -89,7 +89,7 @@ export function TransactionsLedgerView({ client, navigation, filter, routeKey }:
         )}
         ListHeaderComponent={
           <View style={local.header}>
-            <TransactionTabs sharedControls styles={styles} active="transactions" onChange={(tab) => {
+            <TransactionTabs active="transactions" onChange={(tab) => {
               if (tab === 'categories') {
                 navigation.replace('DerivedCategories');
               } else if (tab === 'overrides') {
@@ -98,20 +98,21 @@ export function TransactionsLedgerView({ client, navigation, filter, routeKey }:
                 navigation.navigate('TransferRules');
               }
             }} />
-            <ActionButton label="Transaction names" icon="edit" variant="secondary"
-              onPress={() => navigation.navigate('TransactionNames', { originRouteKey: routeKey })} />
-            <SearchField accessibilityLabel="Search descriptions" onChangeText={viewModel.setSearch} placeholder="Search descriptions" value={viewModel.search} />
-            <View style={local.toolbar}>
-              <View style={local.period}>
-                <Text style={[local.month, { color: colors.text }]}>{formatTransactionPeriod(viewModel.filter, true)}</Text>
-                <Text style={[typography.caption, { color: colors.muted }]}>{ledgerSortLabel(viewModel.filter.sort)}</Text>
-              </View>
+            <ListActionRow>
+              <ActionButton label="Filters" icon="filter" variant="secondary" onPress={() => navigation.navigate('Filters', { filter: viewModel.filter })} />
               <ActionButton label="Summary" icon="chart" variant="secondary" disabled={!viewModel.state.data}
                 onPress={() => navigation.navigate('Summary', { filter: viewModel.filter, summaries: viewModel.summaries, searchActive: searching })} />
+              <ActionButton label="Transaction names" icon="edit" variant="secondary"
+                onPress={() => navigation.navigate('TransactionNames', { originRouteKey: routeKey })} />
+            </ListActionRow>
+            <SearchField accessibilityLabel="Search descriptions" onChangeText={viewModel.setSearch} placeholder="Search descriptions" value={viewModel.search} />
+            <View style={local.period}>
+              <Text style={[local.month, { color: colors.text }]}>{formatTransactionPeriod(viewModel.filter, true)}</Text>
+              {!byDate ? <Text style={[typography.caption, { color: colors.muted }]}>{ledgerSortLabel(viewModel.filter.sort)}</Text> : null}
             </View>
             {sections.length > 0 && viewModel.state.failure ? (
-              <FeedbackNotice title={viewModel.state.failure.kind === 'connection' ? 'Connection unavailable' : 'Couldn’t refresh'}
-                message={loadFailureCopy(viewModel.state.failure, true)} tone="warning" actionLabel="Try again" onAction={() => void viewModel.refresh()} />
+              <ErrorNotice error={viewModel.state.failure} title="Couldn’t refresh transactions" retained
+                busy={viewModel.state.activity !== 'idle'} onRetry={() => void viewModel.refresh()} />
             ) : null}
           </View>
         }
@@ -135,9 +136,11 @@ export function TransactionsLedgerView({ client, navigation, filter, routeKey }:
       {sheet.transaction ? (
         <TransactionActionSheet key={ledgerRowKey(sheet.transaction)} client={client} transaction={sheet.transaction}
           onClose={() => sheet.close()}
-          onNavigate={(route, transaction) => {
+          onNavigate={(route, transaction, split) => {
             sheet.close(false);
-            if (route === 'EditName' || route === 'EditDescription' || route === 'ChangeCategory' || route === 'Split') {
+            if (route === 'Split') {
+              navigation.navigate(route, { transaction, originRouteKey: routeKey, split });
+            } else if (route === 'EditName' || route === 'EditDescription' || route === 'ChangeCategory') {
               navigation.navigate(route, { transaction, originRouteKey: routeKey });
             } else {
               navigation.navigate(route, { transaction });
@@ -158,7 +161,6 @@ const local = StyleSheet.create({
   listFrame: { paddingBottom: 0 },
   content: { flexGrow: 1, paddingBottom: spacing.xxl },
   header: { gap: spacing.lg, paddingBottom: spacing.md },
-  toolbar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: spacing.sm },
   period: { flexDirection: 'row', alignItems: 'baseline', flexWrap: 'wrap', flexShrink: 1, gap: spacing.sm },
   month: { ...typography.body, fontWeight: '800' },
   date: { ...typography.compactLabel, marginTop: spacing.sm, marginBottom: spacing.sm },

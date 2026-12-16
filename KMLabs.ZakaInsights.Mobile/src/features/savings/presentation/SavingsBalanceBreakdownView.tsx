@@ -1,3 +1,4 @@
+import { ChartProgress } from '../../../shared/charts/ChartTrack';
 import { StyleSheet, Text, View } from 'react-native';
 import { Panel } from '../../../shared/components/Panel';
 import { Screen } from '../../../shared/components/Screen';
@@ -6,7 +7,7 @@ import { FeedbackNotice } from '../../../shared/feedback/FeedbackNotice';
 import { LoadBoundary } from '../../../shared/feedback/LoadBoundary';
 import { useLoadRefreshControl } from '../../../shared/feedback/useLoadRefreshControl';
 import { useAppTheme } from '../../../theme/AppThemeProvider';
-import { radius, spacing, typography } from '../../../theme/layoutTokens';
+import { spacing, typography } from '../../../theme/layoutTokens';
 import { formatMoney } from '../../transactions/viewmodels/transactionFormatting';
 
 import { savingsAccountLabel, savingsBalances } from '../viewmodels/savingsBalances';
@@ -30,7 +31,7 @@ export function SavingsBalanceBreakdownView({ accountKey, accounts: accountState
 
   return (
     <Screen
-      header={<ScreenHeader title="Balance breakdown" subtitle={scope} onBack={onBack} />}
+      header={<ScreenHeader title="Balance breakdown" description="Compare how much each imported account contributes to your savings." subtitle={scope} onBack={onBack} />}
       refreshControl={refreshControl}
     >
       <LoadBoundary
@@ -62,16 +63,8 @@ export function SavingsBalanceBreakdownView({ accountKey, accounts: accountState
                   <Text style={[styles.name, { color: colors.text }]}>{savingsAccountLabel(account)}</Text>
                   <Text style={[styles.amount, { color: colors.text }]}>{formatMoney(account.currentBalance)}</Text>
                 </View>
-                {share !== null ? (
-                  <View
-                    accessibilityLabel={Math.round(share * 100) + '% of selected savings'}
-                    accessibilityRole="progressbar"
-                    accessibilityValue={{ min: 0, max: 100, now: Math.round(share * 100) }}
-                    style={[styles.track, { backgroundColor: colors.surfaceRaised }]}
-                  >
-                    <View style={[styles.fill, { backgroundColor: colors.positive, width: `${share * 100}%` as const }]} />
-                  </View>
-                ) : null}
+                {share !== null ? <ChartProgress percent={share * 100} label="Share of selected savings"
+                  valueText={(share * 100).toLocaleString('en-ZA', { maximumFractionDigits: 1 }) + '%'} /> : null}
               </Panel>
             ))}
             <Text style={[typography.caption, { color: colors.muted }]}>
@@ -93,6 +86,4 @@ const styles = StyleSheet.create({
   rowHeading: { alignItems: 'center', flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   name: { ...typography.contentHeading, flexGrow: 1, flexShrink: 1 },
   amount: { ...typography.contentHeading },
-  track: { borderRadius: radius.round, height: 6, overflow: 'hidden' },
-  fill: { borderRadius: radius.round, height: '100%' },
 });

@@ -1,3 +1,4 @@
+import { ChartProgress } from '../../../shared/charts/ChartTrack';
 import { useCallback, useState } from 'react';
 import { Text, View } from 'react-native';
 import { ActionButton } from '../../../shared/components/ActionButton';
@@ -38,7 +39,7 @@ export function LoanCreditCardsView({ client, onBack, onTab }: { client: LoansCl
   const matches = detail ? cards.filter((card) => cardKey(card) === detail) : [];
   const card = matches.length === 1 ? matches[0] : undefined;
 
-  return <Screen backdrop="home" header={<ScreenHeader title="Loans & credit" subtitle="Based on imported statements" onBack={onBack} />}
+  return <Screen backdrop="home" header={<ScreenHeader title="Loans & credit" description="Compare balances, limits and available credit from your statements." onBack={onBack} />}
     refreshControl={refreshControl}>
     <View style={{ gap: spacing.md }}>
       <SegmentedTabs<LoansTab> label="Loans views" compact value="cards" onChange={onTab} options={loanTabs} />
@@ -68,10 +69,10 @@ export function LoanCreditCardsView({ client, onBack, onTab }: { client: LoansCl
         <Fact label="Available credit" value={money.format(card.availableCredit)} />
         <Fact label="Utilisation" value={percentage.format(card.utilizationPercent) + '%'} />
         <Fact label="Data through" value={date.format(new Date(card.dataThrough))} />
-        <FeedbackNotice title="From your most recent imported statement" tone="info" />
+        <FeedbackNotice title="From your most recent imported statement" tone="info" compact />
       </> : <FeedbackNotice title="This card position couldn’t be matched" />}
     </BottomSheet> : null}
-    {health && state.data ? <BottomSheet visible title="Credit health" onClose={() => setHealth(false)}
+    {health && state.data ? <BottomSheet visible title="Credit health" purposeTone="info" onClose={() => setHealth(false)}
       footer={<ActionButton label="Done" onPress={() => setHealth(false)} />}>
       <CreditHealth value={state.data.overallUtilizationPercent} />
       <Fact label="Healthy" value="Below 30%" />
@@ -95,9 +96,7 @@ function CreditHealth({ value }: { value: number }) {
   const color = band === 'Healthy' ? colors.positive : band === 'High' ? colors.error : colors.informationText;
   return <Panel style={{ gap: spacing.sm }}>
     <Fact label="Credit health" value={band ?? 'Unavailable'} />
-    <Text style={[typography.contentHeading, { color }]}>{percentage.format(value)}%</Text>
-    <View accessible={false} style={{ backgroundColor: colors.border, height: 6, borderRadius: 4 }}>
-      <View style={{ backgroundColor: color, height: 6, borderRadius: 4, width: `${Math.min(100, Math.max(0, value))}%` }} />
-    </View>
+    {Number.isFinite(value) ? <ChartProgress percent={value} color={color} label="Credit limit used"
+      valueText={percentage.format(value) + '%'} /> : null}
   </Panel>;
 }

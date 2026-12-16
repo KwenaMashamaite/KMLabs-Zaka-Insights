@@ -51,3 +51,21 @@ The API is served at the Render hostname of the `zakainsights-api` service, `htt
 - **Web live connection.** Blazor Server keeps a live connection to the browser. When the web service sleeps, restarts or redeploys, open pages lose that connection and must reconnect or reload.
 
 Moving the API to a paid Render plan with a persistent disk, mounted and referenced by `DataProtection__KeyPath` and `DocumentStorage__RootPath`, removes its storage and sleep limitations. The web app has no setting for its key location, so keeping web sign-ins across restarts also needs a code change to persist its keys.
+
+### Financial Chat provider administration
+
+Provider settings appear in Web **Settings → AI preferences** only for an authorized session. Provision a SuperAdmin by supplying an existing, verified account's immutable user ID in the API host configuration under `Authorization:SuperAdminUserIds` (for example, environment key `Authorization__SuperAdminUserIds__0`). The list is empty by default. Do not use email addresses, personal access tokens, or integration API credentials to grant this access.
+
+Provider API keys and endpoints stay in host configuration. OpenAI presets are selectable only when a direct OpenAI credential is configured. To offer Azure as a separate choice, the host must configure `Agent:AzureOpenAI:InteractiveHostedDeployment` with an existing deployment that supports the Responses API and hosted tools. Choosing **Use host configuration** clears the override. Selections apply to new interactive Financial Chat turns; background jobs and dictation keep their existing host configuration.
+
+### Assistant usage and spend
+
+The Web SuperAdmin panel shows local aggregate inference counts separately from provider billing. OpenAI billing requires `AiUsage__OpenAI__AdminApiKey` and the exact `AiUsage__OpenAI__ProjectId` on the API host. Do not use the regular chat API key. Unconfigured or unavailable billing is shown as unknown; the panel never falls back to organization-wide spend.
+
+An optional `AiUsage__OpenAI__MonthlyBudgetUsd` and `AiUsage__OpenAI__Thresholds` array enable in-dashboard alerts for the verified project's UTC month. These are local monitoring thresholds, not changes to an OpenAI budget or limit. Repeated views record a crossing only once per provider, project, month and threshold. No email or external alert is sent.
+
+### Financial Chat support references
+
+When a chat response fails, find its **Support reference** on Web or Mobile. In API logs, search for the 32-character `TraceReference`. Client metadata is validated separately; the server issues a new support reference per request. Logs contain bounded action names, outcome, duration and selected provider/model, not prompts, attachments, customer IDs, argument values, financial data or provider response bodies.
+
+For hosts already using OpenTelemetry, subscribe to the `KMLabs.ZakaInsights.FinancialChat` activity source if spans are useful. No exporter is added by default.

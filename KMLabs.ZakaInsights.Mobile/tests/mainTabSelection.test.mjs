@@ -3,7 +3,7 @@ import test from 'node:test';
 import { CommonActions, StackActions, StackRouter, TabRouter } from '@react-navigation/routers';
 import { getFocusedTabKey } from '../src/application/navigation/mainTabSelection.ts';
 
-const tabNames = ['Home', 'Transactions', 'Budgets', 'Savings', 'More'];
+const tabNames = ['Home', 'Chat', 'Transactions', 'Budgets', 'More'];
 const tabOptions = { routeNames: tabNames, routeParamList: {}, routeGetIdList: {} };
 const stackOptions = {
   routeNames: ['Overview', 'BudgetItemDetail'],
@@ -27,8 +27,8 @@ test('selects the parent tab while a detail route is active', () => {
   assert.equal(getFocusedTabKey(tabState), budgetKey);
   assert.equal(stackState.routes[stackState.index].name, 'BudgetItemDetail');
 
-  tabState = tabs.getStateForAction(tabState, CommonActions.navigate('Savings'), tabOptions);
-  assert.equal(getFocusedTabKey(tabState), tabState.routes.find((route) => route.name === 'Savings').key);
+  tabState = tabs.getStateForAction(tabState, CommonActions.navigate('Chat'), tabOptions);
+  assert.equal(getFocusedTabKey(tabState), tabState.routes.find((route) => route.name === 'Chat').key);
 
   tabState = tabs.getStateForAction(tabState, CommonActions.navigate('Budgets'), tabOptions);
   assert.equal(getFocusedTabKey(tabState), budgetKey);
@@ -52,4 +52,42 @@ test('selects exactly one tab across all five routes including More', () => {
 
 test('does not select a tab when the navigator has no focused route', () => {
   assert.equal(getFocusedTabKey({ index: 0, routes: [] }), undefined);
+});
+
+test('one active-underline slot is rendered from the same selected state as the tab role', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const src = await readFile(new URL('../src/application/navigation/MainTabBar.tsx', import.meta.url), 'utf8');
+  assert.match(src, /accessibilityRole="tab"\s+accessibilityState=\{\{ selected: isFocused \}\}/);
+  assert.match(src, /styles\.indicator, isFocused && styles\.activeIndicator/);
+  assert.match(src, /indicator: \{ width: 24, height: 3, borderRadius: radius\.round \}/);
+  assert.match(src, /activeIndicator: \{ backgroundColor: colors\.tabSelectedIcon \}/);
+  assert.doesNotMatch(src, /isFocused && styles\.selectedIcon/);
+});
+
+test('registered tabs show Chat second and keep drill-down state when switching tabs', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const root = await readFile(new URL('../src/application/navigation/MainTabNavigator.tsx', import.meta.url), 'utf8');
+  const chat = await readFile(new URL('../src/features/chat/presentation/ChatNavigator.tsx', import.meta.url), 'utf8');
+  assert.deepEqual([...root.matchAll(/<Tab.Screen name="([^"]+)"/g)].map(match => match[1]), tabNames);
+  assert.deepEqual([...chat.matchAll(/<Stack.Screen name="([^"]+)"/g)].map(match => match[1]),
+    ['Workspace', 'ChatTransactions']);
+  const tabs = TabRouter({ initialRouteName: 'Home' });
+  const stack = StackRouter({ initialRouteName: 'Workspace' });
+  const routeParamList = {};
+  const routeGetIdList = {};
+  const chatOptions = { routeNames: ['Workspace', 'ChatTransactions'], routeParamList, routeGetIdList };
+  const references = [{ provider: 1, transactionId: 42, date: '2026-10-15' }];
+  const chatState = stack.getStateForAction(stack.getInitialState(chatOptions),
+    StackActions.push('ChatTransactions', { references }), chatOptions);
+  let state = tabs.getInitialState(tabOptions);
+  state = { ...state, routes: state.routes.map(route => route.name === 'Chat' ? { ...route, state: chatState } : route) };
+  for (const name of ['Chat', 'More', 'Chat']) {
+    state = tabs.getStateForAction(state, CommonActions.navigate(name), tabOptions);
+  }
+  const focused = state.routes[state.index];
+  assert.equal(focused.name, 'Chat');
+  assert.equal(focused.key, getFocusedTabKey(state));
+  assert.deepEqual(focused.state.routes[focused.state.index].params, { references });
+  const previous = stack.getStateForAction(focused.state, CommonActions.goBack(), chatOptions);
+  assert.equal(previous.routes[previous.index].name, 'Workspace');
 });

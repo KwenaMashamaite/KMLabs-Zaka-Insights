@@ -1,3 +1,9 @@
+import { ErrorNotice } from '../../../shared/feedback/ErrorNotice';
+import { toAppError } from '../../../shared/errors/errors';
+import type { AppError } from '../../../shared/errors/AppError';
+import { FinancialDataRow } from '../../../shared/components/FinancialDataRow';
+import { ListActionRow } from '../../../shared/components/ListActionRow';
+import { ChartProgress } from '../../../shared/charts/ChartTrack';
 import { SavingsAllocationSheet } from './SavingsAllocationSheet';
 import { SavingsMonthlyTargets } from './SavingsMonthlyTargets';
 import { usePreventRemove } from '@react-navigation/native';
@@ -18,11 +24,11 @@ import { LoadBoundary } from '../../../shared/feedback/LoadBoundary';
 import { useLoadBoundary } from '../../../shared/feedback/useLoadBoundary';
 import { useLoadRefreshControl } from '../../../shared/feedback/useLoadRefreshControl';
 import { useAppTheme } from '../../../theme/AppThemeProvider';
-import { radius, spacing, typography } from '../../../theme/layoutTokens';
+import { spacing, typography } from '../../../theme/layoutTokens';
 import { SavingsGoal } from '../models/SavingsGoal';
 import { ISavingsApiClient } from '../services/ISavingsApiClient';
 import { savingsAccountKey, savingsAccountLabel } from '../viewmodels/savingsBalances';
-import { filterSavingsGoals, savingsGoalProgress } from '../viewmodels/savingsGoalScope';
+import { filterSavingsGoals } from '../viewmodels/savingsGoalScope';
 import { SavingsAccountSheet } from './SavingsAccountSheet';
 
 const money = (amount: number) => `R${amount.toLocaleString('en-ZA', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -46,8 +52,8 @@ export function SavingsGoalsView({ client, initialAccountKey, onOpen, onCreate, 
   const account = accounts.find((item) => savingsAccountKey(item) === accountKey);
   const rows = filterSavingsGoals(state.data?.goals ?? [], accounts, accountKey, search);
   return (
-    <Screen header={<ScreenHeader title="Savings goals" eyebrow="Savings" onBack={onBack}
-      titleAction={accounts.length ? <ActionButton label="Add goal" onPress={() => onCreate(accountKey)} /> : undefined} />} refreshControl={refreshControl}>
+    <Screen header={<ScreenHeader title="Savings goals" description="Find goals and see how close you are to each target." eyebrow="Savings" onBack={onBack}
+      titleAction={accounts.length ? <ActionButton label="Add goal" icon="plus" onPress={() => onCreate(accountKey)} /> : undefined} />} refreshControl={refreshControl}>
       <View style={styles.stack}>
         <SelectField label="Account" value={account ? `${savingsAccountLabel(account)} · ${account.accountNumber.slice(-4)}`
           : accountKey ? 'Selected account unavailable' : 'All savings accounts'}
@@ -72,21 +78,22 @@ export function SavingsGoalsView({ client, initialAccountKey, onOpen, onCreate, 
   );
 }
 
-export function SavingsGoalDetailView({ client, id, accountKey, onEdit, onBack }: {
-  client: ISavingsApiClient; id: number; accountKey: string | null; onEdit: (goal: SavingsGoal) => void; onBack: () => void;
+export function SavingsGoalDetailView({ client, id, accountKey, linkedTargetId, onEdit, onBack }: {
+  client: ISavingsApiClient; id: number; accountKey: string | null; linkedTargetId?: number; onEdit: (goal: SavingsGoal) => void; onBack: () => void;
 }) {
   const { colors } = useAppTheme();
   const load = useCallback(async (signal: AbortSignal) => {
     const [accounts, goals] = await Promise.all([client.getAccounts(signal), client.getGoals(signal)]);
-    return filterSavingsGoals(goals, accounts, accountKey, '').find((goal) => goal.id === id) ?? null;
-  }, [accountKey, client, id]);
+    const goal = filterSavingsGoals(goals, accounts, accountKey, '').find((item) => item.id === id);
+    return goal && (linkedTargetId === undefined || goal.targets.some(target => target.id === linkedTargetId)) ? goal : null;
+  }, [accountKey, client, id, linkedTargetId]);
   const state = useLoadBoundary(`savings-goal:${id}:${accountKey ?? 'all'}`, load);
   const refresh = () => { void state.refresh(); };
   const refreshControl = useLoadRefreshControl(state.activity, refresh);
   const goal = state.data;
   const [confirm, setConfirm] = useState(false);
   const [closing, setClosing] = useState(false);
-  const [failure, setFailure] = useState(false);
+  const [failure, setFailure] = useState<AppError>();
   const [allocation, setAllocation] = useState<{ targetId?: number }>();
   const [allocationSaved, setAllocationSaved] = useState<string>();
   const [closed, setClosed] = useState(false);
@@ -97,14 +104,14 @@ export function SavingsGoalDetailView({ client, id, accountKey, onEdit, onBack }
     if (!goal || !canCloseSavingsGoal(goal) || flight.current) return;
     flight.current = true;
     setClosing(true);
-    setFailure(false);
+    setFailure(undefined);
     try {
       const result = await client.closeGoal(goal, new AbortController().signal);
       state.updateData(() => result);
       setConfirm(false);
       setClosed(true);
-    } catch {
-      setFailure(true);
+    } catch (cause) {
+      setFailure(toAppError(cause));
     } finally {
       setClosing(false);
       flight.current = false;
@@ -112,11 +119,9 @@ export function SavingsGoalDetailView({ client, id, accountKey, onEdit, onBack }
   }
 
   return (
-    <Screen header={<ScreenHeader title={goal?.name ?? 'Savings goal'} eyebrow="Savings" subtitle={goal?.accountName} onBack={closing ? undefined : onBack}
-      action={goal && isEditableGoal(goal) ? <ActionButton label="Edit goal" variant="secondary" disabled={closing} onPress={() => onEdit(goal)} /> : undefined} />}
-      refreshControl={closing ? undefined : refreshControl}
-      footer={goal && canCloseSavingsGoal(goal) ? <ActionButton label="Close goal" disabled={closing}
-        onPress={() => { setFailure(false); setConfirm(true); }} /> : undefined}>
+    <Screen header={<ScreenHeader title={goal?.name ?? 'Savings goal'} eyebrow="Savings"
+      description={goal && isEditableGoal(goal) ? 'Track progress and allocate savings to monthly targets.' : 'Review this goal’s progress and monthly targets.'} subtitle={goal?.accountName} onBack={closing ? undefined : onBack} />}
+      refreshControl={closing ? undefined : refreshControl}>
       <LoadBoundary state={state} loadingLabel="Loading this savings goal" failureTitle="Couldn’t load this goal"
         empty={goal === null} emptyTitle="Savings goal unavailable" emptyMessage="This goal is no longer available in the selected account scope." onRetry={refresh}>
         {goal ? <View style={styles.stack}>
@@ -129,16 +134,24 @@ export function SavingsGoalDetailView({ client, id, accountKey, onEdit, onBack }
             <Text style={[typography.body, { color: colors.text }]}>Target · {money(goal.targetAmount)} by {date(goal.targetDate)}</Text>
             <Text style={[typography.body, { color: colors.muted }]}>Started {date(goal.startDate)}{goal.completedAtUtc ? ` · Closed ${date(goal.completedAtUtc)}` : ''}</Text>
           </Panel>
-          <Facts title="Balances and allocation" lines={[
-            `Opening balance · ${money(goal.openingBalance)}`,
-            ...(goal.closingBalance === null ? [] : [`Closing balance · ${money(goal.closingBalance)}`]),
-            `Allocation budget · ${money(goal.allocationBudget)}`,
-            `Auto-commit · ${goal.autoCommitAllocations ? 'Enabled' : 'Disabled'}`,
-          ]} />
+          {(isEditableGoal(goal) || canCloseSavingsGoal(goal)) ? <ListActionRow>
+            {isEditableGoal(goal) ? <ActionButton label="Edit goal" icon="edit" variant="secondary" disabled={closing} onPress={() => onEdit(goal)} /> : null}
+            {canCloseSavingsGoal(goal) ? <ActionButton label="Close goal" icon="check" disabled={closing}
+              onPress={() => { setFailure(undefined); setConfirm(true); }} /> : null}
+          </ListActionRow> : null}
+          <Panel style={styles.stack}>
+            <Text accessibilityRole="header" style={[typography.contentHeading, { color: colors.text }]}>Balances and allocation</Text>
+            <View>
+              <FinancialDataRow label="Opening balance" value={money(goal.openingBalance)} separator={false} />
+              {goal.closingBalance !== null ? <FinancialDataRow label="Closing balance" value={money(goal.closingBalance)} /> : null}
+              <FinancialDataRow label="Allocation budget" value={money(goal.allocationBudget)} emphasized />
+              <FinancialDataRow label="Auto-commit allocations" value={goal.autoCommitAllocations ? 'Enabled' : 'Disabled'} />
+            </View>
+            {isEditableGoal(goal) ? <ActionButton label="Allocate savings" icon="wallet" variant="secondary"
+              onPress={() => { setAllocationSaved(undefined); setAllocation({}); }} /> : null}
+          </Panel>
           {allocationSaved ? <FeedbackNotice title={allocationSaved} tone="success" /> : null}
-          {isEditableGoal(goal) ? <ActionButton label="Allocate savings" variant="secondary"
-            onPress={() => { setAllocationSaved(undefined); setAllocation({}); }} /> : null}
-          <SavingsMonthlyTargets goal={goal} client={client} refresh={refresh}
+          <SavingsMonthlyTargets key={`${goal.id}:${linkedTargetId ?? ''}`} goal={goal} client={client} refresh={refresh} linkedTargetId={linkedTargetId}
             onAllocate={(targetId) => { setAllocationSaved(undefined); setAllocation({ targetId }); }} />
         </View> : null}
       </LoadBoundary>
@@ -151,27 +164,17 @@ export function SavingsGoalDetailView({ client, id, accountKey, onEdit, onBack }
       <ConfirmationSheet visible={confirm} title="Close this savings goal?" confirmLabel="Close goal" busy={closing}
         subtitle="Closing records the final balance and makes this goal read-only. It doesn’t move money from your bank account."
         onCancel={() => { if (!flight.current) setConfirm(false); }} onConfirm={() => { void closeGoal(); }}>
-        {failure ? <FeedbackNotice title="Couldn’t close the goal" message="The app didn’t confirm closure. Check your connection or refresh the goal before retrying." /> : null}
+        {failure ? <ErrorNotice error={failure} title="Couldn’t close the goal" detail="Refresh the goal before trying again if the closure wasn’t confirmed." /> : null}
       </ConfirmationSheet>
     </Screen>
   );
 }
 
-function Facts({ title, lines }: { title: string; lines: string[] }) {
-  const { colors } = useAppTheme();
-  return <Panel style={styles.stack}>
-    <Text accessibilityRole="header" style={[typography.contentHeading, { color: colors.text }]}>{title}</Text>
-    {lines.map((line) => <Text key={line} style={[typography.body, { color: colors.muted }]}>{line}</Text>)}
-  </Panel>;
-}
-
 function Progress({ goal }: { goal: SavingsGoal }) {
-  const { colors } = useAppTheme();
-  const progress = savingsGoalProgress(goal.savedAmount, goal.targetAmount);
-  return <View accessibilityRole="progressbar" accessibilityLabel={`Savings progress for ${goal.name}`}
-    accessibilityValue={{ min: 0, max: 100, now: Math.round(progress) }} style={[styles.track, { backgroundColor: colors.surfaceRaised }]}>
-    <View style={[styles.track, { width: `${progress}%`, backgroundColor: colors.positive }]} />
-  </View>;
+  if (goal.targetAmount <= 0) return null;
+  const progress = goal.savedAmount / goal.targetAmount * 100;
+  return <ChartProgress percent={progress} label="Savings progress"
+    valueText={progress.toLocaleString('en-ZA', { maximumFractionDigits: 1 }) + '%'} />;
 }
 
-const styles = StyleSheet.create({ stack: { gap: spacing.md }, row: { gap: spacing.xs }, track: { height: 6, borderRadius: radius.round } });
+const styles = StyleSheet.create({ stack: { gap: spacing.md }, row: { gap: spacing.xs } });

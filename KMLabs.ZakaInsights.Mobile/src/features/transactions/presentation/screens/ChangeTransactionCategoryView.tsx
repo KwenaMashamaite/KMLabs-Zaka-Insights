@@ -1,8 +1,8 @@
+import { TransactionMatchPanel } from '../components/TransactionMatchPanel';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useEffect, useRef } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { ConfirmationActions } from '../../../../shared/components/ConfirmationActions';
-import { Panel } from '../../../../shared/components/Panel';
 import { Screen } from '../../../../shared/components/Screen';
 import { ScreenHeader } from '../../../../shared/components/ScreenHeader';
 import { SelectablePanel } from '../../../../shared/components/SelectablePanel';
@@ -13,7 +13,7 @@ import { TransactionRecord } from '../../models/TransactionApiTypes';
 import { TransactionStackParamList } from '../../models/TransactionNavigation';
 import { ITransactionsApiClient } from '../../services/ITransactionsApiClient';
 import { formatDate, formatMoney } from '../../viewmodels/transactionFormatting';
-import { ledgerAccountSuffix, ledgerAmount } from '../../viewmodels/transactionLedgerPresentation';
+import { ledgerAccountSuffix, ledgerAmount, transactionAmountColor } from '../../viewmodels/transactionLedgerPresentation';
 import { useChangeTransactionCategoryViewModel } from '../../viewmodels/useChangeTransactionCategoryViewModel';
 import { ProviderCategorySelector } from '../components/ProviderCategorySelector';
 import { useTransactionChanges } from '../TransactionChanges';
@@ -66,22 +66,22 @@ export function ChangeTransactionCategoryView({ client, navigation, transaction,
 
   return (
     <Screen
-      header={<ScreenHeader eyebrow="Transactions" title="Change category" subtitle={name + ' · ' + transaction.provider} onBack={goBack} />}
+      header={<ScreenHeader eyebrow="Transactions" title="Change category" description="Choose where this transaction should be grouped." subtitle={name + ' · ' + transaction.provider} onBack={goBack} />}
       footer={<ConfirmationActions
         confirmLabel="Save category" busy={viewModel.isSaving}
         confirmDisabled={!viewModel.categoriesLoaded || viewModel.isLoadingCategories || Boolean(viewModel.loadFailure) || viewModel.categoryOptions.length === 0}
         onCancel={goBack} onConfirm={() => void save()}
       />}
     >
-      <Panel style={styles.summary}>
+      <TransactionMatchPanel transaction={transaction} style={styles.summary}>
         <View style={styles.summaryRow}>
           <Text style={[styles.name, { color: colors.text }]}>{name}</Text>
-          <Text style={[styles.amount, { color: amount.direction === 'in' ? colors.positive : colors.text }]}>{signedAmount}</Text>
+          <Text style={[styles.amount, { color: transactionAmountColor(amount.direction, colors) }]}>{signedAmount}</Text>
         </View>
         <Text style={[typography.caption, { color: colors.muted }]}>
           {[formatDate(transaction.date), transaction.provider, ledgerAccountSuffix(transaction.accountNumber)].filter(Boolean).join(' · ')}
         </Text>
-      </Panel>
+      </TransactionMatchPanel>
       <View style={styles.group}>
         {[
           ['Original description', transaction.originalDescription || transaction.description],

@@ -1,4 +1,10 @@
-﻿using KMLabs.ZakaInsights.Agents.Agents;
+using KMLabs.ZakaInsights.Agents.Definitions;
+using KMLabs.ZakaInsights.Agents.Factories;
+﻿using KMLabs.ZakaInsights.Agents.Permissions;
+using KMLabs.ZakaInsights.Agents.Agents;
+using KMLabs.ZakaInsights.Agents.Approvals;
+using KMLabs.ZakaInsights.Application.Security;
+using KMLabs.ZakaInsights.Agents.Context;
 using KMLabs.ZakaInsights.Agents.History;
 using KMLabs.ZakaInsights.Agents.Interfaces;
 using KMLabs.ZakaInsights.Agents.Options;
@@ -7,6 +13,8 @@ using KMLabs.ZakaInsights.Agents.Services;
 using KMLabs.ZakaInsights.Agents.Tools;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Logging;
 using KMLabs.ZakaInsights.Application.Interfaces;
 using KMLabs.ZakaInsights.Agents.Jobs;
 
@@ -68,6 +76,9 @@ namespace KMLabs.ZakaInsights.Agents.Extensions
                     "ChatHistory:CleanupInterval must be greater than zero.")
                 .ValidateOnStart();
 
+            services.TryAddSingleton<TimeProvider>(TimeProvider.System);
+            services.AddSingleton<CurrentDateTimeTool>();
+
             // Services
             if (persistentChatHistoryEnabled)
             {
@@ -79,12 +90,43 @@ namespace KMLabs.ZakaInsights.Agents.Extensions
             }
 
             services.AddScoped<IChatHistoryService, ChatHistoryService>();
+            services.Configure<ChatContextOptions>(configuration.GetSection(ChatContextOptions.SectionName));
+            services.Configure<ChatDictationOptions>(configuration.GetSection(ChatDictationOptions.SectionName));
+            services.AddScoped<IChatDictationProvider, OpenAiChatDictationProvider>();
+            services.AddSingleton<SlidingWindowChatContextStrategy>();
+            services.AddSingleton<IChatContextStrategy>(provider => provider.GetRequiredService<SlidingWindowChatContextStrategy>());
+            services.AddScoped<IChatContextCheckpointStore, ChatContextCheckpointStore>();
+            services.AddScoped<IChatContextStrategy, RollingSummaryChatContextStrategy>();
+            services.AddScoped<ChatContextManager>();
             services.AddScoped<SessionChatHistoryProvider>();
+            services.AddScoped<FinancialChatActivity>();
+            services.AddSingleton<FinancialChatTurnCoordinator>();
+            services.AddScoped<PublicWebSearch>();
+            services.AddScoped<FinancialToolOutcomeTracker>();
+            services.AddScoped<FinancialToolOutcomeAdapter>();
+            services.Configure<OpenAiUsageOptions>(configuration.GetSection(OpenAiUsageOptions.SectionName));
+            services.AddSingleton<AiWorkloadUsageRecorder>();
+            services.AddScoped<AiUsageDashboardService>();
+            services.AddHttpClient<IAiUsageProvider, OpenAiUsageProvider>(client => client.Timeout = TimeSpan.FromSeconds(8))
+                .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false });
+            services.AddScoped<FinancialChatProviderCatalog>();
+            services.AddScoped<FinancialChatExecutionSelection>();
+            services.Configure<OpenAIProviderOptions>(configuration.GetSection("Agent:OpenAI"));
+            services.Configure<AzureOpenAIProviderOptions>(configuration.GetSection("Agent:AzureOpenAI"));
+            services.AddScoped<IAgentProviderClientFactory, OpenAiAgentProvider>();
+            services.AddScoped<IAgentProviderClientFactory, AzureOpenAiAgentProvider>();
+            services.AddScoped<AgentProviderRegistry>();
             services.AddScoped<IAgentChatClientFactory, AgentChatClientFactory>();
             services.AddHostedService<ChatHistoryRetentionJob>();
-            services.AddScoped<IAgentToolProvider, CapitecBankToolProvider>();
-            services.AddScoped<IAgentToolProvider, DiscoveryBankToolProvider>();
-            services.AddScoped<IAgentToolProvider, FinancialDataToolProvider>();
+            services.AddScoped<CapitecBankToolProvider>();
+            services.AddScoped<IAgentToolProvider>(provider => provider.GetRequiredService<CapitecBankToolProvider>());
+            services.AddScoped<IAgentToolProvider, CapitecBankAccountsToolProvider>();
+            services.AddScoped<DiscoveryBankToolProvider>();
+            services.AddScoped<IAgentToolProvider>(provider => provider.GetRequiredService<DiscoveryBankToolProvider>());
+            services.AddScoped<IAgentToolProvider, DiscoveryBankAccountsToolProvider>();
+            services.AddScoped<IAgentToolProvider, TransactionsToolProvider>();
+            services.AddScoped<IAgentToolProvider, TransactionRulesToolProvider>();
+            services.AddScoped<IAgentToolProvider, AccountsToolProvider>();
             services.AddScoped<IAgentToolProvider, CategorizationToolProvider>();
             services.AddScoped<IAgentToolProvider, BudgetToolProvider>();
             services.AddScoped<IAgentToolProvider, SavingsToolProvider>();
@@ -95,12 +137,23 @@ namespace KMLabs.ZakaInsights.Agents.Extensions
             services.AddScoped<IFinancialInsightsAgent, AgentRunnerService>();
 
             // Factory is scoped so it receives the scoped providers and history.
+            services.AddScoped<IAgentToolAuthorizationPolicy, RoleAgentToolAuthorizationPolicy>();
+            services.AddScoped<IAgentPermissionService, AgentPermissionService>();
+            services.AddSingleton(provider => new AgentWriteProposalStore(provider.GetRequiredService<TimeProvider>()));
+            services.AddScoped(provider => new FinancialChatWriteApprovalService(
+                provider.GetRequiredService<AgentWriteProposalStore>(), provider.GetRequiredService<IAgentPermissionService>(),
+                provider.GetServices<IAgentToolProvider>(),
+                provider.GetRequiredService<IInteractiveAgentUserContext>(), provider.GetRequiredService<IUserSettingsService>(),
+                provider.GetRequiredService<TimeProvider>(), provider.GetRequiredService<ILogger<FinancialChatWriteApprovalService>>()));
+            services.AddScoped<IAgentWriteApprovalGate>(provider => provider.GetRequiredService<FinancialChatWriteApprovalService>());
+            services.AddScoped<AgentToolComposer>();
             services.AddScoped<FinancialDataAgentFactory>();
             services.AddScoped<FinancialAdvisorAgentFactory>();
             services.AddScoped<ExternalResearchAgentFactory>();
             services.AddScoped<ExternalResearchTool>();
             services.AddScoped<ZakaInsightsAgentFactory>();
-            services.AddScoped<BudgetAnalysisAgentFactory>();
+            services.AddScoped<IHeadlessAgentRunner, HeadlessAgentRunner>();
+            services.AddScoped<BudgetAnalysisAgent>();
             services.AddScoped<IBudgetAnalysisAgent, BudgetAnalysisAgentService>();
 
             return services;

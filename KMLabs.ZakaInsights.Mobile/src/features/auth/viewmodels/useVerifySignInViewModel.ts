@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react';
 import { AuthStackNavigation } from '../models/AuthNavigation';
-import { AuthTokenResponse } from '../models/AuthApiTypes';
+import type { AuthSessionActivator } from '../models/AuthApiTypes';
 import { authApiClient } from '../services/AuthApiClient';
 import { biometricAuthService } from '../services/BiometricAuthService';
 import { completeAuthenticatedSignIn } from '../services/loginBiometricPreference';
@@ -18,7 +18,7 @@ interface UseVerifySignInViewModelOptions {
   otpCodeLength: number;
   otpExpiresAt: string | null;
   navigation: AuthStackNavigation;
-  onAuthenticated: (token: AuthTokenResponse) => Promise<void>;
+  onAuthenticated: AuthSessionActivator;
 }
 
 export interface VerifySignInViewModel extends AuthRequestState {
@@ -87,10 +87,11 @@ export function useVerifySignInViewModel({
         () => setCodeVerified(true),
         (token) => completeAuthenticatedSignIn(token, {
           rememberAccount: () => biometricAuthService.rememberAccount(),
-          authenticate: onAuthenticated,
+          authenticate: (token) => signal.aborted ? Promise.resolve() : onAuthenticated(token),
           applyPreference: () => biometricAuthService.finalizePendingPreference(),
           onPreferenceError: notifyBiometricPreferenceError,
         }),
+        signal,
       );
     });
   }, [code, codeVerified, onAuthenticated, otpChallengeId, otpCodeLength, restartRequired, requests.run, requests.showFeedback, session]);
@@ -102,6 +103,7 @@ export function useVerifySignInViewModel({
 
     await requests.run('resend-sign-in', async (signal) => {
       const result = await authApiClient.resendSignInOtp({ otpChallengeId }, signal);
+      if (signal.aborted) return;
       setChallenge((current) => updateSignInVerificationChallenge(current, result));
 
       setCodeState('');

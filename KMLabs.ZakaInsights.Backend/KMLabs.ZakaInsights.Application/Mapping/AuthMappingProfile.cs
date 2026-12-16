@@ -1,4 +1,6 @@
 using AutoMapper;
+using KMLabs.ZakaInsights.DataAccess.Auth.Entities;
+using KMLabs.ZakaInsights.DTOs.Auth;
 using KMLabs.ZakaInsights.Application.Models.Auth;
 using PersonalAccessTokenDto = KMLabs.ZakaInsights.DTOs.Auth.PersonalAccessToken;
 using PersonalAccessTokenEntity = KMLabs.ZakaInsights.DataAccess.Auth.Entities.PersonalAccessToken;
@@ -16,6 +18,7 @@ public sealed class AuthMappingProfile : Profile
     /// </summary>
     public AuthMappingProfile()
     {
+        CreateMap<AuthUser, AuthProfile>();
         CreateMap<PersonalAccessTokenEntity, PersonalAccessTokenDto>();
         CreateMap<PersonalAccessTokenEntity, ValidatedPersonalAccessToken>();
         CreateMap<PersonalAccessTokenValidationResult, PersonalAccessTokenValidationDto>();

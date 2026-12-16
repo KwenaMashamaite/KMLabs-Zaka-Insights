@@ -5,6 +5,14 @@ namespace KMLabs.ZakaInsights.Application.Providers
 {
     internal interface IFinancialProviderAdapter
     {
+        /// <summary>Runs a server-owned final validation and write with the same scoped transaction.</summary>
+        /// <typeparam name="T">The type of the write outcome.</typeparam>
+        /// <param name="write">The server-owned validation and mutation callback.</param>
+        /// <param name="isApplied">Determines whether the operation committed a business change.</param>
+        /// <param name="ct">Cancels the operation and rolls back any uncommitted changes.</param>
+        /// <returns>The outcome after the service commits or rolls back.</returns>
+        Task<T> InWriteTransactionAsync<T>(Func<CancellationToken, Task<T>> write, Func<T, bool> isApplied, CancellationToken ct);
+
         FinancialProvider Provider { get; }
 
         Task<IReadOnlyList<ZInAccount>> GetAccountsAsync(CancellationToken ct);
@@ -28,6 +36,12 @@ namespace KMLabs.ZakaInsights.Application.Providers
         Task<ZInTransactionQueryResult> QueryTransactionsAsync(
             ZInTransactionFilter filter,
             CancellationToken ct);
+
+        /// <summary>Gets the split family for an owned transaction without loading the account ledger.</summary>
+        /// <param name="transactionId">The imported transaction or one of its split children.</param>
+        /// <param name="ct">A token used to cancel the request.</param>
+        /// <returns>The owned parent transaction and its current split lines.</returns>
+        Task<IReadOnlyList<ZInTransaction>> GetTransactionSplitAsync(int transactionId, CancellationToken ct);
 
         Task<IReadOnlyList<ZInTransaction>> SaveTransactionSplitAsync(
             int transactionId,

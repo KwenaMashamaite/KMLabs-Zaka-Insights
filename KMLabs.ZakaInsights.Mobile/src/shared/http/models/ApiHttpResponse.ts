@@ -4,4 +4,5 @@ export interface ApiHttpResponse {
   ok: boolean;
   status: number;
   statusText: string;
+  traceReference?: string;
 }

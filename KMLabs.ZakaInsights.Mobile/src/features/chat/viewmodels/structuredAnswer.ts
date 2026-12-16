@@ -47,3 +47,26 @@ export function tableRows(columns: unknown, rows: unknown) {
     .filter((item) => Array.isArray(item?.values) && item.values.length === columns.length && item.values.every((cell: unknown) => typeof cell === 'string'))
     .slice(0, 8).map((item) => item.values as string[]) : [];
 }
+
+/** Accepts only the server's closed set of exact record identifiers, never navigation URLs. */
+export function financialWriteDestinations(value: unknown): import('../models/FinancialChatAnswer').FinancialChatRecordDestination[] {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap(raw => {
+    if (raw == null || typeof raw !== 'object' || !Number.isSafeInteger(raw.recordId) || raw.recordId <= 0 ||
+      ![1, 2, 3, 4, 5].includes(raw.kind)) return [];
+    const withPeriod = raw.kind <= 3;
+    if (withPeriod) {
+      if (typeof raw.period !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(raw.period)) return [];
+      const date = new Date(raw.period + 'T00:00:00Z');
+      if (!Number.isFinite(date.getTime()) || date.toISOString().slice(0, 10) !== raw.period) return [];
+    } else if (raw.period != null) return [];
+    const withParent = raw.kind === 2 || raw.kind === 5;
+    if (withParent ? (!Number.isSafeInteger(raw.parentId) || raw.parentId <= 0) : raw.parentId != null) return [];
+    if (raw.kind === 3 ? raw.provider !== 'Capitec' && raw.provider !== 'Discovery' : raw.provider != null) return [];
+    return [{ kind: raw.kind as 1 | 2 | 3 | 4 | 5, recordId: raw.recordId as number,
+      ...(raw.kind === 3 ? { provider: raw.provider as 'Capitec' | 'Discovery' } : {}),
+      parentId: raw.parentId as number | null | undefined,
+      period: raw.period as string | null | undefined }];
+  }).filter((entry, index, all) => all.findIndex(other => other.kind === entry.kind && other.parentId === entry.parentId &&
+    other.recordId === entry.recordId && other.period === entry.period && other.provider === entry.provider) === index).slice(0, 12);
+}

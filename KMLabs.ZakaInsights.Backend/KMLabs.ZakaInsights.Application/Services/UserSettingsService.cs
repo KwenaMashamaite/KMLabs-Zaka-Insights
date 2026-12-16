@@ -15,6 +15,8 @@ namespace KMLabs.ZakaInsights.Application.Services
     /// <inheritdoc />
     internal sealed class UserSettingsService : IUserSettingsService
     {
+        private const int FinancialChatProviderSettingId = 1;
+
         private readonly AuthDbContext _authDb;
         private readonly SettingsDbContext _settingsDb;
         private readonly ICurrentUserContext _currentUser;
@@ -165,6 +167,218 @@ namespace KMLabs.ZakaInsights.Application.Services
             await _settingsDb.SaveChangesAsync(ct);
 
             return ToNotificationSettings(entity);
+        }
+
+        /// <inheritdoc />
+        public async Task<string?> GetFinancialToolPermissionPreferencesAsync(CancellationToken ct = default)
+        {
+            var userId = _currentUser.UserId;
+            return await _settingsDb.UserSettings.AsNoTracking()
+                .Where(settings => settings.UserId == userId)
+                .Select(settings => settings.FinancialToolPermissionPreferences)
+                .FirstOrDefaultAsync(ct);
+        }
+
+        /// <inheritdoc />
+        public async Task UpdateFinancialToolPermissionPreferencesAsync(string scopes, CancellationToken ct = default)
+        {
+            var userId = _currentUser.UserId;
+            var entity = await _settingsDb.UserSettings.FirstOrDefaultAsync(settings => settings.UserId == userId, ct);
+            if (entity is null)
+            {
+                entity = new UserSettings { UserId = userId };
+                _settingsDb.UserSettings.Add(entity);
+            }
+
+            entity.FinancialToolPermissionPreferences = scopes;
+            entity.UpdatedAt = DateTime.UtcNow;
+            await _settingsDb.SaveChangesAsync(ct);
+        }
+
+        /// <inheritdoc />
+        public async Task<bool> IsFinancialChatAutoWriteApprovalEnabledAsync(CancellationToken ct = default)
+        {
+            var userId = _currentUser.UserId;
+            return await _settingsDb.UserSettings.AsNoTracking()
+                .Where(settings => settings.UserId == userId)
+                .Select(settings => settings.FinancialChatAutoWriteApproval)
+                .FirstOrDefaultAsync(ct);
+        }
+
+        /// <inheritdoc />
+        public async Task UpdateFinancialChatAutoWriteApprovalAsync(bool enabled, CancellationToken ct = default)
+        {
+            var userId = _currentUser.UserId;
+            var entity = await _settingsDb.UserSettings.FirstOrDefaultAsync(settings => settings.UserId == userId, ct);
+            if (entity is null)
+            {
+                entity = new UserSettings { UserId = userId };
+                _settingsDb.UserSettings.Add(entity);
+            }
+
+            entity.FinancialChatAutoWriteApproval = enabled;
+            entity.UpdatedAt = DateTime.UtcNow;
+            await _settingsDb.SaveChangesAsync(ct);
+        }
+
+        /// <inheritdoc />
+        public async Task<bool> IsFinancialChatBulkDecisionsEnabledAsync(CancellationToken ct = default)
+        {
+            var userId = _currentUser.UserId;
+            return await _settingsDb.UserSettings.AsNoTracking()
+                .Where(settings => settings.UserId == userId)
+                .Select(settings => settings.FinancialChatBulkDecisions)
+                .FirstOrDefaultAsync(ct);
+        }
+
+        /// <inheritdoc />
+        public async Task UpdateFinancialChatBulkDecisionsAsync(bool enabled, CancellationToken ct = default)
+        {
+            var userId = _currentUser.UserId;
+            var entity = await _settingsDb.UserSettings.FirstOrDefaultAsync(settings => settings.UserId == userId, ct);
+            if (entity is null)
+            {
+                entity = new UserSettings { UserId = userId };
+                _settingsDb.UserSettings.Add(entity);
+            }
+
+            entity.FinancialChatBulkDecisions = enabled;
+            entity.UpdatedAt = DateTime.UtcNow;
+            await _settingsDb.SaveChangesAsync(ct);
+        }
+
+        /// <inheritdoc />
+        public async Task<bool> IsFinancialChatInterruptOnFollowUpEnabledAsync(CancellationToken ct = default)
+        {
+            return await _settingsDb.UserSettings.AsNoTracking()
+                .Where(settings => settings.UserId == _currentUser.UserId)
+                .Select(settings => settings.FinancialChatInterruptOnFollowUp)
+                .SingleOrDefaultAsync(ct);
+        }
+
+        /// <inheritdoc />
+        public async Task UpdateFinancialChatInterruptOnFollowUpAsync(bool enabled, CancellationToken ct = default)
+        {
+            var owner = _currentUser.UserId;
+            var settings = await _settingsDb.UserSettings.SingleOrDefaultAsync(item => item.UserId == owner, ct);
+            if (settings is null)
+            {
+                settings = new UserSettings { UserId = owner };
+                _settingsDb.UserSettings.Add(settings);
+            }
+
+            settings.FinancialChatInterruptOnFollowUp = enabled;
+            settings.UpdatedAt = DateTime.UtcNow;
+            await _settingsDb.SaveChangesAsync(ct);
+        }
+
+        /// <inheritdoc />
+        public async Task<bool> IsFinancialChatGeneralWebSearchEnabledAsync(CancellationToken ct = default)
+        {
+            var owner = _currentUser.UserId;
+            return await _settingsDb.UserSettings.AsNoTracking()
+                .Where(settings => settings.UserId == owner)
+                .Select(settings => settings.FinancialChatGeneralWebSearch)
+                .FirstOrDefaultAsync(ct);
+        }
+
+        /// <inheritdoc />
+        public async Task UpdateFinancialChatGeneralWebSearchAsync(bool enabled, CancellationToken ct = default)
+        {
+            var owner = _currentUser.UserId;
+            var settings = await _settingsDb.UserSettings.FirstOrDefaultAsync(item => item.UserId == owner, ct);
+            if (settings is null)
+            {
+                settings = new UserSettings { UserId = owner };
+                _settingsDb.UserSettings.Add(settings);
+            }
+
+            settings.FinancialChatGeneralWebSearch = enabled;
+            settings.UpdatedAt = DateTime.UtcNow;
+            await _settingsDb.SaveChangesAsync(ct);
+        }
+
+        /// <inheritdoc />
+        public async Task<bool?> GetOpenLastChatAsync(CancellationToken ct = default)
+        {
+            return await _settingsDb.UserSettings
+                .AsNoTracking()
+                .Where(settings => settings.UserId == _currentUser.UserId)
+                .Select(settings => settings.OpenLastFinancialChat)
+                .FirstOrDefaultAsync(ct);
+        }
+
+        /// <inheritdoc />
+        public async Task UpdateOpenLastChatAsync(bool openLastChat, CancellationToken ct = default)
+        {
+            var entity = await _settingsDb.UserSettings
+                .FirstOrDefaultAsync(settings => settings.UserId == _currentUser.UserId, ct);
+            if (entity is null)
+            {
+                entity = new UserSettings { UserId = _currentUser.UserId };
+                _settingsDb.UserSettings.Add(entity);
+            }
+
+            entity.OpenLastFinancialChat = openLastChat;
+            entity.UpdatedAt = DateTime.UtcNow;
+            await _settingsDb.SaveChangesAsync(ct);
+        }
+
+        /// <inheritdoc />
+        public async Task<bool> IsChatDictationAutoSendEnabledAsync(CancellationToken ct = default)
+        {
+            return await _settingsDb.UserSettings
+                .AsNoTracking()
+                .Where(settings => settings.UserId == _currentUser.UserId)
+                .Select(settings => (bool?)settings.ChatDictationAutoSend)
+                .FirstOrDefaultAsync(ct) ?? false;
+        }
+
+        /// <inheritdoc />
+        public async Task UpdateChatDictationAutoSendAsync(bool enabled, CancellationToken ct = default)
+        {
+            var entity = await _settingsDb.UserSettings
+                .FirstOrDefaultAsync(settings => settings.UserId == _currentUser.UserId, ct);
+            if (entity is null)
+            {
+                entity = new UserSettings { UserId = _currentUser.UserId };
+                _settingsDb.UserSettings.Add(entity);
+            }
+
+            entity.ChatDictationAutoSend = enabled;
+            entity.UpdatedAt = DateTime.UtcNow;
+            await _settingsDb.SaveChangesAsync(ct);
+        }
+
+        /// <inheritdoc />
+        public async Task<string?> GetChatContextStrategyKeyAsync(CancellationToken ct = default)
+        {
+            return await _settingsDb.UserSettings
+                .AsNoTracking()
+                .Where(settings => settings.UserId == _currentUser.UserId)
+                .Select(settings => settings.ChatContextStrategyKey)
+                .FirstOrDefaultAsync(ct);
+        }
+
+        /// <inheritdoc />
+        public async Task UpdateChatContextStrategyKeyAsync(string key, CancellationToken ct = default)
+        {
+            if (string.IsNullOrWhiteSpace(key) || key.Length > 32)
+            {
+                throw new ArgumentException("Choose a supported chat context strategy.", nameof(key));
+            }
+
+            var entity = await _settingsDb.UserSettings
+                .FirstOrDefaultAsync(settings => settings.UserId == _currentUser.UserId, ct);
+            if (entity is null)
+            {
+                entity = new UserSettings { UserId = _currentUser.UserId };
+                _settingsDb.UserSettings.Add(entity);
+            }
+
+            entity.ChatContextStrategyKey = key;
+            entity.UpdatedAt = DateTime.UtcNow;
+            await _settingsDb.SaveChangesAsync(ct);
         }
 
         /// <inheritdoc />
@@ -404,6 +618,53 @@ namespace KMLabs.ZakaInsights.Application.Services
                 code,
                 _authenticationOptions.PasswordResetCodeMinutes,
                 ct);
+        }
+
+        /// <inheritdoc />
+        public async Task<FinancialChatProviderChoice?> GetFinancialChatProviderOverrideAsync(CancellationToken ct = default)
+        {
+            return await _settingsDb.FinancialChatProviderSettings.AsNoTracking()
+                .Where(item => item.Id == FinancialChatProviderSettingId)
+                .Select(item => new FinancialChatProviderChoice(item.Provider, item.Model, item.Reasoning))
+                .SingleOrDefaultAsync(ct);
+        }
+
+        /// <inheritdoc />
+        public async Task SaveFinancialChatProviderOverrideAsync(FinancialChatProviderChoice? choice, CancellationToken ct = default)
+        {
+            if (!_currentUser.IsSuperAdminSession)
+            {
+                throw new UnauthorizedAccessException("A SuperAdmin session is required to change the Financial Chat provider.");
+            }
+
+            if (choice is not null &&
+                (string.IsNullOrWhiteSpace(choice.Provider) || string.IsNullOrWhiteSpace(choice.Model) ||
+                    choice.Provider.Length > 40 || choice.Model.Length > 120 || choice.Reasoning is { Length: > 20 }))
+            {
+                throw new ArgumentException("The provider override is incomplete or invalid.", nameof(choice));
+            }
+
+            var row = await _settingsDb.FinancialChatProviderSettings
+                .SingleOrDefaultAsync(item => item.Id == FinancialChatProviderSettingId, ct);
+            if (choice is null)
+            {
+                if (row is null) return;
+                _settingsDb.FinancialChatProviderSettings.Remove(row);
+            }
+            else
+            {
+                if (row is null)
+                {
+                    row = new FinancialChatProviderSetting { Id = FinancialChatProviderSettingId };
+                    _settingsDb.FinancialChatProviderSettings.Add(row);
+                }
+
+                row.Provider = choice.Provider!;
+                row.Model = choice.Model!;
+                row.Reasoning = choice.Reasoning;
+            }
+
+            await _settingsDb.SaveChangesAsync(ct);
         }
 
         private static NotificationSettings ToNotificationSettings(UserSettings settings)

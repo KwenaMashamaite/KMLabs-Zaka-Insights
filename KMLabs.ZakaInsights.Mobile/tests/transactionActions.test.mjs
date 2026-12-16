@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import ts from 'typescript';
+import { loadSplitEditorData, loadTransactionSplit } from '../src/features/transactions/viewmodels/transactionSplitLoading.ts';
 import { ledgerRowKey } from '../src/features/transactions/viewmodels/transactionLedgerPresentation.ts';
 
 const formattingUrl = new URL('../src/features/transactions/viewmodels/transactionFormatting.ts', import.meta.url).href;
@@ -9,7 +10,7 @@ const source = await readFile(new URL('../src/features/transactions/viewmodels/t
 const compiled = ts.transpileModule(source, {
   compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ESNext },
 }).outputText.replace("'./transactionFormatting'", JSON.stringify(formattingUrl));
-const { availableTransactionActions, transactionActionDestination, loadTransactionSplitLines } =
+const { availableTransactionActions, transactionActionDestination } =
   await import('data:text/javascript;base64,' + Buffer.from(compiled).toString('base64'));
 
 function record(id, overrides = {}) {
@@ -56,32 +57,60 @@ test('each existing destination receives the exact selected provider and record'
   assert.notEqual(ledgerRowKey(first), ledgerRowKey(second));
 });
 
-test('split lines query the parent account and month and exclude other parents and providers', async () => {
+test('new split uses the ledger record and only loads categories; refresh reads the exact family', async () => {
+  const selected = record(10);
+  const signal = new AbortController().signal;
+  const calls = [];
+  const client = {
+    async getSplit(provider, id, receivedSignal) {
+      assert.equal(receivedSignal, signal);
+      calls.push([provider, id]);
+      return [selected];
+    },
+    async getCategoryOptions(receivedSignal, provider) {
+      assert.equal(provider, 'Bank A');
+      assert.equal(receivedSignal, signal);
+      calls.push('categories');
+      return [];
+    },
+  };
+  const [initial] = await loadSplitEditorData(client, selected, signal, true);
+  assert.equal(initial.parent, selected);
+  assert.deepEqual(initial.lines, []);
+  assert.deepEqual(calls.splice(0), ['categories']);
+  await loadSplitEditorData(client, selected, signal, false);
+  assert.deepEqual(calls, [['Bank A', 10], 'categories']);
+});
+
+test('saved split fetches exact selected ID; selecting a line in a loaded family reuses it', async () => {
   const parent = record(10, { isSplitParent: true });
   const first = record(11, { parentTransactionId: 10, moneyOut: 50 });
   const second = record(12, { parentTransactionId: 10, moneyOut: 70 });
   const signal = new AbortController().signal;
+  const splitLookups = [];
   const client = {
-    async queryTransactions(queries, receivedSignal) {
+    async getSplit(provider, id, receivedSignal) {
       assert.equal(receivedSignal, signal);
-      assert.deepEqual(queries, [{ provider: 'Bank A', filter: {
-        accountNumbers: ['12345678'], fromDate: '2026-02-01T00:00:00.000Z',
-        toDate: '2026-02-28T23:59:59.999Z', sort: { sortBy: 1, direction: 1 },
-      } }]);
-      return { transactions: [second, record(11, { parentTransactionId: 10, provider: 'Bank B' }),
-        record(13, { parentTransactionId: 9 }), record(14, { parentTransactionId: 10, accountNumber: '0000' }), first] };
+      splitLookups.push([provider, id]);
+      return [second, parent, record(11, { parentTransactionId: 10, provider: 'Bank B' }),
+        record(13, { parentTransactionId: 9 }), record(14, { parentTransactionId: 10, accountNumber: '0000' }), first];
     },
+    async getCategoryOptions() { return []; },
   };
-  const result = await loadTransactionSplitLines(client, parent, signal);
-  assert.deepEqual(result, [first, second]);
-  assert.equal(transactionActionDestination('category', result[1]).transaction, second);
+  const family = await loadTransactionSplit(client, parent, signal);
+  assert.deepEqual(family.lines, [first, second]);
+  assert.equal((await loadSplitEditorData(client, first, signal, true, family))[0], family);
+  assert.deepEqual(splitLookups, [['Bank A', 10]]);
+  await loadSplitEditorData(client, first, signal, false, family);
+  assert.deepEqual(splitLookups, [['Bank A', 10], ['Bank A', 11]]);
 });
 
-test('empty split lines and request failures remain distinguishable', async () => {
+test('missing transactions, missing saved split lines and request failures are distinct', async () => {
   const parent = record(10, { isSplitParent: true });
   const signal = new AbortController().signal;
-  assert.deepEqual(await loadTransactionSplitLines({ async queryTransactions() { return { transactions: [] }; } }, parent, signal), []);
+  await assert.rejects(loadTransactionSplit({ async getSplit() { return []; } }, parent, signal), /parent transaction/);
+  await assert.rejects(loadTransactionSplit({ async getSplit() { return [parent]; } }, parent, signal), /saved split lines/);
   const failure = new Error('Offline');
-  await assert.rejects(loadTransactionSplitLines({ async queryTransactions() { throw failure; } }, parent, signal),
+  await assert.rejects(loadTransactionSplit({ async getSplit() { throw failure; } }, parent, signal),
     (error) => error === failure);
 });

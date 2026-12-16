@@ -1,9 +1,11 @@
+import { ScreenHeading } from '../../../../shared/components/ScreenHeading';
+import { AuthLinkPrompt } from '../components/AuthLinkPrompt';
 import { useRef, useState } from 'react';
 import { StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { ActionButton } from '../../../../shared/components/ActionButton';
 import { TextField } from '../../../../shared/components/TextField';
-import { spacing, typography } from '../../../../theme/layoutTokens';
+import { spacing } from '../../../../theme/layoutTokens';
 import { AuthMessage } from '../components/AuthMessage';
 import { AuthScreenLayout } from '../components/AuthScreenLayout';
 import { LoginHeader } from '../components/LoginHeader';
@@ -13,12 +15,14 @@ import { AuthStackNavigation } from '../../models/AuthNavigation';
 import { RegistrationField } from '../../models/RegistrationForm';
 import { nextRegistrationField } from '../../services/RegistrationSubmission';
 import { useGoogleAuth } from '../../viewmodels/useGoogleAuth';
+import { useGoogleAuthAvailability } from '../../viewmodels/useGoogleAuthAvailability';
 import { useRegisterViewModel } from '../../viewmodels/useRegisterViewModel';
 
 export function RegisterView({ colors, styles, themeMode, onAuthenticated }: AuthenticatedScreenProps) {
   const navigation = useNavigation<AuthStackNavigation>();
   const viewModel = useRegisterViewModel({ navigation, onAuthenticated });
   const googleAuth = useGoogleAuth();
+  const googleEnabled = useGoogleAuthAvailability();
   const { width, fontScale } = useWindowDimensions();
   const stackNames = width < 360 || fontScale > 1.3;
   const surnameInput = useRef<TextInput>(null);
@@ -57,7 +61,7 @@ export function RegisterView({ colors, styles, themeMode, onAuthenticated }: Aut
   }
 
   async function registerWithGoogle() {
-    if (googleActive.current || viewModel.isBusy) {
+    if (!googleEnabled || googleActive.current || viewModel.isBusy) {
       return;
     }
 
@@ -86,8 +90,7 @@ export function RegisterView({ colors, styles, themeMode, onAuthenticated }: Aut
   return (
     <AuthScreenLayout colors={colors} styles={styles} themeMode={themeMode} showHeader={false}>
       <LoginHeader colors={colors} onBack={viewModel.goBack} disabled={busy} />
-      <Text accessibilityRole="header" style={styles.title}>Create an account</Text>
-      <Text style={styles.subtitle}>Start with your name and email address.</Text>
+      <ScreenHeading title="Create an account" description="Enter your name and email address to get started." />
       <View style={local.form}>
         <View style={[local.names, stackNames && local.stacked]}>
           <View style={[local.column, stackNames && local.fullWidth]}>
@@ -184,22 +187,21 @@ export function RegisterView({ colors, styles, themeMode, onAuthenticated }: Aut
           disabled={googleBusy || !viewModel.canSubmit}
           onPress={() => { void submit(); }}
         />
-        <View>
-          <ActionButton
-            label="Continue with Google"
-            variant="secondary"
-            busy={googleBusy}
-            disabled={viewModel.isBusy || (googleAuth.isConfigured && !googleAuth.isReady)}
-            onPress={() => { void registerWithGoogle(); }}
-          />
-          {!googleBusy ? <Text accessibilityElementsHidden importantForAccessibility="no" pointerEvents="none" style={local.googleMark}>G</Text> : null}
-        </View>
+        {googleEnabled ? (
+          <View>
+            <ActionButton
+              label="Continue with Google"
+              variant="secondary"
+              busy={googleBusy}
+              disabled={viewModel.isBusy || (googleAuth.isConfigured && !googleAuth.isReady)}
+              onPress={() => { void registerWithGoogle(); }}
+            />
+            {!googleBusy ? <Text accessibilityElementsHidden importantForAccessibility="no" pointerEvents="none" style={local.googleMark}>G</Text> : null}
+          </View>
+        ) : null}
         <Text style={styles.termsText}>By creating an account, you agree to our Terms and Privacy Policy.</Text>
       </View>
-      <Text style={[styles.footerText, local.footer]}>
-        Already have an account?{' '}
-        <Text accessibilityRole="link" onPress={busy ? undefined : viewModel.goToLogin} style={styles.footerLink}>Sign in</Text>
-      </Text>
+      <AuthLinkPrompt prompt="Already have an account?" label="Sign in" disabled={busy} onPress={viewModel.goToLogin} />
     </AuthScreenLayout>
   );
 }
@@ -211,5 +213,4 @@ const local = StyleSheet.create({
   column: { flex: 1, minWidth: 0 },
   fullWidth: { flex: 0, width: '100%' },
   googleMark: { color: '#4285F4', fontSize: 19, fontWeight: '800', left: spacing.lg, position: 'absolute', top: 10 },
-  footer: { marginTop: spacing.lg, ...typography.caption },
 });
