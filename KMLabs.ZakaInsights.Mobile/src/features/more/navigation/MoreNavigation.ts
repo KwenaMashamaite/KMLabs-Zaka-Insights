@@ -18,6 +18,7 @@ export type MoreStackParamList = {
   Reports: undefined;
   BudgetReportHistory: undefined;
   Accounts: undefined;
+  Loans: undefined;
   CombinedCredit: undefined;
   AccountDetail: AccountIdentity;
   CreditUtilization: CreditAccountIdentity;
