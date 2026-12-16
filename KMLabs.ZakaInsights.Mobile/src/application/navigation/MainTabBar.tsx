@@ -59,7 +59,7 @@ export function MainTabBar({ descriptors, isMoreMenuOpen, navigation, onCloseMor
 
   return (
     <>
-      <View style={[styles.container, stacked && styles.wrappedContainer]}>
+      <View style={styles.container}>
         {state.routes.map((route) => {
           const routeName = route.name as keyof MainTabParamList;
           const isFocused = focusedKey === route.key;
@@ -92,7 +92,7 @@ export function MainTabBar({ descriptors, isMoreMenuOpen, navigation, onCloseMor
               key={route.key}
               onLongPress={() => navigation.emit({ target: route.key, type: 'tabLongPress' })}
               onPress={onPress}
-              style={[styles.item, routeName === 'Transactions' && styles.wideItem, stacked && styles.wrappedItem]}
+              style={[styles.item, stacked && styles.wrappedItem]}
             >
               <View style={[styles.iconContainer, isFocused && styles.selectedIcon]}>
                 <BottomTabIcon color={isFocused ? colors.tabSelectedIcon : colors.muted} name={iconNames[routeName]} size={20} />
@@ -124,23 +124,23 @@ function createStyles(colors: AppColors, insets: { bottom: number; left: number;
       borderTopColor: colors.softBorder,
       borderTopWidth: StyleSheet.hairlineWidth,
       flexDirection: 'row',
+      flexWrap: 'wrap',
       paddingBottom: Math.max(insets.bottom, spacing.xs),
       paddingLeft: insets.left,
       paddingRight: insets.right,
       paddingTop: spacing.xs,
     },
-    wrappedContainer: { flexWrap: 'wrap' },
     item: {
       alignItems: 'center',
-      flex: 1,
+      flexGrow: 1,
+      flexShrink: 0,
+      maxWidth: '100%',
       gap: 2,
       justifyContent: 'center',
       minHeight: 52,
-      minWidth: 0,
       paddingHorizontal: 2,
     },
-    wideItem: { flex: 1.5 },
-    wrappedItem: { flexBasis: '30%', flexGrow: 1, flexShrink: 1 },
+    wrappedItem: { minWidth: '30%' },
     iconContainer: {
       alignItems: 'center',
       borderRadius: radius.round,
@@ -150,7 +150,7 @@ function createStyles(colors: AppColors, insets: { bottom: number; left: number;
       width: 46,
     },
     selectedIcon: { backgroundColor: colors.tabSelectedSurface },
-    label: { ...typography.compactTab, color: colors.muted, includeFontPadding: false, textAlign: 'center', width: '100%' },
+    label: { ...typography.compactTab, color: colors.muted, includeFontPadding: false, textAlign: 'center' },
     selectedLabel: { ...typography.compactTabSelected, color: colors.text },
   });
 }

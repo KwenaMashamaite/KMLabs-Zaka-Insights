@@ -89,7 +89,7 @@ export function TransactionsLedgerView({ client, navigation, filter, routeKey }:
         )}
         ListHeaderComponent={
           <View style={local.header}>
-            <TransactionTabs sharedControls styles={styles} active="transactions" onChange={(tab) => {
+            <TransactionTabs active="transactions" onChange={(tab) => {
               if (tab === 'categories') {
                 navigation.replace('DerivedCategories');
               } else if (tab === 'overrides') {

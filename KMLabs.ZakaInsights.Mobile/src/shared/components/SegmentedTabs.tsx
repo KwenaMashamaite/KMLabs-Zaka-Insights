@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Pressable, StyleProp, StyleSheet, Text, useWindowDimensions, View, ViewStyle } from 'react-native';
+import { shouldStackSegmentedTabs } from './segmentedTabLayout';
 import { useAppTheme } from '../../theme/AppThemeProvider';
 import { radius, spacing, typography } from '../../theme/layoutTokens';
 
@@ -15,13 +16,15 @@ interface SegmentedTabsProps<T extends string> {
 export function SegmentedTabs<T extends string>({ label, options, value, onChange, style, compact = false }: SegmentedTabsProps<T>) {
   const { colors } = useAppTheme();
   const { fontScale, width } = useWindowDimensions();
-  const stacked = fontScale >= 1.4 || width / fontScale < options.length * (compact ? 82 : 100);
+  const [measuredWidth, setMeasuredWidth] = useState<number | null>(null);
+  const stacked = shouldStackSegmentedTabs(measuredWidth ?? width, fontScale, options.length, compact);
   const [focused, setFocused] = useState<T | null>(null);
 
   return (
     <View
       accessibilityLabel={label}
       accessibilityRole="tablist"
+      onLayout={({ nativeEvent }) => setMeasuredWidth(nativeEvent.layout.width)}
       style={[styles.container, { backgroundColor: colors.surface, borderColor: colors.softBorder }, stacked && styles.stacked, style]}
     >
       {options.map((option) => {
@@ -29,6 +32,7 @@ export function SegmentedTabs<T extends string>({ label, options, value, onChang
         return (
           <Pressable
             accessibilityRole="tab"
+            accessibilityLabel={option.label}
             accessibilityState={{ selected, disabled: !!option.disabled }}
             disabled={option.disabled}
             key={option.value}
@@ -53,10 +57,10 @@ export function SegmentedTabs<T extends string>({ label, options, value, onChang
 }
 
 const styles = StyleSheet.create({
-  container: { borderRadius: radius.md, borderWidth: 1, flexDirection: 'row', gap: spacing.xs, padding: spacing.xs },
-  stacked: { flexDirection: 'column' },
-  tab: { alignItems: 'center', borderColor: 'transparent', borderRadius: radius.sm, borderWidth: 1, flex: 1, justifyContent: 'center', minHeight: 44, paddingHorizontal: spacing.xs, paddingVertical: spacing.xs },
-  stackedTab: { flex: 0 },
+  container: { borderRadius: radius.md, borderWidth: 1, flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs, padding: spacing.xs },
+  stacked: { flexDirection: 'column', flexWrap: 'nowrap' },
+  tab: { alignItems: 'center', borderColor: 'transparent', borderRadius: radius.sm, borderWidth: 1, flexGrow: 1, flexShrink: 0, maxWidth: '100%', justifyContent: 'center', minHeight: 44, paddingHorizontal: spacing.xs, paddingVertical: spacing.xs },
+  stackedTab: { alignSelf: 'stretch', flexGrow: 0 },
   label: { ...typography.segment, textAlign: 'center' },
   selectedLabel: typography.segmentSelected,
   disabled: { opacity: 0.5 },
