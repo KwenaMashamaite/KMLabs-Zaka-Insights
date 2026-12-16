@@ -2,7 +2,7 @@ import * as SecureStore from 'expo-secure-store';
 import { readThemePreference, resolveThemePreference } from './themePreference';
 import type { ThemePreference } from './themePreference';
 import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { useColorScheme } from 'react-native';
+import { useDeviceColorScheme } from './useDeviceColorScheme';
 import { AppColors, getAppColors } from './appTheme';
 import { ThemeMode } from './ThemeMode';
 
@@ -20,7 +20,7 @@ interface AppThemeProviderProps {
 }
 
 export function AppThemeProvider({ children }: AppThemeProviderProps) {
-  const colorScheme = useColorScheme();
+  const colorScheme = useDeviceColorScheme();
   const [preference, setPreference] = useState<ThemePreference>('system');
   const selected = useRef(false);
   const key = 'zakainsights.theme-preference';
