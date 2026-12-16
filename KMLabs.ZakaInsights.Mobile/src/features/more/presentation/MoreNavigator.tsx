@@ -133,7 +133,7 @@ export function MoreNavigator({ session, onProfileSaved, onAccountDeleted }: Mor
         onRemoved={(identity) => { setRemovedAccount(identity); navigation.goBack(); }} onBack={navigation.goBack} onCredit={(account) => navigation.navigate('CreditUtilization', account)} />}</Stack.Screen>
       <Stack.Screen name="AccountStatementHistory">{({ navigation, route }) => {
         const tabs = navigation.getParent() as BottomTabNavigationProp<MainTabParamList> | undefined;
-        return <AccountStatementHistoryView identity={route.params} client={accountsClient} onBack={navigation.goBack}
+        return <AccountStatementHistoryView identity={route.params} client={accountsClient} writer={accountDetailsClient} onBack={navigation.goBack}
           onPdf={(month, documentId) => navigation.navigate('AccountStatementPdf', { identity: route.params, month, documentId })}
           onLedger={(filter) => tabs?.navigate('Transactions', { screen: 'Ledger', params: { filter } })} />;
       }}</Stack.Screen>
