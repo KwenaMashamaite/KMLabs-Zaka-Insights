@@ -57,8 +57,8 @@ export function LoginView({ colors, styles, themeMode, onAuthenticated, signInNo
       <LoginHeader colors={colors} onBack={viewModel.goBack} />
       <Text accessibilityRole="header" style={styles.title}>Sign in</Text>
       <Text style={styles.subtitle}>Pick up where you left off.</Text>
-      <AuthMessage message={signInNotice} styles={styles} type="notice" />
       <View style={styles.form}>
+        <AuthMessage message={signInNotice} styles={styles} type="notice" />
         <TextField
           autoCapitalize="none"
           autoComplete="username"
