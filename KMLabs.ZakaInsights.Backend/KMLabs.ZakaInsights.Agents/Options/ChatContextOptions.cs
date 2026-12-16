@@ -10,7 +10,7 @@ public sealed class ChatContextOptions
     public bool Enabled { get; set; }
 
     /// <summary>Gets or sets the available non-default strategy keys.</summary>
-    public string[] AllowedStrategyKeys { get; set; } = ["sliding-window"];
+    public string[] AllowedStrategyKeys { get; set; } = ["sliding-window", "rolling-summary"];
 
     /// <summary>Gets or sets the target provider context budget, including the response.</summary>
     public int TokenLimit { get; set; } = 16_384;

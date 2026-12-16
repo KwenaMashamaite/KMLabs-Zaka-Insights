@@ -17,3 +17,14 @@ test('saving chat context changes only the context key, not chat retention or gu
     selectedStrategyKey: 'sliding-window', chatHistoryRetentionPeriod: 24, financialAdvisorEnabled: true,
   }), { strategyKey: 'sliding-window' });
 });
+
+test('a registered rolling-summary option appears without changing retained history preferences', () => {
+  const values = {
+    enabled: true, selectedStrategyKey: 'rolling-summary', effectiveStrategyKey: 'rolling-summary',
+    availableStrategies: [{ key: 'off', label: 'Off' },
+      { key: 'rolling-summary', label: 'Rolling summary and recent messages' }],
+  };
+  assert.equal(chatContextPreferences.resolveFields(values)[0].choices.at(-1).value, 'rolling-summary');
+  assert.match(chatContextPreferences.stateNotice(values), /Rolling summary and recent messages/);
+  assert.deepEqual(chatContextPreferences.toRequest(values), { strategyKey: 'rolling-summary' });
+});

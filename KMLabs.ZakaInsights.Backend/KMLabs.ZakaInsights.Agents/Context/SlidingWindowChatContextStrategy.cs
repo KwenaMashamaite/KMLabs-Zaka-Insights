@@ -46,13 +46,13 @@ public sealed class SlidingWindowChatContextStrategy : IChatContextStrategy
         return ValueTask.FromResult<IReadOnlyList<ChatMessage>>(messages.Skip(start).ToArray());
     }
 
-    private static bool StartsExchange(ChatMessage message)
+    internal static bool StartsExchange(ChatMessage message)
     {
         return message.Role == ChatRole.User &&
             message.Contents.Any(content => content is TextContent or DataContent or UriContent);
     }
 
-    private static bool IsComplete(IReadOnlyList<ChatMessage> exchange)
+    internal static bool IsComplete(IReadOnlyList<ChatMessage> exchange)
     {
         var calls = new HashSet<string>(StringComparer.Ordinal);
         var hasReply = false;
