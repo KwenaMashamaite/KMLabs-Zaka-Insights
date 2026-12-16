@@ -16,7 +16,7 @@ import { spacing, typography } from '../../../theme/layoutTokens';
 import { ISalaryApiClient } from '../services/ISalaryApiClient';
 import type { PayslipIdentity } from '../models/PayslipIdentity';
 import { payslipRemovalKey } from '../viewmodels/payslipRemoval';
-import { allSalaryProviders, formatCurrency, formatSalaryMonth } from '../viewmodels/salaryPayslipList';
+import { allSalaryProviders, formatSalaryMonth } from '../viewmodels/salaryPayslipList';
 import { useSalaryPayslipsViewModel } from '../viewmodels/useSalaryPayslipsViewModel';
 import { SalaryStackParamList } from './SalaryNavigation';
 import { SalaryProviderSheet } from './components/SalaryProviderSheet';
@@ -41,7 +41,7 @@ export function SalaryPayslipsView({ client, navigation, removedPayslips, lastRe
   const visiblePaySlips = model.filteredPaySlips.filter((record) => !removedPayslips.has(payslipRemovalKey(record)));
 
   return (
-    <Screen header={<ScreenHeader title="Salary" description="Browse imported payslips and follow changes in your pay."
+    <Screen header={<ScreenHeader title="Salary" description="Browse payslips and follow changes in your pay."
         titleAction={<ActionButton label="Benefits" icon="wallet" variant="secondary" onPress={() => navigation.navigate('Benefits')} />} onBack={navigation.getParent() ? () => navigation.getParent()?.goBack() : undefined} />}
       refreshControl={refreshControl}>
       <View style={styles.stack}>
@@ -59,13 +59,12 @@ export function SalaryPayslipsView({ client, navigation, removedPayslips, lastRe
               actionLabel="Clear filters" onAction={() => { model.setSearch(''); model.setSelectedProvider(allSalaryProviders); }} />
           ) : (
             <View style={styles.stack}>
-              <Text accessibilityRole="header" style={[typography.contentHeading, { color: colors.text }]}>Imported payslips</Text>
+              <Text accessibilityRole="header" style={[typography.contentHeading, { color: colors.text }]}>Payslips</Text>
               {visiblePaySlips.map((paySlip) => {
                 const month = formatSalaryMonth(paySlip.salaryMonth);
-                const amount = formatCurrency(paySlip.nettPay);
                 return (
                   <Pressable key={`${paySlip.provider}:${paySlip.id}:${paySlip.salaryMonth}`} accessibilityRole="button"
-                    accessibilityLabel={`${month}, ${paySlip.provider}, nett pay ${amount}`}
+                    accessibilityLabel={`${month}, ${paySlip.provider}`}
                     onPress={() => navigation.navigate('PayslipDetails', { paySlip })}
                     style={({ pressed }) => pressed ? { opacity: 0.72 } : undefined}>
                     <Panel style={styles.row}>
@@ -73,10 +72,6 @@ export function SalaryPayslipsView({ client, navigation, removedPayslips, lastRe
                       <View style={styles.copy}>
                         <Text style={[typography.contentHeading, { color: colors.text }]}>{month}</Text>
                         <Text style={[typography.caption, { color: colors.muted }]}>{paySlip.provider}</Text>
-                      </View>
-                      <View style={styles.amount}>
-                        <Text style={[typography.caption, { color: colors.muted }]}>Nett pay</Text>
-                        <Text style={[typography.compactLabel, { color: colors.text }]}>{amount}</Text>
                       </View>
                       <ControlIcon name="chevron-right" color={colors.muted} size={16} />
                     </Panel>
@@ -97,5 +92,4 @@ const styles = StyleSheet.create({
   stack: { gap: spacing.md },
   row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm },
   copy: { flexGrow: 1, flexShrink: 1, flexBasis: 120 },
-  amount: { flexShrink: 1, alignItems: 'flex-end' },
 });
