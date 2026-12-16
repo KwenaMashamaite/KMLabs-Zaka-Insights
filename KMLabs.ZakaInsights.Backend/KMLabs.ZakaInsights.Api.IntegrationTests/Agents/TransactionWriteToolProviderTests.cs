@@ -22,11 +22,11 @@ public sealed class TransactionWriteToolProviderTests
     {
         using var capitec = Capitec();
         using var discovery = Discovery();
-        var provider = new TransactionWriteToolProvider(Substitute.For<IFinancialDataService>(), capitec, discovery);
-        var tools = provider.GetTools();
+        var provider = new FinancialDataToolProvider(Substitute.For<IFinancialDataService>(), capitec, discovery);
+        var tools = provider.GetTools().Where(tool => tool.Kind == AgentPermissionKind.Write).ToArray();
         Assert.Multiple(() =>
         {
-            Assert.That(tools, Has.Count.EqualTo(8));
+            Assert.That(tools, Has.Length.EqualTo(8));
             Assert.That(tools.Select(tool => tool.OperationKey), Is.Unique);
             Assert.That(tools.All(tool => tool.Kind == AgentPermissionKind.Write &&
                 tool.WriteContract is { AllowsAutoApproval: false }), Is.True);
@@ -43,7 +43,7 @@ public sealed class TransactionWriteToolProviderTests
         var financial = Substitute.For<IFinancialDataService>();
         financial.QueryTransactionsAsync("Capitec", Arg.Any<ZInTransactionFilter>(), Arg.Any<CancellationToken>())
             .Returns(new ZInTransactionQueryResult([Record(12)], []));
-        var tool = new TransactionWriteToolProvider(financial, capitec, discovery).GetTools()
+        var tool = new FinancialDataToolProvider(financial, capitec, discovery).GetTools()
             .Single(item => item.OperationKey == "createSplit").WriteContract!;
         var request = new TransactionChatSplitRequest(new("capitec", 12, Day),
             [new("Food", 55m, "Groceries"), new("Fuel", 45m, "Transport")]);
@@ -71,7 +71,7 @@ public sealed class TransactionWriteToolProviderTests
         var financial = Substitute.For<IFinancialDataService>();
         financial.QueryTransactionsAsync("Capitec", Arg.Any<ZInTransactionFilter>(), Arg.Any<CancellationToken>())
             .Returns(new ZInTransactionQueryResult([Record(12)], []));
-        var tool = new TransactionWriteToolProvider(financial, capitec, discovery).GetTools()
+        var tool = new FinancialDataToolProvider(financial, capitec, discovery).GetTools()
             .Single(item => item.OperationKey == "createSplit").WriteContract!;
         var args = Input(new TransactionChatSplitRequest(new("Capitec", id, new DateTime(year, month, day, 0, 0, 0, DateTimeKind.Utc)),
             [new("First", 50m, "Category"), new("Second", second, "Category")]));

@@ -1,4 +1,9 @@
 using KMLabs.ZakaInsights.Agents.Tools;
+using KMLabs.ZakaInsights.Agents.Permissions;
+using KMLabs.ZakaInsights.Api.IntegrationTests.Support;
+using KMLabs.ZakaInsights.DataAccess.Budgets.Context;
+using KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Context;
+using Microsoft.EntityFrameworkCore;
 using KMLabs.ZakaInsights.Application.Interfaces;
 using KMLabs.ZakaInsights.DTOs.Budgets;
 using Microsoft.Extensions.AI;
@@ -33,9 +38,16 @@ public sealed class FinancialToolProviderTests
     [Test]
     public void FinancialDataTools_Registered_ExposeReadOperations()
     {
-        Assert.That(
-            new FinancialDataToolProvider(Substitute.For<IFinancialDataService>()).GetTools(),
-            Has.Count.EqualTo(5));
+        var service = Substitute.For<IFinancialDataService>();
+        var encryptor = new PlaintextTestDataEncryptor();
+        using var capitec = new CapitecBankDbContext(new DbContextOptionsBuilder<CapitecBankDbContext>().Options, encryptor);
+        using var discovery = new DiscoveryBankDbContext(new DbContextOptionsBuilder<DiscoveryBankDbContext>().Options, encryptor);
+        var tools = new FinancialDataToolProvider(service, capitec, discovery).GetTools();
+        Assert.Multiple(() =>
+        {
+            Assert.That(tools.Count(tool => tool.Kind == AgentPermissionKind.Read), Is.EqualTo(5));
+            Assert.That(tools.Count(tool => tool.Kind == AgentPermissionKind.Write), Is.EqualTo(8));
+        });
     }
 
     [Test]
@@ -74,7 +86,13 @@ public sealed class FinancialToolProviderTests
     [Test]
     public void BudgetTools_Registered_ExposeReadOperations()
     {
-        Assert.That(new BudgetToolProvider(Substitute.For<IBudgetService>()).GetTools(), Has.Count.EqualTo(6));
+        using var database = CreateBudgetContext();
+        var tools = CreateBudgetProvider(Substitute.For<IBudgetService>(), database).GetTools();
+        Assert.Multiple(() =>
+        {
+            Assert.That(tools.Count(tool => tool.Kind == AgentPermissionKind.Read), Is.EqualTo(6));
+            Assert.That(tools.Count(tool => tool.Kind == AgentPermissionKind.Write), Is.EqualTo(5));
+        });
     }
 
     [Test]
@@ -92,7 +110,8 @@ public sealed class FinancialToolProviderTests
                 Arg.Any<string?>(),
                 Arg.Any<CancellationToken>())
             .Returns(items);
-        var tool = new BudgetToolProvider(service)
+        using var database = CreateBudgetContext();
+        var tool = CreateBudgetProvider(service, database)
             .GetTools()
             .Select(tool => tool.Function).Single(candidate => candidate.Name.Contains("GetBudgetItems", StringComparison.Ordinal));
         var budgetMonth = new DateTime(2026, 9, 1);
@@ -158,7 +177,8 @@ public sealed class FinancialToolProviderTests
                 Arg.Any<DateTime>(),
                 Arg.Any<CancellationToken>())
             .Returns(summaries);
-        var tool = new BudgetToolProvider(service)
+        using var database = CreateBudgetContext();
+        var tool = CreateBudgetProvider(service, database)
             .GetTools()
             .Select(tool => tool.Function).Single(candidate => candidate.Name.Contains("GetBudgetItemSpendSummaries", StringComparison.Ordinal));
 
@@ -256,5 +276,14 @@ public sealed class FinancialToolProviderTests
             JsonElement element => element.GetRawText(),
             _ => throw new AssertionException($"Expected a serialized tool result but received {result?.GetType().Name ?? "null"}.")
         };
+    }
+    private static BudgetsDbContext CreateBudgetContext()
+    {
+        return new BudgetsDbContext(new DbContextOptionsBuilder<BudgetsDbContext>().Options, new PlaintextTestDataEncryptor());
+    }
+
+    private static BudgetToolProvider CreateBudgetProvider(IBudgetService service, BudgetsDbContext database)
+    {
+        return new BudgetToolProvider(service, Substitute.For<IBudgetWriteSnapshotReader>(), database);
     }
 }
