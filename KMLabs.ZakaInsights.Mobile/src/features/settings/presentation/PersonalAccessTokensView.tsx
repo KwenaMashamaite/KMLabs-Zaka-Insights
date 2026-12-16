@@ -1,3 +1,6 @@
+import { ConfirmationSheet } from '../../../shared/components/ConfirmationSheet';
+import { SheetAction } from '../../../shared/components/SheetAction';
+import { accessTokenState } from '../viewmodels/tokenDetails';
 import { useFocusEffect, usePreventRemove } from '@react-navigation/native';
 import * as Clipboard from 'expo-clipboard';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -27,6 +30,10 @@ const durations: { value: TokenLifetime; label: string }[] = [
 
 export function PersonalAccessTokensView({ client, onBack }: { client: PersonalAccessTokenClient; onBack: () => void }) {
   const { colors } = useAppTheme();
+  const [inspecting, setInspecting] = useState<number>();
+  const [confirm, setConfirm] = useState<'replace' | 'remove'>();
+  const [actionFailure, setActionFailure] = useState(false);
+  const [didReplace, setDidReplace] = useState(false);
   const [creating, setCreating] = useState(false);
   const [name, setName] = useState('');
   const [lifetime, setLifetime] = useState<TokenLifetime>(30);
@@ -56,6 +63,11 @@ export function PersonalAccessTokensView({ client, onBack }: { client: PersonalA
   const state = useLoadBoundary('personal-access-tokens', load);
   const refresh = () => { void state.refresh(); };
   const refreshControl = useLoadRefreshControl(state.activity, refresh);
+  const detailLoad = useCallback((signal: AbortSignal) => inspecting === undefined ? Promise.resolve(null) : client.get(inspecting, signal), [client, inspecting]);
+  const detail = useLoadBoundary('access-token:' + (inspecting ?? 'none'), detailLoad);
+  const detailRefresh = () => { void detail.refresh(); };
+  const detailRefreshControl = useLoadRefreshControl(detail.activity, detailRefresh);
+  const token = detail.data;
   const canCreate = !!buildTokenRequest(name, selected, lifetime);
 
   async function create() {
@@ -66,6 +78,7 @@ export function PersonalAccessTokensView({ client, onBack }: { client: PersonalA
     setBusy(true);
     setFailure(false);
     try {
+      setDidReplace(false);
       const issued = await client.create(input, active.signal);
       if (active.signal.aborted) return;
       state.updateData((rows) => [issued.token, ...rows.filter((token) => token.id !== issued.token.id)]);
@@ -75,13 +88,49 @@ export function PersonalAccessTokensView({ client, onBack }: { client: PersonalA
       if (!active.signal.aborted) setFailure(true);
     } finally {
       request.current = null;
-      if (!active.signal.aborted) setBusy(false);
+      setBusy(false);
     }
   }
 
-  return <Screen header={<ScreenHeader eyebrow="Settings" title={creating ? 'Create access token' : 'API access'}
-    subtitle={creating ? 'Set the expiration and budget permissions' : 'Manage scoped tokens for integrations'} onBack={busy ? undefined : creating ? () => setCreating(false) : onBack} />}
-    refreshControl={creating ? undefined : refreshControl}
+  async function mutate() {
+    if (!confirm || !token || request.current) return;
+    const active = new AbortController();
+    request.current = active;
+    setBusy(true);
+    setActionFailure(false);
+    try {
+      if (confirm === 'replace') {
+        const result = await client.replace(token.id, active.signal);
+        if (active.signal.aborted) return;
+        detail.updateData(() => result.token);
+        state.updateData((rows) => rows.map((row) => row.id === result.token.id ? result.token : row));
+        if (focus.current && foreground.current) {
+          setDidReplace(true);
+          setSecret(result.secret);
+        }
+      } else {
+        await client.remove(token.id, active.signal);
+        if (active.signal.aborted) return;
+        state.updateData((rows) => rows.filter((row) => row.id !== token.id));
+        setInspecting(undefined);
+      }
+      setConfirm(undefined);
+      refresh();
+    } catch {
+      if (!active.signal.aborted) setActionFailure(true);
+    } finally {
+      request.current = null;
+      setBusy(false);
+    }
+  }
+
+  const back = inspecting !== undefined ? () => { clearSecret(); setInspecting(undefined); setActionFailure(false); } : onBack;
+  const timestamp = (value?: string | null) => value && Number.isFinite(Date.parse(value))
+    ? new Date(value).toLocaleString('en-ZA') : undefined;
+
+  return <Screen header={<ScreenHeader eyebrow="Settings" title={creating ? 'Create access token' : inspecting !== undefined ? 'Access token details' : 'API access'}
+    subtitle={creating ? 'Set the expiration and budget permissions' : inspecting !== undefined ? token?.name : 'Manage scoped tokens for integrations'} onBack={busy ? undefined : creating ? () => setCreating(false) : back} />}
+    refreshControl={creating || busy ? undefined : inspecting !== undefined ? detailRefreshControl : refreshControl}
     footer={creating ? <ConfirmationActions confirmLabel="Create token" confirmDisabled={!canCreate} busy={busy}
       onCancel={() => setCreating(false)} onConfirm={() => { void create(); }} /> : undefined}>
     <View style={{ gap: spacing.md }}>
@@ -93,14 +142,31 @@ export function PersonalAccessTokensView({ client, onBack }: { client: PersonalA
           onPress={() => setPicker('scopes')} disabled={busy} />
         <FeedbackNotice title="Use the fewest permissions needed" message="You’ll be able to copy the secret only after creating this token." tone="info" />
         {failure ? <FeedbackNotice title="Couldn’t confirm token creation" message="Your input is still here. Check the token list before trying again so you don’t create a duplicate." /> : null}
-      </> : <>
-        <ActionButton label="Create access token" disabled={!state.data} onPress={() => {
+      </> : inspecting !== undefined ? <LoadBoundary state={detail} loadingLabel="Loading token details" failureTitle="Couldn’t load this token"
+        empty={!token} emptyTitle="Token unavailable" emptyMessage="Return to your list to choose a token." onRetry={detailRefresh}>
+        {token ? <View style={{ gap: spacing.md }}>
+          <Panel style={{ gap: spacing.sm }}>
+            {[
+              ['Token prefix', token.tokenPrefix], ['State', accessTokenState(token)],
+              ['Created', timestamp(token.createdAt) ?? 'Unavailable'], ['Last used', timestamp(token.lastUsedAt) ?? 'Never'],
+              ['Expires', timestamp(token.expiresAt) ?? (token.expiresAt ? 'Unavailable' : 'Never')],
+              ['Permissions', tokenScopes.filter(({ key }) => token[key]).map(({ label }) => label).join(' · ') || 'None'],
+            ].map(([label, value]) => <View key={label} style={{ gap: spacing.xs }}>
+              <Text style={[typography.caption, { color: colors.muted }]}>{label}</Text>
+              <Text style={[typography.body, { color: colors.text }]}>{value}</Text>
+            </View>)}
+          </Panel>
+          {!token.revokedAt ? <SheetAction icon="refresh" label="Revoke and replace" onPress={() => { if (!busy) { setActionFailure(false); setConfirm('replace'); } }} /> : null}
+          <ActionButton label="Delete token" variant="danger" disabled={busy} onPress={() => { setActionFailure(false); setConfirm('remove'); }} />
+        </View> : null}
+      </LoadBoundary> : <>
+        <ActionButton label="Create access token"  disabled={!state.data} onPress={() => {
           setName(''); setSelected(new Set()); setLifetime(30); setFailure(false); setCreating(true);
         }} />
         <LoadBoundary state={state} loadingLabel="Loading tokens" failureTitle="Couldn’t load tokens" empty={!state.data?.length}
           emptyTitle="No access tokens" emptyMessage="Create a token only when an integration needs API access." onRetry={refresh}>
           {state.data?.map((token) => <Panel key={token.id} style={{ gap: spacing.xs }}>
-            <Text style={[typography.contentHeading, { color: colors.text }]}>{token.name}</Text>
+            <SheetAction icon="lock" label={token.name} hint={accessTokenState(token)} onPress={() => setInspecting(token.id)} />
             <Text style={[typography.caption, { color: colors.muted }]}>{token.tokenPrefix} · {token.revokedAt ? 'Revoked' : token.expiresAt ? 'Expires ' + token.expiresAt.slice(0, 10) : 'No expiry'}</Text>
             <Text style={[typography.caption, { color: colors.muted }]}>{tokenScopes.filter(({ key }) => token[key]).map(({ label }) => label).join(' · ')}</Text>
           </Panel>)}
@@ -115,7 +181,16 @@ export function PersonalAccessTokensView({ client, onBack }: { client: PersonalA
           setSelected((previous) => { const next = new Set(previous); if (next.has(key)) next.delete(key); else next.add(key); return next; });
         }} />)}
     </BottomSheet> : null}
-    {secret ? <BottomSheet visible title="Access token created" onClose={clearSecret}
+    {confirm && token ? <ConfirmationSheet visible title={confirm === 'replace' ? 'Revoke and replace?' : 'Delete access token?'}
+      subtitle={token.name + ' · ' + token.tokenPrefix} confirmLabel={confirm === 'replace' ? 'Revoke and replace' : 'Delete token'}
+      danger busy={busy} onCancel={() => { if (!request.current) setConfirm(undefined); }} onConfirm={() => { void mutate(); }}>
+      <FeedbackNotice title={confirm === 'replace' ? 'This secret will stop working' : 'This permanently removes the token'}
+        message={confirm === 'replace' ? 'Update integrations with the replacement secret. It can only be viewed once.'
+          : 'Integrations using this token will lose access immediately.'} tone="warning" />
+      {actionFailure ? <FeedbackNotice title="Couldn’t confirm the token change"
+        message="Refresh the token details before trying the action again." actionLabel="Refresh details" onAction={() => { setConfirm(undefined); detailRefresh(); }} /> : null}
+    </ConfirmationSheet> : null}
+    {secret ? <BottomSheet visible title={didReplace ? 'Replacement token created' : 'Access token created'} onClose={clearSecret}
       footer={<ActionButton label="Done" onPress={clearSecret} />}>
       <FeedbackNotice title="Copy this secret now" message="It won’t be shown again after you leave this screen." tone="info" />
       <Text style={[typography.caption, { color: colors.text }]}>{secret}</Text>
