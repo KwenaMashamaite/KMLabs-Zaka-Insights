@@ -46,6 +46,7 @@ public sealed class ZakaInsightsAgentFactory
     private readonly IServiceProvider _serviceProvider;
     private readonly IAgentPermissionService _permissions;
     private readonly IInteractiveAgentUserContext _currentUser;
+    private readonly FinancialChatIdentity _assistantIdentity;
 
     /// <summary>
     /// Creates the customer-facing coordinator factory and its specialist dependencies.
@@ -64,6 +65,7 @@ public sealed class ZakaInsightsAgentFactory
     /// <param name="serviceProvider">The scoped services available to agent middleware.</param>
     /// <param name="currentUser">The authenticated interactive request.</param>
     /// <param name="permissions">Resolves current authenticated tool permissions before model composition.</param>
+    /// <param name="agentOptions">The host-managed assistant identity.</param>
     public ZakaInsightsAgentFactory(
         IAgentChatClientFactory chatClientFactory,
         FinancialDataAgentFactory financialDataAgentFactory,
@@ -78,7 +80,8 @@ public sealed class ZakaInsightsAgentFactory
         ILoggerFactory loggerFactory,
         IServiceProvider serviceProvider,
         IAgentPermissionService permissions,
-        IInteractiveAgentUserContext currentUser)
+        IInteractiveAgentUserContext currentUser,
+        IOptions<AgentOptions> agentOptions)
     {
         _chatClientFactory = chatClientFactory;
         _financialDataAgentFactory = financialDataAgentFactory;
@@ -94,6 +97,7 @@ public sealed class ZakaInsightsAgentFactory
         _serviceProvider = serviceProvider;
         _permissions = permissions;
         _currentUser = currentUser;
+        _assistantIdentity = agentOptions.Value.GetAssistantIdentity();
     }
 
     /// <summary>
@@ -159,7 +163,7 @@ public sealed class ZakaInsightsAgentFactory
                 $"- The configured customer market is {_externalResearchOptions.Market}, and its currency is {_externalResearchOptions.CurrencyCode}.";
         }
 
-        var effectiveInstructions = $"Your public assistant name is {FinancialChatIdentity.Current.DisplayName}. " +
+        var effectiveInstructions = $"Your public assistant name is {_assistantIdentity.DisplayName}. " +
             $"When asked your name or who you are, identify yourself by that name.\n\n{Instructions}\n\n{financialGuidanceInstructions}\n\n{externalResearchInstructions}\n\n{AgentRunContext.InstructionsForCurrentRun()}";
 
         var chatClient = new RecoveringFinancialChatClient(

@@ -1,3 +1,4 @@
+using KMLabs.ZakaInsights.Agents.Options;
 using KMLabs.ZakaInsights.Agents.Interfaces;
 using KMLabs.ZakaInsights.Agents.Approvals;
 using KMLabs.ZakaInsights.Api.Models;
@@ -402,9 +403,11 @@ namespace KMLabs.ZakaInsights.Api.Controllers
         }
 
         /// <summary>Gets the public identity presented in Financial Chat.</summary>
+        /// <param name="agentOptions">The host-managed assistant settings.</param>
         /// <returns>The approved display name or the current product name.</returns>
         [HttpGet("identity")]
-        public ActionResult<FinancialChatIdentity> GetIdentity() => Ok(FinancialChatIdentity.Current);
+        public ActionResult<FinancialChatIdentity> GetIdentity([FromServices] IOptions<AgentOptions> agentOptions) =>
+            Ok(agentOptions.Value.GetAssistantIdentity());
 
         private IDisposable BeginOrigin()
         {

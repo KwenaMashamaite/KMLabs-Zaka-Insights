@@ -191,6 +191,16 @@ namespace KMLabs.ZakaInsights.Web.Clients
         }
 
         /// <inheritdoc />
+        /// <inheritdoc />
+        public async Task<FinancialChatIdentity> GetIdentityAsync(CancellationToken ct = default)
+        {
+            await AddBearerTokenAsync(ct);
+            using var response = await _httpClient.GetAsync("api/agent/identity", ct);
+            await EnsureSuccessAsync(response, ct);
+            return await response.Content.ReadFromJsonAsync<FinancialChatIdentity>(cancellationToken: ct)
+                ?? throw new InvalidOperationException("Financial Chat did not return an assistant identity.");
+        }
+
         public async Task<AgentChatHistoryState> GetHistoryAsync(CancellationToken ct = default)
         {
             await AddBearerTokenAsync(ct);

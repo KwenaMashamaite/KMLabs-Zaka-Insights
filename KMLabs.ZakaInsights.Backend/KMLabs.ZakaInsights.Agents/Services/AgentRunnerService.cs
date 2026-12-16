@@ -1,3 +1,5 @@
+using KMLabs.ZakaInsights.Agents.Options;
+using Microsoft.Extensions.Options;
 using KMLabs.ZakaInsights.Agents.Agents;
 using KMLabs.ZakaInsights.Agents.Approvals;
 using KMLabs.ZakaInsights.Agents.History;
@@ -24,6 +26,7 @@ namespace KMLabs.ZakaInsights.Agents.Services
         private readonly FinancialChatWriteApprovalService _approvals;
         private readonly PublicWebSearch _publicWebSearch;
         private readonly FinancialChatExecutionSelection _executionSelection;
+        private readonly FinancialChatIdentity _assistantIdentity;
         private readonly ILogger<AgentRunnerService> _logger;
 
         /// <summary>
@@ -38,6 +41,7 @@ namespace KMLabs.ZakaInsights.Agents.Services
         /// <param name="logger">The logger used for agent run diagnostics.</param>
         /// <param name="publicWebSearch">The isolated public-only search runner.</param>
         /// <param name="executionSelection">Loads the currently validated interactive provider choice.</param>
+        /// <param name="agentOptions">The host-managed assistant identity.</param>
         public AgentRunnerService(
             ZakaInsightsAgentFactory agentFactory,
             SessionChatHistoryProvider historyProvider,
@@ -47,7 +51,8 @@ namespace KMLabs.ZakaInsights.Agents.Services
             ILogger<AgentRunnerService> logger,
             FinancialChatWriteApprovalService approvals,
             PublicWebSearch publicWebSearch,
-            FinancialChatExecutionSelection executionSelection)
+            FinancialChatExecutionSelection executionSelection,
+            IOptions<AgentOptions> agentOptions)
         {
             _agentFactory = agentFactory;
             _historyProvider = historyProvider;
@@ -58,6 +63,7 @@ namespace KMLabs.ZakaInsights.Agents.Services
             _approvals = approvals;
             _publicWebSearch = publicWebSearch;
             _executionSelection = executionSelection;
+            _assistantIdentity = agentOptions.Value.GetAssistantIdentity();
         }
 
         /// <inheritdoc />
@@ -107,7 +113,7 @@ namespace KMLabs.ZakaInsights.Agents.Services
 
             _approvals.BeginTurn(_historyProvider.GetSessionId(session));
             await _activity.ReportAsync(FinancialChatActivityStage.Working, ct);
-            var directReply = FinancialChatIdentityReply.Create(message, images.Count > 0) ??
+            var directReply = FinancialChatIdentityReply.Create(message, images.Count > 0, _assistantIdentity) ??
                 await _publicWebSearch.SearchIfRequestedAsync(message, images.Count > 0, ct);
             if (directReply is not null)
             {
