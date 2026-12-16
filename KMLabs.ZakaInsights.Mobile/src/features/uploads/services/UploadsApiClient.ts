@@ -29,7 +29,9 @@ export class UploadsApiClient implements IUploadsApiClient {
   }
 
   public async requestDocumentPasswordResetCode(signal: AbortSignal): Promise<string> {
-    return (await this.request<boolean>('/api/settings/document-password/reset-code', 'POST', {}, signal)).message;
+    const response = await this.request<boolean>('/api/settings/document-password/reset-code', 'POST', {}, signal);
+    if (response.data !== true) throw new Error('The one-time code request was not confirmed.');
+    return response.message;
   }
 
   public async uploadFile(mode: UploadMode, providerId: string, file: UploadFile, signal: AbortSignal): Promise<UploadFileResult> {
