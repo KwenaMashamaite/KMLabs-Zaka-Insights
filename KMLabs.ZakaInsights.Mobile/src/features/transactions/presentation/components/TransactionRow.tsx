@@ -1,4 +1,6 @@
 import { Ref } from 'react';
+import { BankProviderIcon } from '../../../../shared/components/BankProviderIcon';
+import { bankProviderPresentation } from '../../../../shared/components/bankProviderPresentation';
 import { Pressable, Text, View } from 'react-native';
 import { TransactionRecord } from '../../models/TransactionApiTypes';
 import { absoluteAmountFor, formatMoney, formatShortDate } from '../../viewmodels/transactionFormatting';
@@ -22,10 +24,11 @@ export function TransactionRow({ styles, transaction, onPress, onSplit, rowRef }
   const category = transaction.categoryOverride || transaction.category;
   return <Pressable ref={rowRef} accessibilityRole="button" onPress={onPress} style={[styles.transactionCard, match?.style]}>
     <View style={styles.transactionCardHeader}>
-      <Text style={styles.transactionDescription}>{description}</Text>
+      <BankProviderIcon provider={transaction.provider} />
+      <Text style={[styles.transactionDescription, { marginLeft: 8 }]}>{description}</Text>
       <Text style={[styles.transactionAmount, isMoneyIn && styles.positiveValue]}>{isMoneyIn ? '+' : '−'}{formatMoney(absoluteAmountFor(transaction))}</Text>
     </View>
-    <Text style={styles.transactionMeta}>{category} · {transaction.provider} · {formatShortDate(transaction.date)}</Text>
+    <Text style={styles.transactionMeta}>{category} · {bankProviderPresentation(transaction.provider).label} · {formatShortDate(transaction.date)}</Text>
     {match ? <Text style={styles.transactionMeta}>{match.label}</Text> : null}
     {onSplit ? <View style={styles.transactionActions}><Pressable onPress={onSplit} style={styles.miniAction}><Text style={styles.miniActionText}>{transaction.isSplitParent ? 'Manage split' : 'Split'}</Text></Pressable></View> : null}
   </Pressable>;

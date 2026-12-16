@@ -34,7 +34,7 @@ export function ReferencedTransactionsView({ references, client, onBack, onOpen 
       emptyMessage="The original records could not all be matched. No broader results were opened." onRetry={refresh}>
       <View style={{ gap: spacing.sm }}>
         {state.data?.map((row) => <TransactionSheetAction transaction={row} key={row.provider + '/' + row.id + '/' + row.date} label={row.description || 'Transaction'}
-          hint={row.provider + ' · ' + row.date.slice(0, 10)} icon="receipt" onPress={() => onOpen(row)} />)}
+          hint={row.date.slice(0, 10)} onPress={() => onOpen(row)} />)}
       </View>
     </LoadBoundary>
   </Screen>;

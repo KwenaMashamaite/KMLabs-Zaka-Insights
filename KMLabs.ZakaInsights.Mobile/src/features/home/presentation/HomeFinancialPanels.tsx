@@ -1,4 +1,6 @@
 import { ReactNode, useState } from 'react';
+import { BankProviderIcon } from '../../../shared/components/BankProviderIcon';
+import { bankProviderPresentation } from '../../../shared/components/bankProviderPresentation';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { ControlIcon, ControlIconName } from '../../../shared/components/ControlIcon';
 import { Panel } from '../../../shared/components/Panel';
@@ -170,13 +172,11 @@ export function HomeRecentPanel({ state, onRetry }: { state: LoadSnapshot<HomeAc
           <Panel style={styles.content}>
             {items.map((item, index) => (
               <View key={item.key} style={[styles.activityRow, index > 0 && styles.divider, { borderTopColor: colors.softBorder }]}>
-                <View style={[styles.emptyIcon, { backgroundColor: colors.surfaceRaised }]}>
-                  <ControlIcon name="receipt" color={colors.muted} size={18} />
-                </View>
+                <BankProviderIcon provider={item.provider} />
                 <View style={styles.emptyCopy}>
                   <Text style={[styles.emptyTitle, { color: colors.text }]}>{item.description}</Text>
                   <Text style={[typography.caption, { color: colors.muted }]}>
-                    {displayDate(item.date)}{item.isTransfer ? ' · Internal transfer' : ''}
+                    {displayDate(item.date)} · {bankProviderPresentation(item.provider).label}{item.isTransfer ? ' · Internal transfer' : ''}
                   </Text>
                 </View>
                 <Text style={[styles.amount, { color: item.amount !== null && item.amount > 0 ? colors.positive : colors.text }]}>

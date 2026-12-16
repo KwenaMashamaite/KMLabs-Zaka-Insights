@@ -1,6 +1,7 @@
 import { Ref } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { ControlIcon } from '../../../../shared/components/ControlIcon';
+import { BankProviderIcon } from '../../../../shared/components/BankProviderIcon';
+import { bankProviderPresentation } from '../../../../shared/components/bankProviderPresentation';
 import { Panel } from '../../../../shared/components/Panel';
 import { useAppTheme } from '../../../../theme/AppThemeProvider';
 import { radius, spacing, typography } from '../../../../theme/layoutTokens';
@@ -22,7 +23,7 @@ export function LedgerTransactionRow({ transaction, onPress, rowRef, showBalance
   const { amount, direction } = ledgerAmount(transaction);
   const description = transaction.nameOverride || transaction.descriptionOverride || transaction.description;
   const category = transaction.categoryOverride || transaction.category || 'Uncategorised';
-  const metadata = [category, transaction.provider, ledgerAccountSuffix(transaction.accountNumber)].filter(Boolean).join(' · ');
+  const metadata = [category, bankProviderPresentation(transaction.provider).label, ledgerAccountSuffix(transaction.accountNumber)].filter(Boolean).join(' · ');
   const sign = amount ? direction === 'in' ? '+' : direction === 'out' ? '−' : '' : '';
   const match = transferMatchPresentation(transaction, themeMode);
   const flags = [
@@ -33,9 +34,7 @@ export function LedgerTransactionRow({ transaction, onPress, rowRef, showBalance
   return (
     <Panel style={[styles.panel, match?.style]}>
       <Pressable ref={rowRef} accessibilityRole="button" onPress={onPress} style={({ pressed }) => [styles.main, pressed && styles.pressed]}>
-        <View style={[styles.icon, { backgroundColor: colors.surfaceRaised }]}>
-          <ControlIcon name="receipt" color={colors.muted} />
-        </View>
+        <BankProviderIcon provider={transaction.provider} />
         <View style={styles.copy}>
           <View style={styles.titleRow}>
             <Text style={[styles.title, { color: colors.text }]}>{description}</Text>
@@ -66,7 +65,6 @@ const styles = StyleSheet.create({
   panel: { padding: spacing.md },
   main: { flexDirection: 'row', gap: spacing.md, alignItems: 'flex-start' },
   pressed: { opacity: 0.75 },
-  icon: { alignItems: 'center', justifyContent: 'center', width: 38, height: 38, borderRadius: radius.md },
   copy: { flex: 1, gap: spacing.xs },
   titleRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: spacing.sm },
   title: { ...typography.contentHeading, flexGrow: 1, flexShrink: 1 },
