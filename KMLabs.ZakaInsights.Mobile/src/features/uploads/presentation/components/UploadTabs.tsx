@@ -1,4 +1,4 @@
-import { SegmentedTabs } from '../../../../shared/components/SegmentedTabs';
+import { PanelTabs } from '../../../../shared/components/PanelTabs';
 import { UploadMode } from '../../models/UploadApiTypes';
 
 interface UploadTabsProps {
@@ -8,7 +8,7 @@ interface UploadTabsProps {
 }
 
 export function UploadTabs({ active, onChange, disabled }: UploadTabsProps) {
-  return <SegmentedTabs compact label="Upload type" value={active} onChange={onChange} options={[
+  return <PanelTabs label="Upload type" value={active} onChange={onChange} options={[
     { value: 'statements', label: 'Statements', disabled },
     { value: 'transactions', label: 'Transactions', disabled },
     { value: 'payslips', label: 'Payslips', disabled },

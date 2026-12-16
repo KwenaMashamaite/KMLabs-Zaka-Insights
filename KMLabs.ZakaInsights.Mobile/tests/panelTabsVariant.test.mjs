@@ -26,3 +26,17 @@ test('Categories selects the shared primary and nested navigation treatments', (
     assert.doesNotMatch(source, /<SegmentedTabs/);
   }
 });
+
+test('all Mobile navigation tabs opt into the unfilled shared appearance', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const source = (path) => readFile(new URL('../src/' + path, import.meta.url), 'utf8');
+  const adapter = await source('shared/components/PanelTabs.tsx');
+  assert.match(adapter, /<UnderlineTabs appearance="unfilled"/);
+  assert.match(adapter, /<ScrollableTabs appearance="unfilled" compact=/);
+  const settings = await source('features/settings/presentation/SettingsWorkspace.tsx');
+  assert.match(settings, /<SettingsLayout tabAppearance="unfilled"/);
+  const uploads = await source('features/uploads/presentation/components/UploadTabs.tsx');
+  assert.match(uploads, /<PanelTabs label="Upload type"/);
+  assert.equal((uploads.match(/label: '[^']+', disabled/g) ?? []).length, 4);
+  assert.doesNotMatch(uploads, /SegmentedTabs/);
+});
