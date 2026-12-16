@@ -3,6 +3,7 @@ using KMLabs.ZakaInsights.Agents.Permissions;
 using KMLabs.ZakaInsights.Api.IntegrationTests.Support;
 using KMLabs.ZakaInsights.DataAccess.Budgets.Context;
 using KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Context;
+using KMLabs.ZakaInsights.DataAccess.Transfers.Context;
 using Microsoft.EntityFrameworkCore;
 using KMLabs.ZakaInsights.Application.Interfaces;
 using KMLabs.ZakaInsights.DTOs.Budgets;
@@ -42,11 +43,12 @@ public sealed class FinancialToolProviderTests
         var encryptor = new PlaintextTestDataEncryptor();
         using var capitec = new CapitecBankDbContext(new DbContextOptionsBuilder<CapitecBankDbContext>().Options, encryptor);
         using var discovery = new DiscoveryBankDbContext(new DbContextOptionsBuilder<DiscoveryBankDbContext>().Options, encryptor);
-        var tools = new FinancialDataToolProvider(service, capitec, discovery).GetTools();
+        using var transfers = new TransfersDbContext(new DbContextOptionsBuilder<TransfersDbContext>().Options, new PlaintextTestDataEncryptor());
+        var tools = new FinancialDataToolProvider(service, capitec, discovery, transfers).GetTools();
         Assert.Multiple(() =>
         {
             Assert.That(tools.Count(tool => tool.Kind == AgentPermissionKind.Read), Is.EqualTo(5));
-            Assert.That(tools.Count(tool => tool.Kind == AgentPermissionKind.Write), Is.EqualTo(8));
+            Assert.That(tools.Count(tool => tool.Kind == AgentPermissionKind.Write), Is.EqualTo(14));
         });
     }
 

@@ -40,6 +40,12 @@ namespace KMLabs.ZakaInsights.Agents.Permissions.Capabilities
             public const string RulesNames = "names";
             public const string RulesTransfers = "transfers";
             public const string RulesSystemTransfers = "system-transfers";
+            public const string CreateTransferRule = "createTransferRule";
+            public const string UpdateTransferRule = "updateTransferRule";
+            public const string DeleteTransferRule = "deleteTransferRule";
+            public const string UpdateNameRule = "updateNameRule";
+            public const string DeleteNameRule = "deleteNameRule";
+            public const string DeleteCategoryOverrideRule = "deleteCategoryOverrideRule";
         }
 
         /// <summary>Builds this capability, its sub-areas and supported operations.</summary>
@@ -92,7 +98,13 @@ namespace KMLabs.ZakaInsights.Agents.Permissions.Capabilities
                             Read(Operations.RulesOverride, "Category override rules", "Read category override rules from the signed-in account."),
                             Read(Operations.RulesNames, "Transaction naming rules", "Read transaction naming rules from the signed-in account."),
                             Read(Operations.RulesTransfers, "Custom transfer rules", "Read custom transfer rules from the signed-in account."),
-                            Read(Operations.RulesSystemTransfers, "System transfer rules", "Read system transfer rules from the signed-in account.")
+                            Read(Operations.RulesSystemTransfers, "System transfer rules", "Read system transfer rules from the signed-in account."),
+                            Write(Operations.CreateTransferRule, "Create a custom transfer rule", "Match future transactions using two owned examples."),
+                            Write(Operations.UpdateTransferRule, "Update a custom transfer rule", "Edit one future-only custom transfer rule."),
+                            Write(Operations.DeleteTransferRule, "Delete a custom transfer rule", "Remove one future-only custom rule."),
+                            Write(Operations.UpdateNameRule, "Update a transaction name rule", "Edit a rule attached to one transaction without retroactive bulk changes."),
+                            Write(Operations.DeleteNameRule, "Delete a transaction name rule", "Remove one transaction-specific name rule."),
+                            Write(Operations.DeleteCategoryOverrideRule, "Delete a category override rule", "Remove one future-only category override rule.")
                         ])
                 ]);
         }
