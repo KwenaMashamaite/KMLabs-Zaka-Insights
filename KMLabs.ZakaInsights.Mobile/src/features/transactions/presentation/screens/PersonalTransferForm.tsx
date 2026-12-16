@@ -170,7 +170,7 @@ export function PersonalTransferForm({ client, rule, onBack, onSaved }: Personal
             invalidateExamples(); setPicker(undefined);
           }} />
         )) : visibleExamples.map((item) => <TransactionSheetAction transaction={item} key={item.id} label={item.description}
-          hint={item.category + ' · ' + formatDate(item.date)} icon="receipt" onPress={() => {
+          hint={item.category + ' · ' + formatDate(item.date)} onPress={() => {
             if (picker === 'out') setOut(item.id); else setIn(item.id);
             setPicker(undefined);
           }} />)}

@@ -150,7 +150,7 @@ export function TransactionActionSheet({ client, transaction, onClose, onNavigat
           {!request.isLoading && !request.error ? lines.map((line) => {
             const value = ledgerAmount(line);
             const sign = value.direction === 'in' ? '+' : value.direction === 'out' ? '−' : '';
-            return <TransactionSheetAction transaction={line} key={ledgerRowKey(line)} icon="receipt" label={line.nameOverride || line.descriptionOverride || line.description}
+            return <TransactionSheetAction transaction={line} key={ledgerRowKey(line)} label={line.nameOverride || line.descriptionOverride || line.description}
               value={{ label: sign + formatMoney(value.amount), color: transactionAmountColor(value.direction, colors) }}
               onPress={() => { setSelected(line); backToActions(); }} />;
           }) : null}

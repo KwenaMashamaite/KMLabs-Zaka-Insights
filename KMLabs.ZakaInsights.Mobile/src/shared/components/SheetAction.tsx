@@ -1,10 +1,10 @@
+import type { ReactElement } from 'react';
 import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import { useAppTheme } from '../../theme/AppThemeProvider';
 import { radius, spacing, typography } from '../../theme/layoutTokens';
 import { ControlIcon, ControlIconName } from './ControlIcon';
 
-interface SheetActionProps {
-  icon: ControlIconName;
+interface SheetActionContent {
   label: string;
   hint?: string;
   value?: { label: string; color: string };
@@ -12,7 +12,12 @@ interface SheetActionProps {
   onPress: () => void;
 }
 
-export function SheetAction({ icon, label, hint, value, style, onPress }: SheetActionProps) {
+type SheetActionProps = SheetActionContent & (
+  | { icon: ControlIconName; leading?: never }
+  | { icon?: never; leading: ReactElement }
+);
+
+export function SheetAction({ icon, leading, label, hint, value, style, onPress }: SheetActionProps) {
   const { colors } = useAppTheme();
 
   return (
@@ -28,9 +33,9 @@ export function SheetAction({ icon, label, hint, value, style, onPress }: SheetA
         pressed && style && styles.pressed,
       ]}
     >
-      <View style={[styles.icon, { backgroundColor: colors.surfaceRaised }]}>
+      {icon ? <View style={[styles.icon, { backgroundColor: colors.surfaceRaised }]}>
         <ControlIcon name={icon} color={colors.muted} />
-      </View>
+      </View> : leading}
       <View style={styles.copy}>
         <Text style={[styles.label, { color: colors.text }]}>{label}</Text>
         {value ? <Text style={[styles.value, { color: value.color }]}>{value.label}</Text> : null}

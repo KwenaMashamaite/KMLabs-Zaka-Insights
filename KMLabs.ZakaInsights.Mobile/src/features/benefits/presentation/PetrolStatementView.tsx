@@ -1,3 +1,5 @@
+import { BankProviderIcon } from '../../../shared/components/BankProviderIcon';
+import { bankProviderPresentation } from '../../../shared/components/bankProviderPresentation';
 import { usePreventRemove } from '@react-navigation/native';
 import { ConfirmationActions } from '../../../shared/components/ConfirmationActions';
 import { TextField } from '../../../shared/components/TextField';
@@ -130,8 +132,8 @@ export function PetrolStatementView({ client, identity, onBack, onPdf }: PetrolS
           <SelectField label="Sort transactions" value={sortOptions.find(({ key }) => key === sort)?.label ?? 'Date'}
             expanded={draftSort !== undefined} onPress={() => setDraftSort(sort)} />
           {!transactions.length ? <FeedbackNotice title="No imported transactions on this statement" tone="info" /> : transactions.map((item) => (
-            <SheetAction key={item.id} icon="receipt" label={item.merchant || item.description || 'Statement transaction'}
-              hint={[item.transactionDate.slice(0, 10), unit(item.litres, 'L'), money(item.totalAmount)].filter(Boolean).join(' · ')}
+            <SheetAction key={item.id} leading={<BankProviderIcon provider={identity.provider} />} label={item.merchant || item.description || 'Statement transaction'}
+              hint={[item.transactionDate.slice(0, 10), bankProviderPresentation(identity.provider).label, unit(item.litres, 'L'), money(item.totalAmount)].filter(Boolean).join(' · ')}
               onPress={() => setSelectedId(item.id)} />
           ))}
           </>}

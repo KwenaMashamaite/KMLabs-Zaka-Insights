@@ -1,3 +1,5 @@
+import { BankProviderIcon } from '../../../../shared/components/BankProviderIcon';
+import { bankProviderPresentation } from '../../../../shared/components/bankProviderPresentation';
 import { SheetAction } from '../../../../shared/components/SheetAction';
 import { FeedbackNotice } from '../../../../shared/feedback/FeedbackNotice';
 import { useAppTheme } from '../../../../theme/AppThemeProvider';
@@ -18,13 +20,13 @@ export function BudgetTransactionList({ transactions, onOpen }: BudgetTransactio
   return (
     <>
       {transactions.map((transaction, index) => (
-        <SheetAction key={`${transaction.provider}:${transaction.date}:${index}`} icon="receipt"
+        <SheetAction key={`${transaction.provider}:${transaction.date}:${index}`} leading={<BankProviderIcon provider={transaction.provider} />}
           label={transaction.description || 'Transaction'}
           value={{
             label: `${transaction.isMoneyIn ? '+' : '−'}${formatCurrency(transactionAmount(transaction.amount))}`,
             color: transactionAmountColor(transaction.isMoneyIn ? 'in' : 'out', colors),
           }}
-          hint={`${formatShortDate(transaction.date)} · ${transaction.provider} · ${transaction.category || 'Uncategorised'}`}
+          hint={`${formatShortDate(transaction.date)} · ${bankProviderPresentation(transaction.provider).label} · ${transaction.category || 'Uncategorised'}`}
           onPress={() => onOpen(transaction)} />
       ))}
     </>
