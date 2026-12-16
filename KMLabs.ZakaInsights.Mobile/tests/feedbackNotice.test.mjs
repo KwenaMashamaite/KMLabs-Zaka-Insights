@@ -40,7 +40,10 @@ test('notice copy is announced separately from its optional action and can wrap'
   const notice = await load('shared/feedback/FeedbackNotice.tsx');
   assert.match(notice, /<View accessibilityLiveRegion=\{liveRegion\} accessibilityRole=\{role\}[^>]*>[\s\S]*?<\/View>\s*\{actionLabel && onAction/);
   assert.match(notice, /copyGroup: \{ flex: 1, minWidth: 0/);
-  assert.doesNotMatch(notice, /Pressable|numberOfLines/);
+  assert.doesNotMatch(notice, /numberOfLines/);
+  assert.equal((notice.match(/<Pressable\b/g) ?? []).length, 1);
+  assert.match(notice, /\{onDismiss \? \(\s*<Pressable accessibilityRole="button"[^>]*onPress=\{onDismiss\}/);
+  assert.match(notice, /dismiss: \{[^}]*minHeight: 44, minWidth: 44/);
 });
 
 test('loan overview scopes empty and populated data, with the qualification next to totals', async () => {
