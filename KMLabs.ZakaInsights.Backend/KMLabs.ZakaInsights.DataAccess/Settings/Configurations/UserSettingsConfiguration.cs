@@ -57,6 +57,8 @@ public sealed class UserSettingsConfiguration : IEntityTypeConfiguration<UserSet
         builder.Property(settings => settings.InterimBudgetReportsEnabled)
             .HasDefaultValue(false);
 
+        builder.Property(settings => settings.OpenLastFinancialChat);
+
         builder.Property(settings => settings.ChatDictationAutoSend)
             .HasDefaultValue(false);
 

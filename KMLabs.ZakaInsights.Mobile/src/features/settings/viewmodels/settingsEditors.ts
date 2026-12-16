@@ -9,6 +9,17 @@ import type { SettingsEditorDefinition } from '../models/SettingsEditorDefinitio
 export const settingsEditors = {
   email: emailPreferences,
   chatContext: chatContextPreferences,
+  chatOpening: {
+    title: 'When Financial chat opens', subtitle: 'Start a new conversation or reopen the most recent saved chat',
+    path: 'ai/opening',
+    notice: 'Reopening the last chat requires retained history. If no saved chat can be opened, a new chat opens instead.',
+    stateNotice: (values) => values.mode === 'default' ? 'Using this app’s existing opening behavior.' :
+      values.mode === 'last' && values.persistentHistoryEnabled !== true ? 'Effective behavior: New chat while history is unavailable.' :
+      values.mode === 'last' ? 'Effective behavior: My last chat.' : 'Effective behavior: New chat.',
+    fields: [{ key: 'mode', label: 'When chat opens', kind: 'choice',
+      choices: [{ value: 'new', label: 'New chat' }, { value: 'last', label: 'My last chat' }] }],
+    toRequest: (values) => ({ mode: values.mode }),
+  },
   chatDictation: {
     title: 'After voice input', subtitle: 'Choose what happens when Financial Chat finishes transcribing',
     path: 'ai/dictation',

@@ -1,4 +1,5 @@
 using KMLabs.ZakaInsights.DTOs.Agent;
+using KMLabs.ZakaInsights.DTOs.Settings;
 using KMLabs.ZakaInsights.Web.Features.Chat.Models;
 using KMLabs.ZakaInsights.Web.Features.Chat.Services;
 using KMLabs.ZakaInsights.Web.Clients;
@@ -26,8 +27,12 @@ namespace KMLabs.ZakaInsights.Web.Features.Chat.Pages
         [Inject] private ChatConversationService Conversation { get; set; } = default!;
         [Inject] private AuthenticationStateProvider AuthenticationStateProvider { get; set; } = default!;
         [Inject] private IAgentClient AgentClient { get; set; } = default!;
+        [Inject] private IZakaInsightsClient ChatSettingsClient { get; set; } = default!;
 
         private string? _draftMessage;
+        private CancellationTokenSource? _openingRequest;
+        private bool _isOpeningChat;
+        private string? _chatOpeningError;
         private int _dictationEpoch;
         private bool _dictationBusy;
         private IReadOnlyList<ChatImageAttachment>? _dictationStartImages;
@@ -65,14 +70,18 @@ namespace KMLabs.ZakaInsights.Web.Features.Chat.Pages
             if (firstRender)
             {
                 var userId = await GetAuthenticatedUserIdAsync();
-                if (!Conversation.IsOwnedBy(userId))
+                var handled = await ApplyChatOpeningPreferenceAsync(userId);
+                if (!handled)
                 {
-                    await RestoreFromStorageAsync(userId);
-                }
-                else
-                {
-                    _storageUserId = userId;
-                    await PersistToStorageAsync();
+                    if (!Conversation.IsOwnedBy(userId))
+                    {
+                        await RestoreFromStorageAsync(userId);
+                    }
+                    else
+                    {
+                        _storageUserId = userId;
+                        await PersistToStorageAsync();
+                    }
                 }
 
                 await LoadActivityPreferenceAsync(chatModule, userId);
@@ -85,6 +94,131 @@ namespace KMLabs.ZakaInsights.Web.Features.Chat.Pages
                 "attachComposer",
                 "chat-message-input",
                 "chat-image-input");
+        }
+
+        private async Task<bool> ApplyChatOpeningPreferenceAsync(string userId)
+        {
+            var version = _dictationEpoch;
+            bool SafeToApply()
+            {
+                return !_isDisposed && version == _dictationEpoch && !Conversation.IsResponding && !_dictationBusy &&
+                    _loadingHistorySessionId is null && string.IsNullOrWhiteSpace(_draftMessage) &&
+                    _selectedImages.Count == 0 && !Conversation.Messages.Any(message => message.ErrorMessage is not null);
+            }
+
+            if (!SafeToApply())
+            {
+                return true;
+            }
+
+            _openingRequest?.Cancel();
+            var request = new CancellationTokenSource();
+            _openingRequest = request;
+            var ct = request.Token;
+            var explicitMode = false;
+            _chatOpeningError = null;
+            try
+            {
+                var setting = await ChatSettingsClient.GetAsync<ChatOpeningSettings>("api/settings/ai/opening", ct);
+                if (!SafeToApply() || ct.IsCancellationRequested)
+                {
+                    return true;
+                }
+
+                if (setting.Mode is not (ChatOpeningSettings.NewChat or ChatOpeningSettings.LastChat))
+                {
+                    return false;
+                }
+
+                explicitMode = true;
+                _storageUserId = userId;
+                if (setting.Mode == ChatOpeningSettings.NewChat || !setting.PersistentHistoryEnabled)
+                {
+                    Conversation.Replace([], null, userId);
+                    await PersistToStorageAsync();
+                    return true;
+                }
+
+                _isOpeningChat = true;
+                StateHasChanged();
+                var history = await AgentClient.GetHistoryAsync(ct);
+                if (!SafeToApply() || ct.IsCancellationRequested)
+                {
+                    return true;
+                }
+
+                var newest = history.PersistentStorageEnabled ? history.Sessions.FirstOrDefault() : null;
+                if (newest is null)
+                {
+                    Conversation.Replace([], null, userId);
+                }
+                else
+                {
+                    var session = await AgentClient.GetSessionAsync(newest.SessionId, ct);
+                    if (!SafeToApply() || ct.IsCancellationRequested)
+                    {
+                        return true;
+                    }
+
+                    if (!string.Equals(session.SessionId, newest.SessionId, StringComparison.Ordinal))
+                    {
+                        Conversation.Replace([], null, userId);
+                    }
+                    else
+                    {
+                        Conversation.Replace(ConversationMessages(session), session.SessionId, userId);
+                    }
+                }
+
+                await PersistToStorageAsync();
+                return true;
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested)
+            {
+                return true;
+            }
+            catch (Exception)
+            {
+                if (!SafeToApply())
+                {
+                    return true;
+                }
+
+                if (explicitMode)
+                {
+                    Conversation.Replace([], null, userId);
+                    _chatOpeningError = "The last chat couldn’t be reopened. You can start a new chat or retry.";
+                    return true;
+                }
+
+                return false;
+            }
+            finally
+            {
+                if (ReferenceEquals(_openingRequest, request))
+                {
+                    _openingRequest = null;
+                    _isOpeningChat = false;
+                }
+
+                request.Dispose();
+            }
+        }
+
+        private async Task RetryChatOpeningAsync()
+        {
+            var userId = await GetAuthenticatedUserIdAsync();
+            await ApplyChatOpeningPreferenceAsync(userId);
+        }
+
+        private static IEnumerable<ChatConversationMessage> ConversationMessages(AgentChatSession session)
+        {
+            return session.Messages.Select(message => new ChatConversationMessage(
+                message.IsUser,
+                message.Text,
+                message.Response,
+                message.Images.Select(image => new ChatImageAttachment(
+                    image.FileName, image.MediaType, image.Data)).ToArray()));
         }
 
         private async Task LoadActivityPreferenceAsync(IJSObjectReference module, string userId)
@@ -321,15 +455,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Chat.Pages
 
                 var session = await AgentClient.GetSessionAsync(sessionId);
                 _storageUserId ??= await GetAuthenticatedUserIdAsync();
-                var messages = session.Messages.Select(message => new ChatConversationMessage(
-                    message.IsUser,
-                    message.Text,
-                    message.Response,
-                    message.Images.Select(image => new ChatImageAttachment(
-                        image.FileName,
-                        image.MediaType,
-                        image.Data)).ToArray()));
-                Conversation.Replace(messages, session.SessionId, _storageUserId);
+                Conversation.Replace(ConversationMessages(session), session.SessionId, _storageUserId);
                 await PersistToStorageAsync();
                 await ScrollToBottomAsync();
             }
@@ -625,6 +751,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Chat.Pages
         public async ValueTask DisposeAsync()
         {
             _isDisposed = true;
+            _openingRequest?.Cancel();
             Conversation.StateChanged -= HandleConversationStateChanged;
 
             if (_chatModule is not null)

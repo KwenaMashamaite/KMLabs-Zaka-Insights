@@ -1,0 +1,96 @@
+@using KMLabs.ZakaInsights.DTOs.Settings
+@using KMLabs.ZakaInsights.Web.Clients
+@inject IZakaInsightsClient Client
+
+<div class="report-setting-panel">
+    <div class="settings-row">
+        <div>
+            <strong>When Financial Chat opens</strong>
+            <span>Start a new conversation or reopen the most recent saved chat.</span>
+        </div>
+    </div>
+    @if (_loading)
+    {
+        <MudText Typo="Typo.body2" role="status">Loading chat preferences…</MudText>
+    }
+    else if (_settings is not null)
+    {
+        <MudSelect T="string" Label="When chat opens" Value="@SelectedMode" ValueChanged="SaveAsync"
+                   Placeholder="Existing app behavior" Disabled="@_saving" Dense="true" Variant="Variant.Outlined">
+            <MudSelectItem T="string" Value="@ChatOpeningSettings.NewChat">New chat</MudSelectItem>
+            <MudSelectItem T="string" Value="@ChatOpeningSettings.LastChat">My last chat</MudSelectItem>
+        </MudSelect>
+        @if (!_settings.PersistentHistoryEnabled)
+        {
+            <MudText Typo="Typo.body2">My last chat opens a new chat while saved history is unavailable.</MudText>
+        }
+    }
+    @if (_error is not null)
+    {
+        <MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Dense="true">@_error</MudAlert>
+        <MudButton Variant="Variant.Text" OnClick="LoadAsync">Refresh chat preferences</MudButton>
+    }
+</div>
+
+@code {
+    private const string Endpoint = "api/settings/ai/opening";
+    private ChatOpeningSettings? _settings;
+    private bool _loading;
+    private bool _saving;
+    private string? _error;
+
+    private string? SelectedMode => _settings?.Mode is ChatOpeningSettings.NewChat or ChatOpeningSettings.LastChat
+        ? _settings.Mode : null;
+
+    protected override Task OnInitializedAsync()
+    {
+        return LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        if (_loading || _saving)
+        {
+            return;
+        }
+
+        _loading = true;
+        _error = null;
+        try
+        {
+            _settings = await Client.GetAsync<ChatOpeningSettings>(Endpoint);
+        }
+        catch (Exception)
+        {
+            _error = "Chat opening preferences couldn’t be loaded.";
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private async Task SaveAsync(string mode)
+    {
+        if (_loading || _saving || _settings is null || mode == _settings.Mode)
+        {
+            return;
+        }
+
+        _saving = true;
+        _error = null;
+        try
+        {
+            _settings = await Client.PutAsync<UpdateChatOpeningSettingsRequest, ChatOpeningSettings>(
+                Endpoint, new UpdateChatOpeningSettingsRequest { Mode = mode });
+        }
+        catch (Exception)
+        {
+            _error = "The chat opening preference couldn’t be saved. Refresh and try again.";
+        }
+        finally
+        {
+            _saving = false;
+        }
+    }
+}

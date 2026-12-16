@@ -56,9 +56,20 @@
         </aside>
     }
     <div class="chat-workspace @(isConversationEmpty ? "empty" : "active")">
+        @if (_chatOpeningError is not null)
+        {
+            <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true">
+                @_chatOpeningError <MudButton Variant="Variant.Text" OnClick="RetryChatOpeningAsync">Retry</MudButton>
+            </MudAlert>
+        }
         <div class="chat-toolbar">
             <span class="chat-status" aria-live="polite">
-                @if (Conversation.IsResponding)
+                @if (_isOpeningChat)
+                {
+                    <span class="chat-status-dot streaming"></span>
+                    <span>Opening your last chat…</span>
+                }
+                else if (Conversation.IsResponding)
                 {
                     <span class="chat-status-dot streaming"></span>
                     <span>@(Conversation.ActivityText ?? "Thinking…")</span>

@@ -184,6 +184,13 @@ namespace KMLabs.ZakaInsights.Web.Features.Settings.Pages
                 SettingsSection.Ai,
                 AiSection: AiSettingsSection.Features),
             new(
+                "When Financial Chat opens",
+                "AI · Chat opening",
+                "Start a new chat or reopen the last saved conversation.",
+                "new chat last chat startup reopen saved conversation",
+                SettingsSection.Ai,
+                AiSection: AiSettingsSection.Features),
+            new(
                 "After voice input",
                 "AI · Voice input",
                 "Choose whether to review or automatically send a Financial Chat dictation.",

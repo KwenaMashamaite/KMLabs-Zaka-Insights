@@ -50,6 +50,9 @@ public sealed class UserSettings
     /// <summary>Gets or sets whether this account permits automatically sending chat dictations.</summary>
     public bool ChatDictationAutoSend { get; set; }
 
+    /// <summary>Gets or sets the optional choice for opening Financial Chat.</summary>
+    public bool? OpenLastFinancialChat { get; set; }
+
     /// <summary>
     /// Gets or sets a value indicating whether the user permits AI-generated financial guidance.
     /// </summary>

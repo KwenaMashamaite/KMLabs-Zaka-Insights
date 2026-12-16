@@ -32,6 +32,7 @@ import { useAppTheme } from '../../../theme/AppThemeProvider';
 import { spacing, typography } from '../../../theme/layoutTokens';
 import type { FinancialChatClient } from '../services/FinancialChatClient';
 import { FinancialConversation } from '../viewmodels/FinancialConversation';
+import { resolveFinancialChatOpening } from '../viewmodels/resolveFinancialChatOpening';
 
 const activityPreferenceKey = 'financial_chat_show_activity';
 const prompts = ['Where did my money go last month?', 'How is my budget doing?', 'Compare my last two months of spending.'];
@@ -84,6 +85,12 @@ export function FinancialChatView({ client, onBack, onRelated }: { client: Finan
   const [previewFailed, setPreviewFailed] = useState(false);
   const pickerFlight = useRef(false);
   const [historyOpen, setHistoryOpen] = useState(false);
+  const currentHistoryOpen = useRef(historyOpen);
+  currentHistoryOpen.current = historyOpen;
+  const openingIntent = useRef(0);
+  const [openingRetry, setOpeningRetry] = useState(0);
+  const [openingChat, setOpeningChat] = useState(false);
+  const [openingError, setOpeningError] = useState(false);
   const [activeSaved, setActiveSaved] = useState<{ id: string; title: string }>();
   const [newChat, setNewChat] = useState(false);
   const scroll = useRef<ScrollView>(null);
@@ -98,6 +105,33 @@ export function FinancialChatView({ client, onBack, onRelated }: { client: Finan
   useEffect(() => () => { conversation.stop(); }, [conversation]);
   const clearPreviews = useCallback(() => { conversation.clearSentPreviews(); setPreview(undefined); }, [conversation]);
   useFocusEffect(useCallback(() => clearPreviews, [clearPreviews]));
+  useFocusEffect(useCallback(() => {
+    const controller = new AbortController();
+    const intent = openingIntent.current;
+    const safe = () => {
+      const currentTurns = conversation.snapshot();
+      const tail = currentTurns[currentTurns.length - 1];
+      return intent === openingIntent.current && !currentDraft.current.trim() && !currentImages.current.length
+        && !currentHistoryOpen.current && !pickerFlight.current && !dictationStartImages.current && (!tail || tail.state === 'answered');
+    };
+    if (!safe()) return () => controller.abort();
+    setOpeningChat(true);
+    setOpeningError(false);
+    void resolveFinancialChatOpening(client, controller.signal, safe).then((outcome) => {
+      if (controller.signal.aborted || !safe()) return;
+      if (outcome.type === 'new') {
+        conversation.newChat();
+        setActiveSaved(undefined);
+      } else if (outcome.type === 'last' && conversation.resume(outcome.chat.sessionId, savedTranscriptTurns(outcome.chat))) {
+        setActiveSaved({ id: outcome.chat.sessionId, title: outcome.chat.title });
+      } else if (outcome.type === 'error') {
+        setOpeningError(true);
+      }
+    }).finally(() => {
+      if (!controller.signal.aborted) setOpeningChat(false);
+    });
+    return () => { controller.abort(); setOpeningChat(false); };
+  }, [client, conversation, openingRetry]));
   useEffect(() => {
     const sub = AppState.addEventListener('change', (state) => { if (state !== 'active') clearPreviews(); });
     return () => sub.remove();
@@ -105,6 +139,7 @@ export function FinancialChatView({ client, onBack, onRelated }: { client: Finan
 
   function send() {
     if ((!draft.trim() && !images.length) || waiting || needsAction || pickerFlight.current) return;
+    ++openingIntent.current;
     const message = draft;
     setDraft('');
     void conversation.submit(message, images);
@@ -149,6 +184,7 @@ export function FinancialChatView({ client, onBack, onRelated }: { client: Finan
   }
 
   function openSaved(chat: SavedFinancialChat) {
+    ++openingIntent.current;
     dictationStartImages.current = null;
     if (!conversation.resume(chat.sessionId, savedTranscriptTurns(chat))) return;
     setActiveSaved({ id: chat.sessionId, title: chat.title });
@@ -191,8 +227,8 @@ export function FinancialChatView({ client, onBack, onRelated }: { client: Finan
     <Screen backdrop="home" scroll={false} header={<ScreenHeader title={activeSaved?.title || 'Financial chat'}
       subtitle={turns.length ? undefined : 'Ask about your ZakaInsights data'} showBrand={!turns.length} onBack={onBack}
       titleAction={<View style={styles.actions}>
-        <ChatIconButton label="New chat" icon="plus" disabled={picking} onPress={() => setNewChat(true)} />
-        {settings.data === true ? <ChatIconButton label="Saved chats" icon="history" disabled={waiting || picking} onPress={() => { clearPreviews(); setHistoryOpen(true); }} /> : null}
+        <ChatIconButton label="New chat" icon="plus" disabled={picking} onPress={() => { ++openingIntent.current; setNewChat(true); }} />
+        {settings.data === true ? <ChatIconButton label="Saved chats" icon="history" disabled={waiting || picking} onPress={() => { ++openingIntent.current; clearPreviews(); setHistoryOpen(true); }} /> : null}
       </View>} />}
       footer={<View style={{ gap: spacing.xs }}>
         {attachError ? <FeedbackNotice title={attachError} compact /> : null}
@@ -208,7 +244,7 @@ export function FinancialChatView({ client, onBack, onRelated }: { client: Finan
           {dictationSeconds !== null ? <ChatIconButton label="Record voice message" icon="microphone" disabled={waiting || needsAction || picking}
             onPress={() => { dictationStartImages.current = [...currentImages.current]; setDictationOpen(true); }} /> : null}
           <View style={styles.input}><TextField accessibilityLabel="Message" placeholder="Ask ZakaInsights…" value={draft} multiline
-            disabled={waiting || needsAction} onChangeText={setDraft} inputStyle={styles.textInput} /></View>
+            disabled={waiting || needsAction} onChangeText={(text) => { ++openingIntent.current; currentDraft.current = text; setDraft(text); }} inputStyle={styles.textInput} /></View>
           <ChatIconButton label={waiting ? 'Stop response' : 'Send message'} icon={waiting ? 'stop' : 'arrow-up'} primary
             disabled={!waiting && ((!draft.trim() && !images.length) || needsAction || picking)} onPress={waiting ? conversation.stop : send} />
       </View></View>}>
@@ -219,6 +255,8 @@ export function FinancialChatView({ client, onBack, onRelated }: { client: Finan
           <Toggle accessibilityLabel="Show assistant activity" accessibilityHint="Show what Financial chat is checking as it responds"
             value={showActivity} onValueChange={toggleActivity} />
         </View>
+        {openingChat ? <FeedbackNotice title="Opening Financial chat…" tone="info" compact /> : null}
+        {openingError ? <FeedbackNotice title="Couldn’t reopen your last chat" tone="info" actionLabel="Try again" onAction={() => setOpeningRetry((value) => value + 1)} /> : null}
         {settings.data === false ? <FeedbackNotice title="Chat history is not retained" tone="info"
           message="This conversation is available in the current chat." /> : null}
         {settings.failure ? <FeedbackNotice title="Couldn’t check chat history settings" tone="info"
@@ -229,7 +267,7 @@ export function FinancialChatView({ client, onBack, onRelated }: { client: Finan
           <ControlIcon name="chat" color={colors.muted} />
           <Text accessibilityRole="header" style={[typography.contentHeading, { color: colors.text }]}>What would you like to know?</Text>
           <Text style={[typography.body, { color: colors.muted }]}>Ask about your transactions, budgets or month-to-month patterns.</Text>
-          {prompts.map((prompt) => <SheetAction key={prompt} label={prompt} icon="chat" onPress={() => setDraft(prompt)} />)}
+          {prompts.map((prompt) => <SheetAction key={prompt} label={prompt} icon="chat" onPress={() => { ++openingIntent.current; currentDraft.current = prompt; setDraft(prompt); }} />)}
         </View> : null}
         {turns.map((turn) => <View key={turn.id} style={styles.stack}>
           {!turn.assistantOnly ? <Panel style={styles.user}><Text style={[typography.caption, { color: colors.muted }]}>You</Text>

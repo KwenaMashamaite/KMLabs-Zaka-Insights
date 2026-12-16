@@ -92,6 +92,18 @@ export class FinancialChatClient {
     return response.text.trim();
   }
 
+  public async getChatOpeningPreference(signal: AbortSignal): Promise<{ mode: string; persistentHistoryEnabled: boolean }> {
+    const result = await this.http.request('/api/settings/ai/opening', 'GET', undefined, signal);
+    if (result.status === 404) return { mode: 'default', persistentHistoryEnabled: false };
+    if (!result.ok) throw new ApiHttpError('Chat opening preference could not be checked.', result.status);
+    const payload = JSON.parse(result.body) as { success?: boolean; data?: { mode?: unknown; persistentHistoryEnabled?: unknown } };
+    const mode = payload.data?.mode;
+    if (!payload.success || typeof mode !== 'string' || typeof payload.data?.persistentHistoryEnabled !== 'boolean') {
+      throw new Error('Chat opening preference was not readable.');
+    }
+    return { mode, persistentHistoryEnabled: payload.data.persistentHistoryEnabled };
+  }
+
   public async getHistoryAvailability(signal: AbortSignal): Promise<boolean> {
     const result = await this.http.request('/api/settings/ai', 'GET', undefined, signal);
     if (!result.ok) throw new ApiHttpError('Chat preferences could not be checked.', result.status);
