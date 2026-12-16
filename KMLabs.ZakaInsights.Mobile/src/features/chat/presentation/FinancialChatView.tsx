@@ -1,3 +1,4 @@
+import { LegacyAssistantText } from './LegacyAssistantText';
 import { ChatIconButton } from './ChatIconButton';
 import { ControlIcon } from '../../../shared/components/ControlIcon';
 import { SavedConversationsView } from './SavedConversationsView';
@@ -138,6 +139,7 @@ export function FinancialChatView({ client, onBack, onRelated }: { client: Finan
             {(turn.imageNames ?? turn.images?.map(({ fileName }) => fileName))?.map((name, i) =>
               <Text key={i} style={[typography.caption, { color: colors.muted }]}>{name}</Text>)}</Panel> : null}
           {turn.state === 'answered' && turn.response ? <StructuredChatAnswer answer={turn.response} onOpen={onRelated} /> : null}
+          {turn.legacyAssistantText ? <LegacyAssistantText value={turn.legacyAssistantText} /> : null}
           {turn.state === 'waiting' ? <Panel style={styles.stack}>
             <View style={styles.actions} accessibilityLiveRegion="polite">
               <ActivityIndicator color={colors.muted} size="small" />

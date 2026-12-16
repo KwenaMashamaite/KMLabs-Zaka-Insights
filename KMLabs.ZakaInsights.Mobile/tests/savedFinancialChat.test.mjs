@@ -24,3 +24,18 @@ test('resuming passes the verified stored session while a new chat resets only l
   await conversation.submit('New topic');
   assert.deepEqual(ids, ['owned-session', null]);
 });
+
+test('reopening a saved chat keeps legacy, structured and assistant-only replies in order', () => {
+  const turns = savedTranscriptTurns({ messages: [
+    { isUser: false, text: '# Older context' },
+    { isUser: true, text: 'Question' },
+    { isUser: false, text: ' **Older reply** ' },
+    { isUser: false, text: 'Second answer' },
+    { isUser: false, text: ' ' },
+    { isUser: false, text: 'fallback', response: { summary: 'Structured' } },
+  ] });
+  assert.deepEqual(turns.map(({ message, assistantOnly, legacyAssistantText, response }) => [message, assistantOnly, legacyAssistantText, response?.summary]), [
+    ['', true, '# Older context', undefined], ['Question', undefined, ' **Older reply** ', undefined],
+    ['', true, 'Second answer', undefined], ['', true, undefined, 'Structured'],
+  ]);
+});
