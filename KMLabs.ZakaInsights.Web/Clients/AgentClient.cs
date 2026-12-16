@@ -204,6 +204,21 @@ namespace KMLabs.ZakaInsights.Web.Clients
             await EnsureSuccessAsync(response, ct);
         }
 
+        /// <inheritdoc />
+        public async Task<int> DeleteSessionRangeAsync(DeleteChatHistoryRangeRequest request, CancellationToken ct = default)
+        {
+            await AddBearerTokenAsync(ct);
+            using var response = await _httpClient.PostAsJsonAsync("api/agent/sessions/delete-range", request, ct);
+            await EnsureSuccessAsync(response, ct);
+            var result = await response.Content.ReadFromJsonAsync<DeleteChatHistoryRangeResult>(cancellationToken: ct);
+            if (result is null || result.DeletedCount < 0)
+            {
+                throw new InvalidOperationException("The saved chat deletion count was not confirmed.");
+            }
+
+            return result.DeletedCount;
+        }
+
         private async Task AddBearerTokenAsync(CancellationToken ct)
         {
             var state = await _authStateProvider.GetAuthenticationStateAsync();

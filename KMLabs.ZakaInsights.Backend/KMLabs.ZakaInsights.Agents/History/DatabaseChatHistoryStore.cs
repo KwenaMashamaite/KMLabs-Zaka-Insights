@@ -113,6 +113,15 @@ namespace KMLabs.ZakaInsights.Agents.History
         }
 
         /// <inheritdoc />
+        public Task<int> DeleteByActivityRangeAsync(string userId, DateTime startUtc, DateTime endExclusiveUtc, CancellationToken ct = default)
+        {
+            return _chatDb.ChatSessions
+                .Where(session => session.UserId == userId && session.UpdatedAt >= startUtc &&
+                    session.UpdatedAt < endExclusiveUtc)
+                .ExecuteDeleteAsync(ct);
+        }
+
+        /// <inheritdoc />
         public async Task DeleteExpiredAsync(
             string userId,
             ChatHistoryRetentionPeriod retentionPeriod,

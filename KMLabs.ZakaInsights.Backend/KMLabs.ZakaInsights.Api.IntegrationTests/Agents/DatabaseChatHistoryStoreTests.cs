@@ -98,6 +98,24 @@ public sealed class DatabaseChatHistoryStoreTests
     }
 
     [Test]
+    public async Task DeleteByActivityRangeAsync_FiltersBothUtcBoundsAndOwner_AndReturnsActualCount()
+    {
+        var start = new DateTime(2026, 3, 8, 8, 0, 0, DateTimeKind.Utc);
+        var end = start.AddHours(23);
+        await _store.CreateAsync(CreateSession("before", "user-a", start.AddTicks(-1), "Before"));
+        await _store.CreateAsync(CreateSession("at-start", "user-a", start, "First"));
+        await _store.CreateAsync(CreateSession("inside", "user-a", end.AddMinutes(-1), "Last"));
+        await _store.CreateAsync(CreateSession("at-end", "user-a", end, "Outside"));
+        await _store.CreateAsync(CreateSession("other-owner", "user-b", start, "Other owner"));
+        _chatDb.ChangeTracker.Clear();
+
+        Assert.That(await _store.DeleteByActivityRangeAsync("user-a", start, end), Is.EqualTo(2));
+        Assert.That(await _store.DeleteByActivityRangeAsync("user-a", start, end), Is.Zero);
+        Assert.That((await _store.ListAsync("user-a")).Select(x => x.SessionId), Is.EquivalentTo(new[] { "before", "at-end" }));
+        Assert.That((await _store.ListAsync("user-b")).Select(x => x.SessionId), Is.EqualTo(new[] { "other-owner" }));
+    }
+
+    [Test]
     public async Task ListAsync_WithRetentionPreference_DeletesExpiredSessionsOnly()
     {
         const string userId = "user-a";

@@ -115,6 +115,14 @@ namespace KMLabs.ZakaInsights.Agents.Interfaces
         /// <exception cref="UnauthorizedAccessException">The conversation belongs to another user.</exception>
         Task<bool> DeleteAsync(string userId, string sessionId, CancellationToken ct = default);
 
+        /// <summary>Deletes only the owner's retained sessions whose latest activity falls in a UTC interval.</summary>
+        /// <param name="userId">The authenticated conversation owner.</param>
+        /// <param name="startUtc">The inclusive UTC boundary.</param>
+        /// <param name="endExclusiveUtc">The exclusive UTC boundary.</param>
+        /// <param name="ct">Cancels the storage operation.</param>
+        /// <returns>The number of sessions deleted.</returns>
+        Task<int> DeleteByActivityRangeAsync(string userId, DateTime startUtc, DateTime endExclusiveUtc, CancellationToken ct = default);
+
         /// <summary>
         /// Permanently deletes a user's conversations that fall outside the selected retention period.
         /// </summary>

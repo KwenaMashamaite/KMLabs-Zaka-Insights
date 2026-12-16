@@ -212,6 +212,23 @@ namespace KMLabs.ZakaInsights.Agents.History
         }
 
         /// <inheritdoc />
+        public Task<int> DeleteByActivityRangeAsync(string userId, DateTime startUtc, DateTime endExclusiveUtc, CancellationToken ct = default)
+        {
+            ArgumentException.ThrowIfNullOrWhiteSpace(userId);
+            if (!_store.IsPersistent)
+            {
+                throw new InvalidOperationException("Retained chat history is unavailable.");
+            }
+
+            if (startUtc.Kind != DateTimeKind.Utc || endExclusiveUtc.Kind != DateTimeKind.Utc || endExclusiveUtc <= startUtc)
+            {
+                throw new ArgumentException("The activity interval must be a valid UTC range.");
+            }
+
+            return _store.DeleteByActivityRangeAsync(userId, startUtc, endExclusiveUtc, ct);
+        }
+
+        /// <inheritdoc />
         public Task DeleteExpiredAsync(
             string userId,
             ChatHistoryRetentionPeriod retentionPeriod,

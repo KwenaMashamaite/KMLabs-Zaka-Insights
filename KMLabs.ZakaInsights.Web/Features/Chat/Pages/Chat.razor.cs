@@ -45,6 +45,17 @@ namespace KMLabs.ZakaInsights.Web.Features.Chat.Pages
         private bool _isDisposed;
         private string? _storageUserId;
         private bool _persistentHistoryEnabled;
+        private bool _showDeleteRange;
+        private bool _confirmDeleteRange;
+        private bool _deleteRangeBusy;
+        private bool _deleteRangeRefreshPending;
+        private string? _deleteRangeError;
+        private string? _deleteRangeResult;
+        private DateTime _deleteRangeStart;
+        private DateTime _deleteRangeEnd;
+        private string _deleteRangeTimeZone = "UTC";
+        private bool CanDeleteRange => _persistentHistoryEnabled && !_deleteRangeBusy &&
+            !Conversation.IsResponding && !_dictationBusy && _loadingHistorySessionId is null;
         private bool _isLoadingHistory;
         private string? _loadingHistorySessionId;
         private string? _historyErrorMessage;
@@ -332,7 +343,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Chat.Pages
             var text = _draftMessage?.Trim();
             var images = _selectedImages.ToArray();
 
-            if ((string.IsNullOrWhiteSpace(text) && images.Length == 0) || Conversation.IsResponding || _dictationBusy)
+            if ((string.IsNullOrWhiteSpace(text) && images.Length == 0) || Conversation.IsResponding || _dictationBusy || _deleteRangeBusy || _showDeleteRange || _deleteRangeRefreshPending)
             {
                 return;
             }
@@ -394,6 +405,152 @@ namespace KMLabs.ZakaInsights.Web.Features.Chat.Pages
             Conversation.CancelResponse();
         }
 
+        private async Task ShowDeleteRangeAsync()
+        {
+            if (!CanDeleteRange || _deleteRangeRefreshPending || _showDeleteRange)
+            {
+                return;
+            }
+
+            _deleteRangeBusy = true;
+            _deleteRangeTimeZone = "UTC";
+            var today = DateTime.UtcNow.Date;
+            try
+            {
+                var module = await GetChatModuleAsync();
+                var zone = await module.InvokeAsync<string>("getChatHistoryTimeZone");
+                if (TimeZoneInfo.TryFindSystemTimeZoneById(zone, out var localZone))
+                {
+                    _deleteRangeTimeZone = zone;
+                    today = TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, localZone).Date;
+                }
+            }
+            catch (JSException)
+            {
+                // The confirmation explicitly states UTC when the browser zone is unavailable.
+            }
+            finally
+            {
+                _deleteRangeBusy = false;
+            }
+
+            if (!_isDisposed && CanDeleteRange)
+            {
+                _deleteRangeStart = _deleteRangeEnd = today;
+                _deleteRangeError = _deleteRangeResult = null;
+                _confirmDeleteRange = false;
+                _showDeleteRange = true;
+            }
+        }
+
+        private void ReviewDeleteRange()
+        {
+            if (_showDeleteRange && CanDeleteRange && _deleteRangeStart.Year >= 2 &&
+                _deleteRangeEnd.Year <= 9998 && _deleteRangeStart <= _deleteRangeEnd)
+            {
+                _deleteRangeError = null;
+                _confirmDeleteRange = true;
+            }
+        }
+
+        private void DismissDeleteRange()
+        {
+            if (!_deleteRangeBusy)
+            {
+                _showDeleteRange = false;
+                _confirmDeleteRange = false;
+                _deleteRangeError = null;
+            }
+        }
+
+        private async Task DeleteRangeAsync()
+        {
+            if (!_showDeleteRange || !_confirmDeleteRange || !CanDeleteRange || _deleteRangeError is not null)
+            {
+                return;
+            }
+
+            _deleteRangeBusy = true;
+            try
+            {
+                var count = await AgentClient.DeleteSessionRangeAsync(new DeleteChatHistoryRangeRequest
+                {
+                    StartDate = DateOnly.FromDateTime(_deleteRangeStart),
+                    EndDate = DateOnly.FromDateTime(_deleteRangeEnd),
+                    TimeZoneId = _deleteRangeTimeZone,
+                    Confirmed = true
+                });
+
+                _showDeleteRange = _confirmDeleteRange = false;
+                _deleteRangeResult = count switch
+                {
+                    0 => "No saved chats matched these dates.",
+                    1 => "Deleted 1 saved chat.",
+                    _ => $"Deleted {count} saved chats."
+                };
+                if (count > 0)
+                {
+                    await ReconcileDeletedHistoryAsync();
+                }
+            }
+            catch
+            {
+                _deleteRangeRefreshPending = true;
+                _deleteRangeError = "Couldn’t confirm deletion. Close this dialog and refresh saved chats before trying again.";
+            }
+            finally
+            {
+                _deleteRangeBusy = false;
+            }
+        }
+
+        private async Task ReconcileDeletedHistoryAsync()
+        {
+            _deleteRangeRefreshPending = true;
+            try
+            {
+                var previousId = Conversation.SessionId;
+                var wasSaved = previousId is not null && _historySessions.Any(row => row.SessionId == previousId);
+                var result = await AgentClient.GetHistoryAsync();
+                if (!result.PersistentStorageEnabled)
+                {
+                    return;
+                }
+
+                _historySessions = result.Sessions;
+                if (wasSaved && Conversation.SessionId == previousId && !Conversation.IsResponding &&
+                    !_historySessions.Any(row => row.SessionId == previousId))
+                {
+                    ResetDictation();
+                    Conversation.Clear();
+                    CancelTitleEdit();
+                    await RemoveStoredConversationAsync();
+                }
+
+                _deleteRangeRefreshPending = false;
+            }
+            catch
+            {
+                // A failed refresh is reported separately from a confirmed deletion.
+            }
+        }
+
+        private async Task RetryDeleteRangeRefreshAsync()
+        {
+            if (_deleteRangeRefreshPending && CanDeleteRange)
+            {
+                _deleteRangeBusy = true;
+                try
+                {
+                    await ReconcileDeletedHistoryAsync();
+                }
+                finally
+                {
+                    _deleteRangeBusy = false;
+                }
+            }
+        }
+
         private async Task ClearConversationAsync()
         {
             ResetDictation();
@@ -440,7 +597,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Chat.Pages
 
         private async Task SelectHistorySessionAsync(string sessionId)
         {
-            if (Conversation.IsResponding || _loadingHistorySessionId is not null)
+            if (Conversation.IsResponding || _loadingHistorySessionId is not null || _deleteRangeBusy || _showDeleteRange || _deleteRangeRefreshPending)
             {
                 return;
             }

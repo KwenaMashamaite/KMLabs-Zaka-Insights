@@ -16,6 +16,7 @@ export class FinancialConversation {
   public constructor(send: Send) { this.send = send; }
 
   public snapshot = () => this.turns;
+  public activeSessionId = () => this.sessionId;
 
   public subscribe = (listener: () => void) => {
     this.listeners.add(listener);
