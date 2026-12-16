@@ -68,10 +68,10 @@ export function LoanCreditCardsView({ client, onBack, onTab }: { client: LoansCl
         <Fact label="Available credit" value={money.format(card.availableCredit)} />
         <Fact label="Utilisation" value={percentage.format(card.utilizationPercent) + '%'} />
         <Fact label="Data through" value={date.format(new Date(card.dataThrough))} />
-        <FeedbackNotice title="From your most recent imported statement" tone="info" />
+        <FeedbackNotice title="From your most recent imported statement" tone="info" compact />
       </> : <FeedbackNotice title="This card position couldn’t be matched" />}
     </BottomSheet> : null}
-    {health && state.data ? <BottomSheet visible title="Credit health" onClose={() => setHealth(false)}
+    {health && state.data ? <BottomSheet visible title="Credit health" purposeTone="info" onClose={() => setHealth(false)}
       footer={<ActionButton label="Done" onPress={() => setHealth(false)} />}>
       <CreditHealth value={state.data.overallUtilizationPercent} />
       <Fact label="Healthy" value="Below 30%" />

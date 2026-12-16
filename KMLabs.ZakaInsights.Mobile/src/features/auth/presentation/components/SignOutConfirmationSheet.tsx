@@ -1,8 +1,5 @@
-import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { ConfirmationSheet } from '../../../../shared/components/ConfirmationSheet';
-import { ControlIcon } from '../../../../shared/components/ControlIcon';
-import { useAppTheme } from '../../../../theme/AppThemeProvider';
-import { radius, spacing, typography } from '../../../../theme/layoutTokens';
+import { FeedbackNotice } from '../../../../shared/feedback/FeedbackNotice';
 import { SignOutPhase } from '../../viewmodels/SignOutConfirmationController';
 
 interface SignOutConfirmationSheetProps {
@@ -12,7 +9,6 @@ interface SignOutConfirmationSheetProps {
 }
 
 export function SignOutConfirmationSheet({ phase, onCancel, onConfirm }: SignOutConfirmationSheetProps) {
-  const { colors } = useAppTheme();
   const busy = phase === 'busy';
   const failed = phase === 'error';
   const title = busy ? 'Signing out...' : failed ? 'Could not sign out' : 'Sign out?';
@@ -21,7 +17,6 @@ export function SignOutConfirmationSheet({ phase, onCancel, onConfirm }: SignOut
   const noticeCopy = busy ? 'This usually takes a moment.' : failed
     ? 'Try again to complete signing out.'
     : 'Signing out ends this session. It does not delete statements, transactions, or plans.';
-  const noticeColor = failed ? colors.error : colors.informationText;
 
   return (
     <ConfirmationSheet
@@ -35,28 +30,7 @@ export function SignOutConfirmationSheet({ phase, onCancel, onConfirm }: SignOut
       title={title}
       visible={phase !== 'closed'}
     >
-      <View
-        accessibilityLiveRegion="polite"
-        style={[styles.notice, { backgroundColor: failed ? colors.errorSurface : colors.informationSurface }]}
-      >
-        {busy ? <ActivityIndicator color={noticeColor} /> : <ControlIcon name={failed ? 'alert' : 'info'} color={noticeColor} size={18} />}
-        <View style={styles.copy}>
-          <Text style={[styles.title, { color: noticeColor }]}>{noticeTitle}</Text>
-          <Text style={[typography.caption, { color: noticeColor }]}>{noticeCopy}</Text>
-        </View>
-      </View>
+      <FeedbackNotice busy={busy} compact title={noticeTitle} message={noticeCopy} tone={failed ? 'error' : 'info'} />
     </ConfirmationSheet>
   );
 }
-
-const styles = StyleSheet.create({
-  notice: {
-    alignItems: 'flex-start',
-    borderRadius: radius.md,
-    flexDirection: 'row',
-    gap: spacing.sm,
-    padding: spacing.md,
-  },
-  copy: { flex: 1 },
-  title: { ...typography.contentHeading },
-});

@@ -1,4 +1,13 @@
-import { ThemeMode } from './ThemeMode';
+import type { ThemeMode } from './ThemeMode';
+
+export type FeedbackTone = 'info' | 'warning' | 'error' | 'success';
+
+export interface SemanticSurfaceColors {
+  surface: string;
+  foreground: string;
+  border: string;
+}
+
 
 export interface AppColors {
   background: string;
@@ -21,6 +30,7 @@ export interface AppColors {
   tabSelectedIcon: string;
   informationSurface: string;
   informationText: string;
+  feedback: Record<FeedbackTone, SemanticSurfaceColors>;
 }
 
 const darkColors: AppColors = {
@@ -44,6 +54,12 @@ const darkColors: AppColors = {
   tabSelectedIcon: '#e0c6a9',
   informationSurface: '#382b22',
   informationText: '#e0c6a9',
+  feedback: {
+    info: { surface: '#30251c', foreground: '#f1d8bb', border: '#957858' },
+    warning: { surface: '#332814', foreground: '#ffd98b', border: '#ac853a' },
+    error: { surface: '#361d21', foreground: '#ffb6bd', border: '#a76a72' },
+    success: { surface: '#152d25', foreground: '#9ee2c7', border: '#589e84' },
+  },
 };
 
 const lightColors: AppColors = {
@@ -67,6 +83,12 @@ const lightColors: AppColors = {
   tabSelectedIcon: '#594331',
   informationSurface: '#eee5da',
   informationText: '#594331',
+  feedback: {
+    info: { surface: '#f4eae0', foreground: '#594331', border: '#967655' },
+    warning: { surface: '#fff2d4', foreground: '#593600', border: '#9b660a' },
+    error: { surface: '#ffebed', foreground: '#861c2b', border: '#aa5863' },
+    success: { surface: '#e2f5ec', foreground: '#15503c', border: '#48816b' },
+  },
 };
 
 export function getAppColors(themeMode: ThemeMode): AppColors {

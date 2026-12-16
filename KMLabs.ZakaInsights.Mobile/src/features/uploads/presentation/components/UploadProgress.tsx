@@ -14,7 +14,7 @@ export function UploadProgress({ outcomes }: { outcomes: UploadOutcome[] }) {
 
   return (
     <View style={styles.stack}>
-      <FeedbackNotice title="Import in progress" message="Keep this screen open until the server responds." tone="info" />
+      <FeedbackNotice title="Import in progress" message="Keep this screen open until the server responds." tone="info" busy />
       <Text accessibilityRole="header" accessibilityLiveRegion="polite" style={[typography.contentHeading, { color: colors.text }]}>
         Processing files · {finished} of {outcomes.length} answered
       </Text>

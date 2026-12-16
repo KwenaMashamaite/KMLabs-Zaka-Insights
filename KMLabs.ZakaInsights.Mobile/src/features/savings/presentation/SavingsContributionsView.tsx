@@ -8,6 +8,7 @@ import { Screen } from '../../../shared/components/Screen';
 import { ScreenHeader } from '../../../shared/components/ScreenHeader';
 import { SelectablePanel } from '../../../shared/components/SelectablePanel';
 import { SelectField } from '../../../shared/components/SelectField';
+import { FeedbackNotice } from '../../../shared/feedback/FeedbackNotice';
 import { LoadBoundary } from '../../../shared/feedback/LoadBoundary';
 import { useLoadBoundary } from '../../../shared/feedback/useLoadBoundary';
 import { useLoadRefreshControl } from '../../../shared/feedback/useLoadRefreshControl';
@@ -104,7 +105,7 @@ export function SavingsContributionsView({ client, accountKey, onBack }: Savings
           onCancel={() => setDraft(undefined)} onConfirm={() => { setRange(draft); setPeriod('custom'); setDraft(undefined); }} />}>
         <SelectField label="Start date" value={draft.from} onPress={() => setCalendar('from')} />
         <SelectField label="End date" value={draft.to} onPress={() => setCalendar('to')} />
-        {!validContributionRange(draft.from, draft.to) ? <Text style={[typography.body, { color: colors.error }]}>Choose an end date on or after the start date.</Text> : null}
+        {!validContributionRange(draft.from, draft.to) ? <FeedbackNotice title="Check the date range" message="Choose an end date on or after the start date." compact /> : null}
       </BottomSheet> : null}
       {draft && calendar ? <CalendarDatePicker value={draft[calendar]} start={earliest} end={latest}
         onClose={() => setCalendar(undefined)} onSelect={(value) => setDraft({ ...draft, [calendar]: value })} /> : null}

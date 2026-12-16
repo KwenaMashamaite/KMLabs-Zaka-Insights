@@ -18,6 +18,8 @@ import { useReducedMotion } from '../motion/useReducedMotion';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppTheme } from '../../theme/AppThemeProvider';
 import { radius, spacing, typography } from '../../theme/layoutTokens';
+import type { FeedbackTone } from '../../theme/appTheme';
+import { feedbackPresentation } from '../feedback/feedbackPresentation';
 import { ControlIcon } from './ControlIcon';
 import { getSheetDismissal, sheetMotion, SheetDismissalSource, SheetDrag, shouldStartSheetDrag } from './sheetDismissal';
 
@@ -26,6 +28,7 @@ interface BottomSheetProps {
   title: string;
   eyebrow?: string;
   subtitle?: string;
+  purposeTone?: Extract<FeedbackTone, 'info' | 'warning'>;
   children?: ReactNode;
   footer?: ReactNode;
   dismissible?: boolean;
@@ -33,9 +36,10 @@ interface BottomSheetProps {
 }
 
 export function BottomSheet({
-  visible, title, eyebrow, subtitle, children, footer, dismissible = true, onClose,
+  visible, title, eyebrow, subtitle, purposeTone, children, footer, dismissible = true, onClose,
 }: BottomSheetProps) {
   const { colors } = useAppTheme();
+  const purposeColors = purposeTone ? colors.feedback[purposeTone] : undefined;
   const insets = useSafeAreaInsets();
   const offset = useRef(new Animated.Value(0)).current;
   const { height } = useWindowDimensions();
@@ -139,6 +143,11 @@ export function BottomSheet({
             <View {...drag.panHandlers} style={styles.header}>
               <View style={[styles.handle, { backgroundColor: colors.border }]} />
               <View style={styles.headingRow}>
+                {purposeColors && purposeTone ? (
+                  <View style={[styles.purposeIcon, { backgroundColor: purposeColors.surface, borderColor: purposeColors.border }]}>
+                    <ControlIcon name={feedbackPresentation[purposeTone].icon} color={purposeColors.foreground} />
+                  </View>
+                ) : null}
                 <View style={styles.headingCopy}>
                   {eyebrow ? <Text style={[styles.eyebrow, { color: colors.muted }]}>{eyebrow}</Text> : null}
                   <Text accessibilityRole="header" style={[styles.title, { color: colors.text }]}>{title}</Text>
@@ -194,7 +203,8 @@ const styles = StyleSheet.create({
   header: { paddingHorizontal: spacing.screen, paddingTop: spacing.sm, paddingBottom: spacing.md },
   handle: { alignSelf: 'center', borderRadius: radius.round, height: 4, marginBottom: spacing.md, width: 38 },
   headingRow: { alignItems: 'flex-start', flexDirection: 'row', gap: spacing.md },
-  headingCopy: { flex: 1 },
+  headingCopy: { flex: 1, minWidth: 0 },
+  purposeIcon: { alignItems: 'center', borderRadius: radius.md, borderWidth: 1, height: 36, justifyContent: 'center', width: 36 },
   eyebrow: { ...typography.compactLabel, marginBottom: spacing.xs },
   title: typography.sheetTitle,
   subtitle: { ...typography.confirmation, marginTop: spacing.xs },

@@ -348,11 +348,11 @@ export function FinancialChatView({ client, onRelated, onOpenRecord }: { client:
           {!waiting && !conversation.needsReconciliation() ? <ActionButton label="Resume queue" variant="secondary"
             onPress={conversation.resumePending} /> : null}
         </Panel> : null}
-        {openingChat ? <FeedbackNotice title="Opening chat…" tone="info" compact /> : null}
-        {openingError ? <FeedbackNotice title="Couldn’t reopen your last chat" tone="info" actionLabel="Try again" onAction={() => setOpeningRetry((value) => value + 1)} /> : null}
+        {openingChat ? <FeedbackNotice title="Opening chat…" tone="info" busy compact /> : null}
+        {openingError ? <FeedbackNotice title="Couldn’t reopen your last chat" tone="warning" actionLabel="Try again" onAction={() => setOpeningRetry((value) => value + 1)} /> : null}
         {settings.data === false ? <FeedbackNotice title="Chat history is not retained" tone="info"
           message="This conversation is available in the current chat." /> : null}
-        {settings.failure ? <FeedbackNotice title="Couldn’t check chat history settings" tone="info"
+        {settings.failure ? <FeedbackNotice title="Couldn’t check chat history settings" tone="warning"
           actionLabel="Try again" onAction={refresh} /> : null}
         {restricted ? <FeedbackNotice title="Chat is unavailable for this account"
           message="Your message is still here. You can go back to More or edit the draft." variant="panel" /> : null}

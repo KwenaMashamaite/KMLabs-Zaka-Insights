@@ -48,7 +48,7 @@ export function LoadBoundary<T>({
           onAction={onRetry}
         />
       ) : null}
-      {state.activity === 'refresh' ? <FeedbackNotice title={refreshingLabel} tone="info" /> : null}
+      {state.activity === 'refresh' ? <FeedbackNotice title={refreshingLabel} tone="info" busy compact /> : null}
       {empty ? (
         <Panel style={styles.empty}>
           <View style={[styles.icon, { backgroundColor: colors.surfaceRaised }]}><ControlIcon name="inbox" color={colors.muted} /></View>
