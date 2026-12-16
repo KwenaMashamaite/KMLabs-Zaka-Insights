@@ -513,6 +513,12 @@ internal sealed class SettingsControllerIntegrationTests : AuthenticatedIntegrat
             .Returns(Task.CompletedTask);
     }
 
+    [TestCase("GET", "/api/settings/ai/context")]
+    [TestCase("PUT", "/api/settings/ai/context")]
+    [TestCase("GET", "/api/settings/ai/dictation")]
+    [TestCase("PUT", "/api/settings/ai/dictation")]
+    [TestCase("GET", "/api/settings/ai/opening")]
+    [TestCase("PUT", "/api/settings/ai/opening")]
     [TestCase("GET", "/api/settings/financial")]
     [TestCase("PUT", "/api/settings/financial")]
     [TestCase("GET", "/api/settings/notifications")]
@@ -956,5 +962,116 @@ internal sealed class SettingsControllerIntegrationTests : AuthenticatedIntegrat
         Assert.That(
             (await ReadAsync<object>(resetResponse)).Message,
             Is.EqualTo("An email/password account is required."));
+    }
+
+    [TestCase(null, "default")]
+    [TestCase(false, "new")]
+    [TestCase(true, "last")]
+    public async Task OpeningPreference_Get_ReturnsSavedModeAndHistoryAvailability(bool? saved, string mode)
+    {
+        Factory.UserSettingsService.GetOpenLastChatAsync(Arg.Any<CancellationToken>()).Returns(saved);
+        using var request = AuthorizedRequest(HttpMethod.Get, "/api/settings/ai/opening");
+        using var response = await Client.SendAsync(request);
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        var data = (await ReadAsync<ChatOpeningSettings>(response)).Data!;
+        Assert.Multiple(() =>
+        {
+            Assert.That(data.Mode, Is.EqualTo(mode));
+            Assert.That(data.PersistentHistoryEnabled, Is.True);
+        });
+    }
+
+    [TestCase("new", false)]
+    [TestCase("last", true)]
+    [TestCase("default", null)]
+    [TestCase("unknown", null)]
+    public async Task OpeningPreference_Update_AcceptsOnlyExplicitModes(string mode, bool? selected)
+    {
+        using var request = AuthorizedRequest(HttpMethod.Put, "/api/settings/ai/opening",
+            new UpdateChatOpeningSettingsRequest { Mode = mode });
+        using var response = await Client.SendAsync(request);
+        if (selected is { } expected)
+        {
+            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+            Assert.That((await ReadAsync<ChatOpeningSettings>(response)).Data?.Mode, Is.EqualTo(mode));
+            await Factory.UserSettingsService.Received(1).UpdateOpenLastChatAsync(expected, Arg.Any<CancellationToken>());
+        }
+        else
+        {
+            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+            await Factory.UserSettingsService.DidNotReceive().UpdateOpenLastChatAsync(Arg.Any<bool>(), Arg.Any<CancellationToken>());
+        }
+    }
+
+    [TestCase(false, false, "review")]
+    [TestCase(true, true, "send")]
+    public async Task DictationPreference_Get_ReportsAvailabilityAndSavedMode(bool available, bool saved, string mode)
+    {
+        Factory.ChatDictationProvider.IsAvailable.Returns(available);
+        Factory.UserSettingsService.IsChatDictationAutoSendEnabledAsync(Arg.Any<CancellationToken>()).Returns(saved);
+        using var request = AuthorizedRequest(HttpMethod.Get, "/api/settings/ai/dictation");
+        using var response = await Client.SendAsync(request);
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        var data = (await ReadAsync<ChatDictationSettings>(response)).Data!;
+        Assert.That(data, Is.EqualTo(new ChatDictationSettings(available, mode)));
+    }
+
+    [TestCase(true, "send", true)]
+    [TestCase(true, "review", false)]
+    [TestCase(true, "unknown", null)]
+    [TestCase(false, "send", null)]
+    public async Task DictationPreference_Update_ValidatesAvailabilityAndMode(bool available, string mode, bool? selected)
+    {
+        Factory.ChatDictationProvider.IsAvailable.Returns(available);
+        using var request = AuthorizedRequest(HttpMethod.Put, "/api/settings/ai/dictation",
+            new UpdateChatDictationSettingsRequest { Mode = mode });
+        using var response = await Client.SendAsync(request);
+        if (selected is { } expected)
+        {
+            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+            Assert.That((await ReadAsync<ChatDictationSettings>(response)).Data,
+                Is.EqualTo(new ChatDictationSettings(true, mode)));
+            await Factory.UserSettingsService.Received(1).UpdateChatDictationAutoSendAsync(expected, Arg.Any<CancellationToken>());
+        }
+        else
+        {
+            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+            await Factory.UserSettingsService.DidNotReceive()
+                .UpdateChatDictationAutoSendAsync(Arg.Any<bool>(), Arg.Any<CancellationToken>());
+        }
+    }
+
+    [Test]
+    public async Task ContextPreference_Get_ReportsOffUnderDefaultPolicy()
+    {
+        using var request = AuthorizedRequest(HttpMethod.Get, "/api/settings/ai/context");
+        using var response = await Client.SendAsync(request);
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        var data = (await ReadAsync<ChatContextSettings>(response)).Data!;
+        Assert.Multiple(() =>
+        {
+            Assert.That(data.AvailableStrategies.Select(option => option.Key), Is.EqualTo(new[] { "off" }));
+            Assert.That(data.EffectiveStrategyKey, Is.EqualTo("off"));
+        });
+    }
+
+    [TestCase("off", true)]
+    [TestCase("unknown", false)]
+    public async Task ContextPreference_Update_OnlyPersistsAllowedChoices(string key, bool allowed)
+    {
+        using var request = AuthorizedRequest(HttpMethod.Put, "/api/settings/ai/context",
+            new UpdateChatContextSettingsRequest { StrategyKey = key });
+        using var response = await Client.SendAsync(request);
+        if (allowed)
+        {
+            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+            Assert.That((await ReadAsync<ChatContextSettings>(response)).Data?.EffectiveStrategyKey, Is.EqualTo(key));
+            await Factory.UserSettingsService.Received(1).UpdateChatContextStrategyKeyAsync(key, Arg.Any<CancellationToken>());
+        }
+        else
+        {
+            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+            await Factory.UserSettingsService.DidNotReceive().UpdateChatContextStrategyKeyAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
+        }
     }
 }

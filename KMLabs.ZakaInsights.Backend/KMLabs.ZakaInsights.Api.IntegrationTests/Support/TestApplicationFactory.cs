@@ -48,6 +48,8 @@ internal sealed class TestApplicationFactory : WebApplicationFactory<Program>
         Substitute.For<ITransactionCategorizationService>();
     internal IFinancialInsightsAgent FinancialInsightsAgent { get; } =
         Substitute.For<IFinancialInsightsAgent>();
+    internal IChatDictationProvider ChatDictationProvider { get; } = Substitute.For<IChatDictationProvider>();
+
     internal IChatHistoryService ChatHistoryService { get; } =
         Substitute.For<IChatHistoryService>();
 
@@ -97,6 +99,7 @@ internal sealed class TestApplicationFactory : WebApplicationFactory<Program>
             services.RemoveAll<ITransactionCategorizationService>();
             services.RemoveAll<IFinancialInsightsAgent>();
             services.RemoveAll<IChatHistoryService>();
+            services.RemoveAll<IChatDictationProvider>();
 
             _connection.Open();
             services.AddSingleton(_connection);
@@ -131,6 +134,7 @@ internal sealed class TestApplicationFactory : WebApplicationFactory<Program>
             services.AddSingleton(TransactionCategorizationService);
             services.AddSingleton(FinancialInsightsAgent);
             services.AddSingleton(ChatHistoryService);
+            services.AddSingleton(ChatDictationProvider);
             services.PostConfigure<AuthenticationOptions>(options =>
             {
                 options.AccessTokenMinutes = 30;
@@ -165,6 +169,7 @@ internal sealed class TestApplicationFactory : WebApplicationFactory<Program>
         TransactionCategorizationService.ClearReceivedCalls();
         FinancialInsightsAgent.ClearReceivedCalls();
         ChatHistoryService.ClearReceivedCalls();
+        ChatDictationProvider.ClearReceivedCalls();
     }
 
     internal TService GetTestService<TService>()
