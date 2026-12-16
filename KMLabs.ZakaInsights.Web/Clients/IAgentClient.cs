@@ -31,6 +31,12 @@ namespace KMLabs.ZakaInsights.Web.Clients
             Action<string> onActivity,
             CancellationToken ct = default);
 
+        /// <summary>Gets the current Financial Chat dictation capability.</summary>
+        Task<ChatDictationCapabilities> GetDictationCapabilitiesAsync(CancellationToken ct = default);
+
+        /// <summary>Submits a bounded recording for chat-only transcription.</summary>
+        Task<ChatDictationResult> TranscribeAsync(Stream audio, CancellationToken ct = default);
+
         /// <summary>
         /// Gets persistent history availability and conversation summaries for the signed-in user.
         /// </summary>
