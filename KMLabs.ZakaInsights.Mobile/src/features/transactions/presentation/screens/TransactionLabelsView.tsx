@@ -31,7 +31,7 @@ export function TransactionLabelsView({ client, onBack }: { client: ITransaction
   const [error, setError] = useState<string | null>(null);
   const flight = useRef(false);
   const load = useCallback(async (signal: AbortSignal) => {
-    const [custom, options] = await Promise.all([client.getCustomCategories(signal), client.getCategoryRuleOptions(signal)]);
+    const [custom, options] = await Promise.all([client.getCustomCategories(signal), client.getCategoryOptions(signal)]);
     return { custom, options };
   }, [client]);
   const state = useLoadBoundary('transaction-labels', load);

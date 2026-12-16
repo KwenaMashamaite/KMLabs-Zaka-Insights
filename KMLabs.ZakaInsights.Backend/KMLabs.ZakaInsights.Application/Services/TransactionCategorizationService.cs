@@ -185,6 +185,46 @@ namespace KMLabs.ZakaInsights.Application.Services
         }
 
         /// <inheritdoc />
+        public async Task<IReadOnlyList<TransactionCategoryRuleOptions>> GetRuleCategoryOptionsAsync(
+            string? provider,
+            CancellationToken ct = default)
+        {
+            var capitec = provider is null || string.Equals(provider, FinancialProviders.CapitecName, StringComparison.OrdinalIgnoreCase);
+            var discovery = provider is null || string.Equals(provider, FinancialProviders.DiscoveryName, StringComparison.OrdinalIgnoreCase);
+            if (!capitec && !discovery)
+            {
+                return [];
+            }
+
+            var customCategories = (await _customTransactionCategoryService.GetCategoriesAsync(ct))
+                .Select(category => category.Name)
+                .ToArray();
+            var options = new List<TransactionCategoryRuleOptions>();
+            if (capitec)
+            {
+                var categories = await _capitecBankService.GetTransactionCategoriesAsync(ct, includeOverrides: true);
+                options.Add(RuleCategoryOptions(FinancialProviders.CapitecName, categories.Concat(customCategories)));
+            }
+
+            if (discovery)
+            {
+                var categories = await _discoveryBankService.GetTransactionCategoriesAsync(ct, includeOverrides: true);
+                options.Add(RuleCategoryOptions(FinancialProviders.DiscoveryName, categories.Concat(customCategories)));
+            }
+
+            return options;
+        }
+
+        private static TransactionCategoryRuleOptions RuleCategoryOptions(string provider, IEnumerable<string> categories)
+        {
+            return new TransactionCategoryRuleOptions(
+                provider,
+                categories.Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(category => category).ToList(),
+                [],
+                []);
+        }
+
+        /// <inheritdoc />
         public async Task<IReadOnlyList<TransactionCategoryRuleOptions>> GetRuleOptionsAsync(CancellationToken ct = default)
         {
             var capitecTransactions = await _capitecBankService.GetTransactionsAsync(new KMLabs.ZakaInsights.DTOs.Banking.Capitec.CapitecBankTransactionFilter(), ct);

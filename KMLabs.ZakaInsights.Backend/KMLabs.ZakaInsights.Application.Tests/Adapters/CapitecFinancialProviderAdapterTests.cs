@@ -374,7 +374,7 @@ public sealed class CapitecFinancialProviderAdapterTests
             [new SaveZInTransactionSplitChildRequest("Child", 100m, "Food")]);
         var updateRequest = new UpdateZInSplitTransactionRequest("Updated", 100m, "Food");
         var child = CreateTransaction(2, "Child", "Food", -100m) with { ParentTransactionId = 1 };
-        _bankService.SaveTransactionSplitAsync(1, saveRequest.Children, Arg.Any<CancellationToken>())
+        _bankService.SaveTransactionSplitAsync(1, saveRequest.Children, Arg.Any<CancellationToken>(), false)
             .Returns([child]);
         _bankService.UpdateSplitTransactionAsync(2, updateRequest, Arg.Any<CancellationToken>())
             .Returns(child);

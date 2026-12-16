@@ -311,6 +311,11 @@ namespace KMLabs.ZakaInsights.Application.Services
         }
 
         /// <inheritdoc />
+        public Task<IReadOnlyList<ZInTransaction>> GetTransactionSplitAsync(
+            string provider, int transactionId, CancellationToken ct = default) =>
+            GetProvider(provider).GetTransactionSplitAsync(transactionId, ct);
+
+        /// <inheritdoc />
         public async Task<IReadOnlyList<ZInTransaction>> SaveTransactionSplitAsync(
             string provider,
             int transactionId,

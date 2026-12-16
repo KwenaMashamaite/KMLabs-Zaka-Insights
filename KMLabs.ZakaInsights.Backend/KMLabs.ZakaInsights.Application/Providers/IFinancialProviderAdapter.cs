@@ -37,6 +37,12 @@ namespace KMLabs.ZakaInsights.Application.Providers
             ZInTransactionFilter filter,
             CancellationToken ct);
 
+        /// <summary>Gets the split family for an owned transaction without loading the account ledger.</summary>
+        /// <param name="transactionId">The imported transaction or one of its split children.</param>
+        /// <param name="ct">A token used to cancel the request.</param>
+        /// <returns>The owned parent transaction and its current split lines.</returns>
+        Task<IReadOnlyList<ZInTransaction>> GetTransactionSplitAsync(int transactionId, CancellationToken ct);
+
         Task<IReadOnlyList<ZInTransaction>> SaveTransactionSplitAsync(
             int transactionId,
             SaveZInTransactionSplitRequest request,

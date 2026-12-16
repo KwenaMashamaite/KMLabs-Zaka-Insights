@@ -1,5 +1,6 @@
 using System.Transactions;
 using AutoMapper;
+using KMLabs.ZakaInsights.Application.Exceptions;
 using KMLabs.ZakaInsights.Application.Interfaces;
 using KMLabs.ZakaInsights.Application.Providers;
 using KMLabs.ZakaInsights.Application.Security;
@@ -362,10 +363,42 @@ namespace KMLabs.ZakaInsights.Application.Services
         }
 
         /// <inheritdoc />
+        public async Task<IReadOnlyList<CapitecBankTransaction>> GetTransactionSplitAsync(
+            int transactionId,
+            CancellationToken ct = default)
+        {
+            var userId = _currentUser.UserId;
+            var ownedTransactions = _db.Transactions
+                .AsNoTracking()
+                .Where(transaction => transaction.Statement.Account.UserId == userId);
+            var parentId = await ownedTransactions
+                .Where(transaction => transaction.Id == transactionId)
+                .Select(transaction => (int?)(transaction.ParentTransactionId ?? transaction.Id))
+                .SingleOrDefaultAsync(ct);
+            if (parentId is null)
+            {
+                return [];
+            }
+
+            var records = await ownedTransactions
+                .Where(transaction => transaction.Id == parentId || transaction.ParentTransactionId == parentId)
+                .Include(transaction => transaction.Statement)
+                    .ThenInclude(statement => statement.Account)
+                .Include(transaction => transaction.Classification)
+                .Include(transaction => transaction.SplitTransactions.Where(child => child.Statement.Account.UserId == userId))
+                .OrderBy(transaction => transaction.ParentTransactionId.HasValue)
+                .ThenBy(transaction => transaction.Id)
+                .ToListAsync(ct);
+
+            return records.Select(_mapper.Map<CapitecBankTransaction>).ToList();
+        }
+
+        /// <inheritdoc />
         public async Task<IReadOnlyList<CapitecBankTransaction>> SaveTransactionSplitAsync(
             int transactionId,
             IReadOnlyList<SaveZInTransactionSplitChildRequest> children,
-            CancellationToken ct = default)
+            CancellationToken ct = default,
+            bool expectUnsplit = false)
         {
             var parent = await _db.Transactions
                 .Include(transaction => transaction.Statement)
@@ -378,6 +411,10 @@ namespace KMLabs.ZakaInsights.Application.Services
                 ?? throw new InvalidOperationException("The selected transaction could not be found.");
 
             TransactionSplitValidator.EnsureCanSplit(parent.ParentTransactionId);
+            if (expectUnsplit && parent.SplitTransactions.Count > 0)
+            {
+                throw new TransactionSplitConflictException();
+            }
 
             var parentAmount = Math.Abs(parent.MoneyIn ?? parent.MoneyOut ?? parent.Fee ?? 0m);
             var validatedChildren = TransactionSplitValidator.Validate(parentAmount, children);
@@ -1002,7 +1039,7 @@ namespace KMLabs.ZakaInsights.Application.Services
         }
 
         /// <inheritdoc />
-        public async Task<IReadOnlyList<string>> GetTransactionCategoriesAsync(CancellationToken ct = default)
+        public async Task<IReadOnlyList<string>> GetTransactionCategoriesAsync(CancellationToken ct = default, bool includeOverrides = false)
         {
             var userId = _currentUser.UserId;
 
@@ -1015,7 +1052,21 @@ namespace KMLabs.ZakaInsights.Application.Services
                 .AsNoTracking()
                 .Where(transaction => transaction.Statement.Account.UserId == userId)
                 .Select(transaction => transaction.Classification.Name)
+                .Distinct()
                 .ToListAsync(ct);
+
+            if (includeOverrides)
+            {
+                var overrides = await _db.Transactions
+                    .AsNoTracking()
+                    .Where(transaction => transaction.Statement.Account.UserId == userId
+                        && transaction.CategoryOverride != null
+                        && !transaction.SplitTransactions.Any())
+                    .Select(transaction => transaction.CategoryOverride!)
+                    .Distinct()
+                    .ToListAsync(ct);
+                transactionCategories.AddRange(overrides);
+            }
 
             return userCategories
                 .Concat(transactionCategories)

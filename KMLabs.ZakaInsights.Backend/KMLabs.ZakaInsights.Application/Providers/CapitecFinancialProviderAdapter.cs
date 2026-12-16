@@ -114,12 +114,19 @@ namespace KMLabs.ZakaInsights.Application.Providers
                 unprocessedTransactionsEnabled);
         }
 
+        /// <inheritdoc />
+        public async Task<IReadOnlyList<ZInTransaction>> GetTransactionSplitAsync(int transactionId, CancellationToken ct)
+        {
+            var records = await _bankService.GetTransactionSplitAsync(transactionId, ct);
+            return _mapper.Map<IReadOnlyList<ZInTransaction>>(records);
+        }
+
         public async Task<IReadOnlyList<ZInTransaction>> SaveTransactionSplitAsync(
             int transactionId,
             SaveZInTransactionSplitRequest request,
             CancellationToken ct)
         {
-            var children = await _bankService.SaveTransactionSplitAsync(transactionId, request.Children, ct);
+            var children = await _bankService.SaveTransactionSplitAsync(transactionId, request.Children, ct, request.ExpectUnsplit);
             return _mapper.Map<IReadOnlyList<ZInTransaction>>(children);
         }
 

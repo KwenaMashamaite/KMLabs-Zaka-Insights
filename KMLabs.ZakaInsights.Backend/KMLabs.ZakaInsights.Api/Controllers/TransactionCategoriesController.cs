@@ -175,10 +175,17 @@ namespace KMLabs.ZakaInsights.Api.Controllers
         /// </summary>
         /// <param name="ct">Stops the request when the client disconnects.</param>
         /// <returns>The values available for category rules.</returns>
+        /// <param name="includeDescriptions">True to include transaction descriptions and description groups.</param>
+        /// <param name="provider">Limits category-only results to a financial provider when supplied.</param>
         [HttpGet("rule-options")]
-        public async Task<IActionResult> GetRuleOptions(CancellationToken ct)
+        public async Task<IActionResult> GetRuleOptions(
+            CancellationToken ct,
+            [FromQuery] bool includeDescriptions = true,
+            [FromQuery] string? provider = null)
         {
-            var options = await _categorizationService.GetRuleOptionsAsync(ct);
+            var options = includeDescriptions
+                ? await _categorizationService.GetRuleOptionsAsync(ct)
+                : await _categorizationService.GetRuleCategoryOptionsAsync(provider, ct);
             var result = ApiResponse<IReadOnlyList<TransactionCategoryRuleOptions>>.SuccessResponse(
                 "Transaction category rule options retrieved successfully.",
                 options);

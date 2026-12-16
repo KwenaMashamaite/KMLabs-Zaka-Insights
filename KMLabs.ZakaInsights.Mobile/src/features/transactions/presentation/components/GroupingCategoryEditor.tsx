@@ -47,7 +47,7 @@ export function GroupingCategoryEditor({ client, categories, category, parentId,
   const [ruleError, setRuleError] = useState<string>();
   const [busy, setBusy] = useState(false);
   const writing = useRef(false);
-  const load = useCallback((signal: AbortSignal) => client.getCategoryRuleOptions(signal), [client]);
+  const load = useCallback((signal: AbortSignal) => client.getCategoryOptions(signal), [client]);
   const options = useLoadBoundary('grouping-rule-options', load);
   const parents = eligibleGroupingParents(categories, category?.id);
   const components = eligibleGroupingComponents(categories, draft.parentCategoryId, category?.id);

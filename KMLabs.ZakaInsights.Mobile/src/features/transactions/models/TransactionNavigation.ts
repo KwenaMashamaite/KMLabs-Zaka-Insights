@@ -1,3 +1,4 @@
+import type { TransactionSplit } from './TransactionSplit';
 import type { PersonalTransferRule } from './PersonalTransferRule';
 import type { SystemTransferRule } from './SystemTransferRule';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
@@ -12,7 +13,7 @@ export type TransactionStackParamList = {
   TransactionNames: { originRouteKey: string };
   EditName: { transaction: TransactionRecord; originRouteKey: string };
   EditDescription: { transaction: TransactionRecord; originRouteKey: string };
-  Split: { transaction: TransactionRecord; originRouteKey: string };
+  Split: { transaction: TransactionRecord; originRouteKey: string; split?: TransactionSplit };
   OverrideHistory: { transaction: TransactionRecord };
   DerivedCategories: undefined;
   CategoryBreakdown: { category: string; month: string };

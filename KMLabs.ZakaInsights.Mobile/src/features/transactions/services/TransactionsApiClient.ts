@@ -135,6 +135,13 @@ export class TransactionsApiClient implements ITransactionsApiClient {
     );
   }
 
+  public async getSplit(provider: string, transactionId: number, signal: AbortSignal): Promise<TransactionRecord[]> {
+    return this.requireData(
+      await this.request<TransactionRecord[]>(`/api/financial-data/providers/${encodeURIComponent(provider)}/transactions/${transactionId}/split`, 'GET', undefined, signal),
+      'The transaction split was not returned by the API.',
+    );
+  }
+
   public async saveSplit(provider: string, transactionId: number, request: SaveSplitRequest, signal: AbortSignal): Promise<void> {
     await this.mutate(`/api/financial-data/providers/${encodeURIComponent(provider)}/transactions/${transactionId}/split`, 'PUT', request, signal);
   }
@@ -172,6 +179,14 @@ export class TransactionsApiClient implements ITransactionsApiClient {
 
   public async queryGroupingCategory(id: number, filter: TransactionFilter, signal: AbortSignal): Promise<TransactionQueryResult> {
     return this.requireData(await this.request<TransactionQueryResult>(`/api/transaction-categories/${id}/transactions/query`, 'POST', filter, signal), 'Grouping category transactions were not returned by the API.');
+  }
+
+  public async getCategoryOptions(signal: AbortSignal, provider?: string): Promise<TransactionCategoryRuleOptions[]> {
+    const filter = provider ? `&provider=${encodeURIComponent(provider)}` : '';
+    return this.requireData(
+      await this.request<TransactionCategoryRuleOptions[]>(`/api/transaction-categories/rule-options?includeDescriptions=false${filter}`, 'GET', undefined, signal),
+      'Category options were not returned by the API.',
+    );
   }
 
   public async getCategoryRuleOptions(signal: AbortSignal): Promise<TransactionCategoryRuleOptions[]> {
