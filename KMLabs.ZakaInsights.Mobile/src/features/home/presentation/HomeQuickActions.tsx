@@ -1,4 +1,4 @@
-import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { ActionButton } from '../../../shared/components/ActionButton';
 import { useAppTheme } from '../../../theme/AppThemeProvider';
 import { spacing, typography } from '../../../theme/layoutTokens';
@@ -10,13 +10,14 @@ interface HomeQuickActionsProps {
 
 export function HomeQuickActions({ onAction }: HomeQuickActionsProps) {
   const { colors } = useAppTheme();
-  const { width, fontScale } = useWindowDimensions();
-  const stacked = width < 360 || fontScale > 1.25;
+  const { width } = useWindowDimensions();
+  const maxActionWidth = Math.min(264, Math.max(1, width - 2 * spacing.screen));
 
   return (
     <View style={styles.section}>
       <Text accessibilityRole="header" style={[styles.title, { color: colors.text }]}>Quick actions</Text>
-      <View style={[styles.actions, stacked && styles.stacked]}>
+      <ScrollView horizontal contentContainerStyle={styles.actions} showsHorizontalScrollIndicator
+        keyboardShouldPersistTaps="handled">
         {homeQuickActions.map((action, index) => (
           <ActionButton
             key={action.id}
@@ -25,10 +26,10 @@ export function HomeQuickActions({ onAction }: HomeQuickActionsProps) {
             trailingIcon="chevron-right"
             variant={index === 0 ? 'primary' : 'secondary'}
             onPress={() => onAction(action.id)}
-            style={[styles.button, stacked && styles.stackedButton]}
+            style={[styles.button, { maxWidth: maxActionWidth }]}
           />
         ))}
-      </View>
+      </ScrollView>
     </View>
   );
 }
@@ -36,8 +37,6 @@ export function HomeQuickActions({ onAction }: HomeQuickActionsProps) {
 const styles = StyleSheet.create({
   section: { gap: spacing.md, marginTop: spacing.xl },
   title: { ...typography.contentHeading },
-  actions: { flexDirection: 'row', gap: spacing.sm },
-  stacked: { flexDirection: 'column' },
-  button: { flex: 1, minWidth: 0, gap: spacing.xs, paddingHorizontal: spacing.sm },
-  stackedButton: { flex: 0 },
+  actions: { flexDirection: 'row', gap: spacing.sm, alignItems: 'stretch', paddingBottom: spacing.sm },
+  button: { flexShrink: 0, gap: spacing.xs, paddingHorizontal: spacing.md },
 });

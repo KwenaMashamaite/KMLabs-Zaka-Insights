@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { CommonActions, StackActions, StackRouter, TabRouter } from '@react-navigation/routers';
+import { homeProfileIdentity } from '../src/features/home/viewmodels/homeProfileIdentity.ts';
 import { homeQuickActions, navigateToHomeQuickAction } from '../src/features/home/navigation/homeQuickActions.ts';
 
 const tabOptions = {
@@ -14,10 +15,13 @@ const moreOptions = {
   routeGetIdList: {},
 };
 
-test('Home exposes only the two supported shortcuts', () => {
+test('Home exposes five shortcuts to supported destinations', () => {
   assert.deepEqual(homeQuickActions.map(({ id, label, icon }) => [id, label, icon]), [
     ['import-statement', 'Import statement', 'upload'],
     ['view-budgets', 'View budgets', 'budgets'],
+    ['view-transactions', 'View transactions', 'receipt'],
+    ['view-savings', 'View savings', 'wallet'],
+    ['view-accounts', 'View accounts', 'bank'],
   ]);
 });
 
@@ -76,4 +80,24 @@ test('View budgets opens the Budgets tab and retains its existing nested state',
   assert.equal(selected.name, 'Budgets');
   assert.equal(selected.state.routes[selected.state.index].name, 'BudgetItemDetail');
   assert.deepEqual(selected.state.routes[selected.state.index].params, { id: 42 });
+});
+
+test('added shortcuts target existing tabs and routes with safe back behavior', () => {
+  const calls = [];
+  const navigation = { navigate: (...args) => calls.push(args) };
+  for (const action of ['view-transactions', 'view-savings', 'view-accounts']) {
+    navigateToHomeQuickAction(action, navigation);
+  }
+  assert.deepEqual(calls, [
+    ['Transactions', { screen: 'Ledger', pop: true }],
+    ['Savings'],
+    ['More', { screen: 'Accounts', pop: true }],
+  ]);
+});
+
+test('the profile control uses the signed-in name and has an accessible fallback', () => {
+  assert.deepEqual(homeProfileIdentity(' Kwena ', ' Mashamaite '), { initials: 'KM', label: 'Open profile for Kwena Mashamaite' });
+  assert.equal(homeProfileIdentity('Nandi Grace Mokoena', '').initials, 'NM');
+  assert.equal(homeProfileIdentity('', 'Élie').initials, 'É');
+  assert.deepEqual(homeProfileIdentity('', ''), { initials: '', label: 'Open profile' });
 });

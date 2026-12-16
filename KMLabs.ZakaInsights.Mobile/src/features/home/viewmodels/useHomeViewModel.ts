@@ -24,7 +24,6 @@ export function useHomeViewModel(session: AuthSession) {
   const refreshControl = useLoadRefreshControl(activity, refresh);
 
   return {
-    displayName: session.profile.name || 'there',
     balance, cashFlow, recent, refreshControl,
   };
 }
