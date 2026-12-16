@@ -10,10 +10,14 @@ public sealed class FinancialChatExecutionSelection(FinancialChatProviderSetting
     /// <summary>Gets the validated interactive override, or null to follow the host defaults.</summary>
     public FinancialChatProviderChoice? Current { get; private set; }
 
+    /// <summary>Gets whether this request is an interactive chat turn, even when using host defaults.</summary>
+    public bool IsInteractiveTurn { get; private set; }
+
     /// <summary>Reads a fresh setting for the next interactive turn.</summary>
     public async Task LoadAsync(CancellationToken ct)
     {
         Current = null;
+        IsInteractiveTurn = true;
         try
         {
             var configuration = await settings.GetAsync(ct);

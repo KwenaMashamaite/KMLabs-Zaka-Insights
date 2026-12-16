@@ -1,0 +1,120 @@
+@using KMLabs.ZakaInsights.DTOs.Settings
+@using KMLabs.ZakaInsights.Web.Clients
+@inject IZakaInsightsClient Client
+
+<div class="report-setting-panel" aria-label="Assistant usage and spend">
+    <div class="settings-row">
+        <div>
+            <strong>Assistant usage and spend</strong>
+            <span>Provider billing is separate from activity recorded by this app. Periods use UTC.</span>
+        </div>
+        <MudSelect T="int" Label="Period" Value="@_days" ValueChanged="ChangeDaysAsync" Disabled="@_loading" Dense="true">
+            <MudSelectItem T="int" Value="7">Last 7 days</MudSelectItem>
+            <MudSelectItem T="int" Value="14">Last 14 days</MudSelectItem>
+            <MudSelectItem T="int" Value="30">Last 30 days</MudSelectItem>
+        </MudSelect>
+    </div>
+    @if (_loading)
+    {
+        <MudText Typo="Typo.caption">Loading assistant usage…</MudText>
+    }
+    else if (_error)
+    {
+        <MudAlert Severity="Severity.Warning">Usage couldn’t be loaded. No cost was confirmed.</MudAlert>
+        <MudButton Variant="Variant.Text" OnClick="LoadAsync">Try again</MudButton>
+    }
+    else if (_dashboard is { } dashboard)
+    {
+        <MudText Typo="Typo.subtitle1">@dashboard.From.ToString("d MMM yyyy") to @dashboard.UntilExclusive.AddDays(-1).ToString("d MMM yyyy") (UTC)</MudText>
+        <MudText Typo="Typo.body2">Billing scope: @dashboard.ProviderReport.Provider · @dashboard.ProviderReport.Scope
+            @if (dashboard.ProviderReport.ProjectId is { } project)
+            {
+                <span> (@project)</span>
+            }
+        </MudText>
+        <MudText Typo="Typo.body2">Provider-reported cost: @FormatCost(dashboard.ProviderReport.ReportedCost, dashboard.ProviderReport.Currency)</MudText>
+        <MudText Typo="Typo.body2">Provider spending limit: @dashboard.Budget.ProviderLimitStatus</MudText>
+        @if (dashboard.Budget.ThresholdBudgetUsd is decimal budget)
+        {
+            <MudText Typo="Typo.body2">App monitoring budget this UTC month: @FormatCost(budget, "USD"). Reported month-to-date: @FormatCost(dashboard.Budget.MonthToDateReportedUsd, "USD").</MudText>
+            @if (dashboard.Budget.UsedPercent is decimal used)
+            {
+                <MudText Typo="Typo.body2">@used.ToString("0.##")% of the app monitoring budget used.</MudText>
+            }
+            @foreach (var threshold in dashboard.Budget.CrossedThresholds)
+            {
+                <MudAlert Severity="Severity.Warning" Dense="true">@threshold% of the configured monthly monitoring budget has been reached.</MudAlert>
+            }
+        }
+        @if (dashboard.ProviderReport.Models.Count > 0)
+        {
+            <MudText Typo="Typo.subtitle2">Provider-reported usage by model</MudText>
+            <ul>
+                @foreach (var model in dashboard.ProviderReport.Models)
+                {
+                    <li>@model.Model: @model.Requests.ToString("N0") requests; @model.InputTokens.ToString("N0") input, @model.OutputTokens.ToString("N0") output tokens</li>
+                }
+            </ul>
+        }
+        <MudText Typo="Typo.subtitle2">ZakaInsights workload attribution (not billed cost)</MudText>
+        @if (dashboard.LocalWorkloads.Count == 0)
+        {
+            <MudText Typo="Typo.body2">No local usage has been recorded for this period.</MudText>
+        }
+        else
+        {
+            <ul>
+                @foreach (var workload in dashboard.LocalWorkloads)
+                {
+                    <li>@workload.Workload · @workload.Provider / @workload.Model:
+                        @workload.Requests.ToString("N0") completed requests.
+                        @if (workload.RequestsWithUsage > 0)
+                        {
+                            <span>@workload.InputTokens.ToString("N0") input, @workload.OutputTokens.ToString("N0") output tokens across @workload.RequestsWithUsage.ToString("N0") metered requests.</span>
+                        }
+                        else
+                        {
+                            <span>Token counts unavailable.</span>
+                        }
+                    </li>
+                }
+            </ul>
+        }
+    }
+</div>
+
+@code {
+    private int _days = 30;
+    private bool _loading;
+    private bool _error;
+    private AiUsageDashboard? _dashboard;
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task ChangeDaysAsync(int days)
+    {
+        _days = days;
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        _error = false;
+        try
+        {
+            _dashboard = await Client.GetAsync<AiUsageDashboard>($"api/admin/financial-chat/usage?days={_days}");
+        }
+        catch
+        {
+            _error = true;
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private static string FormatCost(decimal? amount, string? currency) =>
+        amount.HasValue && currency is not null ? $"{currency} {amount.Value:N2}" : "Unavailable";
+}
