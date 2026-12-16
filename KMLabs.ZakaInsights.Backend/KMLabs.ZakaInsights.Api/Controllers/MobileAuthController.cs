@@ -3,6 +3,7 @@ using KMLabs.ZakaInsights.Api.Models;
 using KMLabs.ZakaInsights.Application.Interfaces;
 using KMLabs.ZakaInsights.Application.Models;
 using KMLabs.ZakaInsights.DTOs.Auth;
+using KMLabs.ZakaInsights.DTOs.Features;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -16,16 +17,24 @@ namespace KMLabs.ZakaInsights.Api.Controllers
     [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     public sealed class MobileAuthController : ControllerBase
     {
+        private const string GoogleUnavailableMessage = "Google sign-in and registration are not available in the mobile app.";
+
         private readonly IAuthService _authService;
         private readonly IAuthRefreshSessionService _refreshSessions;
+        private readonly IFeatureAvailabilityService _featureAvailability;
 
         /// <summary>Creates the native authentication controller.</summary>
         /// <param name="authService">The existing sign-in and OTP service.</param>
         /// <param name="refreshSessions">The native refresh-session service.</param>
-        public MobileAuthController(IAuthService authService, IAuthRefreshSessionService refreshSessions)
+        /// <param name="featureAvailability">The service used to evaluate native authentication features.</param>
+        public MobileAuthController(
+            IAuthService authService,
+            IAuthRefreshSessionService refreshSessions,
+            IFeatureAvailabilityService featureAvailability)
         {
             _authService = authService;
             _refreshSessions = refreshSessions;
+            _featureAvailability = featureAvailability;
         }
 
         /// <summary>Checks a password and starts a native session if no OTP is required.</summary>
@@ -53,6 +62,17 @@ namespace KMLabs.ZakaInsights.Api.Controllers
             return Ok(ApiResponse<MobileAuthTokenResponse>.SuccessResponse("Email verified successfully.", session));
         }
 
+        /// <summary>Reports whether the mobile app can offer Google sign-in and registration before authentication.</summary>
+        /// <param name="ct">Stops work when the client disconnects.</param>
+        /// <returns>The current flag state without exposing other system features.</returns>
+        [HttpGet("google/availability")]
+        public async Task<IActionResult> GetGoogleAvailability(CancellationToken ct)
+        {
+            var enabled = await _featureAvailability.IsEnabledAsync(FeatureNames.MobileGoogleAuthentication, ct);
+
+            return Ok(ApiResponse<bool>.SuccessResponse("Google authentication availability retrieved successfully.", enabled));
+        }
+
         /// <summary>Checks a Google identity and starts a native session or an OTP challenge.</summary>
         /// <param name="request">The Google identity credential.</param>
         /// <param name="ct">Stops work when the client disconnects.</param>
@@ -60,6 +80,11 @@ namespace KMLabs.ZakaInsights.Api.Controllers
         [HttpPost("google")]
         public async Task<IActionResult> GoogleLogin(GoogleLoginRequest request, CancellationToken ct)
         {
+            if (!await _featureAvailability.IsEnabledAsync(FeatureNames.MobileGoogleAuthentication, ct))
+            {
+                return StatusCode(StatusCodes.Status403Forbidden, ApiResponse<object>.ErrorResponse(GoogleUnavailableMessage));
+            }
+
             var signIn = await _authService.GoogleLoginAsync(request, AuthClient.Mobile, ct);
 
             return await CompleteSignInAsync(signIn, "Signed in successfully.", ct);
@@ -72,6 +97,11 @@ namespace KMLabs.ZakaInsights.Api.Controllers
         [HttpPost("google/register")]
         public async Task<IActionResult> GoogleRegister(GoogleLoginRequest request, CancellationToken ct)
         {
+            if (!await _featureAvailability.IsEnabledAsync(FeatureNames.MobileGoogleAuthentication, ct))
+            {
+                return StatusCode(StatusCodes.Status403Forbidden, ApiResponse<object>.ErrorResponse(GoogleUnavailableMessage));
+            }
+
             var signIn = await _authService.GoogleRegisterAsync(request, AuthClient.Mobile, ct);
 
             return await CompleteSignInAsync(signIn, "Account created successfully.", ct);

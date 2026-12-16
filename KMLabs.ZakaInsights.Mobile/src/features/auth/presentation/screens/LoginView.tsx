@@ -15,18 +15,20 @@ import { PasswordVisibilityButton } from '../components/PasswordVisibilityButton
 import { AuthenticatedScreenProps } from './AuthScreenProps';
 import { AuthStackNavigation } from '../../models/AuthNavigation';
 import { useGoogleAuth } from '../../viewmodels/useGoogleAuth';
+import { useGoogleAuthAvailability } from '../../viewmodels/useGoogleAuthAvailability';
 import { useLoginViewModel } from '../../viewmodels/useLoginViewModel';
 
 export function LoginView({ colors, styles, themeMode, onAuthenticated, signInNotice }: AuthenticatedScreenProps & { signInNotice?: string }) {
   const navigation = useNavigation<AuthStackNavigation>();
   const viewModel = useLoginViewModel({ navigation, onAuthenticated });
   const googleAuth = useGoogleAuth();
+  const googleEnabled = useGoogleAuthAvailability();
   const [googleBusy, setGoogleBusy] = useState(false);
   const googleActive = useRef(false);
   const busy = viewModel.isBusy || googleBusy || !viewModel.isBiometricReady;
 
   async function signInWithGoogle() {
-    if (googleActive.current || viewModel.isBusy || !viewModel.isBiometricReady) {
+    if (!googleEnabled || googleActive.current || viewModel.isBusy || !viewModel.isBiometricReady) {
       return;
     }
 
@@ -112,21 +114,25 @@ export function LoginView({ colors, styles, themeMode, onAuthenticated, signInNo
           <ActionButton label="Sign in with biometrics" variant="secondary" disabled={busy}
             onPress={() => { void viewModel.signInWithBiometrics(); }} />
         ) : null}
-        <View style={local.divider}>
-          <View style={[local.line, { backgroundColor: colors.softBorder }]} />
-          <Text style={[typography.caption, { color: colors.quiet }]}>or</Text>
-          <View style={[local.line, { backgroundColor: colors.softBorder }]} />
-        </View>
-        <View>
-          <ActionButton
-            busy={googleBusy}
-            disabled={viewModel.isBusy || !viewModel.isBiometricReady || (googleAuth.isConfigured && !googleAuth.isReady)}
-            label="Continue with Google"
-            onPress={() => { void signInWithGoogle(); }}
-            variant="secondary"
-          />
-          {!googleBusy ? <Text accessibilityElementsHidden importantForAccessibility="no" pointerEvents="none" style={local.googleMark}>G</Text> : null}
-        </View>
+        {googleEnabled ? (
+          <>
+            <View style={local.divider}>
+              <View style={[local.line, { backgroundColor: colors.softBorder }]} />
+              <Text style={[typography.caption, { color: colors.quiet }]}>or</Text>
+              <View style={[local.line, { backgroundColor: colors.softBorder }]} />
+            </View>
+            <View>
+              <ActionButton
+                busy={googleBusy}
+                disabled={viewModel.isBusy || !viewModel.isBiometricReady || (googleAuth.isConfigured && !googleAuth.isReady)}
+                label="Continue with Google"
+                onPress={() => { void signInWithGoogle(); }}
+                variant="secondary"
+              />
+              {!googleBusy ? <Text accessibilityElementsHidden importantForAccessibility="no" pointerEvents="none" style={local.googleMark}>G</Text> : null}
+            </View>
+          </>
+        ) : null}
       </View>
       <AuthLinkPrompt prompt="New to ZakaInsights?" label="Create an account" disabled={busy} onPress={viewModel.goToRegister} />
     </AuthScreenLayout>

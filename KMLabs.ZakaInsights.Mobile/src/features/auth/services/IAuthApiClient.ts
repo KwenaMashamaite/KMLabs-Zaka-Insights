@@ -13,6 +13,7 @@ export interface IAuthApiClient {
     request: { email: string; password: string },
     signal: AbortSignal,
   ): Promise<AuthSignInResponse>;
+  getGoogleAvailability(signal: AbortSignal): Promise<boolean>;
   googleLogin(request: { idToken: string }, signal: AbortSignal): Promise<AuthSignInResponse>;
   googleRegister(request: { idToken: string }, signal: AbortSignal): Promise<AuthSignInResponse>;
   verifySignInOtp(
