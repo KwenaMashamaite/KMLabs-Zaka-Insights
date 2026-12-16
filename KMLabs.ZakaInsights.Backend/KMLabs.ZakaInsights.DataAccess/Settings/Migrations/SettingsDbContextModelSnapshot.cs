@@ -74,6 +74,11 @@ namespace KMLabs.ZakaInsights.DataAccess.Settings.Migrations
                         .HasMaxLength(32)
                         .HasColumnType("character varying(32)");
 
+                    b.Property<bool>("ChatDictationAutoSend")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false);
+
                     b.Property<string>("ChatHistoryRetentionPeriod")
                         .IsRequired()
                         .ValueGeneratedOnAdd()

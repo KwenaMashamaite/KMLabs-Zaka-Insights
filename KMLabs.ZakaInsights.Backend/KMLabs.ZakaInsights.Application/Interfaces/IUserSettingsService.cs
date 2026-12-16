@@ -42,6 +42,16 @@ namespace KMLabs.ZakaInsights.Application.Interfaces
             UpdateNotificationSettingsRequest request,
             CancellationToken ct = default);
 
+        /// <summary>Gets whether the signed-in account has opted into automatic dictation sending.</summary>
+        /// <param name="ct">Stops the settings query when cancelled.</param>
+        /// <returns>True only when automatically sending is enabled for this account.</returns>
+        Task<bool> IsChatDictationAutoSendEnabledAsync(CancellationToken ct = default);
+
+        /// <summary>Updates the signed-in account's Financial Chat dictation behavior.</summary>
+        /// <param name="enabled">Whether to send an eligible successful dictation automatically.</param>
+        /// <param name="ct">Stops the settings update when cancelled.</param>
+        Task UpdateChatDictationAutoSendAsync(bool enabled, CancellationToken ct = default);
+
         /// <summary>Gets the signed-in user's persisted Financial Chat context selection.</summary>
         /// <param name="ct">Stops the settings query when cancelled.</param>
         /// <returns>The saved key, or null for existing behavior.</returns>

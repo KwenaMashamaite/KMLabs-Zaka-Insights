@@ -3,7 +3,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import { LegacyAssistantText } from './LegacyAssistantText';
 import { ChatIconButton } from './ChatIconButton';
 import { ChatDictationOverlay } from './ChatDictationOverlay';
-import { appendChatDictation } from '../models/chatDictation';
+import { appendChatDictation, planChatDictation } from '../models/chatDictation';
 import { ControlIcon } from '../../../shared/components/ControlIcon';
 import { SavedConversationsView } from './SavedConversationsView';
 import { savedTranscriptTurns } from '../viewmodels/savedFinancialChat';
@@ -72,6 +72,11 @@ export function FinancialChatView({ client, onBack, onRelated }: { client: Finan
     return () => controller.abort();
   }, [client]);
   const [images, setImages] = useState<ChatAttachment[]>([]);
+  const currentDraft = useRef(draft);
+  currentDraft.current = draft;
+  const currentImages = useRef(images);
+  currentImages.current = images;
+  const dictationStartImages = useRef<readonly ChatAttachment[] | null>(null);
   const [attachOpen, setAttachOpen] = useState(false);
   const [picking, setPicking] = useState(false);
   const [attachError, setAttachError] = useState<string>();
@@ -144,12 +149,37 @@ export function FinancialChatView({ client, onBack, onRelated }: { client: Finan
   }
 
   function openSaved(chat: SavedFinancialChat) {
+    dictationStartImages.current = null;
     if (!conversation.resume(chat.sessionId, savedTranscriptTurns(chat))) return;
     setActiveSaved({ id: chat.sessionId, title: chat.title });
     setDraft('');
     setImages([]);
     setAttachError(undefined);
     setHistoryOpen(false);
+  }
+
+  function finishDictation(text: string, autoSend: boolean) {
+    const start = dictationStartImages.current;
+    dictationStartImages.current = null;
+    setDictationOpen(false);
+    if (!start) return;
+    const attachments = currentImages.current;
+    const unchanged = attachments.length === start.length && attachments.every((image, index) => image === start[index]);
+    const beforeTurns = conversation.snapshot();
+    const lastBefore = beforeTurns[beforeTurns.length - 1];
+    const eligible = unchanged && (!lastBefore || lastBefore.state === 'answered') && !pickerFlight.current;
+    const plan = planChatDictation(currentDraft.current, text, autoSend, eligible);
+    if (!plan) return;
+    if (plan.send) {
+      void conversation.submit(plan.text, attachments);
+      if (conversation.snapshot() !== beforeTurns) {
+        setDraft('');
+        setImages([]);
+        setAttachError(undefined);
+        return;
+      }
+    }
+    setDraft((latest) => appendChatDictation(latest, text));
   }
 
   if (historyOpen) return <SavedConversationsView client={client} onBack={() => setHistoryOpen(false)} onOpen={openSaved}
@@ -176,7 +206,7 @@ export function FinancialChatView({ client, onBack, onRelated }: { client: Finan
           <ChatIconButton label="Attach images" icon="paperclip" disabled={waiting || needsAction || picking || images.length >= maximumChatImages}
             onPress={() => setAttachOpen(true)} />
           {dictationSeconds !== null ? <ChatIconButton label="Record voice message" icon="microphone" disabled={waiting || needsAction || picking}
-            onPress={() => setDictationOpen(true)} /> : null}
+            onPress={() => { dictationStartImages.current = [...currentImages.current]; setDictationOpen(true); }} /> : null}
           <View style={styles.input}><TextField accessibilityLabel="Message" placeholder="Ask ZakaInsights…" value={draft} multiline
             disabled={waiting || needsAction} onChangeText={setDraft} inputStyle={styles.textInput} /></View>
           <ChatIconButton label={waiting ? 'Stop response' : 'Send message'} icon={waiting ? 'stop' : 'arrow-up'} primary
@@ -234,7 +264,7 @@ export function FinancialChatView({ client, onBack, onRelated }: { client: Finan
         </View>)}
       </ScrollView>
       {dictationOpen && dictationSeconds !== null ? <ChatDictationOverlay maximumSeconds={dictationSeconds} client={client}
-        onClose={() => setDictationOpen(false)} onTranscribed={(text) => { setDraft((value) => appendChatDictation(value, text)); setDictationOpen(false); }} /> : null}
+        onClose={() => { dictationStartImages.current = null; setDictationOpen(false); }} onTranscribed={finishDictation} /> : null}
       <BottomSheet visible={attachOpen} title="Attach images" subtitle="Up to 3 images, 4 MiB each." onClose={() => setAttachOpen(false)}
         footer={<ActionButton label="Cancel" variant="secondary" onPress={() => setAttachOpen(false)} />}>
         <SheetAction icon="upload" label="Choose images" hint="PNG, JPEG, WebP or GIF" onPress={() => { void pick(); }} />

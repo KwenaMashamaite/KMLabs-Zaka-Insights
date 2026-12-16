@@ -17,6 +17,10 @@
                 {
                     <span>@TimeSpan.FromSeconds(_seconds).ToString(@"mm\:ss") recorded</span>
                 }
+                @if (_active && _autoSend)
+                {
+                    <span>Eligible recordings send automatically. Existing text stays in the draft for review.</span>
+                }
                 @if (_error is not null)
                 {
                     <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Dense="true">@_error</MudAlert>
@@ -53,12 +57,13 @@
     private int _seconds;
     private int _maximumSeconds;
     private bool _available;
+    private bool _autoSend;
     private bool _active;
     private bool _disposed;
 
     [Parameter] public bool Disabled { get; set; }
     [Parameter] public EventCallback<bool> OnActiveChanged { get; set; }
-    [Parameter] public EventCallback<string> OnTranscribed { get; set; }
+    [Parameter] public EventCallback<VoiceInputTranscript> OnTranscribed { get; set; }
 
     private string StatusLabel => _stage switch
     {
@@ -99,6 +104,7 @@
         _error = null;
         _seconds = 0;
         _stage = "opening";
+        _autoSend = false;
         _active = true;
         _captureId = Guid.NewGuid().ToString("N");
         var id = _captureId;
@@ -107,6 +113,21 @@
         await OnActiveChanged.InvokeAsync(true);
         try
         {
+            var capabilities = await AgentClient.GetDictationCapabilitiesAsync(ct);
+            if (ct.IsCancellationRequested)
+            {
+                return;
+            }
+
+            if (!capabilities.Enabled || capabilities.MaximumSeconds is <= 0 or > 60)
+            {
+                await CloseAsync();
+                _error = "Chat dictation is unavailable right now. You can still type your message.";
+                return;
+            }
+
+            _autoSend = capabilities.AutoSend;
+            _maximumSeconds = capabilities.MaximumSeconds;
             _module ??= await JS.InvokeAsync<IJSObjectReference>("import", ct, "./chat-dictation.js");
             var failure = await _module.InvokeAsync<string?>("startDictation", ct, id, _maximumSeconds);
             if (ct.IsCancellationRequested)
@@ -129,7 +150,7 @@
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
         }
-        catch (JSException)
+        catch (Exception error) when (error is JSException or HttpRequestException or InvalidOperationException)
         {
             await CloseAsync();
             _error = "The microphone could not be started. You can still type your message.";
@@ -253,8 +274,9 @@
                 return;
             }
 
+            var transcript = new VoiceInputTranscript(result.Text, _autoSend);
             await CloseAsync();
-            await OnTranscribed.InvokeAsync(result.Text);
+            await OnTranscribed.InvokeAsync(transcript);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
