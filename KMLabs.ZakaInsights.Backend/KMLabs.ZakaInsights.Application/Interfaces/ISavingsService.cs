@@ -35,6 +35,11 @@ namespace KMLabs.ZakaInsights.Application.Interfaces
         /// <returns>The user's savings goals.</returns>
         Task<IReadOnlyList<SavingsGoal>> GetGoalsAsync(CancellationToken ct = default);
 
+        /// <summary>Reads owned savings goals for a proposed change without refreshing or committing goal state.</summary>
+        /// <param name="ct">A token used to cancel the request.</param>
+        /// <returns>Current saved goals, targets, and allocation balances.</returns>
+        Task<IReadOnlyList<SavingsGoal>> GetGoalsForApprovalAsync(CancellationToken ct = default);
+
         /// <summary>
         /// Gets savings goals with allocations recorded on or before the specified date.
         /// </summary>
@@ -111,6 +116,13 @@ namespace KMLabs.ZakaInsights.Application.Interfaces
         /// <param name="ct">A token used to cancel the request.</param>
         /// <returns>The updated savings goal.</returns>
         Task<SavingsGoal> CommitAllocationAsync(int goalId, CommitSavingsAllocationRequest request, CancellationToken ct = default);
+
+        /// <summary>Records one approved manual allocation without changing preferences or automatically committing the remainder.</summary>
+        /// <param name="goalId">The exact owned goal identifier.</param>
+        /// <param name="allocation">The approved target and amount.</param>
+        /// <param name="ct">A token used to cancel the request.</param>
+        /// <returns>The goal after committing the approved allocation.</returns>
+        Task<SavingsGoal> CommitApprovedAllocationAsync(int goalId, SavingsTargetAllocation allocation, CancellationToken ct = default);
 
         /// <summary>
         /// Closes a savings goal that has already been met.

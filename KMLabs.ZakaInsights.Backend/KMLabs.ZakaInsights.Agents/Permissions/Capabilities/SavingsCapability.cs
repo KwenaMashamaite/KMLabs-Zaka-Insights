@@ -24,6 +24,12 @@ namespace KMLabs.ZakaInsights.Agents.Permissions.Capabilities
             public const string GoalsView = "view";
             public const string GoalsHistory = "history";
             public const string GoalsTargets = "targets";
+            public const string CreateGoal = "createGoal";
+            public const string UpdateGoal = "updateGoal";
+            public const string CreateTarget = "createTarget";
+            public const string UpdateTarget = "updateTarget";
+            public const string DeleteTarget = "deleteTarget";
+            public const string CommitAllocation = "commitAllocation";
         }
 
         /// <summary>Builds this capability, its sub-areas and supported operations.</summary>
@@ -33,7 +39,7 @@ namespace KMLabs.ZakaInsights.Agents.Permissions.Capabilities
             return new AgentCapabilityDescriptor(
                 Key,
                 "Savings",
-                "Read supported savings information from the account.",
+                "Read savings information and propose supported changes to owned goals and targets.",
                 [
                     new AgentSubAreaDescriptor(
                         Accounts,
@@ -53,11 +59,17 @@ namespace KMLabs.ZakaInsights.Agents.Permissions.Capabilities
                     new AgentSubAreaDescriptor(
                         Goals,
                         "Goals and targets",
-                        "Allow Financial Chat to read goals and targets.",
+                        "Read goals and targets, and propose changes and manual allocations.",
                         [
                             Read(Operations.GoalsView, "Savings goals and allocations", "Read savings goals and allocations from the signed-in account."),
                             Read(Operations.GoalsHistory, "Historical savings goal balances", "Read historical savings goal balances from the signed-in account."),
-                            Read(Operations.GoalsTargets, "Savings targets and progress", "Read savings targets and progress from the signed-in account.")
+                            Read(Operations.GoalsTargets, "Savings targets and progress", "Read savings targets and progress from the signed-in account."),
+                            new AgentOperationDescriptor(Operations.CreateGoal, "Create a savings goal", "Create a goal for one exact eligible savings account.", AgentPermissionKind.Write),
+                            new AgentOperationDescriptor(Operations.UpdateGoal, "Edit a savings goal", "Update the amount, name or dates on one active owned goal.", AgentPermissionKind.Write),
+                            new AgentOperationDescriptor(Operations.CreateTarget, "Add a savings target", "Add one target to an active owned goal.", AgentPermissionKind.Write),
+                            new AgentOperationDescriptor(Operations.UpdateTarget, "Edit a savings target", "Update one exact target on an active owned goal.", AgentPermissionKind.Write),
+                            new AgentOperationDescriptor(Operations.DeleteTarget, "Delete a savings target", "Remove one target and its recorded allocation lines.", AgentPermissionKind.Write),
+                            new AgentOperationDescriptor(Operations.CommitAllocation, "Commit a manual savings allocation", "Assign one exact amount of available savings balance to one target without moving funds.", AgentPermissionKind.Write)
                         ])
                 ]);
         }

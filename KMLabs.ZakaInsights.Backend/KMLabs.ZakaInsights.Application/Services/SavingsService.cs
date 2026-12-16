@@ -191,11 +191,19 @@ namespace KMLabs.ZakaInsights.Application.Services
             return await GetGoalsAsync(asOfDate.Date, ct);
         }
 
+        /// <inheritdoc />
+        public Task<IReadOnlyList<SavingsGoal>> GetGoalsForApprovalAsync(CancellationToken ct = default)
+        {
+            return GetGoalsAsync(null, ct, refreshStatuses: false);
+        }
+
         private async Task<IReadOnlyList<SavingsGoal>> GetGoalsAsync(
             DateTime? asOfDate,
-            CancellationToken ct)
+            CancellationToken ct,
+            bool refreshStatuses = true)
         {
-            var goals = await _savingsDb.Goals
+            var query = refreshStatuses ? _savingsDb.Goals.AsTracking() : _savingsDb.Goals.AsNoTrackingWithIdentityResolution();
+            var goals = await query
                 .Include(goal => goal.Targets)
                 .ThenInclude(target => target.Allocations)
                 .Include(goal => goal.AllocationCommits)
@@ -206,7 +214,10 @@ namespace KMLabs.ZakaInsights.Application.Services
                 .ToListAsync(ct);
 
             var savingsAccounts = await GetSavingsAccountLookupAsync(ct);
-            await RefreshGoalStatusesAsync(goals, savingsAccounts, ct);
+            if (refreshStatuses)
+            {
+                await RefreshGoalStatusesAsync(goals, savingsAccounts, ct);
+            }
 
             return goals
                 .Select(goal => MapGoal(goal, savingsAccounts, asOfDate))
@@ -514,15 +525,35 @@ namespace KMLabs.ZakaInsights.Application.Services
         }
 
         /// <inheritdoc />
-        public async Task<SavingsGoal> CommitAllocationAsync(
+        public Task<SavingsGoal> CommitAllocationAsync(
             int goalId,
             CommitSavingsAllocationRequest request,
             CancellationToken ct = default)
         {
+            return CommitAllocationCoreAsync(goalId, request, preserveSettings: false, ct);
+        }
+
+        /// <inheritdoc />
+        public Task<SavingsGoal> CommitApprovedAllocationAsync(
+            int goalId,
+            SavingsTargetAllocation allocation,
+            CancellationToken ct = default)
+        {
+            return CommitAllocationCoreAsync(goalId,
+                new CommitSavingsAllocationRequest(false, false, [allocation]), preserveSettings: true, ct);
+        }
+
+        private async Task<SavingsGoal> CommitAllocationCoreAsync(
+            int goalId,
+            CommitSavingsAllocationRequest request,
+            bool preserveSettings,
+            CancellationToken ct)
+        {
             var savingsAccounts = await GetSavingsAccountLookupAsync(ct);
             var goal = await GetGoalForAllocationAsync(goalId, ct);
 
-            if (goal.Status != GoalInProgress)
+            if (goal.Status != GoalInProgress ||
+                (preserveSettings && (goal.TargetDate.Date < DateTime.UtcNow.Date || !savingsAccounts.ContainsKey(goal.AccountNumber))))
             {
                 throw new InvalidOperationException("Allocations can only be committed while the savings goal is in progress.");
             }
@@ -531,6 +562,11 @@ namespace KMLabs.ZakaInsights.Application.Services
             var budget = GetAllocationBudget(goal, currentBalance);
             if (budget <= 0m)
             {
+                if (preserveSettings)
+                {
+                    throw new InvalidOperationException("No available amount remains to allocate.");
+                }
+
                 goal.AutoCommitAllocations = request.AutoCommitAllocations;
                 await _savingsDb.SaveChangesAsync(ct);
                 return MapGoal(goal, savingsAccounts);
@@ -540,11 +576,17 @@ namespace KMLabs.ZakaInsights.Application.Services
                 ? GetAutomaticAllocations(goal, budget)
                 : ValidateManualAllocations(goal, request.Allocations, budget);
 
-            goal.AutoCommitAllocations = request.AutoCommitAllocations;
-            AddAllocationCommit(goal, allocations, budget, currentBalance, request.UseAutomaticAllocation);
+            if (!preserveSettings)
+            {
+                goal.AutoCommitAllocations = request.AutoCommitAllocations;
+            }
 
+            AddAllocationCommit(goal, allocations, budget, currentBalance, request.UseAutomaticAllocation);
             await _savingsDb.SaveChangesAsync(ct);
-            await RefreshGoalStatusesAsync(savingsAccounts, goal.AccountNumber, ct);
+            if (!preserveSettings)
+            {
+                await RefreshGoalStatusesAsync(savingsAccounts, goal.AccountNumber, ct);
+            }
 
             return MapGoal(goal, savingsAccounts);
         }
