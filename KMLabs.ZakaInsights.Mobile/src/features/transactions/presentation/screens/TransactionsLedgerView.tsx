@@ -5,6 +5,7 @@ import { useMemo } from 'react';
 import { SectionList, StyleSheet, Text, View } from 'react-native';
 import { MainTabParamList } from '../../../../application/navigation/navigationTypes';
 import { ActionButton } from '../../../../shared/components/ActionButton';
+import { ListActionRow } from '../../../../shared/components/ListActionRow';
 import { Screen } from '../../../../shared/components/Screen';
 import { ScreenHeader } from '../../../../shared/components/ScreenHeader';
 import { SearchField } from '../../../../shared/components/SearchField';
@@ -62,7 +63,6 @@ export function TransactionsLedgerView({ client, navigation, filter, routeKey }:
       header={
         <ScreenHeader showBrand title="Transactions"
           subtitle={viewModel.state.data ? viewModel.visibleTransactions.length + ' entries · ' + formatTransactionPeriod(viewModel.filter) : formatTransactionPeriod(viewModel.filter)}
-          titleAction={<ActionButton label="Filters" variant="secondary" onPress={() => navigation.navigate('Filters', { filter: viewModel.filter })} />}
         />
       }>
       <SectionList<TransactionRecord, { date: string; data: TransactionRecord[] }>
@@ -98,16 +98,17 @@ export function TransactionsLedgerView({ client, navigation, filter, routeKey }:
                 navigation.navigate('TransferRules');
               }
             }} />
-            <ActionButton label="Transaction names" icon="edit" variant="secondary"
-              onPress={() => navigation.navigate('TransactionNames', { originRouteKey: routeKey })} />
-            <SearchField accessibilityLabel="Search descriptions" onChangeText={viewModel.setSearch} placeholder="Search descriptions" value={viewModel.search} />
-            <View style={local.toolbar}>
-              <View style={local.period}>
-                <Text style={[local.month, { color: colors.text }]}>{formatTransactionPeriod(viewModel.filter, true)}</Text>
-                <Text style={[typography.caption, { color: colors.muted }]}>{ledgerSortLabel(viewModel.filter.sort)}</Text>
-              </View>
+            <ListActionRow>
+              <ActionButton label="Filters" variant="secondary" onPress={() => navigation.navigate('Filters', { filter: viewModel.filter })} />
               <ActionButton label="Summary" icon="chart" variant="secondary" disabled={!viewModel.state.data}
                 onPress={() => navigation.navigate('Summary', { filter: viewModel.filter, summaries: viewModel.summaries, searchActive: searching })} />
+              <ActionButton label="Transaction names" icon="edit" variant="secondary"
+                onPress={() => navigation.navigate('TransactionNames', { originRouteKey: routeKey })} />
+            </ListActionRow>
+            <SearchField accessibilityLabel="Search descriptions" onChangeText={viewModel.setSearch} placeholder="Search descriptions" value={viewModel.search} />
+            <View style={local.period}>
+              <Text style={[local.month, { color: colors.text }]}>{formatTransactionPeriod(viewModel.filter, true)}</Text>
+              {!byDate ? <Text style={[typography.caption, { color: colors.muted }]}>{ledgerSortLabel(viewModel.filter.sort)}</Text> : null}
             </View>
             {sections.length > 0 && viewModel.state.failure ? (
               <FeedbackNotice title={viewModel.state.failure.kind === 'connection' ? 'Connection unavailable' : 'Couldn’t refresh'}
@@ -160,7 +161,6 @@ const local = StyleSheet.create({
   listFrame: { paddingBottom: 0 },
   content: { flexGrow: 1, paddingBottom: spacing.xxl },
   header: { gap: spacing.lg, paddingBottom: spacing.md },
-  toolbar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: spacing.sm },
   period: { flexDirection: 'row', alignItems: 'baseline', flexWrap: 'wrap', flexShrink: 1, gap: spacing.sm },
   month: { ...typography.body, fontWeight: '800' },
   date: { ...typography.compactLabel, marginTop: spacing.sm, marginBottom: spacing.sm },
