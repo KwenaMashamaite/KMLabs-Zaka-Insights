@@ -25,6 +25,8 @@ export type MoreStackParamList = {
   Loans: undefined;
   CombinedCredit: undefined;
   AccountDetail: AccountIdentity;
+  AccountStatementHistory: AccountIdentity;
+  AccountStatementPdf: { identity: AccountIdentity; month: string; documentId: number };
   CreditUtilization: CreditAccountIdentity;
   Documents: undefined;
   LibraryPdf: { document: LibraryDocument };
