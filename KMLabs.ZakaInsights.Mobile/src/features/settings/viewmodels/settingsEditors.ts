@@ -1,15 +1,21 @@
+import { emailPreferences } from './emailPreferences';
+import { payslipScheduleRequest } from './schedulePreferences';
 import type { SettingsEditorDefinition } from '../models/SettingsEditorDefinition';
 
 export const settingsEditors = {
-  email: {
-    title: 'Email preferences', subtitle: 'Choose which optional emails you receive', path: 'notifications',
-    notice: 'Account verification, sign-in and password reset emails are essential and are not affected by these preferences.',
+  email: emailPreferences,
+  payslipSchedule: {
+    title: 'Payslip reminders', subtitle: 'Schedule payslip and budget setup reminders', path: 'payslip-upload-reminders',
+    notice: 'Turning off reminders clears their custom schedule. Other email preferences are unchanged.',
+    showTimeZone: true,
     fields: [
-      { key: 'paySlipUploadRemindersEnabled', label: 'Payslip and budget reminders', description: 'Reminders to upload a payslip or set up a budget.', kind: 'boolean' },
-      { key: 'budgetPeriodUpdatesEnabled', label: 'Budget period updates', description: 'A notification when a new budget period is created.', kind: 'boolean' },
-      { key: 'budgetFinalizationUpdatesEnabled', label: 'Budget finalisation updates', description: 'A confirmation email when a budget is finalised.', kind: 'boolean' },
-      { key: 'generatedReportEmailsEnabled', label: 'Generated report emails', description: 'Automatic delivery of generated budget reports.', kind: 'boolean' },
+      { key: 'enabled', label: 'Payslip upload reminders', description: 'Receive email reminders to upload a payslip and set up a budget.', kind: 'boolean' },
+      { key: 'dayOfMonth', label: 'Day of the month', kind: 'integer', min: 1, max: 31, visible: (values) => values.enabled === true },
+      { key: 'runAt', label: 'Time', kind: 'time', visible: (values) => values.enabled === true },
+      { key: 'frequencyDays', label: 'Repeat every (days)', kind: 'integer', min: 1, max: 2147483647, visible: (values) => values.enabled === true },
+      { key: 'maxTimes', label: 'Maximum reminders', kind: 'integer', min: 1, max: 2147483647, visible: (values) => values.enabled === true },
     ],
+    toRequest: payslipScheduleRequest,
   },
   transactions: {
     title: 'Transaction preferences', subtitle: 'Display and transfer matching', path: 'financial',

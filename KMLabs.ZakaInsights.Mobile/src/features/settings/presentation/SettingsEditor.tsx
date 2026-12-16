@@ -26,6 +26,7 @@ export function SettingsEditor({ client, definition, onBack }: {
 }) {
   const { colors } = useAppTheme();
   const [draft, setDraft] = useState<PreferenceValues>({});
+  const [timeDraft, setTimeDraft] = useState<{ field: PreferenceField; hour: string; minute: string; part: 'hour' | 'minute' }>();
   const [picker, setPicker] = useState<PreferenceField>();
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string>();
@@ -86,6 +87,7 @@ export function SettingsEditor({ client, definition, onBack }: {
     <LoadBoundary state={state} empty={false} loadingLabel="Loading preferences" failureTitle="Couldn’t load preferences"
       emptyTitle="No preferences" emptyMessage="" onRetry={refresh}>
       <View style={styles.stack}>
+        {definition.showTimeZone && typeof values.timeZoneId === 'string' ? <FeedbackNotice title={'Schedule time zone: ' + values.timeZoneId} tone="info" /> : null}
         {definition.notice ? <FeedbackNotice title={definition.notice} tone="info" /> : null}
         {locked ? <FeedbackNotice title={locked} tone="info" /> : null}
         {saved ? <FeedbackNotice title={saved} tone="success" /> : null}
@@ -103,12 +105,25 @@ export function SettingsEditor({ client, definition, onBack }: {
           </Panel>;
           if (field.kind === 'choice') return <SelectField key={field.key} label={field.label} disabled={disabled}
             value={preferenceChoice(field, value)?.label ?? 'Not set'} onPress={() => setPicker(field)} />;
-          return <TextField key={field.key} label={field.label} keyboardType={field.kind === 'integer' ? 'number-pad' : 'default'}
-            placeholder={field.kind === 'time' ? 'HH:mm' : undefined} value={String(value ?? '').slice(0, field.kind === 'time' ? 5 : undefined)}
+          if (field.kind === 'time') return <SelectField key={field.key} label={field.label} disabled={disabled}
+            value={String(value ?? '').slice(0, 5)} onPress={() => {
+              const [hour = '00', minute = '00'] = String(value ?? '00:00').slice(0, 5).split(':');
+              setTimeDraft({ field, hour, minute, part: 'hour' });
+            }} />;
+          return <TextField key={field.key} label={field.label} keyboardType="number-pad" value={String(value ?? '')}
             error={preferenceValueError(field, value)} disabled={disabled} onChangeText={(next) => change(field, next)} />;
         })}
       </View>
     </LoadBoundary>
+    {timeDraft ? <BottomSheet visible title={timeDraft.part === 'hour' ? 'Choose hour' : 'Choose minute'}
+      onClose={() => setTimeDraft(undefined)}>
+      {Array.from({ length: timeDraft.part === 'hour' ? 24 : 60 }, (_, index) => String(index).padStart(2, '0')).map((value) =>
+        <SheetAction key={value} icon="check" label={timeDraft.part === 'hour' ? value + ':00' : timeDraft.hour + ':' + value}
+          onPress={() => {
+            if (timeDraft.part === 'hour') setTimeDraft({ ...timeDraft, hour: value, part: 'minute' });
+            else { change(timeDraft.field, timeDraft.hour + ':' + value); setTimeDraft(undefined); }
+          }} />)}
+    </BottomSheet> : null}
     {picker ? <BottomSheet visible title={picker.label} onClose={() => setPicker(undefined)}>
       {picker.choices?.map((option) => <SheetAction key={option.value} icon="check" label={option.label} onPress={() => {
         change(picker, option.value); setPicker(undefined);
