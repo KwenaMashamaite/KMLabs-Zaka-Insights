@@ -22,3 +22,17 @@ test('history uses calendar days, preserves cents and refuses ambiguous account 
     { rows: [second, first], total: 10.30, months: [{ month: '2026-10', amount: 10.30 }] });
   assert.deepEqual(contributionHistory(all, [a, { ...a, provider: 'C' }], a, bounds).rows, []);
 });
+
+test('chart preserves empty calendar months without adding history rows or changing totals', () => {
+  const rows = [{ date: '2026-01-12', amount: 1.25 }, { date: '2026-03-19', amount: 10.5 }];
+  const all = contributionHistory(rows, [], null, { from: '', to: '2026-04-06' });
+  assert.deepEqual(all.months, [
+    { month: '2026-01', amount: 1.25 }, { month: '2026-02', amount: 0 },
+    { month: '2026-03', amount: 10.5 }, { month: '2026-04', amount: 0 },
+  ]);
+  assert.equal(all.rows.length, 2);
+  assert.equal(all.total, 11.75);
+  assert.deepEqual(contributionHistory(rows, [], null, { from: '2026-02-01', to: '2026-02-28' }).months, []);
+  assert.deepEqual(contributionHistory(rows, [], null, { from: '2026-01-15', to: '2026-03-19' }).months,
+    [{ month: '2026-01', amount: 0 }, { month: '2026-02', amount: 0 }, { month: '2026-03', amount: 10.5 }]);
+});
