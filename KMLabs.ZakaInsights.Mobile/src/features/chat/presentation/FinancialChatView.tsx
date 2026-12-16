@@ -1,3 +1,5 @@
+import { ChatIconButton } from './ChatIconButton';
+import { ControlIcon } from '../../../shared/components/ControlIcon';
 import { SavedConversationsView } from './SavedConversationsView';
 import { savedTranscriptTurns } from '../viewmodels/savedFinancialChat';
 import type { SavedFinancialChat } from '../models/SavedFinancialChat';
@@ -8,7 +10,7 @@ import { maximumChatImages } from '../viewmodels/chatAttachments';
 import { StructuredChatAnswer } from './StructuredChatAnswer';
 import type { FinancialDestination } from '../models/FinancialChatAnswer';
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { Image, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Image, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { ActionButton } from '../../../shared/components/ActionButton';
 import { ConfirmationSheet } from '../../../shared/components/ConfirmationSheet';
 import { Panel } from '../../../shared/components/Panel';
@@ -44,6 +46,7 @@ export function FinancialChatView({ client, onBack, onRelated }: { client: Finan
   const scroll = useRef<ScrollView>(null);
   const last = turns[turns.length - 1];
   const waiting = last?.state === 'waiting';
+  const restricted = last?.state === 'failed' && (last.statusCode === 401 || last.statusCode === 403);
   const needsAction = last?.state === 'failed' || last?.state === 'stopped';
   const getSettings = useCallback((signal: AbortSignal) => client.getHistoryAvailability(signal), [client]);
   const settings = useLoadBoundary('chat-preferences', getSettings);
@@ -93,11 +96,11 @@ export function FinancialChatView({ client, onBack, onRelated }: { client: Finan
     onDelete={(id) => { if (activeSaved?.id === id) { setActiveSaved(undefined); conversation.newChat(); } }} />;
 
   return (
-    <Screen backdrop="home" scroll={false} header={<ScreenHeader title={activeSaved?.title || "Financial chat"}
-      subtitle="Ask about your ZakaInsights data" onBack={onBack}
-      action={<View style={styles.actions}>
-        {settings.data === true ? <ActionButton label="Saved chats" variant="secondary" disabled={waiting || picking} onPress={() => setHistoryOpen(true)} /> : null}
-        {turns.length || draft || images.length ? <ActionButton label="New chat" variant="secondary" disabled={picking} onPress={() => setNewChat(true)} /> : null}
+    <Screen backdrop="home" scroll={false} header={<ScreenHeader title={activeSaved?.title || 'Financial chat'}
+      subtitle={turns.length ? undefined : 'Ask about your ZakaInsights data'} showBrand={!turns.length} onBack={onBack}
+      titleAction={<View style={styles.actions}>
+        <ChatIconButton label="New chat" icon="plus" disabled={picking} onPress={() => setNewChat(true)} />
+        {settings.data === true ? <ChatIconButton label="Saved chats" icon="history" disabled={waiting || picking} onPress={() => setHistoryOpen(true)} /> : null}
       </View>} />}
       footer={<View style={{ gap: spacing.xs }}>
         {attachError ? <FeedbackNotice title={attachError} compact /> : null}
@@ -107,13 +110,13 @@ export function FinancialChatView({ client, onBack, onRelated }: { client: Finan
             <ActionButton label={'Remove image ' + (index + 1)} variant="secondary" disabled={picking} onPress={() => setImages((rows) => rows.filter((_, i) => index !== i))} />
           </View>)}
         </ScrollView> : null}
-        <View style={styles.composer}>
-        <ActionButton label="Attach" variant="secondary" disabled={waiting || needsAction || picking || images.length >= maximumChatImages} busy={picking}
-          onPress={() => setAttachOpen(true)} />
-        <View style={styles.input}><TextField label="Message" placeholder="Ask about your finances" value={draft} multiline
-          disabled={waiting || needsAction} onChangeText={setDraft} inputStyle={styles.textInput} /></View>
-        <ActionButton label={waiting ? 'Stop' : 'Send'} icon={waiting ? 'close' : undefined} disabled={!waiting && ((!draft.trim() && !images.length) || needsAction || picking)}
-          onPress={waiting ? conversation.stop : send} />
+        <View style={[styles.composer, { backgroundColor: colors.surface, borderColor: colors.softBorder }]}>
+          <ChatIconButton label="Attach images" icon="paperclip" disabled={waiting || needsAction || picking || images.length >= maximumChatImages}
+            onPress={() => setAttachOpen(true)} />
+          <View style={styles.input}><TextField accessibilityLabel="Message" placeholder="Ask ZakaInsights…" value={draft} multiline
+            disabled={waiting || needsAction} onChangeText={setDraft} inputStyle={styles.textInput} /></View>
+          <ChatIconButton label={waiting ? 'Stop response' : 'Send message'} icon={waiting ? 'stop' : 'arrow-up'} primary
+            disabled={!waiting && ((!draft.trim() && !images.length) || needsAction || picking)} onPress={waiting ? conversation.stop : send} />
       </View></View>}>
       <ScrollView ref={scroll} refreshControl={refreshControl} contentContainerStyle={styles.stack}
         keyboardShouldPersistTaps="handled" onContentSizeChange={() => { if (turns.length) scroll.current?.scrollToEnd(); }}>
@@ -121,17 +124,27 @@ export function FinancialChatView({ client, onBack, onRelated }: { client: Finan
           message="This conversation is available in the current chat." /> : null}
         {settings.failure ? <FeedbackNotice title="Couldn’t check chat history settings" tone="info"
           actionLabel="Try again" onAction={refresh} /> : null}
-        {!turns.length ? <Panel style={styles.stack}>
+        {restricted ? <FeedbackNotice title="Financial chat is unavailable for this account"
+          message="Your message is still here. You can go back to More or edit the draft." variant="panel" /> : null}
+        {!turns.length ? <View style={styles.stack}>
+          <ControlIcon name="chat" color={colors.muted} />
           <Text accessibilityRole="header" style={[typography.contentHeading, { color: colors.text }]}>What would you like to know?</Text>
-          {prompts.map((prompt) => <SheetAction key={prompt} label={prompt} icon="info" onPress={() => setDraft(prompt)} />)}
-        </Panel> : null}
+          <Text style={[typography.body, { color: colors.muted }]}>Ask about your transactions, budgets or month-to-month patterns.</Text>
+          {prompts.map((prompt) => <SheetAction key={prompt} label={prompt} icon="chat" onPress={() => setDraft(prompt)} />)}
+        </View> : null}
         {turns.map((turn) => <View key={turn.id} style={styles.stack}>
           {!turn.assistantOnly ? <Panel style={styles.user}><Text style={[typography.caption, { color: colors.muted }]}>You</Text>
             {turn.message ? <Text selectable style={[typography.body, { color: colors.text }]}>{turn.message}</Text> : null}
             {(turn.imageNames ?? turn.images?.map(({ fileName }) => fileName))?.map((name, i) =>
               <Text key={i} style={[typography.caption, { color: colors.muted }]}>{name}</Text>)}</Panel> : null}
           {turn.state === 'answered' && turn.response ? <StructuredChatAnswer answer={turn.response} onOpen={onRelated} /> : null}
-          {turn.state === 'waiting' ? <FeedbackNotice title="Waiting for a response…" tone="info" /> : null}
+          {turn.state === 'waiting' ? <Panel style={styles.stack}>
+            <View style={styles.actions} accessibilityLiveRegion="polite">
+              <ActivityIndicator color={colors.muted} size="small" />
+              <Text style={[typography.contentHeading, { color: colors.text }]}>Preparing your answer…</Text>
+            </View>
+            <Text style={[typography.caption, { color: colors.muted }]}>You can stop waiting for this response.</Text>
+          </Panel> : null}
           {turn.state === 'failed' || turn.state === 'stopped' ? <>
             <FeedbackNotice title={turn.state === 'stopped' ? 'Stopped waiting' : turn.statusCode === 403 || turn.statusCode === 401
               ? 'Financial chat is unavailable for this account' : turn.statusCode === 0 ? 'Connection unavailable' : 'Couldn’t get a response'}
@@ -161,7 +174,7 @@ export function FinancialChatView({ client, onBack, onRelated }: { client: Finan
 }
 
 const styles = StyleSheet.create({
-  stack: { gap: spacing.md, paddingBottom: spacing.sm }, composer: { flexDirection: 'row', gap: spacing.sm, alignItems: 'center' },
+  stack: { gap: spacing.md, paddingBottom: spacing.sm }, composer: { flexDirection: 'row', gap: spacing.xs, alignItems: 'flex-end', borderWidth: 1, borderRadius: 14, padding: spacing.xs },
   input: { flexGrow: 1, flexShrink: 1, minWidth: 0 }, textInput: { minHeight: 40, maxHeight: 96 },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }, user: { alignSelf: 'flex-end', gap: spacing.xs, maxWidth: '92%' },
 });
