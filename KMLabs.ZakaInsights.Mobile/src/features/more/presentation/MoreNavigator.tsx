@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { createAuthenticatedApiHttpClient } from '../../../shared/http/apiHttpClientFactory';
 import { AboutView, HowItWorksView } from '../../about/presentation/AboutView';
 import { FinancialChatView } from '../../chat/presentation/FinancialChatView';
@@ -19,7 +19,8 @@ import { SettingsReadClient } from '../../settings/services/SettingsReadClient';
 import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import type { MainTabParamList } from '../../../application/navigation/navigationTypes';
 import { InsightsOverviewView } from '../../insights/presentation/InsightsOverviewView';
-import { createTransactionFilter } from '../../transactions/viewmodels/transactionFormatting';
+import { TransactionScopeView } from '../../transactions/presentation/screens/TransactionFiltersView';
+import type { TransactionFilterState } from '../../transactions/models/TransactionFilterState';
 import { useReducedMotion } from '../../../shared/motion/useReducedMotion';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { AuthSession } from '../../auth/models/AuthSession';
@@ -35,6 +36,7 @@ interface MoreNavigatorProps {
 }
 
 export function MoreNavigator({ session, onProfileSaved }: MoreNavigatorProps) {
+  const [insightsScope, setInsightsScope] = useState<TransactionFilterState>();
   const { settingsClient, reportsClient, budgetClient, accountsClient, profileClient, passwordClient, chatClient } = useMemo(() => {
     const http = createAuthenticatedApiHttpClient(session.accessToken);
     return { settingsClient: new SettingsReadClient(http), reportsClient: new BudgetReportsClient(http), budgetClient: new BudgetsApiClient(http), accountsClient: new TransactionsApiClient(http), profileClient: new ProfileApiClient(http, session.profile.id), passwordClient: new UploadsApiClient(http), chatClient: new FinancialChatClient(http) };
@@ -73,12 +75,16 @@ export function MoreNavigator({ session, onProfileSaved }: MoreNavigatorProps) {
         onOpen={(id, featureNames) => navigation.navigate('SettingsSection', { id, featureNames })} />}</Stack.Screen>
       <Stack.Screen name="SettingsSection">{({ navigation, route }) => <SettingsSection client={settingsClient}
         id={route.params.id} featureNames={route.params.featureNames} onBack={navigation.goBack} />}</Stack.Screen>
+      <Stack.Screen name="InsightsScope">{({ navigation, route }) => (
+        <TransactionScopeView client={accountsClient} filter={route.params.filter} title="Financial filters" eyebrow="Insights"
+          onCancel={navigation.goBack} onApply={(filter) => { setInsightsScope(filter); navigation.goBack(); }} />
+      )}</Stack.Screen>
       <Stack.Screen name="Insights">
         {({ navigation }) => {
           const tabs = navigation.getParent() as BottomTabNavigationProp<MainTabParamList> | undefined;
-          return <InsightsOverviewView session={session} onBack={navigation.goBack} onOpenUploads={() => navigation.navigate('Uploads')}
+          return <InsightsOverviewView session={session} scope={insightsScope} onFilters={(filter) => navigation.navigate('InsightsScope', { filter })} onBack={navigation.goBack} onOpenUploads={() => navigation.navigate('Uploads')}
             onOpenBudgets={() => tabs?.navigate('Budgets')} onOpenSavings={() => tabs?.navigate('Savings')}
-            onOpenTransactions={(month) => tabs?.navigate('Transactions', { screen: 'Ledger', params: { filter: createTransactionFilter(month) } })} />;
+            onOpenTransactions={(filter) => tabs?.navigate('Transactions', { screen: 'Ledger', params: { filter } })} />;
         }}
       </Stack.Screen>
     </Stack.Navigator>

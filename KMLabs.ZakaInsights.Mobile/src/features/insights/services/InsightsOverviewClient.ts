@@ -6,6 +6,8 @@ import { SavingsApiClient } from '../../savings/services/SavingsApiClient';
 import type { SavingsGoal } from '../../savings/models/SavingsGoal';
 import { TransactionsApiClient } from '../../transactions/services/TransactionsApiClient';
 import { buildProviderTransactionQueries, createTransactionFilter, dateRangeFilter, monthKey, uniqueProviders } from '../../transactions/viewmodels/transactionFormatting';
+import type { TransactionFilterState } from '../../transactions/models/TransactionFilterState';
+import { sameInsightScope } from '../viewmodels/insightScope';
 import type { TransactionAccount } from '../../transactions/models/TransactionAccount';
 import type { TransactionSummary } from '../../transactions/models/TransactionSummary';
 import type { InsightsLoanOverview } from '../models/InsightsLoanOverview';
@@ -19,7 +21,7 @@ interface OverviewSources {
 }
 
 type Source = keyof OverviewSources;
-export type InsightsSnapshot = Partial<OverviewSources> & { month: string; unavailable: Source[] };
+export type InsightsSnapshot = Partial<OverviewSources> & { month: string; scope: TransactionFilterState; unavailable: Source[] };
 
 export class InsightsOverviewClient {
   private readonly transactions: TransactionsApiClient;
@@ -32,10 +34,12 @@ export class InsightsOverviewClient {
     this.savings = new SavingsApiClient(http);
   }
 
-  public async load(signal: AbortSignal, previous?: InsightsSnapshot): Promise<InsightsSnapshot> {
+  public async load(signal: AbortSignal, previous?: InsightsSnapshot, requested?: TransactionFilterState): Promise<InsightsSnapshot> {
     const today = new Date();
     const month = monthKey(today);
     const todayKey = month + '-' + String(today.getDate()).padStart(2, '0');
+    const scope = requested ?? createTransactionFilter(month);
+    const inScope = previous && sameInsightScope(previous.scope, scope);
     const unavailable: Source[] = [];
     const cached: Partial<OverviewSources> = previous ?? {};
 
@@ -45,7 +49,7 @@ export class InsightsOverviewClient {
       } catch (error) {
         if (signal.aborted) throw error;
         unavailable.push(source);
-        return (source === 'summaries' || source === 'budget') && previous?.month !== month ? undefined : cached[source];
+        return (source === 'summaries' && !inScope) || (source === 'budget' && previous?.month !== month) ? undefined : cached[source];
       }
     }
 
@@ -66,18 +70,18 @@ export class InsightsOverviewClient {
     let summaries: TransactionSummary[] | undefined;
     if (!unavailable.includes('accounts') && accounts?.length) {
       summaries = await read('summaries', async () => {
-        const filter = dateRangeFilter(createTransactionFilter(month));
-        const queries = buildProviderTransactionQueries(accounts, uniqueProviders(accounts), filter);
+        const providers = scope.providers.length ? scope.providers : uniqueProviders(accounts);
+        const queries = buildProviderTransactionQueries(accounts, providers, dateRangeFilter(scope), scope.accountSelections);
         if (!queries.length) return [];
         return (await this.transactions.queryTransactions(queries, signal)).summaries;
       });
     } else if (unavailable.includes('accounts')) {
       unavailable.push('summaries');
-      summaries = previous?.month === month ? previous.summaries : undefined;
+      summaries = inScope ? previous?.summaries : undefined;
     }
 
     if (unavailable.length === 5) throw new Error('No insight sources could be refreshed.');
-    return { month, accounts, loans, budget, goals, summaries, unavailable };
+    return { month, scope, accounts, loans, budget, goals, summaries, unavailable };
   }
 
   private async loans(signal: AbortSignal): Promise<InsightsLoanOverview> {
