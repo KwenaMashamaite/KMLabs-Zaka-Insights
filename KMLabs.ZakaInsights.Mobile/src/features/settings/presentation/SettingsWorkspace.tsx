@@ -68,7 +68,7 @@ export function SettingsWorkspace({ client, passwordClient, tokenClient, onBack,
   };
 
   return <MobileBrandProvider brand={settingsBrand}><SettingsPanelContext.Provider value={panelContext}>
-    <SettingsLayout screen={{ title: 'Settings', subtitle: 'Tune how ZakaInsights works for you.',
+    <SettingsLayout tabAppearance="unfilled" screen={{ title: 'Settings', subtitle: 'Tune how ZakaInsights works for you.',
       description: 'Configure application behaviour and preferences.',
       onRefresh: query.trim() ? undefined : () => void refresh(), refreshing }}
       query={query} results={results} onSearch={(value) => { if (!blocked) setQuery(value); }}
