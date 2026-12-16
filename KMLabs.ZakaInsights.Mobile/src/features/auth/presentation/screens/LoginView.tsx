@@ -110,10 +110,6 @@ export function LoginView({ colors, styles, themeMode, onAuthenticated, signInNo
           label={viewModel.isBusy && !googleBusy ? 'Signing in...' : 'Sign in'}
           onPress={() => { void viewModel.submit(); }}
         />
-        {signInNotice && viewModel.hasSavedBiometricSignIn ? (
-          <ActionButton label="Sign in with biometrics" variant="secondary" disabled={busy}
-            onPress={() => { void viewModel.signInWithBiometrics(); }} />
-        ) : null}
         {googleEnabled ? (
           <>
             <View style={local.divider}>

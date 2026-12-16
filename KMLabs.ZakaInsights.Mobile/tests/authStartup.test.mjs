@@ -121,58 +121,35 @@ for (const [account, expected] of [[true, 'login'], [false, 'welcome']]) {
 }
 
 
-function biometric(overrides = {}) {
+test('successful native confirmation supplies account identity to recovery, not a password', async () => {
   const events = [];
-  const dependencies = {
-    readCredential: async () => { events.push('prompt'); return credential; },
-    clearCredential: async () => { events.push('clear'); },
-    login: async (value) => { events.push(['login', value]); return { requiresOtp: false, token }; },
-    rememberAccount: async () => { events.push('remember'); },
-    setPendingCredential: (value) => { events.push(['pending', value]); },
-    onAuthenticated: async (value) => { events.push(['authenticated', value]); },
-    onVerificationRequired: (value) => { events.push(['verify', value]); },
-    onCancelled: () => { events.push('fallback'); },
-    ...overrides,
-  };
-  return { events, dependencies };
-}
-
-test('a successful native prompt signs in with the saved credentials', async () => {
-  const { events, dependencies } = biometric();
-  await completeBiometricSignIn(dependencies);
-  assert.deepEqual(events, ['prompt', ['login', credential], 'remember', ['authenticated', token]]);
-});
-
-test('cancellation, unavailable credentials and failed login fall back to sign in', async () => {
-  const cancelled = biometric({ readCredential: async () => { throw new Error('cancelled'); } });
-  await completeBiometricSignIn(cancelled.dependencies);
-  assert.deepEqual(cancelled.events, ['fallback']);
-  const missing = biometric({ readCredential: async () => null });
-  await completeBiometricSignIn(missing.dependencies);
-  assert.deepEqual(missing.events, ['clear', 'fallback']);
-  const failed = biometric({ login: async () => { throw new Error('offline'); } });
-  await completeBiometricSignIn(failed.dependencies);
-  assert.deepEqual(failed.events, ['prompt', 'fallback']);
-});
-
-test('a biometric sign-in challenge forwards the complete verification route', async () => {
-  const { events, dependencies } = biometric({
-    login: async () => ({
-      requiresOtp: true, maskedEmail: 'a***@example.test', otpChallengeId: 'challenge-1',
-      otpCodeLength: 8, otpExpiresAt: '2030-01-01T00:10:00Z',
-    }),
+  await completeBiometricSignIn({
+    readEnrolledEmail: async () => { events.push('prompt'); return credential.email; },
+    restoreSession: async (email) => { events.push(['restore', email]); return true; },
+    onCancelled: () => assert.fail('unexpected cancellation'),
+    onFailure: () => assert.fail('unexpected failure'),
   });
-  await completeBiometricSignIn(dependencies);
-  assert.deepEqual(events, ['prompt', ['pending', credential], ['verify', {
-    email: credential.email, maskedEmail: 'a***@example.test', otpChallengeId: 'challenge-1',
-    otpCodeLength: 8, otpExpiresAt: '2030-01-01T00:10:00Z',
-  }]]);
+  assert.deepEqual(events, ['prompt', ['restore', credential.email]]);
 });
 
-test('an incomplete challenge or token never authenticates', async () => {
-  for (const result of [{ requiresOtp: true }, { requiresOtp: false }]) {
-    const { events, dependencies } = biometric({ login: async () => result });
-    await completeBiometricSignIn(dependencies);
-    assert.deepEqual(events, ['prompt', 'fallback']);
-  }
+test('cancellation leaves the user signed out without trying recovery', async () => {
+  let cancelled = 0;
+  await completeBiometricSignIn({
+    readEnrolledEmail: async () => { throw Object.assign(new Error(), { name: 'BiometricAuthenticationCancelledError' }); },
+    restoreSession: async () => assert.fail('cancelled user cannot recover'),
+    onCancelled: () => { cancelled++; },
+    onFailure: () => assert.fail('unexpected failure'),
+  });
+  assert.equal(cancelled, 1);
+});
+
+test('an invalidated native credential reaches terminal recovery cleanup', async () => {
+  let cancelled = 0;
+  await completeBiometricSignIn({
+    readEnrolledEmail: async () => null,
+    restoreSession: async (email) => { assert.equal(email, null); return false; },
+    onCancelled: () => { cancelled++; },
+    onFailure: () => assert.fail('unexpected failure'),
+  });
+  assert.equal(cancelled, 1);
 });

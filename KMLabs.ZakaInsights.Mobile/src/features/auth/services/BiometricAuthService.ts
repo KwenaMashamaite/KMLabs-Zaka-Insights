@@ -67,7 +67,7 @@ export interface IBiometricAuthService {
   hasAccountData(): Promise<boolean>;
   rememberAccount(): Promise<void>;
   saveCredential(credential: BiometricCredential): Promise<void>;
-  readCredential(): Promise<BiometricCredential | null>;
+  readEnrolledEmail(): Promise<string | null>;
   clearCredential(): Promise<void>;
   clearAll(): Promise<void>;
   setPendingCredential(credential: BiometricCredential): void;
@@ -125,12 +125,12 @@ export class BiometricAuthService implements IBiometricAuthService {
   }
 
   public async saveCredential(credential: BiometricCredential): Promise<void> {
-    await SecureStore.setItemAsync(credentialKey, JSON.stringify(credential), protectedCredentialOptions);
+    await SecureStore.setItemAsync(credentialKey, JSON.stringify({ email: credential.email }), protectedCredentialOptions);
     await SecureStore.setItemAsync(enabledKey, 'true');
     await this.rememberAccount();
   }
 
-  public async readCredential(): Promise<BiometricCredential | null> {
+  public async readEnrolledEmail(): Promise<string | null> {
     let value: string | null;
 
     try {
@@ -148,14 +148,14 @@ export class BiometricAuthService implements IBiometricAuthService {
     }
 
     try {
-      const credential = JSON.parse(value) as BiometricCredential;
+      const credential = JSON.parse(value) as Pick<BiometricCredential, 'email'>;
 
-      if (!credential.email || !credential.password) {
+      if (typeof credential.email !== 'string' || !credential.email.trim()) {
         await this.clearCredential();
         return null;
       }
 
-      return credential;
+      return credential.email;
     } catch {
       await this.clearCredential();
       return null;

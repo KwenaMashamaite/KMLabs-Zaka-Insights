@@ -10,13 +10,13 @@ const renewalWindowMs = 30_000;
 interface SessionRenewalDependencies {
   refresh: (refreshToken: string) => Promise<AuthSession>;
   save: (session: AuthSession) => Promise<void>;
-  onExpired: (reason: SessionEndReason, session: AuthSession) => void;
+  onExpired: (reason: SessionEndReason, session: AuthSession, pendingRotation?: Promise<AuthSession>) => void;
   onDeadlineChanged?: () => void;
   canStartRenewal?: () => boolean;
   now: () => number;
 }
 
-function isDefinitiveRejection(error: unknown): boolean {
+export function isDefinitiveRejection(error: unknown): boolean {
   return typeof error === 'object' && error !== null && 'statusCode' in error && error.statusCode === 401;
 }
 
@@ -27,6 +27,7 @@ function isDefinitiveRejection(error: unknown): boolean {
 export class SessionRenewal {
   private active: AuthSession | null = null;
   private generation = 0;
+  private lockedGeneration?: number;
   private acceptedOrigins = new Set<string>();
   private pending?: Promise<AuthSession>;
   private persisting?: Promise<void>;
@@ -47,6 +48,7 @@ export class SessionRenewal {
 
   public replace(session: AuthSession | null) {
     ++this.generation;
+    this.lockedGeneration = undefined;
     this.active = session;
     this.pending = undefined;
     this.persisting = undefined;
@@ -134,14 +136,17 @@ export class SessionRenewal {
     const generation = this.generation;
     const work = this.dependencies.refresh(active.refreshToken)
       .then(async (next) => {
-        if (!this.isCurrent(generation)) throw new AppError('cancelled');
-        if (this.enforceDeadline()) throw new AppError('sessionExpired');
+        if (this.isCurrent(generation)) this.enforceDeadline();
+        if (!this.isCurrent(generation) && this.lockedGeneration !== generation) throw new AppError('cancelled');
         const nowAfter = this.dependencies.now();
         if (!next.accessToken || !next.refreshToken || !next.refreshExpiresAt ||
             hasSessionExpired(next.expiresAt, nowAfter) || hasSessionExpired(next.refreshExpiresAt, nowAfter) ||
             !isAuthProfile(next.profile) || next.profile.id !== active.profile.id) throw new AppError('server');
 
-        const renewed = { ...next, lastInteractionAt: this.active?.lastInteractionAt };
+        const renewed = { ...next, lastInteractionAt: this.active?.lastInteractionAt ?? active.lastInteractionAt };
+        // A rotation already sent before the inactivity lock can replace the saved
+        // recovery credential, but must never expose a bearer to an unlocked caller.
+        if (this.lockedGeneration === generation) return renewed;
         this.active = renewed;
         this.acceptedOrigins.add(renewed.accessToken);
         this.unsaved = renewed;
@@ -153,9 +158,10 @@ export class SessionRenewal {
       })
       .catch((error: unknown) => {
         if (error instanceof AppError && error.kind === 'sessionExpired') throw error;
+        if (this.lockedGeneration === generation) throw error;
         if (!this.isCurrent(generation)) throw new AppError('cancelled');
-        if (this.enforceDeadline()) throw new AppError('sessionExpired');
         if (isDefinitiveRejection(error)) return this.expire('sessionEnded');
+        if (this.enforceDeadline()) throw new AppError('sessionExpired');
         throw error;
       })
       .finally(() => { if (this.pending === work) this.pending = undefined; });
@@ -171,6 +177,7 @@ export class SessionRenewal {
       if (this.enforceDeadline()) throw new AppError('sessionExpired');
       return result.accessToken;
     } catch (error) {
+      if (this.lockedGeneration === generation) throw new AppError('sessionExpired');
       // Only a proactive refresh may fall back to the still-valid bearer. A caller whose
       // response was already rejected must not replay with that same bearer.
       if (this.isCurrent(generation) && active.accessToken !== rejected && this.active?.accessToken === active.accessToken &&
@@ -182,8 +189,11 @@ export class SessionRenewal {
   private end(reason: SessionEndReason): void {
     if (!this.active) return;
     const active = this.active;
+    const pendingRotation = reason === 'inactivity' ? this.pending : undefined;
+    const generation = this.generation;
     this.replace(null);
-    this.dependencies.onExpired(reason, active);
+    if (pendingRotation) this.lockedGeneration = generation;
+    this.dependencies.onExpired(reason, active, pendingRotation);
   }
 
   private expire(reason: SessionEndReason): never {

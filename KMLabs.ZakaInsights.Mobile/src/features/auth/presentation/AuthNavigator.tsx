@@ -23,7 +23,7 @@ import { useAuthStartupViewModel } from '../viewmodels/useAuthStartupViewModel';
 const Stack = createNativeStackNavigator<AuthStackParamList>();
 
 interface AuthNavigatorProps {
-  onSplashComplete: (biometricEmail?: string) => Promise<boolean>;
+  onSplashComplete: (biometricEmail?: string | null) => Promise<boolean>;
   signInNotice?: string;
   onAuthenticated: AuthSessionActivator;
   skipStartup: boolean;
@@ -37,23 +37,21 @@ export function AuthNavigator({ onSplashComplete, onAuthenticated, skipStartup, 
   const styles = useMemo(() => createAuthStyles(colors), [colors]);
   const startupViewModel = useAuthStartupViewModel({ onSplashComplete, skipStartup, policyReady, prepareStartup });
 
-  if (!signInNotice && startupViewModel.phase === 'splash') {
+  if (startupViewModel.phase === 'splash') {
     return <SplashView colors={colors} onComplete={startupViewModel.completeSplash} styles={styles} themeMode={themeMode} />;
   }
 
-  if (!signInNotice && startupViewModel.phase === 'error') {
+  if (startupViewModel.phase === 'error') {
     return <StartupErrorView colors={colors} styles={styles} themeMode={themeMode} onRetry={startupViewModel.retryStartup} reason={startupViewModel.errorReason} error={startupViewModel.error} />;
   }
 
-  if (!signInNotice && startupViewModel.phase === 'biometric') {
+  if (startupViewModel.phase === 'biometric') {
     return (
       <BiometricStartupView
         colors={colors}
-        onAuthenticated={onAuthenticated}
         onCancelled={startupViewModel.continueWithPassword}
         onRestoreSession={onSplashComplete}
         onFailure={startupViewModel.showBiometricFailure}
-        onVerificationRequired={(params) => startupViewModel.continueToVerification({ name: 'VerifySignIn', params })}
         styles={styles}
         themeMode={themeMode}
       />

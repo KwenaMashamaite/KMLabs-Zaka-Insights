@@ -1,32 +1,31 @@
 import { useEffect } from 'react';
+import { AppState } from 'react-native';
 import { AuthScreenProps } from './AuthScreenProps';
 import { StartupLayout } from '../components/StartupLayout';
 import { StartupProgress } from '../components/StartupProgress';
 import { useBiometricStartupViewModel } from '../../viewmodels/useBiometricStartupViewModel';
-import { AuthStackParamList } from '../../models/AuthNavigation';
-import { AuthTokenResponse } from '../../models/AuthApiTypes';
 
 interface BiometricStartupViewProps extends AuthScreenProps {
-  onAuthenticated: (token: AuthTokenResponse) => Promise<void>;
   onCancelled: () => void;
-  onRestoreSession: (email: string) => Promise<boolean>;
+  onRestoreSession: (email: string | null) => Promise<boolean>;
   onFailure: (error: unknown) => void;
-  onVerificationRequired: (params: AuthStackParamList['VerifySignIn']) => void;
 }
 
 export function BiometricStartupView({
   colors,
   themeMode,
-  onAuthenticated,
   onCancelled,
   onRestoreSession,
   onFailure,
-  onVerificationRequired,
 }: BiometricStartupViewProps) {
-  const viewModel = useBiometricStartupViewModel({ onAuthenticated, onCancelled, onRestoreSession, onFailure, onVerificationRequired });
+  const viewModel = useBiometricStartupViewModel({ onCancelled, onRestoreSession, onFailure });
 
   useEffect(() => {
+    const subscription = AppState.addEventListener('change', (next) => {
+      if (next === 'active') void viewModel.authenticate();
+    });
     void viewModel.authenticate();
+    return () => subscription.remove();
   }, [viewModel.authenticate]);
 
   return (
