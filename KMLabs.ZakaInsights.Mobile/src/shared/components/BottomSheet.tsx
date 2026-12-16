@@ -29,8 +29,7 @@ export function BottomSheet({
 
   return (
     <SharedBottomSheet visible={visible} closeDisabled={!dismissible} title={title} subtitle={subtitle}
-      eyebrow={eyebrow} footer={footer} onClose={onClose} onInteraction={recordInteraction} edgeToEdge
-      renderCloseIcon={(color) => <ControlIcon name="close" color={color} />}
+      eyebrow={eyebrow} footer={footer ? <View style={styles.footerContent}>{footer}</View> : undefined} onClose={onClose} onInteraction={recordInteraction}
       leading={purposeColors && purposeTone ? (
         <View style={[styles.purposeIcon, { backgroundColor: purposeColors.surface, borderColor: purposeColors.border }]}>
           <ControlIcon name={feedbackPresentation[purposeTone].icon} color={purposeColors.foreground} />
@@ -42,5 +41,6 @@ export function BottomSheet({
 }
 
 const styles = StyleSheet.create({
+  footerContent: { flex: 1, minWidth: 0 },
   purposeIcon: { alignItems: 'center', borderRadius: radius.md, borderWidth: 1, height: 36, justifyContent: 'center', width: 36 },
 });
