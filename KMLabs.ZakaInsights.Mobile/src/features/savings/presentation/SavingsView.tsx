@@ -17,13 +17,14 @@ import { SavingsBalancePanel } from './SavingsBalancePanel';
 
 interface SavingsViewProps {
   accounts: ReturnType<typeof useSavingsAccounts>;
+  onBack: () => void;
   onOpenUploads: () => void;
   onContributions: (accountKey: string | null) => void;
   onGoals: (accountKey: string | null) => void;
   onBreakdown: (accountKey: string | null) => void;
 }
 
-export function SavingsView({ accounts: accountState, onOpenUploads, onBreakdown, onGoals, onContributions }: SavingsViewProps) {
+export function SavingsView({ accounts: accountState, onBack, onOpenUploads, onBreakdown, onGoals, onContributions }: SavingsViewProps) {
   const { colors } = useAppTheme();
   const { refresh, ...state } = accountState;
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
@@ -48,7 +49,7 @@ export function SavingsView({ accounts: accountState, onOpenUploads, onBreakdown
     <Screen
       backdrop="home"
       edges={['top', 'right', 'left']}
-      header={<ScreenHeader showBrand title="Savings" subtitle="Your savings balances by account" />}
+      header={<ScreenHeader showBrand title="Savings" subtitle="Your savings balances by account" onBack={onBack} />}
       refreshControl={refreshControl}
     >
       <LoadBoundary

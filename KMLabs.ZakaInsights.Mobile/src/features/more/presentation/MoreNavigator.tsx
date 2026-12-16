@@ -1,5 +1,3 @@
-import { exactChatTransactions, referencedQueries } from '../../chat/viewmodels/structuredAnswer';
-import { getBudgetKey } from '../../budgets/viewmodels/useBudgetsOverviewViewModel';
 import { BudgetReportEmailClient } from '../../documents/services/BudgetReportEmailClient';
 import { AccountStatementHistoryView } from '../../accounts/presentation/AccountStatementHistoryView';
 import { AccountStatementPdfView } from '../../accounts/presentation/AccountStatementPdfView';
@@ -7,7 +5,6 @@ import { InsightsBreakdownView } from '../../insights/presentation/InsightsBreak
 import { LibraryPdfView } from '../../documents/presentation/LibraryPdfView';
 import { DocumentPdfClient } from '../../documents/services/DocumentPdfClient';
 import type { AccountIdentity } from '../../accounts/models/AccountIdentity';
-import { ReferencedTransactionsView } from '../../chat/presentation/ReferencedTransactionsView';
 import { DocumentSecurityView } from '../../settings/presentation/DocumentSecurityView';
 import { FeatureGuideView, FeatureGuidesView } from '../../about/presentation/FeatureGuidesView';
 import { LoansView } from '../../loans/presentation/LoansView';
@@ -18,12 +15,9 @@ import { PersonalAccessTokenClient } from '../../settings/services/PersonalAcces
 import { CombinedCreditView } from '../../accounts/presentation/CombinedCreditView';
 import { AccountDetailView } from '../../accounts/presentation/AccountDetailView';
 import { AccountDetailsClient } from '../../accounts/services/AccountDetailsClient';
-import { useEffect, useMemo, useState } from 'react';
-import { disposeFinancialConversationSession } from '../../chat/viewmodels/financialConversationSession';
+import { useMemo, useState } from 'react';
 import { createAuthenticatedApiHttpClient } from '../../../shared/http/apiHttpClientFactory';
 import { AboutView, HowItWorksView } from '../../about/presentation/AboutView';
-import { FinancialChatView } from '../../chat/presentation/FinancialChatView';
-import { FinancialChatClient } from '../../chat/services/FinancialChatClient';
 import { DocumentLibraryView } from '../../documents/presentation/DocumentLibraryView';
 import { DocumentLibraryClient } from '../../documents/services/DocumentLibraryClient';
 import { UploadsApiClient } from '../../uploads/services/UploadsApiClient';
@@ -51,6 +45,7 @@ import { useReducedMotion } from '../../../shared/motion/useReducedMotion';
 import { pageTransitionOptions } from '../../../shared/motion/pageTransitionOptions';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { AuthSession } from '../../auth/models/AuthSession';
+import { SavingsNavigator } from '../../savings/presentation/SavingsNavigator';
 import { SalaryNavigator } from '../../salary/presentation/SalaryNavigator';
 import { UploadsView } from '../../uploads/presentation/UploadsView';
 import { MoreStackParamList } from '../navigation/MoreNavigation';
@@ -66,16 +61,19 @@ interface MoreNavigatorProps {
 export function MoreNavigator({ session, onProfileSaved, onAccountDeleted }: MoreNavigatorProps) {
   const [removedAccount, setRemovedAccount] = useState<AccountIdentity>();
   const [insightsScope, setInsightsScope] = useState<TransactionFilterState>();
-  const { settingsClient, reportsClient, budgetClient, accountsClient, profileClient, passwordClient, chatClient, documentClient, documentPdfClient, budgetEmailClient, creditClient, accountDetailsClient, tokenClient, loansClient } = useMemo(() => {
+  const { settingsClient, reportsClient, budgetClient, accountsClient, profileClient, passwordClient, documentClient, documentPdfClient, budgetEmailClient, creditClient, accountDetailsClient, tokenClient, loansClient } = useMemo(() => {
     const http = createAuthenticatedApiHttpClient(session.accessToken);
-    return { loansClient: new LoansClient(http), settingsClient: new SettingsReadClient(http), reportsClient: new BudgetReportsClient(http), budgetClient: new BudgetsApiClient(http), accountsClient: new TransactionsApiClient(http), profileClient: new ProfileApiClient(http, session.profile.id), passwordClient: new UploadsApiClient(http), chatClient: new FinancialChatClient(http), documentClient: new DocumentLibraryClient(http), documentPdfClient: new DocumentPdfClient(http), budgetEmailClient: new BudgetReportEmailClient(http), tokenClient: new PersonalAccessTokenClient(http), accountDetailsClient: new AccountDetailsClient(http), creditClient: new CreditUtilizationClient(http) };
+    return { loansClient: new LoansClient(http), settingsClient: new SettingsReadClient(http), reportsClient: new BudgetReportsClient(http), budgetClient: new BudgetsApiClient(http), accountsClient: new TransactionsApiClient(http), profileClient: new ProfileApiClient(http, session.profile.id), passwordClient: new UploadsApiClient(http), documentClient: new DocumentLibraryClient(http), documentPdfClient: new DocumentPdfClient(http), budgetEmailClient: new BudgetReportEmailClient(http), tokenClient: new PersonalAccessTokenClient(http), accountDetailsClient: new AccountDetailsClient(http), creditClient: new CreditUtilizationClient(http) };
   }, [session.accessToken, session.profile.id]);
-  useEffect(() => () => disposeFinancialConversationSession(chatClient), [chatClient]);
   const reducedMotion = useReducedMotion();
   return (
     <Stack.Navigator initialRouteName="Uploads" screenOptions={pageTransitionOptions(reducedMotion)}>
       <Stack.Screen name="Uploads">
         {() => <UploadsView session={session} />}
+      </Stack.Screen>
+      <Stack.Screen name="Savings">
+        {({ navigation }) => <SavingsNavigator session={session} onBack={navigation.goBack}
+          onOpenUploads={() => navigation.navigate('Uploads', undefined, { pop: true })} />}
       </Stack.Screen>
       <Stack.Screen name="Salary">
         {() => <SalaryNavigator session={session} />}
@@ -92,8 +90,8 @@ export function MoreNavigator({ session, onProfileSaved, onAccountDeleted }: Mor
           switch (id) {
             case 'transactions': tabs?.navigate('Transactions', { screen: 'Ledger' }); break;
             case 'budgets': tabs?.navigate('Budgets'); break;
-            case 'savings': tabs?.navigate('Savings'); break;
-            case 'chat': navigation.navigate('Chat'); break;
+            case 'savings': navigation.navigate('Savings'); break;
+            case 'chat': tabs?.navigate('Chat'); break;
             case 'insights': navigation.navigate('Insights'); break;
             case 'salary': navigation.navigate('Salary'); break;
             case 'reports': navigation.navigate('Reports'); break;
@@ -106,51 +104,6 @@ export function MoreNavigator({ session, onProfileSaved, onAccountDeleted }: Mor
         }} />;
       }}</Stack.Screen>
       <Stack.Screen name="HowItWorks">{({ navigation }) => <HowItWorksView onBack={navigation.goBack} />}</Stack.Screen>
-      <Stack.Screen name="Chat">{({ navigation }) => {
-        const tabs = navigation.getParent() as BottomTabNavigationProp<MainTabParamList> | undefined;
-        return <FinancialChatView client={chatClient} onBack={navigation.goBack} onOpenRecord={async (record) => {
-          if (!tabs) return false;
-          if (record.kind === 4 || record.kind === 5) {
-            tabs.navigate('Savings', { screen: 'GoalDetail', params: { id: record.parentId ?? record.recordId,
-              accountKey: null, linkedTargetId: record.kind === 5 ? record.recordId : undefined }, initial: false });
-            return true;
-          }
-          if (!record.period) return false;
-          const signal = new AbortController().signal;
-          if (record.kind === 3 && record.provider) {
-            const reference = { provider: record.provider, transactionId: record.recordId, date: record.period };
-            const result = await accountsClient.queryTransactions(referencedQueries([reference]), signal);
-            const [exact] = exactChatTransactions([reference], result.transactions);
-            if (!exact) return false;
-            tabs.navigate('Transactions', { screen: 'Details', params: { transaction: exact }, initial: false });
-            return true;
-          }
-          const periodId = record.parentId ?? record.recordId;
-          const [budgets, items] = await Promise.all([budgetClient.getBudgets(signal),
-            record.kind === 2 ? budgetClient.getBudgetItems(record.period, undefined, signal) : Promise.resolve([])]);
-          const exact = budgets.find(item => item.id === periodId && item.month.slice(0, 10) === record.period);
-          const budgetItem = items.find(item => item.id === record.recordId && item.budgetId === periodId &&
-            item.budgetMonth?.slice(0, 10) === record.period);
-          if (!exact || (record.kind === 2 && !budgetItem)) return false;
-          if (budgetItem) tabs.navigate('Budgets', { screen: 'BudgetItemDetail', params: { budget: exact, budgetItem }, initial: false });
-          else tabs.navigate('Budgets', { screen: 'Overview', params: { linkedBudgetKey: getBudgetKey(exact) }, initial: false });
-          return true;
-        }} onRelated={(destination) => {
-          switch (destination.page) {
-            case 'transactions': navigation.navigate('ChatTransactions', { references: destination.references }); break;
-            case 'budgets': tabs?.navigate('Budgets'); break;
-            case 'savings': tabs?.navigate('Savings'); break;
-            case 'accounts': navigation.navigate('Accounts'); break;
-            case 'loans': navigation.navigate('Loans'); break;
-            case 'reports': navigation.navigate('Reports'); break;
-          }
-        }} />;
-      }}</Stack.Screen>
-      <Stack.Screen name="ChatTransactions">{({ route, navigation }) => {
-        const tabs = navigation.getParent() as BottomTabNavigationProp<MainTabParamList> | undefined;
-        return <ReferencedTransactionsView client={accountsClient} references={route.params.references} onBack={navigation.goBack}
-          onOpen={(transaction) => tabs?.navigate('Transactions', { screen: 'Details', params: { transaction }, initial: false })} />;
-      }}</Stack.Screen>
       <Stack.Screen name="Documents">{({ navigation }) => <DocumentLibraryView client={documentClient} emailClient={budgetEmailClient} passwordClient={passwordClient}
         onBack={navigation.goBack} onOpen={(document) => navigation.navigate('LibraryPdf', { document })} />}</Stack.Screen>
       <Stack.Screen name="LibraryPdf">{({ navigation, route }) => <LibraryPdfView client={documentClient} pdf={documentPdfClient} emailClient={budgetEmailClient}
@@ -216,7 +169,7 @@ export function MoreNavigator({ session, onProfileSaved, onAccountDeleted }: Mor
         {({ navigation }) => {
           const tabs = navigation.getParent() as BottomTabNavigationProp<MainTabParamList> | undefined;
           return <InsightsOverviewView session={session} scope={insightsScope} onBreakdown={(filter) => navigation.navigate('InsightsBreakdown', { filter })} onFilters={(filter) => navigation.navigate('InsightsScope', { filter })} onBack={navigation.goBack} onOpenUploads={() => navigation.navigate('Uploads')}
-            onOpenBudgets={() => tabs?.navigate('Budgets')} onOpenSavings={() => tabs?.navigate('Savings')}
+            onOpenBudgets={() => tabs?.navigate('Budgets')} onOpenSavings={() => navigation.navigate('Savings')}
             onOpenTransactions={(filter) => tabs?.navigate('Transactions', { screen: 'Ledger', params: { filter } })} />;
         }}
       </Stack.Screen>

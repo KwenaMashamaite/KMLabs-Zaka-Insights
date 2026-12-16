@@ -5,11 +5,11 @@ import { morePreferencesOptions, moreWorkspaceOptions } from '../src/features/mo
 import { getActiveMoreDestination, getMoreDestinationRoute } from '../src/features/more/navigation/moreMenuNavigation.ts';
 
 const tabOptions = {
-  routeNames: ['Home', 'Transactions', 'Budgets', 'Savings', 'More'],
+  routeNames: ['Home', 'Savings', 'Transactions', 'Budgets', 'More'],
   routeParamList: {},
   routeGetIdList: {},
 };
-const stackOptions = { routeNames: ['Uploads', 'Salary', 'Insights', 'Chat', 'Reports', 'Documents', 'Accounts', 'Loans', 'Profile', 'Settings', 'SettingsSection', 'About', 'HowItWorks'], routeParamList: {}, routeGetIdList: {} };
+const stackOptions = { routeNames: ['Uploads', 'Salary', 'Insights', 'Savings', 'Reports', 'Documents', 'Accounts', 'Loans', 'Profile', 'Settings', 'SettingsSection', 'About', 'HowItWorks'], routeParamList: {}, routeGetIdList: {} };
 
 test('highlights the actual More destination including nested salary screens', () => {
   const tabs = TabRouter({ initialRouteName: 'Home' });
@@ -54,7 +54,7 @@ test('only working destinations have routes and unavailable entries remain infor
     ['salary', 'Salary'],
     ['uploads', 'Uploads'],
     ['insights', 'Insights'],
-    ['chat', 'Chat'],
+    ['savings', 'Savings'],
     ['reports', 'Reports'],
     ['documents', 'Documents'],
     ['accounts', 'Accounts'],
@@ -71,7 +71,7 @@ test('opens all registered stack routes from the menu destinations', () => {
   const stack = StackRouter({ initialRouteName: 'Uploads' });
   let state = stack.getInitialState(stackOptions);
 
-  for (const destination of ['salary', 'uploads', 'insights', 'chat', 'reports', 'documents', 'accounts', 'loans', 'profile', 'settings', 'about']) {
+  for (const destination of ['salary', 'uploads', 'insights', 'savings', 'reports', 'documents', 'accounts', 'loans', 'profile', 'settings', 'about']) {
     const screen = getMoreDestinationRoute(destination);
     state = stack.getStateForAction(state, CommonActions.navigate(screen, undefined, { pop: true }), stackOptions);
     assert.equal(state.routes[state.index].name, screen);
@@ -84,4 +84,17 @@ test('opens all registered stack routes from the menu destinations', () => {
 
 test('keeps Settings active on a section route', () => {
   assert.equal(getActiveMoreDestination({ index: 0, routes: [{ name: 'More', state: { routes: [{ name: 'SettingsSection' }] } }] }), 'settings');
+});
+
+test('Savings remains the active More destination on a linked goal or target', () => {
+  const savings = StackRouter({ initialRouteName: 'Current' });
+  const savingsOptions = { routeNames: ['Current', 'Goals', 'GoalDetail'], routeParamList: {}, routeGetIdList: {} };
+  const child = savings.getStateForAction(savings.getInitialState(savingsOptions),
+    CommonActions.navigate('GoalDetail', { id: 8, linkedTargetId: 21 }), savingsOptions);
+  const state = { index: 0, routes: [{ name: 'More', state: { index: 1, routes: [
+    { name: 'Uploads' }, { name: 'Savings', state: child },
+  ] } }] };
+  assert.equal(getActiveMoreDestination(state), 'savings');
+  assert.equal(child.routes[child.index].params.linkedTargetId, 21);
+  assert.equal(savings.getStateForAction(child, CommonActions.goBack(), savingsOptions).routes[0].name, 'Current');
 });

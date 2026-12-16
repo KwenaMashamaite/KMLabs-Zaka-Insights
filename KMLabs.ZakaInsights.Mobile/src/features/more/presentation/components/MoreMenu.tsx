@@ -65,6 +65,9 @@ export function MoreMenu({ activeOption, onClose, onSelect, visible }: MoreMenuP
             </View>
             <View style={styles.copy}>
               <Text style={[styles.label, { color: unavailable ? colors.muted : colors.text }]}>{option.label}</Text>
+              {option.kind === 'destination' && option.description ? (
+                <Text style={[styles.hint, { color: colors.muted }]}>{option.description}</Text>
+              ) : null}
               {active || unavailable ? (
                 <Text style={[styles.hint, { color: colors.muted }]}>
                   {active ? 'Current destination' : 'Not available yet'}

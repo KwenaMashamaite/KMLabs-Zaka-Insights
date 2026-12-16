@@ -8,7 +8,7 @@ interface MoreMenuIconProps {
 }
 
 const paths: Record<MoreMenuOptionId, string> = {
-  chat: 'M4 5h16v11H9l-5 4V5zM8 9h8m-8 3h6',
+  savings: 'M5.5 10.1c.8-2.5 3.2-4.1 6.5-4.1 1 0 2 .1 2.9.5l3.4-2v3.8c1 .7 1.8 1.7 2.1 2.9H22v4h-2.1a7.7 7.7 0 0 1-3 2.5l-.6 2h-2.6l-.4-1.5a13 13 0 0 1-3.1-.2l-.7 1.7H7l-.5-3.1A6.9 6.9 0 0 1 5 14.6C2 14.4 1.5 12 3 10.8M9.5 8.8h4M17 10.9h.1',
   insights: 'M4 20h16M7 16v-5m5 5V5m5 11V8',
   documents: 'M7 3.8h7l3 3v13.4H7zM14 3.8v3h3M9.5 11h5M9.5 14.5h5',
   salary: 'M4 8.5h16v11H4zM7 8.5V6.8A2.8 2.8 0 0 1 9.8 4h4.4A2.8 2.8 0 0 1 17 6.8v1.7M8 12.5h8M8 16h5',

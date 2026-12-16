@@ -5,7 +5,7 @@ import { homeProfileIdentity } from '../src/features/home/viewmodels/homeProfile
 import { homeQuickActions, navigateToHomeQuickAction } from '../src/features/home/navigation/homeQuickActions.ts';
 
 const tabOptions = {
-  routeNames: ['Home', 'Transactions', 'Budgets', 'Savings', 'More'],
+  routeNames: ['Home', 'Chat', 'Transactions', 'Budgets', 'More'],
   routeParamList: {},
   routeGetIdList: {},
 };
@@ -90,7 +90,7 @@ test('added shortcuts target existing tabs and routes with safe back behavior', 
   }
   assert.deepEqual(calls, [
     ['Transactions', { screen: 'Ledger', pop: true }],
-    ['Savings'],
+    ['More', { screen: 'Savings', initial: false, pop: true }],
     ['More', { screen: 'Accounts', pop: true }],
   ]);
 });

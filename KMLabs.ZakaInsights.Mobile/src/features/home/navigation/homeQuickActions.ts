@@ -29,7 +29,7 @@ export function navigateToHomeQuickAction(
       navigation.navigate('Transactions', { screen: 'Ledger', pop: true });
       return;
     case 'view-savings':
-      navigation.navigate('Savings');
+      navigation.navigate('More', { screen: 'Savings', initial: false, pop: true });
       return;
     case 'view-accounts':
       navigation.navigate('More', { screen: 'Accounts', pop: true });
