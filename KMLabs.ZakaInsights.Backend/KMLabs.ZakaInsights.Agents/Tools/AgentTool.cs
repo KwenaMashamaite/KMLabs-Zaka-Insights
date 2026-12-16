@@ -1,33 +1,61 @@
-using System.Collections.Immutable;
+using KMLabs.ZakaInsights.Agents.Permissions;
 using Microsoft.Extensions.AI;
 
-namespace KMLabs.ZakaInsights.Agents.Tools;
-
-/// <summary>A model tool with an explicit permission scope, independent of its function metadata.</summary>
-public sealed class AgentTool
+namespace KMLabs.ZakaInsights.Agents.Tools
 {
-    /// <summary>Creates the tagged descriptor selected by Financial Chat composition.</summary>
-    /// <param name="key">The catalog operation key, including its capability and sub-area.</param>
-    /// <param name="kind">The read or write access the tool requests.</param>
-    /// <param name="function">The underlying function with its model schema.</param>
-    /// <param name="additionalRequirements">Other catalog operations required by this composite operation.</param>
-    public AgentTool(string key, AgentToolKind kind, AIFunction function, params string[] additionalRequirements)
+    /// <summary>
+    /// An agent function tagged with the sub-area and kind that gate it. The agent factory only exposes
+    /// the underlying <see cref="Function"/> to the model when the account's permissions allow the tag.
+    /// </summary>
+    public sealed class AgentTool
     {
-        Key = key;
-        Kind = kind;
-        Function = function;
-        AdditionalRequirements = additionalRequirements.ToImmutableArray();
+        /// <summary>Initializes a new tagged agent tool.</summary>
+        /// <param name="subAreaKey">The catalog sub-area key that gates this tool.</param>
+        /// <param name="operationKey">The catalog operation key that gates this tool.</param>
+        /// <param name="kind">Whether the tool reads or writes data.</param>
+        /// <param name="function">The invokable function surfaced to the model.</param>
+        /// <param name="additionalPermissions">Additional capability grants required by the tool.</param>
+        public AgentTool(
+            string subAreaKey,
+            string operationKey,
+            AgentPermissionKind kind,
+            AIFunction function,
+            params AgentToolPermissionRequirement[] additionalPermissions)
+        {
+            SubAreaKey = subAreaKey;
+            OperationKey = operationKey;
+            Kind = kind;
+            Function = function;
+            AdditionalPermissions = additionalPermissions;
+        }
+
+        /// <summary>Gets the catalog sub-area key that gates this tool.</summary>
+        public string SubAreaKey { get; }
+
+        /// <summary>Gets the catalog operation key that gates this tool.</summary>
+        public string OperationKey { get; }
+
+        /// <summary>Gets whether the tool reads or writes data.</summary>
+        public AgentPermissionKind Kind { get; }
+
+        /// <summary>Gets the invokable function surfaced to the model.</summary>
+        public AIFunction Function { get; }
+
+        /// <summary>Gets any additional grants that must be present before exposing the tool.</summary>
+        public IReadOnlyList<AgentToolPermissionRequirement> AdditionalPermissions { get; }
+
+        /// <summary>Checks the primary tag and every additional requirement against a permission set.</summary>
+        /// <param name="capabilityKey">The capability that owns this tool.</param>
+        /// <param name="permissions">The resolved account grants.</param>
+        /// <returns><see langword="true"/> only when every required grant is present.</returns>
+        public bool IsAllowed(string capabilityKey, AgentPermissionSet permissions)
+        {
+            return permissions.Allows(capabilityKey, SubAreaKey, OperationKey, Kind) &&
+                AdditionalPermissions.All(requirement => permissions.Allows(
+                    requirement.CapabilityKey ?? capabilityKey,
+                    requirement.SubAreaKey,
+                    requirement.OperationKey,
+                    requirement.Kind));
+        }
     }
-
-    /// <summary>The stable catalog key this operation requires.</summary>
-    public string Key { get; }
-
-    /// <summary>The kind of access requested.</summary>
-    public AgentToolKind Kind { get; }
-
-    /// <summary>The underlying function.</summary>
-    public AIFunction Function { get; }
-
-    /// <summary>Secondary catalog keys that must also be authorized.</summary>
-    public ImmutableArray<string> AdditionalRequirements { get; }
 }

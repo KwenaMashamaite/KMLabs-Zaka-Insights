@@ -46,11 +46,12 @@ public sealed class FinancialDataAgentFactory
     /// Builds a stateless specialist with access only to registered financial-data tools.
     /// </summary>
     /// <param name="grants">The current effective and owner-bound grants.</param>
+    /// <param name="owner">The interactive account bound to the grant set.</param>
     /// <param name="canDelegate">Fresh authorization for entering the data specialist.</param>
     /// <returns>A restricted data specialist or null when the model must not receive this delegation.</returns>
-    public ChatClientAgent? Create(AgentPermissionSet grants, out Func<CancellationToken, Task<bool>> canDelegate)
+    public ChatClientAgent? Create(AgentPermissionSet grants, string owner, out Func<CancellationToken, Task<bool>> canDelegate)
     {
-        var tools = _toolComposer.Compose(grants, out canDelegate);
+        var tools = _toolComposer.Compose(grants, owner, out canDelegate);
         if (tools.Count == 0)
         {
             return null;

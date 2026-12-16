@@ -1,4 +1,4 @@
-import type { AgentToolPermissionsSettings } from '../models/AgentToolPermissionsSettings';
+import type { AgentToolPermissionsSettings, SaveAgentPermissionsRequest } from '../models/AgentToolPermissionsSettings';
 import { knownDeliveryValidation } from '../viewmodels/schedulePreferences';
 import type { ApiHttpClient } from '../../../shared/http/ApiHttpClient';
 import { ApiHttpError } from '../../../shared/http/ApiHttpError';
@@ -44,13 +44,14 @@ export class SettingsReadClient {
     return this.get<PreferenceValues>('/api/settings/' + path, signal, values);
   }
 
-  public async getAgentToolPermissions(signal: AbortSignal, disabledScopes?: string[], enabledWriteOperations?: string[]): Promise<AgentToolPermissionsSettings> {
-    const result = await this.get<AgentToolPermissionsSettings>('/api/settings/ai/permissions', signal,
-      disabledScopes === undefined ? undefined : { disabledScopes, enabledWriteOperations });
-    if (!Array.isArray(result.disabledScopes) || !result.disabledScopes.every((value) => typeof value === 'string')
-      || !Array.isArray(result.enabledWriteOperations) || !result.enabledWriteOperations.every((value) => typeof value === 'string')
-      || !Array.isArray(result.operations) || result.operations.some((row) => !row || typeof row.allowed !== 'boolean' || !['read', 'create', 'update', 'delete'].includes(row.kind)
-        || [row.key, row.capability, row.capabilityLabel, row.subArea, row.subAreaLabel, row.label].some((value) => typeof value !== 'string' || !value))) {
+  public async getAgentToolPermissions(signal: AbortSignal, request?: SaveAgentPermissionsRequest): Promise<AgentToolPermissionsSettings> {
+    const result = await this.get<AgentToolPermissionsSettings>('/api/settings/ai/permissions', signal, request);
+    if (!Array.isArray(result.capabilities) || result.capabilities.some(capability =>
+      typeof capability?.key !== 'string' || typeof capability.name !== 'string' || !Array.isArray(capability.subAreas) ||
+      capability.subAreas.some(area => typeof area?.key !== 'string' || typeof area.name !== 'string' ||
+        typeof area.canRead !== 'boolean' || typeof area.canWrite !== 'boolean' || !Array.isArray(area.operations) ||
+        area.operations.some(operation => typeof operation?.key !== 'string' || typeof operation.name !== 'string' ||
+          (operation.kind !== 'read' && operation.kind !== 'write') || typeof operation.isAllowed !== 'boolean')))) {
       throw new Error('Tool permissions were not returned.');
     }
     return result;

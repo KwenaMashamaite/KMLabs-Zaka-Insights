@@ -1,3 +1,5 @@
+using KMLabs.ZakaInsights.Agents.Permissions;
+using KMLabs.ZakaInsights.Agents.Permissions.Capabilities;
 using KMLabs.ZakaInsights.Application.Interfaces;
 using Microsoft.Extensions.AI;
 using System.ComponentModel;
@@ -18,19 +20,19 @@ public sealed class SavingsToolProvider : IAgentToolProvider
     }
 
     /// <inheritdoc />
-    public string ProviderName => "Savings";
+    public string CapabilityKey => SavingsCapability.Key;
 
     /// <inheritdoc />
     public IReadOnlyList<AgentTool> GetTools()
     {
         return
         [
-            new AgentTool("savings/accounts/list", AgentToolKind.Read, AIFunctionFactory.Create(GetSavingsAccountsAsync), "accounts/portfolio/list"),
-            new AgentTool("savings/movement/contributions", AgentToolKind.Read, AIFunctionFactory.Create(GetContributionsAsync), "transactions/activity/list"),
-            new AgentTool("savings/movement/transactions", AgentToolKind.Read, AIFunctionFactory.Create(GetAccountMovementsAsync), "transactions/activity/list"),
-            new AgentTool("savings/goals/view", AgentToolKind.Read, AIFunctionFactory.Create(GetGoalsAsync)),
-            new AgentTool("savings/goals/history", AgentToolKind.Read, AIFunctionFactory.Create(GetGoalsAsOfAsync), "savings/goals/view"),
-            new AgentTool("savings/goals/targets", AgentToolKind.Read, AIFunctionFactory.Create(GetTargetsAsync))
+            new AgentTool(SavingsCapability.Accounts, SavingsCapability.Operations.AccountsList, AgentPermissionKind.Read, AIFunctionFactory.Create(GetSavingsAccountsAsync), new AgentToolPermissionRequirement(AccountsCapability.Key, AccountsCapability.Portfolio, AccountsCapability.Operations.PortfolioList, AgentPermissionKind.Read)),
+            new AgentTool(SavingsCapability.Movement, SavingsCapability.Operations.MovementContributions, AgentPermissionKind.Read, AIFunctionFactory.Create(GetContributionsAsync), new AgentToolPermissionRequirement(TransactionsCapability.Key, TransactionsCapability.Activity, TransactionsCapability.Operations.ActivityList, AgentPermissionKind.Read)),
+            new AgentTool(SavingsCapability.Movement, SavingsCapability.Operations.MovementTransactions, AgentPermissionKind.Read, AIFunctionFactory.Create(GetAccountMovementsAsync), new AgentToolPermissionRequirement(TransactionsCapability.Key, TransactionsCapability.Activity, TransactionsCapability.Operations.ActivityList, AgentPermissionKind.Read)),
+            new AgentTool(SavingsCapability.Goals, SavingsCapability.Operations.GoalsView, AgentPermissionKind.Read, AIFunctionFactory.Create(GetGoalsAsync)),
+            new AgentTool(SavingsCapability.Goals, SavingsCapability.Operations.GoalsHistory, AgentPermissionKind.Read, AIFunctionFactory.Create(GetGoalsAsOfAsync), new AgentToolPermissionRequirement(SavingsCapability.Key, SavingsCapability.Goals, SavingsCapability.Operations.GoalsView, AgentPermissionKind.Read)),
+            new AgentTool(SavingsCapability.Goals, SavingsCapability.Operations.GoalsTargets, AgentPermissionKind.Read, AIFunctionFactory.Create(GetTargetsAsync))
         ];
     }
 

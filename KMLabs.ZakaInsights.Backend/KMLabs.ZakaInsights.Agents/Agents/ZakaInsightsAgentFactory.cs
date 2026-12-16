@@ -5,6 +5,7 @@ using KMLabs.ZakaInsights.Agents.Options;
 using KMLabs.ZakaInsights.Agents.Permissions;
 using KMLabs.ZakaInsights.Agents.Tools;
 using KMLabs.ZakaInsights.Application.Interfaces;
+using KMLabs.ZakaInsights.Application.Security;
 using Microsoft.Agents.AI;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Logging;
@@ -41,7 +42,8 @@ public sealed class ZakaInsightsAgentFactory
     private readonly ILoggerFactory _loggerFactory;
     private readonly TimeProvider _timeProvider;
     private readonly IServiceProvider _serviceProvider;
-    private readonly AgentPermissionService _permissions;
+    private readonly IAgentPermissionService _permissions;
+    private readonly IInteractiveAgentUserContext _currentUser;
 
     /// <summary>
     /// Creates the customer-facing coordinator factory and its specialist dependencies.
@@ -58,6 +60,7 @@ public sealed class ZakaInsightsAgentFactory
     /// <param name="timeProvider">Provides the interactive recovery backoff timer.</param>
     /// <param name="loggerFactory">The logger factory supplied to the Agent Framework pipeline.</param>
     /// <param name="serviceProvider">The scoped services available to agent middleware.</param>
+    /// <param name="currentUser">The authenticated interactive request.</param>
     /// <param name="permissions">Resolves current authenticated tool permissions before model composition.</param>
     public ZakaInsightsAgentFactory(
         IAgentChatClientFactory chatClientFactory,
@@ -72,7 +75,8 @@ public sealed class ZakaInsightsAgentFactory
         TimeProvider timeProvider,
         ILoggerFactory loggerFactory,
         IServiceProvider serviceProvider,
-        AgentPermissionService permissions)
+        IAgentPermissionService permissions,
+        IInteractiveAgentUserContext currentUser)
     {
         _chatClientFactory = chatClientFactory;
         _financialDataAgentFactory = financialDataAgentFactory;
@@ -87,6 +91,7 @@ public sealed class ZakaInsightsAgentFactory
         _timeProvider = timeProvider;
         _serviceProvider = serviceProvider;
         _permissions = permissions;
+        _currentUser = currentUser;
     }
 
     /// <summary>
@@ -99,8 +104,14 @@ public sealed class ZakaInsightsAgentFactory
     {
         var financialAdvisorEnabled = await _userSettingsService.IsFinancialAdvisorEnabledAsync(ct);
         var externalResearchEnabled = await _userSettingsService.IsExternalResearchEnabledAsync(ct);
-        var grants = await _permissions.ResolveAsync(ct);
-        var dataAgent = _financialDataAgentFactory.Create(grants, out var canDelegate);
+        var owner = _currentUser.AuthenticatedUserId;
+        if (string.IsNullOrWhiteSpace(owner))
+        {
+            throw new UnauthorizedAccessException("Financial Chat requires an authenticated account.");
+        }
+
+        var grants = await _permissions.GetPermissionSetAsync(owner, ct);
+        var dataAgent = _financialDataAgentFactory.Create(grants, owner, out var canDelegate);
         var tools = new List<AITool> { _currentDateTimeTool.Create() };
         if (dataAgent is not null)
         {

@@ -1,3 +1,5 @@
+using KMLabs.ZakaInsights.Agents.Permissions;
+using KMLabs.ZakaInsights.Agents.Permissions.Capabilities;
 using KMLabs.ZakaInsights.Application.Interfaces;
 using KMLabs.ZakaInsights.DTOs.Financial;
 using Microsoft.Extensions.AI;
@@ -24,17 +26,17 @@ public sealed class CategorizationToolProvider : IAgentToolProvider
     }
 
     /// <inheritdoc />
-    public string ProviderName => "Transaction categories";
+    public string CapabilityKey => TransactionsCapability.Key;
 
     /// <inheritdoc />
     public IReadOnlyList<AgentTool> GetTools()
     {
         return
         [
-            new AgentTool("transactions/categories/view", AgentToolKind.Read, AIFunctionFactory.Create(GetCategoriesAsync), "transactions/categories/rules"),
-            new AgentTool("transactions/categories/custom", AgentToolKind.Read, AIFunctionFactory.Create(GetCustomCategoriesAsync)),
-            new AgentTool("transactions/categories/rules", AgentToolKind.Read, AIFunctionFactory.Create(GetEffectiveRulesAsync)),
-            new AgentTool("transactions/categories/transactions", AgentToolKind.Read, AIFunctionFactory.Create(QueryCategoryTransactionsAsync), "transactions/activity/list", "transactions/activity/summaries")
+            new AgentTool(TransactionsCapability.Categories, TransactionsCapability.Operations.CategoriesView, AgentPermissionKind.Read, AIFunctionFactory.Create(GetCategoriesAsync), new AgentToolPermissionRequirement(TransactionsCapability.Key, TransactionsCapability.Categories, TransactionsCapability.Operations.CategoriesRules, AgentPermissionKind.Read)),
+            new AgentTool(TransactionsCapability.Categories, TransactionsCapability.Operations.CategoriesCustom, AgentPermissionKind.Read, AIFunctionFactory.Create(GetCustomCategoriesAsync)),
+            new AgentTool(TransactionsCapability.Categories, TransactionsCapability.Operations.CategoriesRules, AgentPermissionKind.Read, AIFunctionFactory.Create(GetEffectiveRulesAsync)),
+            new AgentTool(TransactionsCapability.Categories, TransactionsCapability.Operations.CategoriesTransactions, AgentPermissionKind.Read, AIFunctionFactory.Create(QueryCategoryTransactionsAsync), new AgentToolPermissionRequirement(TransactionsCapability.Key, TransactionsCapability.Activity, TransactionsCapability.Operations.ActivityList, AgentPermissionKind.Read), new AgentToolPermissionRequirement(TransactionsCapability.Key, TransactionsCapability.Activity, TransactionsCapability.Operations.ActivitySummaries, AgentPermissionKind.Read))
         ];
     }
 

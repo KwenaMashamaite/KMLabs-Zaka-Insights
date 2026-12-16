@@ -1,3 +1,5 @@
+using KMLabs.ZakaInsights.Agents.Permissions;
+using KMLabs.ZakaInsights.Agents.Permissions.Capabilities;
 using KMLabs.ZakaInsights.Application.Interfaces;
 using Microsoft.Extensions.AI;
 using System.ComponentModel;
@@ -18,12 +20,12 @@ public sealed class BenefitsToolProvider : IAgentToolProvider
     }
 
     /// <inheritdoc />
-    public string ProviderName => "Benefits";
+    public string CapabilityKey => BenefitsCapability.Key;
 
     /// <inheritdoc />
     public IReadOnlyList<AgentTool> GetTools()
     {
-        return [new AgentTool("benefits/petrol-card/read", AgentToolKind.Read, AIFunctionFactory.Create(GetPetrolCardsAsync))];
+        return [new AgentTool(BenefitsCapability.PetrolCard, BenefitsCapability.Operations.PetrolCardRead, AgentPermissionKind.Read, AIFunctionFactory.Create(GetPetrolCardsAsync))];
     }
 
     [Description("Gets all employer petrol-card benefits, company limits, imported statement periods, transactions, litres, and costs for the user.")]

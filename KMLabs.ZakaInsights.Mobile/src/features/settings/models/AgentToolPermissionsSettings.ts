@@ -1,16 +1,39 @@
-export interface AgentToolPermissionOperation {
+export interface AgentOperationPermission {
   key: string;
-  capability: string;
-  capabilityLabel: string;
-  subArea: string;
-  subAreaLabel: string;
-  label: string;
-  allowed: boolean;
-  kind: 'read' | 'create' | 'update' | 'delete';
+  name: string;
+  description: string;
+  kind: 'read' | 'write';
+  isSupported: boolean;
+  isAllowed: boolean;
+  isConfigured: boolean;
+  isEffective: boolean;
+}
+
+export interface AgentSubAreaPermission {
+  key: string;
+  name: string;
+  description: string;
+  supportsRead: boolean;
+  supportsWrite: boolean;
+  canRead: boolean;
+  canWrite: boolean;
+  operations: AgentOperationPermission[];
+}
+
+export interface AgentCapabilityPermission {
+  key: string;
+  name: string;
+  description: string;
+  accessLevel: string;
+  subAreas: AgentSubAreaPermission[];
 }
 
 export interface AgentToolPermissionsSettings {
-  disabledScopes: string[];
-  enabledWriteOperations: string[];
-  operations: AgentToolPermissionOperation[];
+  capabilities: AgentCapabilityPermission[];
+}
+
+export interface SaveAgentPermissionsRequest {
+  capabilities: { key: string; subAreas: {
+    key: string; canRead: boolean; canWrite: boolean; operations: { key: string; isAllowed: boolean }[];
+  }[] }[];
 }
