@@ -1,9 +1,12 @@
 import type { SettingsSectionId } from '../../settings/models/SettingsSectionId';
 
+import type { TransactionFilterState } from '../../transactions/models/TransactionFilterState';
+
 export type MoreStackParamList = {
   Uploads: undefined;
   Salary: undefined;
   Insights: undefined;
+  InsightsScope: { filter: TransactionFilterState };
   Settings: undefined;
   Reports: undefined;
   BudgetReportHistory: undefined;
