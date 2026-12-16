@@ -2,8 +2,9 @@ export type MoreDestinationId = 'salary' | 'uploads' | 'insights' | 'settings' |
 export type MoreMenuAction = MoreDestinationId | 'signout';
 export type MoreMenuOptionId = MoreMenuAction | 'preferences';
 
-export type MoreMenuOption =
-  | { id: MoreDestinationId; label: string; description?: string; kind: 'destination' }
-  | { id: 'preferences'; label: string; kind: 'group' }
-  | { id: 'signout'; label: string; kind: 'action' }
-  | { id: MoreMenuOptionId; label: string; kind: 'unavailable' };
+export type MoreMenuOption = { label: string; description: string } & (
+  | { id: MoreDestinationId; kind: 'destination' }
+  | { id: 'preferences'; kind: 'group' }
+  | { id: 'signout'; kind: 'action' }
+  | { id: MoreMenuOptionId; kind: 'unavailable' }
+);
