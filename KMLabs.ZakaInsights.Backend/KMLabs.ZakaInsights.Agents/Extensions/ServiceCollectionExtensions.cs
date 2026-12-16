@@ -85,7 +85,10 @@ namespace KMLabs.ZakaInsights.Agents.Extensions
 
             services.AddScoped<IChatHistoryService, ChatHistoryService>();
             services.Configure<ChatContextOptions>(configuration.GetSection(ChatContextOptions.SectionName));
-            services.AddSingleton<IChatContextStrategy, SlidingWindowChatContextStrategy>();
+            services.AddSingleton<SlidingWindowChatContextStrategy>();
+            services.AddSingleton<IChatContextStrategy>(provider => provider.GetRequiredService<SlidingWindowChatContextStrategy>());
+            services.AddScoped<IChatContextCheckpointStore, ChatContextCheckpointStore>();
+            services.AddScoped<IChatContextStrategy, RollingSummaryChatContextStrategy>();
             services.AddScoped<ChatContextManager>();
             services.AddScoped<SessionChatHistoryProvider>();
             services.AddScoped<FinancialChatActivity>();
