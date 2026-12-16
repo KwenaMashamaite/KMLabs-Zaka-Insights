@@ -1,5 +1,6 @@
 @page "/register"
 @attribute [AllowAnonymous]
+@using KMLabs.ZakaInsights.Web.Features.Privacy.Components
 
 <PageTitle>ZakaInsights | Register</PageTitle>
 
@@ -60,6 +61,8 @@
             </form>
             <div id="register-google-button" class="google-auth-button"></div>
         }
+
+        <PrivacyPolicyLink Registration="true" />
 
         <p class="auth-secondary">
             Already have an account? <a href="/login">Sign in</a>.

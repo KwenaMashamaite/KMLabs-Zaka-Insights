@@ -1,0 +1,88 @@
+.privacy-disclosure {
+    color: var(--app-muted);
+    margin: 0;
+    line-height: 1.5;
+}
+
+.privacy-disclosure a,
+.privacy-dialog-body a {
+    color: var(--app-text);
+    text-decoration: underline;
+    text-underline-offset: .16em;
+    overflow-wrap: anywhere;
+}
+
+.privacy-dialog {
+    width: min(42rem, calc(100% - 2rem));
+    max-height: min(46rem, calc(100dvh - 2rem));
+    padding: 0;
+    border: 1px solid var(--app-border);
+    border-radius: 1rem;
+    color: var(--app-text);
+    background: var(--app-surface);
+    overflow: hidden;
+}
+
+.privacy-dialog[open] {
+    display: flex;
+    flex-direction: column;
+}
+
+.privacy-dialog::backdrop {
+    background: rgb(0 0 0 / 55%);
+}
+
+.privacy-dialog-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: start;
+    justify-content: space-between;
+    gap: .75rem;
+    padding: 1rem 1.25rem;
+    border-bottom: 1px solid var(--app-border);
+}
+
+.privacy-dialog-header h2,
+.privacy-dialog-body h3 {
+    margin: 0 0 .35rem;
+}
+
+.privacy-dialog-header p,
+.privacy-dialog-body p {
+    margin: 0;
+    line-height: 1.55;
+}
+
+.privacy-dialog-header p {
+    color: var(--app-muted);
+}
+
+.privacy-dialog-header button {
+    color: var(--app-text);
+    background: var(--app-surface-soft);
+    border: 1px solid var(--app-border);
+    border-radius: .5rem;
+    min-height: 2.75rem;
+    padding: .45rem .9rem;
+}
+
+.privacy-dialog-body {
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 1rem 1.25rem 1.25rem;
+}
+
+.privacy-dialog-body section {
+    margin-bottom: 1rem;
+}
+
+.privacy-dialog :focus-visible,
+.privacy-disclosure :focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 2px;
+}
+
+.privacy-dialog-body:focus-visible {
+    outline-offset: -3px;
+}
