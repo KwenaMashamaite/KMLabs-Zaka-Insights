@@ -107,11 +107,13 @@ namespace KMLabs.ZakaInsights.Agents.Services
 
             _approvals.BeginTurn(_historyProvider.GetSessionId(session));
             await _activity.ReportAsync(FinancialChatActivityStage.Working, ct);
-            if (await _publicWebSearch.SearchIfRequestedAsync(message, images.Count > 0, ct) is { } publicAnswer)
+            var directReply = FinancialChatIdentityReply.Create(message, images.Count > 0) ??
+                await _publicWebSearch.SearchIfRequestedAsync(message, images.Count > 0, ct);
+            if (directReply is not null)
             {
                 await _activity.ReportAsync(FinancialChatActivityStage.PreparingReply, ct);
-                await _historyProvider.StoreTranscriptTurnAsync(session, message, images, publicAnswer, ct);
-                return new AgentChatResponse(_historyProvider.GetSessionId(session), publicAnswer, null, null);
+                await _historyProvider.StoreTranscriptTurnAsync(session, message, images, directReply, ct);
+                return new AgentChatResponse(_historyProvider.GetSessionId(session), directReply, null, null);
             }
 
             var result = await agent.RunAsync<FinancialChatResponse>(

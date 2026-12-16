@@ -1,3 +1,4 @@
+import { financialChatProductName } from '../models/financialChatIdentity';
 import { canPasteChatImage, pasteChatImage } from '../services/pasteChatImage';
 import { useFocusEffect } from '@react-navigation/native';
 import { LegacyAssistantText } from './LegacyAssistantText';
@@ -41,6 +42,16 @@ export function FinancialChatView({ client, onBack, onRelated, onOpenRecord }: {
   onOpenRecord?: (destination: FinancialChatRecordDestination) => Promise<boolean> }) {
   const { colors } = useAppTheme();
   const [showActivity, setShowActivity] = useState(false);
+  const [assistantName, setAssistantName] = useState(financialChatProductName);
+
+  useEffect(() => {
+    const request = new AbortController();
+    setAssistantName(financialChatProductName);
+    void client.getIdentity(request.signal).then((name) => {
+      if (!request.signal.aborted) setAssistantName(name);
+    }).catch(() => {});
+    return () => request.abort();
+  }, [client]);
   const showActivityRef = useRef(false);
   const conversation = useMemo(() => new FinancialConversation((prompt, session, signal, attachments, onActivity) =>
     showActivityRef.current && onActivity
@@ -308,7 +319,7 @@ export function FinancialChatView({ client, onBack, onRelated, onOpenRecord }: {
             onPress={() => setAttachOpen(true)} />
           {dictationSeconds !== null ? <ChatIconButton label="Record voice message" icon="microphone" disabled={waiting || needsAction || picking}
             onPress={() => { dictationStartImages.current = [...currentImages.current]; setDictationOpen(true); }} /> : null}
-          <View style={styles.input}><TextField accessibilityLabel="Message" placeholder="Ask ZakaInsights…" value={draft} multiline
+          <View style={styles.input}><TextField accessibilityLabel="Message" placeholder={`Ask ${assistantName} a question…`} value={draft} multiline
             disabled={waiting || needsAction} onChangeText={(text) => { ++openingIntent.current; currentDraft.current = text; setDraft(text); }} inputStyle={styles.textInput} /></View>
           <ChatIconButton label={waiting ? 'Stop response' : 'Send message'} icon={waiting ? 'stop' : 'arrow-up'} primary
             disabled={!waiting && ((!draft.trim() && !images.length) || needsAction || picking)} onPress={waiting ? conversation.stop : send} />
@@ -317,7 +328,7 @@ export function FinancialChatView({ client, onBack, onRelated, onOpenRecord }: {
         keyboardShouldPersistTaps="handled" onContentSizeChange={() => { if (turns.length) scroll.current?.scrollToEnd(); }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm }}>
           <Text style={[typography.caption, { color: colors.muted }]}>Show assistant activity</Text>
-          <Toggle accessibilityLabel="Show assistant activity" accessibilityHint="Show what Financial chat is checking as it responds"
+          <Toggle accessibilityLabel="Show assistant activity" accessibilityHint={`Show what ${assistantName} is checking as it responds`}
             value={showActivity} onValueChange={toggleActivity} />
         </View>
         {openingChat ? <FeedbackNotice title="Opening Financial chat…" tone="info" compact /> : null}
@@ -331,7 +342,7 @@ export function FinancialChatView({ client, onBack, onRelated, onOpenRecord }: {
         {!turns.length ? <View style={styles.stack}>
           <ControlIcon name="chat" color={colors.muted} />
           <Text accessibilityRole="header" style={[typography.contentHeading, { color: colors.text }]}>What would you like to know?</Text>
-          <Text style={[typography.body, { color: colors.muted }]}>Ask about your transactions, budgets or month-to-month patterns.</Text>
+          <Text style={[typography.body, { color: colors.muted }]}>Ask {assistantName} about your accounts, spending, transactions, or financial patterns.</Text>
           {prompts.map((prompt) => <SheetAction key={prompt} label={prompt} icon="chat" onPress={() => { ++openingIntent.current; currentDraft.current = prompt; setDraft(prompt); }} />)}
         </View> : null}
         {turns.map((turn) => <View key={turn.id} style={styles.stack}>
@@ -345,7 +356,7 @@ export function FinancialChatView({ client, onBack, onRelated, onOpenRecord }: {
                   accessibilityIgnoresInvertColors style={styles.thumbnail} />
               </Pressable> : <Text key={i} style={[typography.caption, { color: colors.muted }]}>{name} · Preview unavailable</Text>;
             })}</Panel> : null}
-          {turn.state === 'answered' && turn.response ? <StructuredChatAnswer answer={turn.response} onOpen={onRelated} onOpenRecord={onOpenRecord} /> : null}
+          {turn.state === 'answered' && turn.response ? <StructuredChatAnswer assistantName={assistantName} answer={turn.response} onOpen={onRelated} onOpenRecord={onOpenRecord} /> : null}
           {turn.id === last?.id && turn.approval ? <Panel style={styles.stack}>
             <FeedbackNotice title={turn.approval.operation} message={turn.approval.target} tone="warning" />
             {turn.approval.changes.map((change, index) => <Text key={index} style={[typography.body, { color: colors.text }]}>{change}</Text>)}

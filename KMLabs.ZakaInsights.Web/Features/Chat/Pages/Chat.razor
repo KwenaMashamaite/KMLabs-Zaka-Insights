@@ -10,7 +10,7 @@
     var isConversationEmpty = Conversation.Messages.Count == 0;
 }
 
-<section class="chat-page" aria-label="ZakaInsights financial assistant">
+<section class="chat-page" aria-label="@($"{FinancialChatIdentity.Current.DisplayName} financial assistant")">
     <div class="chat-shell @(_persistentHistoryEnabled ? "with-history" : null)">
     @if (_persistentHistoryEnabled)
     {
@@ -162,7 +162,7 @@
             <div class="chat-empty-state">
                 <span class="chat-assistant-mark large" aria-hidden="true">Z</span>
                 <h1>What would you like to know?</h1>
-                <p>Ask about your accounts, spending, transactions, or financial patterns.</p>
+                <p>Ask @(FinancialChatIdentity.Current.DisplayName) about your accounts, spending, transactions, or financial patterns.</p>
             </div>
         }
         else
@@ -179,7 +179,7 @@
                         <div class="chat-bubble @(message.IsUser ? "user" : "assistant")">
                             @if (!message.IsUser && message.IsPending)
                             {
-                                <span class="chat-typing" aria-label="ZakaInsights is responding">
+                                <span class="chat-typing" aria-label="@($"{FinancialChatIdentity.Current.DisplayName} is responding")">
                                     <i></i><i></i><i></i>
                                 </span>
                             }
@@ -353,7 +353,7 @@
                 <MudTextField T="string"
                               @bind-Value="_draftMessage"
                               InputId="chat-message-input"
-                              Placeholder="@(isConversationEmpty ? "Ask ZakaInsights a question…" : "Ask a follow-up…")"
+                              Placeholder="@(isConversationEmpty ? $"Ask {FinancialChatIdentity.Current.DisplayName} a question…" : "Ask a follow-up…")"
                               Variant="Variant.Outlined"
                               Margin="Margin.Dense"
                               Immediate="true"

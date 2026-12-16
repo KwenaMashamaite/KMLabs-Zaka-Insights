@@ -1,3 +1,4 @@
+using KMLabs.ZakaInsights.DTOs.Agent;
 using KMLabs.ZakaInsights.Agents.Services;
 using KMLabs.ZakaInsights.Agents.Clients;
 using KMLabs.ZakaInsights.Agents.History;
@@ -158,7 +159,8 @@ public sealed class ZakaInsightsAgentFactory
                 $"- The configured customer market is {_externalResearchOptions.Market}, and its currency is {_externalResearchOptions.CurrencyCode}.";
         }
 
-        var effectiveInstructions = $"{Instructions}\n\n{financialGuidanceInstructions}\n\n{externalResearchInstructions}\n\n{AgentRunContext.InstructionsForCurrentRun()}";
+        var effectiveInstructions = $"Your public assistant name is {FinancialChatIdentity.Current.DisplayName}. " +
+            $"When asked your name or who you are, identify yourself by that name.\n\n{Instructions}\n\n{financialGuidanceInstructions}\n\n{externalResearchInstructions}\n\n{AgentRunContext.InstructionsForCurrentRun()}";
 
         var chatClient = new RecoveringFinancialChatClient(
             _chatClientFactory.CreateInteractive(), activeUserMessage, _timeProvider, _logger);

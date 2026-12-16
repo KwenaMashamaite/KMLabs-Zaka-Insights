@@ -401,6 +401,11 @@ namespace KMLabs.ZakaInsights.Api.Controllers
             }
         }
 
+        /// <summary>Gets the public identity presented in Financial Chat.</summary>
+        /// <returns>The approved display name or the current product name.</returns>
+        [HttpGet("identity")]
+        public ActionResult<FinancialChatIdentity> GetIdentity() => Ok(FinancialChatIdentity.Current);
+
         private IDisposable BeginOrigin()
         {
             var header = Request.Headers[AgentRunContext.Header];

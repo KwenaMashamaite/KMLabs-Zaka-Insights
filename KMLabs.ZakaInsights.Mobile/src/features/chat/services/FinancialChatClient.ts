@@ -1,3 +1,4 @@
+import { financialChatProductName, readFinancialChatIdentity } from '../models/financialChatIdentity';
 import { financialWriteDestinations } from '../viewmodels/structuredAnswer';
 import { savedChatTitle, validSavedSummary } from '../viewmodels/savedFinancialChat';
 import type { SavedFinancialChat, SavedFinancialChatSummary } from '../models/SavedFinancialChat';
@@ -11,6 +12,16 @@ import type { GroupDecisionResult } from '../models/FinancialWriteApprovalGroup'
 
 export class FinancialChatClient {
   public constructor(private readonly http: Pick<ApiHttpClient, 'request' | 'requestJsonLines' | 'requestAudio'>) {}
+
+  public async getIdentity(signal: AbortSignal): Promise<string> {
+    const result = await this.http.request('/api/agent/identity', 'GET', undefined, signal);
+    if (!result.ok) return financialChatProductName;
+    try {
+      return readFinancialChatIdentity(JSON.parse(result.body.replace(/^\uFEFF/, '')));
+    } catch {
+      return financialChatProductName;
+    }
+  }
 
   public async send(message: string, sessionId: string | null, signal: AbortSignal, images: ChatAttachment[] = []): Promise<FinancialChatReply> {
     const result = await this.http.request('/api/agent/chat', 'POST', { message, sessionId, images }, signal);
