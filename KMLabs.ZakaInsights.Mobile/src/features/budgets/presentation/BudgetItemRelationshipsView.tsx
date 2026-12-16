@@ -10,6 +10,7 @@ import { spacing, typography } from '../../../theme/layoutTokens';
 import { descriptionMatchTypes } from '../models/DescriptionMatchType';
 import { formatCurrency, formatLongMonth } from '../viewmodels/budgetFormatting';
 import { BudgetStackParamList } from './BudgetNavigation';
+import { BudgetItemIcon } from './components/BudgetItemIcon';
 
 export function BudgetItemRelationshipsView({ route, navigation }: NativeStackScreenProps<BudgetStackParamList, 'BudgetItemRelationships'>) {
   const { colors } = useAppTheme();
@@ -18,7 +19,7 @@ export function BudgetItemRelationshipsView({ route, navigation }: NativeStackSc
   const related = (id: number | null | undefined, title: string, description: string) => {
     const record = items.find((candidate) => candidate.id === id);
     return (
-      <SheetAction icon="budgets" label={title} hint={description} onPress={() => {
+      <SheetAction leading={<BudgetItemIcon icon={record?.icon} size={36} />} label={title} hint={description} onPress={() => {
         if (record) navigation.push('BudgetItemDetail', { budget, budgetItem: record });
         else navigation.push('BudgetReference', { title, subtitle: 'Related budget item', facts: [{ label: 'Relationship', value: description }] });
       }} />

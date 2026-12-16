@@ -24,10 +24,13 @@ import { CreateBudgetRuleRequest } from '../models/CreateBudgetRuleRequest';
 import { IBudgetsApiClient } from '../services/IBudgetsApiClient';
 import { formatCurrency, formatDayMonth, formatLongMonth } from '../viewmodels/budgetFormatting';
 import { applyComponentTreatment, ComponentTreatment } from '../viewmodels/budgetItemFormRules';
-import { budgetIconOptions, useBudgetItemFormViewModel } from '../viewmodels/useBudgetItemFormViewModel';
+import { resolveBudgetIcon } from '../viewmodels/budgetIconCatalog';
+import { useBudgetItemFormViewModel } from '../viewmodels/useBudgetItemFormViewModel';
 import { getBudgetKey } from '../viewmodels/useBudgetsOverviewViewModel';
 import { BudgetStackParamList } from './BudgetNavigation';
 import { BudgetChoiceSheet } from './components/BudgetChoiceSheet';
+import { BudgetIconPicker } from './components/BudgetIconPicker';
+import { BudgetItemIcon } from './components/BudgetItemIcon';
 import { BudgetItemDatePicker } from './components/BudgetItemDatePicker';
 import { BudgetRuleSheet } from './components/BudgetRuleSheet';
 
@@ -144,8 +147,13 @@ export function BudgetItemFormView({ budget, budgetItem, client, items, navigati
               <SelectField label="From date" value={formatDayMonth(model.fromDate)} disabled={isSaving} onPress={() => setOverlay('from')} />
               <SelectField label="To date" value={formatDayMonth(model.toDate)} disabled={isSaving} onPress={() => setOverlay('to')} />
               {model.datesError ? <FeedbackNotice title={model.datesError} compact /> : null}
-              <SelectField label="Icon" value={budgetIconOptions.find(({ key }) => key === model.icon)?.label ?? model.icon}
-                disabled={isSaving} onPress={() => setOverlay('icon')} />
+              <View style={styles.actions}>
+                <BudgetItemIcon icon={model.icon} size={44} />
+                <View style={styles.fill}>
+                  <SelectField label="Icon" value={resolveBudgetIcon(model.icon).label} disabled={isSaving}
+                    expanded={overlay === 'icon'} onPress={() => setOverlay('icon')} />
+                </View>
+              </View>
               <ToggleRow label="Minimum amount target" description="Off means this amount is a maximum limit."
                 enabled={model.isMinimumAmount} disabled={isSaving} onChange={model.setIsMinimumAmount} />
               <ToggleRow label="Recurring budget item" description="Add this item to the next salary month."
@@ -179,7 +187,7 @@ export function BudgetItemFormView({ budget, budgetItem, client, items, navigati
           ) : (
             <View style={styles.stack}>
               {model.availableComponents.length ? model.availableComponents.map((component) => (
-                <SheetAction key={component.id} icon="budgets" label={component.name}
+                <SheetAction key={component.id} leading={<BudgetItemIcon icon={component.icon} size={36} />} label={component.name}
                   hint={`${formatCurrency(component.amount)} · ${{ include: 'Included', exclude: 'Excluded', neither: 'Not selected' }[currentTreatment(component.id)]}`}
                   onPress={() => { setComponentId(component.id); setOverlay('component'); }} />
               )) : <FeedbackNotice title="No other budget items" message="There are no eligible components for this budget item." tone="info" variant="panel" />}
@@ -192,9 +200,7 @@ export function BudgetItemFormView({ budget, budgetItem, client, items, navigati
           )}
         </LoadBoundary>
       )}
-      {overlay === 'icon' ? <BudgetChoiceSheet title="Choose an icon" searchable options={budgetIconOptions.map(({ key }) => key)}
-        labelFor={(key) => { const option = budgetIconOptions.find((item) => item.key === key); return option ? `${option.glyph}  ${option.label}` : key; }}
-        selected={model.icon} onSelect={model.setIcon} onClose={close} /> : null}
+      {overlay === 'icon' ? <BudgetIconPicker selected={model.icon} onSelect={model.setIcon} onClose={close} /> : null}
       {overlay === 'category' ? <BudgetChoiceSheet title="Choose category" searchable options={[0, ...model.categories.map(({ id }) => id)]}
         labelFor={(id) => id === 0 ? 'None' : model.categories.find((entry) => entry.id === id)?.name ?? String(id)}
         selected={model.categoryId ?? 0} onSelect={(id) => model.setCategoryId(id || null)} onClose={close} /> : null}

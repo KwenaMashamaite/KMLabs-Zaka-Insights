@@ -1,9 +1,8 @@
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { useLoadBoundary } from '../../../shared/feedback/useLoadBoundary';
 import { resolveBudgetAmount, roundBudgetAmount, validateItemDates } from './budgetItemFormRules';
 import { Budget } from '../models/Budget';
 import { BudgetAmountEntryMode } from '../models/BudgetAmountEntryMode';
-import { BudgetIconOption } from '../models/BudgetIconOption';
 import { BudgetItem } from '../models/BudgetItem';
 import { BudgetRule } from '../models/BudgetRule';
 import { BudgetRuleOptions } from '../models/BudgetRuleOptions';
@@ -13,19 +12,7 @@ import { DescriptionMatchType } from '../models/DescriptionMatchType';
 import { BudgetTransactionCategory } from '../models/BudgetTransactionCategory';
 import { IBudgetsApiClient } from '../services/IBudgetsApiClient';
 import { monthInputDate } from './budgetFormatting';
-
-export const budgetIconOptions: BudgetIconOption[] = [
-  { glyph: '⌂', key: 'home', label: 'Home' },
-  { glyph: '▣', key: 'budget', label: 'Budget' },
-  { glyph: '▤', key: 'groceries', label: 'Groceries' },
-  { glyph: '▥', key: 'transportation', label: 'Transportation' },
-  { glyph: '◈', key: 'entertainment', label: 'Entertainment' },
-  { glyph: '◇', key: 'healthcare', label: 'Healthcare' },
-  { glyph: '✦', key: 'savings', label: 'Savings' },
-  { glyph: '▦', key: 'phone', label: 'Phone' },
-  { glyph: '◌', key: 'family', label: 'Family' },
-  { glyph: '◆', key: 'shopping', label: 'Shopping' },
-];
+import { defaultBudgetIconKey } from './budgetIconCatalog';
 
 export function useBudgetItemFormViewModel(client: IBudgetsApiClient, budget: Budget, availableItems: BudgetItem[], initialItem?: BudgetItem) {
   const [name, setName] = useState(initialItem?.name ?? '');
@@ -34,8 +21,7 @@ export function useBudgetItemFormViewModel(client: IBudgetsApiClient, budget: Bu
   const [amountEntryMode, setAmountEntryMode] = useState<BudgetAmountEntryMode>('amount');
   const [fromDate, setFromDate] = useState(initialItem?.fromDate?.slice(0, 10) ?? budget.periodStartDate.slice(0, 10));
   const [toDate, setToDate] = useState(initialItem?.toDate?.slice(0, 10) ?? budget.periodEndDate.slice(0, 10));
-  const [icon, setIcon] = useState(initialItem?.icon || 'budget');
-  const [iconSearch, setIconSearch] = useState('');
+  const [icon, setIcon] = useState(initialItem?.icon || defaultBudgetIconKey);
   const [isMinimumAmount, setIsMinimumAmount] = useState(initialItem?.isMinimumAmount ?? false);
   const [isRecurring, setIsRecurring] = useState(initialItem?.isRecurring ?? false);
   const [categoryId, setCategoryId] = useState<number | null>(initialItem?.transactionCategoryId ?? null);
@@ -68,7 +54,6 @@ export function useBudgetItemFormViewModel(client: IBudgetsApiClient, budget: Bu
     return option.descriptionsByCategory.filter((group) => group.category.toLowerCase() === ruleCategory.toLowerCase()).flatMap((group) => group.descriptions);
   }));
 
-  const filteredIcons = useMemo(() => budgetIconOptions.filter((option) => option.label.toLowerCase().includes(iconSearch.trim().toLowerCase())), [iconSearch]);
 
   const resolvedAmount = resolveBudgetAmount(amountEntryMode, amount, percentage, budget.availableAmount);
   const selectedComponentTotal = roundBudgetAmount(availableItems.filter((item) => componentBudgetIds.includes(item.id)).reduce((total, item) => total + item.amount, 0));
@@ -196,10 +181,8 @@ export function useBudgetItemFormViewModel(client: IBudgetsApiClient, budget: Bu
     excludedComponentBudgetItemIds,
     filteredCategories,
     filteredDescriptions,
-    filteredIcons,
     fromDate,
     icon,
-    iconSearch,
     options,
     readOnly,
     resetRule,
@@ -229,7 +212,6 @@ export function useBudgetItemFormViewModel(client: IBudgetsApiClient, budget: Bu
     setExcludedComponentBudgetItemIds,
     setFromDate,
     setIcon,
-    setIconSearch,
     setIsMinimumAmount,
     setIsRecurring,
     setName,
