@@ -1,40 +1,53 @@
-import { ActionButton, SettingRow, SettingsGroup, SettingsNotice, Toggle } from 'kmlabs.components.reactnative';
-import { SettingsPanelFrame } from './SettingsPanelFrame';
-import type { InformationDocument } from 'kmlabs.components.reactnative';
-import { settingsHelp } from './SettingsInformation';
-import { informationNote, toggleHelp } from './SettingsHelpFormats';
-import { ErrorNotice } from '../../../shared/feedback/ErrorNotice';
-import { toAppError } from '../../../shared/errors/errors';
-import type { AppError } from '../../../shared/errors/AppError';
+import { SearchField, StateMessage } from 'kmlabs.components.reactnative';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
+import { ErrorNotice } from '../../../shared/feedback/ErrorNotice';
 import { LoadBoundary } from '../../../shared/feedback/LoadBoundary';
 import { useLoadBoundary } from '../../../shared/feedback/useLoadBoundary';
-import type { AgentSubAreaPermission } from '../models/AgentToolPermissionsSettings';
+import { toAppError } from '../../../shared/errors/errors';
+import type { AppError } from '../../../shared/errors/AppError';
+import { useAppTheme } from '../../../theme/AppThemeProvider';
+import { spacing, typography } from '../../../theme/layoutTokens';
+import type { SaveAgentPermissionsRequest } from '../models/AgentToolPermissionsSettings';
 import type { SettingsReadClient } from '../services/SettingsReadClient';
+import { matchesPermissions, operationPermissionChange, parentPermissionChange } from '../viewmodels/agentPermissionPresentation';
+import { PermissionCapabilityCard } from './PermissionCapabilityCard';
+import { PermissionConfigurationSheet } from './PermissionConfigurationSheet';
+import { SettingsPanelFrame } from './SettingsPanelFrame';
+import { settingsHelp } from './SettingsInformation';
 
 export function AgentToolPermissionsView({ client, onBack }: { client: SettingsReadClient; onBack: () => void }) {
+  const { colors } = useAppTheme();
   const request = useRef<AbortController | undefined>(undefined);
-  const [open, setOpen] = useState('');
+  const [configuredKey, setConfiguredKey] = useState<string>();
+  const [query, setQuery] = useState('');
   const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState(false);
   const [error, setError] = useState<AppError>();
   const load = useCallback((signal: AbortSignal) => client.getAgentToolPermissions(signal), [client]);
   const state = useLoadBoundary('agent-tool-permissions', load);
-  const refresh = () => { if (!request.current) { setError(undefined); void state.refresh(); } };
-  useEffect(() => () => request.current?.abort(), []);
 
-  async function save(capability: string, area: AgentSubAreaPermission,
-    change: { canRead?: boolean; canWrite?: boolean; operation?: { key: string; isAllowed: boolean } }) {
-    if (request.current || !state.data || state.failure) return;
+  const refresh = async () => {
+    if (request.current) return;
+    setSaved(false);
+    setError(undefined);
+    await state.refresh();
+  };
+  useEffect(() => () => request.current?.abort(), [client]);
+
+  async function save(change: SaveAgentPermissionsRequest['capabilities'][number] | undefined) {
+    if (!change || request.current || !state.data || state.failure || state.activity !== 'idle') return;
     const controller = new AbortController();
     request.current = controller;
     setSaving(true);
+    setSaved(false);
     setError(undefined);
     try {
-      const result = await client.getAgentToolPermissions(controller.signal, { capabilities: [{ key: capability, subAreas: [{
-        key: area.key, canRead: change.canRead ?? area.canRead, canWrite: change.canWrite ?? area.canWrite,
-        operations: change.operation ? [change.operation] : [],
-      }] }] });
-      if (!controller.signal.aborted) state.updateData(() => result);
+      const result = await client.getAgentToolPermissions(controller.signal, { capabilities: [change] });
+      if (!controller.signal.aborted) {
+        state.updateData(() => result);
+        setSaved(true);
+      }
     } catch (cause) {
       if (!controller.signal.aborted) setError(toAppError(cause));
     } finally {
@@ -43,44 +56,40 @@ export function AgentToolPermissionsView({ client, onBack }: { client: SettingsR
     }
   }
 
-  const row = (label: string, value: boolean, onChange: (value: boolean) => void, blocked = false, hint?: string, information?: InformationDocument) => (
-    <SettingRow key={label} label={label} hint={hint} information={information}>
-      <Toggle accessibilityLabel={label} value={value}
-        disabled={saving || blocked || !!state.failure || !!error} onValueChange={onChange} />
-    </SettingRow>
-  );
+  const capabilities = state.data?.capabilities ?? [];
+  const configured = capabilities.find(({ key }) => key === configuredKey);
+  const filtered = capabilities.filter((capability) => matchesPermissions(capability, query));
+  const disabled = saving || state.activity !== 'idle' || !!state.failure || !!error;
+  const saveNotice = error ? <ErrorNotice error={error} title="Couldn’t save permissions" retained
+    detail="Refresh to review the current permissions before trying again." onRetry={() => void refresh()} /> : null;
 
-  return <SettingsPanelFrame blocked={saving} title="Chat tool permissions" description="Choose what the chat assistant can see and do." icon="lock"
-    information={settingsHelp.permissions} status={saving ? 'Saving…' : undefined} onBack={onBack}
-    refresh={saving ? undefined : async () => { setError(undefined); await state.refresh(); }}>
-    <SettingsNotice text="Read and Write apply to each area. You can turn off individual operations underneath them." />
-    {error ? <ErrorNotice error={error} title="Couldn’t save permissions" detail="Review the current permissions before trying again." /> : null}
-    <LoadBoundary state={state} loadingLabel="Loading chat tool permissions" failureTitle="Tool permissions unavailable"
-      empty={!state.data?.capabilities.length} emptyTitle="No tool permissions"
-      emptyMessage="No financial tool controls are available." onRetry={refresh}>
-      {state.data?.capabilities.map(capability => <SettingsGroup key={capability.key} title={capability.name} description={capability.description ?? ''}>
-        <ActionButton label={open === capability.key ? 'Hide permissions' : 'Show permissions'} variant="text"
-          onPress={() => setOpen(open === capability.key ? '' : capability.key)} />
-        {open === capability.key ? capability.subAreas.map(area => <SettingsGroup key={area.key} title={area.name} description="Choose available operations for this area.">
-          {area.supportsRead ? row('Read ' + area.name, area.canRead, canRead => { void save(capability.key, area, { canRead }); },
-            false, undefined, toggleHelp('read access', 'Control whether Financial Chat can view information in this area.',
-              'The assistant can use permitted read operations in this area to answer questions.',
-              'All read operations in this area are blocked.')) : null}
-          {area.supportsWrite ? row('Write ' + area.name, area.canWrite, canWrite => { void save(capability.key, area, { canWrite }); },
-            false, undefined, toggleHelp('write access', 'Control whether Financial Chat can make changes in this area.',
-              'The assistant can perform permitted write operations when you ask. Any required approvals still apply.',
-              'All write operations in this area are blocked.')) : null}
-          {area.operations.filter(operation => operation.isSupported).map(operation => {
-            const parent = operation.kind === 'read' ? area.canRead : area.canWrite;
-            return row(operation.name, parent && operation.isAllowed, isAllowed => { void save(capability.key, area,
-              { operation: { key: operation.key, isAllowed } }); }, !parent, operation.description,
-              toggleHelp(operation.name, operation.description || 'Control access to this specific action.',
-                'Allow this operation when its parent permission is enabled.',
-                'Block this operation even when its parent permission is enabled.',
-                [informationNote('Permission hierarchy', 'This setting cannot override a disabled parent or bypass required approvals.')]));
-          })}
-        </SettingsGroup>) : null}
-      </SettingsGroup>)}
-    </LoadBoundary>
+  return <SettingsPanelFrame blocked={saving} title="AI Chat permissions"
+    description="Control what the AI assistant can view and do within the application." icon="lock"
+    information={settingsHelp.permissions} status={saving ? 'Saving…' : saved ? 'Saved' : undefined}
+    onBack={saving ? undefined : onBack} refresh={refresh}
+    belowSection={
+      <LoadBoundary state={state} loadingLabel="Loading chat tool permissions" failureTitle="Tool permissions unavailable"
+        empty={!capabilities.length} emptyTitle="No tool permissions"
+        emptyMessage="No financial tool controls are available." onRetry={() => void refresh()}>
+        {filtered.map((capability) => <PermissionCapabilityCard key={capability.key} capability={capability}
+          disabled={disabled} onConfigure={() => setConfiguredKey(capability.key)}
+          onChange={(kind, allowed) => void save(parentPermissionChange(capability, kind, allowed))} />)}
+      </LoadBoundary>
+    }>
+    {!configured ? saveNotice : null}
+    <Text style={[typography.body, { color: colors.muted }]}>
+      Permissions are granted per functionality and sub-area. Open Configure sub-areas to restrict individual operations.
+    </Text>
+    <View style={styles.search}>
+      <SearchField placeholder="Search permissions" value={query} onChangeText={setQuery} />
+      {query.trim() && capabilities.length && !filtered.length
+        ? <StateMessage text={`No permissions matched “${query.trim()}”.`} /> : null}
+    </View>
+    {configured ? <PermissionConfigurationSheet key={configured.key} capability={configured} saving={saving}
+      disabled={disabled} notice={saveNotice} onClose={() => { if (!request.current) setConfiguredKey(undefined); }}
+      onParent={(areaKey, kind, allowed) => void save(parentPermissionChange(configured, kind, allowed, areaKey))}
+      onOperation={(areaKey, operationKey, allowed) => void save(operationPermissionChange(configured, areaKey, operationKey, allowed))} /> : null}
   </SettingsPanelFrame>;
 }
+
+const styles = StyleSheet.create({ search: { gap: spacing.sm } });

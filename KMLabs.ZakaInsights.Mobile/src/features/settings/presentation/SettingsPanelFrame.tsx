@@ -5,10 +5,10 @@ import { ScreenHeader } from '../../../shared/components/ScreenHeader';
 
 export const SettingsPanelContext = createContext<{ register: (refresh: () => Promise<unknown>) => () => void; setBlocked: (busy: boolean) => void } | null>(null);
 
-export function SettingsPanelFrame({ title, description, icon, information, status, blocked, onBack, footer, refresh, refreshControl, children }: {
+export function SettingsPanelFrame({ title, description, icon, information, status, blocked, onBack, footer, refresh, refreshControl, children, belowSection }: {
   title: string; description: string; icon: IconName; information?: InformationDocument; status?: string; blocked?: boolean;
   onBack?: () => void; footer?: ReactNode; refresh?: () => Promise<unknown>;
-  refreshControl?: ComponentProps<typeof Screen>['refreshControl']; children: ReactNode;
+  refreshControl?: ComponentProps<typeof Screen>['refreshControl']; children: ReactNode; belowSection?: ReactNode;
 }) {
   const context = useContext(SettingsPanelContext);
   const latest = useRef(refresh);
@@ -26,8 +26,9 @@ export function SettingsPanelFrame({ title, description, icon, information, stat
     {children}
     {footer}
   </SettingsSection>;
-  if (context) return section;
+  const content = <>{section}{belowSection}</>;
+  if (context) return content;
   return <Screen header={<ScreenHeader eyebrow="Settings" title={title} description={description} onBack={onBack} />} refreshControl={refreshControl}>
-    {section}
+    {content}
   </Screen>;
 }
