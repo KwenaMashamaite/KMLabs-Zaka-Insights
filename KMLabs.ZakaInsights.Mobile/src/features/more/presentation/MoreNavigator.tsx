@@ -156,7 +156,9 @@ export function MoreNavigator({ session, onProfileSaved, onAccountDeleted }: Mor
           }} />;
       }}</Stack.Screen>
       <Stack.Screen name="Settings">{({ navigation }) => <SettingsWorkspace client={settingsClient} onBack={navigation.goBack}
-        onOpen={(id, featureNames) => navigation.navigate('SettingsSection', { id, featureNames })} />}</Stack.Screen>
+        onOpen={(id, featureNames) => navigation.navigate('SettingsSection', { id, featureNames })}
+        onEditor={(id, featureNames) => navigation.navigate('SettingsEditor', { id, featureNames })}
+        onTokenSearch={() => navigation.navigate('PersonalAccessTokens')} />}</Stack.Screen>
       <Stack.Screen name="SettingsSection">{({ navigation, route }) => route.params.id === 'security'
         ? <DocumentSecurityView client={passwordClient} onBack={navigation.goBack} /> : <SettingsSection client={settingsClient}
         id={route.params.id} featureNames={route.params.featureNames} onBack={navigation.goBack}
