@@ -62,7 +62,7 @@ export function ChatDictationOverlay({ maximumSeconds, client, onClose, onTransc
     capture.current?.clear();
     if (pendingWave.current) new Uint8Array(pendingWave.current).fill(0);
     pendingWave.current = null;
-    void stream.stop().catch(() => {});
+    try { stream.stop(); } catch { /* The native stream may already be closed. */ }
   }, [stream]);
 
   useEffect(() => {
@@ -93,7 +93,7 @@ export function ChatDictationOverlay({ maximumSeconds, client, onClose, onTransc
     if (phase.current !== 'recording') return;
     started.current = false;
     update('paused');
-    try { await stream.stop(); } catch { /* The capture has already stopped accepting audio. */ }
+    try { stream.stop(); } catch { /* The capture has already stopped accepting audio. */ }
   }
 
   requestedStop.current = () => { void pause(); };
@@ -126,7 +126,7 @@ export function ChatDictationOverlay({ maximumSeconds, client, onClose, onTransc
       }
       update('recording');
       await stream.start();
-      if (id !== epoch.current) await stream.stop();
+      if (id !== epoch.current) stream.stop();
     } catch {
       if (id !== epoch.current) return;
       reset();
@@ -150,7 +150,7 @@ export function ChatDictationOverlay({ maximumSeconds, client, onClose, onTransc
     setNotice(undefined);
     update('transcribing');
     try {
-      await stream.stop().catch(() => {});
+      try { stream.stop(); } catch { /* The native stream may already be closed. */ }
       capture.current?.clear();
       if (controller.signal.aborted || id !== epoch.current) return;
       const text = await client.transcribeAudio(clip, controller.signal);
