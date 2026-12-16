@@ -162,13 +162,11 @@ test('public requests pass through normally, including a public 401', async () =
   assert.deepEqual(await withAuthenticatedRequest(undefined, signal(), true, send, undefined, () => assert.fail()), response(401));
 });
 
-test('biometrics gates session recovery before falling back to a fresh sign-in', async () => {
+test('biometrics gates recovery and reports a transient failure without initiating a fresh sign-in', async () => {
   const calls = [];
   const deps = {
-    readCredential: async () => { calls.push('unlock'); return { email: profile.email, password: 'fixture' }; },
-    clearCredential: async () => assert.fail(), rememberAccount: async () => assert.fail(), setPendingCredential: () => assert.fail(),
-    onAuthenticated: async () => assert.fail(), onVerificationRequired: () => assert.fail(), onCancelled: () => assert.fail(),
-    login: async () => assert.fail('valid stored session must renew rather than requesting a new login'),
+    readEnrolledEmail: async () => { calls.push('unlock'); return profile.email; },
+    onCancelled: () => assert.fail(), onFailure: () => assert.fail(),
     restoreSession: async (email) => { assert.equal(email, profile.email); calls.push('restore'); return true; },
   };
   await completeBiometricSignIn(deps);

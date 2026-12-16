@@ -2,10 +2,8 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import './support/typescript.mjs';
-const { AppError } = await import('../src/shared/errors/AppError.ts');
-const { completeBiometricSignIn } = await import('../src/features/auth/services/completeBiometricSignIn.ts');
 const { SessionRenewal } = await import('../src/features/auth/services/SessionRenewal.ts');
-const { dueSessionEnd, sessionDeadlines } = await import('../src/features/auth/services/sessionInactivity.ts');
+const { dueSessionEnd, hasUsableRefreshSession, sessionDeadlines } = await import('../src/features/auth/services/sessionInactivity.ts');
 
 const start = Date.parse('2026-12-16T10:00:00Z');
 const at = (ms) => new Date(start + ms).toISOString();
@@ -154,7 +152,7 @@ test('reducing the timeout across the elapsed idle time blocks an outstanding re
   assert.equal(calls(), 1);
   renewal.setInactivityTimeout(60);
   server.resolve(rotated);
-  await assert.rejects(refreshing, { kind: 'cancelled' });
+  await assert.rejects(refreshing, { kind: 'sessionExpired' });
   assert.equal(renewal.current(), null);
   assert.deepEqual(ended, [['inactivity', 'refresh-a']]);
   assert.deepEqual(saved, []);
@@ -212,7 +210,7 @@ test('concurrent genuine touches and rotation persist the exact newest interacti
   assert.equal(saved.at(-1).refreshToken, 'refresh-b');
 });
 
-test('inactivity preflight and a stored sign-out reason block the old automatic biometric route', async () => {
+test('preflight gates the biometric route without an inactivity notice hiding the prompt', async () => {
   const files = (path) => readFile(new URL('../src/' + path, import.meta.url), 'utf8');
   const [startup, store, navigator, login] = await Promise.all([
     files('features/auth/viewmodels/useAuthStartupViewModel.ts'),
@@ -222,8 +220,8 @@ test('inactivity preflight and a stored sign-out reason block the old automatic 
   ]);
   assert.ok(startup.indexOf('await prepareStartup()') < startup.indexOf('await resolveAuthStartup'));
   assert.match(store, /JSON\.stringify\(\{ ended: reason \}\)/);
-  assert.match(navigator, /!signInNotice && startupViewModel.phase === 'biometric'/);
-  assert.match(login, /onPress=\{\(\) => \{ void viewModel.signInWithBiometrics\(\); \}\}/);
+  assert.match(navigator, /if \(startupViewModel.phase === 'biometric'\)/);
+  assert.doesNotMatch(login, /signInWithBiometrics/);
 });
 
 test('signed-in root records deliberate touch and typed input without taking responder ownership', async () => {
@@ -243,21 +241,49 @@ test('legacy or backward wall-clock records fail safely instead of adding time',
   assert.equal(dueSessionEnd(skewed, 600, start), 'sessionEnded');
 });
 
-test('an inactivity expiry during a biometric prompt cannot fall through to an automatic password login', async () => {
-  const outcomes = [];
-  await completeBiometricSignIn({
-    readCredential: async () => ({ email: profile.email, password: 'not-a-real-password' }),
-    clearCredential: async () => assert.fail(),
-    restoreSession: async () => { throw new AppError('sessionExpired'); },
-    login: async () => assert.fail('automatic login after inactivity'),
-    rememberAccount: async () => assert.fail(),
-    setPendingCredential: () => assert.fail(),
-    onAuthenticated: async () => assert.fail(),
-    onVerificationRequired: () => assert.fail(),
-    onCancelled: () => assert.fail(),
-    onFailure: (failure) => outcomes.push(failure.kind),
+test('an expired access token does not affect locally usable refresh eligibility', () => {
+  assert.equal(hasUsableRefreshSession(initial, start + 120_001), true);
+  assert.equal(hasUsableRefreshSession(initial, start + 3_600_000), false);
+  assert.equal(hasUsableRefreshSession({ ...initial, refreshToken: undefined }, start), false);
+  assert.equal(hasUsableRefreshSession(null, start), false);
+});
+
+test('a rotation already in flight at the inactivity lock can be retained without unlocking API requests', async () => {
+  const server = pending();
+  let now = start + 95_000;
+  let recovery;
+  const renewal = new SessionRenewal({
+    refresh: () => server.promise,
+    save: async () => assert.fail('no unlocked session may be saved'),
+    onExpired: (reason, _session, pendingRotation) => {
+      assert.equal(reason, 'inactivity');
+      recovery = pendingRotation;
+    },
+    now: () => now,
   });
-  assert.deepEqual(outcomes, ['sessionExpired']);
-  const source = await readFile(new URL('../src/features/auth/viewmodels/useAuthSessionViewModel.ts', import.meta.url), 'utf8');
-  assert.match(source, /if \(biometricEmail && endedReason\.current\) throw new AppError\('sessionExpired'\)/);
+  renewal.setInactivityTimeout(120);
+  renewal.replace(initial);
+  const access = renewal.access('first');
+  const rejected = assert.rejects(access, { kind: 'sessionExpired' });
+  now = start + 120_000;
+  assert.equal(renewal.enforceDeadline(), 'inactivity');
+  assert.equal(renewal.current(), null);
+  await assert.rejects(renewal.access('first'), { kind: 'cancelled' });
+  server.resolve(rotated);
+  await rejected;
+  assert.equal((await recovery).refreshToken, 'refresh-b');
+  assert.equal(renewal.current(), null);
+});
+
+test('a definitive in-flight refresh rejection at the idle boundary is terminal', async () => {
+  const server = pending();
+  const { renewal, advance, ended } = setup(120, { refresh: () => server.promise });
+  advance(95_000);
+  const refreshing = renewal.access('first');
+  const rejected = assert.rejects(refreshing, { kind: 'sessionExpired' });
+  advance(120_000);
+  server.resolve(Promise.reject({ statusCode: 401 }));
+  await rejected;
+  assert.deepEqual(ended, [['sessionEnded', 'refresh-a']]);
+  assert.equal(renewal.current(), null);
 });

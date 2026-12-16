@@ -1,3 +1,5 @@
+import { hasSessionExpired } from './authLifecycle';
+import { isAuthProfile } from './restoreAuthSession';
 import type { AuthSession } from '../models/AuthSession';
 import type { InactivityTimeoutSeconds } from '../../settings/viewmodels/inactivityTimeout';
 
@@ -28,4 +30,18 @@ export function sessionDeadlines(session: AuthSession, timeout: InactivityTimeou
 export function dueSessionEnd(session: AuthSession, timeout: InactivityTimeoutSeconds, now: number): SessionEndReason | undefined {
   const deadline = sessionDeadlines(session, timeout, now);
   return deadline.endAt <= now ? deadline.endReason : undefined;
+}
+
+export function validStoredSession(value: unknown): value is AuthSession {
+  if (typeof value !== 'object' || value === null) return false;
+  const stored = value as Partial<AuthSession>;
+  return typeof stored.accessToken === 'string' && Boolean(stored.accessToken.trim()) &&
+    typeof stored.expiresAt === 'string' && Number.isFinite(Date.parse(stored.expiresAt)) && isAuthProfile(stored.profile) &&
+    (stored.refreshToken === undefined || typeof stored.refreshToken === 'string' && Boolean(stored.refreshToken.trim()) &&
+      typeof stored.refreshExpiresAt === 'string' && Number.isFinite(Date.parse(stored.refreshExpiresAt)));
+}
+
+export function hasUsableRefreshSession(value: unknown, now: number): value is AuthSession & { refreshToken: string } {
+  return validStoredSession(value) && Boolean(value.refreshToken && value.refreshExpiresAt &&
+    !hasSessionExpired(value.refreshExpiresAt, now));
 }
