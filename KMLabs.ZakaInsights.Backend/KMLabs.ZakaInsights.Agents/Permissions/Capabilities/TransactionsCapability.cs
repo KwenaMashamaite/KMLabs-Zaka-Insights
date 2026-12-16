@@ -35,6 +35,15 @@ namespace KMLabs.ZakaInsights.Agents.Permissions.Capabilities
             public const string CategoriesCustom = "custom";
             public const string CategoriesRules = "rules";
             public const string CategoriesTransactions = "transactions";
+
+            /// <summary>Creates one shared custom category.</summary>
+            public const string CreateCustomCategory = "createCustomCategory";
+
+            /// <summary>Renames one shared custom category.</summary>
+            public const string UpdateCustomCategory = "updateCustomCategory";
+
+            /// <summary>Deletes one shared custom category.</summary>
+            public const string DeleteCustomCategory = "deleteCustomCategory";
             public const string RulesOverrideHistory = "override-history";
             public const string RulesOverride = "override";
             public const string RulesNames = "names";
@@ -82,12 +91,15 @@ namespace KMLabs.ZakaInsights.Agents.Permissions.Capabilities
                     new AgentSubAreaDescriptor(
                         Categories,
                         "Categories",
-                        "Allow Financial Chat to read categories.",
+                        "Read categories and propose changes to owned custom categories.",
                         [
                             Read(Operations.CategoriesView, "Category hierarchy and rules", "Read category hierarchy and rules from the signed-in account."),
                             Read(Operations.CategoriesCustom, "Custom categories", "Read custom categories from the signed-in account."),
                             Read(Operations.CategoriesRules, "Effective category rules", "Read effective category rules from the signed-in account."),
-                            Read(Operations.CategoriesTransactions, "Transactions assigned to a category", "Read transactions assigned to a category from the signed-in account.")
+                            Read(Operations.CategoriesTransactions, "Transactions assigned to a category", "Read transactions assigned to a category from the signed-in account."),
+                            Write(Operations.CreateCustomCategory, "Create a custom category", "Create a shared transaction category for the signed-in account."),
+                            Write(Operations.UpdateCustomCategory, "Rename a custom category", "Rename one owned custom category and preserve its existing assignments."),
+                            Write(Operations.DeleteCustomCategory, "Delete a custom category", "Delete one owned custom category and clear its existing category overrides.")
                         ]),
                     new AgentSubAreaDescriptor(
                         Rules,

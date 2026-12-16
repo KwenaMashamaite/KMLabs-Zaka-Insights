@@ -6,6 +6,8 @@ using KMLabs.ZakaInsights.DataAccess.Banks.Discovery.Context;
 using KMLabs.ZakaInsights.DataAccess.Transfers.Context;
 using Microsoft.EntityFrameworkCore;
 using KMLabs.ZakaInsights.Application.Interfaces;
+using KMLabs.ZakaInsights.Application.Security;
+using KMLabs.ZakaInsights.DataAccess.Categorization.Context;
 using KMLabs.ZakaInsights.DTOs.Budgets;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -78,11 +80,15 @@ public sealed class FinancialToolProviderTests
     [Test]
     public void CategorizationTools_Registered_ExposeReadOperations()
     {
-        Assert.That(
-            new CategorizationToolProvider(
-                Substitute.For<ITransactionCategorizationService>(),
-                Substitute.For<ICustomTransactionCategoryService>()).GetTools(),
-            Has.Count.EqualTo(4));
+        using var database = new CategorizationDbContext(new DbContextOptionsBuilder<CategorizationDbContext>().Options);
+        var tools = new CategorizationToolProvider(Substitute.For<ITransactionCategorizationService>(),
+            Substitute.For<ICustomTransactionCategoryService>(), Substitute.For<IFinancialDataService>(),
+            Substitute.For<ICurrentUserContext>(), database).GetTools();
+        Assert.Multiple(() =>
+        {
+            Assert.That(tools.Count(tool => tool.Kind == AgentPermissionKind.Read), Is.EqualTo(4));
+            Assert.That(tools.Count(tool => tool.Kind == AgentPermissionKind.Write), Is.EqualTo(3));
+        });
     }
 
     [Test]
