@@ -519,6 +519,8 @@ internal sealed class SettingsControllerIntegrationTests : AuthenticatedIntegrat
     [TestCase("PUT", "/api/settings/ai/context")]
     [TestCase("GET", "/api/settings/ai/dictation")]
     [TestCase("PUT", "/api/settings/ai/dictation")]
+    [TestCase("GET", "/api/settings/ai/follow-up")]
+    [TestCase("PUT", "/api/settings/ai/follow-up")]
     [TestCase("GET", "/api/settings/ai/opening")]
     [TestCase("PUT", "/api/settings/ai/opening")]
     [TestCase("GET", "/api/settings/financial")]
@@ -981,6 +983,39 @@ internal sealed class SettingsControllerIntegrationTests : AuthenticatedIntegrat
             Assert.That(data.Mode, Is.EqualTo(mode));
             Assert.That(data.PersistentHistoryEnabled, Is.True);
         });
+    }
+
+    [TestCase(false, FinancialChatFollowUpSettings.Queue)]
+    [TestCase(true, FinancialChatFollowUpSettings.Immediate)]
+    public async Task FollowUpPreference_Get_ReturnsOwnedSavedMode(bool saved, string mode)
+    {
+        Factory.UserSettingsService.IsFinancialChatInterruptOnFollowUpEnabledAsync(Arg.Any<CancellationToken>()).Returns(saved);
+        using var request = AuthorizedRequest(HttpMethod.Get, "/api/settings/ai/follow-up");
+        using var response = await Client.SendAsync(request);
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        Assert.That((await ReadAsync<FinancialChatFollowUpSettings>(response)).Data?.Mode, Is.EqualTo(mode));
+    }
+
+    [TestCase(FinancialChatFollowUpSettings.Queue, false)]
+    [TestCase(FinancialChatFollowUpSettings.Immediate, true)]
+    [TestCase("unknown", null)]
+    public async Task FollowUpPreference_Update_ValidatesBeforeSaving(string mode, bool? interrupt)
+    {
+        using var request = AuthorizedRequest(HttpMethod.Put, "/api/settings/ai/follow-up", new FinancialChatFollowUpSettings(mode));
+        using var response = await Client.SendAsync(request);
+        if (interrupt is { } expected)
+        {
+            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+            Assert.That((await ReadAsync<FinancialChatFollowUpSettings>(response)).Data?.Mode, Is.EqualTo(mode));
+            await Factory.UserSettingsService.Received(1)
+                .UpdateFinancialChatInterruptOnFollowUpAsync(expected, Arg.Any<CancellationToken>());
+        }
+        else
+        {
+            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+            await Factory.UserSettingsService.DidNotReceive()
+                .UpdateFinancialChatInterruptOnFollowUpAsync(Arg.Any<bool>(), Arg.Any<CancellationToken>());
+        }
     }
 
     [TestCase("new", false)]

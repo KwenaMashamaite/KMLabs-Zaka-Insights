@@ -90,6 +90,12 @@ namespace KMLabs.ZakaInsights.Application.Interfaces
         /// <param name="ct">Cancels the save.</param>
         Task UpdateFinancialChatGeneralWebSearchAsync(bool enabled, CancellationToken ct = default);
 
+        /// <summary>Gets whether the signed-in user wants follow-ups to interrupt the active response.</summary>
+        Task<bool> IsFinancialChatInterruptOnFollowUpEnabledAsync(CancellationToken ct = default);
+
+        /// <summary>Updates how the signed-in user's Financial Chat handles follow-ups.</summary>
+        Task UpdateFinancialChatInterruptOnFollowUpAsync(bool enabled, CancellationToken ct = default);
+
         /// <summary>Saves how the signed-in user's Financial Chat opens.</summary>
         /// <param name="openLastChat">Whether to reopen the last retained conversation.</param>
         /// <param name="ct">Stops the settings update when cancelled.</param>

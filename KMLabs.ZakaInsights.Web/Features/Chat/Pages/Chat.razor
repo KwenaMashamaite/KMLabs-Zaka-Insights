@@ -20,7 +20,7 @@
                 <MudTooltip Text="New chat">
                     <MudIconButton Icon="@Icons.Material.Rounded.Add"
                                    Size="Size.Small"
-                                   Disabled="Conversation.IsResponding"
+                                   Disabled="@(Conversation.IsResponding || Conversation.Pending.Count > 0)"
                                    OnClick="StartNewConversationAsync"
                                    aria-label="Start a new chat" />
                 </MudTooltip>
@@ -56,7 +56,7 @@
                     {
                         <button type="button"
                                 class="chat-history-item @(Conversation.SessionId == session.SessionId ? "active" : null)"
-                                disabled="@(Conversation.IsResponding || _loadingHistorySessionId is not null)"
+                                disabled="@(Conversation.IsResponding || Conversation.Pending.Count > 0 || Conversation.NeedsReconciliation || _loadingHistorySessionId is not null)"
                                 aria-busy="@(_loadingHistorySessionId == session.SessionId)"
                                 @onclick="() => SelectHistorySessionAsync(session.SessionId)">
                             <span>@session.Title</span>
@@ -191,7 +191,7 @@
                                         <strong>Response not completed</strong>
                                         <p>@message.ErrorMessage</p>
                                         <button type="button"
-                                                disabled="@Conversation.IsResponding"
+                                                disabled="@(Conversation.IsResponding || Conversation.NeedsReconciliation || message.WriteRetryBlocked)"
                                                 @onclick="() => RetryResponse(message)">
                                             <MudIcon Icon="@Icons.Material.Rounded.Refresh" Size="Size.Small" />
                                             <span>Retry</span>
@@ -299,6 +299,31 @@
         {
             <MudText role="status" Typo="Typo.body2">@approvalStatus</MudText>
         }
+        @if (Conversation.NeedsReconciliation)
+        {
+            <MudButton OnClick="@(() => Conversation.ReconcileAsync())">Check prior response</MudButton>
+        }
+        @if (Conversation.Pending.Count > 0)
+        {
+            <section aria-label="Queued follow-ups">
+                <MudText Typo="Typo.subtitle2">Queued follow-ups</MudText>
+                @foreach (var pendingItem in Conversation.Pending)
+                {
+                    <div @key="pendingItem">
+                        <span>@(string.IsNullOrWhiteSpace(pendingItem.Text) ? "Image message" : pendingItem.Text)</span>
+                        @if (pendingItem.Images.Count > 0)
+                        {
+                            <span> (@pendingItem.Images.Count attachment(s))</span>
+                        }
+                        <MudButton OnClick="@(() => Conversation.RemovePending(pendingItem))">Remove</MudButton>
+                    </div>
+                }
+                @if (Conversation.IsQueuePaused && !Conversation.NeedsReconciliation && !Conversation.IsResponding)
+                {
+                    <MudButton OnClick="Conversation.ResumePending">Resume queue</MudButton>
+                }
+            </section>
+        }
         <div class="chat-composer-panel">
             <div class="chat-compose">
                 @if (_selectedImages.Count > 0)
@@ -320,7 +345,7 @@
                                 <button type="button"
                                         class="chat-remove-image"
                                         aria-label="Remove @image.FileName"
-                                        disabled="@Conversation.IsResponding"
+
                                         @onclick="() => RemoveSelectedImage(image)">
                                     <MudIcon Icon="@Icons.Material.Rounded.Close" Size="Size.Small" />
                                 </button>
@@ -329,7 +354,7 @@
                     </div>
                 }
 
-                <label class="chat-attach-btn @(Conversation.IsResponding || _selectedImages.Count >= AgentChatRequest.MaximumImageCount ? "disabled" : null)"
+                <label class="chat-attach-btn @(!Conversation.CanSubmit || _selectedImages.Count >= AgentChatRequest.MaximumImageCount ? "disabled" : null)"
                        title="Attach or paste up to three images"
                        aria-label="Attach or paste up to three images">
                     <MudIcon Icon="@Icons.Material.Rounded.AttachFile" Size="Size.Small" />
@@ -338,7 +363,7 @@
                                class="chat-image-input"
                                accept="image/png,image/jpeg,image/webp,image/gif"
                                multiple
-                               disabled="@(Conversation.IsResponding || _selectedImages.Count >= AgentChatRequest.MaximumImageCount)"
+                               disabled="@(!Conversation.CanSubmit || _selectedImages.Count >= AgentChatRequest.MaximumImageCount)"
                                OnChange="HandleImageSelectedAsync" />
                 </label>
 
@@ -360,7 +385,6 @@
                               Lines="1"
                               Sizing="InputSizing.Auto"
                               MaxLines="6"
-                              Disabled="Conversation.IsResponding"
                               Class="chat-textarea" />
 
                 @if (Conversation.IsResponding)
@@ -372,16 +396,13 @@
                         <MudIcon Icon="@Icons.Material.Rounded.Stop" Size="Size.Small" />
                     </button>
                 }
-                else
-                {
-                    <button class="chat-send-btn"
+                <button class="chat-send-btn"
                             type="button"
                             aria-label="Send message"
-                            disabled="@(_dictationBusy || (string.IsNullOrWhiteSpace(_draftMessage) && _selectedImages.Count == 0))"
+                            disabled="@(!Conversation.CanSubmit || _dictationBusy || (string.IsNullOrWhiteSpace(_draftMessage) && _selectedImages.Count == 0))"
                             @onclick="SendMessageAsync">
                         <MudIcon Icon="@Icons.Material.Rounded.ArrowUpward" Size="Size.Small" />
                     </button>
-                }
             </div>
 
             <p class="chat-privacy-note">

@@ -1,0 +1,60 @@
+@using KMLabs.ZakaInsights.DTOs.Settings
+@using KMLabs.ZakaInsights.Web.Clients
+@inject IZakaInsightsClient Client
+
+<MudStack Spacing="2">
+    <MudText Typo="Typo.subtitle2">Follow-ups during a response</MudText>
+    <MudText Typo="Typo.body2">Choose what happens when you send another message while Financial Chat is working.</MudText>
+    <MudSelect T="string" Label="Follow-up behavior" Value="@_mode" ValueChanged="SaveAsync" Disabled="@_busy">
+        <MudSelectItem T="string" Value="@FinancialChatFollowUpSettings.Queue">Queue</MudSelectItem>
+        <MudSelectItem T="string" Value="@FinancialChatFollowUpSettings.Immediate">Send immediately</MudSelectItem>
+    </MudSelect>
+    @if (_error is not null)
+    {
+        <MudAlert Severity="Severity.Error">@_error</MudAlert>
+    }
+</MudStack>
+
+@code {
+    private const string Endpoint = "api/settings/ai/follow-up";
+    private string _mode = FinancialChatFollowUpSettings.Queue;
+    private bool _busy;
+    private string? _error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _busy = true;
+        try
+        {
+            _mode = (await Client.GetAsync<FinancialChatFollowUpSettings>(Endpoint)).Mode;
+        }
+        catch (Exception)
+        {
+            _error = "Could not load your saved preference.";
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task SaveAsync(string mode)
+    {
+        if (_busy || mode is not (FinancialChatFollowUpSettings.Queue or FinancialChatFollowUpSettings.Immediate)) return;
+        _busy = true;
+        _error = null;
+        try
+        {
+            _mode = (await Client.PutAsync<FinancialChatFollowUpSettings, FinancialChatFollowUpSettings>(
+                Endpoint, new(mode))).Mode;
+        }
+        catch (Exception)
+        {
+            _error = "Could not save the follow-up preference.";
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+}

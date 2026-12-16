@@ -25,6 +25,14 @@ public sealed class FinancialChatWriteApprovalService : IAgentWriteApprovalGate
     private string? _session;
     private string? _owner;
     private Guid _turn;
+    private volatile bool _writeOutcomeUnknown;
+
+    internal bool WriteOutcomeUnknown => _writeOutcomeUnknown;
+
+    internal void AbandonTurn()
+    {
+        if (_owner is not null && _session is not null) _store.Abandon(_owner, _session, _turn);
+    }
 
     internal FinancialChatWriteApprovalService(AgentWriteProposalStore store, IAgentPermissionService permissions,
          IEnumerable<IAgentToolProvider> providers, IInteractiveAgentUserContext currentUser,
@@ -47,6 +55,7 @@ public sealed class FinancialChatWriteApprovalService : IAgentWriteApprovalGate
     public void BeginTurn(string sessionId)
     {
         _completedRecords.Clear();
+        _writeOutcomeUnknown = false;
         _owner = _currentUser.AuthenticatedUserId;
         _session = sessionId;
         _turn = _owner is null ? Guid.Empty : _store.Begin(_owner, sessionId);
@@ -243,6 +252,12 @@ public sealed class FinancialChatWriteApprovalService : IAgentWriteApprovalGate
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
             outcome = "cancelled";
+            _writeOutcomeUnknown = true;
+            throw;
+        }
+        catch
+        {
+            _writeOutcomeUnknown = true;
             throw;
         }
         finally
@@ -261,6 +276,7 @@ public sealed class FinancialChatWriteApprovalService : IAgentWriteApprovalGate
             _completedRecords.Enqueue(destination);
         }
 
+        if (destination is null) _writeOutcomeUnknown = true;
         return new("applied", destination);
     }
 

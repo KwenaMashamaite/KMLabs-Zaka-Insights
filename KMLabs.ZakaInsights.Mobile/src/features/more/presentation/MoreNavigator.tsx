@@ -18,7 +18,8 @@ import { PersonalAccessTokenClient } from '../../settings/services/PersonalAcces
 import { CombinedCreditView } from '../../accounts/presentation/CombinedCreditView';
 import { AccountDetailView } from '../../accounts/presentation/AccountDetailView';
 import { AccountDetailsClient } from '../../accounts/services/AccountDetailsClient';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { disposeFinancialConversationSession } from '../../chat/viewmodels/financialConversationSession';
 import { createAuthenticatedApiHttpClient } from '../../../shared/http/apiHttpClientFactory';
 import { AboutView, HowItWorksView } from '../../about/presentation/AboutView';
 import { FinancialChatView } from '../../chat/presentation/FinancialChatView';
@@ -68,6 +69,7 @@ export function MoreNavigator({ session, onProfileSaved, onAccountDeleted }: Mor
     const http = createAuthenticatedApiHttpClient(session.accessToken);
     return { loansClient: new LoansClient(http), settingsClient: new SettingsReadClient(http), reportsClient: new BudgetReportsClient(http), budgetClient: new BudgetsApiClient(http), accountsClient: new TransactionsApiClient(http), profileClient: new ProfileApiClient(http, session.profile.id), passwordClient: new UploadsApiClient(http), chatClient: new FinancialChatClient(http), documentClient: new DocumentLibraryClient(http), documentPdfClient: new DocumentPdfClient(http), budgetEmailClient: new BudgetReportEmailClient(http), tokenClient: new PersonalAccessTokenClient(http), accountDetailsClient: new AccountDetailsClient(http), creditClient: new CreditUtilizationClient(http) };
   }, [session.accessToken, session.profile.id]);
+  useEffect(() => () => disposeFinancialConversationSession(chatClient), [chatClient]);
   const reducedMotion = useReducedMotion();
   return (
     <Stack.Navigator initialRouteName="Uploads" screenOptions={{ animation: reducedMotion ? 'none' : 'slide_from_right', headerShown: false }}>

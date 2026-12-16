@@ -87,6 +87,30 @@ namespace KMLabs.ZakaInsights.Api.Controllers
                 "Provider settings saved.", catalog.Describe(selection)));
         }
 
+        /// <summary>Gets the signed-in user’s Financial Chat follow-up preference.</summary>
+        [HttpGet("ai/follow-up")]
+        public async Task<IActionResult> GetFinancialChatFollowUp(CancellationToken ct)
+        {
+            var interrupt = await _userSettingsService.IsFinancialChatInterruptOnFollowUpEnabledAsync(ct);
+            var mode = interrupt ? FinancialChatFollowUpSettings.Immediate : FinancialChatFollowUpSettings.Queue;
+            return Ok(ApiResponse<FinancialChatFollowUpSettings>.SuccessResponse("Follow-up preference retrieved.", new(mode)));
+        }
+
+        /// <summary>Saves how Financial Chat handles follow-ups while a response is active.</summary>
+        [HttpPut("ai/follow-up")]
+        public async Task<IActionResult> UpdateFinancialChatFollowUp(
+            [FromBody] FinancialChatFollowUpSettings request, CancellationToken ct)
+        {
+            if (request.Mode is not (FinancialChatFollowUpSettings.Queue or FinancialChatFollowUpSettings.Immediate))
+            {
+                return BadRequest(ApiResponse<FinancialChatFollowUpSettings>.ErrorResponse("Choose Queue or Send immediately."));
+            }
+
+            await _userSettingsService.UpdateFinancialChatInterruptOnFollowUpAsync(
+                request.Mode == FinancialChatFollowUpSettings.Immediate, ct);
+            return Ok(ApiResponse<FinancialChatFollowUpSettings>.SuccessResponse("Follow-up preference updated.", request));
+        }
+
         /// <summary>
         /// Gets the signed-in user's AI preferences and persistent-conversation availability.
         /// </summary>

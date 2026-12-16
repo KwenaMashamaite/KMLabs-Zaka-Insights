@@ -37,6 +37,9 @@ namespace KMLabs.ZakaInsights.Web.Features.Chat.Models
         /// </summary>
         public bool IsUser { get; }
 
+        /// <summary>Whether replaying an interrupted prompt risks repeating a financial write.</summary>
+        public bool WriteRetryBlocked { get; set; }
+
         /// <summary>
         /// Gets the message text.
         /// </summary>

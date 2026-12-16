@@ -243,6 +243,11 @@ namespace KMLabs.ZakaInsights.DataAccess.Settings.Migrations
                         .HasColumnType("boolean")
                         .HasDefaultValue(false);
 
+                    b.Property<bool>("FinancialChatInterruptOnFollowUp")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false);
+
                     b.Property<bool>("FinancialChatGeneralWebSearch")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("boolean")

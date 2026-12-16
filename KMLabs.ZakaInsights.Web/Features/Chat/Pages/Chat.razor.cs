@@ -82,6 +82,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Chat.Pages
             if (firstRender)
             {
                 var identityTask = LoadAssistantIdentityAsync();
+                var followUpTask = LoadFollowUpModeAsync();
                 var userId = await GetAuthenticatedUserIdAsync();
                 var handled = await ApplyChatOpeningPreferenceAsync(userId);
                 if (!handled)
@@ -100,6 +101,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Chat.Pages
                 await LoadActivityPreferenceAsync(chatModule, userId);
                 await LoadHistoryAsync();
                 await identityTask;
+                await followUpTask;
 
                 StateHasChanged();
             }
@@ -108,6 +110,24 @@ namespace KMLabs.ZakaInsights.Web.Features.Chat.Pages
                 "attachComposer",
                 "chat-message-input",
                 "chat-image-input");
+        }
+
+        private async Task LoadFollowUpModeAsync()
+        {
+            using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+            try
+            {
+                var preference = await ChatSettingsClient.GetAsync<FinancialChatFollowUpSettings>("api/settings/ai/follow-up", deadline.Token);
+                if (!_isDisposed)
+                {
+                    Conversation.FollowUpMode = preference.Mode == FinancialChatFollowUpSettings.Immediate
+                        ? FinancialChatFollowUpSettings.Immediate : FinancialChatFollowUpSettings.Queue;
+                }
+            }
+            catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException or InvalidOperationException or JsonException)
+            {
+                Conversation.FollowUpMode = FinancialChatFollowUpSettings.Queue;
+            }
         }
 
         private async Task LoadAssistantIdentityAsync()
@@ -133,6 +153,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Chat.Pages
             bool SafeToApply()
             {
                 return !_isDisposed && version == _dictationEpoch && !Conversation.IsResponding && !_dictationBusy &&
+                    Conversation.Pending.Count == 0 && !Conversation.NeedsReconciliation && !Conversation.IsOwnedBy(userId) &&
                     _loadingHistorySessionId is null && string.IsNullOrWhiteSpace(_draftMessage) &&
                     _selectedImages.Count == 0 && !Conversation.Messages.Any(message => message.ErrorMessage is not null);
             }
@@ -363,7 +384,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Chat.Pages
             var text = _draftMessage?.Trim();
             var images = _selectedImages.ToArray();
 
-            if ((string.IsNullOrWhiteSpace(text) && images.Length == 0) || Conversation.IsResponding || _dictationBusy || _deleteRangeBusy || _showDeleteRange || _deleteRangeRefreshPending)
+            if ((string.IsNullOrWhiteSpace(text) && images.Length == 0) || !Conversation.CanSubmit || _dictationBusy || _deleteRangeBusy || _showDeleteRange || _deleteRangeRefreshPending)
             {
                 return;
             }
@@ -573,6 +594,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Chat.Pages
 
         private async Task ClearConversationAsync()
         {
+            if (Conversation.Pending.Count > 0 || Conversation.NeedsReconciliation) return;
             ResetDictation();
             var sessionId = Conversation.SessionId;
             if (_persistentHistoryEnabled && sessionId is not null)
@@ -605,6 +627,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Chat.Pages
 
         private async Task StartNewConversationAsync()
         {
+            if (Conversation.Pending.Count > 0 || Conversation.IsResponding) return;
             ResetDictation();
             Conversation.Clear();
             _selectedImages.Clear();
@@ -617,7 +640,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Chat.Pages
 
         private async Task SelectHistorySessionAsync(string sessionId)
         {
-            if (Conversation.IsResponding || _loadingHistorySessionId is not null || _deleteRangeBusy || _showDeleteRange || _deleteRangeRefreshPending)
+            if (Conversation.IsResponding || Conversation.Pending.Count > 0 || Conversation.NeedsReconciliation || _loadingHistorySessionId is not null || _deleteRangeBusy || _showDeleteRange || _deleteRangeRefreshPending)
             {
                 return;
             }

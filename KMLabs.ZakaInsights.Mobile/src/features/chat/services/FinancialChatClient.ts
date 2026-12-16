@@ -1,3 +1,5 @@
+import { financialChatFollowUpMode, type FinancialChatFollowUpMode } from '../models/financialChatFollowUp';
+import type { FinancialChatTurnStatus } from '../models/FinancialChatTurnStatus';
 import { financialChatProductName, readFinancialChatIdentity } from '../models/financialChatIdentity';
 import { financialWriteDestinations } from '../viewmodels/structuredAnswer';
 import { savedChatTitle, validSavedSummary } from '../viewmodels/savedFinancialChat';
@@ -13,6 +15,21 @@ import type { GroupDecisionResult } from '../models/FinancialWriteApprovalGroup'
 export class FinancialChatClient {
   public constructor(private readonly http: Pick<ApiHttpClient, 'request' | 'requestJsonLines' | 'requestAudio'>) {}
 
+  public async getFollowUpMode(signal: AbortSignal): Promise<FinancialChatFollowUpMode> {
+    const result = await this.http.request('/api/settings/ai/follow-up', 'GET', undefined, signal);
+    if (!result.ok) throw new ApiHttpError('Could not load the follow-up preference.', result.status);
+    return financialChatFollowUpMode(JSON.parse(result.body)?.data?.mode);
+  }
+
+  public async interruptTurn(turnId: string, signal: AbortSignal): Promise<FinancialChatTurnStatus> {
+    const result = await this.http.request('/api/agent/turns/' + encodeURIComponent(turnId) + '/interrupt', 'POST', undefined, signal);
+    if (!result.ok) return { state: 'unknown' };
+    const status = JSON.parse(result.body) as FinancialChatTurnStatus;
+    if (!['running', 'completed', 'interrupted', 'failed', 'unknown'].includes(status?.state)) return { state: 'unknown' };
+    if (status.state === 'completed' && status.reply) status.reply = this.validateReply(status.reply);
+    return { ...status, confirmedWrites: financialWriteDestinations(status.confirmedWrites) };
+  }
+
   public async getIdentity(signal: AbortSignal): Promise<string> {
     const result = await this.http.request('/api/agent/identity', 'GET', undefined, signal);
     if (!result.ok) return financialChatProductName;
@@ -23,8 +40,8 @@ export class FinancialChatClient {
     }
   }
 
-  public async send(message: string, sessionId: string | null, signal: AbortSignal, images: ChatAttachment[] = []): Promise<FinancialChatReply> {
-    const result = await this.http.request('/api/agent/chat', 'POST', { message, sessionId, images }, signal);
+  public async send(message: string, sessionId: string | null, signal: AbortSignal, images: ChatAttachment[] = [], turnId?: string): Promise<FinancialChatReply> {
+    const result = await this.http.request('/api/agent/chat', 'POST', { message, sessionId, images, turnId }, signal);
     if (!result.ok) throw new ApiHttpError('Financial chat could not respond.', result.status, result.traceReference);
     try {
       return this.validateReply(JSON.parse(result.body.replace(/^\uFEFF/, '')));
@@ -90,10 +107,11 @@ export class FinancialChatClient {
     signal: AbortSignal,
     images: ChatAttachment[],
     onActivity: (label: string) => void,
+    turnId?: string,
   ): Promise<FinancialChatReply> {
-    const response = await this.http.requestJsonLines('/api/agent/chat/stream', { message, sessionId, images }, signal);
+    const response = await this.http.requestJsonLines('/api/agent/chat/stream', { message, sessionId, images, turnId }, signal);
     if (response.status === 404 || response.status === 405) {
-      return this.send(message, sessionId, signal, images);
+      return this.send(message, sessionId, signal, images, turnId);
     }
     if (!response.ok) throw new ApiHttpError('Financial chat could not respond.', response.status, response.headers.get('X-Zaka-Chat-Ref'));
     const trace = validChatTraceReference(response.headers.get('X-Zaka-Chat-Ref'));

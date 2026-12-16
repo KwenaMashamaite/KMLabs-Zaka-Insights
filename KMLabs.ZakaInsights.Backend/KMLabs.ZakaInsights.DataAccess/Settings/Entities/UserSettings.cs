@@ -65,6 +65,9 @@ public sealed class UserSettings
     /// <summary>Gets or sets whether the owner enabled public-only search in interactive Financial Chat.</summary>
     public bool FinancialChatGeneralWebSearch { get; set; }
 
+    /// <summary>Gets or sets whether a follow-up interrupts the current Financial Chat response.</summary>
+    public bool FinancialChatInterruptOnFollowUp { get; set; }
+
     /// <summary>
     /// Gets or sets a value indicating whether the user permits AI-generated financial guidance.
     /// </summary>

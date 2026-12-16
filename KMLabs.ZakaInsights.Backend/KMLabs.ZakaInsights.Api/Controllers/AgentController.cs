@@ -307,6 +307,8 @@ namespace KMLabs.ZakaInsights.Api.Controllers
         /// next request to continue the conversation.
         /// </remarks>
         /// <param name="request">The user message, optional image, and optional session identifier.</param>
+        /// <param name="activity">The request's session and reconciliation observer.</param>
+        /// <param name="turns">The owner-scoped turn coordinator.</param>
         /// <param name="ct">Stops the request when the client disconnects.</param>
         /// <returns>The structured financial answer and conversation session identifier.</returns>
         [HttpPost("chat")]
@@ -314,6 +316,8 @@ namespace KMLabs.ZakaInsights.Api.Controllers
         [ProducesResponseType(StatusCodes.Status403Forbidden)]
         public async Task<ActionResult<AgentChatResponse>> Chat(
             [FromBody] AgentChatRequest request,
+            [FromServices] FinancialChatActivity activity,
+            [FromServices] FinancialChatTurnCoordinator turns,
             CancellationToken ct)
         {
             using var referenceScope = BeginTrace(out _);
@@ -323,8 +327,14 @@ namespace KMLabs.ZakaInsights.Api.Controllers
             var outcome = "complete";
             try
             {
-                var response = await _agent.RunAsync(request.Message, request.Images, request.SessionId, ct);
+                var response = await turns.RunAsync(_currentUser.UserId, request, activity,
+                    token => _agent.RunAsync(request.Message, request.Images, request.SessionId, token), ct);
                 return Ok(response);
+            }
+            catch (FinancialChatTurnConflictException)
+            {
+                outcome = "busy";
+                return Conflict();
             }
             catch (UnauthorizedAccessException)
             {
@@ -335,6 +345,11 @@ namespace KMLabs.ZakaInsights.Api.Controllers
             {
                 outcome = "cancelled";
                 throw;
+            }
+            catch (OperationCanceledException)
+            {
+                outcome = "interrupted";
+                return Conflict();
             }
             catch
             {
@@ -352,6 +367,7 @@ namespace KMLabs.ZakaInsights.Api.Controllers
         /// </summary>
         /// <param name="request">The same validated request accepted by the JSON chat action.</param>
         /// <param name="activity">The observer scoped to this authenticated request.</param>
+        /// <param name="turns">The owner-scoped turn coordinator.</param>
         /// <param name="jsonOptions">The API's existing JSON serialization settings.</param>
         /// <param name="ct">Stops work if the client disconnects.</param>
         [HttpPost("chat/stream")]
@@ -359,6 +375,7 @@ namespace KMLabs.ZakaInsights.Api.Controllers
         public async Task StreamChat(
             [FromBody] AgentChatRequest request,
             [FromServices] FinancialChatActivity activity,
+            [FromServices] FinancialChatTurnCoordinator turns,
             [FromServices] IOptions<JsonOptions> jsonOptions,
             CancellationToken ct)
         {
@@ -379,12 +396,23 @@ namespace KMLabs.ZakaInsights.Api.Controllers
 
             try
             {
-                var reply = await _agent.RunAsync(request.Message, request.Images, request.SessionId, ct);
+                var reply = await turns.RunAsync(_currentUser.UserId, request, activity,
+                    token => _agent.RunAsync(request.Message, request.Images, request.SessionId, token), ct);
                 await WriteChatEventAsync(new FinancialChatStreamEvent("reply", Reply: reply), serializer, ct);
             }
             catch (OperationCanceledException) when (ct.IsCancellationRequested)
             {
                 outcome = "cancelled";
+            }
+            catch (OperationCanceledException)
+            {
+                outcome = "interrupted";
+                await ReportStreamErrorAsync(StatusCodes.Status409Conflict, reference, serializer, ct);
+            }
+            catch (FinancialChatTurnConflictException)
+            {
+                outcome = "busy";
+                await ReportStreamErrorAsync(StatusCodes.Status409Conflict, reference, serializer, ct);
             }
             catch (UnauthorizedAccessException)
             {
@@ -400,6 +428,15 @@ namespace KMLabs.ZakaInsights.Api.Controllers
             {
                 FinancialChatDiagnostics.Record(_logger, span, "chat.stream", outcome, timer.ElapsedMilliseconds);
             }
+        }
+
+        /// <summary>Requests interruption of one owned turn, then reports its confirmed outcome.</summary>
+        [HttpPost("turns/{turnId:guid}/interrupt")]
+        public async Task<ActionResult<FinancialChatTurnStatus>> InterruptTurn(Guid turnId,
+            [FromServices] FinancialChatTurnCoordinator turns, CancellationToken ct)
+        {
+            Response.Headers.CacheControl = "no-store";
+            return Ok(await turns.InterruptAsync(_currentUser.UserId, turnId, ct));
         }
 
         /// <summary>Gets the public identity presented in Financial Chat.</summary>

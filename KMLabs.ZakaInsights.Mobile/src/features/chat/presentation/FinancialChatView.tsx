@@ -32,7 +32,7 @@ import { useLoadRefreshControl } from '../../../shared/feedback/useLoadRefreshCo
 import { useAppTheme } from '../../../theme/AppThemeProvider';
 import { spacing, typography } from '../../../theme/layoutTokens';
 import type { FinancialChatClient } from '../services/FinancialChatClient';
-import { FinancialConversation } from '../viewmodels/FinancialConversation';
+import { financialConversationSession } from '../viewmodels/financialConversationSession';
 import { resolveFinancialChatOpening } from '../viewmodels/resolveFinancialChatOpening';
 
 const activityPreferenceKey = 'financial_chat_show_activity';
@@ -52,11 +52,14 @@ export function FinancialChatView({ client, onBack, onRelated, onOpenRecord }: {
     }).catch(() => {});
     return () => request.abort();
   }, [client]);
-  const showActivityRef = useRef(false);
-  const conversation = useMemo(() => new FinancialConversation((prompt, session, signal, attachments, onActivity) =>
-    showActivityRef.current && onActivity
-      ? client.sendWithActivity(prompt, session, signal, attachments ?? [], onActivity)
-      : client.send(prompt, session, signal, attachments)), [client]);
+  const { conversation, activity: showActivityRef } = useMemo(() => financialConversationSession(client), [client]);
+  useFocusEffect(useCallback(() => {
+    const controller = new AbortController();
+    void client.getFollowUpMode(controller.signal).then((mode) => {
+      if (!controller.signal.aborted) conversation.followUpMode(mode);
+    }).catch(() => {});
+    return () => controller.abort();
+  }, [client, conversation]));
 
   useEffect(() => {
     let active = true;
@@ -74,6 +77,7 @@ export function FinancialChatView({ client, onBack, onRelated, onOpenRecord }: {
     void SecureStore.setItemAsync(activityPreferenceKey, String(value)).catch(() => {});
   }
   const turns = useSyncExternalStore(conversation.subscribe, conversation.snapshot, conversation.snapshot);
+  const pending = useSyncExternalStore(conversation.subscribe, conversation.pendingSnapshot, conversation.pendingSnapshot);
   const [draft, setDraft] = useState('');
   const approvalFlight = useRef<AbortController | undefined>(undefined);
   const [decidingApproval, setDecidingApproval] = useState(false);
@@ -112,12 +116,11 @@ export function FinancialChatView({ client, onBack, onRelated, onOpenRecord }: {
   const last = turns[turns.length - 1];
   const waiting = last?.state === 'waiting';
   const restricted = last?.state === 'failed' && (last.statusCode === 401 || last.statusCode === 403);
-  const needsAction = last?.state === 'failed' || last?.state === 'stopped';
+  const needsAction = (last?.state === 'failed' || last?.state === 'stopped') && !last.writeRetryBlocked;
   const getSettings = useCallback((signal: AbortSignal) => client.getHistoryAvailability(signal), [client]);
   const settings = useLoadBoundary('chat-preferences', getSettings);
   const refresh = () => { void settings.refresh(); };
   const refreshControl = useLoadRefreshControl(settings.activity, refresh);
-  useEffect(() => () => { conversation.stop(); }, [conversation]);
   const clearPreviews = useCallback(() => { conversation.clearSentPreviews(); setPreview(undefined); }, [conversation]);
   useFocusEffect(useCallback(() => clearPreviews, [clearPreviews]));
   useFocusEffect(useCallback(() => {
@@ -127,7 +130,7 @@ export function FinancialChatView({ client, onBack, onRelated, onOpenRecord }: {
       const currentTurns = conversation.snapshot();
       const tail = currentTurns[currentTurns.length - 1];
       return intent === openingIntent.current && !currentDraft.current.trim() && !currentImages.current.length
-        && !currentHistoryOpen.current && !pickerFlight.current && !dictationStartImages.current && (!tail || tail.state === 'answered');
+        && !currentTurns.length && !conversation.pendingSnapshot().length && !currentHistoryOpen.current && !pickerFlight.current && !dictationStartImages.current && (!tail || tail.state === 'answered');
     };
     if (!safe()) return () => controller.abort();
     setOpeningChat(true);
@@ -207,7 +210,7 @@ export function FinancialChatView({ client, onBack, onRelated, onOpenRecord }: {
 
   function send() {
     if (approvalFlight.current) return;
-    if ((!draft.trim() && !images.length) || waiting || needsAction || pickerFlight.current) return;
+    if ((!draft.trim() && !images.length) || !conversation.canSubmit() || needsAction || pickerFlight.current) return;
     ++openingIntent.current;
     const message = draft;
     setDraft('');
@@ -303,8 +306,8 @@ export function FinancialChatView({ client, onBack, onRelated, onOpenRecord }: {
     <Screen backdrop="home" scroll={false} header={<ScreenHeader title={activeSaved?.title || 'Financial chat'}
       subtitle={turns.length ? undefined : 'Ask about your ZakaInsights data'} showBrand={!turns.length} onBack={onBack}
       titleAction={<View style={styles.actions}>
-        <ChatIconButton label="New chat" icon="plus" disabled={picking} onPress={() => { ++openingIntent.current; setNewChat(true); }} />
-        {settings.data === true ? <ChatIconButton label="Saved chats" icon="history" disabled={waiting || picking} onPress={() => { ++openingIntent.current; clearPreviews(); setHistoryOpen(true); }} /> : null}
+        <ChatIconButton label="New chat" icon="plus" disabled={picking || waiting || pending.length > 0} onPress={() => { ++openingIntent.current; setNewChat(true); }} />
+        {settings.data === true ? <ChatIconButton label="Saved chats" icon="history" disabled={waiting || picking || pending.length > 0 || conversation.needsReconciliation()} onPress={() => { ++openingIntent.current; clearPreviews(); setHistoryOpen(true); }} /> : null}
       </View>} />}
       footer={<View style={{ gap: spacing.xs }}>
         {attachError ? <FeedbackNotice title={attachError} compact /> : null}
@@ -315,14 +318,15 @@ export function FinancialChatView({ client, onBack, onRelated, onOpenRecord }: {
           </View>)}
         </ScrollView> : null}
         <View style={[styles.composer, { backgroundColor: colors.surface, borderColor: colors.softBorder }]}>
-          <ChatIconButton label="Attach images" icon="paperclip" disabled={waiting || needsAction || picking || images.length >= maximumChatImages}
+          <ChatIconButton label="Attach images" icon="paperclip" disabled={needsAction || picking || images.length >= maximumChatImages}
             onPress={() => setAttachOpen(true)} />
           {dictationSeconds !== null ? <ChatIconButton label="Record voice message" icon="microphone" disabled={waiting || needsAction || picking}
             onPress={() => { dictationStartImages.current = [...currentImages.current]; setDictationOpen(true); }} /> : null}
           <View style={styles.input}><TextField accessibilityLabel="Message" placeholder={`Ask ${assistantName} a question…`} value={draft} multiline
-            disabled={waiting || needsAction} onChangeText={(text) => { ++openingIntent.current; currentDraft.current = text; setDraft(text); }} inputStyle={styles.textInput} /></View>
-          <ChatIconButton label={waiting ? 'Stop response' : 'Send message'} icon={waiting ? 'stop' : 'arrow-up'} primary
-            disabled={!waiting && ((!draft.trim() && !images.length) || needsAction || picking)} onPress={waiting ? conversation.stop : send} />
+            disabled={needsAction} onChangeText={(text) => { ++openingIntent.current; currentDraft.current = text; setDraft(text); }} inputStyle={styles.textInput} /></View>
+          {waiting ? <ChatIconButton label="Stop response" icon="stop" onPress={conversation.stop} /> : null}
+          <ChatIconButton label={waiting ? 'Send follow-up' : 'Send message'} icon="arrow-up" primary
+            disabled={(!draft.trim() && !images.length) || !conversation.canSubmit() || needsAction || picking} onPress={send} />
       </View></View>}>
       <ScrollView ref={scroll} refreshControl={refreshControl} contentContainerStyle={styles.stack}
         keyboardShouldPersistTaps="handled" onContentSizeChange={() => { if (turns.length) scroll.current?.scrollToEnd(); }}>
@@ -331,6 +335,19 @@ export function FinancialChatView({ client, onBack, onRelated, onOpenRecord }: {
           <Toggle accessibilityLabel="Show assistant activity" accessibilityHint={`Show what ${assistantName} is checking as it responds`}
             value={showActivity} onValueChange={toggleActivity} />
         </View>
+        {conversation.needsReconciliation() ? <FeedbackNotice title="Check the previous response"
+          message="Financial Chat could not confirm that the last request stopped."
+          actionLabel="Check status" onAction={conversation.stop} /> : null}
+        {pending.length ? <Panel style={styles.stack}>
+          <Text accessibilityRole="header" style={[typography.contentHeading, { color: colors.text }]}>Queued follow-ups</Text>
+          {pending.map((item) => <View key={item.id} style={styles.stack}>
+            <Text style={[typography.body, { color: colors.text }]}>{item.message || 'Image message'}
+              {item.images?.length ? ' · ' + item.images.length + ' attachment(s)' : ''}</Text>
+            <ActionButton label="Remove follow-up" variant="secondary" onPress={() => conversation.removePending(item.id)} />
+          </View>)}
+          {!waiting && !conversation.needsReconciliation() ? <ActionButton label="Resume queue" variant="secondary"
+            onPress={conversation.resumePending} /> : null}
+        </Panel> : null}
         {openingChat ? <FeedbackNotice title="Opening Financial chat…" tone="info" compact /> : null}
         {openingError ? <FeedbackNotice title="Couldn’t reopen your last chat" tone="info" actionLabel="Try again" onAction={() => setOpeningRetry((value) => value + 1)} /> : null}
         {settings.data === false ? <FeedbackNotice title="Chat history is not retained" tone="info"
@@ -356,7 +373,7 @@ export function FinancialChatView({ client, onBack, onRelated, onOpenRecord }: {
                   accessibilityIgnoresInvertColors style={styles.thumbnail} />
               </Pressable> : <Text key={i} style={[typography.caption, { color: colors.muted }]}>{name} · Preview unavailable</Text>;
             })}</Panel> : null}
-          {turn.state === 'answered' && turn.response ? <StructuredChatAnswer assistantName={assistantName} answer={turn.response} onOpen={onRelated} onOpenRecord={onOpenRecord} /> : null}
+          {(turn.state === 'answered' || turn.state === 'interrupted' || turn.state === 'stopped') && turn.response ? <StructuredChatAnswer assistantName={assistantName} answer={turn.response} onOpen={onRelated} onOpenRecord={onOpenRecord} /> : null}
           {turn.id === last?.id && turn.approval ? <Panel style={styles.stack}>
             <FeedbackNotice title={turn.approval.operation} message={turn.approval.target} tone="warning" />
             {turn.approval.changes.map((change, index) => <Text key={index} style={[typography.body, { color: colors.text }]}>{change}</Text>)}
@@ -384,6 +401,7 @@ export function FinancialChatView({ client, onBack, onRelated, onOpenRecord }: {
             </View>
             <Text style={[typography.caption, { color: colors.muted }]}>You can stop waiting for this response.</Text>
           </Panel> : null}
+          {turn.state === 'interrupted' ? <FeedbackNotice title="Interrupted by your follow-up" tone="info" /> : null}
           {turn.state === 'failed' || turn.state === 'stopped' ? <>
             <FeedbackNotice title={turn.state === 'stopped' ? 'Stopped waiting' : turn.statusCode === 403 || turn.statusCode === 401
               ? 'Financial chat is unavailable for this account' : turn.statusCode === 0 ? 'Connection unavailable' : 'Couldn’t get a response'}
@@ -393,8 +411,8 @@ export function FinancialChatView({ client, onBack, onRelated, onOpenRecord }: {
               <Text selectable style={[typography.caption, { color: colors.muted }]}>Support reference: {turn.traceReference}</Text>
             ) : null}
             <View style={styles.actions}>
-              <ActionButton label="Retry" variant="secondary" onPress={() => void conversation.retry()} />
-              <ActionButton label="Edit message" variant="secondary" onPress={() => { setImages(turn.images ?? []); setDraft(conversation.edit() ?? draft); }} />
+              <ActionButton label="Retry" variant="secondary" disabled={turn.writeRetryBlocked || conversation.needsReconciliation()} onPress={() => void conversation.retry()} />
+              <ActionButton label="Edit message" variant="secondary" disabled={conversation.needsReconciliation()} onPress={() => { setImages(turn.images ?? []); setDraft(conversation.edit() ?? draft); }} />
             </View>
           </> : null}
         </View>)}

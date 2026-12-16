@@ -25,9 +25,17 @@ namespace KMLabs.ZakaInsights.DTOs.Agent
         /// </summary>
         public string? SessionId { get; init; }
 
+        /// <summary>Client-generated idempotency and interruption key for this message.</summary>
+        public Guid? TurnId { get; init; }
+
         /// <inheritdoc />
         public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
         {
+            if (TurnId == Guid.Empty)
+            {
+                yield return new ValidationResult("The turn identifier must not be empty.", [nameof(TurnId)]);
+            }
+
             if (Images is null)
             {
                 yield return new ValidationResult(

@@ -9,6 +9,20 @@ public sealed class FinancialChatActivity : IDisposable
 {
     private readonly SemaphoreSlim _serial = new(1);
     private FinancialChatActivityStage? _lastStage;
+    private Action<string>? _onSession;
+
+    internal IReadOnlyList<FinancialChatRecordDestination> ConfirmedWrites { get; private set; } = [];
+    internal bool WriteOutcomeUnknown { get; private set; }
+
+    internal void TrackTurn(Action<string> onSession) => _onSession = onSession;
+
+    internal void RecordSession(string sessionId) => _onSession?.Invoke(sessionId);
+
+    internal void RecordInterruptedWrites(IReadOnlyList<FinancialChatRecordDestination> confirmed, bool unknown)
+    {
+        ConfirmedWrites = confirmed;
+        WriteOutcomeUnknown = unknown;
+    }
     private Func<FinancialChatActivityStage, CancellationToken, ValueTask>? _observer;
 
     /// <summary>
