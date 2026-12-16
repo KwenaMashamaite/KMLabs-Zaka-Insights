@@ -1,3 +1,5 @@
+import { savedChatTitle, validSavedSummary } from '../viewmodels/savedFinancialChat';
+import type { SavedFinancialChat, SavedFinancialChatSummary } from '../models/SavedFinancialChat';
 import type { ChatAttachment } from '../models/ChatAttachment';
 import type { ApiHttpClient } from '../../../shared/http/ApiHttpClient';
 import { ApiHttpError } from '../../../shared/http/ApiHttpError';
@@ -24,4 +26,43 @@ export class FinancialChatClient {
     }
     return payload.data.persistentChatHistoryEnabled;
   }
+
+  public async listSaved(signal: AbortSignal) {
+    const response = await this.http.request('/api/agent/sessions', 'GET', undefined, signal);
+    if (!response.ok) throw new ApiHttpError('Saved conversations could not be loaded.', response.status);
+    const data: { persistentStorageEnabled?: boolean; sessions?: SavedFinancialChatSummary[] } = JSON.parse(response.body.replace(/^\uFEFF/, ''));
+    if (typeof data?.persistentStorageEnabled !== 'boolean' || !Array.isArray(data.sessions) || data.sessions.some((item) => !validSavedSummary(item))) {
+      throw new Error('Saved conversations were not returned.');
+    }
+    return { enabled: data.persistentStorageEnabled, sessions: data.persistentStorageEnabled ? data.sessions : [] };
+  }
+
+  public async openSaved(id: string, signal: AbortSignal): Promise<SavedFinancialChat> {
+    const response = await this.http.request(this.sessionPath(id), 'GET', undefined, signal);
+    if (!response.ok) throw new ApiHttpError('This conversation could not be opened.', response.status);
+    const data: SavedFinancialChat = JSON.parse(response.body.replace(/^\uFEFF/, ''));
+    if (!validSavedSummary(data) || data.sessionId !== id || !Array.isArray(data.messages)
+      || data.messages.some((entry) => !entry || typeof entry.isUser !== 'boolean' || typeof entry.text !== 'string')) {
+      throw new Error('Conversation identity was not confirmed.');
+    }
+    return data;
+  }
+
+  public async renameSaved(id: string, draft: string, signal: AbortSignal): Promise<void> {
+    const title = savedChatTitle(draft);
+    if (!title) throw new Error('Invalid conversation title.');
+    const response = await this.http.request(this.sessionPath(id) + '/title', 'PUT', { title }, signal);
+    if (!response.ok || response.status !== 204) throw new ApiHttpError('The title change was not confirmed.', response.status);
+  }
+
+  public async deleteSaved(id: string, signal: AbortSignal): Promise<void> {
+    const response = await this.http.request(this.sessionPath(id), 'DELETE', undefined, signal);
+    if (!response.ok || response.status !== 204) throw new ApiHttpError('The deletion was not confirmed.', response.status);
+  }
+
+  private sessionPath(id: string): string {
+    if (!id.trim()) throw new Error('A conversation must be selected.');
+    return '/api/agent/sessions/' + encodeURIComponent(id);
+  }
+
 }
