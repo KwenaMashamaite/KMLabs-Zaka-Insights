@@ -1,0 +1,78 @@
+@using KMLabs.ZakaInsights.DTOs.Settings
+@using KMLabs.ZakaInsights.Web.Clients
+@inject IZakaInsightsClient Client
+
+<div class="report-setting-panel">
+    <div class="settings-row">
+        <div>
+            <strong>Financial Chat write approval</strong>
+            <span>Manual is the default. Auto approve applies only to eligible operations; deletes and other consequential changes always need you to confirm.</span>
+        </div>
+    </div>
+    @if (_error)
+    {
+        <MudAlert Severity="Severity.Error">Couldn’t confirm the approval preference.</MudAlert>
+        <MudButton Variant="Variant.Text" Disabled="_busy" OnClick="LoadAsync">Refresh preference</MudButton>
+    }
+    @if (_mode is not null)
+    {
+        <MudSelect T="string" Label="Write approval" Value="@_mode" ValueChanged="SaveAsync" Disabled="@(_busy || _error)"
+                   Dense="true" Variant="Variant.Outlined">
+            <MudSelectItem T="string" Value="@("manual")">Manual approval</MudSelectItem>
+            <MudSelectItem T="string" Value="@("auto")">Auto approve eligible actions</MudSelectItem>
+        </MudSelect>
+    }
+</div>
+
+@code {
+    private const string Endpoint = "api/settings/ai/write-approval";
+    private string? _mode;
+    private bool _busy;
+    private bool _error;
+
+    protected override Task OnInitializedAsync()
+    {
+        return LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _busy = true;
+        _error = false;
+        try
+        {
+            _mode = (await Client.GetAsync<FinancialChatWriteApprovalSettings>(Endpoint)).Mode;
+        }
+        catch
+        {
+            _error = true;
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task SaveAsync(string mode)
+    {
+        if (_busy || _error || mode == _mode)
+        {
+            return;
+        }
+
+        _busy = true;
+        try
+        {
+            _mode = (await Client.PutAsync<FinancialChatWriteApprovalSettings, FinancialChatWriteApprovalSettings>(
+                Endpoint, new(mode))).Mode;
+        }
+        catch
+        {
+            _error = true;
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+}

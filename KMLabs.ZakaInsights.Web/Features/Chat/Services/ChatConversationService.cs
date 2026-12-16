@@ -57,6 +57,12 @@ namespace KMLabs.ZakaInsights.Web.Features.Chat.Services
         /// </summary>
         public string? SessionId => _sessionId;
 
+        public AgentWriteApproval? Approval { get; private set; }
+
+        public bool IsDecidingApproval { get; private set; }
+
+        public string? ApprovalStatus { get; private set; }
+
         /// <summary>
         /// Determines whether the loaded conversation belongs to the supplied authenticated user.
         /// </summary>
@@ -93,6 +99,8 @@ namespace KMLabs.ZakaInsights.Web.Features.Chat.Services
             _messages.Clear();
             _messages.AddRange(messages);
             _sessionId = sessionId;
+            Approval = null;
+            ApprovalStatus = null;
             _ownerUserId = userId;
             IsResponding = false;
             IsInitialized = true;
@@ -121,6 +129,8 @@ namespace KMLabs.ZakaInsights.Web.Features.Chat.Services
             _messages.Clear();
             _messages.AddRange(messages);
             _sessionId = sessionId;
+            Approval = null;
+            ApprovalStatus = null;
             _ownerUserId = userId;
             IsResponding = false;
             IsInitialized = true;
@@ -134,6 +144,12 @@ namespace KMLabs.ZakaInsights.Web.Features.Chat.Services
         /// <param name="images">Images submitted with the prompt.</param>
         public void Send(string text, IReadOnlyList<ChatImageAttachment> images)
         {
+            if (IsDecidingApproval)
+            {
+                return;
+            }
+            Approval = null;
+            ApprovalStatus = null;
             if (IsResponding || (string.IsNullOrWhiteSpace(text) && images.Count == 0))
             {
                 return;
@@ -169,6 +185,51 @@ namespace KMLabs.ZakaInsights.Web.Features.Chat.Services
         /// <summary>
         /// Requests cancellation of the current response. The prompt remains available for retry.
         /// </summary>
+        public async Task DecideApprovalAsync(bool approve)
+        {
+            var approval = Approval;
+            if (approval is null || IsDecidingApproval || IsResponding || approval.SessionId != _sessionId)
+            {
+                return;
+            }
+
+            IsDecidingApproval = true;
+            NotifyStateChanged();
+            try
+            {
+                var result = await _agentClient.DecideWriteAsync(approval.Id, new DecideAgentWriteApprovalRequest
+                {
+                    SessionId = approval.SessionId,
+                    Approve = approve
+                });
+                if (Approval?.Id == approval.Id)
+                {
+                    ApprovalStatus = result.Status switch
+                    {
+                        "applied" => "Change applied.",
+                        "rejected" => "Change rejected.",
+                        _ => "This proposal is no longer available. Ask again for a new proposal."
+                    };
+                }
+            }
+            catch
+            {
+                if (Approval?.Id == approval.Id)
+                {
+                    ApprovalStatus = "Couldn’t confirm the outcome. Check the record before trying again.";
+                }
+            }
+            finally
+            {
+                if (Approval?.Id == approval.Id)
+                {
+                    Approval = null;
+                }
+                IsDecidingApproval = false;
+                NotifyStateChanged();
+            }
+        }
+
         public void CancelResponse()
         {
             _responseCts?.Cancel();
@@ -185,6 +246,8 @@ namespace KMLabs.ZakaInsights.Web.Features.Chat.Services
             _responseCts = null;
             _messages.Clear();
             _sessionId = null;
+            Approval = null;
+            ApprovalStatus = null;
             IsResponding = false;
             IsInitialized = true;
             NotifyStateChanged();
@@ -247,6 +310,8 @@ namespace KMLabs.ZakaInsights.Web.Features.Chat.Services
                 }
 
                 _sessionId = result.SessionId;
+                Approval = result.Approval?.SessionId == _sessionId ? result.Approval : null;
+                ApprovalStatus = null;
                 assistantMessage.Complete(result.Response);
             }
             catch (OperationCanceledException)

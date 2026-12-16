@@ -58,6 +58,17 @@ namespace KMLabs.ZakaInsights.Application.Interfaces
         /// <returns>A task that completes when these preferences are saved.</returns>
         Task UpdateFinancialToolPermissionPreferencesAsync(string scopes, CancellationToken ct = default);
 
+        /// <summary>Reads the account's explicit opt-in for eligible auto-approved chat writes.</summary>
+        /// <param name="ct">Cancels the preference lookup.</param>
+        /// <returns>False when the account has not opted in.</returns>
+        Task<bool> IsFinancialChatAutoWriteApprovalEnabledAsync(CancellationToken ct = default);
+
+        /// <summary>Saves only the account's chat write approval preference.</summary>
+        /// <param name="enabled">Whether eligible operations can be approved without a manual decision.</param>
+        /// <param name="ct">Cancels the save.</param>
+        /// <returns>A task that completes when the preference is saved.</returns>
+        Task UpdateFinancialChatAutoWriteApprovalAsync(bool enabled, CancellationToken ct = default);
+
         /// <summary>Saves how the signed-in user's Financial Chat opens.</summary>
         /// <param name="openLastChat">Whether to reopen the last retained conversation.</param>
         /// <param name="ct">Stops the settings update when cancelled.</param>

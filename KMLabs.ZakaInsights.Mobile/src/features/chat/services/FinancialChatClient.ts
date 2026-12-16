@@ -18,7 +18,26 @@ export class FinancialChatClient {
   private validateReply(response: FinancialChatReply): FinancialChatReply {
     if (typeof response?.sessionId !== 'string' || !response.sessionId.trim() || typeof response.response?.summary !== 'string'
       || !response.response.summary.trim()) throw new Error('Financial chat did not return a readable response.');
+    const { approval } = response;
+    if (approval != null && (approval.sessionId !== response.sessionId || typeof approval.id !== 'string'
+      || !/^[a-f0-9]{32}$/.test(approval.id) || typeof approval.target !== 'string'
+      || typeof approval.operation !== 'string' || !Array.isArray(approval.changes) || approval.changes.length > 12
+      || approval.changes.some(value => typeof value !== 'string')
+      || typeof approval.expiresAt !== 'string' || !Number.isFinite(Date.parse(approval.expiresAt)))) {
+      return { ...response, approval: undefined };
+    }
     return response;
+  }
+
+  public async decideWrite(id: string, sessionId: string, approve: boolean, signal: AbortSignal): Promise<'applied' | 'rejected' | 'unavailable'> {
+    if (!/^[a-f0-9]{32}$/.test(id)) return 'unavailable';
+    const response = await this.http.request('/api/agent/approvals/' + id + '/decision', 'POST', { sessionId, approve }, signal);
+    if (!response.ok) throw new ApiHttpError('Write decision could not be confirmed.', response.status);
+    const result = JSON.parse(response.body) as { status?: string };
+    if (result.status !== 'applied' && result.status !== 'rejected' && result.status !== 'unavailable') {
+      throw new Error('The write decision was not confirmed.');
+    }
+    return result.status;
   }
 
   public async sendWithActivity(

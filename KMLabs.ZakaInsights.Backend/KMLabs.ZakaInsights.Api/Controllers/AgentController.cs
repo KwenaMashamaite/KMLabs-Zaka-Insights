@@ -1,4 +1,5 @@
 using KMLabs.ZakaInsights.Agents.Interfaces;
+using KMLabs.ZakaInsights.Agents.Approvals;
 using KMLabs.ZakaInsights.Api.Models;
 using KMLabs.ZakaInsights.Agents.Services;
 using Microsoft.Extensions.Options;
@@ -189,6 +190,40 @@ namespace KMLabs.ZakaInsights.Api.Controllers
                 ? 0
                 : await _chatHistoryService.DeleteByActivityRangeAsync(_currentUser.UserId, start, end, ct);
             return Ok(new DeleteChatHistoryRangeResult { DeletedCount = deleted });
+        }
+
+        /// <summary>Consumes an explicit decision for an owned, pending Financial Chat write.</summary>
+        /// <param name="approvalId">The opaque approval identifier.</param>
+        /// <param name="request">The signed-in user's decision and original chat session.</param>
+        /// <param name="approvals">The per-request server-side approval coordinator.</param>
+        /// <param name="ct">Cancels the decision request.</param>
+        /// <returns>A safe status. A stale or foreign identifier does not expose proposal details.</returns>
+        [HttpPost("approvals/{approvalId}/decision")]
+        public async Task<ActionResult<AgentWriteDecisionResult>> DecideWrite(
+            string approvalId, [FromBody] DecideAgentWriteApprovalRequest request,
+            [FromServices] FinancialChatWriteApprovalService approvals, CancellationToken ct)
+        {
+            if (!Guid.TryParseExact(approvalId, "N", out _))
+            {
+                return BadRequest();
+            }
+
+            if (_chatHistoryService.PersistentStorageEnabled)
+            {
+                try
+                {
+                    if (await _chatHistoryService.GetTranscriptAsync(_currentUser.UserId, request.SessionId, ct) is null)
+                    {
+                        return Ok(new AgentWriteDecisionResult("unavailable"));
+                    }
+                }
+                catch (UnauthorizedAccessException)
+                {
+                    return Ok(new AgentWriteDecisionResult("unavailable"));
+                }
+            }
+
+            return Ok(await approvals.DecideAsync(approvalId, request, ct));
         }
 
         /// <summary>

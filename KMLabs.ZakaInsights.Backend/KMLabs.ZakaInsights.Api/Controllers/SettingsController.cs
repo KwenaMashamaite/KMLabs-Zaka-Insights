@@ -340,6 +340,34 @@ namespace KMLabs.ZakaInsights.Api.Controllers
             }
         }
 
+        /// <summary>Gets the signed-in account's write approval choice.</summary>
+        /// <param name="ct">Cancels the preference lookup.</param>
+        /// <returns>The selected approval mode.</returns>
+        [HttpGet("ai/write-approval")]
+        public async Task<IActionResult> GetFinancialChatWriteApproval(CancellationToken ct)
+        {
+            var auto = await _userSettingsService.IsFinancialChatAutoWriteApprovalEnabledAsync(ct);
+            return Ok(ApiResponse<FinancialChatWriteApprovalSettings>.SuccessResponse(
+                "Chat write approval preference retrieved.", new(auto ? "auto" : "manual")));
+        }
+
+        /// <summary>Persists the exact supported mode, without enabling any write permissions.</summary>
+        /// <param name="request">The explicit manual or auto choice.</param>
+        /// <param name="ct">Cancels the update.</param>
+        /// <returns>The preference or a validation error.</returns>
+        [HttpPut("ai/write-approval")]
+        public async Task<IActionResult> UpdateFinancialChatWriteApproval([FromBody] FinancialChatWriteApprovalSettings request,
+            CancellationToken ct)
+        {
+            if (request.Mode is not ("manual" or "auto"))
+            {
+                return BadRequest(ApiResponse<FinancialChatWriteApprovalSettings>.ErrorResponse("Choose Manual or Auto approve."));
+            }
+
+            await _userSettingsService.UpdateFinancialChatAutoWriteApprovalAsync(request.Mode == "auto", ct);
+            return Ok(ApiResponse<FinancialChatWriteApprovalSettings>.SuccessResponse("Chat write approval preference updated.", request));
+        }
+
         /// <summary>Gets the available, selected and effective context settings.</summary>
         /// <param name="context">The configured Financial Chat context dependency.</param>
         /// <param name="ct">Stops the settings query when cancelled.</param>

@@ -67,7 +67,10 @@ public sealed class AgentToolComposer
         return descriptors.Select(candidate =>
         {
             var descriptor = candidate.Tool;
-            var reported = new ActivityReportingFinancialFunction(descriptor.Function, _activity);
+            AIFunction executor = descriptor.Kind == AgentPermissionKind.Read
+                ? descriptor.Function
+                : new AgentWriteRequestFunction(candidate.CapabilityKey, descriptor, _writeApproval!);
+            var reported = new ActivityReportingFinancialFunction(executor, _activity);
             var secured = new AuthorizedAgentFunction(reported, async (arguments, ct) =>
             {
                 if (!IsCurrentOwner(owner))
@@ -86,8 +89,7 @@ public sealed class AgentToolComposer
                     return true;
                 }
 
-                return _writeApproval is not null &&
-                    await _writeApproval.IsExecutionApprovedAsync(descriptor, arguments, ct);
+                return true;
             });
             return (AITool)new OutcomeReportingFinancialFunction(secured, _outcomes);
         }).ToList();
@@ -100,6 +102,6 @@ public sealed class AgentToolComposer
 
     private bool IsAvailable(AgentTool tool)
     {
-        return tool.Kind == AgentPermissionKind.Read || _writeApproval?.IsAvailable == true;
+        return tool.Kind == AgentPermissionKind.Read || (tool.WriteContract is not null && _writeApproval?.IsAvailable == true);
     }
 }
