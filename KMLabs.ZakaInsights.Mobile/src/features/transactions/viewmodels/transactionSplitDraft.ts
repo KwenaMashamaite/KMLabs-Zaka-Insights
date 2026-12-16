@@ -7,11 +7,15 @@ export interface SplitDraftLine extends SplitChildInput {
 
 export function splitAmountCents(value: string): number | null {
   const normalized = value.trim().replace(',', '.');
-  if (!/^(?:[0-9]+(?:\.[0-9]{0,2})?|\.[0-9]{1,2})$/.test(normalized)) {
+  if (!/^(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)$/.test(normalized)) {
     return null;
   }
   const [whole, fraction = ''] = normalized.split('.');
-  const cents = Number(whole || '0') * 100 + Number(fraction.padEnd(2, '0'));
+  const base = Number(whole || '0') * 100 + Number(fraction.slice(0, 2).padEnd(2, '0'));
+  // Match Web's decimal.Round(value, 2): exact decimal midpoint rounds to even.
+  const third = Number(fraction[2] || '0');
+  const roundUp = third > 5 || (third === 5 && (/[1-9]/.test(fraction.slice(3)) || base % 2 === 1));
+  const cents = base + Number(roundUp);
   return Number.isSafeInteger(cents) ? cents : null;
 }
 
@@ -39,8 +43,31 @@ export function splitDraftRequest(lines: readonly SplitChildInput[], parentAmoun
   return { children: children.filter((line) => line !== null) };
 }
 
-export function newSplitLine(key: string): SplitDraftLine {
-  return { key, description: '', category: '', amount: '' };
+type SplitLineDefaults = Pick<SplitChildInput, 'description' | 'category'>;
+
+function formatSplitCents(cents: number): string {
+  return `${Math.floor(cents / 100)}.${String(cents % 100).padStart(2, '0')}`;
+}
+
+export function newSplitLine(key: string, defaults?: SplitLineDefaults, cents = 0): SplitDraftLine {
+  return { key, description: defaults?.description ?? '', category: defaults?.category ?? '', amount: formatSplitCents(cents) };
+}
+
+export function initialSplitLines(defaults: SplitLineDefaults, parentAmount: number): SplitDraftLine[] {
+  const cents = Math.round(parentAmount * 100);
+  if (!Number.isSafeInteger(cents) || cents < 2) {
+    return [];
+  }
+  const first = Math.floor(cents / 2);
+  return [newSplitLine('draft-1', defaults, first), newSplitLine('draft-2', defaults, cents - first)];
+}
+
+export function splitDraftChanged(lines: readonly SplitDraftLine[], baseline: readonly SplitDraftLine[]): boolean {
+  return lines.length !== baseline.length || lines.some((line, index) => {
+    const before = baseline[index];
+    return !before || line.key !== before.key || line.description !== before.description
+      || splitAmountCents(line.amount) !== splitAmountCents(before.amount) || line.category !== before.category;
+  });
 }
 
 export function replaceSplitLine(lines: readonly SplitDraftLine[], updated: SplitDraftLine, parentAmount: number): SplitDraftLine[] {
@@ -49,16 +76,16 @@ export function replaceSplitLine(lines: readonly SplitDraftLine[], updated: Spli
     return [...lines];
   }
 
-  const next = lines.map((line) => line.key === updated.key ? updated : line);
   const entered = splitAmountCents(updated.amount);
   const parentCents = Math.round(parentAmount * 100);
-  // Keep the existing two-line remainder rule, but apply it when leaving the line editor.
-  if (lines.length === 2 && prior.amount !== updated.amount && entered !== null && entered >= 1 && entered < parentCents) {
-    return next.map((line) => ({
-      ...line, amount: ((line.key === updated.key ? entered : parentCents - entered) / 100).toFixed(2),
-    }));
-  }
-  return next;
+  const amountChanged = splitAmountCents(prior.amount) !== entered;
+  const balanceSibling = lines.length === 2 && amountChanged && entered !== null && entered >= 1 && entered < parentCents;
+  return lines.map((line) => {
+    if (line.key === updated.key) {
+      return entered !== null && prior.amount !== updated.amount ? { ...updated, amount: formatSplitCents(entered) } : updated;
+    }
+    return balanceSibling && entered !== null ? { ...line, amount: formatSplitCents(parentCents - entered) } : line;
+  });
 }
 
 export function removeSplitLine(lines: readonly SplitDraftLine[], key: string): SplitDraftLine[] {
