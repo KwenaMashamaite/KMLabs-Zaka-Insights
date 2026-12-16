@@ -1,4 +1,6 @@
-import { Text, View } from 'react-native';
+import { useState } from 'react';
+import { sourceCitationUrl } from '../viewmodels/sourceCitation';
+import { Linking, Text, View } from 'react-native';
 import { ActionButton } from '../../../shared/components/ActionButton';
 import { Panel } from '../../../shared/components/Panel';
 import { FeedbackNotice } from '../../../shared/feedback/FeedbackNotice';
@@ -11,6 +13,7 @@ const relatedLabels = { transactions: 'View referenced transactions', budgets: '
   loans: 'Open Loans & credit', reports: 'Open Reports' } as const;
 
 export function StructuredChatAnswer({ answer, onOpen }: { answer: FinancialChatAnswer; onOpen: (destination: FinancialDestination) => void }) {
+  const [sourceError, setSourceError] = useState(false);
   const { colors } = useAppTheme();
   const related = answer.relatedPage && chatDestination(answer.relatedPage.page, answer.relatedPage.transactionReferences);
   const rows = tableRows(answer.table?.columns, answer.table?.rows);
@@ -46,11 +49,18 @@ export function StructuredChatAnswer({ answer, onOpen }: { answer: FinancialChat
       <Text selectable key={i} style={[typography.body, { color: colors.text }]}>{item}</Text>) : null}
     {Array.isArray(answer.sources) && answer.sources.length ? <Panel style={{ gap: spacing.sm }}>
       <Text accessibilityRole="header" style={[typography.contentHeading, { color: colors.text }]}>Sources</Text>
-      {answer.sources.filter((item) => typeof item?.title === 'string').slice(0, 12).map((item, i) => <View key={i} style={{ gap: spacing.xs }}>
-        <Text selectable style={[typography.body, { color: colors.text }]}>{item.title}</Text>
-        <Text selectable style={[typography.caption, { color: colors.muted }]}>{[item.publisher, item.publishedDate, item.url]
-          .filter((value) => typeof value === 'string' && value.trim()).join(' · ')}</Text>
-      </View>)}
+      {answer.sources.filter((item) => typeof item?.title === 'string').slice(0, 12).map((item, i) => {
+        const url = sourceCitationUrl(item.url);
+        return <View key={i} style={{ gap: spacing.xs }}>
+          {url ? <ActionButton label={item.title} variant="secondary" onPress={() => {
+            setSourceError(false);
+            void Linking.openURL(url).catch(() => setSourceError(true));
+          }} /> : <Text selectable style={[typography.body, { color: colors.text }]}>{item.title}</Text>}
+          <Text selectable style={[typography.caption, { color: colors.muted }]}>{[item.publisher, item.publishedDate]
+            .filter((value) => typeof value === 'string' && value.trim()).join(' · ')}</Text>
+        </View>;
+      })}
+      {sourceError ? <FeedbackNotice title="Couldn’t open this source" message="Your chat is unchanged. Try again in a moment." /> : null}
     </Panel> : null}
     {related ? <ActionButton label={relatedLabels[related.page]} variant="secondary" onPress={() => onOpen(related)} /> :
       answer.relatedPage ? <FeedbackNotice title="Related records aren’t available" tone="info" /> : null}
