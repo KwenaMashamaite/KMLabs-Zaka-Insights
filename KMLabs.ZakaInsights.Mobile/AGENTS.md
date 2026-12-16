@@ -68,3 +68,7 @@ Scope: Expo React Native. Read the [root AGENTS.md](../AGENTS.md) for repository
 - Reuse feature clients and `src/shared/http`; follow the actual API envelope, auth and enum/date/amount contracts. Do not add retries that can duplicate a write. Retain existing secure token/storage behavior. The bundled `EXPO_PUBLIC_API_BASE_URL` is public; do not put secrets in Expo public configuration or commit `.env`.
 - Use `npx expo install` for SDK-compatible native dependencies after consulting the versioned docs. Changes to native modules require a fresh native build. Follow verified app/build version and CI conventions; only update version metadata when authorized by the release workflow.
 - From the mobile folder, run `npx tsc --noEmit` and `npx expo export --platform android`. On a device or emulator, verify touched steps with both themes, narrow screens, larger text, keyboard and safe areas, and relevant loading/error/offline/empty states. Report any checks that could not run.
+
+## KMLabs Mobile Settings standard
+
+Use the shared `SettingsLayout` for Settings, including its search results and main/nested selectors. Use `SettingsSection`, `SettingsGroup`, `SettingRow` and `SettingsNotice` for active inline panels. Follow the current PerfRevMate Settings layout and interactions, preserving ZakaInsights preferences and branding. Supply structured `InformationDocument` data to the shared title and setting-row help triggers; do not replace them with local tooltips or alternate icons.

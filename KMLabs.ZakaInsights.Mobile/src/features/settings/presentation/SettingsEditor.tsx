@@ -1,34 +1,22 @@
+import { ActionButton, BackLink, FloatingField, SettingRow, SettingsNotice, SelectField, TimeField, Toggle } from 'kmlabs.components.reactnative';
+import { SettingsPanelFrame } from './SettingsPanelFrame';
+import { fieldHelp, settingHelp } from './SettingsInformation';
 import { BudgetDeliveryValidationError } from '../services/SettingsReadClient';
 import { usePreventRemove } from '@react-navigation/native';
 import { useCallback, useRef, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
-import { ActionButton } from '../../../shared/components/ActionButton';
-import { BottomSheet } from '../../../shared/components/BottomSheet';
-import { Panel } from '../../../shared/components/Panel';
-import { Screen } from '../../../shared/components/Screen';
-import { ScreenHeader } from '../../../shared/components/ScreenHeader';
-import { SelectField } from '../../../shared/components/SelectField';
-import { SheetAction } from '../../../shared/components/SheetAction';
-import { TextField } from '../../../shared/components/TextField';
-import { Toggle } from '../../../shared/components/Toggle';
-import { FeedbackNotice, loadFailureCopy } from '../../../shared/feedback/FeedbackNotice';
+import { loadFailureCopy } from '../../../shared/feedback/FeedbackNotice';
 import { LoadBoundary } from '../../../shared/feedback/LoadBoundary';
 import { classifyLoadFailure } from '../../../shared/feedback/LoadController';
 import { useLoadBoundary } from '../../../shared/feedback/useLoadBoundary';
 import { useLoadRefreshControl } from '../../../shared/feedback/useLoadRefreshControl';
-import { useAppTheme } from '../../../theme/AppThemeProvider';
-import { spacing, typography } from '../../../theme/layoutTokens';
 import type { PreferenceField, PreferenceValues, SettingsEditorDefinition } from '../models/SettingsEditorDefinition';
 import type { SettingsReadClient } from '../services/SettingsReadClient';
-import { applyPreferenceDraft, preferenceChoice, preferenceValue, preferenceValueError } from '../viewmodels/preferenceDraft';
+import { applyPreferenceDraft, preferenceValue, preferenceValueError } from '../viewmodels/preferenceDraft';
 
 export function SettingsEditor({ client, definition, onBack, onReportSections }: {
   client: SettingsReadClient; definition: SettingsEditorDefinition; onBack: () => void; onReportSections?: () => void;
 }) {
-  const { colors } = useAppTheme();
   const [draft, setDraft] = useState<PreferenceValues>({});
-  const [timeDraft, setTimeDraft] = useState<{ field: PreferenceField; hour: string; minute: string; part: 'hour' | 'minute' }>();
-  const [picker, setPicker] = useState<PreferenceField>();
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string>();
   const [saved, setSaved] = useState<string>();
@@ -81,65 +69,40 @@ export function SettingsEditor({ client, definition, onBack, onReportSections }:
     }
   }
 
-  return <Screen header={<ScreenHeader eyebrow="Settings" title={definition.title} description={definition.description} onBack={busy ? undefined : onBack} />}
-    refreshControl={busy ? undefined : refreshControl}
-    footer={<ActionButton label="Save preferences" onPress={() => void save()} busy={busy}
+  return <SettingsPanelFrame blocked={busy} title={definition.title} description={definition.description} icon="sliders"
+    information={settingHelp(definition.title, definition.description, definition.notice ? [definition.notice] : [])}
+    status={busy ? 'Saving…' : saved} onBack={busy ? undefined : onBack}
+    refresh={busy ? undefined : state.refresh} refreshControl={busy ? undefined : refreshControl}
+    footer={<ActionButton label="Save preferences" onPress={() => void save()} loading={busy}
       disabled={!state.data || !!locked || !dirty || invalid || state.activity !== 'idle'} />}>
     <LoadBoundary state={state} empty={false} loadingLabel="Loading preferences" failureTitle="Couldn’t load preferences"
       emptyTitle="No preferences" emptyMessage="" onRetry={refresh}>
-      <View style={styles.stack}>
-        {path === 'budget-document-delivery' && typeof values.generatedReportEmailsEnabled === 'boolean' ? <FeedbackNotice
-          title={values.generatedReportEmailsEnabled ? 'Automatic budget report emails are enabled' : 'Automatic budget report emails are off'}
-          message={values.generatedReportEmailsEnabled ? 'This schedule doesn’t affect manually requested reports.' : 'You can set a schedule now. Turn on generated report emails under Email preferences before reports can be sent automatically.'}
-          tone="info" /> : null}
-        {definition.showTimeZone && typeof values.timeZoneId === 'string' ? <FeedbackNotice title={'Schedule time zone: ' + values.timeZoneId} tone="info" /> : null}
-        {state.data && definition.stateNotice ? <FeedbackNotice title={definition.stateNotice(state.data)} tone="info" /> : null}
-        {definition.notice ? <FeedbackNotice title={definition.notice} tone="info" /> : null}
-        {locked ? <FeedbackNotice title={locked} tone="info" /> : null}
-        {saved ? <FeedbackNotice title={saved} tone="success" /> : null}
-        {failure ? <FeedbackNotice title="Couldn’t save preferences" message={failure} /> : null}
-        {fields.map((field) => {
-          const value = preferenceValue(values, field.key);
-          const disabled = busy || !!locked || !!field.readOnly || value === undefined;
-          if (field.kind === 'boolean') return <Panel key={field.key} style={styles.row}>
-            <View style={styles.copy}>
-              <Text style={[typography.body, { color: colors.text }]}>{field.label}</Text>
-              {field.description ? <Text style={[typography.caption, { color: colors.muted }]}>{field.description}</Text> : null}
-            </View>
-            <Toggle accessibilityLabel={field.label} accessibilityHint={field.description} disabled={disabled || typeof value !== 'boolean'}
-              value={value === true} onValueChange={(next) => change(field, next)} />
-          </Panel>;
-          if (field.kind === 'choice') return <SelectField key={field.key} label={field.label} disabled={disabled}
-            value={preferenceChoice(field, value)?.label ?? 'Not set'} onPress={() => setPicker(field)} />;
-          if (field.kind === 'time') return <SelectField key={field.key} label={field.label} disabled={disabled}
-            value={String(value ?? '').slice(0, 5)} onPress={() => {
-              const [hour = '00', minute = '00'] = String(value ?? '00:00').slice(0, 5).split(':');
-              setTimeDraft({ field, hour, minute, part: 'hour' });
-            }} />;
-          return <TextField key={field.key} label={field.label} keyboardType="number-pad" value={String(value ?? '')}
-            error={preferenceValueError(field, value)} disabled={disabled} onChangeText={(next) => change(field, next)} />;
-        })}
-        {onReportSections ? <SheetAction icon="receipt" label="Included report sections" onPress={onReportSections} /> : null}
-      </View>
+      {path === 'budget-document-delivery' && typeof values.generatedReportEmailsEnabled === 'boolean' ? <SettingsNotice
+        text={values.generatedReportEmailsEnabled ? 'Automatic budget report emails are enabled. This schedule does not affect manually requested reports.'
+          : 'Automatic budget report emails are off. You can set a schedule now and enable delivery under Email preferences.'} /> : null}
+      {definition.showTimeZone && typeof values.timeZoneId === 'string' ? <SettingsNotice text={'Schedule time zone: ' + values.timeZoneId} /> : null}
+      <SettingsNotice text={(state.data && definition.stateNotice?.(state.data)) ?? ''} />
+      <SettingsNotice text={definition.notice ?? ''} />
+      <SettingsNotice text={locked ?? ''} />
+      <SettingsNotice error text={failure ?? ''} />
+      {fields.map((field) => {
+        const value = preferenceValue(values, field.key);
+        const disabled = busy || !!locked || !!field.readOnly || value === undefined;
+        const error = preferenceValueError(field, value);
+        return <SettingRow key={field.key} label={field.label} hint={field.description} information={fieldHelp(field)}
+          stacked={field.kind !== 'boolean'}>
+          {field.kind === 'boolean' ? <Toggle accessibilityLabel={field.label} disabled={disabled || typeof value !== 'boolean'}
+            value={value === true} onValueChange={(next) => change(field, next)} />
+            : field.kind === 'choice' ? <SelectField label={field.label} disabled={disabled} placeholder="Not set"
+              value={typeof value === 'string' || typeof value === 'number' ? value : null}
+              options={field.choices ?? []} onChange={(next) => change(field, next)} />
+            : field.kind === 'time' ? <TimeField label={field.label} disabled={disabled}
+              value={String(value ?? '').slice(0, 5)} onChange={(next) => change(field, next)} error={error} />
+            : <><FloatingField label={field.label} accessibilityLabel={field.label} keyboardType="number-pad" value={String(value ?? '')}
+                editable={!disabled} onChangeText={(next) => change(field, next)} /><SettingsNotice error text={error ?? ''} /></>}
+        </SettingRow>;
+      })}
+      {onReportSections ? <BackLink label="Included report sections" onPress={onReportSections} /> : null}
     </LoadBoundary>
-    {timeDraft ? <BottomSheet visible title={timeDraft.part === 'hour' ? 'Choose hour' : 'Choose minute'}
-      onClose={() => setTimeDraft(undefined)}>
-      {Array.from({ length: timeDraft.part === 'hour' ? 24 : 60 }, (_, index) => String(index).padStart(2, '0')).map((value) =>
-        <SheetAction key={value} icon="check" label={timeDraft.part === 'hour' ? value + ':00' : timeDraft.hour + ':' + value}
-          onPress={() => {
-            if (timeDraft.part === 'hour') setTimeDraft({ ...timeDraft, hour: value, part: 'minute' });
-            else { change(timeDraft.field, timeDraft.hour + ':' + value); setTimeDraft(undefined); }
-          }} />)}
-    </BottomSheet> : null}
-    {picker ? <BottomSheet visible title={picker.label} onClose={() => setPicker(undefined)}>
-      {picker.choices?.map((option) => <SheetAction key={option.value} icon="check" label={option.label} onPress={() => {
-        change(picker, option.value); setPicker(undefined);
-      }} />)}
-    </BottomSheet> : null}
-  </Screen>;
+  </SettingsPanelFrame>;
 }
-
-const styles = StyleSheet.create({
-  stack: { gap: spacing.md }, row: { flexDirection: 'row', gap: spacing.md, alignItems: 'center' },
-  copy: { flex: 1, gap: spacing.xs },
-});
