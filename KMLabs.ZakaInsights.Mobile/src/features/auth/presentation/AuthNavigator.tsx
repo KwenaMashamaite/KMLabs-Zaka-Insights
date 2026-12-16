@@ -1,4 +1,5 @@
 import { useReducedMotion } from '../../../shared/motion/useReducedMotion';
+import { pageTransitionOptions } from '../../../shared/motion/pageTransitionOptions';
 import { useMemo } from 'react';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import type { AuthSessionActivator } from '../models/AuthApiTypes';
@@ -55,7 +56,7 @@ export function AuthNavigator({ onSplashComplete, onAuthenticated, skipStartup }
   }
 
   return (
-    <Stack.Navigator initialRouteName={startupViewModel.initialRoute.name} screenOptions={{ headerShown: false, animation: reducedMotion ? 'none' : 'default' }}>
+    <Stack.Navigator initialRouteName={startupViewModel.initialRoute.name} screenOptions={pageTransitionOptions(reducedMotion)}>
       <Stack.Screen
         name="Intro"
         initialParams={startupViewModel.initialRoute.name === 'Intro' ? startupViewModel.initialRoute.params : undefined}

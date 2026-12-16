@@ -1,4 +1,5 @@
 import { useReducedMotion } from '../../../shared/motion/useReducedMotion';
+import { pageTransitionOptions } from '../../../shared/motion/pageTransitionOptions';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { useMemo } from 'react';
 import { createAuthenticatedApiHttpClient } from '../../../shared/http/apiHttpClientFactory';
@@ -40,7 +41,7 @@ export function TransactionsNavigator({ session }: TransactionsNavigatorProps) {
     [session.accessToken],
   );
 
-  return <TransactionChangesProvider><Stack.Navigator initialRouteName="Ledger" screenOptions={{ headerShown: false, animation: reducedMotion ? 'none' : 'slide_from_right' }}>
+  return <TransactionChangesProvider><Stack.Navigator initialRouteName="Ledger" screenOptions={pageTransitionOptions(reducedMotion)}>
     <Stack.Screen name="Ledger">{({ navigation, route }) => <TransactionsLedgerView client={client} filter={route.params?.filter} navigation={navigation} routeKey={route.key} />}</Stack.Screen>
     <Stack.Screen name="Summary">{({ navigation, route }) => <TransactionLedgerSummaryView client={client} navigation={navigation} filter={route.params.filter} summaries={route.params.summaries} searchActive={route.params.searchActive} />}</Stack.Screen>
     <Stack.Screen name="Filters">{({ navigation, route }) => <TransactionFiltersView client={client} filter={route.params.filter} navigation={navigation} />}</Stack.Screen>
