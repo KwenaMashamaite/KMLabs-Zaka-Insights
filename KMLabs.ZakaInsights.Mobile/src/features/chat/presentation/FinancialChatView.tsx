@@ -1,3 +1,5 @@
+import { StructuredChatAnswer } from './StructuredChatAnswer';
+import type { FinancialDestination } from '../models/FinancialChatAnswer';
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { ActionButton } from '../../../shared/components/ActionButton';
@@ -17,7 +19,7 @@ import { FinancialConversation } from '../viewmodels/FinancialConversation';
 
 const prompts = ['Where did my money go last month?', 'How is my budget doing?', 'Compare my last two months of spending.'];
 
-export function FinancialChatView({ client, onBack }: { client: FinancialChatClient; onBack: () => void }) {
+export function FinancialChatView({ client, onBack, onRelated }: { client: FinancialChatClient; onBack: () => void; onRelated: (destination: FinancialDestination) => void }) {
   const { colors } = useAppTheme();
   const conversation = useMemo(() => new FinancialConversation((prompt, session, signal) => client.send(prompt, session, signal)), [client]);
   const turns = useSyncExternalStore(conversation.subscribe, conversation.snapshot, conversation.snapshot);
@@ -63,10 +65,7 @@ export function FinancialChatView({ client, onBack }: { client: FinancialChatCli
         {turns.map((turn) => <View key={turn.id} style={styles.stack}>
           <Panel style={styles.user}><Text style={[typography.caption, { color: colors.muted }]}>You</Text>
             <Text selectable style={[typography.body, { color: colors.text }]}>{turn.message}</Text></Panel>
-          {turn.state === 'answered' ? <Panel style={styles.stack}>
-            <Text style={[typography.caption, { color: colors.muted }]}>Financial chat</Text>
-            <Text selectable style={[typography.body, { color: colors.text }]}>{turn.response?.summary}</Text>
-          </Panel> : null}
+          {turn.state === 'answered' && turn.response ? <StructuredChatAnswer answer={turn.response} onOpen={onRelated} /> : null}
           {turn.state === 'waiting' ? <FeedbackNotice title="Waiting for a response…" tone="info" /> : null}
           {turn.state === 'failed' || turn.state === 'stopped' ? <>
             <FeedbackNotice title={turn.state === 'stopped' ? 'Stopped waiting' : turn.statusCode === 403 || turn.statusCode === 401

@@ -1,3 +1,4 @@
+import { ReferencedTransactionsView } from '../../chat/presentation/ReferencedTransactionsView';
 import { DocumentSecurityView } from '../../settings/presentation/DocumentSecurityView';
 import { FeatureGuideView, FeatureGuidesView } from '../../about/presentation/FeatureGuidesView';
 import { LoansView } from '../../loans/presentation/LoansView';
@@ -92,7 +93,24 @@ export function MoreNavigator({ session, onProfileSaved, onAccountDeleted }: Mor
         }} />;
       }}</Stack.Screen>
       <Stack.Screen name="HowItWorks">{({ navigation }) => <HowItWorksView onBack={navigation.goBack} />}</Stack.Screen>
-      <Stack.Screen name="Chat">{({ navigation }) => <FinancialChatView client={chatClient} onBack={navigation.goBack} />}</Stack.Screen>
+      <Stack.Screen name="Chat">{({ navigation }) => {
+        const tabs = navigation.getParent() as BottomTabNavigationProp<MainTabParamList> | undefined;
+        return <FinancialChatView client={chatClient} onBack={navigation.goBack} onRelated={(destination) => {
+          switch (destination.page) {
+            case 'transactions': navigation.navigate('ChatTransactions', { references: destination.references }); break;
+            case 'budgets': tabs?.navigate('Budgets'); break;
+            case 'savings': tabs?.navigate('Savings'); break;
+            case 'accounts': navigation.navigate('Accounts'); break;
+            case 'loans': navigation.navigate('Loans'); break;
+            case 'reports': navigation.navigate('Reports'); break;
+          }
+        }} />;
+      }}</Stack.Screen>
+      <Stack.Screen name="ChatTransactions">{({ route, navigation }) => {
+        const tabs = navigation.getParent() as BottomTabNavigationProp<MainTabParamList> | undefined;
+        return <ReferencedTransactionsView client={accountsClient} references={route.params.references} onBack={navigation.goBack}
+          onOpen={(transaction) => tabs?.navigate('Transactions', { screen: 'Details', params: { transaction }, initial: false })} />;
+      }}</Stack.Screen>
       <Stack.Screen name="Documents">{({ navigation }) => <DocumentLibraryView client={documentClient} passwordClient={passwordClient} onBack={navigation.goBack} />}</Stack.Screen>
       <Stack.Screen name="Loans">{({ navigation }) => <LoansView client={loansClient} onBack={navigation.goBack} onUploads={() => navigation.navigate('Uploads')} />}</Stack.Screen>
       <Stack.Screen name="Accounts">{({ navigation }) => <AccountsPortfolioView client={accountsClient} onBack={navigation.goBack}
