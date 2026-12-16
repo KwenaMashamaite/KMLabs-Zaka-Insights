@@ -1,0 +1,54 @@
+name: Verify Financial Chat date range deletion
+on:
+  push:
+    branches: ['verify/assistant-chat-date-range-272']
+permissions:
+  contents: read
+  packages: read
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    env:
+      KMLABS_GITHUB_USERNAME: ${{ github.actor }}
+      KMLABS_GITHUB_PACKAGES_TOKEN: ${{ secrets.KMLABS_GITHUB_PACKAGES_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet restore KMLabs.ZakaInsights.slnx --configfile NuGet.Config
+      - run: dotnet build KMLabs.ZakaInsights.slnx --no-restore --configuration Debug --verbosity minimal -p:TreatWarningsAsErrors=false
+      - run: dotnet test KMLabs.ZakaInsights.slnx --no-restore --configuration Debug --verbosity minimal -p:TreatWarningsAsErrors=false
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      KMLABS_GITHUB_USERNAME: ${{ github.actor }}
+      KMLABS_GITHUB_PACKAGES_TOKEN: ${{ secrets.KMLABS_GITHUB_PACKAGES_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet restore KMLabs.ZakaInsights.Web/KMLabs.ZakaInsights.Web.csproj --configfile NuGet.Config
+      - run: dotnet build KMLabs.ZakaInsights.Web/KMLabs.ZakaInsights.Web.csproj --no-restore --configuration Debug --verbosity minimal -p:TreatWarningsAsErrors=false
+  mobile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: KMLabs.ZakaInsights.Mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: node --test tests/*.test.mjs
+      - run: npx tsc --noEmit
+      - run: npx expo export --platform android
+        env:
+          CI: 'true'
+          EXPO_OFFLINE: '1'
+          EXPO_PUBLIC_API_BASE_URL: 'https://example.invalid'
