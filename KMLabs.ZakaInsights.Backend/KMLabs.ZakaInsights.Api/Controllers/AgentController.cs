@@ -226,6 +226,41 @@ namespace KMLabs.ZakaInsights.Api.Controllers
             return Ok(await approvals.DecideAsync(approvalId, request, ct));
         }
 
+        /// <summary>Consumes one explicit decision on an immutable group of owned pending writes.</summary>
+        /// <param name="groupId">The server-issued group identifier.</param>
+        /// <param name="request">The exact complete reviewed membership and decision.</param>
+        /// <param name="approvals">The authenticated approval coordinator.</param>
+        /// <param name="ct">Cancels the request.</param>
+        /// <returns>The group decision and separate operation outcomes.</returns>
+        [HttpPost("approval-groups/{groupId}/decision")]
+        public async Task<ActionResult<AgentWriteGroupDecisionResult>> DecideWriteGroup(
+            string groupId, [FromBody] DecideAgentWriteGroupRequest request,
+            [FromServices] FinancialChatWriteApprovalService approvals, CancellationToken ct)
+        {
+            if (!Guid.TryParseExact(groupId, "N", out _) || request.ItemIds is null ||
+                request.ItemIds.Any(item => !Guid.TryParseExact(item, "N", out _)))
+            {
+                return BadRequest();
+            }
+
+            if (_chatHistoryService.PersistentStorageEnabled)
+            {
+                try
+                {
+                    if (await _chatHistoryService.GetTranscriptAsync(_currentUser.UserId, request.SessionId, ct) is null)
+                    {
+                        return Ok(new AgentWriteGroupDecisionResult("unavailable", []));
+                    }
+                }
+                catch (UnauthorizedAccessException)
+                {
+                    return Ok(new AgentWriteGroupDecisionResult("unavailable", []));
+                }
+            }
+
+            return Ok(await approvals.DecideGroupAsync(groupId, request, ct));
+        }
+
         /// <summary>
         /// Sends a message to the financial insights agent and returns semantic response blocks.
         /// </summary>

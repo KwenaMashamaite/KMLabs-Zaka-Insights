@@ -53,6 +53,13 @@ public sealed class FinancialChatWriteApprovalService : IAgentWriteApprovalGate
         return _owner is not null && _session is not null ? _store.Get(_owner, _session, _turn)?.Approval : null;
     }
 
+    /// <summary>Seals this turn's pending bulk proposals before the response is sent.</summary>
+    /// <returns>The immutable proposal group to review.</returns>
+    public AgentWriteApprovalGroup? SealPendingGroup()
+    {
+        return _owner is not null && _session is not null ? _store.Seal(_owner, _session, _turn) : null;
+    }
+
     /// <inheritdoc />
     public async Task<AgentWriteDecisionResult> RequestAsync(string capabilityKey, AgentTool tool, AIFunctionArguments arguments, CancellationToken ct)
     {
@@ -83,8 +90,8 @@ public sealed class FinancialChatWriteApprovalService : IAgentWriteApprovalGate
         }
 
         var preview = plan!;
-        if (contract.MutationKind != AgentMutationKind.Delete && !preview.ManualOnly && contract.AllowsAutoApproval &&
-            await _settings.IsFinancialChatAutoWriteApprovalEnabledAsync(ct))
+        var autoApproval = await _settings.IsFinancialChatAutoWriteApprovalEnabledAsync(ct);
+        if (contract.MutationKind != AgentMutationKind.Delete && !preview.ManualOnly && contract.AllowsAutoApproval && autoApproval)
         {
             return _store.TryClaimAuto(_owner, _session, _turn)
                 ? await CommitAsync(capabilityKey, tool, contract, preview, inputs, _owner, ct)
@@ -96,7 +103,8 @@ public sealed class FinancialChatWriteApprovalService : IAgentWriteApprovalGate
             _clock.GetUtcNow().AddMinutes(5));
         var proposal = new AgentWriteProposal(_owner, _turn, approval, capabilityKey, tool.SubAreaKey, tool.OperationKey, contract.MutationKind, stored,
             preview with { Changes = preview.Changes.ToArray() });
-        return new(_store.TryPropose(proposal) ? "pending" : "unavailable");
+        var bulk = !autoApproval && await _settings.IsFinancialChatBulkDecisionsEnabledAsync(ct);
+        return new(_store.TryPropose(proposal, bulk) ? "pending" : "unavailable");
     }
 
     /// <summary>Consumes an exact owner/session-bound decision once and revalidates state and grants before committing.</summary>
@@ -118,6 +126,62 @@ public sealed class FinancialChatWriteApprovalService : IAgentWriteApprovalGate
             return new("rejected");
         }
 
+        return await CommitProposalAsync(pending, owner, ct);
+    }
+
+    /// <summary>Claims the full immutable group before executing any of its independent operations.</summary>
+    /// <param name="groupId">The opaque group decision identifier.</param>
+    /// <param name="request">The exact reviewed membership and explicit decision.</param>
+    /// <param name="ct">Cancels the request.</param>
+    /// <returns>The decision and independent results, never an atomic-write claim.</returns>
+    public async Task<AgentWriteGroupDecisionResult> DecideGroupAsync(string groupId, DecideAgentWriteGroupRequest request, CancellationToken ct)
+    {
+        var owner = _currentUser.AuthenticatedUserId;
+        if (owner is null || request.ItemIds is null || request.ItemIds.Length is < 1 or > 12 ||
+            (request.Approve && (await _settings.IsFinancialChatAutoWriteApprovalEnabledAsync(ct) ||
+                !await _settings.IsFinancialChatBulkDecisionsEnabledAsync(ct))))
+        {
+            return new("unavailable", []);
+        }
+
+        var group = _store.TakeGroup(owner, request.SessionId, groupId, request.ItemIds);
+        if (group is null)
+        {
+            return new("unavailable", []);
+        }
+
+        var results = new List<AgentWriteGroupItemResult>(group.Count);
+        foreach (var proposal in group)
+        {
+            if (!request.Approve)
+            {
+                results.Add(new(proposal.Approval.Id, "rejected"));
+                continue;
+            }
+
+            if (ct.IsCancellationRequested)
+            {
+                results.Add(new(proposal.Approval.Id, "unavailable"));
+                continue;
+            }
+
+            try
+            {
+                var outcome = await CommitProposalAsync(proposal, owner, ct);
+                results.Add(new(proposal.Approval.Id, outcome.Status));
+            }
+            catch (Exception)
+            {
+                // A transport or service failure cannot confirm whether that individual write committed.
+                results.Add(new(proposal.Approval.Id, "unknown"));
+            }
+        }
+
+        return new(request.Approve ? "accepted" : "rejected", results);
+    }
+
+    private async Task<AgentWriteDecisionResult> CommitProposalAsync(AgentWriteProposal pending, string owner, CancellationToken ct)
+    {
         var matching = _providers.Where(provider => provider.CapabilityKey == pending.CapabilityKey)
             .SelectMany(provider => provider.GetTools())
             .Where(tool => tool.SubAreaKey == pending.SubAreaKey && tool.OperationKey == pending.OperationKey &&

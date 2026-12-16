@@ -69,6 +69,17 @@ namespace KMLabs.ZakaInsights.Application.Interfaces
         /// <returns>A task that completes when the preference is saved.</returns>
         Task UpdateFinancialChatAutoWriteApprovalAsync(bool enabled, CancellationToken ct = default);
 
+        /// <summary>Reads the saved individual-versus-bulk decision preference.</summary>
+        /// <param name="ct">Cancels the preference lookup.</param>
+        /// <returns>True only for a saved bulk preference.</returns>
+        Task<bool> IsFinancialChatBulkDecisionsEnabledAsync(CancellationToken ct = default);
+
+        /// <summary>Saves the manual decision style without affecting Auto approve.</summary>
+        /// <param name="enabled">Whether the user chooses bulk decisions.</param>
+        /// <param name="ct">Cancels the save.</param>
+        /// <returns>A task that completes when the preference is saved.</returns>
+        Task UpdateFinancialChatBulkDecisionsAsync(bool enabled, CancellationToken ct = default);
+
         /// <summary>Saves how the signed-in user's Financial Chat opens.</summary>
         /// <param name="openLastChat">Whether to reopen the last retained conversation.</param>
         /// <param name="ct">Stops the settings update when cancelled.</param>

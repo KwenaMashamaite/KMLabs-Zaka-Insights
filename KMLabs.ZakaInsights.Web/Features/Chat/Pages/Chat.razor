@@ -272,6 +272,29 @@
                            OnClick="@(() => Conversation.DecideApprovalAsync(true))">Approve change</MudButton>
             </MudPaper>
         }
+        @if (Conversation.ApprovalGroup is { } group && !Conversation.IsResponding)
+        {
+            <MudPaper Class="pa-4" Elevation="0" role="group" aria-label="Proposed Financial Chat changes">
+                <MudText Typo="Typo.subtitle1">Review all @group.Items.Count changes</MudText>
+                @foreach (var proposal in group.Items)
+                {
+                    <MudText Typo="Typo.subtitle2">@proposal.Operation · @proposal.Target</MudText>
+                    @foreach (var change in proposal.Changes)
+                    {
+                        <MudText Typo="Typo.body2">@change</MudText>
+                    }
+                }
+                <MudText Typo="Typo.caption">Approved operations run separately and can succeed or fail independently.</MudText>
+                <MudButton Variant="Variant.Text" Disabled="Conversation.IsDecidingApproval"
+                           OnClick="@(() => Conversation.DecideApprovalGroupAsync(false))">Reject all</MudButton>
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="Conversation.IsDecidingApproval"
+                           OnClick="@(() => Conversation.DecideApprovalGroupAsync(true))">Approve all</MudButton>
+            </MudPaper>
+        }
+        @foreach (var result in Conversation.GroupApprovalResults)
+        {
+            <MudText Typo="Typo.body2" role="status">@result</MudText>
+        }
         @if (Conversation.ApprovalStatus is { } approvalStatus)
         {
             <MudText role="status" Typo="Typo.body2">@approvalStatus</MudText>

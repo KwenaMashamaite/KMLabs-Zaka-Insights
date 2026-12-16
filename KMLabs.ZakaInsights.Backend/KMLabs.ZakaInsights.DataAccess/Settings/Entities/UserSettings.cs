@@ -59,6 +59,9 @@ public sealed class UserSettings
     /// <summary>Gets or sets whether eligible Financial Chat writes may bypass manual approval.</summary>
     public bool FinancialChatAutoWriteApproval { get; set; }
 
+    /// <summary>Gets or sets whether manual chat approvals may be reviewed as a group.</summary>
+    public bool FinancialChatBulkDecisions { get; set; }
+
     /// <summary>
     /// Gets or sets a value indicating whether the user permits AI-generated financial guidance.
     /// </summary>

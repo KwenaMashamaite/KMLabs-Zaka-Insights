@@ -231,6 +231,18 @@ namespace KMLabs.ZakaInsights.Web.Clients
                 ?? throw new InvalidOperationException("The write decision result was not confirmed.");
         }
 
+        /// <inheritdoc />
+        public async Task<AgentWriteGroupDecisionResult> DecideWriteGroupAsync(string id,
+            DecideAgentWriteGroupRequest request, CancellationToken ct = default)
+        {
+            await AddBearerTokenAsync(ct);
+            using var response = await _httpClient.PostAsJsonAsync(
+                $"api/agent/approval-groups/{Uri.EscapeDataString(id)}/decision", request, ct);
+            await EnsureSuccessAsync(response, ct);
+            return await response.Content.ReadFromJsonAsync<AgentWriteGroupDecisionResult>(cancellationToken: ct)
+                ?? throw new InvalidOperationException("The group decision result was not confirmed.");
+        }
+
         private async Task AddBearerTokenAsync(CancellationToken ct)
         {
             var state = await _authStateProvider.GetAuthenticationStateAsync();

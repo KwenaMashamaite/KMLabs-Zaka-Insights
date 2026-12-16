@@ -13,6 +13,8 @@ export interface FinancialChatTurn {
   response?: FinancialChatReply['response'];
   approval?: FinancialChatReply['approval'];
   approvalStatus?: string;
+  approvalGroup?: FinancialChatReply['approvalGroup'];
+  groupApprovalResults?: string[];
   activityText?: string;
   statusCode?: number;
 }

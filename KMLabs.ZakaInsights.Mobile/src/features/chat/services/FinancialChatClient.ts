@@ -5,6 +5,8 @@ import type { ApiHttpClient } from '../../../shared/http/ApiHttpClient';
 import { ApiHttpError } from '../../../shared/http/ApiHttpError';
 import { financialChatActivityLabel } from '../models/chatActivity';
 import type { FinancialChatReply } from '../models/FinancialChatReply';
+import type { FinancialWriteApproval } from '../models/FinancialWriteApproval';
+import type { GroupDecisionResult } from '../models/FinancialWriteApprovalGroup';
 
 export class FinancialChatClient {
   public constructor(private readonly http: Pick<ApiHttpClient, 'request' | 'requestJsonLines' | 'requestAudio'>) {}
@@ -18,15 +20,33 @@ export class FinancialChatClient {
   private validateReply(response: FinancialChatReply): FinancialChatReply {
     if (typeof response?.sessionId !== 'string' || !response.sessionId.trim() || typeof response.response?.summary !== 'string'
       || !response.response.summary.trim()) throw new Error('Financial chat did not return a readable response.');
-    const { approval } = response;
-    if (approval != null && (approval.sessionId !== response.sessionId || typeof approval.id !== 'string'
-      || !/^[a-f0-9]{32}$/.test(approval.id) || typeof approval.target !== 'string'
-      || typeof approval.operation !== 'string' || !Array.isArray(approval.changes) || approval.changes.length > 12
-      || approval.changes.some(value => typeof value !== 'string')
-      || typeof approval.expiresAt !== 'string' || !Number.isFinite(Date.parse(approval.expiresAt)))) {
-      return { ...response, approval: undefined };
+    const { approval, approvalGroup } = response;
+    const item = (value: FinancialWriteApproval) => value != null && value.sessionId === response.sessionId &&
+      typeof value.id === 'string' && /^[a-f0-9]{32}$/.test(value.id) && typeof value.operation === 'string' &&
+      typeof value.target === 'string' && Array.isArray(value.changes) && value.changes.length <= 12 &&
+      value.changes.every(change => typeof change === 'string') &&
+      typeof value.expiresAt === 'string' && Number.isFinite(Date.parse(value.expiresAt));
+    const validGroup = approvalGroup != null && approvalGroup.sessionId === response.sessionId &&
+      typeof approvalGroup.id === 'string' && /^[a-f0-9]{32}$/.test(approvalGroup.id) &&
+      Array.isArray(approvalGroup.items) && approvalGroup.items.length >= 1 && approvalGroup.items.length <= 12 &&
+      approvalGroup.items.every(item) && new Set(approvalGroup.items.map(value => value.id)).size === approvalGroup.items.length;
+    return { ...response, approval: !approvalGroup && approval && item(approval) ? approval : undefined,
+      approvalGroup: validGroup ? approvalGroup : undefined };
+  }
+
+  public async decideWriteGroup(id: string, sessionId: string, itemIds: string[], approve: boolean,
+    signal: AbortSignal): Promise<GroupDecisionResult> {
+    if (!/^[a-f0-9]{32}$/.test(id)) return { decision: 'unavailable', items: [] };
+    const response = await this.http.request('/api/agent/approval-groups/' + id + '/decision', 'POST', { sessionId, itemIds, approve }, signal);
+    if (!response.ok) throw new ApiHttpError('Write group decision could not be confirmed.', response.status);
+    const result = JSON.parse(response.body) as GroupDecisionResult;
+    if (!['accepted', 'rejected', 'unavailable'].includes(result?.decision) || !Array.isArray(result.items)
+      || result.items.some(value => !itemIds.includes(value.id) || !['applied', 'rejected', 'unavailable', 'unknown'].includes(value.status))
+      || (result.decision !== 'unavailable' && (result.items.length !== itemIds.length ||
+        new Set(result.items.map(value => value.id)).size !== itemIds.length))) {
+      throw new Error('The write group outcome was not confirmed.');
     }
-    return response;
+    return result;
   }
 
   public async decideWrite(id: string, sessionId: string, approve: boolean, signal: AbortSignal): Promise<'applied' | 'rejected' | 'unavailable'> {

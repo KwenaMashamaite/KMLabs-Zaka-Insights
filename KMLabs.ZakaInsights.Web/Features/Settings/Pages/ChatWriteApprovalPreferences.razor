@@ -14,6 +14,18 @@
         <MudAlert Severity="Severity.Error">Couldn’t confirm the approval preference.</MudAlert>
         <MudButton Variant="Variant.Text" Disabled="_busy" OnClick="LoadAsync">Refresh preference</MudButton>
     }
+    @if (_style is not null)
+    {
+        <MudSelect T="string" Label="Manual decision style" Value="@_style" ValueChanged="SaveStyleAsync"
+                   Disabled="@(_busy || _error || _mode != "manual")" Dense="true" Variant="Variant.Outlined">
+            <MudSelectItem T="string" Value="@("individual")">Individual</MudSelectItem>
+            <MudSelectItem T="string" Value="@("bulk")">Bulk</MudSelectItem>
+        </MudSelect>
+        @if (_mode == "auto")
+        {
+            <MudText Typo="Typo.caption">Your decision style is saved. Switch back to Manual to change it.</MudText>
+        }
+    }
     @if (_mode is not null)
     {
         <MudSelect T="string" Label="Write approval" Value="@_mode" ValueChanged="SaveAsync" Disabled="@(_busy || _error)"
@@ -26,7 +38,9 @@
 
 @code {
     private const string Endpoint = "api/settings/ai/write-approval";
+    private const string StyleEndpoint = "api/settings/ai/write-decisions";
     private string? _mode;
+    private string? _style;
     private bool _busy;
     private bool _error;
 
@@ -42,6 +56,30 @@
         try
         {
             _mode = (await Client.GetAsync<FinancialChatWriteApprovalSettings>(Endpoint)).Mode;
+            _style = (await Client.GetAsync<FinancialChatWriteDecisionSettings>(StyleEndpoint)).Mode;
+        }
+        catch
+        {
+            _error = true;
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task SaveStyleAsync(string style)
+    {
+        if (_busy || _error || _mode != "manual" || style == _style)
+        {
+            return;
+        }
+
+        _busy = true;
+        try
+        {
+            _style = (await Client.PutAsync<FinancialChatWriteDecisionSettings, FinancialChatWriteDecisionSettings>(
+                StyleEndpoint, new(style))).Mode;
         }
         catch
         {
