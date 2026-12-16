@@ -26,3 +26,6 @@ export interface AuthSignInResponse {
   otpCodeLength: number;
   token?: AuthTokenResponse | null;
 }
+
+/** Persists a verified session and runs optional setup before the authenticated UI is shown. */
+export type AuthSessionActivator = (token: AuthTokenResponse, beforeActivation?: () => Promise<void>) => Promise<void>;

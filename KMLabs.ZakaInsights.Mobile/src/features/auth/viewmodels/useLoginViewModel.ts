@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AuthStackNavigation } from '../models/AuthNavigation';
-import { AuthSignInResponse, AuthTokenResponse } from '../models/AuthApiTypes';
+import { AuthSignInResponse, AuthSessionActivator } from '../models/AuthApiTypes';
 import { BiometricAvailability } from '../models/BiometricAvailability';
 import { BiometricCredential } from '../models/BiometricCredential';
 import { AuthApiError, authApiClient } from '../services/AuthApiClient';
@@ -13,7 +13,7 @@ import { notifyBiometricPreferenceError } from './notifyBiometricPreferenceError
 
 interface UseLoginViewModelOptions {
   navigation: AuthStackNavigation;
-  onAuthenticated: (token: AuthTokenResponse) => Promise<void>;
+  onAuthenticated: AuthSessionActivator;
 }
 
 export interface LoginViewModel extends AuthRequestState {

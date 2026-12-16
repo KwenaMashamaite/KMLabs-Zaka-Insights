@@ -1,3 +1,4 @@
+import { activateAuthenticatedSession } from '../src/features/auth/services/activateAuthenticatedSession.ts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { resolveBiometricPreference, completeAuthenticatedSignIn } from '../src/features/auth/services/loginBiometricPreference.ts';
@@ -61,44 +62,66 @@ test('only a valid session can complete sign-in', () => {
   }, credential.email, 6), { kind: 'invalid-session' });
 });
 
-test('session establishment precedes preference changes for password and verified sign-in', async () => {
+const signInActivator = (events, save = async () => { events.push('saved'); }) =>
+  (value, beforeActivation) => activateAuthenticatedSession(value, {
+    save,
+    activate: (session) => { events.push(['authenticate', session]); },
+  }, beforeActivation);
+
+test('verified session is saved and Home waits for the biometric prompt to complete', async () => {
   const events = [];
-  let finishAuthentication;
-  const authentication = new Promise((resolve) => { finishAuthentication = resolve; });
-  const completion = completeAuthenticatedSignIn(token, {
+  let finishEnrollment;
+  let startedEnrollment;
+  const enrollment = new Promise(resolve => { finishEnrollment = resolve; });
+  const started = new Promise(resolve => { startedEnrollment = resolve; });
+  const complete = completeAuthenticatedSignIn(token, {
     rememberAccount: async () => { events.push('remember'); },
-    authenticate: async (value) => { events.push(['authenticate', value]); await authentication; },
-    applyPreference: async () => { events.push(['save', credential]); },
+    authenticate: signInActivator(events),
+    applyPreference: async () => { events.push(['enroll', credential]); startedEnrollment(); await enrollment; },
     onPreferenceError: () => { events.push('warning'); },
   });
 
-  await Promise.resolve();
-  assert.deepEqual(events, ['remember', ['authenticate', token]]);
-  finishAuthentication();
-  await completion;
-  assert.deepEqual(events, ['remember', ['authenticate', token], ['save', credential]]);
+  await started;
+  assert.deepEqual(events, ['remember', 'saved', ['enroll', credential]]);
+  finishEnrollment();
+  await complete;
+  assert.deepEqual(events, ['remember', 'saved', ['enroll', credential], ['authenticate', token]]);
 });
 
-test('failed session establishment leaves the existing biometric preference untouched', async () => {
+test('failed session storage leaves the existing biometric preference untouched', async () => {
   const events = [];
   await assert.rejects(completeAuthenticatedSignIn(token, {
     rememberAccount: async () => { events.push('remember'); },
-    authenticate: async () => { throw new Error('session storage unavailable'); },
+    authenticate: signInActivator(events, async () => { throw new Error('session storage unavailable'); }),
     applyPreference: async () => { events.push('change'); },
     onPreferenceError: () => { events.push('warning'); },
   }), /session storage unavailable/);
   assert.deepEqual(events, ['remember']);
 });
 
-test('preference storage failure reports a warning after successful authentication', async () => {
+test('cancelled or failed enrollment warns before continuing with verified password sign-in', async () => {
+  for (const reason of ['authentication cancelled', 'secure storage unavailable']) {
+    const events = [];
+    await completeAuthenticatedSignIn(token, {
+      rememberAccount: async () => { events.push('remember'); },
+      authenticate: signInActivator(events),
+      applyPreference: async () => { throw new Error(reason); },
+      onPreferenceError: () => { events.push('warning'); },
+    });
+    assert.deepEqual(events, ['remember', 'saved', 'warning', ['authenticate', token]]);
+  }
+});
+
+test('users who did not opt in can activate without a biometric prompt', async () => {
   const events = [];
+  const preference = resolveBiometricPreference(false, false, credential);
   await completeAuthenticatedSignIn(token, {
     rememberAccount: async () => { events.push('remember'); },
-    authenticate: async (value) => { events.push(['authenticate', value]); },
-    applyPreference: async () => { throw new Error('secure storage unavailable'); },
+    authenticate: signInActivator(events),
+    applyPreference: async () => { if (preference.kind === 'enable') events.push('prompt'); },
     onPreferenceError: () => { events.push('warning'); },
   });
-  assert.deepEqual(events, ['remember', ['authenticate', token], 'warning']);
+  assert.deepEqual(events, ['remember', 'saved', ['authenticate', token]]);
 });
 
 test('email normalization rejects malformed addresses before submission', () => {

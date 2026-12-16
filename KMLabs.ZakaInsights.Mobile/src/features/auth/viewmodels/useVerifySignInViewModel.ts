@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react';
 import { AuthStackNavigation } from '../models/AuthNavigation';
-import { AuthTokenResponse } from '../models/AuthApiTypes';
+import type { AuthSessionActivator } from '../models/AuthApiTypes';
 import { authApiClient } from '../services/AuthApiClient';
 import { biometricAuthService } from '../services/BiometricAuthService';
 import { completeAuthenticatedSignIn } from '../services/loginBiometricPreference';
@@ -18,7 +18,7 @@ interface UseVerifySignInViewModelOptions {
   otpCodeLength: number;
   otpExpiresAt: string | null;
   navigation: AuthStackNavigation;
-  onAuthenticated: (token: AuthTokenResponse) => Promise<void>;
+  onAuthenticated: AuthSessionActivator;
 }
 
 export interface VerifySignInViewModel extends AuthRequestState {

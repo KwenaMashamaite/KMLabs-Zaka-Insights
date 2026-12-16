@@ -1,7 +1,7 @@
 import { AppColors } from '../../../../theme/appTheme';
 import { AuthStyles } from '../authStyles';
 import { ThemeMode } from '../../../../theme/ThemeMode';
-import { AuthTokenResponse } from '../../models/AuthApiTypes';
+import type { AuthSessionActivator } from '../../models/AuthApiTypes';
 
 export interface AuthScreenProps {
   colors: AppColors;
@@ -10,5 +10,5 @@ export interface AuthScreenProps {
 }
 
 export interface AuthenticatedScreenProps extends AuthScreenProps {
-  onAuthenticated: (token: AuthTokenResponse) => Promise<void>;
+  onAuthenticated: AuthSessionActivator;
 }

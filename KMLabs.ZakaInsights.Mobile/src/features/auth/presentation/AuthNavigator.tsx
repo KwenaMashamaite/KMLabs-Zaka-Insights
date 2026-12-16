@@ -1,7 +1,7 @@
 import { useReducedMotion } from '../../../shared/motion/useReducedMotion';
 import { useMemo } from 'react';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
-import { AuthTokenResponse } from '../models/AuthApiTypes';
+import type { AuthSessionActivator } from '../models/AuthApiTypes';
 import { AuthStackParamList } from '../models/AuthNavigation';
 import { useAppTheme } from '../../../theme/AppThemeProvider';
 import { ForgotPasswordView } from './screens/ForgotPasswordView';
@@ -23,7 +23,7 @@ const Stack = createNativeStackNavigator<AuthStackParamList>();
 
 interface AuthNavigatorProps {
   onSplashComplete: () => Promise<boolean>;
-  onAuthenticated: (token: AuthTokenResponse) => Promise<void>;
+  onAuthenticated: AuthSessionActivator;
   skipStartup: boolean;
 }
 
