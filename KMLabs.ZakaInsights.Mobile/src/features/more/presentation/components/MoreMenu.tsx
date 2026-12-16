@@ -57,7 +57,7 @@ export function MoreMenu({ activeOption, onClose, onSelect, visible }: MoreMenuP
         description={option.description}
         selected={option.id === activeOption} unavailable={option.kind === 'unavailable'}
         selectedInk={colors.tabSelectedIcon} selectedSurface={colors.tabSelectedSurface}
-        renderIcon={(color) => <MoreMenuIcon color={color} option={option.id} />}
+        renderIcon={() => <MoreMenuIcon option={option.id} />}
         onPress={() => select(option)} />)}
 
     </BottomSheet>

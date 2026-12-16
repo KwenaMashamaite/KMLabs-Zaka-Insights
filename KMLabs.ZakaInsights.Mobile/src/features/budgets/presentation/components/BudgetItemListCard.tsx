@@ -8,6 +8,7 @@ import { spacing, typography } from '../../../../theme/layoutTokens';
 import type { BudgetItem } from '../../models/BudgetItem';
 import { budgetItemCardPresentation } from '../../viewmodels/budgetItemCardPresentation';
 import { formatCurrency } from '../../viewmodels/budgetFormatting';
+import { BudgetItemIcon } from './BudgetItemIcon';
 
 export function BudgetItemListCard({ item, details, onPress }: { item: BudgetItem; details?: string; onPress: () => void }) {
   const { colors } = useAppTheme();
@@ -21,7 +22,7 @@ export function BudgetItemListCard({ item, details, onPress }: { item: BudgetIte
     style={({ pressed }) => pressed && styles.pressed}>
     <Panel style={styles.card}>
       <View style={styles.header}>
-        <ControlIcon name={item.isMinimumAmount ? 'wallet' : 'category'} color={colors.muted} size={18} />
+        <BudgetItemIcon icon={item.icon} size={40} />
         <Text style={[typography.contentHeading, styles.title, { color: colors.text }]}>{item.name}</Text>
         <ControlIcon name="chevron-right" color={colors.muted} size={16} />
       </View>

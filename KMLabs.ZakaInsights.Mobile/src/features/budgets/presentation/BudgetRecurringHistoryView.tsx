@@ -19,6 +19,7 @@ import type { IBudgetsApiClient } from '../services/IBudgetsApiClient';
 import { formatCurrency, formatDayMonth, formatLongMonth } from '../viewmodels/budgetFormatting';
 import { recurringBudgetHistory } from '../viewmodels/recurringBudgetHistory';
 import type { BudgetStackParamList } from './BudgetNavigation';
+import { BudgetItemIcon } from './components/BudgetItemIcon';
 
 type HistoryMode = 'periods' | 'bars' | 'trend' | 'comparison';
 const modes: { value: HistoryMode; label: string }[] = [
@@ -49,7 +50,7 @@ export function BudgetRecurringHistoryView({ client, navigation, budget, item }:
 
   return (
     <Screen header={<ScreenHeader eyebrow={item.name} title="Spending history" description="Compare spending on this recurring item across periods." subtitle={'Selected period: ' + formatLongMonth(budget.month)}
-      onBack={navigation.goBack} />} refreshControl={refreshControl}>
+      titleAction={<BudgetItemIcon icon={item.icon} size={48} />} onBack={navigation.goBack} />} refreshControl={refreshControl}>
       <View style={styles.stack}>
         <PanelTabs label="Spending history view" options={modes} value={mode} onChange={setMode} />
         <LoadBoundary state={state} empty={rows.length === 0} loadingLabel="Loading spending history" failureTitle="Couldn’t load spending history"

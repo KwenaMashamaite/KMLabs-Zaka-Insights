@@ -27,6 +27,7 @@ import { BudgetDailySpendView, DailySpendMode } from './components/BudgetDailySp
 import { BudgetDetailTabs } from './components/BudgetDetailTabs';
 import { BudgetItemActionSheet } from './components/BudgetItemActionSheet';
 import { BudgetItemBreakdownView } from './components/BudgetItemBreakdownView';
+import { BudgetItemIcon } from './components/BudgetItemIcon';
 import { BudgetTransactionList } from './components/BudgetTransactionList';
 
 interface BudgetItemDetailViewProps {
@@ -59,6 +60,7 @@ export function BudgetItemDetailView({ budget, budgetItem, client, navigation }:
     <Screen refreshControl={refreshControl} header={<ScreenHeader title={item.name} eyebrow="Budgets"
       description={period.isFinalized ? 'Review final spending and matching transactions for this item.' : 'See how spending on this item compares with the planned amount.'}
       subtitle={`${formatLongMonth(period.month)} · ${formatDayMonth(item.fromDate ?? period.periodStartDate)} – ${formatDayMonth(item.toDate ?? period.periodEndDate)}`}
+      titleAction={<BudgetItemIcon icon={item.icon} size={48} />}
       onBack={isDeleting ? undefined : navigation.goBack}
       action={model.editable ? <ActionButton label="Actions" variant="secondary" disabled={isDeleting} onPress={() => setActionsVisible(true)} /> : undefined} />}>
       <View style={styles.stack}>
