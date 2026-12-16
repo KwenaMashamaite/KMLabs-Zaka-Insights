@@ -26,7 +26,7 @@ export function RootNavigator() {
         colors: {
           ...navigationTheme.colors,
           background: colors.background,
-          card: colors.surface,
+          card: colors.solidSurface,
           border: colors.softBorder,
           notification: colors.action,
           primary: colors.action,

@@ -10,9 +10,16 @@ const themeModule = ts.transpileModule(themeSource, {
 }).outputText;
 const { getAppColors } = await import('data:text/javascript;base64,' + Buffer.from(themeModule).toString('base64'));
 
-function luminance(hex) {
-  const channels = hex.slice(1).match(/../g).map((value) => {
-    const channel = parseInt(value, 16) / 255;
+function luminance(color) {
+  const rgb = color.startsWith('#')
+    ? color.slice(1).match(/../g).map((value) => parseInt(value, 16))
+    : (() => {
+      const [r, g, b, alpha] = color.match(/\d+(?:\.\d+)?/g).map(Number);
+      // White is the brightest possible pixel behind the dark content fills.
+      return [r, g, b].map((value) => value * alpha + 255 * (1 - alpha));
+    })();
+  const channels = rgb.map((value) => {
+    const channel = value / 255;
     return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
   });
   return channels[0] * 0.2126 + channels[1] * 0.7152 + channels[2] * 0.0722;
@@ -43,6 +50,7 @@ for (const mode of ['light', 'dark']) {
     const colors = getAppColors(mode);
     assert.ok(contrast(colors.text, colors.surface) >= 4.5);
     assert.ok(contrast(colors.muted, colors.surface) >= 4.5);
+    assert.ok(contrast(colors.text, colors.surfaceRaised) >= 4.5);
     assert.ok(contrast(colors.muted, colors.surfaceRaised) >= 4.5);
     assert.ok(contrast(colors.informationText, colors.informationSurface) >= 4.5);
   });

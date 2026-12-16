@@ -1,5 +1,6 @@
 import { BottomTabBarProps } from '@react-navigation/bottom-tabs';
 import { AppTabBar } from 'kmlabs.components.reactnative';
+import { View } from 'react-native';
 import { MoreMenuAction } from '../../features/more/models/MoreMenuOption';
 import { getActiveMoreDestination, getMoreDestinationRoute } from '../../features/more/navigation/moreMenuNavigation';
 import { MoreMenu } from '../../features/more/presentation/components/MoreMenu';
@@ -55,7 +56,8 @@ export function MainTabBar({ descriptors, isMoreMenuOpen, navigation, onCloseMor
 
   return (
     <>
-      <AppTabBar variant="underline" selectedColor={colors.tabSelectedIcon} items={state.routes.map((route) => {
+      <View style={{ backgroundColor: colors.solidSurface }}>
+        <AppTabBar variant="underline" selectedColor={colors.tabSelectedIcon} items={state.routes.map((route) => {
           const routeName = route.name as keyof MainTabParamList;
           const isFocused = focusedKey === route.key;
           const options = descriptors[route.key].options;
@@ -89,6 +91,7 @@ export function MainTabBar({ descriptors, isMoreMenuOpen, navigation, onCloseMor
             renderIcon: (color, size) => <BottomTabIcon name={iconNames[routeName]} color={color} size={size} />,
           };
         })} />
+      </View>
       <MoreMenu
         activeOption={activeDestination}
         onClose={onCloseMore}
