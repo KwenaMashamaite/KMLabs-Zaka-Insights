@@ -5,6 +5,7 @@ using KMLabs.ZakaInsights.Agents.Services;
 using KMLabs.ZakaInsights.Api.Auth;
 using KMLabs.ZakaInsights.DTOs.Settings;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Options;
 
@@ -34,7 +35,42 @@ public sealed class FinancialChatProviderConfigurationTests
         var requirement = new SuperAdminSessionRequirement();
         var context = new AuthorizationHandlerContext([requirement], user, null);
         await new SuperAdminSessionAuthorizationHandler(config).HandleAsync(context);
-        Assert.That(context.HasSucceeded, Is.EqualTo(allowed));
+        var accessor = new HttpContextAccessor { HttpContext = new DefaultHttpContext { User = user } };
+        var currentUser = new HttpContextCurrentUserContext(accessor, config);
+        Assert.Multiple(() =>
+        {
+            Assert.That(context.HasSucceeded, Is.EqualTo(allowed));
+            Assert.That(currentUser.IsSuperAdminSession, Is.EqualTo(allowed));
+        });
+    }
+
+    [Test]
+    public void IsSuperAdminSession_WithinDelegatedExecutionOrWithoutHttpRequest_DeniesAuthority()
+    {
+        var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["Authorization:SuperAdminUserIds:0"] = "approved-account"
+        }).Build();
+        var user = new ClaimsPrincipal(new ClaimsIdentity(
+            [new Claim(ClaimTypes.NameIdentifier, "approved-account"), new Claim("credential_type", "session")], "test"));
+        var accessor = new HttpContextAccessor { HttpContext = new DefaultHttpContext { User = user } };
+        try
+        {
+            var currentUser = new HttpContextCurrentUserContext(accessor, config);
+            Assert.That(currentUser.IsSuperAdminSession, Is.True);
+            using (currentUser.BeginScope("approved-account"))
+            {
+                Assert.That(currentUser.IsSuperAdminSession, Is.False);
+            }
+
+            Assert.That(currentUser.IsSuperAdminSession, Is.True);
+            accessor.HttpContext = null;
+            Assert.That(currentUser.IsSuperAdminSession, Is.False);
+        }
+        finally
+        {
+            accessor.HttpContext = null;
+        }
     }
 
     [Test]

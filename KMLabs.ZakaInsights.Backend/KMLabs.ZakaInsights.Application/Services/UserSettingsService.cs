@@ -607,6 +607,11 @@ namespace KMLabs.ZakaInsights.Application.Services
         /// <inheritdoc />
         public async Task SaveFinancialChatProviderOverrideAsync(FinancialChatProviderChoice? choice, CancellationToken ct = default)
         {
+            if (!_currentUser.IsSuperAdminSession)
+            {
+                throw new UnauthorizedAccessException("A SuperAdmin session is required to change the Financial Chat provider.");
+            }
+
             if (choice is not null &&
                 (string.IsNullOrWhiteSpace(choice.Provider) || string.IsNullOrWhiteSpace(choice.Model) ||
                     choice.Provider.Length > 40 || choice.Model.Length > 120 || choice.Reasoning is { Length: > 20 }))

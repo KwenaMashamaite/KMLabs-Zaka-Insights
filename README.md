@@ -56,8 +56,16 @@ Moving the API to a paid Render plan with a persistent disk, mounted and referen
 
 Provider settings appear in Web **Settings → AI preferences** only for an authorized session. Provision a SuperAdmin by supplying an existing, verified account's immutable user ID in the API host configuration under `Authorization:SuperAdminUserIds` (for example, environment key `Authorization__SuperAdminUserIds__0`). The list is empty by default. Do not use email addresses, personal access tokens, or integration API credentials to grant this access.
 
-The host manages the model catalog at `Agent:ProviderCatalog` in appsettings, using the same provider/model/reasoning definitions as PerfRevMate. Add or remove models and configure model IDs, display names, context windows and allowed reasoning efforts there without changing C# code. Defaults are set by `DefaultProviderKey`, `DefaultModelKey` and `DefaultReasoningEffortKey`. OpenAI remains the default, with the existing `gpt-5.4-mini` model. Explicit legacy `Agent:Provider` and `Agent:Model` environment overrides continue to take precedence.
+Provider API keys and endpoints stay in host configuration. OpenAI presets are selectable only when a direct OpenAI credential is configured. To offer Azure as a separate choice, the host must configure `Agent:AzureOpenAI:InteractiveHostedDeployment` with an existing deployment that supports the Responses API and hosted tools. Choosing **Use host configuration** clears the override. Selections apply to new interactive Financial Chat turns; background jobs and dictation keep their existing host configuration.
 
-Credentials and endpoints stay in host configuration, not in the catalog. OpenAI's selectable presets require a direct OpenAI credential. For Azure, configure the endpoint and credential and add your actual Responses deployment under the `AzureOpenAI` entry's `Models`; the existing `Agent:AzureOpenAI:InteractiveHostedDeployment` also still works. Choosing **Use host configuration** clears the SuperAdmin override; saved overrides apply to new interactive Financial Chat turns only.
+### Assistant usage and spend
 
-To add another chat provider, implement `IAgentProviderClientFactory`, register it in dependency injection, bind its host settings, and add its catalog entry. The adapter owns client construction and capability checks. The chat runner and SuperAdmin picker do not need provider-specific changes. Dictation and provider-reported usage retain their separate interfaces.
+The Web SuperAdmin panel shows local aggregate inference counts separately from provider billing. OpenAI billing requires `AiUsage__OpenAI__AdminApiKey` and the exact `AiUsage__OpenAI__ProjectId` on the API host. Do not use the regular chat API key. Unconfigured or unavailable billing is shown as unknown; the panel never falls back to organization-wide spend.
+
+An optional `AiUsage__OpenAI__MonthlyBudgetUsd` and `AiUsage__OpenAI__Thresholds` array enable in-dashboard alerts for the verified project's UTC month. These are local monitoring thresholds, not changes to an OpenAI budget or limit. Repeated views record a crossing only once per provider, project, month and threshold. No email or external alert is sent.
+
+### Financial Chat support references
+
+When a chat response fails, find its **Support reference** on Web or Mobile. In API logs, search for the 32-character `TraceReference`. Client metadata is validated separately; the server issues a new support reference per request. Logs contain bounded action names, outcome, duration and selected provider/model, not prompts, attachments, customer IDs, argument values, financial data or provider response bodies.
+
+For hosts already using OpenTelemetry, subscribe to the `KMLabs.ZakaInsights.FinancialChat` activity source if spans are useful. No exporter is added by default.

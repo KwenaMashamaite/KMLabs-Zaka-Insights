@@ -6,11 +6,16 @@ namespace KMLabs.ZakaInsights.Api.Auth
     public sealed class HttpContextCurrentUserContext : ICurrentUserContext, IUserExecutionContext, IInteractiveAgentUserContext
     {
         private readonly IHttpContextAccessor _httpContextAccessor;
+        private readonly IConfiguration? _configuration;
         private string? _executionUserId;
 
-        public HttpContextCurrentUserContext(IHttpContextAccessor httpContextAccessor)
+        /// <summary>Creates the current user context from the authenticated request.</summary>
+        /// <param name="httpContextAccessor">The current HTTP request, if available.</param>
+        /// <param name="configuration">Host configuration for provisioned SuperAdmin accounts.</param>
+        public HttpContextCurrentUserContext(IHttpContextAccessor httpContextAccessor, IConfiguration? configuration = null)
         {
             _httpContextAccessor = httpContextAccessor;
+            _configuration = configuration;
         }
 
         /// <inheritdoc />
@@ -27,6 +32,10 @@ namespace KMLabs.ZakaInsights.Api.Auth
                 return principal.FindFirstValue(ClaimTypes.NameIdentifier);
             }
         }
+
+        /// <inheritdoc />
+        public bool IsSuperAdminSession => _executionUserId is null &&
+            SuperAdminSessionAuthorizationHandler.IsAuthorizedSession(_httpContextAccessor.HttpContext?.User, _configuration);
 
         public string UserId
         {

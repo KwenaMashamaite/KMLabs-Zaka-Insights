@@ -1,3 +1,5 @@
+using KMLabs.ZakaInsights.Agents.Definitions;
+using KMLabs.ZakaInsights.Agents.Factories;
 ﻿using KMLabs.ZakaInsights.Agents.Permissions;
 using KMLabs.ZakaInsights.Agents.Agents;
 using KMLabs.ZakaInsights.Agents.Approvals;
@@ -149,7 +151,8 @@ namespace KMLabs.ZakaInsights.Agents.Extensions
             services.AddScoped<ExternalResearchAgentFactory>();
             services.AddScoped<ExternalResearchTool>();
             services.AddScoped<ZakaInsightsAgentFactory>();
-            services.AddScoped<BudgetAnalysisAgentFactory>();
+            services.AddScoped<IHeadlessAgentRunner, HeadlessAgentRunner>();
+            services.AddScoped<BudgetAnalysisAgent>();
             services.AddScoped<IBudgetAnalysisAgent, BudgetAnalysisAgentService>();
 
             return services;
