@@ -112,9 +112,9 @@ export const settingsEditors = {
     title: 'Transaction preferences', description: 'Choose which transactions to show and how to match transfers.', path: 'financial',
     notice: ['Matching changes how imported transfers are shown.', 'Your personal rules and original transactions are not deleted.'],
     fields: [
-      { key: 'unprocessedTransactionsEnabled', label: 'Unprocessed transactions', description: 'Show transactions that haven’t been processed yet.', kind: 'boolean' },
-      { key: 'internalTransferMatchingEnabled', label: 'Internal transfer matching', description: 'Match eligible transfers within one bank.', kind: 'boolean' },
-      { key: 'crossBankTransferMatchingEnabled', label: 'Cross-bank transfer matching', description: 'Match eligible transfers across banks.', kind: 'boolean' },
+      { key: 'unprocessedTransactionsEnabled', label: 'Unprocessed transactions', description: 'Show imported entries with no money-in, money-out or fee amount.', kind: 'boolean' },
+      { key: 'internalTransferMatchingEnabled', label: 'Internal transfer matching', description: 'Recognise money moved between your accounts at the same bank.', kind: 'boolean' },
+      { key: 'crossBankTransferMatchingEnabled', label: 'Cross-bank transfer matching', description: 'Recognise transfers between accounts at different banks.', kind: 'boolean' },
     ],
   },
 } satisfies Record<string, SettingsEditorDefinition>;

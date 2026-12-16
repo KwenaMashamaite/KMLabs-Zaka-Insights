@@ -2,14 +2,14 @@ import { useEffect, useRef, useState } from 'react';
 import { SettingRow, SettingsNotice } from 'kmlabs.components.reactnative';
 import { Toggle } from '../../../shared/components/Toggle';
 import { readChatActivityPreference, saveChatActivityPreference } from '../../chat/services/chatActivityPreference';
-import { settingHelp } from './SettingsInformation';
+import { informationNote, toggleHelp } from './SettingsHelpFormats';
 
 const label = 'Show assistant activity';
 const hint = 'Show progress while the assistant prepares a response.';
-const information = settingHelp(label, hint, [
-  'Progress appears in Chat while a response is being prepared.',
-  'This preference applies to this device.',
-]);
+const information = toggleHelp('assistant activity', 'Choose whether to see what Financial Chat is working on.',
+  'Chat shows a brief progress update while the assistant prepares a response.',
+  'Chat shows its regular waiting indicator without detailed progress.',
+  [informationNote('This device only', 'This preference does not change the final response.')]);
 
 export function ChatActivitySettings() {
   const [value, setValue] = useState<boolean>();
