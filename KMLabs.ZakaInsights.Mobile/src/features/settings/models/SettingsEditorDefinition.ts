@@ -5,6 +5,7 @@ export interface PreferenceField {
   key: string;
   label: string;
   description?: string;
+  readOnly?: boolean;
   kind: 'boolean' | 'integer' | 'time' | 'choice';
   choices?: { value: string | number; label: string; aliases?: string[] }[];
   visible?: (values: PreferenceValues) => boolean;

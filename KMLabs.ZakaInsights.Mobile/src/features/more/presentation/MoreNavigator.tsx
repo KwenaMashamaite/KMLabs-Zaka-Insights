@@ -1,3 +1,4 @@
+import { reportSectionPreferences } from '../../settings/viewmodels/reportPreferences';
 import { PersonalAccessTokensView } from '../../settings/presentation/PersonalAccessTokensView';
 import { PersonalAccessTokenClient } from '../../settings/services/PersonalAccessTokenClient';
 import { CombinedCreditView } from '../../accounts/presentation/CombinedCreditView';
@@ -92,10 +93,11 @@ export function MoreNavigator({ session, onProfileSaved }: MoreNavigatorProps) {
         onOpen={(id, featureNames) => navigation.navigate('SettingsSection', { id, featureNames })} />}</Stack.Screen>
       <Stack.Screen name="SettingsSection">{({ navigation, route }) => <SettingsSection client={settingsClient}
         id={route.params.id} featureNames={route.params.featureNames} onBack={navigation.goBack}
-        onEdit={(id) => navigation.navigate('SettingsEditor', { id })} onTokenAccess={() => navigation.navigate('PersonalAccessTokens')} />}</Stack.Screen>
+        onEdit={(id) => navigation.navigate('SettingsEditor', { id, featureNames: route.params.featureNames })} onTokenAccess={() => navigation.navigate('PersonalAccessTokens')} />}</Stack.Screen>
       <Stack.Screen name="PersonalAccessTokens">{({ navigation }) => <PersonalAccessTokensView client={tokenClient} onBack={navigation.goBack} />}</Stack.Screen>
       <Stack.Screen name="SettingsEditor">{({ navigation, route }) => <SettingsEditor client={settingsClient}
-        definition={settingsEditors[route.params.id]} onBack={navigation.goBack} />}</Stack.Screen>
+        definition={route.params.id === 'reportSections' ? reportSectionPreferences(route.params.featureNames?.includes('AdvancedBudgetReports') === true) : settingsEditors[route.params.id]}
+        onReportSections={route.params.id === 'reportGeneration' ? () => navigation.push('SettingsEditor', { id: 'reportSections', featureNames: route.params.featureNames }) : undefined} onBack={navigation.goBack} />}</Stack.Screen>
       <Stack.Screen name="InsightsScope">{({ navigation, route }) => (
         <TransactionScopeView client={accountsClient} filter={route.params.filter} title="Financial filters" eyebrow="Insights"
           onCancel={navigation.goBack} onApply={(filter) => { setInsightsScope(filter); navigation.goBack(); }} />
