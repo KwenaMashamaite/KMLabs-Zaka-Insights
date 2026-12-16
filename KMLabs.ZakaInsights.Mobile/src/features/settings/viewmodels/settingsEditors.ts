@@ -1,3 +1,4 @@
+import { reportGenerationPreferences, reportSectionPreferences } from './reportPreferences';
 import { aiPreferenceRequest } from './aiPreferenceRequest';
 import { emailPreferences } from './emailPreferences';
 import { payslipScheduleRequest } from './schedulePreferences';
@@ -27,6 +28,8 @@ export const settingsEditors = {
     ],
     toRequest: aiPreferenceRequest,
   },
+  reportGeneration: reportGenerationPreferences,
+  reportSections: reportSectionPreferences(false),
   transactions: {
     title: 'Transaction preferences', subtitle: 'Display and transfer matching', path: 'financial',
     notice: 'Matching changes how imported transfers are shown. Your personal rules and original transactions are not deleted.',

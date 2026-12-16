@@ -21,8 +21,8 @@ import type { PreferenceField, PreferenceValues, SettingsEditorDefinition } from
 import type { SettingsReadClient } from '../services/SettingsReadClient';
 import { applyPreferenceDraft, preferenceChoice, preferenceValue, preferenceValueError } from '../viewmodels/preferenceDraft';
 
-export function SettingsEditor({ client, definition, onBack }: {
-  client: SettingsReadClient; definition: SettingsEditorDefinition; onBack: () => void;
+export function SettingsEditor({ client, definition, onBack, onReportSections }: {
+  client: SettingsReadClient; definition: SettingsEditorDefinition; onBack: () => void; onReportSections?: () => void;
 }) {
   const { colors } = useAppTheme();
   const [draft, setDraft] = useState<PreferenceValues>({});
@@ -94,7 +94,7 @@ export function SettingsEditor({ client, definition, onBack }: {
         {failure ? <FeedbackNotice title="Couldn’t save preferences" message={failure} /> : null}
         {fields.map((field) => {
           const value = preferenceValue(values, field.key);
-          const disabled = busy || !!locked || value === undefined;
+          const disabled = busy || !!locked || !!field.readOnly || value === undefined;
           if (field.kind === 'boolean') return <Panel key={field.key} style={styles.row}>
             <View style={styles.copy}>
               <Text style={[typography.body, { color: colors.text }]}>{field.label}</Text>
@@ -113,6 +113,7 @@ export function SettingsEditor({ client, definition, onBack }: {
           return <TextField key={field.key} label={field.label} keyboardType="number-pad" value={String(value ?? '')}
             error={preferenceValueError(field, value)} disabled={disabled} onChangeText={(next) => change(field, next)} />;
         })}
+        {onReportSections ? <SheetAction icon="receipt" label="Included report sections" onPress={onReportSections} /> : null}
       </View>
     </LoadBoundary>
     {timeDraft ? <BottomSheet visible title={timeDraft.part === 'hour' ? 'Choose hour' : 'Choose minute'}

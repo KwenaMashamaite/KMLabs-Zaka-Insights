@@ -85,8 +85,9 @@ export function SettingsSection({ client, id, featureNames, onBack, onEdit, onTo
           {id === 'notifications' ? <SheetAction icon="mail" label="Payslip and budget reminders" onPress={() => onEdit('payslipSchedule')} /> : null}
           {id === 'notifications' ? <SheetAction icon="mail" label="Email preferences" onPress={() => onEdit('email')} /> : null}
           {id === 'ai' ? <SheetAction icon="info" label="AI features" onPress={() => onEdit('aiFeatures')} /> : null}
+          {id === 'reports' ? <SheetAction icon="receipt" label="Budget report options" onPress={() => onEdit('reportGeneration')} /> : null}
           {id === 'financial' ? <SheetAction icon="edit" label="Transaction preferences" onPress={() => onEdit('transactions')} /> : null}
-          {(id !== 'notifications' && id !== 'financial' && id !== 'access' && id !== 'ai') ? <Text style={[typography.caption, { color: colors.muted }]}>This screen shows settings without changing them.</Text> : null}
+          {(id !== 'notifications' && id !== 'financial' && id !== 'access' && id !== 'ai' && id !== 'reports') ? <Text style={[typography.caption, { color: colors.muted }]}>This screen shows settings without changing them.</Text> : null}
           <ActionButton label="Back to Settings" variant="secondary" onPress={onBack} />
         </View>
       </LoadBoundary>
