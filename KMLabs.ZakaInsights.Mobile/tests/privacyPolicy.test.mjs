@@ -26,6 +26,9 @@ test('both mobile entry points use the same informational policy and registratio
   assert.match(register, /onPress=\{\(\) => \{ void submit\(\); \}\}/);
   assert.doesNotMatch(register, /By creating an account, you agree/);
   assert.match(about, /<PrivacyPolicyLink \/>/);
-  assert.match(link, /accessibilityRole="link"/);
+  assert.match(link, /registration \? \(\s*<Text[\s\S]*\{policy\.registrationDisclosure\}.*\n\s*<Text accessibilityRole="link" onPress=\{open\}/);
+  assert.match(link, /: \(\s*<MenuRow icon="lock" label=\{policy\.title\} onPress=\{open\} \/>/);
+  assert.match(link, /function open\(\) \{[\s\S]*setVisible\(true\)/);
+  assert.match(link, /<BottomSheet\s+visible=\{visible\}[\s\S]*onClose=\{\(\) => setVisible\(false\)\}/);
   assert.match(link, /policy\.sections\.map/);
 });
