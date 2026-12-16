@@ -17,6 +17,8 @@ namespace KMLabs.ZakaInsights.Agents.Permissions.Capabilities
         {
             public const string PortfolioList = "list";
             public const string CreditUtilization = "utilization";
+            public const string RenameAccount = "renameAccount";
+            public const string UpdateUtilizationTarget = "updateUtilizationTarget";
         }
 
         /// <summary>Builds this capability, its sub-areas and supported operations.</summary>
@@ -26,21 +28,23 @@ namespace KMLabs.ZakaInsights.Agents.Permissions.Capabilities
             return new AgentCapabilityDescriptor(
                 Key,
                 "Accounts",
-                "Read supported accounts information from the account.",
+                "Read imported accounts and propose supported changes to names and credit targets.",
                 [
                     new AgentSubAreaDescriptor(
                         Portfolio,
                         "Portfolio",
-                        "Allow Financial Chat to read portfolio.",
+                        "Read imported accounts and propose changes to display names.",
                         [
-                            Read(Operations.PortfolioList, "Imported accounts and balances", "Read imported accounts and balances from the signed-in account.")
+                            Read(Operations.PortfolioList, "Imported accounts and balances", "Read imported accounts and balances from the signed-in account."),
+                            new AgentOperationDescriptor(Operations.RenameAccount, "Rename an imported account", "Change only the display name of one owned account.", AgentPermissionKind.Write)
                         ]),
                     new AgentSubAreaDescriptor(
                         Credit,
                         "Credit utilization",
-                        "Allow Financial Chat to read credit utilization.",
+                        "Read credit utilization and propose changes to credit targets.",
                         [
-                            Read(Operations.CreditUtilization, "Credit utilization and targets", "Read credit utilization and targets from the signed-in account.")
+                            Read(Operations.CreditUtilization, "Credit utilization and targets", "Read credit utilization and targets from the signed-in account."),
+                            new AgentOperationDescriptor(Operations.UpdateUtilizationTarget, "Change a credit utilization target", "Set one credit account’s analytical target above 0% and at most 100%.", AgentPermissionKind.Write)
                         ])
                 ]);
         }
