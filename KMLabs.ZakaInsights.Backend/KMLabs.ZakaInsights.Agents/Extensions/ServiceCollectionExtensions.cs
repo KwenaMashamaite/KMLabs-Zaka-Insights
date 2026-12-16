@@ -84,6 +84,7 @@ namespace KMLabs.ZakaInsights.Agents.Extensions
 
             services.AddScoped<IChatHistoryService, ChatHistoryService>();
             services.AddScoped<SessionChatHistoryProvider>();
+            services.AddScoped<FinancialChatActivity>();
             services.AddScoped<IAgentChatClientFactory, AgentChatClientFactory>();
             services.AddHostedService<ChatHistoryRetentionJob>();
             services.AddScoped<IAgentToolProvider, CapitecBankToolProvider>();

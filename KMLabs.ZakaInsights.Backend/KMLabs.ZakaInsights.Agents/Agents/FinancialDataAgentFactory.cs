@@ -1,4 +1,5 @@
 using KMLabs.ZakaInsights.Agents.Interfaces;
+using KMLabs.ZakaInsights.Agents.Services;
 using KMLabs.ZakaInsights.Agents.Tools;
 using Microsoft.Agents.AI;
 using Microsoft.Extensions.AI;
@@ -15,6 +16,7 @@ public sealed class FinancialDataAgentFactory
 
     private readonly IAgentChatClientFactory _chatClientFactory;
     private readonly IEnumerable<IAgentToolProvider> _toolProviders;
+    private readonly FinancialChatActivity _activity;
     private readonly ILogger<FinancialDataAgentFactory> _logger;
     private readonly ILoggerFactory _loggerFactory;
     private readonly IServiceProvider _serviceProvider;
@@ -24,18 +26,21 @@ public sealed class FinancialDataAgentFactory
     /// </summary>
     /// <param name="chatClientFactory">The factory that creates the configured model client.</param>
     /// <param name="toolProviders">The providers exposing authenticated read-only financial operations.</param>
+    /// <param name="activity">Publishes safe events for actual financial-tool calls.</param>
     /// <param name="logger">The logger used for specialist construction diagnostics.</param>
     /// <param name="loggerFactory">The logger factory supplied to the Agent Framework pipeline.</param>
     /// <param name="serviceProvider">The scoped services available to agent middleware and tools.</param>
     public FinancialDataAgentFactory(
         IAgentChatClientFactory chatClientFactory,
         IEnumerable<IAgentToolProvider> toolProviders,
+        FinancialChatActivity activity,
         ILogger<FinancialDataAgentFactory> logger,
         ILoggerFactory loggerFactory,
         IServiceProvider serviceProvider)
     {
         _chatClientFactory = chatClientFactory;
         _toolProviders = toolProviders;
+        _activity = activity;
         _logger = logger;
         _loggerFactory = loggerFactory;
         _serviceProvider = serviceProvider;
@@ -50,7 +55,7 @@ public sealed class FinancialDataAgentFactory
         var providers = _toolProviders.ToList();
         var tools = providers
             .SelectMany(provider => provider.GetTools())
-            .Cast<AITool>()
+            .Select(tool => (AITool)new ActivityReportingFinancialFunction(tool, _activity))
             .ToList();
 
         _logger.LogDebug(

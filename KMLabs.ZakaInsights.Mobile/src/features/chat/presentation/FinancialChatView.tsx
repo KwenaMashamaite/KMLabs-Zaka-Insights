@@ -19,6 +19,8 @@ import { ConfirmationSheet } from '../../../shared/components/ConfirmationSheet'
 import { Panel } from '../../../shared/components/Panel';
 import { Screen } from '../../../shared/components/Screen';
 import { ScreenHeader } from '../../../shared/components/ScreenHeader';
+import * as SecureStore from 'expo-secure-store';
+import { Toggle } from '../../../shared/components/Toggle';
 import { SheetAction } from '../../../shared/components/SheetAction';
 import { TextField } from '../../../shared/components/TextField';
 import { FeedbackNotice } from '../../../shared/feedback/FeedbackNotice';
@@ -29,11 +31,33 @@ import { spacing, typography } from '../../../theme/layoutTokens';
 import type { FinancialChatClient } from '../services/FinancialChatClient';
 import { FinancialConversation } from '../viewmodels/FinancialConversation';
 
+const activityPreferenceKey = 'financial_chat_show_activity';
 const prompts = ['Where did my money go last month?', 'How is my budget doing?', 'Compare my last two months of spending.'];
 
 export function FinancialChatView({ client, onBack, onRelated }: { client: FinancialChatClient; onBack: () => void; onRelated: (destination: FinancialDestination) => void }) {
   const { colors } = useAppTheme();
-  const conversation = useMemo(() => new FinancialConversation((prompt, session, signal, attachments) => client.send(prompt, session, signal, attachments)), [client]);
+  const [showActivity, setShowActivity] = useState(false);
+  const showActivityRef = useRef(false);
+  const conversation = useMemo(() => new FinancialConversation((prompt, session, signal, attachments, onActivity) =>
+    showActivityRef.current && onActivity
+      ? client.sendWithActivity(prompt, session, signal, attachments ?? [], onActivity)
+      : client.send(prompt, session, signal, attachments)), [client]);
+
+  useEffect(() => {
+    let active = true;
+    void SecureStore.getItemAsync(activityPreferenceKey).then((value) => {
+      if (!active) return;
+      showActivityRef.current = value === 'true';
+      setShowActivity(showActivityRef.current);
+    }).catch(() => {});
+    return () => { active = false; };
+  }, []);
+
+  function toggleActivity(value: boolean) {
+    showActivityRef.current = value;
+    setShowActivity(value);
+    void SecureStore.setItemAsync(activityPreferenceKey, String(value)).catch(() => {});
+  }
   const turns = useSyncExternalStore(conversation.subscribe, conversation.snapshot, conversation.snapshot);
   const [draft, setDraft] = useState('');
   const [images, setImages] = useState<ChatAttachment[]>([]);
@@ -147,6 +171,11 @@ export function FinancialChatView({ client, onBack, onRelated }: { client: Finan
       </View></View>}>
       <ScrollView ref={scroll} refreshControl={refreshControl} contentContainerStyle={styles.stack}
         keyboardShouldPersistTaps="handled" onContentSizeChange={() => { if (turns.length) scroll.current?.scrollToEnd(); }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm }}>
+          <Text style={[typography.caption, { color: colors.muted }]}>Show assistant activity</Text>
+          <Toggle accessibilityLabel="Show assistant activity" accessibilityHint="Show what Financial chat is checking as it responds"
+            value={showActivity} onValueChange={toggleActivity} />
+        </View>
         {settings.data === false ? <FeedbackNotice title="Chat history is not retained" tone="info"
           message="This conversation is available in the current chat." /> : null}
         {settings.failure ? <FeedbackNotice title="Couldn’t check chat history settings" tone="info"
@@ -175,7 +204,7 @@ export function FinancialChatView({ client, onBack, onRelated }: { client: Finan
           {turn.state === 'waiting' ? <Panel style={styles.stack}>
             <View style={styles.actions} accessibilityLiveRegion="polite">
               <ActivityIndicator color={colors.muted} size="small" />
-              <Text style={[typography.contentHeading, { color: colors.text }]}>Preparing your answer…</Text>
+              <Text style={[typography.contentHeading, { color: colors.text }]}>{(showActivity && turn.activityText) || 'Preparing your answer…'}</Text>
             </View>
             <Text style={[typography.caption, { color: colors.muted }]}>You can stop waiting for this response.</Text>
           </Panel> : null}

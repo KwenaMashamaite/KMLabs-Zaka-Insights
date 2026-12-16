@@ -2,7 +2,7 @@ import type { ChatAttachment } from '../models/ChatAttachment';
 import type { FinancialChatReply } from '../models/FinancialChatReply';
 import type { FinancialChatTurn } from '../models/FinancialChatTurn';
 
-type Send = (prompt: string, sessionId: string | null, signal: AbortSignal, images?: ChatAttachment[]) => Promise<FinancialChatReply>;
+type Send = (prompt: string, sessionId: string | null, signal: AbortSignal, images?: ChatAttachment[], onActivity?: (label: string) => void) => Promise<FinancialChatReply>;
 
 export class FinancialConversation {
   private nextId = 1;
@@ -34,7 +34,7 @@ export class FinancialConversation {
   public retry = async () => {
     const last = this.turns[this.turns.length - 1];
     if (!last || this.controller || (last.state !== 'failed' && last.state !== 'stopped')) return;
-    const turn: FinancialChatTurn = { ...last, state: 'waiting' };
+    const turn: FinancialChatTurn = { ...last, activityText: undefined, state: 'waiting' };
     await this.run(turn, [...this.turns.slice(0, -1), turn]);
   };
 
@@ -78,7 +78,12 @@ export class FinancialConversation {
     this.controller = controller;
     this.publish(turns);
     try {
-      const reply = await this.send(turn.message, this.sessionId, controller.signal, turn.images);
+      const reply = await this.send(turn.message, this.sessionId, controller.signal, turn.images, (activityText) => {
+        if (this.controller !== controller || controller.signal.aborted) return;
+        const current = this.turns[this.turns.length - 1];
+        if (current?.id !== turn.id || current.state !== 'waiting' || current.activityText === activityText) return;
+        this.publish([...this.turns.slice(0, -1), { ...current, activityText }]);
+      });
       if (this.controller !== controller || controller.signal.aborted) return;
       this.sessionId = reply.sessionId;
       const previous = this.turns.slice(0, -1);
