@@ -5,6 +5,8 @@ import { BottomSheet } from '../../../shared/components/BottomSheet';
 import { Panel } from '../../../shared/components/Panel';
 import { Screen } from '../../../shared/components/Screen';
 import { ScreenHeader } from '../../../shared/components/ScreenHeader';
+import { SegmentedTabs } from '../../../shared/components/SegmentedTabs';
+import { BudgetHealthAnalysis } from './BudgetHealthAnalysis';
 import { SelectField } from '../../../shared/components/SelectField';
 import { SheetAction } from '../../../shared/components/SheetAction';
 import { FeedbackNotice, loadFailureCopy } from '../../../shared/feedback/FeedbackNotice';
@@ -36,6 +38,7 @@ const periodLabel = ({ periodStartDate, periodEndDate }: ReportPeriod) => period
 
 export function BudgetReportSnapshotView({ client, budgets, onBack, onHistory, onOpenBudget }: BudgetReportSnapshotViewProps) {
   const { colors } = useAppTheme();
+  const [mode, setMode] = useState<'snapshot' | 'analysis'>('snapshot');
   const requested = useRef<ReportPeriod | undefined>(undefined);
   const [picker, setPicker] = useState<'month' | 'period'>();
   const [pendingMonth, setPendingMonth] = useState<string>();
@@ -92,6 +95,8 @@ export function BudgetReportSnapshotView({ client, budgets, onBack, onHistory, o
     <Screen backdrop="home" header={<ScreenHeader title="Budget reports" subtitle="Monthly snapshot" onBack={onBack}
       action={<ActionButton label="History" variant="secondary" onPress={onHistory} />} />} refreshControl={refreshControl}>
       <View style={styles.stack}>
+        <SegmentedTabs label="Budget report view" value={mode} onChange={setMode}
+          options={[{ value: 'snapshot', label: 'Snapshot' }, { value: 'analysis', label: 'Analysis' }]} />
         <SelectField label="Report month" value={selected ? monthLabel(selected.month) : 'No report month'} expanded={picker === 'month'}
           disabled={!months.length || state.activity !== 'idle' || opening !== undefined} onPress={() => setPicker('month')} />
         <SelectField label="Salary period" value={selected ? periodLabel(selected) : 'No salary period'} expanded={picker === 'period'}
@@ -101,7 +106,9 @@ export function BudgetReportSnapshotView({ client, budgets, onBack, onHistory, o
           emptyTitle="No budget periods" emptyMessage="Create a budget period to see its report here." onRetry={refresh}>
           <View style={styles.stack}>
             {!state.data?.selectedPeriodItems.length ? <FeedbackNotice title="No report activity"
-              message="This budget period has no reportable budget items yet." tone="info" variant="panel" /> : <>
+              message="This budget period has no reportable budget items yet." tone="info" variant="panel" /> : mode === 'analysis'
+              ? <BudgetHealthAnalysis rows={state.data.selectedPeriodItems} opening={opening} openError={openError}
+                canOpen={opening === undefined && state.activity === 'idle'} onOpen={(id) => void openBudget(id)} /> : <>
               <Panel style={styles.stack}>
                 <Text accessibilityRole="header" style={[typography.contentHeading, { color: colors.text }]}>{summary.health ?? 'Budget usage'}</Text>
                 {[
