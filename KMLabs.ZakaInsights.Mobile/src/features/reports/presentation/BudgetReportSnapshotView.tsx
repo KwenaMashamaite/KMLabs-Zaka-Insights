@@ -57,8 +57,8 @@ export function BudgetReportSnapshotView({ client, budgets, onBack, onHistory, o
   const visiblePeriods = periods.filter((row) => !effectiveMonth || row.month.slice(0, 7) === effectiveMonth);
   const now = new Date();
   const today = [now.getFullYear(), String(now.getMonth() + 1).padStart(2, '0'), String(now.getDate()).padStart(2, '0')].join('-');
-  const summary = budgetReportSnapshot(state.data?.selectedPeriodItems ?? [],
-    !!selected && selected.periodStartDate.slice(0, 10) <= today && today <= selected.periodEndDate.slice(0, 10));
+  const currentPeriod = !!selected && selected.periodStartDate.slice(0, 10) <= today && today <= selected.periodEndDate.slice(0, 10);
+  const summary = budgetReportSnapshot(state.data?.selectedPeriodItems ?? [], currentPeriod);
 
   function choose(row: ReportPeriod) {
     if (state.activity !== 'idle') return;
@@ -107,7 +107,7 @@ export function BudgetReportSnapshotView({ client, budgets, onBack, onHistory, o
           <View style={styles.stack}>
             {!state.data?.selectedPeriodItems.length ? <FeedbackNotice title="No report activity"
               message="This budget period has no reportable budget items yet." tone="info" variant="panel" /> : mode === 'analysis'
-              ? <BudgetHealthAnalysis rows={state.data.selectedPeriodItems} opening={opening} openError={openError}
+              ? <BudgetHealthAnalysis currentPeriod={currentPeriod} rows={state.data.selectedPeriodItems} opening={opening} openError={openError}
                 canOpen={opening === undefined && state.activity === 'idle'} onOpen={(id) => void openBudget(id)} /> : <>
               <Panel style={styles.stack}>
                 <Text accessibilityRole="header" style={[typography.contentHeading, { color: colors.text }]}>{summary.health ?? 'Budget usage'}</Text>
