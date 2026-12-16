@@ -54,6 +54,72 @@ namespace KMLabs.ZakaInsights.Web.Clients
         }
 
         /// <inheritdoc />
+        public async Task<AgentChatResponse> SendWithActivityAsync(
+            string message,
+            IReadOnlyList<AgentChatImage> images,
+            string? sessionId,
+            Action<string> onActivity,
+            CancellationToken ct = default)
+        {
+            await AddBearerTokenAsync(ct);
+            using var request = new HttpRequestMessage(HttpMethod.Post, "api/agent/chat/stream")
+            {
+                Content = JsonContent.Create(new AgentChatRequest
+                {
+                    Message = message,
+                    Images = images,
+                    SessionId = sessionId
+                })
+            };
+            request.Headers.Accept.ParseAdd("application/x-ndjson");
+            using var response = await _httpClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
+            if (response.StatusCode is System.Net.HttpStatusCode.NotFound or System.Net.HttpStatusCode.MethodNotAllowed)
+            {
+                return await SendAsync(message, images, sessionId, ct);
+            }
+
+            if (response.StatusCode == System.Net.HttpStatusCode.Unauthorized)
+            {
+                await _sessionExpiryHandler.HandleAsync();
+                throw new InvalidOperationException("Your session expired. Sign in again to continue.");
+            }
+
+            await EnsureSuccessAsync(response, ct);
+            if (response.Content.Headers.ContentType?.MediaType != "application/x-ndjson")
+            {
+                throw new InvalidOperationException("Financial Chat returned an unexpected response.");
+            }
+
+            await using var stream = await response.Content.ReadAsStreamAsync(ct);
+            using var reader = new StreamReader(stream);
+            while (await reader.ReadLineAsync(ct) is { } line)
+            {
+                if (string.IsNullOrWhiteSpace(line))
+                {
+                    continue;
+                }
+
+                var item = JsonSerializer.Deserialize<FinancialChatStreamEvent>(line, JsonSerializerOptions.Web);
+                if (item is { Kind: "activity", Stage: not null })
+                {
+                    onActivity(item.Stage);
+                }
+                else if (item is { Kind: "reply", Reply: not null })
+                {
+                    return item.Reply;
+                }
+                else if (item is { Kind: "error" })
+                {
+                    throw new InvalidOperationException(item.StatusCode == 403
+                        ? "Financial Chat is unavailable for this account."
+                        : "Financial Chat could not complete the response. Please try again.");
+                }
+            }
+
+            throw new InvalidOperationException("The connection ended before Financial Chat sent a reply.");
+        }
+
+        /// <inheritdoc />
         public async Task<AgentChatHistoryState> GetHistoryAsync(CancellationToken ct = default)
         {
             await AddBearerTokenAsync(ct);

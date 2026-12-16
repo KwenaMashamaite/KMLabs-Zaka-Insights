@@ -11,5 +11,6 @@ export interface FinancialChatTurn {
   previewImages?: ChatAttachment[];
   state: 'waiting' | 'answered' | 'failed' | 'stopped';
   response?: FinancialChatReply['response'];
+  activityText?: string;
   statusCode?: number;
 }

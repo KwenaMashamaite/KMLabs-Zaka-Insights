@@ -1,3 +1,4 @@
+import { fetch as expoFetch } from 'expo/fetch';
 import { API_BASE_URL } from '../../config/apiConfig';
 import { ApiHttpError } from './ApiHttpError';
 import { IApiRequestInterceptor } from './interceptors/IApiRequestInterceptor';
@@ -45,6 +46,29 @@ export class ApiHttpClient {
         `Unable to reach ZakaInsights API at ${API_BASE_URL}. Check that the API is running and reachable from the phone.`,
         0,
       );
+    }
+  }
+
+  /** Posts JSON with the normal authorization interceptors and preserves the response stream. */
+  public async requestJsonLines(path: string, body: unknown, signal: AbortSignal) {
+    const request = this.intercept({
+      body: JSON.stringify(body),
+      headers: { Accept: 'application/x-ndjson', 'Content-Type': 'application/json' },
+      method: 'POST',
+      signal,
+      url: this.buildApiUrl(path),
+    });
+
+    try {
+      return await expoFetch(request.url, {
+        body: request.body as string,
+        headers: request.headers,
+        method: request.method,
+        signal: request.signal,
+      });
+    } catch (error) {
+      if (signal.aborted) throw error;
+      throw new ApiHttpError('Unable to connect to Financial chat.', 0);
     }
   }
 

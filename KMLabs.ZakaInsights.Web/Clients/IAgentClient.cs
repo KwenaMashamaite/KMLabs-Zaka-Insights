@@ -22,6 +22,16 @@ namespace KMLabs.ZakaInsights.Web.Clients
             CancellationToken ct = default);
 
         /// <summary>
+        /// Sends a message once while reporting safe activities from the same request.
+        /// </summary>
+        Task<AgentChatResponse> SendWithActivityAsync(
+            string message,
+            IReadOnlyList<AgentChatImage> images,
+            string? sessionId,
+            Action<string> onActivity,
+            CancellationToken ct = default);
+
+        /// <summary>
         /// Gets persistent history availability and conversation summaries for the signed-in user.
         /// </summary>
         /// <param name="ct">A token used to cancel the request.</param>
