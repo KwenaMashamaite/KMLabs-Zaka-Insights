@@ -14,6 +14,7 @@ import { SettingsEditor } from './SettingsEditor';
 import { SettingsPanelContext, SettingsPanelFrame } from './SettingsPanelFrame';
 import { settingsHelp } from './SettingsInformation';
 import { AppTimeoutSettings } from './AppTimeoutSettings';
+import { ChatActivitySettings } from './ChatActivitySettings';
 import { DocumentSecurityView } from './DocumentSecurityView';
 import { AgentToolPermissionsView } from './AgentToolPermissionsView';
 import { PersonalAccessTokensView } from './PersonalAccessTokensView';
@@ -61,7 +62,8 @@ export function SettingsWorkspace({ client, passwordClient, tokenClient, onBack,
   const editors = settingsPanels[panel].options;
   const show = (id: SettingsEditorId) => {
     const definition = id === 'reportSections' ? reportSectionPreferences(features.has('AdvancedBudgetReports')) : settingsEditors[id];
-    return <SettingsEditor key={id} client={client} definition={definition} onBack={onBack} onReportSections={id === 'reportGeneration'
+    return <SettingsEditor key={id} client={client} definition={definition} onBack={onBack}
+      additionalSettings={id === 'aiFeatures' ? <ChatActivitySettings /> : undefined} onReportSections={id === 'reportGeneration'
       ? () => select({ panel: 'reports', child: 'reportSections' }) : undefined} />;
   };
 

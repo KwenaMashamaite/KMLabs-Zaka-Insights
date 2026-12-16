@@ -83,9 +83,12 @@ test('Home and authentication use the same heading typography, preserving the si
 test('the conversation workspace keeps only the compact conversation header and existing actions', () => {
   const view = read('features/chat/presentation/FinancialChatView.tsx');
   const bar = read('features/chat/presentation/ChatTopBar.tsx');
-  assert.match(view, /header=\{<ChatTopBar title=\{activeSaved\?\.title \|\| 'Chat'\}/);
+  assert.match(view, /const chatTitle = activeSaved\?\.title \|\| 'New chat'/);
+  assert.match(view, /<ChatTopBar title=\{chatTitle\} onNewChat=\{openNewChat\} onOpenList=\{openSavedChats\}/);
+  assert.match(view, /header=\{header\}/);
+  assert.match(view, /<MessageBubble role="assistant"/);
+  assert.doesNotMatch(view, /Show assistant activity|prompts\.map/);
   assert.match(view, /label="New chat"/);
-  assert.match(view, /label="Saved chats"/);
   assert.doesNotMatch(view, /<ScreenHeader|Ask about your ZakaInsights data/);
   assert.match(bar, /export \{ ChatTopBar \} from 'kmlabs\.components\.reactnative'/);
   assert.doesNotMatch(bar, /ScreenHeading|description|subtitle/);
