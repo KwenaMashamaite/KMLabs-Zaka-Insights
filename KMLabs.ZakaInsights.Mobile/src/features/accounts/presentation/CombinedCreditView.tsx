@@ -54,7 +54,7 @@ export function CombinedCreditView({ client, accounts, onBack }: {
       <LoadBoundary state={state} loadingLabel="Loading combined utilisation" failureTitle="Couldn’t load combined utilisation"
         empty={state.data?.count === 0} emptyTitle="No eligible credit accounts" emptyMessage="Credit accounts appear after eligible statements are imported."
         onRetry={refresh}>
-        {state.data?.data ? <CreditUtilizationPanel value={creditMonthlyPoints(state.data.data, dates)} /> : null}
+        {state.data?.data ? <CreditUtilizationPanel combined value={creditMonthlyPoints(state.data.data, dates)} /> : null}
       </LoadBoundary>
     </View>
     {picker ? <BottomSheet visible title={picker === 'provider' ? 'Select provider' : 'Select period'} onClose={() => setPicker(undefined)}>

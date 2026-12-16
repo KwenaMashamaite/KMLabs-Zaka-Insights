@@ -24,3 +24,11 @@ export function creditMonthlyPoints(value: CreditUtilization, range: CreditDateR
   }
   return { ...value, points: [...latest.values()].sort((first, next) => first.date.localeCompare(next.date)) };
 }
+
+export function peakCreditPeriod(value: CreditUtilization): number | undefined {
+  return value.points.reduce<number | undefined>((peak, point) => {
+    const percent = Number.isFinite(point.utilizedAmount) && Number.isFinite(point.creditLimit) && point.creditLimit > 0
+      ? point.utilizedAmount / point.creditLimit * 100 : undefined;
+    return percent === undefined ? peak : peak === undefined ? percent : Math.max(peak, percent);
+  }, undefined);
+}
