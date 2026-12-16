@@ -7,7 +7,7 @@ import { ChartTrack, ChartTrackScale } from '../../../shared/charts/ChartTrack';
 import { Panel } from '../../../shared/components/Panel';
 import { SelectablePanel } from '../../../shared/components/SelectablePanel';
 import { SelectField } from '../../../shared/components/SelectField';
-import { SegmentedTabs } from '../../../shared/components/SegmentedTabs';
+import { PanelTabs } from '../../../shared/components/PanelTabs';
 import { SheetAction } from '../../../shared/components/SheetAction';
 import { FeedbackNotice } from '../../../shared/feedback/FeedbackNotice';
 import { useAppTheme } from '../../../theme/AppThemeProvider';
@@ -42,7 +42,7 @@ export function BudgetHealthAnalysis({ rows, currentPeriod, opening, canOpen, on
   }
 
   return <View style={styles.stack}>
-    <SegmentedTabs label="Budget health view" value={mode} onChange={setMode}
+    <PanelTabs level="nested" label="Budget health view" value={mode} onChange={setMode}
       options={[{ value: 'analysis', label: 'Analysis' }, { value: 'details', label: 'Item details' }]} />
     {mode === 'analysis' ? <SelectField label="Budget health" value={labelFor(status)} expanded={draft !== undefined} onPress={() => setDraft(status)} /> : null}
     {mode === 'analysis' && chartRows.length ? <Panel style={styles.stack}>

@@ -1,3 +1,6 @@
+import { BackLink, SettingRow, SettingsGroup } from 'kmlabs.components.reactnative';
+import { SettingsPanelFrame } from './SettingsPanelFrame';
+import { settingsHelp } from './SettingsInformation';
 import { ErrorNotice } from '../../../shared/feedback/ErrorNotice';
 import { toAppError } from '../../../shared/errors/errors';
 import type { AppError } from '../../../shared/errors/AppError';
@@ -11,9 +14,6 @@ import { AppState, Text, View } from 'react-native';
 import { ActionButton } from '../../../shared/components/ActionButton';
 import { BottomSheet } from '../../../shared/components/BottomSheet';
 import { ConfirmationActions } from '../../../shared/components/ConfirmationActions';
-import { Panel } from '../../../shared/components/Panel';
-import { Screen } from '../../../shared/components/Screen';
-import { ScreenHeader } from '../../../shared/components/ScreenHeader';
 import { SelectablePanel } from '../../../shared/components/SelectablePanel';
 import { SelectField } from '../../../shared/components/SelectField';
 import { TextField } from '../../../shared/components/TextField';
@@ -131,24 +131,27 @@ export function PersonalAccessTokensView({ client, onBack }: { client: PersonalA
   const timestamp = (value?: string | null) => value && Number.isFinite(Date.parse(value))
     ? new Date(value).toLocaleString('en-ZA') : undefined;
 
-  return <Screen header={<ScreenHeader eyebrow="Settings" title={creating ? 'Create access token' : inspecting !== undefined ? 'Access token details' : 'API access'}
-    description={creating ? 'Set when the token expires and what budgets it can access.' : inspecting !== undefined ? 'Review this token’s permissions and expiry.' : 'Manage tokens that give integrations access to your budgets.'} subtitle={inspecting !== undefined ? token?.name : undefined} onBack={busy ? undefined : creating ? () => setCreating(false) : back} />}
+  return <SettingsPanelFrame blocked={busy} title={creating ? 'Create access token' : inspecting !== undefined ? 'Access token details' : 'API access'}
+    description={creating ? 'Set when the token expires and what budgets it can access.' : inspecting !== undefined ? 'Review the token’s permissions and expiry.' : 'Manage tokens that give integrations access to your budgets.'}
+    icon="lock" information={settingsHelp.access} onBack={busy ? undefined : creating ? () => setCreating(false) : back}
+    refresh={creating || busy ? undefined : inspecting !== undefined ? detail.refresh : state.refresh}
     refreshControl={creating || busy ? undefined : inspecting !== undefined ? detailRefreshControl : refreshControl}
     footer={creating ? <ConfirmationActions confirmLabel="Create token" confirmDisabled={!canCreate} busy={busy}
       onCancel={() => setCreating(false)} onConfirm={() => { void create(); }} /> : undefined}>
+    {inspecting !== undefined && !busy ? <BackLink label="Back to access tokens" onPress={back} /> : null}
     <View style={{ gap: spacing.md }}>
       {creating ? <>
         <TextField label="Token name" placeholder="Name this integration" value={name} maxLength={100} disabled={busy} onChangeText={setName} />
-        <SelectField label="Expiration" value={durations.find(({ value }) => lifetime === value)?.label ?? '30 days'}
-          onPress={() => setPicker('lifetime')} disabled={busy} />
-        <SelectField label="Budget permissions" value={selected.size ? selected.size + ' selected' : 'Choose permissions'}
-          onPress={() => setPicker('scopes')} disabled={busy} />
+        <SettingRow label="Expiration" stacked><SelectField label="Expiration" value={durations.find(({ value }) => lifetime === value)?.label ?? '30 days'}
+          onPress={() => setPicker('lifetime')} disabled={busy} /></SettingRow>
+        <SettingRow label="Budget permissions" stacked><SelectField label="Budget permissions" value={selected.size ? selected.size + ' selected' : 'Choose permissions'}
+          onPress={() => setPicker('scopes')} disabled={busy} /></SettingRow>
         <FeedbackNotice title="Use the fewest permissions needed" message="You’ll be able to copy the secret only after creating this token." tone="info" />
         {failure ? <ErrorNotice error={failure} title="Couldn’t confirm token creation" detail="Your input is still here. Check the token list before trying again so you don’t create a duplicate." /> : null}
       </> : inspecting !== undefined ? <LoadBoundary state={detail} loadingLabel="Loading token details" failureTitle="Couldn’t load this token"
         empty={!token} emptyTitle="Token unavailable" emptyMessage="Return to your list to choose a token." onRetry={detailRefresh}>
         {token ? <View style={{ gap: spacing.md }}>
-          <Panel style={{ gap: spacing.sm }}>
+          <SettingsGroup title={token.name} description="Token information">
             {[
               ['Token prefix', token.tokenPrefix], ['State', accessTokenState(token)],
               ['Created', timestamp(token.createdAt) ?? 'Unavailable'], ['Last used', timestamp(token.lastUsedAt) ?? 'Never'],
@@ -158,7 +161,7 @@ export function PersonalAccessTokensView({ client, onBack }: { client: PersonalA
               <Text style={[typography.caption, { color: colors.muted }]}>{label}</Text>
               <Text style={[typography.body, { color: colors.text }]}>{value}</Text>
             </View>)}
-          </Panel>
+          </SettingsGroup>
           {!token.revokedAt ? <SheetAction icon="refresh" label="Revoke and replace" onPress={() => { if (!busy) { setActionFailure(undefined); setConfirm('replace'); } }} /> : null}
           <ActionButton label="Delete token" variant="danger" disabled={busy} onPress={() => { setActionFailure(undefined); setConfirm('remove'); }} />
         </View> : null}
@@ -168,11 +171,11 @@ export function PersonalAccessTokensView({ client, onBack }: { client: PersonalA
         }} />
         <LoadBoundary state={state} loadingLabel="Loading tokens" failureTitle="Couldn’t load tokens" empty={!state.data?.length}
           emptyTitle="No access tokens" emptyMessage="Create a token only when an integration needs API access." onRetry={refresh}>
-          {state.data?.map((token) => <Panel key={token.id} style={{ gap: spacing.xs }}>
+          {state.data?.map((token) => <SettingsGroup key={token.id} title={token.name} description="Personal access token">
             <SheetAction icon="lock" label={token.name} hint={accessTokenState(token)} onPress={() => setInspecting(token.id)} />
             <Text style={[typography.caption, { color: colors.muted }]}>{token.tokenPrefix} · {token.revokedAt ? 'Revoked' : token.expiresAt ? 'Expires ' + token.expiresAt.slice(0, 10) : 'No expiry'}</Text>
             <Text style={[typography.caption, { color: colors.muted }]}>{tokenScopes.filter(({ key }) => token[key]).map(({ label }) => label).join(' · ')}</Text>
-          </Panel>)}
+          </SettingsGroup>)}
         </LoadBoundary>
       </>}
     </View>
@@ -202,5 +205,5 @@ export function PersonalAccessTokensView({ client, onBack }: { client: PersonalA
       {copyState === 'copied' ? <FeedbackNotice title="Token copied" tone="success" /> : null}
       {copyState === 'failed' ? <FeedbackNotice title="Couldn’t copy the token" /> : null}
     </BottomSheet> : null}
-  </Screen>;
+  </SettingsPanelFrame>;
 }

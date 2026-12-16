@@ -1,3 +1,4 @@
+import { pagerIndex as homeBalanceIndex, pagerIndexForOffset as homeBalancePage } from 'kmlabs.components.reactnative/pagerSelection';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
@@ -43,22 +44,50 @@ function deferred() {
   return { promise, resolve, reject };
 }
 
-test('balance uses dated cash balances, including real zero, and excludes credit limits and missing values', () => {
-  assert.deepEqual(homeBalance([
-    account({ currentBalance: 0 }),
-    account({ provider: 'Discovery', accountNumber: '200', kind: 'Savings', currentBalance: 75, statementToDate: '2026-12-10' }),
-    account({ accountNumber: '300', currentBalance: null }),
-    account({ accountNumber: '400', currentBalance: 999, statementToDate: null }),
-    account({ accountNumber: '500', kind: 2, currentBalance: 5000, creditLimit: 10000 }),
-    account({ accountNumber: '600', kind: 'Unknown', currentBalance: 999 }),
-  ]), {
-    accountCount: 4, hasAccounts: true, reportedCount: 1, total: 0, latestStatementDate: '2026-12-14',
-    earlierBalances: [{ date: '2026-12-10', accountCount: 1, total: 75 }],
-  });
-  assert.equal(homeBalance([account({ currentBalance: 0 })]).total, 0);
-  assert.equal(homeBalance([account({ currentBalance: null })]).total, null);
-  assert.equal(homeBalance([account({ kind: 'Credit', currentBalance: 1000 })]).total, null);
-  assert.equal(homeBalance([account({ currentBalance: NaN })]).total, null);
+test('balances retain authoritative amounts, including negative credit and genuine zero, without double counting', () => {
+  const data = homeBalance([
+    account({ currentBalance: 0.1 }),
+    account({ accountNumber: '101', currentBalance: 0.2 }),
+    account({ provider: ' CAPITEC ', currentBalance: 999, statementToDate: '2026-12-10' }),
+    account({ provider: 'New Provider', accountNumber: '100', currentBalance: 900.02, statementToDate: '2026-12-11' }),
+    account({ accountNumber: '200', kind: 'Credit', currentBalance: -35.23, availableBalance: 4964.77, creditLimit: 5000 }),
+    account({ accountNumber: '300', kind: '3', currentBalance: 0 }),
+    account({ accountNumber: '400', kind: 'Savings', currentBalance: 999, statementToDate: null }),
+    account({ accountNumber: '500', kind: 3, currentBalance: NaN }),
+    account({ accountNumber: '501', kind: 3, currentBalance: null }),
+    account({ accountNumber: '600', kind: 'Unknown', currentBalance: 250 }),
+  ]);
+  assert.equal(data.accounts.length, 9);
+  assert.deepEqual(data.groups.map(({ kind, total, providers }) => [kind, total, providers.map(({ provider, total }) => [provider, total])]), [
+    ['transactional', 900.32, [['Capitec', 0.3], ['New Provider', 900.02]]],
+    ['credit', -35.23, [['Capitec', -35.23]]],
+    ['savings', 0, [['Capitec', 0]]],
+  ]);
+  assert.equal(data.groups[2].providers[0].reportedCount, 1);
+  assert.equal(data.groups[2].providers[0].accountCount, 4);
+  assert.equal(data.accounts.find(({ accountNumber }) => accountNumber === '400').amount, null);
+  assert.equal(data.missingCount, 3);
+  assert.equal(data.unclassifiedCount, 1);
+  assert.equal(data.mixedDates, true);
+  assert.equal(homeBalance([account({ currentBalance: null })]).groups[0].total, null);
+  assert.equal(homeBalance([account()]).mixedDates, false);
+});
+
+test('pager follows identity through additions, falls back safely on removals, and clamps swipe offsets', () => {
+  const original = homeBalance([account({ accountNumber: '200', name: 'B' }), account({ accountNumber: '300', name: 'C' })]);
+  const selected = original.accounts[1].key;
+  const refreshed = homeBalance([account({ accountNumber: '100', name: 'A' }), account({ accountNumber: '300', name: 'C' }), account({ accountNumber: '200', name: 'B' })]);
+  assert.equal(homeBalanceIndex(original.accounts, selected), 1);
+  assert.equal(homeBalanceIndex(refreshed.accounts, selected), 2);
+  assert.equal(homeBalanceIndex(refreshed.accounts.slice(0, 2), selected), 0);
+  assert.equal(homeBalanceIndex([], selected), 0);
+  assert.equal(homeBalancePage(800, 320, 1), 0);
+  assert.equal(homeBalancePage(-20, 320, 3), 0);
+  assert.equal(homeBalancePage(319, 320, 3), 1);
+  assert.equal(homeBalancePage(30_450, 320, 100), 95);
+  assert.equal(homeBalancePage(40_000, 320, 100), 99);
+  assert.equal(homeBalancePage(300, 0, 3), 0);
+  assert.equal(homeBalancePage(300, 320, 0), 0);
 });
 
 test('period follows the latest statement date and describes partial account coverage', () => {
@@ -136,7 +165,7 @@ test('panels share account metadata and query all providers with the correct per
   assert.equal(accountCalls, 1);
   pending.resolve([account(), account({ provider: 'Discovery', accountNumber: '200', kind: 3 })]);
   const [balance, flow, recent] = await results;
-  assert.equal(balance.total, 2500);
+  assert.deepEqual(balance.accounts.map(({ amount }) => amount), [1250, 1250]);
   assert.equal(flow.moneyOut, 150);
   assert.equal(recent[0].amount, -150);
   assert.equal(calls.length, 2);
@@ -161,7 +190,7 @@ test('empty accounts skip transaction requests and missing metadata never invent
     queryTransactions: async () => { queries += 1; return { transactions: [], summaries: [] }; },
   });
   const signal = new AbortController().signal;
-  assert.equal((await requests.balance(signal)).total, null);
+  assert.deepEqual((await requests.balance(signal)).accounts, []);
   assert.deepEqual(await requests.cashFlow(signal), { period: null, moneyIn: null, moneyOut: null, net: null, partial: false });
   assert.deepEqual(await requests.recent(signal), []);
   items = [account({ statementToDate: null, statementMonths: [] })];

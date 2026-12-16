@@ -6,7 +6,7 @@ import { ActionButton } from '../../../shared/components/ActionButton';
 import { Panel } from '../../../shared/components/Panel';
 import { Screen } from '../../../shared/components/Screen';
 import { ScreenHeader } from '../../../shared/components/ScreenHeader';
-import { SegmentedTabs } from '../../../shared/components/SegmentedTabs';
+import { PanelTabs } from '../../../shared/components/PanelTabs';
 import { FeedbackNotice, loadFailureCopy } from '../../../shared/feedback/FeedbackNotice';
 import { LoadBoundary } from '../../../shared/feedback/LoadBoundary';
 import { classifyLoadFailure } from '../../../shared/feedback/LoadController';
@@ -89,7 +89,7 @@ export function BudgetReportHistoryView({ client, budgets, onBack, onOpen }: Bud
     <Screen backdrop="home" header={<ScreenHeader eyebrow="Budget reports" title="Budget history" description="Compare planned and actual spending across past budget periods." onBack={onBack} />}
       refreshControl={busy ? undefined : refreshControl}>
       <View style={styles.stack}>
-        <SegmentedTabs label="Budget history view" value={mode} onChange={setMode}
+        <PanelTabs label="Budget history view" value={mode} onChange={setMode}
           options={[{ value: 'periods', label: 'Periods' }, { value: 'graph', label: 'Graph' }]} />
         <LoadBoundary state={state} loadingLabel="Loading budget history" failureTitle="Couldn’t load budget history"
           empty={!rows.length} emptyTitle="No budget history" emptyMessage="Budget periods will appear here as reports become available." onRetry={refresh}>

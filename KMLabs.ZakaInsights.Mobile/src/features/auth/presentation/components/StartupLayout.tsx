@@ -1,6 +1,6 @@
 import { ReactNode } from 'react';
-import { StatusBar, StyleSheet, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { StatusBar } from 'react-native';
+import { ScreenFrame } from 'kmlabs.components.reactnative';
 import { AppColors } from '../../../../theme/appTheme';
 import { ThemeMode } from '../../../../theme/ThemeMode';
 
@@ -11,17 +11,12 @@ interface StartupLayoutProps {
   backdrop?: ReactNode;
 }
 
-export function StartupLayout({ colors, themeMode, children, backdrop }: StartupLayoutProps) {
+export function StartupLayout({ themeMode, children, backdrop }: StartupLayoutProps) {
   return (
-    <View style={[styles.viewport, { backgroundColor: colors.background }]}>
-      {backdrop}
-      <StatusBar backgroundColor="transparent" translucent barStyle={themeMode === 'dark' ? 'light-content' : 'dark-content'} />
-      <SafeAreaView style={styles.safeArea}>{children}</SafeAreaView>
-    </View>
+    <ScreenFrame edges={['top', 'right', 'bottom', 'left']} scroll={false} fixedStyle={{ flex: 1 }}
+      backdrop={backdrop} chrome={<StatusBar backgroundColor="transparent" translucent
+        barStyle={themeMode === 'dark' ? 'light-content' : 'dark-content'} />}>
+      {children}
+    </ScreenFrame>
   );
 }
-
-const styles = StyleSheet.create({
-  viewport: { flex: 1 },
-  safeArea: { flex: 1 },
-});

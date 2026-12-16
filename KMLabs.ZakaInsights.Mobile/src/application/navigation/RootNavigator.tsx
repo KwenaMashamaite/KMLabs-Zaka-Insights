@@ -1,7 +1,6 @@
 import { View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import { SessionActivityProvider } from '../../shared/interaction/SessionActivity';
-import { ErrorNotice } from '../../shared/feedback/ErrorNotice';
+import { SessionResumeFailure } from './SessionResumeFailure';
 import { AccountDeletedView } from '../../features/auth/presentation/screens/AccountDeletedView';
 import { useReducedMotion } from '../../shared/motion/useReducedMotion';
 import { pageTransitionOptions } from '../../shared/motion/pageTransitionOptions';
@@ -42,10 +41,8 @@ export function RootNavigator() {
               <View style={{ flex: 1 }}
                 onStartShouldSetResponderCapture={() => { authSessionViewModel.recordInteraction(); return false; }}
                 onTouchEnd={authSessionViewModel.recordInteraction}>
-              {authSessionViewModel.resumeError ? <SafeAreaView edges={['top', 'left', 'right']} style={{ backgroundColor: colors.surface }}>
-                <ErrorNotice error={authSessionViewModel.resumeError} title="Couldn’t refresh your session"
-                  busy={authSessionViewModel.resumeBusy} onRetry={authSessionViewModel.retryResume} compact />
-              </SafeAreaView> : null}
+              <SessionResumeFailure error={authSessionViewModel.resumeError}
+                retrying={authSessionViewModel.resumeBusy} onRetry={authSessionViewModel.retryResume} />
               <MainTabNavigator onSignOut={authSessionViewModel.signOut} onAccountDeleted={authSessionViewModel.finishAccountDeletion} onProfileSaved={authSessionViewModel.updateProfile} session={authSessionViewModel.session!} />
               </View>
             </SessionActivityProvider>}

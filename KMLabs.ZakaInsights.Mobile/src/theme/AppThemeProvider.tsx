@@ -1,61 +1,44 @@
 import * as SecureStore from 'expo-secure-store';
-import { readThemePreference, resolveThemePreference } from './themePreference';
-import type { ThemePreference } from './themePreference';
-import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { useDeviceColorScheme } from './useDeviceColorScheme';
-import { AppColors, getAppColors } from './appTheme';
-import { ThemeMode } from './ThemeMode';
+import { getAppColors as getSharedColors, useAppTheme as useSharedTheme, type AppColors as SharedColors, type ThemePreferencePersistence } from 'kmlabs.components.reactnative';
+import { getAppColors } from './appTheme';
+import { readThemePreference } from './themePreference';
+import type { ThemeMode } from './ThemeMode';
 
-interface AppThemeContextValue {
-  colors: AppColors;
-  themeMode: ThemeMode;
-  preference: ThemePreference;
-  setThemePreference: (value: ThemePreference) => Promise<void>;
+const key = 'zakainsights.theme-preference';
+
+export const themePersistence: ThemePreferencePersistence = {
+  read: async () => readThemePreference(await SecureStore.getItemAsync(key)),
+  save: (value) => SecureStore.setItemAsync(key, value),
+};
+
+export function colorsForMode(mode: ThemeMode): SharedColors {
+  const colors = getAppColors(mode);
+  return {
+    ...getSharedColors(mode),
+    ...colors,
+    actionDeep: colors.action,
+    accent: colors.informationText,
+    link: colors.text,
+    warning: colors.feedback.warning.foreground,
+    purple: colors.informationText,
+    purpleSurface: colors.informationSurface,
+    cardSurface: colors.surface,
+    selectedSurface: colors.surfaceRaised,
+    selectedBorder: colors.border,
+    gradientStart: colors.surfaceRaised,
+    gradientEnd: colors.surface,
+    gradientText: colors.text,
+    sheetSurface: colors.surface,
+    overlay: 'rgba(0, 0, 0, 0.56)',
+    destructive: colors.errorSurface,
+    destructiveText: colors.error,
+    destructiveSurface: colors.errorSurface,
+    successBorder: colors.feedback.success.border,
+    successSurface: colors.feedback.success.surface,
+  };
 }
 
-const AppThemeContext = createContext<AppThemeContextValue | null>(null);
-
-interface AppThemeProviderProps {
-  children: ReactNode;
-}
-
-export function AppThemeProvider({ children }: AppThemeProviderProps) {
-  const colorScheme = useDeviceColorScheme();
-  const [preference, setPreference] = useState<ThemePreference>('system');
-  const selected = useRef(false);
-  const key = 'zakainsights.theme-preference';
-  useEffect(() => {
-    let active = true;
-    void SecureStore.getItemAsync(key).then((stored) => {
-      if (active && !selected.current) setPreference(readThemePreference(stored));
-    }).catch(() => { /* Keep following the system when local storage is unavailable. */ });
-    return () => { active = false; };
-  }, []);
-  const setThemePreference = useCallback(async (value: ThemePreference) => {
-    selected.current = true;
-    setPreference(value);
-    await SecureStore.setItemAsync(key, value);
-  }, []);
-  const themeMode = resolveThemePreference(preference, colorScheme);
-  const value = useMemo(
-    () => ({
-      colors: getAppColors(themeMode),
-      themeMode,
-      preference,
-      setThemePreference,
-    }),
-    [themeMode, preference, setThemePreference],
-  );
-
-  return <AppThemeContext.Provider value={value}>{children}</AppThemeContext.Provider>;
-}
-
-export function useAppTheme(): AppThemeContextValue {
-  const value = useContext(AppThemeContext);
-
-  if (!value) {
-    throw new Error('useAppTheme must be used inside AppThemeProvider.');
-  }
-
-  return value;
+export function useAppTheme() {
+  const { themeMode, themePreference: preference, setThemePreference } = useSharedTheme();
+  return { colors: getAppColors(themeMode), themeMode, preference, setThemePreference };
 }

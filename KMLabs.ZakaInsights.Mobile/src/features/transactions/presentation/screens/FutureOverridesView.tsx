@@ -7,7 +7,7 @@ import { Panel } from '../../../../shared/components/Panel';
 import { Screen } from '../../../../shared/components/Screen';
 import { ScreenHeader } from '../../../../shared/components/ScreenHeader';
 import { SearchField } from '../../../../shared/components/SearchField';
-import { SegmentedTabs } from '../../../../shared/components/SegmentedTabs';
+import { PanelTabs } from '../../../../shared/components/PanelTabs';
 import { LoadBoundary } from '../../../../shared/feedback/LoadBoundary';
 import { useLoadRefreshControl } from '../../../../shared/feedback/useLoadRefreshControl';
 import { useAppTheme } from '../../../../theme/AppThemeProvider';
@@ -47,7 +47,7 @@ export function FutureOverridesView({ client, navigation, cancelledRule }: Futur
     <Screen backdrop="home" edges={['top', 'left', 'right']} refreshControl={refreshControl}
       header={<ScreenHeader showBrand title="Future overrides" description="See which category rules apply to future imports." />}>
       <View style={styles.stack}>
-        <SegmentedTabs label="Transaction views" options={[...workspace]} value="overrides" onChange={(value) => {
+        <PanelTabs label="Transaction views" options={[...workspace]} value="overrides" onChange={(value) => {
           if (value === 'ledger') navigation.replace('Ledger');
           if (value === 'categories') navigation.replace('DerivedCategories');
         }} />

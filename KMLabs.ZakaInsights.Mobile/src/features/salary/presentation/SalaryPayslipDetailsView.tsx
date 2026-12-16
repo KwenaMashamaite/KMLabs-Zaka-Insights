@@ -6,7 +6,7 @@ import { ActionButton } from '../../../shared/components/ActionButton';
 import { Panel } from '../../../shared/components/Panel';
 import { Screen } from '../../../shared/components/Screen';
 import { ScreenHeader } from '../../../shared/components/ScreenHeader';
-import { SegmentedTabs } from '../../../shared/components/SegmentedTabs';
+import { PanelTabs } from '../../../shared/components/PanelTabs';
 import { SelectField } from '../../../shared/components/SelectField';
 import { LoadBoundary } from '../../../shared/feedback/LoadBoundary';
 import { useLoadRefreshControl } from '../../../shared/feedback/useLoadRefreshControl';
@@ -69,7 +69,7 @@ export function SalaryPayslipDetailsView({ client, navigation, paySlip, onDelete
               <Summary label="Total deductions" value={record.totalDeductions} />
               <Summary label="Nett pay" value={record.nettPay} />
             </View>
-            <SegmentedTabs compact label="Payslip line items" value={model.activeLineItemView} options={options} onChange={model.setLineItemView} />
+            <PanelTabs level="nested" label="Payslip line items" value={model.activeLineItemView} options={options} onChange={model.setLineItemView} />
             {model.activeLineItemView === 'breakdown' ? (
               <>
                 <SelectField label="Breakdown basis" value={model.breakdownBasis === 'ctc' ? 'Cost to company' : 'Gross pay'}

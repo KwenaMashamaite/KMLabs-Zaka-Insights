@@ -7,7 +7,7 @@ import { ConfirmationSheet } from '../../../../shared/components/ConfirmationShe
 import { Panel } from '../../../../shared/components/Panel';
 import { Screen } from '../../../../shared/components/Screen';
 import { ScreenHeader } from '../../../../shared/components/ScreenHeader';
-import { SegmentedTabs } from '../../../../shared/components/SegmentedTabs';
+import { PanelTabs } from '../../../../shared/components/PanelTabs';
 import { SheetAction } from '../../../../shared/components/SheetAction';
 import { classifyLoadFailure } from '../../../../shared/feedback/LoadController';
 import { FeedbackNotice, loadFailureCopy } from '../../../../shared/feedback/FeedbackNotice';
@@ -46,7 +46,7 @@ export function TransferRulesView({ client, navigation, deletedRuleId, deletedRu
     <Screen edges={['top', 'left', 'right']} header={<ScreenHeader showBrand title="Transfers" description="Browse the rules that match transfers between accounts." onBack={navigation.goBack} />}
       refreshControl={refreshControl}>
       <View style={styles.stack}>
-        <SegmentedTabs label="Transfer rules" value={tab} onChange={setTab}
+        <PanelTabs label="Transfer rules" value={tab} onChange={setTab}
           options={[{ value: 'system', label: 'System' }, { value: 'personal', label: 'Your rules' }]} />
         {tab === 'system' ? <FeedbackNotice title="System rules are read-only" message="Availability follows your transfer settings." tone="info" compact /> : null}
         {tab === 'personal' ? <ActionButton label="Add transfer rule" onPress={() => navigation.navigate('TransferRuleForm')} /> : null}

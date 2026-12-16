@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { createRequire } from 'node:module';
+import { dirname, join } from 'node:path';
 import { CommonActions, StackActions, StackRouter, TabRouter } from '@react-navigation/routers';
 import { getFocusedTabKey } from '../src/application/navigation/mainTabSelection.ts';
 
@@ -57,11 +59,14 @@ test('does not select a tab when the navigator has no focused route', () => {
 test('one active-underline slot is rendered from the same selected state as the tab role', async () => {
   const { readFile } = await import('node:fs/promises');
   const src = await readFile(new URL('../src/application/navigation/MainTabBar.tsx', import.meta.url), 'utf8');
-  assert.match(src, /accessibilityRole="tab"\s+accessibilityState=\{\{ selected: isFocused \}\}/);
-  assert.match(src, /styles\.indicator, isFocused && styles\.activeIndicator/);
-  assert.match(src, /indicator: \{ width: 24, height: 3, borderRadius: radius\.round \}/);
-  assert.match(src, /activeIndicator: \{ backgroundColor: colors\.tabSelectedIcon \}/);
-  assert.doesNotMatch(src, /isFocused && styles\.selectedIcon/);
+  const require = createRequire(import.meta.url);
+  const shared = await readFile(join(dirname(require.resolve('kmlabs.components.reactnative')), 'shared/components/AppTabBar.js'), 'utf8');
+  assert.match(src, /<AppTabBar variant="underline" selectedColor=\{colors\.tabSelectedIcon\}/);
+  assert.match(src, /selected: isFocused/);
+  assert.match(shared, /accessibilityRole: "tab"[^\n]+accessibilityState: \{ selected: !!item\.selected \}/);
+  assert.match(shared, /styles\.underlineIndicator, item\.selected && \{ backgroundColor: ink \}/);
+  assert.match(shared, /underlineIndicator: \{ width: 24, height: 3, borderRadius: 999 \}/);
+  assert.match(shared, /underline \? styles\.underlineIcon/);
 });
 
 test('registered tabs show Chat second and keep drill-down state when switching tabs', async () => {

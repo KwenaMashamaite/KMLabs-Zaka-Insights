@@ -5,6 +5,7 @@ import { Panel } from '../../../../shared/components/Panel';
 import { Screen } from '../../../../shared/components/Screen';
 import { ScreenHeader } from '../../../../shared/components/ScreenHeader';
 import { SegmentedTabs } from '../../../../shared/components/SegmentedTabs';
+import { PanelTabs } from '../../../../shared/components/PanelTabs';
 import { LoadBoundary } from '../../../../shared/feedback/LoadBoundary';
 import { useLoadRefreshControl } from '../../../../shared/feedback/useLoadRefreshControl';
 import { useAppTheme } from '../../../../theme/AppThemeProvider';
@@ -64,7 +65,7 @@ export function CategoryBreakdownView({ client, navigation, category, month, rou
               </Panel>
             ))}
           </View>
-          <SegmentedTabs label="Category detail views" options={[...sections]} value={mode} onChange={viewModel.setMode} />
+          <PanelTabs label="Category detail views" options={[...sections]} value={mode} onChange={viewModel.setMode} />
           {mode === 'breakdown' ? (
             <>
               <SegmentedTabs label="Breakdown chart" options={[...charts]} value={chart} onChange={viewModel.setChart} />

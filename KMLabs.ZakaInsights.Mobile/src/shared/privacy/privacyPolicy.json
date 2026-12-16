@@ -1,0 +1,38 @@
+{
+  "title": "Privacy Policy",
+  "version": 1,
+  "lastUpdated": "2026-12-16",
+  "lastUpdatedLabel": "16 December 2026",
+  "registrationDisclosure": "Learn how we protect and use your information in our",
+  "supportEmail": "noreply.kmlabs@gmail.com",
+  "sections": [
+    {
+      "title": "Who we are",
+      "body": "KMLabs develops ZakaInsights to help you understand and manage your finances. This policy explains how the app uses your information and what choices you have."
+    },
+    {
+      "title": "Information we use and why",
+      "body": "We use your name, email address and sign-in information to create and secure your account. We use statements, payslips and other files you choose to upload, together with the transactions, balances, budgets and savings information you add or import, to deliver the features you use. If you use the financial assistant, we also process the information needed to answer your request, such as your messages, attachments and relevant financial records."
+    },
+    {
+      "title": "When service providers process information",
+      "body": "We do not sell your personal or financial information or share it for third parties’ own marketing or profiling. Service providers process information needed to host the app and its database, send verification or requested report emails, verify Google sign-in if you choose it, and run AI features you use. A requested emailed report passes through the email delivery provider. Providers may process data in other countries. We may disclose information where required by law."
+    },
+    {
+      "title": "How we protect stored information",
+      "body": "Encryption at rest helps protect sensitive information while it is stored. Think of it like keeping records in a locked safe. ZakaInsights uses protected information as needed to provide the features you choose."
+    },
+    {
+      "title": "Artificial intelligence and your conversations",
+      "body": "ZakaInsights does not use your personal data, uploaded files or chats to train or fine-tune AI models. When you ask the assistant a question or use chat dictation, the configured AI provider processes the information needed to produce the answer or transcription. OpenAI and Azure OpenAI do not use API prompts and outputs to train their models by default. Generating a reply isn't model training. Provider handling and retention, including abuse monitoring, can depend on the provider and deployment settings."
+    },
+    {
+      "title": "Retention and your choices",
+      "body": "You can remove saved chats individually or adjust how long the app keeps them. The choices for saved chat history are until you delete it, seven days, or one calendar month after the latest activity. Retention can differ for other kinds of records. You can view your records in the app, correct your profile details, download available reports and request account deletion. Account deletion does not automatically remove every saved conversation, backup or record held by a service provider. Contact us if you want to know what is retained or to request deletion."
+    },
+    {
+      "title": "Privacy requests and policy changes",
+      "body": "Use the ZakaInsights support contact below to ask about your information, request access or correction, ask about deletion and retention, or raise a privacy concern. In South Africa, you may also lodge a complaint with the Information Regulator. Do not send passwords or financial documents in your initial message. If this policy changes, the last-updated date shown here will change."
+    }
+  ]
+}

@@ -6,7 +6,7 @@ import { ControlIcon } from '../../../../shared/components/ControlIcon';
 import { Panel } from '../../../../shared/components/Panel';
 import { Screen } from '../../../../shared/components/Screen';
 import { ScreenHeader } from '../../../../shared/components/ScreenHeader';
-import { SegmentedTabs } from '../../../../shared/components/SegmentedTabs';
+import { PanelTabs } from '../../../../shared/components/PanelTabs';
 import { SelectablePanel } from '../../../../shared/components/SelectablePanel';
 import { SelectField } from '../../../../shared/components/SelectField';
 import { LoadBoundary } from '../../../../shared/feedback/LoadBoundary';
@@ -43,14 +43,14 @@ export function DerivedCategoriesView({ client, navigation }: DerivedCategoriesV
       header={<ScreenHeader showBrand title="Categories" description="Explore the categories in your imported transactions." subtitle={month ? formatMonth(month) : undefined} />}
     >
       <View style={styles.stack}>
-        <SegmentedTabs label="Transaction views" options={[...workspaces]} value="categories" onChange={(value) => {
+        <PanelTabs label="Transaction views" options={[...workspaces]} value="categories" onChange={(value) => {
           if (value === 'ledger') {
             navigation.replace('Ledger');
           } else if (value === 'overrides') {
             navigation.replace('FutureOverrides');
           }
         }} />
-        <SegmentedTabs label="Category views" options={[...categoryTabs]} value="derived" onChange={(value) => {
+        <PanelTabs level="nested" label="Category views" options={[...categoryTabs]} value="derived" onChange={(value) => {
           if (value === 'managed') {
             navigation.replace('TransactionCategories', { month });
           }

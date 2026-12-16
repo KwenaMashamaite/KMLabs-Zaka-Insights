@@ -47,11 +47,10 @@ test('auth links are visible, disable during a busy flow, and keep their existin
   assert.match(login, /<TextLink label="Forgot password\?" disabled=\{busy\} onPress=\{viewModel.goToForgotPassword\}/);
   assert.match(login, /<AuthLinkPrompt prompt="New to ZakaInsights\?" label="Create an account" disabled=\{busy\} onPress=\{viewModel.goToRegister\}/);
   assert.match(register, /<AuthLinkPrompt prompt="Already have an account\?" label="Sign in" disabled=\{busy\} onPress=\{viewModel.goToLogin\}/);
-  assert.match(link, /accessibilityRole="link" accessibilityState=\{\{ disabled \}\} disabled=\{disabled\}/);
-  assert.match(link, /typography.interactiveText/);
-  assert.match(link, /minHeight: 44/);
-  assert.match(prompt, /flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center'/);
-  assert.match(button, /variant === 'text' && typography.interactiveText/);
+  assert.match(link, /kmlabs\.components\.reactnative/);
+  assert.match(button, /kmlabs\.components\.reactnative/);
+  assert.match(prompt, /import \{ AuthLink \} from 'kmlabs\.components\.reactnative'/);
+  assert.match(prompt, /renderAction=.*<TextLink label=\{action\} disabled=\{disabled\} onPress=\{press\}/);
 });
 
 test('the Mobile Google flag gates both buttons and the sign-in divider, not password forms', () => {

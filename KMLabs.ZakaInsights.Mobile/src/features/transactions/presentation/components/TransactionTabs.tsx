@@ -1,4 +1,4 @@
-import { SegmentedTabs } from '../../../../shared/components/SegmentedTabs';
+import { PanelTabs } from '../../../../shared/components/PanelTabs';
 
 type TransactionView = 'transactions' | 'categories' | 'overrides' | 'transfers';
 
@@ -10,5 +10,5 @@ const tabs: Array<{ value: TransactionView; label: string }> = [
 ];
 
 export function TransactionTabs({ active, onChange }: { active: TransactionView; onChange: (value: TransactionView) => void }) {
-  return <SegmentedTabs compact label="Transaction views" options={tabs} value={active} onChange={onChange} />;
+  return <PanelTabs label="Transaction views" options={tabs} value={active} onChange={onChange} />;
 }

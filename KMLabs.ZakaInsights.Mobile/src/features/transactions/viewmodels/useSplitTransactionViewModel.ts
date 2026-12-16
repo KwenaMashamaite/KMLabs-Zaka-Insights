@@ -6,13 +6,14 @@ import { providerCategoryOptions } from './transactionCategoryOperations';
 import type { TransactionSplit } from '../models/TransactionSplit';
 import { loadSplitEditorData, TransactionSplitLoadError } from './transactionSplitLoading';
 import { absoluteAmountFor } from './transactionFormatting';
-import { newSplitLine, removeSplitLine, replaceSplitLine, splitBalance, splitDraftRequest, splitLineRequest, SplitDraftLine } from './transactionSplitDraft';
+import { initialSplitLines, newSplitLine, removeSplitLine, replaceSplitLine, splitBalance, splitDraftChanged, splitDraftRequest, splitLineRequest, SplitDraftLine } from './transactionSplitDraft';
 import { useTransactionRequestState } from './useTransactionRequestState';
 
 interface LoadedSplit {
   parent: TransactionRecord;
   categoryOptions: string[];
   existing: SplitDraftLine[];
+  baseline: SplitDraftLine[];
 }
 
 export function useSplitTransactionViewModel(client: ITransactionsApiClient, transaction: TransactionRecord, snapshot?: TransactionSplit) {
@@ -46,11 +47,12 @@ export function useSplitTransactionViewModel(client: ITransactionsApiClient, tra
         const selectedParent = split.parent;
         const existing = split.lines.map((item): SplitDraftLine => ({
           key: 'saved-' + item.id, transactionId: item.id,
-          description: item.descriptionOverride || item.description,
+          description: item.description,
           amount: absoluteAmountFor(item).toFixed(2),
-          category: item.categoryOverride || item.category,
+          category: item.category,
         }));
-        if (!selectedParent.isSplitParent && existing.length === 0 && absoluteAmountFor(selectedParent) < 0.02) {
+        const baseline = existing.length ? existing : initialSplitLines(selectedParent, absoluteAmountFor(selectedParent));
+        if (!baseline.length) {
           setLoadError('This transaction is too small to split into two positive amounts.');
           return;
         }
@@ -59,8 +61,8 @@ export function useSplitTransactionViewModel(client: ITransactionsApiClient, tra
           selectedParent.category,
           ...existing.map((line) => line.category),
         ].filter((value) => typeof value === 'string' && value.trim() && value.trim().toLowerCase() !== 'no category'))].sort((a, b) => a.localeCompare(b));
-        setLoaded({ parent: selectedParent, categoryOptions, existing });
-        setChildren(existing.length ? existing : [newSplitLine('draft-1'), newSplitLine('draft-2')]);
+        setLoaded({ parent: selectedParent, categoryOptions, existing, baseline });
+        setChildren(baseline);
         nextDraftKey.current = 3;
       } catch (error) {
         if (!signal.aborted) {
@@ -77,13 +79,7 @@ export function useSplitTransactionViewModel(client: ITransactionsApiClient, tra
 
   useEffect(() => { void reload(true); }, [reload]);
 
-  const draftChanged = Boolean(loaded && (loaded.existing.length ? (
-    children.length !== loaded.existing.length || children.some((line, index) => {
-      const saved = loaded.existing[index];
-      return !saved || line.key !== saved.key || line.description !== saved.description
-        || line.amount !== saved.amount || line.category !== saved.category;
-    })
-  ) : children.length !== 2 || children.some((line) => line.description || line.amount || line.category)));
+  const draftChanged = Boolean(loaded && splitDraftChanged(children, loaded.baseline));
 
   async function refresh() {
     if (draftChanged || writing.current || load.isLoading || refreshInFlight.current) {
@@ -140,8 +136,11 @@ export function useSplitTransactionViewModel(client: ITransactionsApiClient, tra
     loadFailure, loadError, writeFailure, splitConflict, reload, changedLineFits,
     clearWriteFailure: () => { setWriteFailure(null); setSplitConflict(false); },
     addChild: () => {
+      if (!parent) {
+        return;
+      }
       const key = 'draft-' + nextDraftKey.current++;
-      setChildren((current) => [...current, newSplitLine(key)]);
+      setChildren((current) => [...current, newSplitLine(key, parent)]);
     },
     removeChild: (key: string) => setChildren((current) => removeSplitLine(current, key)),
     setChild: (line: SplitDraftLine) => setChildren((current) => replaceSplitLine(current, line, parentAmount)),

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import ts from 'typescript';
-import { newSplitLine, removeSplitLine, replaceSplitLine, splitAmountCents, splitBalance, splitDraftRequest, splitLineRequest } from '../src/features/transactions/viewmodels/transactionSplitDraft.ts';
+import { initialSplitLines, newSplitLine, removeSplitLine, replaceSplitLine, splitAmountCents, splitBalance, splitDraftChanged, splitDraftRequest, splitLineRequest } from '../src/features/transactions/viewmodels/transactionSplitDraft.ts';
 
 const clientSource = await readFile(new URL('../src/features/transactions/services/TransactionsApiClient.ts', import.meta.url), 'utf8');
 const clientCode = ts.transpileModule(clientSource, {
@@ -23,7 +23,7 @@ test('empty, short, balanced and over-allocated drafts reconcile in cents', () =
 });
 
 test('invalid amounts or incomplete values cannot be submitted', () => {
-  for (const bad of ['', '1e2', '0x10', '-1', '0.003', '1.234', 'Infinity', '1,2.3']) {
+  for (const bad of ['', '1e2', '0x10', '-1', 'Infinity', '1,2.3']) {
     assert.equal(splitAmountCents(bad), null, bad);
     assert.equal(splitLineRequest({ ...fuel, amount: bad }), null, bad);
   }
@@ -43,7 +43,39 @@ test('a two-line amount change preserves the automatic remainder and never mutat
   assert.equal(snacks.amount, '55,00');
   assert.equal(replaceSplitLine([fuel, snacks], { ...snacks, description: 'Snack' }, 655)[0], fuel);
   const third = { ...newSplitLine('3'), amount: '30' };
-  assert.deepEqual(replaceSplitLine([fuel, snacks, third], { ...snacks, amount: '25' }, 655).map((line) => line.amount), ['600', '25', '30']);
+  assert.deepEqual(replaceSplitLine([fuel, snacks, third], { ...snacks, amount: '25' }, 655).map((line) => line.amount), ['600', '25.00', '30']);
+});
+
+test('Web parity: new lines inherit parent fields and split even and odd totals without changing bank direction', () => {
+  const parent = { description: 'Parent transaction', category: 'Food' };
+  for (const [signedAmount, expected] of [[100, ['50.00', '50.00']], [-100.01, ['50.00', '50.01']], [0.02, ['0.01', '0.01']]]) {
+    const absolute = Math.abs(signedAmount);
+    const lines = initialSplitLines(parent, absolute);
+    assert.deepEqual(lines.map((line) => line.amount), expected);
+    assert.ok(lines.every((line) => line.description === parent.description && line.category === parent.category));
+    assert.equal(splitDraftChanged(lines, initialSplitLines(parent, absolute)), false);
+    assert.equal(splitBalance(lines, absolute).remainingCents, 0);
+  }
+  assert.deepEqual(initialSplitLines(parent, 0.01), []);
+  assert.deepEqual(newSplitLine('3', parent), { ...parent, key: '3', amount: '0.00' });
+});
+
+test('Web parity: decimal input rounds to even and adjusts only valid positive pairs in either direction', () => {
+  const base = initialSplitLines({ description: 'Parent', category: 'Food' }, 100);
+  for (const [raw, cents] of [['0.003', 0], ['1.234', 123], ['1.235', 124], ['1.245', 124], ['1.24501', 125]]) {
+    assert.equal(splitAmountCents(raw), cents);
+  }
+  const fromFirst = replaceSplitLine(base, { ...base[0], amount: '30' }, 100);
+  const fromSecond = replaceSplitLine(base, { ...base[1], amount: '30,00' }, 100);
+  assert.deepEqual(fromFirst.map((line) => line.amount), ['30.00', '70.00']);
+  assert.deepEqual(fromSecond.map((line) => line.amount), ['70.00', '30.00']);
+  assert.equal(splitDraftChanged(fromFirst, base), true);
+  assert.equal(splitDraftChanged(replaceSplitLine(base, { ...base[0], amount: '50' }, 100), base), false);
+  for (const raw of ['', '0', '0.005', '100', '101']) {
+    const invalid = replaceSplitLine(base, { ...base[0], amount: raw }, 100);
+    assert.equal(invalid[1], base[1]);
+    assert.equal(splitDraftRequest(invalid, 100), null);
+  }
 });
 
 test('line removal preserves stable identity and the minimum of two lines', () => {

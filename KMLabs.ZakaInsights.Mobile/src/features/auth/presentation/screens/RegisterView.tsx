@@ -1,3 +1,4 @@
+import { PrivacyPolicyLink } from '../../../../shared/privacy/PrivacyPolicyLink';
 import { ScreenHeading } from '../../../../shared/components/ScreenHeading';
 import { AuthLinkPrompt } from '../components/AuthLinkPrompt';
 import { useRef, useState } from 'react';
@@ -199,7 +200,7 @@ export function RegisterView({ colors, styles, themeMode, onAuthenticated }: Aut
             {!googleBusy ? <Text accessibilityElementsHidden importantForAccessibility="no" pointerEvents="none" style={local.googleMark}>G</Text> : null}
           </View>
         ) : null}
-        <Text style={styles.termsText}>By creating an account, you agree to our Terms and Privacy Policy.</Text>
+        <PrivacyPolicyLink registration />
       </View>
       <AuthLinkPrompt prompt="Already have an account?" label="Sign in" disabled={busy} onPress={viewModel.goToLogin} />
     </AuthScreenLayout>
