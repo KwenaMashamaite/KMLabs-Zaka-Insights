@@ -3,7 +3,8 @@ import { createAuthenticatedApiHttpClient } from '../../../shared/http/apiHttpCl
 import { AboutView, HowItWorksView } from '../../about/presentation/AboutView';
 import { FinancialChatView } from '../../chat/presentation/FinancialChatView';
 import { FinancialChatClient } from '../../chat/services/FinancialChatClient';
-import { DocumentAccessView } from '../../documents/presentation/DocumentAccessView';
+import { DocumentLibraryView } from '../../documents/presentation/DocumentLibraryView';
+import { DocumentLibraryClient } from '../../documents/services/DocumentLibraryClient';
 import { UploadsApiClient } from '../../uploads/services/UploadsApiClient';
 import type { AuthProfile } from '../../auth/models/AuthApiTypes';
 import { ProfileView } from '../../auth/presentation/ProfileView';
@@ -37,9 +38,9 @@ interface MoreNavigatorProps {
 
 export function MoreNavigator({ session, onProfileSaved }: MoreNavigatorProps) {
   const [insightsScope, setInsightsScope] = useState<TransactionFilterState>();
-  const { settingsClient, reportsClient, budgetClient, accountsClient, profileClient, passwordClient, chatClient } = useMemo(() => {
+  const { settingsClient, reportsClient, budgetClient, accountsClient, profileClient, passwordClient, chatClient, documentClient } = useMemo(() => {
     const http = createAuthenticatedApiHttpClient(session.accessToken);
-    return { settingsClient: new SettingsReadClient(http), reportsClient: new BudgetReportsClient(http), budgetClient: new BudgetsApiClient(http), accountsClient: new TransactionsApiClient(http), profileClient: new ProfileApiClient(http, session.profile.id), passwordClient: new UploadsApiClient(http), chatClient: new FinancialChatClient(http) };
+    return { settingsClient: new SettingsReadClient(http), reportsClient: new BudgetReportsClient(http), budgetClient: new BudgetsApiClient(http), accountsClient: new TransactionsApiClient(http), profileClient: new ProfileApiClient(http, session.profile.id), passwordClient: new UploadsApiClient(http), chatClient: new FinancialChatClient(http), documentClient: new DocumentLibraryClient(http) };
   }, [session.accessToken, session.profile.id]);
   const reducedMotion = useReducedMotion();
   return (
@@ -55,7 +56,7 @@ export function MoreNavigator({ session, onProfileSaved }: MoreNavigatorProps) {
         onHowItWorks={() => navigation.navigate('HowItWorks')} />}</Stack.Screen>
       <Stack.Screen name="HowItWorks">{({ navigation }) => <HowItWorksView onBack={navigation.goBack} />}</Stack.Screen>
       <Stack.Screen name="Chat">{({ navigation }) => <FinancialChatView client={chatClient} onBack={navigation.goBack} />}</Stack.Screen>
-      <Stack.Screen name="Documents">{({ navigation }) => <DocumentAccessView client={passwordClient} onBack={navigation.goBack} />}</Stack.Screen>
+      <Stack.Screen name="Documents">{({ navigation }) => <DocumentLibraryView client={documentClient} passwordClient={passwordClient} onBack={navigation.goBack} />}</Stack.Screen>
       <Stack.Screen name="Accounts">{({ navigation }) => <AccountsPortfolioView client={accountsClient} onBack={navigation.goBack} />}</Stack.Screen>
       <Stack.Screen name="BudgetReportHistory">{({ navigation }) => {
         const tabs = navigation.getParent() as BottomTabNavigationProp<MainTabParamList> | undefined;
