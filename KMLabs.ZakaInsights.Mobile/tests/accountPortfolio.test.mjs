@@ -20,3 +20,10 @@ test('unknown balances are not represented by zero and real zero and negatives s
   assert.deepEqual(accountBalanceFields(rows[0]), [{ label: 'Current balance', value: 0 }]);
   assert.deepEqual(accountBalanceFields(rows[1]), [{ label: 'Current balance', value: -10 }, { label: 'Available balance', value: 500 }]);
 });
+
+test('detail and rename match the exact account across providers', async () => {
+  const { sameAccount } = await import('../src/features/accounts/viewmodels/accountPortfolio.ts');
+  assert.equal(sameAccount({ provider: 'Capitec', accountNumber: '001' }, { provider: 'CAPITEC', accountNumber: '001' }), true);
+  assert.equal(sameAccount({ provider: 'Capitec', accountNumber: '001' }, { provider: 'Discovery', accountNumber: '001' }), false);
+  assert.equal(sameAccount({ provider: 'Capitec', accountNumber: '001' }, { provider: 'Capitec', accountNumber: '01' }), false);
+});

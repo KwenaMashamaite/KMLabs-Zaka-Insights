@@ -1,3 +1,4 @@
+import type { AccountIdentity } from '../../accounts/models/AccountIdentity';
 import type { SettingsSectionId } from '../../settings/models/SettingsSectionId';
 
 import type { TransactionFilterState } from '../../transactions/models/TransactionFilterState';
@@ -16,6 +17,7 @@ export type MoreStackParamList = {
   Reports: undefined;
   BudgetReportHistory: undefined;
   Accounts: undefined;
+  AccountDetail: AccountIdentity;
   CreditUtilization: CreditAccountIdentity;
   Documents: undefined;
   Profile: undefined;

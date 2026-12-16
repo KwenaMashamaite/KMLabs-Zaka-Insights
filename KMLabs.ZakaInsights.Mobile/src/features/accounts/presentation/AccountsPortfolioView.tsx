@@ -1,3 +1,4 @@
+import type { AccountIdentity } from '../models/AccountIdentity';
 import { useCallback, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { ActionButton } from '../../../shared/components/ActionButton';
@@ -23,6 +24,7 @@ import { accountBalanceFields, filteredPortfolio, maskedPortfolioNumber, portfol
 interface AccountsPortfolioViewProps {
   client: Pick<ITransactionsApiClient, 'getAccounts'>;
   onBack: () => void;
+  onAccount: (account: AccountIdentity) => void;
   onCredit: (account: CreditAccountIdentity) => void;
 }
 
@@ -34,7 +36,7 @@ interface PortfolioFilter {
 const clear: PortfolioFilter = { provider: null, kind: null };
 const money = new Intl.NumberFormat('en-ZA', { style: 'currency', currency: 'ZAR' });
 
-export function AccountsPortfolioView({ client, onBack, onCredit }: AccountsPortfolioViewProps) {
+export function AccountsPortfolioView({ client, onBack, onCredit, onAccount }: AccountsPortfolioViewProps) {
   const { colors } = useAppTheme();
   const [search, setSearch] = useState('');
   const [filters, setFilters] = useState(clear);
@@ -87,6 +89,7 @@ export function AccountsPortfolioView({ client, onBack, onCredit }: AccountsPort
                       <Text style={[typography.compactLabel, { color: colors.text }]}>{money.format(value)}</Text>
                     </View>) : <Text style={[typography.caption, { color: colors.muted }]}>Balance unavailable</Text>}
                   </View>
+                  <ActionButton label="View account" variant="secondary" onPress={() => onAccount({ provider: account.provider, accountNumber: account.accountNumber })} />
                   {isEligibleCreditAccount(account) ? <ActionButton label="Credit utilisation" variant="secondary"
                     onPress={() => onCredit({ provider: account.provider, accountNumber: account.accountNumber, kind: account.kind })} /> : null}
                 </Panel>;
