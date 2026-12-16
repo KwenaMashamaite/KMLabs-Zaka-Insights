@@ -13,6 +13,7 @@ export type MoreStackParamList = {
   Insights: undefined;
   InsightsScope: { filter: TransactionFilterState };
   Settings: undefined;
+  PersonalAccessTokens: undefined;
   SettingsEditor: { id: SettingsEditorId };
   Reports: undefined;
   BudgetReportHistory: undefined;

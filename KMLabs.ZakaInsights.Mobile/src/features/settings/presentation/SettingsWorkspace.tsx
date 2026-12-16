@@ -52,8 +52,8 @@ export function SettingsWorkspace({ client, onBack, onOpen }: { client: Settings
   );
 }
 
-export function SettingsSection({ client, id, featureNames, onBack, onEdit }: {
-  client: SettingsReadClient; id: SettingsSectionId; featureNames: string[]; onBack: () => void; onEdit: (id: SettingsEditorId) => void;
+export function SettingsSection({ client, id, featureNames, onBack, onEdit, onTokenAccess }: {
+  client: SettingsReadClient; id: SettingsSectionId; featureNames: string[]; onBack: () => void; onEdit: (id: SettingsEditorId) => void; onTokenAccess: () => void;
 }) {
   const { colors } = useAppTheme();
   const section = settingsDirectory('', new Set(featureNames)).find((item) => item.id === id);
@@ -81,10 +81,11 @@ export function SettingsSection({ client, id, featureNames, onBack, onEdit }: {
               {detail ? <Text style={[typography.body, { color: colors.muted }]}>{detail}</Text> : null}
             </Panel>;
           })}
+          {id === 'access' ? <SheetAction icon="lock" label="Personal access tokens" onPress={onTokenAccess} /> : null}
           {id === 'notifications' ? <SheetAction icon="mail" label="Payslip and budget reminders" onPress={() => onEdit('payslipSchedule')} /> : null}
           {id === 'notifications' ? <SheetAction icon="mail" label="Email preferences" onPress={() => onEdit('email')} /> : null}
           {id === 'financial' ? <SheetAction icon="edit" label="Transaction preferences" onPress={() => onEdit('transactions')} /> : null}
-          {(id !== 'notifications' && id !== 'financial') ? <Text style={[typography.caption, { color: colors.muted }]}>This screen shows settings without changing them.</Text> : null}
+          {(id !== 'notifications' && id !== 'financial' && id !== 'access') ? <Text style={[typography.caption, { color: colors.muted }]}>This screen shows settings without changing them.</Text> : null}
           <ActionButton label="Back to Settings" variant="secondary" onPress={onBack} />
         </View>
       </LoadBoundary>
