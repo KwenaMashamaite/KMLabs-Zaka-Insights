@@ -108,6 +108,23 @@ namespace KMLabs.ZakaInsights.Agents.History
             return true;
         }
 
+        /// <summary>Preserves reconciled write outcomes for the next turn without duplicating the interrupted prompt.</summary>
+        /// <param name="session">The owned session.</param>
+        /// <param name="confirmed">Records whose changes were confirmed by the service.</param>
+        /// <param name="outcomeUnknown">Whether a started write requires verification before retry.</param>
+        /// <param name="ct">Bounds recovery persistence independently of the interrupted request.</param>
+        public Task RecordInterruptedWriteContextAsync(AgentSession session,
+            IReadOnlyList<FinancialChatRecordDestination> confirmed, bool outcomeUnknown, CancellationToken ct)
+        {
+            var state = _sessionState.GetOrInitializeState(session);
+            var ids = string.Join(", ", confirmed.Select(item => $"{item.Kind}: {item.RecordId}"));
+            var text = $"The previous response was interrupted. Confirmed committed records: {ids}. " +
+                (outcomeUnknown ? "A started write could not be confirmed. Verify its outcome before retrying. " : string.Empty) +
+                "Do not repeat previous writes or tell the user that interrupting rolled them back.";
+            return _chatHistoryService.AppendAsync(state.UserId, state.SessionId,
+                [new ChatMessage(ChatRole.Assistant, text)], ct);
+        }
+
         protected override async ValueTask<IEnumerable<ChatMessage>> ProvideChatHistoryAsync(
             InvokingContext context,
             CancellationToken cancellationToken = default)

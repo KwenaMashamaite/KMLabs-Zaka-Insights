@@ -62,6 +62,7 @@ public sealed class UserSettingsConfiguration : IEntityTypeConfiguration<UserSet
         builder.Property(settings => settings.FinancialChatAutoWriteApproval).HasDefaultValue(false);
         builder.Property(settings => settings.FinancialChatBulkDecisions).HasDefaultValue(false);
         builder.Property(settings => settings.FinancialChatGeneralWebSearch).HasDefaultValue(false);
+        builder.Property(settings => settings.FinancialChatInterruptOnFollowUp).HasDefaultValue(false);
 
         builder.Property(settings => settings.ChatDictationAutoSend)
             .HasDefaultValue(false);

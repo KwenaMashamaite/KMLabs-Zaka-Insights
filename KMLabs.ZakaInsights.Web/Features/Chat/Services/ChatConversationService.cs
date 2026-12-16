@@ -1,3 +1,4 @@
+using KMLabs.ZakaInsights.DTOs.Settings;
 using KMLabs.ZakaInsights.DTOs.Agent;
 using KMLabs.ZakaInsights.Web.Clients;
 using KMLabs.ZakaInsights.Web.Features.Chat.Models;
@@ -15,6 +16,13 @@ namespace KMLabs.ZakaInsights.Web.Features.Chat.Services
         private string? _sessionId;
         private string? _ownerUserId;
         private int _operationVersion;
+        private readonly List<ChatConversationMessage> _pending = [];
+        private Guid? _turnId;
+        private ChatConversationMessage? _activeReply;
+        private bool _reconciling;
+        private bool _unsettled;
+        private bool _pauseQueue;
+        private int _conversationVersion;
         private string? _activityText;
 
         /// <summary>
@@ -40,6 +48,21 @@ namespace KMLabs.ZakaInsights.Web.Features.Chat.Services
         /// Gets whether a response is currently being generated.
         /// </summary>
         public bool IsResponding { get; private set; }
+
+        /// <summary>Gets the customer’s pending follow-ups, in send order.</summary>
+        public IReadOnlyList<ChatConversationMessage> Pending => _pending;
+
+        /// <summary>Gets or sets the customer’s current follow-up preference.</summary>
+        public string FollowUpMode { get; set; } = FinancialChatFollowUpSettings.Queue;
+
+        /// <summary>Indicates whether a new message can be accepted.</summary>
+        public bool CanSubmit => !_unsettled && !IsDecidingApproval && _pending.Count < 5;
+
+        /// <summary>Indicates whether the prior response must be checked before another message can be sent.</summary>
+        public bool NeedsReconciliation => _unsettled;
+
+        /// <summary>Indicates whether the queue is paused after a stop or uncertain outcome.</summary>
+        public bool IsQueuePaused => _pauseQueue;
 
         /// <summary>Gets or sets whether this browser should display assistant activity.</summary>
         public bool ShowAssistantActivity { get; set; }
@@ -97,6 +120,13 @@ namespace KMLabs.ZakaInsights.Web.Features.Chat.Services
             }
 
             _operationVersion++;
+            _conversationVersion++;
+            _pending.Clear();
+            _pauseQueue = false;
+            _reconciling = false;
+            _unsettled = false;
+            _turnId = null;
+            _activeReply = null;
             _responseCts?.Cancel();
             _responseCts?.Dispose();
             _responseCts = null;
@@ -129,6 +159,13 @@ namespace KMLabs.ZakaInsights.Web.Features.Chat.Services
         {
             ArgumentException.ThrowIfNullOrWhiteSpace(userId);
             _operationVersion++;
+            _conversationVersion++;
+            _pending.Clear();
+            _pauseQueue = false;
+            _reconciling = false;
+            _unsettled = false;
+            _turnId = null;
+            _activeReply = null;
             _responseCts?.Cancel();
             _responseCts?.Dispose();
             _responseCts = null;
@@ -152,22 +189,58 @@ namespace KMLabs.ZakaInsights.Web.Features.Chat.Services
         /// <param name="images">Images submitted with the prompt.</param>
         public void Send(string text, IReadOnlyList<ChatImageAttachment> images)
         {
-            if (IsDecidingApproval)
-            {
-                return;
-            }
-            Approval = null;
-            ApprovalGroup = null;
-            GroupApprovalResults = [];
-            ApprovalStatus = null;
-            if (IsResponding || (string.IsNullOrWhiteSpace(text) && images.Count == 0))
+            if (!CanSubmit || (string.IsNullOrWhiteSpace(text) && images.Count == 0))
             {
                 return;
             }
 
-            var userMessage = new ChatConversationMessage(true, text, images: images);
+            var userMessage = new ChatConversationMessage(true, text, images: images.ToArray());
+            if (IsResponding || _reconciling || _pending.Count > 0 || Approval is not null || ApprovalGroup is not null)
+            {
+                _pending.Add(userMessage);
+                NotifyStateChanged();
+                if (IsResponding && !_pauseQueue && FollowUpMode == FinancialChatFollowUpSettings.Immediate)
+                {
+                    _ = InterruptAsync(resume: true);
+                }
+                else
+                {
+                    DrainPending();
+                }
+
+                return;
+            }
+
+            _pauseQueue = false;
+            ApprovalStatus = null;
+            GroupApprovalResults = [];
             _messages.Add(userMessage);
             StartResponse(userMessage);
+        }
+
+        /// <summary>Removes a follow-up which has not started.</summary>
+        public void RemovePending(ChatConversationMessage message)
+        {
+            if (_pending.Remove(message)) NotifyStateChanged();
+        }
+
+        /// <summary>Resumes dispatch of pending follow-ups after a confirmed stop.</summary>
+        public void ResumePending()
+        {
+            if (_unsettled) return;
+            _pauseQueue = false;
+            DrainPending();
+        }
+
+        private void DrainPending()
+        {
+            if (_pending.Count == 0 || _pauseQueue || _unsettled || _reconciling || IsResponding || IsDecidingApproval ||
+                Approval is not null || ApprovalGroup is not null) return;
+
+            var next = _pending[0];
+            _pending.RemoveAt(0);
+            _messages.Add(next);
+            StartResponse(next);
         }
 
         /// <summary>
@@ -176,7 +249,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Chat.Services
         /// <param name="failedMessage">The failed assistant entry displayed with the retry action.</param>
         public void Retry(ChatConversationMessage failedMessage)
         {
-            if (IsResponding)
+            if (IsResponding || _reconciling || _unsettled || failedMessage.WriteRetryBlocked)
             {
                 return;
             }
@@ -242,7 +315,10 @@ namespace KMLabs.ZakaInsights.Web.Features.Chat.Services
                     Approval = null;
                 }
                 IsDecidingApproval = false;
+                if (ApprovalStatus?.Contains("couldn", StringComparison.OrdinalIgnoreCase) == true ||
+                    GroupApprovalResults.Any(result => result.Contains("unknown", StringComparison.OrdinalIgnoreCase))) _pauseQueue = true;
                 NotifyStateChanged();
+                DrainPending();
             }
         }
 
@@ -309,13 +385,97 @@ namespace KMLabs.ZakaInsights.Web.Features.Chat.Services
                     ApprovalGroup = null;
                 }
                 IsDecidingApproval = false;
+                if (ApprovalStatus?.Contains("confirm", StringComparison.OrdinalIgnoreCase) == true) _pauseQueue = true;
                 NotifyStateChanged();
+                DrainPending();
             }
         }
 
         public void CancelResponse()
         {
-            _responseCts?.Cancel();
+            _pauseQueue = true;
+            _ = InterruptAsync(resume: false);
+        }
+
+        /// <summary>Checks a prior response before retrying or continuing the queue.</summary>
+        public Task ReconcileAsync() => InterruptAsync(resume: false);
+
+        private async Task InterruptAsync(bool resume)
+        {
+            if (_reconciling || _turnId is not { } turnId || _activeReply is not { } message ||
+                (!IsResponding && !_unsettled)) return;
+
+            var conversation = _conversationVersion;
+            _reconciling = true;
+            try
+            {
+                using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(12));
+                var status = new FinancialChatTurnStatus("unknown");
+                for (var attempts = 0; attempts < 3; attempts++)
+                {
+                    status = await _agentClient.InterruptTurnAsync(turnId, timeout.Token);
+                    if (status.State != "unknown") break;
+                    await Task.Delay(TimeSpan.FromMilliseconds(100 * (attempts + 1)), timeout.Token);
+                }
+
+                if (conversation != _conversationVersion) return;
+                if (status.State is "unknown" or "running")
+                {
+                    if (message.IsPending || message.ErrorMessage is not null) MarkUnsettled();
+                    return;
+                }
+
+                _operationVersion++;
+                _responseCts?.Cancel();
+                _responseCts?.Dispose();
+                _responseCts = null;
+                IsResponding = false;
+                _unsettled = false;
+                _sessionId = status.SessionId ?? status.Reply?.SessionId ?? _sessionId;
+                if (status is { State: "completed", Reply: { } reply })
+                {
+                    CompleteResponse(message, reply);
+                    return;
+                }
+
+                Approval = null;
+                ApprovalGroup = null;
+                _pauseQueue |= status.WriteOutcomeUnknown;
+                message.WriteRetryBlocked = status.WriteOutcomeUnknown || status.ConfirmedWrites is { Count: > 0 };
+                var acknowledgement = status.WriteOutcomeUnknown
+                    ? "A write may have completed. Check its outcome before continuing."
+                    : status.ConfirmedWrites is { Count: > 0 }
+                        ? "Confirmed changes were kept. Interrupting did not undo them."
+                        : null;
+                if (status.ConfirmedWrites is { Count: > 0 })
+                {
+                    message.Complete(new FinancialChatResponse { Summary = acknowledgement!, WriteDestinations = status.ConfirmedWrites });
+                }
+                else
+                {
+                    message.Fail(acknowledgement ?? (resume ? "Interrupted by your follow-up." : "Stopped. Your message remains here."));
+                }
+            }
+            catch (Exception)
+            {
+                if (conversation == _conversationVersion && (message.IsPending || message.ErrorMessage is not null)) MarkUnsettled();
+            }
+            finally
+            {
+                if (conversation == _conversationVersion)
+                {
+                    _reconciling = false;
+                    NotifyStateChanged();
+                    DrainPending();
+                }
+            }
+        }
+
+        private void MarkUnsettled()
+        {
+            _pauseQueue = true;
+            _unsettled = true;
+            ApprovalStatus = "Could not confirm the last response or its writes. Check its status before sending again.";
         }
 
         /// <summary>
@@ -324,6 +484,13 @@ namespace KMLabs.ZakaInsights.Web.Features.Chat.Services
         public void Clear()
         {
             _operationVersion++;
+            _conversationVersion++;
+            _pending.Clear();
+            _pauseQueue = false;
+            _reconciling = false;
+            _unsettled = false;
+            _turnId = null;
+            _activeReply = null;
             _responseCts?.Cancel();
             _responseCts?.Dispose();
             _responseCts = null;
@@ -342,6 +509,13 @@ namespace KMLabs.ZakaInsights.Web.Features.Chat.Services
         public void Dispose()
         {
             _operationVersion++;
+            _conversationVersion++;
+            _pending.Clear();
+            _pauseQueue = false;
+            _reconciling = false;
+            _unsettled = false;
+            _turnId = null;
+            _activeReply = null;
             _responseCts?.Cancel();
             _responseCts?.Dispose();
         }
@@ -359,12 +533,16 @@ namespace KMLabs.ZakaInsights.Web.Features.Chat.Services
             _activityText = null;
             IsResponding = true;
             var operationVersion = ++_operationVersion;
+            var turnId = Guid.NewGuid();
+            _turnId = turnId;
+            _activeReply = assistantMessage;
             NotifyStateChanged();
 
             _ = GenerateResponseAsync(
                 userMessage,
                 assistantMessage,
                 operationVersion,
+                turnId,
                 _responseCts.Token);
         }
 
@@ -372,6 +550,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Chat.Services
             ChatConversationMessage userMessage,
             ChatConversationMessage assistantMessage,
             int operationVersion,
+            Guid turnId,
             CancellationToken cancellationToken)
         {
             try
@@ -386,32 +565,30 @@ namespace KMLabs.ZakaInsights.Web.Features.Chat.Services
                         images,
                         _sessionId,
                         stage => ReportActivity(stage, operationVersion, cancellationToken),
-                        cancellationToken)
-                    : await _agentClient.SendAsync(userMessage.Text, images, _sessionId, cancellationToken);
+                        cancellationToken, turnId)
+                    : await _agentClient.SendAsync(userMessage.Text, images, _sessionId, cancellationToken, turnId);
 
                 if (operationVersion != _operationVersion)
                 {
                     return;
                 }
 
-                _sessionId = result.SessionId;
-                Approval = result.Approval?.SessionId == _sessionId ? result.Approval : null;
-                ApprovalGroup = result.ApprovalGroup?.SessionId == _sessionId ? result.ApprovalGroup : null;
-                GroupApprovalResults = [];
-                ApprovalStatus = null;
-                assistantMessage.Complete(result.Response);
+                _unsettled = false;
+                CompleteResponse(assistantMessage, result);
             }
             catch (OperationCanceledException)
             {
                 if (operationVersion == _operationVersion)
                 {
-                    assistantMessage.Fail("The response was stopped. Your message is still here and ready to retry.");
+                    if (!_reconciling) MarkUnsettled();
+                    assistantMessage.Fail("The response was stopped. Your message is still here.");
                 }
             }
             catch (Exception ex)
             {
                 if (operationVersion == _operationVersion)
                 {
+                    if (!_reconciling) MarkUnsettled();
                     assistantMessage.Fail(GetCustomerErrorMessage(ex));
                 }
             }
@@ -423,8 +600,19 @@ namespace KMLabs.ZakaInsights.Web.Features.Chat.Services
                     _responseCts?.Dispose();
                     _responseCts = null;
                     NotifyStateChanged();
+                    DrainPending();
                 }
             }
+        }
+
+        private void CompleteResponse(ChatConversationMessage message, AgentChatResponse result)
+        {
+            _sessionId = result.SessionId;
+            Approval = result.Approval?.SessionId == _sessionId ? result.Approval : null;
+            ApprovalGroup = result.ApprovalGroup?.SessionId == _sessionId ? result.ApprovalGroup : null;
+            GroupApprovalResults = [];
+            ApprovalStatus = null;
+            message.Complete(result.Response);
         }
 
         private void ReportActivity(string stage, int operationVersion, CancellationToken cancellationToken)

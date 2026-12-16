@@ -35,6 +35,14 @@ export const settingsEditors = {
       choices: [{ value: 'manual', label: 'Manual approval' }, { value: 'auto', label: 'Auto approve eligible actions' }] }],
     toRequest: (values) => ({ mode: values.mode }),
   },
+  chatFollowUp: {
+    title: 'Follow-ups during a response', subtitle: 'Choose what happens when you send another message',
+    path: 'ai/follow-up',
+    notice: 'Queue runs follow-ups in order. Send immediately stops the active response before the new one starts. Stopping does not undo changes that already happened.',
+    fields: [{ key: 'mode', label: 'Follow-up behavior', kind: 'choice',
+      choices: [{ value: 'queue', label: 'Queue' }, { value: 'immediate', label: 'Send immediately' }] }],
+    toRequest: (values) => ({ mode: values.mode }),
+  },
   chatOpening: {
     title: 'When Financial chat opens', subtitle: 'Start a new conversation or reopen the most recent saved chat',
     path: 'ai/opening',

@@ -30,6 +30,19 @@ internal sealed class AgentWriteProposalStore(TimeProvider clock)
         }
     }
 
+    public void Abandon(string owner, string session, Guid turn)
+    {
+        lock (_lock)
+        {
+            var key = (owner, session);
+            if (_turns.TryGetValue(key, out var current) && current.Turn == turn)
+            {
+                _turns.Remove(key);
+                _groups.Remove(key);
+            }
+        }
+    }
+
     public bool IsCurrent(string owner, string session, Guid turn)
     {
         lock (_lock)

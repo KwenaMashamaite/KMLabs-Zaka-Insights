@@ -28,7 +28,8 @@ namespace KMLabs.ZakaInsights.Web.Clients
             string message,
             IReadOnlyList<AgentChatImage> images,
             string? sessionId,
-            CancellationToken ct = default)
+            CancellationToken ct = default,
+            Guid? turnId = null)
         {
             await AddBearerTokenAsync(ct);
 
@@ -36,7 +37,8 @@ namespace KMLabs.ZakaInsights.Web.Clients
             {
                 Message = message,
                 Images = images,
-                SessionId = sessionId
+                SessionId = sessionId,
+                TurnId = turnId
             };
 
             using var httpRequest = new HttpRequestMessage(HttpMethod.Post, "api/agent/chat") { Content = JsonContent.Create(request) };
@@ -68,7 +70,8 @@ namespace KMLabs.ZakaInsights.Web.Clients
             IReadOnlyList<AgentChatImage> images,
             string? sessionId,
             Action<string> onActivity,
-            CancellationToken ct = default)
+            CancellationToken ct = default,
+            Guid? turnId = null)
         {
             await AddBearerTokenAsync(ct);
             using var request = new HttpRequestMessage(HttpMethod.Post, "api/agent/chat/stream")
@@ -77,7 +80,8 @@ namespace KMLabs.ZakaInsights.Web.Clients
                 {
                     Message = message,
                     Images = images,
-                    SessionId = sessionId
+                    SessionId = sessionId,
+                TurnId = turnId
                 })
             };
             request.Headers.Accept.ParseAdd("application/x-ndjson");
@@ -86,7 +90,7 @@ namespace KMLabs.ZakaInsights.Web.Clients
             using var response = await _httpClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
             if (response.StatusCode is System.Net.HttpStatusCode.NotFound or System.Net.HttpStatusCode.MethodNotAllowed)
             {
-                return await SendAsync(message, images, sessionId, ct);
+                return await SendAsync(message, images, sessionId, ct, turnId);
             }
 
             if (response.StatusCode == System.Net.HttpStatusCode.Unauthorized)
@@ -191,6 +195,16 @@ namespace KMLabs.ZakaInsights.Web.Clients
         }
 
         /// <inheritdoc />
+        /// <inheritdoc />
+        public async Task<FinancialChatTurnStatus> InterruptTurnAsync(Guid turnId, CancellationToken ct = default)
+        {
+            await AddBearerTokenAsync(ct);
+            using var response = await _httpClient.PostAsync($"api/agent/turns/{turnId:D}/interrupt", null, ct);
+            await EnsureSuccessAsync(response, ct);
+            return await response.Content.ReadFromJsonAsync<FinancialChatTurnStatus>(cancellationToken: ct)
+                ?? new FinancialChatTurnStatus("unknown");
+        }
+
         /// <inheritdoc />
         public async Task<FinancialChatIdentity> GetIdentityAsync(CancellationToken ct = default)
         {

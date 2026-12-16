@@ -111,47 +111,88 @@ namespace KMLabs.ZakaInsights.Agents.Services
                 await _historyProvider.StartSessionAsync(session, userId, ct);
             }
 
-            _approvals.BeginTurn(_historyProvider.GetSessionId(session));
-            await _activity.ReportAsync(FinancialChatActivityStage.Working, ct);
-            var directReply = FinancialChatIdentityReply.Create(message, images.Count > 0, _assistantIdentity) ??
-                await _publicWebSearch.SearchIfRequestedAsync(message, images.Count > 0, ct);
-            if (directReply is not null)
+            var ownedSessionId = _historyProvider.GetSessionId(session);
+            _activity.RecordSession(ownedSessionId);
+            _approvals.BeginTurn(ownedSessionId);
+            var transcriptStarted = false;
+            try
             {
-                await _activity.ReportAsync(FinancialChatActivityStage.PreparingReply, ct);
-                await _historyProvider.StoreTranscriptTurnAsync(session, message, images, directReply, ct);
-                return new AgentChatResponse(_historyProvider.GetSessionId(session), directReply, null, null);
-            }
-
-            var result = await agent.RunAsync<FinancialChatResponse>(
-                userMessage,
-                session,
-                ResponseSerializerOptions,
-                cancellationToken: ct);
-
-            var resolvedSessionId = _historyProvider.GetSessionId(session);
-
-            await _activity.ReportAsync(FinancialChatActivityStage.PreparingReply, ct);
-            var proposal = _approvals.GetPending();
-            var group = _approvals.SealPendingGroup();
-            var normalizedResponse = proposal is null && group is null
-                ? Normalize(_toolOutcomes.Apply(result.Result), _approvals.GetCompletedRecords())
-                : new FinancialChatResponse
+                await _activity.ReportAsync(FinancialChatActivityStage.Working, ct);
+                var directReply = FinancialChatIdentityReply.Create(message, images.Count > 0, _assistantIdentity) ??
+                    await _publicWebSearch.SearchIfRequestedAsync(message, images.Count > 0, ct);
+                if (directReply is not null)
                 {
-                    Summary = "Review the proposed change before Financial Chat can apply it.",
-                    WriteDestinations = _approvals.GetCompletedRecords()
-                };
-            await _historyProvider.StoreTranscriptTurnAsync(
-                session,
-                message,
-                images,
-                normalizedResponse,
-                ct);
+                    await _activity.ReportAsync(FinancialChatActivityStage.PreparingReply, ct);
+                    transcriptStarted = true;
+                    await _historyProvider.StoreTranscriptTurnAsync(session, message, images, directReply, ct);
+                    return new AgentChatResponse(_historyProvider.GetSessionId(session), directReply, null, null);
+                }
 
-            return new AgentChatResponse(
-                resolvedSessionId,
-                normalizedResponse,
-                proposal,
-                group);
+                var result = await agent.RunAsync<FinancialChatResponse>(
+                    userMessage,
+                    session,
+                    ResponseSerializerOptions,
+                    cancellationToken: ct);
+
+                var resolvedSessionId = _historyProvider.GetSessionId(session);
+
+                await _activity.ReportAsync(FinancialChatActivityStage.PreparingReply, ct);
+                var proposal = _approvals.GetPending();
+                var group = _approvals.SealPendingGroup();
+                var normalizedResponse = proposal is null && group is null
+                    ? Normalize(_toolOutcomes.Apply(result.Result), _approvals.GetCompletedRecords())
+                    : new FinancialChatResponse
+                    {
+                        Summary = "Review the proposed change before Financial Chat can apply it.",
+                        WriteDestinations = _approvals.GetCompletedRecords()
+                    };
+                transcriptStarted = true;
+                await _historyProvider.StoreTranscriptTurnAsync(
+                    session,
+                    message,
+                    images,
+                    normalizedResponse,
+                    ct);
+
+                return new AgentChatResponse(
+                    resolvedSessionId,
+                    normalizedResponse,
+                    proposal,
+                    group);
+            }
+            catch
+            {
+                _approvals.AbandonTurn();
+                var confirmed = _approvals.GetCompletedRecords();
+                var unknown = _approvals.WriteOutcomeUnknown;
+                using var recovery = new CancellationTokenSource(TimeSpan.FromSeconds(3));
+                try
+                {
+                    if (confirmed.Count > 0 || unknown)
+                    {
+                        await _historyProvider.RecordInterruptedWriteContextAsync(session, confirmed, unknown, recovery.Token);
+                    }
+
+                    if (ct.IsCancellationRequested && !transcriptStarted)
+                    {
+                        var summary = unknown
+                            ? "Response interrupted. A write may have completed. Verify it before retrying."
+                            : confirmed.Count > 0
+                                ? "Response interrupted. Confirmed changes were kept."
+                                : "Response interrupted.";
+                        await _historyProvider.StoreTranscriptTurnAsync(session, message, images,
+                            new FinancialChatResponse { Summary = summary, WriteDestinations = confirmed }, recovery.Token);
+                    }
+                }
+                catch (Exception)
+                {
+                    unknown |= confirmed.Count > 0;
+                    _logger.LogWarning("Financial Chat interruption recovery could not be persisted.");
+                }
+
+                _activity.RecordInterruptedWrites(confirmed, unknown);
+                throw;
+            }
         }
 
         private static JsonSerializerOptions CreateSerializerOptions()

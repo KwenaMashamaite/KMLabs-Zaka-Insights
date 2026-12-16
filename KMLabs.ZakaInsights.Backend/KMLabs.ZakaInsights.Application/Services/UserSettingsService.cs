@@ -248,6 +248,31 @@ namespace KMLabs.ZakaInsights.Application.Services
         }
 
         /// <inheritdoc />
+        public async Task<bool> IsFinancialChatInterruptOnFollowUpEnabledAsync(CancellationToken ct = default)
+        {
+            return await _settingsDb.UserSettings.AsNoTracking()
+                .Where(settings => settings.UserId == _currentUser.UserId)
+                .Select(settings => settings.FinancialChatInterruptOnFollowUp)
+                .SingleOrDefaultAsync(ct);
+        }
+
+        /// <inheritdoc />
+        public async Task UpdateFinancialChatInterruptOnFollowUpAsync(bool enabled, CancellationToken ct = default)
+        {
+            var owner = _currentUser.UserId;
+            var settings = await _settingsDb.UserSettings.SingleOrDefaultAsync(item => item.UserId == owner, ct);
+            if (settings is null)
+            {
+                settings = new UserSettings { UserId = owner };
+                _settingsDb.UserSettings.Add(settings);
+            }
+
+            settings.FinancialChatInterruptOnFollowUp = enabled;
+            settings.UpdatedAt = DateTime.UtcNow;
+            await _settingsDb.SaveChangesAsync(ct);
+        }
+
+        /// <inheritdoc />
         public async Task<bool> IsFinancialChatGeneralWebSearchEnabledAsync(CancellationToken ct = default)
         {
             var owner = _currentUser.UserId;
