@@ -38,3 +38,13 @@ test('sent images can be previewed temporarily without retaining upload state', 
   assert.equal(chat.snapshot()[0].previewImages, undefined);
   assert.deepEqual(chat.snapshot()[0].imageNames, ['test.png']);
 });
+
+test('clipboard input must contain a valid image data URI under the size limit', async () => {
+  const { clipboardChatAttachment } = await import('../src/features/chat/viewmodels/chatAttachments.ts');
+  const pngHeader = 'iVBORw0KGgo=';
+  assert.deepEqual(clipboardChatAttachment('data:image/png;base64,' + pngHeader),
+    { fileName: 'Pasted image.png', mediaType: 'image/png', data: pngHeader });
+  assert.equal(clipboardChatAttachment('data:image/jpeg;base64,' + pngHeader), undefined);
+  assert.equal(clipboardChatAttachment('some clipboard text'), undefined);
+  assert.equal(clipboardChatAttachment('data:image/png;base64,' + 'A'.repeat(5600000)), undefined);
+});
