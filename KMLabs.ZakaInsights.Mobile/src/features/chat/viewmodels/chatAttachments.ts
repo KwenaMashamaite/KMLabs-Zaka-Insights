@@ -18,3 +18,22 @@ export function chatAttachmentType(bytes: Uint8Array, declared?: string | null):
   const expected = declared?.trim().toLowerCase();
   return kind && (!expected || expected === 'application/octet-stream' || expected === kind) ? kind : undefined;
 }
+
+export function clipboardChatAttachment(dataUrl: string): ChatAttachment | undefined {
+  const prefix = /^data:(image\/(?:png|jpeg|webp|gif));base64,/i.exec(dataUrl);
+  if (!prefix) return;
+  const data = dataUrl.slice(prefix[0].length);
+  if (!data || data.length % 4 || data.length > Math.ceil(maximumChatImageBytes / 3) * 4
+    || !/^[A-Za-z0-9+/]+={0,2}$/.test(data)) return;
+  const bytes = data.length / 4 * 3 - (data.endsWith('==') ? 2 : data.endsWith('=') ? 1 : 0);
+  if (bytes < 1 || bytes > maximumChatImageBytes) return;
+  try {
+    const header = Uint8Array.from(atob(data.slice(0, 16)), (byte) => byte.charCodeAt(0));
+    const mediaType = chatAttachmentType(header, prefix[1]);
+    if (!mediaType) return;
+    const extension = mediaType === 'image/jpeg' ? 'jpg' : mediaType.split('/')[1];
+    return { fileName: 'Pasted image.' + extension, mediaType, data };
+  } catch {
+    return undefined;
+  }
+}

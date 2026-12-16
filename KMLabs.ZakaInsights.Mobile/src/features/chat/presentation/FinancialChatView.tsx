@@ -1,3 +1,4 @@
+import { canPasteChatImage, pasteChatImage } from '../services/pasteChatImage';
 import { useFocusEffect } from '@react-navigation/native';
 import { LegacyAssistantText } from './LegacyAssistantText';
 import { ChatIconButton } from './ChatIconButton';
@@ -83,6 +84,24 @@ export function FinancialChatView({ client, onBack, onRelated }: { client: Finan
       if (selected.rejected) setAttachError(selected.rejected + ' image(s) weren’t added. Use PNG, JPEG, WebP or GIF, up to 4 MiB each and 3 per message.');
     } catch {
       setAttachError('Couldn’t open your image picker. Check that the image is available on this device.');
+    } finally {
+      pickerFlight.current = false;
+      setPicking(false);
+    }
+  }
+
+  async function paste() {
+    if (pickerFlight.current || images.length >= maximumChatImages || !canPasteChatImage) return;
+    pickerFlight.current = true;
+    setPicking(true);
+    setAttachOpen(false);
+    setAttachError(undefined);
+    try {
+      const image = await pasteChatImage();
+      if (image) setImages((current) => current.length < maximumChatImages ? [...current, image] : current);
+      else setAttachError('No supported image was pasted. Copy an image up to 4 MiB and try again.');
+    } catch {
+      setAttachError('Couldn’t paste an image. Check clipboard permission or choose a file.');
     } finally {
       pickerFlight.current = false;
       setPicking(false);
@@ -175,6 +194,7 @@ export function FinancialChatView({ client, onBack, onRelated }: { client: Finan
       <BottomSheet visible={attachOpen} title="Attach images" subtitle="Up to 3 images, 4 MiB each." onClose={() => setAttachOpen(false)}
         footer={<ActionButton label="Cancel" variant="secondary" onPress={() => setAttachOpen(false)} />}>
         <SheetAction icon="upload" label="Choose images" hint="PNG, JPEG, WebP or GIF" onPress={() => { void pick(); }} />
+        {canPasteChatImage ? <SheetAction icon="paperclip" label="Paste image" hint="Import an image you copied" onPress={() => { void paste(); }} /> : null}
       </BottomSheet>
       {preview ? <BottomSheet visible title="Image preview" subtitle={preview.fileName} onClose={() => setPreview(undefined)}
         footer={<ActionButton label="Done" onPress={() => setPreview(undefined)} />}>
