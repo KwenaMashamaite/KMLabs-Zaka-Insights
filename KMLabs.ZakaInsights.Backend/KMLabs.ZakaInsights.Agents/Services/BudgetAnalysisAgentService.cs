@@ -99,6 +99,8 @@ namespace KMLabs.ZakaInsights.Agents.Services
                 "Every content value must end with a complete sentence. Never use an ellipsis or leave a sentence unfinished. Remove secondary detail instead of trailing off. " +
                 sectionInstructions + " Values returned by the skills are already calculated; reproduce any value exactly and perform no arithmetic. " +
                 "Return JSON only, using this exact shape: " + responseShape;
+            using var origin = AgentRunContext.BeginSystem();
+            using var span = FinancialChatDiagnostics.Start("assistant.analysis");
             var response = await _factory.Create(input).RunAsync(prompt, cancellationToken: ct);
             var json = ExtractJson(response.Text);
 

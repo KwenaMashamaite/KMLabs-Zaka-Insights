@@ -40,6 +40,7 @@ namespace KMLabs.ZakaInsights.Web.Clients
             };
 
             using var httpRequest = new HttpRequestMessage(HttpMethod.Post, "api/agent/chat") { Content = JsonContent.Create(request) };
+            httpRequest.Headers.Add("X-Zaka-Client-Origin", "web");
             httpRequest.Headers.Add(ChatTraceHeader, System.Diagnostics.ActivityTraceId.CreateRandom().ToHexString());
             using var response = await _httpClient.SendAsync(httpRequest, ct);
 
@@ -80,6 +81,7 @@ namespace KMLabs.ZakaInsights.Web.Clients
                 })
             };
             request.Headers.Accept.ParseAdd("application/x-ndjson");
+            request.Headers.Add("X-Zaka-Client-Origin", "web");
             request.Headers.Add(ChatTraceHeader, System.Diagnostics.ActivityTraceId.CreateRandom().ToHexString());
             using var response = await _httpClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
             if (response.StatusCode is System.Net.HttpStatusCode.NotFound or System.Net.HttpStatusCode.MethodNotAllowed)
