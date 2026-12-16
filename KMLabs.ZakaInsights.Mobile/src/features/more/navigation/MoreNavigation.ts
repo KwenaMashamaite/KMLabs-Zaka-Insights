@@ -4,12 +4,15 @@ import type { TransactionFilterState } from '../../transactions/models/Transacti
 
 import type { CreditAccountIdentity } from '../../accounts/viewmodels/creditUtilization';
 
+import type { SettingsEditorId } from '../../settings/viewmodels/settingsEditors';
+
 export type MoreStackParamList = {
   Uploads: undefined;
   Salary: undefined;
   Insights: undefined;
   InsightsScope: { filter: TransactionFilterState };
   Settings: undefined;
+  SettingsEditor: { id: SettingsEditorId };
   Reports: undefined;
   BudgetReportHistory: undefined;
   Accounts: undefined;

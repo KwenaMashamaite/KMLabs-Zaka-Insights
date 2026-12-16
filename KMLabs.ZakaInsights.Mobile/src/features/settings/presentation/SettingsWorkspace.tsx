@@ -12,6 +12,7 @@ import { useLoadBoundary } from '../../../shared/feedback/useLoadBoundary';
 import { useLoadRefreshControl } from '../../../shared/feedback/useLoadRefreshControl';
 import { useAppTheme } from '../../../theme/AppThemeProvider';
 import { spacing, typography } from '../../../theme/layoutTokens';
+import type { SettingsEditorId } from '../viewmodels/settingsEditors';
 import type { SettingsSectionId } from '../models/SettingsSectionId';
 import type { SettingsReadClient } from '../services/SettingsReadClient';
 import { settingsDirectory } from '../viewmodels/settingsDirectory';
@@ -47,8 +48,8 @@ export function SettingsWorkspace({ client, onBack, onOpen }: { client: Settings
   );
 }
 
-export function SettingsSection({ client, id, featureNames, onBack }: {
-  client: SettingsReadClient; id: SettingsSectionId; featureNames: string[]; onBack: () => void;
+export function SettingsSection({ client, id, featureNames, onBack, onEdit }: {
+  client: SettingsReadClient; id: SettingsSectionId; featureNames: string[]; onBack: () => void; onEdit: (id: SettingsEditorId) => void;
 }) {
   const { colors, themeMode } = useAppTheme();
   const section = settingsDirectory('', new Set(featureNames)).find((item) => item.id === id);
@@ -75,6 +76,7 @@ export function SettingsSection({ client, id, featureNames, onBack }: {
               {detail ? <Text style={[typography.body, { color: colors.muted }]}>{detail}</Text> : null}
             </Panel>;
           })}
+          {id === 'financial' ? <SheetAction icon="edit" label="Transaction preferences" onPress={() => onEdit('transactions')} /> : null}
           {(id !== 'appearance') ? <Text style={[typography.caption, { color: colors.muted }]}>This screen shows settings without changing them.</Text> : null}
           <ActionButton label="Back to Settings" variant="secondary" onPress={onBack} />
         </View>
