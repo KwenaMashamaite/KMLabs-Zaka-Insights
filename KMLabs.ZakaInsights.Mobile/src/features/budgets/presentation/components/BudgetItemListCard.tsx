@@ -1,9 +1,10 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { ChartTrack } from '../../../../shared/charts/ChartTrack';
 import { ControlIcon } from '../../../../shared/components/ControlIcon';
 import { FinancialDataRow } from '../../../../shared/components/FinancialDataRow';
 import { Panel } from '../../../../shared/components/Panel';
 import { useAppTheme } from '../../../../theme/AppThemeProvider';
-import { radius, spacing, typography } from '../../../../theme/layoutTokens';
+import { spacing, typography } from '../../../../theme/layoutTokens';
 import type { BudgetItem } from '../../models/BudgetItem';
 import { budgetItemCardPresentation } from '../../viewmodels/budgetItemCardPresentation';
 import { formatCurrency } from '../../viewmodels/budgetFormatting';
@@ -12,6 +13,8 @@ export function BudgetItemListCard({ item, details, onPress }: { item: BudgetIte
   const { colors } = useAppTheme();
   const state = budgetItemCardPresentation(item);
   const statusColor = state ? colors.feedback[state.tone].foreground : colors.text;
+  const percent = state?.progress == null ? null
+    : (100 * item.spentAmount / item.amount).toLocaleString('en-ZA', { maximumFractionDigits: 1 }) + '%';
   const limitLabel = item.isMinimumAmount ? 'Minimum target' : 'Maximum limit';
 
   return <Pressable accessibilityRole="button" onPress={onPress}
@@ -29,11 +32,10 @@ export function BudgetItemListCard({ item, details, onPress }: { item: BudgetIte
         {state ? <FinancialDataRow label={state.differenceLabel} value={formatCurrency(state.difference)} /> : null}
       </View>
       {state ? <>
-        <Text style={[typography.compactLabel, { color: statusColor }]}>{state.status}</Text>
-        {state.progress !== null ? <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
-          style={[styles.track, { backgroundColor: colors.surfaceRaised }]}>
-          <View style={[styles.track, { width: `${state.progress}%`, backgroundColor: statusColor }]} />
-        </View> : null}
+        <Text style={[typography.compactLabel, { color: statusColor }]}>
+          {state.status}{percent === null ? '' : ' · ' + percent + (item.isMinimumAmount ? ' of minimum' : ' used')}
+        </Text>
+        {state.progress !== null ? <ChartTrack percent={state.progress} color={statusColor} /> : null}
       </> : null}
       <Text style={[typography.caption, { color: colors.muted }]}>
         {item.transactionCount} {item.transactionCount === 1 ? 'transaction' : 'transactions'}{item.isRecurring ? ' · Recurring' : ''}{details ? ' · ' + details : ''}
@@ -46,6 +48,5 @@ const styles = StyleSheet.create({
   card: { gap: spacing.xs, padding: spacing.md },
   header: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   title: { flex: 1, minWidth: 0 },
-  track: { height: 5, borderRadius: radius.round, overflow: 'hidden' },
   pressed: { opacity: 0.76 },
 });

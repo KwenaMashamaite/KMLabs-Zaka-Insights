@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
-import Svg, { Circle, Line, Polyline, Rect } from 'react-native-svg';
+import { StyleSheet, Text, View } from 'react-native';
+import { CartesianChart } from '../../../shared/charts/CartesianChart';
+import { datePosition } from '../../../shared/charts/chartScale';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { ActionButton } from '../../../shared/components/ActionButton';
 import { Panel } from '../../../shared/components/Panel';
@@ -45,11 +46,6 @@ export function BudgetRecurringHistoryView({ client, navigation, budget, item }:
   const rows = useMemo(() => recurringBudgetHistory(state.data?.history ?? [], item), [item, state.data]);
   const spent = rows.reduce((sum, row) => sum + Math.round(row.spent * 100), 0) / 100;
   const chart = [...rows].reverse();
-  const maximum = rows.reduce((max, row) => Math.max(max, row.spent, mode === 'comparison' ? row.budgeted : 0), 1);
-  const y = (value: number) => 110 - 100 * Math.max(0, value) / maximum;
-  const width = Math.max(230, chart.length * 58);
-  const step = width / Math.max(1, chart.length);
-  const center = (index: number) => step * (index + 0.5);
 
   return (
     <Screen header={<ScreenHeader eyebrow={item.name} title="Spending history" subtitle={'Selected period: ' + formatLongMonth(budget.month)}
@@ -62,25 +58,13 @@ export function BudgetRecurringHistoryView({ client, navigation, budget, item }:
             <Panel style={styles.stack}>
               <Text style={[typography.contentHeading, { color: colors.text }]}>{formatCurrency(spent)} total spent</Text>
               <Text style={[typography.body, { color: colors.muted }]}>{formatCurrency(spent / Math.max(1, rows.length))} average per period</Text>
-              {mode !== 'periods' ? <>
-                <Text style={[typography.caption, { color: colors.muted }]}>{formatCurrency(maximum)} · {mode === 'comparison' ? 'Budget and actual' : 'Actual spending'}</Text>
-                <ScrollView horizontal accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-                  <View>
-                    <Svg width={width} height={120}>
-                      <Line x1={0} x2={width} y1={110} y2={110} stroke={colors.border} />
-                      {mode === 'trend' ? <>
-                        <Polyline points={chart.map((row, index) => center(index) + ',' + y(row.spent)).join(' ')}
-                          stroke={colors.positive} strokeWidth={2} fill="none" />
-                        {chart.map((row, index) => <Circle key={row.month} cx={center(index)} cy={y(row.spent)} r={3} fill={colors.positive} />)}
-                      </> : chart.map((row, index) => <ViewlessSeries key={row.month} center={center(index)} actual={y(row.spent)}
-                        target={mode === 'comparison' ? y(row.budgeted) : undefined} actualColor={colors.positive} targetColor={colors.muted} />)}
-                    </Svg>
-                    <View style={styles.chartLabels}>{chart.map((row) => <Text key={row.month} numberOfLines={1}
-                      style={[typography.caption, { color: colors.muted, width: step, textAlign: 'center' }]}>{row.month}</Text>)}</View>
-                  </View>
-                </ScrollView>
-                {mode === 'comparison' ? <Text style={[typography.caption, { color: colors.text }]}>Budget: first bar · Actual: second bar</Text> : null}
-              </> : null}
+              {mode !== 'periods' ? <CartesianChart
+                points={chart.map((row) => ({ key: row.month, label: row.month, position: datePosition(row.month, 'month'),
+                  values: mode === 'comparison' ? [row.budgeted, row.spent] : [row.spent] }))}
+                series={mode === 'comparison'
+                  ? [{ label: 'Budget', color: colors.informationText }, { label: 'Actual spend', color: colors.positive }]
+                  : [{ label: 'Actual spend', color: colors.positive, kind: mode === 'trend' ? 'line' : 'bar' }]}
+                unitLabel="Amount (ZAR)" formatValue={formatCurrency} valueLabel="period values" /> : null}
             </Panel>
             {rows.map((row) => <Panel key={row.month} style={styles.stack}>
               <Text accessibilityRole="header" style={[typography.contentHeading, { color: colors.text }]}>{formatLongMonth(row.month + '-01T12:00:00Z')}</Text>
@@ -99,13 +83,4 @@ export function BudgetRecurringHistoryView({ client, navigation, budget, item }:
   );
 }
 
-function ViewlessSeries({ center, actual, target, actualColor, targetColor }: {
-  center: number; actual: number; target?: number; actualColor: string; targetColor: string;
-}) {
-  return <>
-    {target !== undefined ? <Rect x={center - 18} y={target} width={16} height={110 - target} fill={targetColor} /> : null}
-    <Rect x={center - (target === undefined ? 9 : 0)} y={actual} width={16} height={110 - actual} fill={actualColor} />
-  </>;
-}
-
-const styles = StyleSheet.create({ stack: { gap: spacing.md }, chartLabels: { flexDirection: 'row' } });
+const styles = StyleSheet.create({ stack: { gap: spacing.md } });

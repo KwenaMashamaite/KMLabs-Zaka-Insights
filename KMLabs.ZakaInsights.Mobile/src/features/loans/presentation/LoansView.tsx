@@ -1,3 +1,4 @@
+import { ChartTrack, ChartTrackScale } from '../../../shared/charts/ChartTrack';
 import { LoanCreditCardsView, loanTabs } from './LoanCreditCardsView';
 import type { LoansTab } from './LoanCreditCardsView';
 import { ActionButton } from '../../../shared/components/ActionButton';
@@ -45,12 +46,11 @@ export function LoansView({ client, onBack, onUploads }: { client: LoansClient; 
           </Panel>
           {coverage}
           <Text accessibilityRole="header" style={[typography.contentHeading, { color: colors.text }]}>Debt breakdown</Text>
+          <ChartTrackScale maximum={100} formatValue={(value) => percent.format(value) + '%'} />
           {state.data.categories.map((row) => <Panel key={row.category} style={{ gap: spacing.xs }}>
             <Text style={[typography.contentHeading, { color: colors.text }]}>{row.displayName}</Text>
             <Text style={[typography.body, { color: colors.text }]}>{money.format(row.amountOwed)} · {percent.format(row.percentage)}% of total debt</Text>
-            <View accessible={false} style={{ backgroundColor: colors.border, height: 8, borderRadius: 4 }}>
-              <View style={{ width: `${row.percentage}%`, height: 8, borderRadius: 4, backgroundColor: colors.text }} />
-            </View>
+            <ChartTrack percent={row.percentage} color={colors.informationText} />
           </Panel>)}
         </View> : null}
       </LoadBoundary>}

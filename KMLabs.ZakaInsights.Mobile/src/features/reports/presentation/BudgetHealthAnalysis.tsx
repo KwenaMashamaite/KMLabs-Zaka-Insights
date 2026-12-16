@@ -3,6 +3,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { ActionButton } from '../../../shared/components/ActionButton';
 import { BottomSheet } from '../../../shared/components/BottomSheet';
 import { ConfirmationActions } from '../../../shared/components/ConfirmationActions';
+import { ChartTrack, ChartTrackScale } from '../../../shared/charts/ChartTrack';
 import { Panel } from '../../../shared/components/Panel';
 import { SelectablePanel } from '../../../shared/components/SelectablePanel';
 import { SelectField } from '../../../shared/components/SelectField';
@@ -46,17 +47,17 @@ export function BudgetHealthAnalysis({ rows, currentPeriod, opening, canOpen, on
     {mode === 'analysis' ? <SelectField label="Budget health" value={labelFor(status)} expanded={draft !== undefined} onPress={() => setDraft(status)} /> : null}
     {mode === 'analysis' && chartRows.length ? <Panel style={styles.stack}>
       <Text accessibilityRole="header" style={[typography.contentHeading, { color: colors.text }]}>{chartLabel}</Text>
-      {max <= 0 ? <FeedbackNotice title="No amounts to plot for this status" tone="info" /> : chartRows.map((row) =>
+      {max <= 0 ? <FeedbackNotice title="No amounts to plot for this status" tone="info" /> : <>
+        <ChartTrackScale maximum={max} formatValue={(value) => money.format(value)} />
+        {chartRows.map((row) =>
         <View key={row.budgetItemId} accessible accessibilityLabel={row.name + ', ' + chartLabel + ', ' + money.format(row.impact)} style={{ gap: spacing.xs }}>
           <View style={styles.row}>
             <Text style={[typography.body, { color: colors.text, flexShrink: 1 }]}>{row.name}</Text>
             <Text style={[typography.compactLabel, { color: colors.muted }]}>{money.format(row.impact)}</Text>
           </View>
-          <View accessible={false} style={{ height: 6, borderRadius: 4, backgroundColor: colors.softBorder }}>
-            <View style={{ width: `${row.impact / max * 100}%`, height: 6, borderRadius: 4,
-              backgroundColor: status === 'Overspending' ? colors.error : colors.informationText }} />
-          </View>
+          <ChartTrack percent={row.impact / max * 100} color={status === 'Overspending' ? colors.error : colors.informationText} />
         </View>)}
+      </>}
     </Panel> : null}
     {(mode === 'analysis' ? matches : rows).map((row) => <Panel key={row.budgetItemId} style={styles.stack}>
       <SheetAction icon="budgets" label={row.name} hint={labelFor(budgetReportStatus(row.status)) + ' · ' + percent(row.usagePercent)}

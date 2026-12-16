@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
-import Svg, { Line, Rect } from 'react-native-svg';
+import { StyleSheet, Text, View } from 'react-native';
+import { CartesianChart } from '../../../shared/charts/CartesianChart';
+import { datePosition } from '../../../shared/charts/chartScale';
 import { ActionButton } from '../../../shared/components/ActionButton';
 import { Panel } from '../../../shared/components/Panel';
 import { Screen } from '../../../shared/components/Screen';
@@ -44,9 +45,6 @@ export function BudgetReportHistoryView({ client, budgets, onBack, onOpen }: Bud
   const rows = state.data?.rows ?? [];
   const hasOlder = !!state.data && state.data.offset < state.data.total && !end;
   const chart = [...rows].reverse();
-  const max = chart.reduce((value, row) => Math.max(value, row.target, row.spent), 1);
-  const plot = Math.max(230, chart.length * 58), step = plot / Math.max(1, chart.length);
-  const y = (value: number) => 104 - Math.max(0, value) / max * 94;
 
   async function older() {
     const baseline = state.data;
@@ -98,18 +96,11 @@ export function BudgetReportHistoryView({ client, budgets, onBack, onOpen }: Bud
           <View style={styles.stack}>
             {mode === 'graph' ? <Panel style={styles.stack}>
               <Text accessibilityRole="header" style={[typography.contentHeading, { color: colors.text }]}>Actual vs plan</Text>
-              <Text style={[typography.caption, { color: colors.muted }]}>Target: first bar · Spent: second bar</Text>
-              <ScrollView horizontal accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-                <View>
-                  <Svg height={115} width={plot}>
-                    <Line x1={0} x2={plot} y1={104} y2={104} stroke={colors.border} />
-                    {chart.map((row, index) => <ReactBars key={reportHistoryKey(row)} x={step * (index + 0.5)} target={y(row.target)}
-                      spent={y(row.spent)} targetColor={colors.muted} spentColor={colors.positive} />)}
-                  </Svg>
-                  <View style={styles.axis}>{chart.map((row) => <Text key={reportHistoryKey(row)}
-                    style={[typography.caption, { color: colors.muted, width: step, textAlign: 'center' }]}>{row.month.slice(0, 7)}</Text>)}</View>
-                </View>
-              </ScrollView>
+              <CartesianChart points={chart.map((row) => ({ key: reportHistoryKey(row), label: row.month.slice(0, 7),
+                detailLabel: row.periodStartDate.slice(0, 10) + ' to ' + row.periodEndDate.slice(0, 10),
+                position: datePosition(row.month, 'month'), values: [row.target, row.spent] }))}
+                series={[{ label: 'Target', color: colors.informationText }, { label: 'Spent', color: colors.positive }]}
+                unitLabel="Amount (ZAR)" formatValue={(value) => money.format(value)} valueLabel="period values" />
             </Panel> : null}
             {rows.map((row) => <Panel key={reportHistoryKey(row)} style={styles.stack}>
               <Text accessibilityRole="header" style={[typography.compactLabel, { color: colors.text }]}>
@@ -129,10 +120,4 @@ export function BudgetReportHistoryView({ client, budgets, onBack, onOpen }: Bud
   );
 }
 
-function ReactBars({ x, target, spent, targetColor, spentColor }: {
-  x: number; target: number; spent: number; targetColor: string; spentColor: string;
-}) {
-  return <><Rect x={x - 16} y={target} width={14} height={104 - target} fill={targetColor} />
-    <Rect x={x} y={spent} width={14} height={104 - spent} fill={spentColor} /></>;
-}
-const styles = StyleSheet.create({ stack: { gap: spacing.md }, axis: { flexDirection: 'row' } });
+const styles = StyleSheet.create({ stack: { gap: spacing.md } });

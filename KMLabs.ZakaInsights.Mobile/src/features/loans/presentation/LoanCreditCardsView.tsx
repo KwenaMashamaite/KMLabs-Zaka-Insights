@@ -1,3 +1,4 @@
+import { ChartProgress } from '../../../shared/charts/ChartTrack';
 import { useCallback, useState } from 'react';
 import { Text, View } from 'react-native';
 import { ActionButton } from '../../../shared/components/ActionButton';
@@ -95,9 +96,7 @@ function CreditHealth({ value }: { value: number }) {
   const color = band === 'Healthy' ? colors.positive : band === 'High' ? colors.error : colors.informationText;
   return <Panel style={{ gap: spacing.sm }}>
     <Fact label="Credit health" value={band ?? 'Unavailable'} />
-    <Text style={[typography.contentHeading, { color }]}>{percentage.format(value)}%</Text>
-    <View accessible={false} style={{ backgroundColor: colors.border, height: 6, borderRadius: 4 }}>
-      <View style={{ backgroundColor: color, height: 6, borderRadius: 4, width: `${Math.min(100, Math.max(0, value))}%` }} />
-    </View>
+    {Number.isFinite(value) ? <ChartProgress percent={value} color={color} label="Credit limit used"
+      valueText={percentage.format(value) + '%'} /> : null}
   </Panel>;
 }

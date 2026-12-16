@@ -1,5 +1,6 @@
 import { FinancialDataRow } from '../../../shared/components/FinancialDataRow';
 import { ListActionRow } from '../../../shared/components/ListActionRow';
+import { ChartProgress } from '../../../shared/charts/ChartTrack';
 import { SavingsAllocationSheet } from './SavingsAllocationSheet';
 import { SavingsMonthlyTargets } from './SavingsMonthlyTargets';
 import { usePreventRemove } from '@react-navigation/native';
@@ -20,11 +21,11 @@ import { LoadBoundary } from '../../../shared/feedback/LoadBoundary';
 import { useLoadBoundary } from '../../../shared/feedback/useLoadBoundary';
 import { useLoadRefreshControl } from '../../../shared/feedback/useLoadRefreshControl';
 import { useAppTheme } from '../../../theme/AppThemeProvider';
-import { radius, spacing, typography } from '../../../theme/layoutTokens';
+import { spacing, typography } from '../../../theme/layoutTokens';
 import { SavingsGoal } from '../models/SavingsGoal';
 import { ISavingsApiClient } from '../services/ISavingsApiClient';
 import { savingsAccountKey, savingsAccountLabel } from '../viewmodels/savingsBalances';
-import { filterSavingsGoals, savingsGoalProgress } from '../viewmodels/savingsGoalScope';
+import { filterSavingsGoals } from '../viewmodels/savingsGoalScope';
 import { SavingsAccountSheet } from './SavingsAccountSheet';
 
 const money = (amount: number) => `R${amount.toLocaleString('en-ZA', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -166,12 +167,10 @@ export function SavingsGoalDetailView({ client, id, accountKey, linkedTargetId, 
 }
 
 function Progress({ goal }: { goal: SavingsGoal }) {
-  const { colors } = useAppTheme();
-  const progress = savingsGoalProgress(goal.savedAmount, goal.targetAmount);
-  return <View accessibilityRole="progressbar" accessibilityLabel={`Savings progress for ${goal.name}`}
-    accessibilityValue={{ min: 0, max: 100, now: Math.round(progress) }} style={[styles.track, { backgroundColor: colors.surfaceRaised }]}>
-    <View style={[styles.track, { width: `${progress}%`, backgroundColor: colors.positive }]} />
-  </View>;
+  if (goal.targetAmount <= 0) return null;
+  const progress = goal.savedAmount / goal.targetAmount * 100;
+  return <ChartProgress percent={progress} label="Savings progress"
+    valueText={progress.toLocaleString('en-ZA', { maximumFractionDigits: 1 }) + '%'} />;
 }
 
-const styles = StyleSheet.create({ stack: { gap: spacing.md }, row: { gap: spacing.xs }, track: { height: 6, borderRadius: radius.round } });
+const styles = StyleSheet.create({ stack: { gap: spacing.md }, row: { gap: spacing.xs } });

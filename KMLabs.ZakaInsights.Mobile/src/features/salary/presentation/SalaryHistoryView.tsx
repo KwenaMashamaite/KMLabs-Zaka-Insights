@@ -83,7 +83,7 @@ export function SalaryHistoryView({ client, navigation, filters, setFilters, mod
           emptyActionLabel={increasing ? 'Choose period' : undefined}
           onEmptyAction={increasing ? () => setOverlay('period') : undefined} onRetry={refresh}>
           {increasing ? comparison ? <SalaryIncreaseComparison metric={filters.metric} {...comparison} /> : null
-            : <SalaryHistoryChart metric={filters.metric} points={model.points} latest={model.latest} summaryLabel={model.summaryLabel} summaryValue={model.summaryValue} />}
+            : <SalaryHistoryChart metric={filters.metric} points={model.points} observed={model.observed} latest={model.latest} summaryLabel={model.summaryLabel} summaryValue={model.summaryValue} />}
         </LoadBoundary>
       </View>
       {overlay === 'provider' ? <SalaryProviderSheet label="Choose provider" providers={model.providers} selectedProvider={filters.provider}
