@@ -31,7 +31,14 @@ test('full-screen wrappers identify a header and ordinary headers provide exactl
     for (const { tag, attributes, line } of markup(path)) {
       const props = new Map(attributes.map((attribute) => [attribute.name.getText(), attribute.initializer]));
       if (tag === 'Screen') assert.ok(props.has('header'), path + ':' + line);
-      if (tag !== 'ScreenHeader') continue;
+      if (tag === 'SettingsLayout') {
+        const definition = props.get('screen')?.getText() ?? '';
+        assert.match(definition, /title:/, path);
+        assert.match(definition, /description:/, path);
+        calls.push(path);
+        continue;
+      }
+      if (tag !== 'ScreenHeader' && tag !== 'SettingsPanelFrame') continue;
       calls.push(path);
       assert.ok(props.get('title'), path + ':' + line);
       assert.ok(props.get('description'), path + ':' + line);

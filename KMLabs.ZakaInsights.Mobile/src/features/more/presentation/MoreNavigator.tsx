@@ -1,4 +1,4 @@
-import { AppTimeoutSettings } from '../../settings/presentation/AppTimeoutSettings';
+import { settingsPanelFor } from '../../settings/viewmodels/settingsPanels';
 import { BudgetReportEmailClient } from '../../documents/services/BudgetReportEmailClient';
 import { AccountStatementHistoryView } from '../../accounts/presentation/AccountStatementHistoryView';
 import { AccountStatementPdfView } from '../../accounts/presentation/AccountStatementPdfView';
@@ -6,11 +6,8 @@ import { InsightsBreakdownView } from '../../insights/presentation/InsightsBreak
 import { LibraryPdfView } from '../../documents/presentation/LibraryPdfView';
 import { DocumentPdfClient } from '../../documents/services/DocumentPdfClient';
 import type { AccountIdentity } from '../../accounts/models/AccountIdentity';
-import { DocumentSecurityView } from '../../settings/presentation/DocumentSecurityView';
 import { LoansView } from '../../loans/presentation/LoansView';
 import { LoansClient } from '../../loans/services/LoansClient';
-import { reportSectionPreferences } from '../../settings/viewmodels/reportPreferences';
-import { PersonalAccessTokensView } from '../../settings/presentation/PersonalAccessTokensView';
 import { PersonalAccessTokenClient } from '../../settings/services/PersonalAccessTokenClient';
 import { CombinedCreditView } from '../../accounts/presentation/CombinedCreditView';
 import { AccountDetailView } from '../../accounts/presentation/AccountDetailView';
@@ -34,9 +31,7 @@ import { BudgetReportHistoryView } from '../../reports/presentation/BudgetReport
 import { BudgetReportSnapshotView } from '../../reports/presentation/BudgetReportSnapshotView';
 import { BudgetReportsClient } from '../../reports/services/BudgetReportsClient';
 import { BudgetsApiClient } from '../../budgets/services/BudgetsApiClient';
-import { SettingsEditor } from '../../settings/presentation/SettingsEditor';
-import { settingsEditors } from '../../settings/viewmodels/settingsEditors';
-import { SettingsSection, SettingsWorkspace } from '../../settings/presentation/SettingsWorkspace';
+import { SettingsWorkspace } from '../../settings/presentation/SettingsWorkspace';
 import { SettingsReadClient } from '../../settings/services/SettingsReadClient';
 import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import type { MainTabParamList } from '../../../application/navigation/navigationTypes';
@@ -122,21 +117,16 @@ export function MoreNavigator({ session, onProfileSaved, onAccountDeleted }: Mor
             else tabs?.navigate('Budgets', { screen: 'ManagedBudgetItems', params: { budget }, initial: false });
           }} />;
       }}</Stack.Screen>
-      <Stack.Screen name="Settings">{({ navigation }) => <SettingsWorkspace client={settingsClient} onBack={navigation.goBack}
-        onOpen={(id, featureNames) => navigation.navigate('SettingsSection', { id, featureNames })}
-        onEditor={(id, featureNames) => navigation.navigate('SettingsEditor', { id, featureNames })}
-        onTokenSearch={() => navigation.navigate('PersonalAccessTokens')} />}</Stack.Screen>
-      <Stack.Screen name="SettingsSection">{({ navigation, route }) => {
-        if (route.params.id === 'session') return <AppTimeoutSettings onBack={navigation.goBack} />;
-        if (route.params.id === 'security') return <DocumentSecurityView client={passwordClient} onBack={navigation.goBack} />;
-        return <SettingsSection client={settingsClient} id={route.params.id} featureNames={route.params.featureNames} onBack={navigation.goBack}
-          onEdit={(id) => navigation.navigate('SettingsEditor', { id, featureNames: route.params.featureNames })}
-          onTokenAccess={() => navigation.navigate('PersonalAccessTokens')} />;
-      }}</Stack.Screen>
-      <Stack.Screen name="PersonalAccessTokens">{({ navigation }) => <PersonalAccessTokensView client={tokenClient} onBack={navigation.goBack} />}</Stack.Screen>
-      <Stack.Screen name="SettingsEditor">{({ navigation, route }) => <SettingsEditor client={settingsClient}
-        definition={route.params.id === 'reportSections' ? reportSectionPreferences(route.params.featureNames?.includes('AdvancedBudgetReports') === true) : settingsEditors[route.params.id]}
-        onReportSections={route.params.id === 'reportGeneration' ? () => navigation.push('SettingsEditor', { id: 'reportSections', featureNames: route.params.featureNames }) : undefined} onBack={navigation.goBack} />}</Stack.Screen>
+      <Stack.Screen name="Settings">{({ navigation }) => <SettingsWorkspace client={settingsClient} passwordClient={passwordClient} tokenClient={tokenClient} onBack={navigation.goBack} />}</Stack.Screen>
+      <Stack.Screen name="SettingsSection">{({ navigation, route }) => <SettingsWorkspace
+        client={settingsClient} passwordClient={passwordClient} tokenClient={tokenClient} onBack={navigation.goBack}
+        initialSelection={settingsPanelFor({ type: 'section', id: route.params.id })} />}</Stack.Screen>
+      <Stack.Screen name="PersonalAccessTokens">{({ navigation }) => <SettingsWorkspace
+        client={settingsClient} passwordClient={passwordClient} tokenClient={tokenClient} onBack={navigation.goBack}
+        initialSelection={settingsPanelFor({ type: 'tokens' })} />}</Stack.Screen>
+      <Stack.Screen name="SettingsEditor">{({ navigation, route }) => <SettingsWorkspace
+        client={settingsClient} passwordClient={passwordClient} tokenClient={tokenClient} onBack={navigation.goBack}
+        initialSelection={settingsPanelFor({ type: 'editor', id: route.params.id })} />}</Stack.Screen>
       <Stack.Screen name="InsightsBreakdown">{({ navigation, route }) => {
         const tabs = navigation.getParent() as BottomTabNavigationProp<MainTabParamList> | undefined;
         const filter = route.params.category ? route.params.filter : insightsScope ?? route.params.filter;

@@ -1,7 +1,7 @@
 import type { SettingsSectionId } from '../models/SettingsSectionId';
 import type { SettingsEditorId } from './settingsEditors';
 
-type ResultDestination = { type: 'editor'; id: SettingsEditorId } | { type: 'section'; id: SettingsSectionId } | { type: 'tokens' };
+type ResultDestination = { type: 'editor'; id: SettingsEditorId } | { type: 'section'; id: SettingsSectionId } | { type: 'tokens' } | { type: 'permissions' };
 interface Result {
   label: string;
   section: string;
@@ -37,6 +37,7 @@ const results: Result[] = [
   editor('reportSections', 'Report delivery', 'Savings breakdown', 'Include savings in budget reports'),
   editor('reportSections', 'Report delivery', 'Benefits', 'Include employer benefits in budget reports'),
   editor('reportSections', 'Report delivery', 'AI insights', 'Advanced budget reports AI-generated recommendations', 'AdvancedBudgetReports'),
+  { label: 'Chat tool permissions', section: 'AI preferences', detail: 'Read write permissions capabilities individual operations', destination: { type: 'permissions' } },
   editor('aiFeatures', 'AI preferences', 'Financial guidance', 'AI financial advisor advice'),
   editor('aiFeatures', 'AI preferences', 'External research', 'Search public up-to-date sources'),
   editor('chatDictation', 'AI preferences', 'After voice input', 'Financial Chat microphone dictation review automatically send'),

@@ -23,10 +23,10 @@ test('App timeout is a discoverable local Settings section even when optional ba
   const emptyFeatures = new Set();
   assert.deepEqual(settingsDirectory('inactivity', emptyFeatures).map(({ id }) => id), ['session']);
   assert.deepEqual(searchIndividualSettings('automatic sign out', emptyFeatures)[0]?.destination, { type: 'section', id: 'session' });
-  const navigator = await readFile(new URL('../src/features/more/presentation/MoreNavigator.tsx', import.meta.url), 'utf8');
+  const navigator = await readFile(new URL('../src/features/settings/presentation/SettingsWorkspace.tsx', import.meta.url), 'utf8');
   const setting = await readFile(new URL('../src/features/settings/presentation/AppTimeoutSettings.tsx', import.meta.url), 'utf8');
   const app = await readFile(new URL('../App.tsx', import.meta.url), 'utf8');
   assert.match(setting, /Your session renews while you use the app/);
-  assert.match(navigator, /id === 'session'\) return <AppTimeoutSettings/);
+  assert.match(navigator, /child === 'session' \? <AppTimeoutSettings/);
   assert.match(app, /<InactivityTimeoutProvider><RootNavigator \/><\/InactivityTimeoutProvider>/);
 });
