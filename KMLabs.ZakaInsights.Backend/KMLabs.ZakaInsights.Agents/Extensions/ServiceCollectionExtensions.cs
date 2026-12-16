@@ -100,6 +100,9 @@ namespace KMLabs.ZakaInsights.Agents.Extensions
             services.AddScoped<PublicWebSearch>();
             services.AddScoped<FinancialToolOutcomeTracker>();
             services.AddScoped<FinancialToolOutcomeAdapter>();
+            services.AddScoped<FinancialChatProviderCatalog>();
+            services.AddScoped<FinancialChatProviderSettingsService>();
+            services.AddScoped<FinancialChatExecutionSelection>();
             services.AddScoped<IAgentChatClientFactory, AgentChatClientFactory>();
             services.AddHostedService<ChatHistoryRetentionJob>();
             services.AddScoped<CapitecBankToolProvider>();

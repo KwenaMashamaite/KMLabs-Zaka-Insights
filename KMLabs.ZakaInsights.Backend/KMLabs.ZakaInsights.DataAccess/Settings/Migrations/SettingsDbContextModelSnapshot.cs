@@ -23,6 +23,30 @@ namespace KMLabs.ZakaInsights.DataAccess.Settings.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("KMLabs.ZakaInsights.DataAccess.Settings.Entities.FinancialChatProviderSetting", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Model")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
+                    b.Property<string>("Provider")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<string>("Reasoning")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("FinancialChatProviderSettings", "settings");
+                });
+
             modelBuilder.Entity("KMLabs.ZakaInsights.DataAccess.Settings.Entities.UserSettings", b =>
                 {
                     b.Property<string>("UserId")

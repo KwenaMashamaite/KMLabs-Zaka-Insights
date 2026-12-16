@@ -11,6 +11,9 @@ public static class AuthorizationPolicies
     /// <summary>Requires an authenticated user session and rejects personal access tokens.</summary>
     public const string SessionOnly = "SessionOnly";
 
+    /// <summary>Requires a real session for an explicitly provisioned SuperAdmin account.</summary>
+    public const string SuperAdminSession = "SuperAdminSession";
+
     /// <summary>Allows user sessions and personal access tokens that can read budget periods.</summary>
     public const string BudgetRead = "BudgetRead";
 
