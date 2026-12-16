@@ -19,6 +19,7 @@ export const radius = {
 export const typography = {
   caption: { fontSize: 12, fontWeight: '400' },
   captionPill: { fontSize: 12, fontWeight: '600' },
+  interactiveText: { textDecorationLine: 'underline' },
   compactLabel: { fontSize: 12, fontWeight: '700' },
   body: { fontSize: 14, fontWeight: '400', lineHeight: 19 },
   bodyLarge: { fontSize: 15, fontWeight: '400', lineHeight: 22 },

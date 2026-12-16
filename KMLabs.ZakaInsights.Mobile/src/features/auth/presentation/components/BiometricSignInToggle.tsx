@@ -18,7 +18,7 @@ export function BiometricSignInToggle({ label, selected, disabled, onToggle }: B
       <View style={styles.copy}>
         <Text style={[styles.title, { color: colors.text }]}>Enable biometric sign-in</Text>
         <Text style={[typography.caption, { color: colors.muted }]}>
-          Use your password to enable it for the next launch.
+          {`Use your device’s ${label} instead of typing your password on future sign-ins. Sign in with your password once to set it up.`}
         </Text>
       </View>
       <Toggle

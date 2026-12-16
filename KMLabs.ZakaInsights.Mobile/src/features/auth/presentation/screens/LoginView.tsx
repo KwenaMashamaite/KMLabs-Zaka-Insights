@@ -2,6 +2,8 @@ import { useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { ActionButton } from '../../../../shared/components/ActionButton';
+import { TextLink } from '../../../../shared/components/TextLink';
+import { AuthLinkPrompt } from '../components/AuthLinkPrompt';
 import { TextField } from '../../../../shared/components/TextField';
 import { spacing, typography } from '../../../../theme/layoutTokens';
 import { AuthMessage } from '../components/AuthMessage';
@@ -88,13 +90,7 @@ export function LoginView({ colors, styles, themeMode, onAuthenticated }: Authen
             />
           }
         />
-        <Text
-          accessibilityRole="link"
-          onPress={busy ? undefined : viewModel.goToForgotPassword}
-          style={[styles.link, local.forgot, { color: colors.text }]}
-        >
-          Forgot password?
-        </Text>
+        <TextLink label="Forgot password?" disabled={busy} onPress={viewModel.goToForgotPassword} style={local.forgot} />
         {viewModel.isBiometricAvailable ? (
           <BiometricSignInToggle
             disabled={busy}
@@ -127,21 +123,14 @@ export function LoginView({ colors, styles, themeMode, onAuthenticated }: Authen
           {!googleBusy ? <Text accessibilityElementsHidden importantForAccessibility="no" pointerEvents="none" style={local.googleMark}>G</Text> : null}
         </View>
       </View>
-      <View style={local.footer}>
-        <Text style={[typography.caption, { color: colors.muted }]}>New to ZakaInsights?</Text>
-        <Text accessibilityRole="link" onPress={busy ? undefined : viewModel.goToRegister} style={[styles.footerLink, local.register, { color: colors.text }]}>
-          Create an account
-        </Text>
-      </View>
+      <AuthLinkPrompt prompt="New to ZakaInsights?" label="Create an account" disabled={busy} onPress={viewModel.goToRegister} />
     </AuthScreenLayout>
   );
 }
 
 const local = StyleSheet.create({
-  forgot: { alignSelf: 'flex-end', marginTop: -spacing.sm },
+  forgot: { alignSelf: 'flex-end' },
   divider: { alignItems: 'center', flexDirection: 'row', gap: spacing.md },
   line: { flex: 1, height: 1 },
   googleMark: { color: '#4285F4', fontSize: 19, fontWeight: '800', left: spacing.lg, position: 'absolute', top: 10 },
-  footer: { alignItems: 'center', gap: spacing.xs, marginTop: spacing.lg },
-  register: { ...typography.body, fontWeight: '800' },
 });
