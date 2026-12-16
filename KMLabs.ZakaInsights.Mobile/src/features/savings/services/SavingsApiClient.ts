@@ -1,3 +1,4 @@
+import { canCloseSavingsGoal, confirmedClosedGoal } from '../viewmodels/closeSavingsGoal';
 import type { SaveSavingsGoalRequest } from '../models/SaveSavingsGoalRequest';
 import type { SavingsContribution } from '../models/SavingsContribution';
 import type { SavingsGoal } from '../models/SavingsGoal';
@@ -23,6 +24,15 @@ export class SavingsApiClient implements ISavingsApiClient {
     if (body?.success !== true || !goal || !Number.isInteger(goal.id) || goal.id < 1 || goal.accountNumber !== accountNumber
       || (id !== undefined && goal.id !== id) || !Array.isArray(goal.targets)) throw new Error('Savings goal update was not confirmed.');
     return goal;
+  }
+
+  public async closeGoal(goal: SavingsGoal, signal: AbortSignal): Promise<SavingsGoal> {
+    if (!Number.isSafeInteger(goal.id) || goal.id < 1 || !canCloseSavingsGoal(goal)) throw new Error('The savings goal cannot be closed.');
+    const response = await this.http.request('/api/savings/goals/' + goal.id + '/close', 'POST', undefined, signal);
+    if (!response.ok) throw new ApiHttpError('Savings goal could not be closed.', response.status);
+    const payload: { success?: boolean; data?: SavingsGoal } = JSON.parse(response.body.replace(/^\uFEFF/, ''));
+    if (payload.success !== true || !confirmedClosedGoal(goal, payload.data)) throw new Error('Goal closure was not confirmed.');
+    return payload.data;
   }
 
   public async getGoals(signal: AbortSignal): Promise<SavingsGoal[]> {
