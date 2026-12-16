@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { ActionButton } from '../../../../shared/components/ActionButton';
 import { BottomSheet } from '../../../../shared/components/BottomSheet';
-import { ControlIcon } from '../../../../shared/components/ControlIcon';
+import { SelectionMark } from '../../../../shared/components/SelectionMark';
 import { useAppTheme } from '../../../../theme/AppThemeProvider';
 import { radius, spacing, typography } from '../../../../theme/layoutTokens';
 import { allSalaryProviders } from '../../viewmodels/salaryPayslipList';
@@ -35,7 +35,7 @@ export function SalaryProviderSheet({ label, onClose, onSelect, providers, selec
                 backgroundColor: selected || pressed ? colors.surfaceRaised : colors.surface,
               }]}>
               <Text style={[typography.bodyLarge, styles.copy, { color: colors.text }]}>{provider === allSalaryProviders ? 'All providers' : provider}</Text>
-              {selected ? <ControlIcon name="check" color={colors.text} /> : null}
+              <SelectionMark selected={selected} />
             </Pressable>
           );
         })}

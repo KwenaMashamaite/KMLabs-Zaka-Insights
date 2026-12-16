@@ -2,6 +2,7 @@ import { ReactNode, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { ActionButton } from '../../../../shared/components/ActionButton';
 import { BottomSheet } from '../../../../shared/components/BottomSheet';
+import { SelectionMark } from '../../../../shared/components/SelectionMark';
 import { SelectablePanel } from '../../../../shared/components/SelectablePanel';
 import { SearchField } from '../../../../shared/components/SearchField';
 import { SelectField } from '../../../../shared/components/SelectField';
@@ -86,7 +87,7 @@ export function TransactionDropdownField({
             <Pressable key={option.value} accessibilityRole={multiple ? 'checkbox' : 'radio'}
               accessibilityState={{ checked: selected }} onPress={() => select(option)} style={styles.dropdownOption}>
               <Text style={styles.dropdownOptionText}>{option.label}</Text>
-              {selected ? <Text style={styles.dropdownOptionSelected}>✓</Text> : null}
+              <SelectionMark selected={selected} multiple={multiple} />
             </Pressable>
           );
         }) : <Text style={styles.stateCopy}>{search.trim() ? 'No matching options' : emptyLabel}</Text>}
