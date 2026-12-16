@@ -36,7 +36,7 @@ public sealed class FinancialChatStreamTests
                 return new AgentChatResponse("owned", new FinancialChatResponse { Summary = "Structured response" });
             });
 
-        await controller.StreamChat(request, activity, Options.Create(new JsonOptions()), CancellationToken.None);
+        await controller.StreamChat(request, activity, new OptionsWrapper<JsonOptions>(new JsonOptions()), CancellationToken.None);
 
         var payload = Encoding.UTF8.GetString(output.ToArray());
         var records = payload.Split('\n', StringSplitOptions.RemoveEmptyEntries);
@@ -68,7 +68,7 @@ public sealed class FinancialChatStreamTests
             .Returns(Task.FromException<AgentChatResponse>(new UnauthorizedAccessException()));
         var controller = CreateController(agent, output);
 
-        await controller.StreamChat(request, activity, Options.Create(new JsonOptions()), CancellationToken.None);
+        await controller.StreamChat(request, activity, new OptionsWrapper<JsonOptions>(new JsonOptions()), CancellationToken.None);
 
         Assert.Multiple(() =>
         {
