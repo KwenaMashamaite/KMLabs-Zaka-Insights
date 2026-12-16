@@ -1,0 +1,23 @@
+name: Verify assistant clock changes (no publication)
+on:
+  push:
+    branches:
+      - 'verify/assistant-backend-263'
+permissions:
+  contents: read
+  packages: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    env:
+      KMLABS_GITHUB_USERNAME: ${{ github.actor }}
+      KMLABS_GITHUB_PACKAGES_TOKEN: ${{ secrets.KMLABS_GITHUB_PACKAGES_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet restore KMLabs.ZakaInsights.slnx --configfile NuGet.Config
+      - run: dotnet build KMLabs.ZakaInsights.slnx --no-restore --configuration Debug --verbosity minimal -p:TreatWarningsAsErrors=false
+      - run: dotnet test KMLabs.ZakaInsights.slnx --no-restore --configuration Debug --verbosity minimal -p:TreatWarningsAsErrors=false
