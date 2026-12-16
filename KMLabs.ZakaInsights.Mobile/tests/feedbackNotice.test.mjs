@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
+import { createRequire } from 'node:module';
+import { dirname, join } from 'node:path';
 import test from 'node:test';
+import vm from 'node:vm';
 import { getAppColors } from '../src/theme/appTheme.ts';
 import { feedbackPresentation } from '../src/shared/feedback/feedbackPresentation.ts';
 
@@ -38,12 +41,39 @@ test('passive information never suggests refresh and each severity has its own i
 
 test('notice copy is announced separately from its optional action and can wrap', async () => {
   const notice = await load('shared/feedback/FeedbackNotice.tsx');
-  assert.match(notice, /<View accessibilityLiveRegion=\{liveRegion\} accessibilityRole=\{role\}[^>]*>[\s\S]*?<\/View>\s*\{actionLabel && onAction/);
-  assert.match(notice, /copyGroup: \{ flex: 1, minWidth: 0/);
-  assert.doesNotMatch(notice, /numberOfLines/);
-  assert.equal((notice.match(/<Pressable\b/g) ?? []).length, 1);
-  assert.match(notice, /\{onDismiss \? \(\s*<Pressable accessibilityRole="button"[^>]*onPress=\{onDismiss\}/);
-  assert.match(notice, /dismiss: \{[^}]*minHeight: 44, minWidth: 44/);
+  const library = dirname(createRequire(import.meta.url).resolve('kmlabs.components.reactnative'));
+  const filename = join(library, 'shared/feedback/FeedbackLayout.js');
+  const source = await readFile(filename, 'utf8');
+  assert.match(notice, /<InlineFeedback[\s\S]*accessibilityRole=\{role\} accessibilityLiveRegion=\{liveRegion\}[\s\S]*onDismiss=\{onDismiss\}/);
+  const createElement = (type, props) => ({ type, props });
+  const dependencies = {
+    'react/jsx-runtime': { jsx: createElement, jsxs: createElement },
+    'react-native': { View: 'View', Text: 'Text', Pressable: 'Pressable', StyleSheet: { create: value => value } },
+    '../../theme/AppThemeProvider': { useAppTheme: () => ({ colors: getAppColors('dark') }) },
+    '../components/Controls': { Panel: 'Panel' },
+  };
+  const local = createRequire(filename);
+  const exports = {};
+  vm.runInNewContext(source, { exports, require: (name) => dependencies[name] ?? local(name) });
+  const onDismiss = () => {};
+  const dismissLabel = 'Dismiss failure';
+  const action = createElement('Button', { children: 'Retry' });
+  const layout = exports.InlineFeedback({
+    title: 'Failure', message: 'This explanation may wrap.', tint: getAppColors('dark').feedback.error,
+    accessibilityRole: 'alert', accessibilityLiveRegion: 'polite', presentation: 'accent', action, onDismiss, dismissLabel,
+  });
+  const [, copy, dismiss] = layout.props.children;
+  const [announcement, retry] = copy.props.children;
+  assert.equal(announcement.props.accessibilityRole, 'alert');
+  assert.equal(announcement.props.accessibilityLiveRegion, 'polite');
+  assert.equal(retry, action);
+  assert.equal(copy.props.style.minWidth, 0);
+  assert.equal(announcement.props.children[1].props.numberOfLines, undefined);
+  assert.equal(dismiss.type, 'Pressable');
+  assert.equal(dismiss.props.accessibilityLabel, dismissLabel);
+  assert.equal(dismiss.props.onPress, onDismiss);
+  assert.equal(dismiss.props.style.minHeight, 44);
+  assert.equal(dismiss.props.style.minWidth, 44);
 });
 
 test('loan overview scopes empty and populated data, with the qualification next to totals', async () => {

@@ -1,3 +1,4 @@
+import { ChatSessionRow } from 'kmlabs.components.reactnative';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { ActionButton } from '../../../shared/components/ActionButton';
@@ -174,9 +175,9 @@ export function SavedConversationsView({ client, onBack, onOpen, onNew, onRename
     <LoadBoundary state={state} loadingLabel="Loading saved conversations" failureTitle="Couldn’t load saved conversations"
       empty={available && !state.data?.sessions.length} emptyTitle="No saved conversations" emptyMessage="Your saved conversations will appear here." onRetry={refresh}>
       {state.data?.enabled === false ? <FeedbackNotice title="Chat history isn’t retained" message="You can still continue a current chat." tone="info" /> :
-        <View style={{ gap: spacing.sm }}>{state.data?.sessions.map((row) => <SheetAction key={row.sessionId} icon="history"
-          label={row.title || 'Saved conversation'} hint={new Date(row.updatedAt).toLocaleDateString('en-ZA')}
-          onPress={() => { if (!request.current && !refreshFailed) { setSelected(row.sessionId); setError(undefined); setMode('menu'); } }} />)}</View>}
+        <View style={{ gap: spacing.sm }}>{state.data?.sessions.map((row) => <ChatSessionRow key={row.sessionId}
+          title={row.title || 'Saved conversation'} detail={new Date(row.updatedAt).toLocaleDateString('en-ZA')}
+          onOpen={() => { if (!request.current && !refreshFailed) { setSelected(row.sessionId); setError(undefined); setMode('menu'); } }} />)}</View>}
     </LoadBoundary>
     {rangeStage === 'dates' ? <BottomSheet visible title="Delete saved chats by date"
       subtitle={`Dates match each chat’s latest activity in ${timeZone}. Both dates are included.`}

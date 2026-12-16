@@ -1,3 +1,4 @@
+import { ChatComposerLayout, ChatImagePreview } from 'kmlabs.components.reactnative';
 import { ErrorNotice } from '../../../shared/feedback/ErrorNotice';
 import { financialChatProductName } from '../models/financialChatIdentity';
 import { canPasteChatImage, pasteChatImage } from '../services/pasteChatImage';
@@ -17,7 +18,7 @@ import { maximumChatImages } from '../viewmodels/chatAttachments';
 import { StructuredChatAnswer } from './StructuredChatAnswer';
 import type { FinancialChatRecordDestination, FinancialDestination } from '../models/FinancialChatAnswer';
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { ActivityIndicator, AppState, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, AppState, Image, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { ActionButton } from '../../../shared/components/ActionButton';
 import { ConfirmationSheet } from '../../../shared/components/ConfirmationSheet';
 import { Panel } from '../../../shared/components/Panel';
@@ -317,17 +318,19 @@ export function FinancialChatView({ client, onRelated, onOpenRecord }: { client:
             <ActionButton label={'Remove image ' + (index + 1)} variant="secondary" disabled={picking} onPress={() => setImages((rows) => rows.filter((_, i) => index !== i))} />
           </View>)}
         </ScrollView> : null}
-        <View style={[styles.composer, { backgroundColor: colors.surface, borderColor: colors.softBorder }]}>
-          <ChatIconButton label="Attach images" icon="paperclip" disabled={needsAction || picking || images.length >= maximumChatImages}
+        <ChatComposerLayout flat style={styles.composer} rowStyle={styles.composerRow} inputStyle={styles.input}
+          leading={<><ChatIconButton label="Attach images" icon="paperclip" disabled={needsAction || picking || images.length >= maximumChatImages}
             onPress={() => setAttachOpen(true)} />
           {dictationSeconds !== null ? <ChatIconButton label="Record voice message" icon="microphone" disabled={waiting || needsAction || picking}
-            onPress={() => { dictationStartImages.current = [...currentImages.current]; setDictationOpen(true); }} /> : null}
-          <View style={styles.input}><TextField accessibilityLabel="Message" placeholder={`Ask ${assistantName} a question…`} value={draft} multiline
-            disabled={needsAction} onChangeText={(text) => { ++openingIntent.current; currentDraft.current = text; setDraft(text); }} inputStyle={styles.textInput} /></View>
-          {waiting ? <ChatIconButton label="Stop response" icon="stop" onPress={conversation.stop} /> : null}
+            onPress={() => { dictationStartImages.current = [...currentImages.current]; setDictationOpen(true); }} /> : null}</>}
+          input={<TextField accessibilityLabel="Message" placeholder={`Ask ${assistantName} a question…`} value={draft} multiline
+            disabled={needsAction} onChangeText={(text) => { ++openingIntent.current; currentDraft.current = text; setDraft(text); }} inputStyle={styles.textInput} />}
+          trailing={<>{waiting ? <ChatIconButton label="Stop response" icon="stop" onPress={conversation.stop} /> : null}
           <ChatIconButton label={waiting ? 'Send follow-up' : 'Send message'} icon="arrow-up" primary
-            disabled={(!draft.trim() && !images.length) || !conversation.canSubmit() || needsAction || picking} onPress={send} />
-      </View></View>}>
+            disabled={(!draft.trim() && !images.length) || !conversation.canSubmit() || needsAction || picking} onPress={send} /></>}
+        />
+      </View>}>
+
       <ScrollView ref={scroll} refreshControl={refreshControl} contentContainerStyle={styles.stack}
         keyboardShouldPersistTaps="handled" onContentSizeChange={() => { if (turns.length) scroll.current?.scrollToEnd(); }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm }}>
@@ -367,11 +370,9 @@ export function FinancialChatView({ client, onRelated, onOpenRecord }: { client:
             {turn.message ? <Text selectable style={[typography.body, { color: colors.text }]}>{turn.message}</Text> : null}
             {(turn.imageNames ?? turn.images?.map(({ fileName }) => fileName))?.map((name, i) => {
               const current = (turn.previewImages ?? turn.images)?.[i];
-              return current ? <Pressable key={i} accessibilityRole="button" accessibilityLabel={'Preview ' + name}
-                onPress={() => { setPreviewFailed(false); setPreview(current); }}>
-                <Image source={{ uri: 'data:' + current.mediaType + ';base64,' + current.data }} resizeMode="cover"
-                  accessibilityIgnoresInvertColors style={styles.thumbnail} />
-              </Pressable> : <Text key={i} style={[typography.caption, { color: colors.muted }]}>{name} · Preview unavailable</Text>;
+              return current ? <ChatImagePreview key={i} label={'Preview ' + name}
+                onPress={() => { setPreviewFailed(false); setPreview(current); }}
+                uri={'data:' + current.mediaType + ';base64,' + current.data} style={styles.thumbnail} /> : <Text key={i} style={[typography.caption, { color: colors.muted }]}>{name} · Preview unavailable</Text>;
             })}</Panel> : null}
           {(turn.state === 'answered' || turn.state === 'interrupted' || turn.state === 'stopped') && turn.response ? <StructuredChatAnswer assistantName={assistantName} answer={turn.response} onOpen={onRelated} onOpenRecord={onOpenRecord} /> : null}
           {turn.id === last?.id && turn.approval ? <Panel style={styles.stack}>
@@ -436,7 +437,7 @@ export function FinancialChatView({ client, onRelated, onOpenRecord }: { client:
 }
 
 const styles = StyleSheet.create({
-  stack: { gap: spacing.md, paddingBottom: spacing.sm }, composer: { flexDirection: 'row', gap: spacing.xs, alignItems: 'flex-end', borderWidth: 1, borderRadius: 14, padding: spacing.xs },
+  stack: { gap: spacing.md, paddingBottom: spacing.sm }, composer: { borderRadius: 14, padding: spacing.xs }, composerRow: { gap: spacing.xs },
   input: { flexGrow: 1, flexShrink: 1, minWidth: 0 }, textInput: { minHeight: 40, maxHeight: 96 },
   thumbnail: { width: 94, height: 76, borderRadius: 8 },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }, user: { alignSelf: 'flex-end', gap: spacing.xs, maxWidth: '92%' },

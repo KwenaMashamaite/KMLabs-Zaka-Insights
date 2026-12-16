@@ -1,7 +1,5 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { AuthLink } from 'kmlabs.components.reactnative';
 import { TextLink } from '../../../../shared/components/TextLink';
-import { useAppTheme } from '../../../../theme/AppThemeProvider';
-import { spacing, typography } from '../../../../theme/layoutTokens';
 
 export function AuthLinkPrompt({ prompt, label, disabled, onPress }: {
   prompt: string;
@@ -9,17 +7,6 @@ export function AuthLinkPrompt({ prompt, label, disabled, onPress }: {
   disabled?: boolean;
   onPress: () => void;
 }) {
-  const { colors } = useAppTheme();
-  return (
-    <View style={styles.row}>
-      <Text style={[styles.prompt, { color: colors.muted }]}>{prompt}</Text>
-      <TextLink label={label} disabled={disabled} onPress={onPress} />
-    </View>
-  );
+  return <AuthLink prompt={prompt} action={label} onPress={onPress}
+    renderAction={(action, press) => <TextLink label={action} disabled={disabled} onPress={press} />} />;
 }
-
-const styles = StyleSheet.create({
-  row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center',
-    columnGap: spacing.sm, marginTop: spacing.lg },
-  prompt: { ...typography.body, flexShrink: 1, textAlign: 'center' },
-});
