@@ -13,7 +13,7 @@ import { pickChatAttachments } from '../services/pickChatAttachments';
 import type { ChatAttachment } from '../models/ChatAttachment';
 import { maximumChatImages } from '../viewmodels/chatAttachments';
 import { StructuredChatAnswer } from './StructuredChatAnswer';
-import type { FinancialDestination } from '../models/FinancialChatAnswer';
+import type { FinancialChatRecordDestination, FinancialDestination } from '../models/FinancialChatAnswer';
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { ActivityIndicator, AppState, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { ActionButton } from '../../../shared/components/ActionButton';
@@ -37,7 +37,8 @@ import { resolveFinancialChatOpening } from '../viewmodels/resolveFinancialChatO
 const activityPreferenceKey = 'financial_chat_show_activity';
 const prompts = ['Where did my money go last month?', 'How is my budget doing?', 'Compare my last two months of spending.'];
 
-export function FinancialChatView({ client, onBack, onRelated }: { client: FinancialChatClient; onBack: () => void; onRelated: (destination: FinancialDestination) => void }) {
+export function FinancialChatView({ client, onBack, onRelated, onOpenRecord }: { client: FinancialChatClient; onBack: () => void; onRelated: (destination: FinancialDestination) => void;
+  onOpenRecord?: (destination: FinancialChatRecordDestination) => Promise<boolean> }) {
   const { colors } = useAppTheme();
   const [showActivity, setShowActivity] = useState(false);
   const showActivityRef = useRef(false);
@@ -151,9 +152,10 @@ export function FinancialChatView({ client, onBack, onRelated }: { client: Finan
     approvalFlight.current = controller;
     setDecidingApproval(true);
     try {
-      const result = await client.decideWrite(approval.id, approval.sessionId, approve, controller.signal);
-      if (!controller.signal.aborted) conversation.finishApproval(approval.id, result === 'applied' ? 'Change applied.'
-        : result === 'rejected' ? 'Change rejected.' : 'This proposal is no longer available. Ask again for a new proposal.');
+      const result = await client.decideWriteWithDestination(approval.id, approval.sessionId, approve, controller.signal);
+      if (!controller.signal.aborted) conversation.finishApproval(approval.id, result.status === 'applied' ? 'Change applied.'
+        : result.status === 'rejected' ? 'Change rejected.' : 'This proposal is no longer available. Ask again for a new proposal.',
+        result.destination ? [result.destination] : []);
     } catch {
       if (!controller.signal.aborted) conversation.finishApproval(approval.id, 'Couldn’t confirm the outcome. Check the record before trying again.');
     } finally {
@@ -182,7 +184,8 @@ export function FinancialChatView({ client, onBack, onRelated }: { client: Finan
         return `${proposal?.operation ?? 'Operation'} (${proposal?.target ?? 'record'}): ${status}`;
       });
       conversation.finishApprovalGroup(group.id, outcome.decision === 'accepted' ? 'Group approved. Check each operation’s result.'
-        : outcome.decision === 'rejected' ? 'Group rejected. No changes were applied.' : 'This group is no longer available.', results);
+        : outcome.decision === 'rejected' ? 'Group rejected. No changes were applied.' : 'This group is no longer available.', results,
+        outcome.items.flatMap(item => item.status === 'applied' && item.destination ? [item.destination] : []));
     } catch {
       if (!controller.signal.aborted) conversation.finishApprovalGroup(group.id, 'Couldn’t confirm the group outcome. Check the records before trying again.');
     } finally {
@@ -342,7 +345,7 @@ export function FinancialChatView({ client, onBack, onRelated }: { client: Finan
                   accessibilityIgnoresInvertColors style={styles.thumbnail} />
               </Pressable> : <Text key={i} style={[typography.caption, { color: colors.muted }]}>{name} · Preview unavailable</Text>;
             })}</Panel> : null}
-          {turn.state === 'answered' && turn.response ? <StructuredChatAnswer answer={turn.response} onOpen={onRelated} /> : null}
+          {turn.state === 'answered' && turn.response ? <StructuredChatAnswer answer={turn.response} onOpen={onRelated} onOpenRecord={onOpenRecord} /> : null}
           {turn.id === last?.id && turn.approval ? <Panel style={styles.stack}>
             <FeedbackNotice title={turn.approval.operation} message={turn.approval.target} tone="warning" />
             {turn.approval.changes.map((change, index) => <Text key={index} style={[typography.body, { color: colors.text }]}>{change}</Text>)}

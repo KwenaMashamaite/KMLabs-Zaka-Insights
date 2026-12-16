@@ -1,3 +1,4 @@
+import type { FinancialChatRecordDestination } from '../models/FinancialChatAnswer';
 import type { ChatAttachment } from '../models/ChatAttachment';
 import type { FinancialChatReply } from '../models/FinancialChatReply';
 import type { FinancialChatTurn } from '../models/FinancialChatTurn';
@@ -74,15 +75,17 @@ export class FinancialConversation {
     this.publish([]);
   };
 
-  public finishApproval = (id: string, status: string) => {
+  public finishApproval = (id: string, status: string, records: FinancialChatRecordDestination[] = []) => {
     const last = this.turns[this.turns.length - 1];
-    if (last?.approval?.id === id) this.publish([...this.turns.slice(0, -1), { ...last, approval: undefined, approvalStatus: status }]);
+    if (last?.approval?.id === id) this.publish([...this.turns.slice(0, -1), { ...last, approval: undefined, approvalStatus: status,
+      response: records.length ? { summary: status, writeDestinations: records } : last.response }]);
   };
 
-  public finishApprovalGroup = (id: string, status: string, results: string[] = []) => {
+  public finishApprovalGroup = (id: string, status: string, results: string[] = [], records: FinancialChatRecordDestination[] = []) => {
     const last = this.turns[this.turns.length - 1];
     if (last?.approvalGroup?.id === id) this.publish([...this.turns.slice(0, -1),
-      { ...last, approvalGroup: undefined, approvalStatus: status, groupApprovalResults: results }]);
+      { ...last, approvalGroup: undefined, approvalStatus: status, groupApprovalResults: results,
+        response: records.length ? { summary: 'Confirmed changes.', writeDestinations: records } : last.response }]);
   };
 
   private async run(turn: FinancialChatTurn, turns: FinancialChatTurn[]) {

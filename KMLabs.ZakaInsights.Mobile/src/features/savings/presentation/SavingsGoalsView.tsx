@@ -72,14 +72,15 @@ export function SavingsGoalsView({ client, initialAccountKey, onOpen, onCreate, 
   );
 }
 
-export function SavingsGoalDetailView({ client, id, accountKey, onEdit, onBack }: {
-  client: ISavingsApiClient; id: number; accountKey: string | null; onEdit: (goal: SavingsGoal) => void; onBack: () => void;
+export function SavingsGoalDetailView({ client, id, accountKey, linkedTargetId, onEdit, onBack }: {
+  client: ISavingsApiClient; id: number; accountKey: string | null; linkedTargetId?: number; onEdit: (goal: SavingsGoal) => void; onBack: () => void;
 }) {
   const { colors } = useAppTheme();
   const load = useCallback(async (signal: AbortSignal) => {
     const [accounts, goals] = await Promise.all([client.getAccounts(signal), client.getGoals(signal)]);
-    return filterSavingsGoals(goals, accounts, accountKey, '').find((goal) => goal.id === id) ?? null;
-  }, [accountKey, client, id]);
+    const goal = filterSavingsGoals(goals, accounts, accountKey, '').find((item) => item.id === id);
+    return goal && (linkedTargetId === undefined || goal.targets.some(target => target.id === linkedTargetId)) ? goal : null;
+  }, [accountKey, client, id, linkedTargetId]);
   const state = useLoadBoundary(`savings-goal:${id}:${accountKey ?? 'all'}`, load);
   const refresh = () => { void state.refresh(); };
   const refreshControl = useLoadRefreshControl(state.activity, refresh);
@@ -138,7 +139,7 @@ export function SavingsGoalDetailView({ client, id, accountKey, onEdit, onBack }
           {allocationSaved ? <FeedbackNotice title={allocationSaved} tone="success" /> : null}
           {isEditableGoal(goal) ? <ActionButton label="Allocate savings" variant="secondary"
             onPress={() => { setAllocationSaved(undefined); setAllocation({}); }} /> : null}
-          <SavingsMonthlyTargets goal={goal} client={client} refresh={refresh}
+          <SavingsMonthlyTargets key={`${goal.id}:${linkedTargetId ?? ''}`} goal={goal} client={client} refresh={refresh} linkedTargetId={linkedTargetId}
             onAllocate={(targetId) => { setAllocationSaved(undefined); setAllocation({ targetId }); }} />
         </View> : null}
       </LoadBoundary>

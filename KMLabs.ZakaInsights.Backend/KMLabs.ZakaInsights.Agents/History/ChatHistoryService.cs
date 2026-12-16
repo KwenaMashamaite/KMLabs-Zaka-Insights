@@ -116,6 +116,21 @@ namespace KMLabs.ZakaInsights.Agents.History
         }
 
         /// <inheritdoc />
+        public async Task AppendAssistantTranscriptAsync(
+            string userId, string sessionId, FinancialChatResponse response, CancellationToken ct = default)
+        {
+            ArgumentNullException.ThrowIfNull(response);
+            var session = await GetRequiredSessionAsync(userId, sessionId, ct);
+            var transcript = session.Transcript.Append(new AgentChatHistoryMessage
+            {
+                IsUser = false,
+                Response = response
+            }).ToArray();
+
+            await _store.SaveAsync(session with { Transcript = transcript, UpdatedAt = DateTime.UtcNow }, ct);
+        }
+
+        /// <inheritdoc />
         public async Task<IReadOnlyList<AgentChatSessionSummary>> ListAsync(
             string userId,
             CancellationToken ct = default)

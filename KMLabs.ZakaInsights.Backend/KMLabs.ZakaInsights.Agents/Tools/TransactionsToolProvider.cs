@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using KMLabs.ZakaInsights.Agents.Models;
 using KMLabs.ZakaInsights.Domain.Providers;
 using KMLabs.ZakaInsights.DTOs.Financial;
+using KMLabs.ZakaInsights.DTOs.Agent;
 using KMLabs.ZakaInsights.Agents.Permissions;
 using KMLabs.ZakaInsights.Agents.Permissions.Capabilities;
 using KMLabs.ZakaInsights.Application.Interfaces;
@@ -98,6 +99,33 @@ public sealed class TransactionsToolProvider : IAgentToolProvider
         Func<T, TransactionChatTarget> target, Func<TransactionScopeSnapshot, T, IReadOnlyList<string>?> changes,
         Func<TransactionScopeSnapshot, T, CancellationToken, Task<bool>> commit) where T : class
     {
+        async Task<AgentWriteCompletion> CommitAsync(AIFunctionArguments arguments, string token, CancellationToken ct)
+        {
+            var request = Read<T>(arguments);
+            var selected = request is null ? null : target(request);
+            var provider = FinancialProviders.Resolve(selected?.Provider);
+            if (request is null || selected is null || provider is null)
+            {
+                return new(false);
+            }
+
+            var database = provider.Key == FinancialProviders.CapitecKey ? _capitec.Database : _discovery.Database;
+            await using var transaction = await database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
+            if (await LoadAsync(selected, ct) is not { } scope || changes(scope, request) is null ||
+                token != Stamp(scope) || !await commit(scope, request, ct))
+            {
+                return new(false);
+            }
+
+            await transaction.CommitAsync(ct);
+            // These update callbacks verify the exact identifier returned by the service.
+            var destination = kind == AgentMutationKind.Update
+                ? new FinancialChatRecordDestination(FinancialChatRecordKind.Transaction, scope.Record.Id,
+                    Period: DateOnly.FromDateTime(scope.Record.Date), Provider: scope.Provider)
+                : null;
+            return new(true, destination);
+        }
+
         return new AgentTool(subArea, key, AgentPermissionKind.Write, schema,
             new AgentToolPermissionRequirement(TransactionsCapability.Activity,
                 TransactionsCapability.Operations.ActivityList, AgentPermissionKind.Read))
@@ -114,23 +142,8 @@ public sealed class TransactionsToolProvider : IAgentToolProvider
 
                     return new AgentWritePlan(TargetLabel(scope), proposed, Stamp(scope));
                 },
-                async (arguments, token, ct) =>
-                {
-                    var request = Read<T>(arguments);
-                    var selected = request is null ? null : target(request);
-                    var provider = FinancialProviders.Resolve(selected?.Provider);
-                    if (request is null || selected is null || provider is null)
-                    {
-                        return false;
-                    }
-
-                    return await _service.InBankWriteTransactionAsync(provider.Key, async tokenCancellation =>
-                    {
-                        return await LoadAsync(selected, tokenCancellation) is { } scope &&
-                            changes(scope, request) is not null && token == Stamp(scope) &&
-                            await commit(scope, request, tokenCancellation);
-                    }, applied => applied, ct);
-                })
+                async (arguments, token, ct) => (await CommitAsync(arguments, token, ct)).Applied,
+                CommitWithRecordAsync: CommitAsync)
         };
     }
 

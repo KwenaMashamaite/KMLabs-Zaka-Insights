@@ -436,12 +436,16 @@
                             </div>
 
                             <div class="savings-target-list">
-                                @foreach (var target in VisibleSavingsTargets)
+                                @foreach (var target in VisibleSavingsTargets.OrderByDescending(item => item.Id == _activeLinkedTargetId))
                                 {
                                     <div class="savings-target-card @GetTargetStatusClass(target)">
                                         <div class="savings-target-row-name">
                                             <MudIcon Icon="@Icons.Material.Rounded.TrackChanges" Size="Size.Small" />
                                             <strong>@target.Name</strong>
+                                            @if (target.Id == _activeLinkedTargetId)
+                                            {
+                                                <span class="savings-target-status" role="status">Linked target</span>
+                                            }
                                         </div>
                                         <div class="savings-target-row-date savings-target-created-date">
                                             <span>Created</span>

@@ -17,6 +17,18 @@ namespace KMLabs.ZakaInsights.Web.Features.Savings.Pages
         [Inject]
         private IJSRuntime JsRuntime { get; set; } = default!;
 
+        /// <summary>Gets the exact owned goal to open from a confirmed change.</summary>
+        [SupplyParameterFromQuery(Name = "goalId")]
+        public int? LinkedGoalId { get; set; }
+
+        /// <summary>Gets the exact target under the linked goal, when supplied.</summary>
+        [SupplyParameterFromQuery(Name = "targetId")]
+        public int? LinkedTargetId { get; set; }
+
+        private int? _activeLinkedTargetId;
+        private (int?, int?) _handledRecordLink;
+        private bool _hasLoadedSavings;
+
         private static readonly CultureInfo CurrencyCulture = CultureInfo.GetCultureInfo("en-ZA");
         private const string AllAccountsValue = "";
 
@@ -475,9 +487,16 @@ namespace KMLabs.ZakaInsights.Web.Features.Savings.Pages
                 ? $"{account.AccountNumber} - {account.DisplayName}"
                 : "the selected savings account";
 
-        protected override async Task OnInitializedAsync()
+        protected override async Task OnParametersSetAsync()
         {
-            await LoadSavingsAsync();
+            var link = (LinkedGoalId, LinkedTargetId);
+            if (!_hasLoadedSavings || link != _handledRecordLink)
+            {
+                _handledRecordLink = link;
+                _hasLoadedSavings = true;
+                _activeLinkedTargetId = null;
+                await LoadSavingsAsync(applyRecordLink: true);
+            }
         }
 
         protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -550,6 +569,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Savings.Pages
 
         private void SelectGoal(int goalId)
         {
+            _activeLinkedTargetId = null;
             selectedGoalId = goalId;
             ClearTargetForm();
             CloseAllocationDialog();
@@ -945,7 +965,7 @@ namespace KMLabs.ZakaInsights.Web.Features.Savings.Pages
             }
         }
 
-        private async Task LoadSavingsAsync()
+        private async Task LoadSavingsAsync(bool applyRecordLink = false)
         {
             isLoading = true;
             errorMessage = null;
@@ -958,7 +978,25 @@ namespace KMLabs.ZakaInsights.Web.Features.Savings.Pages
                 savingsContributions = await ZakaInsightsClient.GetAsync<IReadOnlyList<SavingsContribution>>("api/savings/contributions");
                 savingsTargets = savingsGoals.SelectMany(goal => goal.Targets).ToList();
                 SyncSelectedAccounts();
-                SyncSelectedGoal();
+                if (applyRecordLink && LinkedGoalId is int goalId)
+                {
+                    var target = savingsGoals.SingleOrDefault(goal => goal.Id == goalId);
+                    if (target is null || LinkedTargetId is int targetId && target.Targets.All(item => item.Id != targetId))
+                    {
+                        activeView = SavingsView.Goals;
+                        errorMessage = "This exact savings record is no longer available.";
+                        return;
+                    }
+
+                    selectedAccountNumber = target.AccountNumber;
+                    selectedGoalId = target.Id;
+                    _activeLinkedTargetId = LinkedTargetId;
+                    activeView = SavingsView.Goals;
+                }
+                else
+                {
+                    SyncSelectedGoal();
+                }
             }
             catch (Exception ex)
             {

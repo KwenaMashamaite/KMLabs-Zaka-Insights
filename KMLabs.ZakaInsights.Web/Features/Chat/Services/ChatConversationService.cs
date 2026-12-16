@@ -214,6 +214,12 @@ namespace KMLabs.ZakaInsights.Web.Features.Chat.Services
                 });
                 if (Approval?.Id == approval.Id)
                 {
+                    if (result.Status == "applied" && result.Destination is { IsValid: true } destination)
+                    {
+                        _messages.Add(new ChatConversationMessage(false, string.Empty,
+                            new FinancialChatResponse { Summary = "Change applied.", WriteDestinations = [destination] }));
+                    }
+
                     ApprovalStatus = result.Status switch
                     {
                         "applied" => "Change applied.",
@@ -266,6 +272,15 @@ namespace KMLabs.ZakaInsights.Web.Features.Chat.Services
                         "rejected" => "Group rejected. No changes were applied.",
                         _ => "This group is no longer available."
                     };
+                    var destinations = result.Items.Where(item => item.Status == "applied")
+                        .Select(item => item.Destination).OfType<FinancialChatRecordDestination>()
+                        .Where(destination => destination.IsValid).Distinct().ToArray();
+                    if (destinations.Length > 0)
+                    {
+                        _messages.Add(new ChatConversationMessage(false, string.Empty,
+                            new FinancialChatResponse { Summary = "Confirmed changes.", WriteDestinations = destinations }));
+                    }
+
                     GroupApprovalResults = result.Items.Select(item =>
                     {
                         var original = group.Items.FirstOrDefault(proposal => proposal.Id == item.Id);

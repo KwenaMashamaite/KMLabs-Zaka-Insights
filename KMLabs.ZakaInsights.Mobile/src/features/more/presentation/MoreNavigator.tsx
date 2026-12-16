@@ -1,3 +1,5 @@
+import { exactChatTransactions, referencedQueries } from '../../chat/viewmodels/structuredAnswer';
+import { getBudgetKey } from '../../budgets/viewmodels/useBudgetsOverviewViewModel';
 import { BudgetReportEmailClient } from '../../documents/services/BudgetReportEmailClient';
 import { AccountStatementHistoryView } from '../../accounts/presentation/AccountStatementHistoryView';
 import { AccountStatementPdfView } from '../../accounts/presentation/AccountStatementPdfView';
@@ -103,7 +105,34 @@ export function MoreNavigator({ session, onProfileSaved, onAccountDeleted }: Mor
       <Stack.Screen name="HowItWorks">{({ navigation }) => <HowItWorksView onBack={navigation.goBack} />}</Stack.Screen>
       <Stack.Screen name="Chat">{({ navigation }) => {
         const tabs = navigation.getParent() as BottomTabNavigationProp<MainTabParamList> | undefined;
-        return <FinancialChatView client={chatClient} onBack={navigation.goBack} onRelated={(destination) => {
+        return <FinancialChatView client={chatClient} onBack={navigation.goBack} onOpenRecord={async (record) => {
+          if (!tabs) return false;
+          if (record.kind === 4 || record.kind === 5) {
+            tabs.navigate('Savings', { screen: 'GoalDetail', params: { id: record.parentId ?? record.recordId,
+              accountKey: null, linkedTargetId: record.kind === 5 ? record.recordId : undefined }, initial: false });
+            return true;
+          }
+          if (!record.period) return false;
+          const signal = new AbortController().signal;
+          if (record.kind === 3 && record.provider) {
+            const reference = { provider: record.provider, transactionId: record.recordId, date: record.period };
+            const result = await accountsClient.queryTransactions(referencedQueries([reference]), signal);
+            const [exact] = exactChatTransactions([reference], result.transactions);
+            if (!exact) return false;
+            tabs.navigate('Transactions', { screen: 'Details', params: { transaction: exact }, initial: false });
+            return true;
+          }
+          const periodId = record.parentId ?? record.recordId;
+          const [budgets, items] = await Promise.all([budgetClient.getBudgets(signal),
+            record.kind === 2 ? budgetClient.getBudgetItems(record.period, undefined, signal) : Promise.resolve([])]);
+          const exact = budgets.find(item => item.id === periodId && item.month.slice(0, 10) === record.period);
+          const budgetItem = items.find(item => item.id === record.recordId && item.budgetId === periodId &&
+            item.budgetMonth?.slice(0, 10) === record.period);
+          if (!exact || (record.kind === 2 && !budgetItem)) return false;
+          if (budgetItem) tabs.navigate('Budgets', { screen: 'BudgetItemDetail', params: { budget: exact, budgetItem }, initial: false });
+          else tabs.navigate('Budgets', { screen: 'Overview', params: { linkedBudgetKey: getBudgetKey(exact) }, initial: false });
+          return true;
+        }} onRelated={(destination) => {
           switch (destination.page) {
             case 'transactions': navigation.navigate('ChatTransactions', { references: destination.references }); break;
             case 'budgets': tabs?.navigate('Budgets'); break;

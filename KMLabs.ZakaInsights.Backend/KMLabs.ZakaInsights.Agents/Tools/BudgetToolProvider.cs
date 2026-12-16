@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Security.Cryptography;
 using KMLabs.ZakaInsights.Agents.Models;
 using KMLabs.ZakaInsights.DTOs.Budgets;
+using KMLabs.ZakaInsights.DTOs.Agent;
 using KMLabs.ZakaInsights.Agents.Permissions;
 using KMLabs.ZakaInsights.Agents.Permissions.Capabilities;
 using KMLabs.ZakaInsights.Application.Interfaces;
@@ -49,7 +50,7 @@ public sealed class BudgetToolProvider : IAgentToolProvider
                 PrepareUpdatePeriodAsync, UpdatePeriodAsync),
             Write<CreateBudgetItemRequest>(BudgetsCapability.Items, BudgetsCapability.Operations.CreateItem,
                 AgentMutationKind.Create, AIFunctionFactory.Create(CreateItemSchema, "CreateBudgetItem"),
-                PrepareCreateItemAsync, async (request, ct) => (await _service.CreateBudgetItemAsync(request, ct)).Id > 0),
+                PrepareCreateItemAsync, async (request, ct) => BudgetItemCompletion(await _service.CreateBudgetItemAsync(request, ct))),
             Write<BudgetChatItemEditRequest>(BudgetsCapability.Items, BudgetsCapability.Operations.UpdateItem,
                 AgentMutationKind.Update, AIFunctionFactory.Create(UpdateItemSchema, "UpdateBudgetItem"),
                 PrepareUpdateItemAsync, UpdateItemAsync),
@@ -111,32 +112,44 @@ public sealed class BudgetToolProvider : IAgentToolProvider
 
     private AgentTool Write<T>(string subArea, string operation, AgentMutationKind kind,
         AIFunction schema, Func<T, CancellationToken, Task<AgentWritePlan?>> prepare,
-        Func<T, CancellationToken, Task<bool>> change, bool serialize = true, string argumentKey = "request")
+        Func<T, CancellationToken, Task<AgentWriteCompletion>> change, bool serialize = true, string argumentKey = "request")
     {
+        async Task<AgentWriteCompletion> CommitAsync(AIFunctionArguments arguments, string stateToken, CancellationToken ct)
+        {
+            if (!TryRead<T>(arguments, argumentKey, out var selected))
+            {
+                return new(false);
+            }
+
+            async Task<AgentWriteCompletion> ApplyAsync(CancellationToken token)
+            {
+                var current = await prepare(selected!, token);
+                return current is not null && current.StateToken == stateToken ? await change(selected!, token) : new(false);
+            }
+
+            // Creating a period already owns its write transaction in BudgetService.
+            return serialize ? await _service.InWriteTransactionAsync(ApplyAsync, completed => completed.Applied, ct)
+                : await ApplyAsync(ct);
+        }
+
         return new AgentTool(subArea, operation, AgentPermissionKind.Write, schema)
         {
             WriteContract = new AgentWriteContract(kind,
                 async (arguments, ct) => TryRead<T>(arguments, argumentKey, out var selected)
                     ? await prepare(selected!, ct) : null,
-                async (arguments, stateToken, ct) =>
-                {
-                    if (!TryRead<T>(arguments, argumentKey, out var selected))
-                    {
-                        return false;
-                    }
-
-                    async Task<bool> ApplyAsync(CancellationToken token)
-                    {
-                        var current = await prepare(selected!, token);
-                        return current is not null && current.StateToken == stateToken && await change(selected!, token);
-                    }
-
-                    // Creating a period already owns its write transaction in BudgetService.
-                    return serialize ? await _service.InWriteTransactionAsync(ApplyAsync, applied => applied, ct)
-                        : await ApplyAsync(ct);
-                })
+                async (arguments, token, ct) => (await CommitAsync(arguments, token, ct)).Applied,
+                CommitWithRecordAsync: CommitAsync)
         };
     }
+
+    private static AgentWriteCompletion BudgetPeriodCompletion(Budget? period) => period is { Id: > 0 }
+        ? new(true, new(FinancialChatRecordKind.BudgetPeriod, period.Id, Period: DateOnly.FromDateTime(period.Month)))
+        : new(false);
+
+    private static AgentWriteCompletion BudgetItemCompletion(BudgetItem item) => item.Id > 0
+        ? new(true, item.BudgetId is > 0 && item.BudgetMonth is DateTime month
+            ? new(FinancialChatRecordKind.BudgetItem, item.Id, item.BudgetId, DateOnly.FromDateTime(month)) : null)
+        : new(false);
 
     private async Task<AgentWritePlan?> PrepareCreatePeriodAsync(BudgetChatPeriodRequest request, CancellationToken ct)
     {
@@ -159,11 +172,11 @@ public sealed class BudgetToolProvider : IAgentToolProvider
             Stamp(new { month, proposal }));
     }
 
-    private async Task<bool> CreatePeriodAsync(BudgetChatPeriodRequest request, CancellationToken ct)
+    private async Task<AgentWriteCompletion> CreatePeriodAsync(BudgetChatPeriodRequest request, CancellationToken ct)
     {
         var month = Month(request.Month);
         var created = await _service.CreateBudgetAsync(new(request.Amount, request.PayDay, month, month, Confirmed: true), ct);
-        return created.Count == 1 && created[0].Id > 0;
+        return BudgetPeriodCompletion(created.Count == 1 ? created[0] : null);
     }
 
     private async Task<AgentWritePlan?> PrepareUpdatePeriodAsync(BudgetChatPeriodEditRequest request, CancellationToken ct)
@@ -187,17 +200,17 @@ public sealed class BudgetToolProvider : IAgentToolProvider
             Stamp(PeriodStamp(budget)));
     }
 
-    private async Task<bool> UpdatePeriodAsync(BudgetChatPeriodEditRequest request, CancellationToken ct)
+    private async Task<AgentWriteCompletion> UpdatePeriodAsync(BudgetChatPeriodEditRequest request, CancellationToken ct)
     {
         var budget = await FindEditablePeriodAsync(request.BudgetId, ct);
         if (budget is null)
         {
-            return false;
+            return new(false);
         }
 
         var updated = await _service.UpdateBudgetAsync(budget.Id, new(request.Amount ?? budget.Amount,
             request.PayDay ?? budget.PayDay, budget.FromMonth, budget.ToMonth), ct);
-        return updated.Any(item => item.Id == budget.Id);
+        return BudgetPeriodCompletion(updated.FirstOrDefault(item => item.Id == budget.Id));
     }
 
     private async Task<AgentWritePlan?> PrepareCreateItemAsync(CreateBudgetItemRequest request, CancellationToken ct)
@@ -308,16 +321,17 @@ public sealed class BudgetToolProvider : IAgentToolProvider
             Stamp(new { Period = PeriodStamp(state.Budget), Item = ItemStamp(item), Components = components.Select(ItemStamp).ToArray() }));
     }
 
-    private async Task<bool> UpdateItemAsync(BudgetChatItemEditRequest request, CancellationToken ct)
+    private async Task<AgentWriteCompletion> UpdateItemAsync(BudgetChatItemEditRequest request, CancellationToken ct)
     {
         var editable = await FindEditableItemAsync(request.ItemId, ct);
         if (editable is not { } state)
         {
-            return false;
+            return new(false);
         }
 
         var update = CreateItemUpdate(request, state.Item, state.Budget);
-        return (await _service.UpdateBudgetItemAsync(state.Item.Id, update, ct)).Id == state.Item.Id;
+        var result = await _service.UpdateBudgetItemAsync(state.Item.Id, update, ct);
+        return result.Id == state.Item.Id ? BudgetItemCompletion(result) : new(false);
     }
 
     private static UpdateBudgetItemRequest CreateItemUpdate(BudgetChatItemEditRequest request, BudgetItem item, Budget budget)
@@ -355,10 +369,10 @@ public sealed class BudgetToolProvider : IAgentToolProvider
             Stamp(new { Period = PeriodStamp(state.Budget), Item = ItemStamp(state.Item) }));
     }
 
-    private async Task<bool> DeleteItemAsync(int id, CancellationToken ct)
+    private async Task<AgentWriteCompletion> DeleteItemAsync(int id, CancellationToken ct)
     {
         await _service.DeleteBudgetItemAsync(id, ct);
-        return true;
+        return new(true);
     }
 
     private async Task<Budget?> FindEditablePeriodAsync(int id, CancellationToken ct)

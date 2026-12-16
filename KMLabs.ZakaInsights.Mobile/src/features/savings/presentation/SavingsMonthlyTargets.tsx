@@ -23,11 +23,11 @@ const money = new Intl.NumberFormat('en-ZA', { style: 'currency', currency: 'ZAR
 const months = new Intl.DateTimeFormat('en-ZA', { month: 'long', year: 'numeric', timeZone: 'UTC' });
 const monthLabel = (month: string) => months.format(new Date(month + '-01T12:00:00Z'));
 
-export function SavingsMonthlyTargets({ goal, client, refresh, onAllocate }: {
-  goal: SavingsGoal; client: ISavingsApiClient; refresh: () => void; onAllocate?: (id: number) => void;
+export function SavingsMonthlyTargets({ goal, client, refresh, onAllocate, linkedTargetId }: {
+  goal: SavingsGoal; client: ISavingsApiClient; refresh: () => void; onAllocate?: (id: number) => void; linkedTargetId?: number;
 }) {
   const { colors } = useAppTheme();
-  const [selected, setSelected] = useState<SavingsTarget>();
+  const [selected, setSelected] = useState<SavingsTarget>(() => linkedTargetId === undefined ? undefined : goal.targets.find(item => item.id === linkedTargetId));
   const [draft, setDraft] = useState<TargetDraft>();
   const [editing, setEditing] = useState<number>();
   const [picker, setPicker] = useState(false);

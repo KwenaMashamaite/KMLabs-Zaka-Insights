@@ -41,10 +41,16 @@ public sealed class FinancialChatWriteApprovalService : IAgentWriteApprovalGate
     /// <param name="sessionId">The restored or newly created conversation ID.</param>
     public void BeginTurn(string sessionId)
     {
+        _completedRecords.Clear();
         _owner = _currentUser.AuthenticatedUserId;
         _session = sessionId;
         _turn = _owner is null ? Guid.Empty : _store.Begin(_owner, sessionId);
     }
+
+    private readonly System.Collections.Concurrent.ConcurrentQueue<FinancialChatRecordDestination> _completedRecords = new();
+
+    /// <summary>Gets the exact records committed during this agent turn.</summary>
+    public IReadOnlyList<FinancialChatRecordDestination> GetCompletedRecords() => _completedRecords.Distinct().ToArray();
 
     /// <summary>Gets this request's trusted proposal, separate from the model response.</summary>
     /// <returns>The proposal to display, if one was issued.</returns>
@@ -168,7 +174,7 @@ public sealed class FinancialChatWriteApprovalService : IAgentWriteApprovalGate
             try
             {
                 var outcome = await CommitProposalAsync(proposal, owner, ct);
-                results.Add(new(proposal.Approval.Id, outcome.Status));
+                results.Add(new(proposal.Approval.Id, outcome.Status, outcome.Destination));
             }
             catch (Exception)
             {
@@ -218,7 +224,22 @@ public sealed class FinancialChatWriteApprovalService : IAgentWriteApprovalGate
         }
 
         ct.ThrowIfCancellationRequested();
-        return new(await contract.CommitAsync(arguments, expected.StateToken, ct) ? "applied" : "unavailable");
+        var completion = contract.CommitWithRecordAsync is { } commitWithRecord
+            ? await commitWithRecord(arguments, expected.StateToken, ct)
+            : new AgentWriteCompletion(await contract.CommitAsync(arguments, expected.StateToken, ct));
+        if (!completion.Applied)
+        {
+            return new("unavailable");
+        }
+
+        var destination = contract.MutationKind != AgentMutationKind.Delete && completion.Destination is { IsValid: true }
+            ? completion.Destination : null;
+        if (destination is not null)
+        {
+            _completedRecords.Enqueue(destination);
+        }
+
+        return new("applied", destination);
     }
 
     private static bool Valid(AgentWritePlan? plan)

@@ -1,3 +1,4 @@
+import { financialWriteDestinations } from '../viewmodels/structuredAnswer';
 import { savedChatTitle, validSavedSummary } from '../viewmodels/savedFinancialChat';
 import type { SavedFinancialChat, SavedFinancialChatSummary } from '../models/SavedFinancialChat';
 import type { ChatAttachment } from '../models/ChatAttachment';
@@ -46,18 +47,26 @@ export class FinancialChatClient {
         new Set(result.items.map(value => value.id)).size !== itemIds.length))) {
       throw new Error('The write group outcome was not confirmed.');
     }
-    return result;
+    return { ...result, items: result.items.map(item => ({ ...item,
+      destination: item.status === 'applied' ? financialWriteDestinations([item.destination])[0] : undefined })) };
   }
 
   public async decideWrite(id: string, sessionId: string, approve: boolean, signal: AbortSignal): Promise<'applied' | 'rejected' | 'unavailable'> {
-    if (!/^[a-f0-9]{32}$/.test(id)) return 'unavailable';
+    return (await this.decideWriteWithDestination(id, sessionId, approve, signal)).status;
+  }
+
+  public async decideWriteWithDestination(id: string, sessionId: string, approve: boolean, signal: AbortSignal): Promise<{
+    status: 'applied' | 'rejected' | 'unavailable';
+    destination?: import('../models/FinancialChatAnswer').FinancialChatRecordDestination;
+  }> {
+    if (!/^[a-f0-9]{32}$/.test(id)) return { status: 'unavailable' as const };
     const response = await this.http.request('/api/agent/approvals/' + id + '/decision', 'POST', { sessionId, approve }, signal);
     if (!response.ok) throw new ApiHttpError('Write decision could not be confirmed.', response.status);
-    const result = JSON.parse(response.body) as { status?: string };
+    const result = JSON.parse(response.body) as { status?: string; destination?: unknown };
     if (result.status !== 'applied' && result.status !== 'rejected' && result.status !== 'unavailable') {
       throw new Error('The write decision was not confirmed.');
     }
-    return result.status;
+    return { status: result.status, destination: result.status === 'applied' ? financialWriteDestinations([result.destination])[0] : undefined };
   }
 
   public async sendWithActivity(

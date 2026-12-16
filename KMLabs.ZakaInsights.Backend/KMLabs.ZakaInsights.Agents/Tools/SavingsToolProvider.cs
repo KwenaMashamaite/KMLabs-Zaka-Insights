@@ -3,6 +3,7 @@ using KMLabs.ZakaInsights.Agents.Permissions;
 using KMLabs.ZakaInsights.Agents.Permissions.Capabilities;
 using KMLabs.ZakaInsights.Application.Interfaces;
 using KMLabs.ZakaInsights.DTOs.Savings;
+using KMLabs.ZakaInsights.DTOs.Agent;
 using Microsoft.Extensions.AI;
 using System.ComponentModel;
 using System.Globalization;
@@ -99,31 +100,43 @@ public sealed class SavingsToolProvider : IAgentToolProvider
     }
 
     private AgentTool Write<T>(string operation, AgentMutationKind kind, AIFunction schema,
-        Func<T, CancellationToken, Task<(AgentWritePlan Plan, Func<CancellationToken, Task<bool>> Commit)?>> prepare,
+        Func<T, CancellationToken, Task<(AgentWritePlan Plan, Func<CancellationToken, Task<AgentWriteCompletion>> Commit)?>> prepare,
         string argumentKey = "request")
     {
+        async Task<AgentWriteCompletion> CommitAsync(AIFunctionArguments arguments, string stateToken, CancellationToken ct)
+        {
+            if (!TryRead<T>(arguments, argumentKey, out var input))
+            {
+                return new(false);
+            }
+
+            return await _service.InWriteTransactionAsync(async token =>
+            {
+                var current = await prepare(input!, token);
+                return current is { } approved && approved.Plan.StateToken == stateToken
+                    ? await approved.Commit(token) : new AgentWriteCompletion(false);
+            }, result => result.Applied, ct);
+        }
+
         return new AgentTool(SavingsCapability.Goals, operation, AgentPermissionKind.Write, schema)
         {
             WriteContract = new AgentWriteContract(kind,
                 async (arguments, ct) => TryRead<T>(arguments, argumentKey, out var input)
                     ? (await prepare(input!, ct))?.Plan : null,
-                async (arguments, stateToken, ct) =>
-                {
-                    if (!TryRead<T>(arguments, argumentKey, out var input))
-                    {
-                        return false;
-                    }
-
-                    return await _service.InWriteTransactionAsync(async token =>
-                    {
-                        var current = await prepare(input!, token);
-                        return current is { } approved && approved.Plan.StateToken == stateToken && await approved.Commit(token);
-                    }, applied => applied, ct);
-                })
+                async (arguments, token, ct) => (await CommitAsync(arguments, token, ct)).Applied,
+                CommitWithRecordAsync: CommitAsync)
         };
     }
 
-    private async Task<(AgentWritePlan Plan, Func<CancellationToken, Task<bool>> Commit)?> PrepareCreateGoalAsync(
+    private static AgentWriteCompletion GoalCompletion(SavingsGoal goal, int? expectedId = null) =>
+        goal.Id > 0 && (expectedId is null || goal.Id == expectedId)
+            ? new(true, new(FinancialChatRecordKind.SavingsGoal, goal.Id)) : new(false);
+
+    private static AgentWriteCompletion TargetCompletion(SavingsTarget target, int parentId, int? expectedId = null) =>
+        target.Id > 0 && target.GoalId == parentId && (expectedId is null || target.Id == expectedId)
+            ? new(true, new(FinancialChatRecordKind.SavingsTarget, target.Id, parentId)) : new(false);
+
+    private async Task<(AgentWritePlan Plan, Func<CancellationToken, Task<AgentWriteCompletion>> Commit)?> PrepareCreateGoalAsync(
         ChatCreateSavingsGoalRequest request, CancellationToken ct)
     {
         if (!ValidName(request.Name) || !ValidAmount(request.TargetAmount) ||
@@ -154,10 +167,10 @@ public sealed class SavingsToolProvider : IAgentToolProvider
             [$"Create goal for {account.Provider} savings account ending {request.AccountSuffix}.",
              $"Goal: {draft.Name}, {Rand(draft.TargetAmount)}, {Month(start)} to {Month(end)}.", "No funds are moved."],
             Fingerprint(new { Account = account, Goals = goals, Request = draft }));
-        return (preview, async token => (await _service.CreateGoalAsync(draft, token)).Id > 0);
+        return (preview, async token => GoalCompletion(await _service.CreateGoalAsync(draft, token)));
     }
 
-    private async Task<(AgentWritePlan Plan, Func<CancellationToken, Task<bool>> Commit)?> PrepareUpdateGoalAsync(
+    private async Task<(AgentWritePlan Plan, Func<CancellationToken, Task<AgentWriteCompletion>> Commit)?> PrepareUpdateGoalAsync(
         ChatUpdateSavingsGoalRequest request, CancellationToken ct)
     {
         if (!ValidName(request.Name) || !ValidAmount(request.TargetAmount) ||
@@ -186,10 +199,10 @@ public sealed class SavingsToolProvider : IAgentToolProvider
             [$"Name: {goal.Name} → {draft.Name}.", $"Goal amount: {Rand(goal.TargetAmount)} → {Rand(draft.TargetAmount)}.",
              $"Months: {Month(goal.StartDate)}–{Month(goal.TargetDate)} → {Month(start)}–{Month(end)}.", "No funds are moved."],
             Fingerprint(new { Goal = goal, Others = others, Request = draft }));
-        return (preview, async token => (await _service.UpdateGoalAsync(goal.Id, draft, token)).Id == goal.Id);
+        return (preview, async token => GoalCompletion(await _service.UpdateGoalAsync(goal.Id, draft, token), goal.Id));
     }
 
-    private async Task<(AgentWritePlan Plan, Func<CancellationToken, Task<bool>> Commit)?> PrepareCreateTargetAsync(
+    private async Task<(AgentWritePlan Plan, Func<CancellationToken, Task<AgentWriteCompletion>> Commit)?> PrepareCreateTargetAsync(
         ChatCreateSavingsTargetRequest request, CancellationToken ct)
     {
         var goal = (await _service.GetGoalsForApprovalAsync(ct)).SingleOrDefault(item => item.Id == request.GoalId && Active(item));
@@ -202,10 +215,10 @@ public sealed class SavingsToolProvider : IAgentToolProvider
         var preview = new AgentWritePlan(GoalLabel(goal),
             [$"Add one target: {draft.Name}, {Rand(draft.TargetAmount)}, {Month(date)}.", "No funds are moved."],
             Fingerprint(new { Goal = goal, Request = draft }));
-        return (preview, async token => (await _service.CreateTargetAsync(draft, token)).Id > 0);
+        return (preview, async token => TargetCompletion(await _service.CreateTargetAsync(draft, token), goal.Id));
     }
 
-    private async Task<(AgentWritePlan Plan, Func<CancellationToken, Task<bool>> Commit)?> PrepareUpdateTargetAsync(
+    private async Task<(AgentWritePlan Plan, Func<CancellationToken, Task<AgentWriteCompletion>> Commit)?> PrepareUpdateTargetAsync(
         ChatUpdateSavingsTargetRequest request, CancellationToken ct)
     {
         var goal = (await _service.GetGoalsForApprovalAsync(ct)).SingleOrDefault(item => Active(item) && item.Targets.Any(target => target.Id == request.TargetId));
@@ -222,10 +235,10 @@ public sealed class SavingsToolProvider : IAgentToolProvider
              $"Amount: {Rand(target.TargetAmount)} → {Rand(draft.TargetAmount)}.",
              $"Month: {Month(target.TargetDate)} → {Month(date)}.", "No funds are moved."],
             Fingerprint(new { Goal = goal, Target = target, Request = draft }));
-        return (preview, async token => (await _service.UpdateTargetAsync(target.Id, draft, token)).Id == target.Id);
+        return (preview, async token => TargetCompletion(await _service.UpdateTargetAsync(target.Id, draft, token), goal.Id, target.Id));
     }
 
-    private async Task<(AgentWritePlan Plan, Func<CancellationToken, Task<bool>> Commit)?> PrepareDeleteTargetAsync(
+    private async Task<(AgentWritePlan Plan, Func<CancellationToken, Task<AgentWriteCompletion>> Commit)?> PrepareDeleteTargetAsync(
         int id, CancellationToken ct)
     {
         var goal = (await _service.GetGoalsForApprovalAsync(ct)).SingleOrDefault(item => Active(item) && item.Targets.Any(target => target.Id == id));
@@ -242,11 +255,11 @@ public sealed class SavingsToolProvider : IAgentToolProvider
         return (preview, async token =>
         {
             await _service.DeleteTargetAsync(id, token);
-            return true;
+            return new AgentWriteCompletion(true);
         });
     }
 
-    private async Task<(AgentWritePlan Plan, Func<CancellationToken, Task<bool>> Commit)?> PrepareAllocationAsync(
+    private async Task<(AgentWritePlan Plan, Func<CancellationToken, Task<AgentWriteCompletion>> Commit)?> PrepareAllocationAsync(
         ChatSavingsAllocationRequest request, CancellationToken ct)
     {
         if (!ValidAmount(request.Amount))
@@ -272,7 +285,9 @@ public sealed class SavingsToolProvider : IAgentToolProvider
         return (preview, async token =>
         {
             var saved = await _service.CommitApprovedAllocationAsync(goal.Id, draft, token);
-            return saved.Id == goal.Id && saved.Targets.SingleOrDefault(item => item.Id == target.Id)?.SavedAmount == target.SavedAmount + request.Amount;
+            var updated = saved.Targets.SingleOrDefault(item => item.Id == target.Id);
+            return saved.Id == goal.Id && updated is not null && updated.SavedAmount == target.SavedAmount + request.Amount
+                ? TargetCompletion(updated, goal.Id, target.Id) : new AgentWriteCompletion(false);
         });
     }
 

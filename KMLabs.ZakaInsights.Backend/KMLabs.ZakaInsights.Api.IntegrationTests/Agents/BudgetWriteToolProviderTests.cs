@@ -4,6 +4,7 @@ using KMLabs.ZakaInsights.Agents.Permissions;
 using KMLabs.ZakaInsights.Agents.Tools;
 using KMLabs.ZakaInsights.Application.Interfaces;
 using KMLabs.ZakaInsights.DTOs.Budgets;
+using KMLabs.ZakaInsights.DTOs.Agent;
 using Microsoft.Extensions.AI;
 using NSubstitute;
 
@@ -60,7 +61,13 @@ public sealed class BudgetWriteToolProviderTests
         Assert.That(proposal?.ManualOnly, Is.True);
         Assert.That(proposal?.Changes, Does.Contain("Total: R1,234.50"));
         await budgets.DidNotReceive().CreateBudgetAsync(Arg.Any<CreateBudgetRequest>(), Arg.Any<CancellationToken>());
-        Assert.That(await tool.WriteContract.CommitAsync(args, proposal!.StateToken, CancellationToken.None), Is.True);
+        var committed = await tool.WriteContract.CommitWithRecordAsync!(args, proposal!.StateToken, CancellationToken.None);
+        Assert.Multiple(() =>
+        {
+            Assert.That(committed.Applied, Is.True);
+            Assert.That(committed.Destination, Is.EqualTo(new FinancialChatRecordDestination(
+                FinancialChatRecordKind.BudgetPeriod, 7, Period: DateOnly.FromDateTime(BudgetMonth))));
+        });
         await budgets.Received(1).CreateBudgetAsync(new CreateBudgetRequest(1234.50m, 25, BudgetMonth, BudgetMonth, true), Arg.Any<CancellationToken>());
     }
 
@@ -90,7 +97,12 @@ public sealed class BudgetWriteToolProviderTests
         var proposal = await tool.PrepareAsync(args, CancellationToken.None);
         snapshots.ReadBudgetsForApprovalAsync(Arg.Any<CancellationToken>()).Returns(new[] { Period(7) });
 
-        Assert.That(await tool.CommitAsync(args, proposal!.StateToken, CancellationToken.None), Is.False);
+        var committed = await tool.CommitWithRecordAsync!(args, proposal!.StateToken, CancellationToken.None);
+        Assert.Multiple(() =>
+        {
+            Assert.That(committed.Applied, Is.False);
+            Assert.That(committed.Destination, Is.Null);
+        });
         await budgets.DidNotReceive().CreateBudgetAsync(Arg.Any<CreateBudgetRequest>(), Arg.Any<CancellationToken>());
     }
 

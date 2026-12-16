@@ -223,7 +223,13 @@ namespace KMLabs.ZakaInsights.Api.Controllers
                 }
             }
 
-            return Ok(await approvals.DecideAsync(approvalId, request, ct));
+            var outcome = await approvals.DecideAsync(approvalId, request, ct);
+            if (outcome.Status == "applied" && outcome.Destination is { IsValid: true } destination)
+            {
+                await RetainWriteOutcomeAsync(request.SessionId, [destination], "Change applied.", ct);
+            }
+
+            return Ok(outcome);
         }
 
         /// <summary>Consumes one explicit decision on an immutable group of owned pending writes.</summary>
@@ -258,7 +264,36 @@ namespace KMLabs.ZakaInsights.Api.Controllers
                 }
             }
 
-            return Ok(await approvals.DecideGroupAsync(groupId, request, ct));
+            var outcome = await approvals.DecideGroupAsync(groupId, request, ct);
+            var destinations = outcome.Items.Where(item => item.Status == "applied")
+                .Select(item => item.Destination).OfType<FinancialChatRecordDestination>()
+                .Where(destination => destination.IsValid).Distinct().ToArray();
+            if (destinations.Length > 0)
+            {
+                await RetainWriteOutcomeAsync(request.SessionId, destinations, "Confirmed changes.", ct);
+            }
+
+            return Ok(outcome);
+        }
+
+        private async Task RetainWriteOutcomeAsync(string sessionId, IReadOnlyList<FinancialChatRecordDestination> destinations,
+            string summary, CancellationToken ct)
+        {
+            if (!_chatHistoryService.PersistentStorageEnabled)
+            {
+                return;
+            }
+
+            try
+            {
+                await _chatHistoryService.AppendAssistantTranscriptAsync(_currentUser.UserId, sessionId,
+                    new FinancialChatResponse { Summary = summary, WriteDestinations = destinations }, ct);
+            }
+            catch (Exception exception)
+            {
+                // The business mutation is already committed. Do not misreport it or encourage retries.
+                _logger.LogWarning(exception, "Could not retain a confirmed Financial Chat record destination.");
+            }
         }
 
         /// <summary>
