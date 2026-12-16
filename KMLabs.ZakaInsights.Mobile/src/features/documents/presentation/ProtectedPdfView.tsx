@@ -17,8 +17,8 @@ import { openNativePdf } from '../services/nativePdfActions';
 
 type PdfState = { kind: 'ready'; data: ArrayBuffer } | { kind: 'missing' | 'password' | 'denied' };
 
-export function ProtectedPdfView({ scope, title, subtitle, passwordClient, read, onBack }: {
-  scope: string; title: string; subtitle?: string; passwordClient: IUploadsApiClient;
+export function ProtectedPdfView({ scope, title, subtitle, fileName, passwordClient, read, onBack }: {
+  scope: string; title: string; subtitle?: string; fileName?: string; passwordClient: IUploadsApiClient;
   read: (signal: AbortSignal) => Promise<ArrayBuffer | null>; onBack: () => void;
 }) {
   const [password, setPassword] = useState(false);
@@ -50,7 +50,7 @@ export function ProtectedPdfView({ scope, title, subtitle, passwordClient, read,
     setBusy(action);
     setError(undefined);
     try {
-      const outcome = await openNativePdf(state.data.data, action);
+      const outcome = await openNativePdf(state.data.data, action, fileName);
       if (outcome !== 'opened') setError(action === 'preview' ? 'Couldn’t open a PDF viewer. Try Download / share to open or save the file.'
         : 'Couldn’t share this PDF. Check whether file sharing is available on this device.');
     } catch {

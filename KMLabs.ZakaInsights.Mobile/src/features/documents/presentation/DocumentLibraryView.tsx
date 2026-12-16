@@ -1,3 +1,5 @@
+import { SheetAction } from '../../../shared/components/SheetAction';
+import { documentPdfPath } from '../viewmodels/documentPdf';
 import { useCallback, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Panel } from '../../../shared/components/Panel';
@@ -23,6 +25,7 @@ interface DocumentLibraryViewProps {
   client: DocumentLibraryClient;
   passwordClient: IUploadsApiClient;
   onBack: () => void;
+  onOpen: (document: LibraryDocument) => void;
 }
 
 type LibraryState = { kind: 'password' | 'security-error' }
@@ -34,7 +37,7 @@ const groups: { value: LibraryDocumentGroup; label: string; empty: string }[] = 
   { value: 'statements', label: 'Statements', empty: 'No retained statements' },
 ];
 
-export function DocumentLibraryView({ client, passwordClient, onBack }: DocumentLibraryViewProps) {
+export function DocumentLibraryView({ client, passwordClient, onBack, onOpen }: DocumentLibraryViewProps) {
   const { colors } = useAppTheme();
   const [group, setGroup] = useState<LibraryDocumentGroup>('budgets');
   const [query, setQuery] = useState('');
@@ -78,6 +81,8 @@ export function DocumentLibraryView({ client, passwordClient, onBack }: Document
               <Text accessibilityRole="header" style={[typography.contentHeading, { color: colors.text }]}>{doc.name}</Text>
               <Text style={[typography.body, { color: colors.muted }]}>{doc.description}</Text>
               <Text style={[typography.caption, { color: colors.muted }]}>{doc.fileName}</Text>
+              {documentPdfPath(doc) ? <SheetAction icon="receipt" label="Open PDF" onPress={() => onOpen(doc)} /> :
+                <FeedbackNotice title="PDF unavailable" tone="info" compact />}
             </Panel>)}
           </> : null}
         </View>

@@ -1,17 +1,20 @@
-import { File, Paths } from 'expo-file-system';
+import { pdfExportName } from '../viewmodels/documentPdf';
+import { Directory, File, Paths } from 'expo-file-system';
 import { getContentUriAsync } from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
 import { Platform } from 'react-native';
 
-export async function openNativePdf(bytes: ArrayBuffer, action: 'preview' | 'share'): Promise<'opened' | 'unavailable' | 'failed'> {
+export async function openNativePdf(bytes: ArrayBuffer, action: 'preview' | 'share', name?: string): Promise<'opened' | 'unavailable' | 'failed'> {
   if (Platform.OS === 'web') return 'unavailable';
   if ((action === 'share' || Platform.OS !== 'android') && !(await Sharing.isAvailableAsync())) return 'unavailable';
-  let file: File | undefined;
+  let directory: Directory | undefined;
   let owned = false;
   try {
-    file = new File(Paths.cache, 'ZakaInsights-' + Date.now() + '-' + Math.random().toString(36).slice(2) + '.pdf');
-    file.create({ overwrite: false });
+    directory = new Directory(Paths.cache, 'zaka-document-' + Date.now() + '-' + Math.random().toString(36).slice(2));
+    directory.create({ idempotent: false });
     owned = true;
+    const file = new File(directory, pdfExportName(name));
+    file.create({ overwrite: false });
     file.write(new Uint8Array(bytes));
     if (action === 'preview' && Platform.OS === 'android') {
       const uri = await getContentUriAsync(file.uri);
@@ -24,8 +27,8 @@ export async function openNativePdf(bytes: ArrayBuffer, action: 'preview' | 'sha
   } catch {
     return 'failed';
   } finally {
-    if (owned && file?.exists) {
-      try { file.delete(); } catch { /* Cache cleanup is best effort. */ }
+    if (owned && directory?.exists) {
+      try { directory.delete(); } catch { /* Cache cleanup is best effort. */ }
     }
   }
 }
