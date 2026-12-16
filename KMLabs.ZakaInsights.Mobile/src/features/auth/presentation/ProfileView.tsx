@@ -1,3 +1,4 @@
+import { ConfirmationSheet } from '../../../shared/components/ConfirmationSheet';
 import { usePreventRemove } from '@react-navigation/native';
 import { useCallback, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
@@ -25,10 +26,11 @@ import { useSignOutConfirmation } from './SignOutConfirmationProvider';
 interface ProfileViewProps {
   client: ProfileApiClient;
   onBack: () => void;
+  onAccountDeleted: () => Promise<void>;
   onProfileSaved: (profile: AuthProfile) => void;
 }
 
-export function ProfileView({ client, onBack, onProfileSaved }: ProfileViewProps) {
+export function ProfileView({ client, onBack, onProfileSaved, onAccountDeleted }: ProfileViewProps) {
   const { colors } = useAppTheme();
   const signOut = useSignOutConfirmation();
   const load = useCallback((signal: AbortSignal) => client.getProfile(signal), [client]);
@@ -39,6 +41,8 @@ export function ProfileView({ client, onBack, onProfileSaved }: ProfileViewProps
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState<string>();
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [deleteFailed, setDeleteFailed] = useState(false);
   const flight = useRef(false);
   usePreventRemove(busy, () => {});
 
@@ -68,6 +72,22 @@ export function ProfileView({ client, onBack, onProfileSaved }: ProfileViewProps
     }
   }
 
+  async function deleteAccount() {
+    if (flight.current) return;
+    flight.current = true;
+    setBusy(true);
+    setDeleteFailed(false);
+    try {
+      await client.deleteAccount(new AbortController().signal);
+      await onAccountDeleted();
+    } catch {
+      setDeleteFailed(true);
+    } finally {
+      flight.current = false;
+      setBusy(false);
+    }
+  }
+
   const profile = state.data;
   return (
     <Screen backdrop="home" header={<ScreenHeader title="Profile" subtitle="Your account information" onBack={busy ? undefined : onBack} />}
@@ -89,8 +109,18 @@ export function ProfileView({ client, onBack, onProfileSaved }: ProfileViewProps
             }} />
           </> : null}
         </LoadBoundary>
-        <ActionButton label="Sign out" variant="secondary" onPress={signOut} />
+        {profile ? <ActionButton label="Delete account" variant="danger" disabled={busy} onPress={() => { setDeleteFailed(false); setDeleteOpen(true); }} /> : null}
+        <ActionButton disabled={busy} label="Sign out" variant="secondary" onPress={signOut} />
       </View>
+      <ConfirmationSheet visible={deleteOpen} title="Delete your account?" subtitle="This can’t be undone."
+        confirmLabel={deleteFailed ? 'Retry deletion' : 'Delete account'} danger busy={busy}
+        onCancel={() => { if (!flight.current) setDeleteOpen(false); }} onConfirm={() => { void deleteAccount(); }}>
+        <FeedbackNotice title="This permanently removes your ZakaInsights account"
+          message="It removes account access and associated data, including imported bank records, budgets and savings data. Files you downloaded separately stay on your device."
+          tone="warning" />
+        {busy ? <FeedbackNotice title="Deleting account…" message="Please wait. This may take a moment." tone="info" /> : null}
+        {deleteFailed ? <FeedbackNotice title="Couldn’t confirm deletion" message="Your session hasn’t been cleared. Check your connection before trying again." /> : null}
+      </ConfirmationSheet>
       {draft && profile ? <BottomSheet visible title="Edit profile" subtitle="Your email address can’t be changed here."
         dismissible={!busy} onClose={close} footer={<ConfirmationActions confirmLabel="Save profile" confirmDisabled={!profileUpdate(draft)}
           busy={busy} onCancel={close} onConfirm={() => void save()} />}>
