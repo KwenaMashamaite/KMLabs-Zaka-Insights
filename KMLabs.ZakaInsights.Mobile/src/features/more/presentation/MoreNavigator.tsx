@@ -1,3 +1,5 @@
+import { PersonalAccessTokensView } from '../../settings/presentation/PersonalAccessTokensView';
+import { PersonalAccessTokenClient } from '../../settings/services/PersonalAccessTokenClient';
 import { CombinedCreditView } from '../../accounts/presentation/CombinedCreditView';
 import { AccountDetailView } from '../../accounts/presentation/AccountDetailView';
 import { AccountDetailsClient } from '../../accounts/services/AccountDetailsClient';
@@ -45,9 +47,9 @@ interface MoreNavigatorProps {
 
 export function MoreNavigator({ session, onProfileSaved }: MoreNavigatorProps) {
   const [insightsScope, setInsightsScope] = useState<TransactionFilterState>();
-  const { settingsClient, reportsClient, budgetClient, accountsClient, profileClient, passwordClient, chatClient, documentClient, creditClient, accountDetailsClient } = useMemo(() => {
+  const { settingsClient, reportsClient, budgetClient, accountsClient, profileClient, passwordClient, chatClient, documentClient, creditClient, accountDetailsClient, tokenClient } = useMemo(() => {
     const http = createAuthenticatedApiHttpClient(session.accessToken);
-    return { settingsClient: new SettingsReadClient(http), reportsClient: new BudgetReportsClient(http), budgetClient: new BudgetsApiClient(http), accountsClient: new TransactionsApiClient(http), profileClient: new ProfileApiClient(http, session.profile.id), passwordClient: new UploadsApiClient(http), chatClient: new FinancialChatClient(http), documentClient: new DocumentLibraryClient(http), accountDetailsClient: new AccountDetailsClient(http), creditClient: new CreditUtilizationClient(http) };
+    return { settingsClient: new SettingsReadClient(http), reportsClient: new BudgetReportsClient(http), budgetClient: new BudgetsApiClient(http), accountsClient: new TransactionsApiClient(http), profileClient: new ProfileApiClient(http, session.profile.id), passwordClient: new UploadsApiClient(http), chatClient: new FinancialChatClient(http), documentClient: new DocumentLibraryClient(http), tokenClient: new PersonalAccessTokenClient(http), accountDetailsClient: new AccountDetailsClient(http), creditClient: new CreditUtilizationClient(http) };
   }, [session.accessToken, session.profile.id]);
   const reducedMotion = useReducedMotion();
   return (
@@ -90,7 +92,8 @@ export function MoreNavigator({ session, onProfileSaved }: MoreNavigatorProps) {
         onOpen={(id, featureNames) => navigation.navigate('SettingsSection', { id, featureNames })} />}</Stack.Screen>
       <Stack.Screen name="SettingsSection">{({ navigation, route }) => <SettingsSection client={settingsClient}
         id={route.params.id} featureNames={route.params.featureNames} onBack={navigation.goBack}
-        onEdit={(id) => navigation.navigate('SettingsEditor', { id })} />}</Stack.Screen>
+        onEdit={(id) => navigation.navigate('SettingsEditor', { id })} onTokenAccess={() => navigation.navigate('PersonalAccessTokens')} />}</Stack.Screen>
+      <Stack.Screen name="PersonalAccessTokens">{({ navigation }) => <PersonalAccessTokensView client={tokenClient} onBack={navigation.goBack} />}</Stack.Screen>
       <Stack.Screen name="SettingsEditor">{({ navigation, route }) => <SettingsEditor client={settingsClient}
         definition={settingsEditors[route.params.id]} onBack={navigation.goBack} />}</Stack.Screen>
       <Stack.Screen name="InsightsScope">{({ navigation, route }) => (
