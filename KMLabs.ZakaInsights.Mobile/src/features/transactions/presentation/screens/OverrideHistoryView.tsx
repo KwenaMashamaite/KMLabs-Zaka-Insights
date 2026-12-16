@@ -1,3 +1,4 @@
+import { TransactionMatchPanel } from '../components/TransactionMatchPanel';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { StyleSheet, Text, View } from 'react-native';
 import { ActionButton } from '../../../../shared/components/ActionButton';
@@ -43,7 +44,7 @@ export function OverrideHistoryView({ client, navigation, transaction }: Overrid
       refreshControl={refreshControl}
     >
       <View style={styles.content}>
-        <Panel style={styles.summary}>
+        <TransactionMatchPanel transaction={transaction} style={styles.summary}>
           <View style={styles.summaryRow}>
             <Text style={[styles.name, { color: colors.text }]}>{name}</Text>
             <Text style={[typography.contentHeading, { color: transactionAmountColor(amount.direction, colors) }]}>{signedAmount}</Text>
@@ -51,7 +52,7 @@ export function OverrideHistoryView({ client, navigation, transaction }: Overrid
           <Text style={[typography.caption, { color: colors.muted }]}>
             {[formatDate(transaction.date), transaction.provider, ledgerAccountSuffix(transaction.accountNumber)].filter(Boolean).join(' · ')}
           </Text>
-        </Panel>
+        </TransactionMatchPanel>
 
         <LoadBoundary state={state} loadingLabel="Loading override history" failureTitle="Couldn’t load history"
           empty={entries.length === 0} emptyTitle="No override history"

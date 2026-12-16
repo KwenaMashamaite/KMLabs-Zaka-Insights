@@ -1,4 +1,4 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import { useAppTheme } from '../../theme/AppThemeProvider';
 import { radius, spacing, typography } from '../../theme/layoutTokens';
 import { ControlIcon, ControlIconName } from './ControlIcon';
@@ -8,10 +8,11 @@ interface SheetActionProps {
   label: string;
   hint?: string;
   value?: { label: string; color: string };
+  style?: StyleProp<ViewStyle>;
   onPress: () => void;
 }
 
-export function SheetAction({ icon, label, hint, value, onPress }: SheetActionProps) {
+export function SheetAction({ icon, label, hint, value, style, onPress }: SheetActionProps) {
   const { colors } = useAppTheme();
 
   return (
@@ -23,6 +24,8 @@ export function SheetAction({ icon, label, hint, value, onPress }: SheetActionPr
       style={({ pressed }) => [
         styles.row,
         { backgroundColor: pressed ? colors.surfaceRaised : colors.surface, borderColor: colors.softBorder },
+        style,
+        pressed && style && styles.pressed,
       ]}
     >
       <View style={[styles.icon, { backgroundColor: colors.surfaceRaised }]}>
@@ -44,6 +47,7 @@ const styles = StyleSheet.create({
     gap: spacing.md, marginBottom: spacing.xs, minHeight: 56,
     paddingHorizontal: spacing.md, paddingVertical: spacing.sm,
   },
+  pressed: { opacity: 0.78 },
   icon: { alignItems: 'center', borderRadius: radius.sm, height: 36, justifyContent: 'center', width: 36 },
   copy: { flex: 1 },
   label: { ...typography.bodyLarge, fontWeight: '800' },

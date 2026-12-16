@@ -9,6 +9,7 @@ import { SearchField } from '../../../../shared/components/SearchField';
 import { SelectablePanel } from '../../../../shared/components/SelectablePanel';
 import { SelectField } from '../../../../shared/components/SelectField';
 import { SegmentedTabs } from '../../../../shared/components/SegmentedTabs';
+import { TransactionSheetAction } from '../components/TransactionSheetAction';
 import { SheetAction } from '../../../../shared/components/SheetAction';
 import { TextField } from '../../../../shared/components/TextField';
 import { FeedbackNotice, loadFailureCopy } from '../../../../shared/feedback/FeedbackNotice';
@@ -168,7 +169,7 @@ export function PersonalTransferForm({ client, rule, onBack, onSaved }: Personal
             else setDestination(transferAccountKey(account));
             invalidateExamples(); setPicker(undefined);
           }} />
-        )) : visibleExamples.map((item) => <SheetAction key={item.id} label={item.description}
+        )) : visibleExamples.map((item) => <TransactionSheetAction transaction={item} key={item.id} label={item.description}
           hint={item.category + ' · ' + formatDate(item.date)} icon="receipt" onPress={() => {
             if (picker === 'out') setOut(item.id); else setIn(item.id);
             setPicker(undefined);
