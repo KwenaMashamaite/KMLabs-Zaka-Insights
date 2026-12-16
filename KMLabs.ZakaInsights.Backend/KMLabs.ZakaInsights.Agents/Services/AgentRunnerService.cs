@@ -61,19 +61,6 @@ namespace KMLabs.ZakaInsights.Agents.Services
                 sessionId ?? "(new)",
                 isNewSession);
 
-            var agent = await _agentFactory.CreateAsync(ct);
-            var session = await agent.CreateSessionAsync(cancellationToken: ct);
-            var userId = _currentUser.UserId;
-
-            if (!isNewSession && await _historyProvider.RestoreSessionAsync(session, sessionId!, userId, ct))
-            {
-                _logger.LogDebug("Restoring existing session {SessionId}.", sessionId);
-            }
-            else
-            {
-                await _historyProvider.StartSessionAsync(session, userId, ct);
-            }
-
             _logger.LogDebug(
                 "Sending message to agent. MessageLength={Length} ImageCount={ImageCount}",
                 message.Length,
@@ -100,6 +87,19 @@ namespace KMLabs.ZakaInsights.Agents.Services
             }
 
             var userMessage = new ChatMessage(ChatRole.User, contents);
+
+            var agent = await _agentFactory.CreateAsync(userMessage, ct);
+            var session = await agent.CreateSessionAsync(cancellationToken: ct);
+            var userId = _currentUser.UserId;
+
+            if (!isNewSession && await _historyProvider.RestoreSessionAsync(session, sessionId!, userId, ct))
+            {
+                _logger.LogDebug("Restoring existing session {SessionId}.", sessionId);
+            }
+            else
+            {
+                await _historyProvider.StartSessionAsync(session, userId, ct);
+            }
 
             await _activity.ReportAsync(FinancialChatActivityStage.Working, ct);
             var result = await agent.RunAsync<FinancialChatResponse>(

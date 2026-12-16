@@ -14,6 +14,12 @@ public interface IAgentChatClientFactory
     IChatClient Create();
 
     /// <summary>
+    /// Creates an interactive coordinator client without SDK-level retries. The turn owns recovery.
+    /// </summary>
+    /// <returns>A provider client with one attempt per inference call.</returns>
+    IChatClient CreateInteractive();
+
+    /// <summary>
     /// Creates a Responses API chat client capable of invoking provider-hosted tools such as web search.
     /// </summary>
     /// <returns>A configured chat client for an agent that requires hosted tools.</returns>

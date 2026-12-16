@@ -1,3 +1,4 @@
+using KMLabs.ZakaInsights.Agents.Clients;
 using KMLabs.ZakaInsights.Agents.History;
 using KMLabs.ZakaInsights.Agents.Interfaces;
 using KMLabs.ZakaInsights.Agents.Options;
@@ -37,6 +38,7 @@ public sealed class ZakaInsightsAgentFactory
     private readonly SessionChatHistoryProvider _historyProvider;
     private readonly ILogger<ZakaInsightsAgentFactory> _logger;
     private readonly ILoggerFactory _loggerFactory;
+    private readonly TimeProvider _timeProvider;
     private readonly IServiceProvider _serviceProvider;
 
     /// <summary>
@@ -51,6 +53,7 @@ public sealed class ZakaInsightsAgentFactory
     /// <param name="userSettingsService">The service used to enforce the user's optional AI capabilities.</param>
     /// <param name="historyProvider">The provider that restores and persists customer conversation history.</param>
     /// <param name="logger">The logger used for coordinator construction diagnostics.</param>
+    /// <param name="timeProvider">Provides the interactive recovery backoff timer.</param>
     /// <param name="loggerFactory">The logger factory supplied to the Agent Framework pipeline.</param>
     /// <param name="serviceProvider">The scoped services available to agent middleware.</param>
     public ZakaInsightsAgentFactory(
@@ -63,6 +66,7 @@ public sealed class ZakaInsightsAgentFactory
         IUserSettingsService userSettingsService,
         SessionChatHistoryProvider historyProvider,
         ILogger<ZakaInsightsAgentFactory> logger,
+        TimeProvider timeProvider,
         ILoggerFactory loggerFactory,
         IServiceProvider serviceProvider)
     {
@@ -76,15 +80,17 @@ public sealed class ZakaInsightsAgentFactory
         _historyProvider = historyProvider;
         _logger = logger;
         _loggerFactory = loggerFactory;
+        _timeProvider = timeProvider;
         _serviceProvider = serviceProvider;
     }
 
     /// <summary>
     /// Builds the coordinator with the data specialist and each optional specialist enabled by the user.
     /// </summary>
+    /// <param name="activeUserMessage">The actual first message of the interactive user turn.</param>
     /// <param name="ct">Stops the user-preference lookup when cancellation is requested.</param>
     /// <returns>A configured customer-facing agent for the current authenticated scope.</returns>
-    public async Task<ChatClientAgent> CreateAsync(CancellationToken ct = default)
+    public async Task<ChatClientAgent> CreateAsync(ChatMessage activeUserMessage, CancellationToken ct = default)
     {
         var financialAdvisorEnabled = await _userSettingsService.IsFinancialAdvisorEnabledAsync(ct);
         var externalResearchEnabled = await _userSettingsService.IsExternalResearchEnabledAsync(ct);
@@ -134,7 +140,9 @@ public sealed class ZakaInsightsAgentFactory
 
         var effectiveInstructions = $"{Instructions}\n\n{financialGuidanceInstructions}\n\n{externalResearchInstructions}";
 
-        return _chatClientFactory.Create().AsAIAgent(
+        var chatClient = new RecoveringFinancialChatClient(
+            _chatClientFactory.CreateInteractive(), activeUserMessage, _timeProvider, _logger);
+        return chatClient.AsAIAgent(
             new ChatClientAgentOptions
             {
                 Name = "ZakaInsightsAgent",
