@@ -8,5 +8,6 @@ namespace KMLabs.ZakaInsights.DTOs.Settings;
 /// <param name="SubAreaLabel">The parent sub-area display name.</param>
 /// <param name="Label">The operation's user-facing explanation.</param>
 /// <param name="Allowed">Whether current policy and saved selections grant this operation.</param>
+/// <param name="Kind">The exact operation kind: read, create, update or delete.</param>
 public sealed record AgentToolPermissionOperation(
-    string Key, string Capability, string CapabilityLabel, string SubArea, string SubAreaLabel, string Label, bool Allowed);
+    string Key, string Capability, string CapabilityLabel, string SubArea, string SubAreaLabel, string Label, bool Allowed, string Kind = "read");

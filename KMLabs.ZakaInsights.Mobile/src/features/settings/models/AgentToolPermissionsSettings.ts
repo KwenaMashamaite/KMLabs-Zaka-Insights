@@ -6,9 +6,11 @@ export interface AgentToolPermissionOperation {
   subAreaLabel: string;
   label: string;
   allowed: boolean;
+  kind: 'read' | 'create' | 'update' | 'delete';
 }
 
 export interface AgentToolPermissionsSettings {
   disabledScopes: string[];
+  enabledWriteOperations: string[];
   operations: AgentToolPermissionOperation[];
 }

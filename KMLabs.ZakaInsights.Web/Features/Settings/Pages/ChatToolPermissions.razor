@@ -6,7 +6,7 @@
     <div class="settings-row">
         <div>
             <strong>Financial Chat tool permissions</strong>
-            <span>Choose which parts of your financial data Chat can read. These permissions don’t enable changes to your data.</span>
+            <span>Only supported operations appear here. Create, update and delete require separate opt-ins.</span>
         </div>
     </div>
     @if (_loading)
@@ -31,8 +31,8 @@
                             @foreach (var operation in group)
                             {
                                 <MudSwitch T="bool" Color="Color.Primary" Label="@operation.Label"
-                                           Value="@(Enabled(area.Key) && Enabled(group.Key) && Enabled(operation.Key))"
-                                           ValueChanged="@(value => SaveAsync(operation.Key, value))"
+                                           Value="@(Enabled(area.Key) && Enabled(group.Key) && OperationEnabled(operation))"
+                                           ValueChanged="@(value => SaveAsync(operation.Key, value, operation.Kind != "read"))"
                                            Disabled="@(_saving || !Enabled(area.Key) || !Enabled(group.Key))" />
                                 @if (Enabled(operation.Key) && Enabled(group.Key) && Enabled(area.Key) && !operation.Allowed)
                                 {
@@ -69,6 +69,12 @@
         return _settings?.DisabledScopes.Contains(key, StringComparer.Ordinal) == false;
     }
 
+    private bool OperationEnabled(AgentToolPermissionOperation operation)
+    {
+        return Enabled(operation.Key) && (operation.Kind == "read" ||
+            _settings?.EnabledWriteOperations.Contains(operation.Key, StringComparer.Ordinal) == true);
+    }
+
     private async Task LoadAsync()
     {
         if (_loading || _saving)
@@ -92,7 +98,7 @@
         }
     }
 
-    private async Task SaveAsync(string key, bool enabled)
+    private async Task SaveAsync(string key, bool enabled, bool isWrite = false)
     {
         if (_loading || _saving || _settings is null)
         {
@@ -104,9 +110,18 @@
         try
         {
             var denied = _settings.DisabledScopes.ToHashSet(StringComparer.Ordinal);
+            var writes = _settings.EnabledWriteOperations.ToHashSet(StringComparer.Ordinal);
             if (enabled)
             {
                 denied.Remove(key);
+                if (isWrite)
+                {
+                    writes.Add(key);
+                }
+            }
+            else if (isWrite)
+            {
+                writes.Remove(key);
             }
             else
             {
@@ -114,7 +129,7 @@
             }
 
             _settings = await Client.PutAsync<UpdateAgentToolPermissionsRequest, AgentToolPermissionsSettings>(
-                Endpoint, new UpdateAgentToolPermissionsRequest { DisabledScopes = denied.ToArray() });
+                Endpoint, new UpdateAgentToolPermissionsRequest { DisabledScopes = denied.ToArray(), EnabledWriteOperations = writes.ToArray() });
         }
         catch
         {

@@ -1,12 +1,13 @@
 using System.Collections.Frozen;
 using KMLabs.ZakaInsights.DTOs.Settings;
+using KMLabs.ZakaInsights.Agents.Tools;
 
 namespace KMLabs.ZakaInsights.Agents.Permissions;
 
-/// <summary>Lists supported Financial Chat read operations and the user-facing control hierarchy.</summary>
-public static class AgentCapabilityCatalog
+/// <summary>Lists supported Financial Chat operations and the user-facing control hierarchy.</summary>
+public sealed class AgentCapabilityCatalog
 {
-    private static readonly FrozenDictionary<string, AgentToolPermissionOperation> Entries = new AgentToolPermissionOperation[]
+    private static readonly FrozenDictionary<string, AgentToolPermissionOperation> DefaultEntries = new AgentToolPermissionOperation[]
     {
         new("accounts/credit/utilization", "accounts", "Accounts", "accounts/credit", "Credit utilization", "Credit utilization and targets", false),
         new("accounts/portfolio/list", "accounts", "Accounts", "accounts/portfolio", "Portfolio", "Imported accounts and balances", false),
@@ -41,7 +42,7 @@ public static class AgentCapabilityCatalog
         new("transactions/rules/transfers", "transactions", "Transactions", "transactions/rules", "Rules", "Custom transfer rules", false),
     }.ToFrozenDictionary(operation => operation.Key, StringComparer.Ordinal);
 
-    private static readonly FrozenDictionary<string, string[]> Required = new Dictionary<string, string[]>(StringComparer.Ordinal)
+    private static readonly FrozenDictionary<string, string[]> DefaultRequired = new Dictionary<string, string[]>(StringComparer.Ordinal)
     {
         ["budgets/items/compare"] = ["transactions/activity/summaries"],
         ["budgets/periods/income"] = ["salary/payslips/list", "salary/payslips/view"],
@@ -57,14 +58,55 @@ public static class AgentCapabilityCatalog
         ["savings/goals/history"] = ["savings/goals/view"],
     }.ToFrozenDictionary(StringComparer.Ordinal);
 
+    private readonly FrozenDictionary<string, AgentToolPermissionOperation> _entries;
+    private readonly FrozenDictionary<string, string[]> _required;
+
+    /// <summary>Creates the production catalog with the Financial Chat tools registered today.</summary>
+    public AgentCapabilityCatalog()
+    {
+        _entries = DefaultEntries;
+        _required = DefaultRequired;
+    }
+
+    /// <summary>Creates a catalog from explicit operations and secondary requirements.</summary>
+    /// <param name="operations">The supported operations, each with its exact kind.</param>
+    /// <param name="requirements">Optional per-operation secondary keys.</param>
+    public AgentCapabilityCatalog(IEnumerable<AgentToolPermissionOperation> operations,
+        IReadOnlyDictionary<string, string[]>? requirements = null)
+    {
+        _entries = operations.ToFrozenDictionary(operation => operation.Key, StringComparer.Ordinal);
+        _required = (requirements ?? new Dictionary<string, string[]>())
+            .ToFrozenDictionary(pair => pair.Key, pair => pair.Value.ToArray(), StringComparer.Ordinal);
+    }
+
+    /// <summary>Gets the exact supported kind for an operation or null when unregistered or invalid.</summary>
+    /// <param name="key">One catalog operation key.</param>
+    /// <returns>The authorized kind registered in the catalog, never inferred from function metadata.</returns>
+    public AgentToolKind? GetKind(string key)
+    {
+        if (!_entries.TryGetValue(key, out var operation))
+        {
+            return null;
+        }
+
+        return operation.Kind switch
+        {
+            "read" => AgentToolKind.Read,
+            "create" => AgentToolKind.Create,
+            "update" => AgentToolKind.Update,
+            "delete" => AgentToolKind.Delete,
+            _ => null
+        };
+    }
+
     /// <summary>Gets the stable secondary permissions required by a supported catalog operation.</summary>
     /// <param name="key">An operation key.</param>
     /// <returns>Secondary keys or an empty sequence.</returns>
-    public static IEnumerable<string> GetRequirements(string key)
+    public IEnumerable<string> GetRequirements(string key)
     {
-        return Required.TryGetValue(key, out var dependencies) ? dependencies.Select(value => value) : [];
+        return _required.TryGetValue(key, out var dependencies) ? dependencies.Select(value => value) : [];
     }
 
-    /// <summary>Gets the registered supported read operations by their stable key.</summary>
-    public static IReadOnlyDictionary<string, AgentToolPermissionOperation> Operations => Entries;
+    /// <summary>Gets the registered supported operations by their stable key.</summary>
+    public IReadOnlyDictionary<string, AgentToolPermissionOperation> Operations => _entries;
 }

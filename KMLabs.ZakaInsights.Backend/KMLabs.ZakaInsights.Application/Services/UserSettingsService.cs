@@ -168,17 +168,17 @@ namespace KMLabs.ZakaInsights.Application.Services
         }
 
         /// <inheritdoc />
-        public async Task<string?> GetDisabledFinancialToolScopesAsync(CancellationToken ct = default)
+        public async Task<string?> GetFinancialToolPermissionPreferencesAsync(CancellationToken ct = default)
         {
             var userId = _currentUser.UserId;
             return await _settingsDb.UserSettings.AsNoTracking()
                 .Where(settings => settings.UserId == userId)
-                .Select(settings => settings.DisabledFinancialToolScopes)
+                .Select(settings => settings.FinancialToolPermissionPreferences)
                 .FirstOrDefaultAsync(ct);
         }
 
         /// <inheritdoc />
-        public async Task UpdateDisabledFinancialToolScopesAsync(string scopes, CancellationToken ct = default)
+        public async Task UpdateFinancialToolPermissionPreferencesAsync(string scopes, CancellationToken ct = default)
         {
             var userId = _currentUser.UserId;
             var entity = await _settingsDb.UserSettings.FirstOrDefaultAsync(settings => settings.UserId == userId, ct);
@@ -188,7 +188,7 @@ namespace KMLabs.ZakaInsights.Application.Services
                 _settingsDb.UserSettings.Add(entity);
             }
 
-            entity.DisabledFinancialToolScopes = scopes;
+            entity.FinancialToolPermissionPreferences = scopes;
             entity.UpdatedAt = DateTime.UtcNow;
             await _settingsDb.SaveChangesAsync(ct);
         }

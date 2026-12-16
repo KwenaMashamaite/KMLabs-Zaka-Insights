@@ -44,11 +44,12 @@ export class SettingsReadClient {
     return this.get<PreferenceValues>('/api/settings/' + path, signal, values);
   }
 
-  public async getAgentToolPermissions(signal: AbortSignal, disabledScopes?: string[]): Promise<AgentToolPermissionsSettings> {
+  public async getAgentToolPermissions(signal: AbortSignal, disabledScopes?: string[], enabledWriteOperations?: string[]): Promise<AgentToolPermissionsSettings> {
     const result = await this.get<AgentToolPermissionsSettings>('/api/settings/ai/permissions', signal,
-      disabledScopes === undefined ? undefined : { disabledScopes });
+      disabledScopes === undefined ? undefined : { disabledScopes, enabledWriteOperations });
     if (!Array.isArray(result.disabledScopes) || !result.disabledScopes.every((value) => typeof value === 'string')
-      || !Array.isArray(result.operations) || result.operations.some((row) => !row || typeof row.allowed !== 'boolean'
+      || !Array.isArray(result.enabledWriteOperations) || !result.enabledWriteOperations.every((value) => typeof value === 'string')
+      || !Array.isArray(result.operations) || result.operations.some((row) => !row || typeof row.allowed !== 'boolean' || !['read', 'create', 'update', 'delete'].includes(row.kind)
         || [row.key, row.capability, row.capabilityLabel, row.subArea, row.subAreaLabel, row.label].some((value) => typeof value !== 'string' || !value))) {
       throw new Error('Tool permissions were not returned.');
     }

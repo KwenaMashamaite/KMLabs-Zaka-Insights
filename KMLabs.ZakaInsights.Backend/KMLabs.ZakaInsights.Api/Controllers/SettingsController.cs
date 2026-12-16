@@ -328,7 +328,7 @@ namespace KMLabs.ZakaInsights.Api.Controllers
         public async Task<IActionResult> UpdateAgentToolPermissions([FromBody] UpdateAgentToolPermissionsRequest request,
             [FromServices] AgentPermissionService permissions, CancellationToken ct)
         {
-            var settings = await permissions.TryUpdateAsync(request.DisabledScopes, ct);
+            var settings = await permissions.TryUpdateAsync(request.DisabledScopes, request.EnabledWriteOperations, ct);
             if (settings is null)
             {
                 return BadRequest(ApiResponse<AgentToolPermissionsSettings>.ErrorResponse("Choose supported chat permission scopes."));

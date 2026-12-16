@@ -5,6 +5,10 @@ public enum AgentToolKind
 {
     /// <summary>Reads only the current user's data.</summary>
     Read,
-    /// <summary>Changes data; no operations of this kind are currently supported.</summary>
-    Write
+    /// <summary>Creates a new owned record.</summary>
+    Create,
+    /// <summary>Updates an existing owned record.</summary>
+    Update,
+    /// <summary>Deletes an existing owned record.</summary>
+    Delete
 }

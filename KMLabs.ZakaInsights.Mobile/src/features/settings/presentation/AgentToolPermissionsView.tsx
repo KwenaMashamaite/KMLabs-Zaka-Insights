@@ -24,19 +24,24 @@ export function AgentToolPermissionsView({ client, onBack }: { client: SettingsR
   const refresh = () => { if (!request.current) { setError(false); void state.refresh(); } };
   useEffect(() => () => request.current?.abort(), []);
   const disabled = new Set(state.data?.disabledScopes ?? []);
+  const enabledWrites = new Set(state.data?.enabledWriteOperations ?? []);
   const capabilities = group(state.data?.operations ?? [], (operation) => operation.capability);
 
-  async function save(key: string, enabled: boolean) {
+  async function save(key: string, enabled: boolean, isWrite = false) {
     if (request.current || !state.data || state.failure) return;
     const controller = new AbortController();
     request.current = controller;
     setSaving(true);
     setError(false);
     const next = new Set(state.data.disabledScopes);
-    if (enabled) next.delete(key);
+    const writes = new Set(state.data.enabledWriteOperations);
+    if (enabled) {
+      next.delete(key);
+      if (isWrite) writes.add(key);
+    } else if (isWrite) writes.delete(key);
     else next.add(key);
     try {
-      const saved = await client.getAgentToolPermissions(controller.signal, [...next]);
+      const saved = await client.getAgentToolPermissions(controller.signal, [...next], [...writes]);
       if (!controller.signal.aborted) state.updateData(() => saved);
     } catch {
       if (!controller.signal.aborted) setError(true);
@@ -46,17 +51,17 @@ export function AgentToolPermissionsView({ client, onBack }: { client: SettingsR
     }
   }
 
-  const row = (label: string, key: string, parentDisabled = false, hint?: string) => (
+  const row = (label: string, key: string, parentDisabled = false, hint?: string, isWrite = false) => (
     <View key={key} style={styles.row}>
       <View style={styles.label}><Text style={[typography.body, { color: colors.text }]}>{label}</Text>
         {hint ? <Text style={[typography.caption, { color: colors.muted }]}>{hint}</Text> : null}</View>
-      <Toggle accessibilityLabel={label} accessibilityHint={hint} value={!parentDisabled && !disabled.has(key)}
-        disabled={saving || parentDisabled || !!state.failure || error} onValueChange={(value) => { void save(key, value); }} />
+      <Toggle accessibilityLabel={label} accessibilityHint={hint} value={!parentDisabled && !disabled.has(key) && (!isWrite || enabledWrites.has(key))}
+        disabled={saving || parentDisabled || !!state.failure || error} onValueChange={(value) => { void save(key, value, isWrite); }} />
     </View>
   );
 
   return <Screen backdrop="home" header={<ScreenHeader eyebrow="AI preferences" title="Chat tool permissions" onBack={onBack} />}>
-    <FeedbackNotice title="Choose what Financial Chat can read" message="These permissions don’t let Chat change your financial data." tone="info" />
+    <FeedbackNotice title="Control what Financial Chat can access" message="Only supported operations appear here. Create, update and delete require separate opt-ins." tone="info" />
     {error ? <FeedbackNotice title="Couldn’t save tool permissions" actionLabel="Refresh" onAction={refresh} /> : null}
     <LoadBoundary state={state} loadingLabel="Loading chat tool permissions" failureTitle="Tool permissions unavailable"
       empty={capabilities.size === 0} emptyTitle="No tool permissions"
@@ -73,8 +78,13 @@ export function AgentToolPermissionsView({ client, onBack }: { client: SettingsR
               const subBlocked = blocked || disabled.has(subArea);
               return <View key={subArea} style={styles.group}>
                 {row(members[0].subAreaLabel, subArea, blocked)}
-                {members.map((operation) => row(operation.label, operation.key, subBlocked,
-                  !subBlocked && !disabled.has(operation.key) && !operation.allowed ? 'Unavailable because related tool access is off.' : undefined))}
+                {members.map((operation) => {
+                  const isWrite = operation.kind !== 'read';
+                  const selected = !disabled.has(operation.key) && (!isWrite || enabledWrites.has(operation.key));
+                  return row(operation.label, operation.key, subBlocked,
+                    !subBlocked && selected && !operation.allowed ? 'Unavailable because related tool access is off.' : undefined,
+                    isWrite);
+                })}
               </View>;
             })}
           </> : null}

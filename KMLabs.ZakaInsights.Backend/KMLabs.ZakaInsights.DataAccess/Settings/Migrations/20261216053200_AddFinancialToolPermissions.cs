@@ -11,7 +11,7 @@ public partial class AddFinancialToolPermissions : Migration
     protected override void Up(MigrationBuilder migrationBuilder)
     {
         migrationBuilder.AddColumn<string>(
-            name: "DisabledFinancialToolScopes",
+            name: "FinancialToolPermissionPreferences",
             schema: "settings",
             table: "UserSettings",
             type: "character varying(12000)",
@@ -22,6 +22,6 @@ public partial class AddFinancialToolPermissions : Migration
     /// <inheritdoc />
     protected override void Down(MigrationBuilder migrationBuilder)
     {
-        migrationBuilder.DropColumn(name: "DisabledFinancialToolScopes", schema: "settings", table: "UserSettings");
+        migrationBuilder.DropColumn(name: "FinancialToolPermissionPreferences", schema: "settings", table: "UserSettings");
     }
 }

@@ -1080,7 +1080,7 @@ internal sealed class SettingsControllerIntegrationTests : AuthenticatedIntegrat
     [Test]
     public async Task AgentPermissions_Get_ReportsExplicitAndInheritedDenials()
     {
-        Factory.UserSettingsService.GetDisabledFinancialToolScopesAsync(Arg.Any<CancellationToken>())
+        Factory.UserSettingsService.GetFinancialToolPermissionPreferencesAsync(Arg.Any<CancellationToken>())
             .Returns("[\"transactions\"]");
         using var request = AuthorizedRequest(HttpMethod.Get, "/api/settings/ai/permissions");
         using var response = await Client.SendAsync(request);
@@ -1100,20 +1100,20 @@ internal sealed class SettingsControllerIntegrationTests : AuthenticatedIntegrat
     public async Task AgentPermissions_Update_ValidatesKeysBeforeSaving(string key, bool supported)
     {
         using var request = AuthorizedRequest(HttpMethod.Put, "/api/settings/ai/permissions",
-            new UpdateAgentToolPermissionsRequest { DisabledScopes = [key] });
+            new UpdateAgentToolPermissionsRequest { DisabledScopes = [key], EnabledWriteOperations = [] });
         using var response = await Client.SendAsync(request);
         if (supported)
         {
             Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
             Assert.That((await ReadAsync<AgentToolPermissionsSettings>(response)).Data?.DisabledScopes, Is.EqualTo(new[] { key }));
             await Factory.UserSettingsService.Received(1)
-                .UpdateDisabledFinancialToolScopesAsync(System.Text.Json.JsonSerializer.Serialize(new[] { key }), Arg.Any<CancellationToken>());
+                .UpdateFinancialToolPermissionPreferencesAsync(System.Text.Json.JsonSerializer.Serialize(new { DisabledScopes = new[] { key }, EnabledWriteOperations = Array.Empty<string>() }), Arg.Any<CancellationToken>());
         }
         else
         {
             Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
             await Factory.UserSettingsService.DidNotReceive()
-                .UpdateDisabledFinancialToolScopesAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
+                .UpdateFinancialToolPermissionPreferencesAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
         }
     }
 }
