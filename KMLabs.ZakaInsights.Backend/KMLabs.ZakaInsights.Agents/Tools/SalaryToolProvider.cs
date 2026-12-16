@@ -21,12 +21,12 @@ public sealed class SalaryToolProvider : IAgentToolProvider
     public string ProviderName => "Salary";
 
     /// <inheritdoc />
-    public IReadOnlyList<AIFunction> GetTools()
+    public IReadOnlyList<AgentTool> GetTools()
     {
         return
         [
-            AIFunctionFactory.Create(GetPaySlipsAsync),
-            AIFunctionFactory.Create(GetPaySlipAsync)
+            new AgentTool("salary/payslips/list", AgentToolKind.Read, AIFunctionFactory.Create(GetPaySlipsAsync)),
+            new AgentTool("salary/payslips/view", AgentToolKind.Read, AIFunctionFactory.Create(GetPaySlipAsync))
         ];
     }
 

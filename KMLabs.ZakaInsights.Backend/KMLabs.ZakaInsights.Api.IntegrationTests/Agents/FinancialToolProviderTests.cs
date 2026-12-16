@@ -23,10 +23,10 @@ public sealed class FinancialToolProviderTests
         Assert.Multiple(() =>
         {
             Assert.That(tools, Has.Count.EqualTo(2));
-            Assert.That(tools.Any(tool => tool.Description.Contains("debt overview", StringComparison.OrdinalIgnoreCase)), Is.True);
-            Assert.That(tools.Any(tool => tool.Description.Contains("credit limit", StringComparison.OrdinalIgnoreCase)), Is.True);
-            Assert.That(tools.Any(tool => tool.Description.Contains("available credit", StringComparison.OrdinalIgnoreCase)), Is.True);
-            Assert.That(tools.Any(tool => tool.Description.Contains("utilization", StringComparison.OrdinalIgnoreCase)), Is.True);
+            Assert.That(tools.Any(tool => tool.Function.Description.Contains("debt overview", StringComparison.OrdinalIgnoreCase)), Is.True);
+            Assert.That(tools.Any(tool => tool.Function.Description.Contains("credit limit", StringComparison.OrdinalIgnoreCase)), Is.True);
+            Assert.That(tools.Any(tool => tool.Function.Description.Contains("available credit", StringComparison.OrdinalIgnoreCase)), Is.True);
+            Assert.That(tools.Any(tool => tool.Function.Description.Contains("utilization", StringComparison.OrdinalIgnoreCase)), Is.True);
         });
     }
 
@@ -53,8 +53,8 @@ public sealed class FinancialToolProviderTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(tools.Select(tool => tool.Name), Is.Unique);
-            Assert.That(tools.Select(tool => tool.Name), Is.EquivalentTo(new[]
+            Assert.That(tools.Select(tool => tool.Function.Name), Is.Unique);
+            Assert.That(tools.Select(tool => tool.Function.Name), Is.EquivalentTo(new[]
             {
                 "GetCapitecAccounts",
                 "GetCapitecTransactions",
@@ -99,7 +99,7 @@ public sealed class FinancialToolProviderTests
             .Returns(items);
         var tool = new BudgetToolProvider(service)
             .GetTools()
-            .Single(candidate => candidate.Name.Contains("GetBudgetItems", StringComparison.Ordinal));
+            .Select(tool => tool.Function).Single(candidate => candidate.Name.Contains("GetBudgetItems", StringComparison.Ordinal));
         var budgetMonth = new DateTime(2026, 9, 1);
 
         var result = await tool.InvokeAsync(new AIFunctionArguments
@@ -165,7 +165,7 @@ public sealed class FinancialToolProviderTests
             .Returns(summaries);
         var tool = new BudgetToolProvider(service)
             .GetTools()
-            .Single(candidate => candidate.Name.Contains("GetBudgetItemSpendSummaries", StringComparison.Ordinal));
+            .Select(tool => tool.Function).Single(candidate => candidate.Name.Contains("GetBudgetItemSpendSummaries", StringComparison.Ordinal));
 
         var result = await tool.InvokeAsync(new AIFunctionArguments
         {

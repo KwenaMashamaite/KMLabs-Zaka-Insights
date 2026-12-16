@@ -1,5 +1,3 @@
-using Microsoft.Extensions.AI;
-
 namespace KMLabs.ZakaInsights.Agents.Tools
 {
     /// <summary>
@@ -13,9 +11,9 @@ namespace KMLabs.ZakaInsights.Agents.Tools
         string ProviderName { get; }
 
         /// <summary>
-        /// Creates the functions that the financial insights agent can invoke.
+        /// Creates the explicitly tagged functions that the financial insights agent can invoke.
         /// </summary>
         /// <returns>The functions exposed by this provider.</returns>
-        IReadOnlyList<AIFunction> GetTools();
+        IReadOnlyList<AgentTool> GetTools();
     }
 }

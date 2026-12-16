@@ -1,0 +1,143 @@
+@using KMLabs.ZakaInsights.DTOs.Settings
+@using KMLabs.ZakaInsights.Web.Clients
+@inject IZakaInsightsClient Client
+
+<div class="report-setting-panel">
+    <div class="settings-row">
+        <div>
+            <strong>Financial Chat tool permissions</strong>
+            <span>Only supported operations appear here. Create, update and delete require separate opt-ins.</span>
+        </div>
+    </div>
+    @if (_loading)
+    {
+        <MudText Typo="Typo.body2" role="status">Loading tool permissions…</MudText>
+    }
+    else if (_settings is not null)
+    {
+        <MudExpansionPanels MultiExpansion="true">
+            @foreach (var area in _settings.Operations.GroupBy(operation => operation.Capability))
+            {
+                <MudExpansionPanel Text="@area.First().CapabilityLabel">
+                    <MudSwitch T="bool" Label="@($"Allow {area.First().CapabilityLabel}")"
+                               Value="@Enabled(area.Key)" ValueChanged="@(value => SaveAsync(area.Key, value))" Disabled="@_saving" />
+                    @foreach (var group in area.GroupBy(operation => operation.SubArea))
+                    {
+                        <MudStack Spacing="0">
+                            <MudSwitch T="bool" Label="@group.First().SubAreaLabel"
+                                       Value="@(Enabled(area.Key) && Enabled(group.Key))"
+                                       ValueChanged="@(value => SaveAsync(group.Key, value))"
+                                       Disabled="@(_saving || !Enabled(area.Key))" />
+                            @foreach (var operation in group)
+                            {
+                                <MudSwitch T="bool" Color="Color.Primary" Label="@operation.Label"
+                                           Value="@(Enabled(area.Key) && Enabled(group.Key) && OperationEnabled(operation))"
+                                           ValueChanged="@(value => SaveAsync(operation.Key, value, operation.Kind != "read"))"
+                                           Disabled="@(_saving || !Enabled(area.Key) || !Enabled(group.Key))" />
+                                @if (Enabled(operation.Key) && Enabled(group.Key) && Enabled(area.Key) && !operation.Allowed)
+                                {
+                                    <MudText Typo="Typo.caption">Unavailable because related tool access is off.</MudText>
+                                }
+                            }
+                        </MudStack>
+                    }
+                </MudExpansionPanel>
+            }
+        </MudExpansionPanels>
+    }
+    @if (_error is not null)
+    {
+        <MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Dense="true">@_error</MudAlert>
+        <MudButton Variant="Variant.Text" OnClick="LoadAsync">Refresh permissions</MudButton>
+    }
+</div>
+
+@code {
+    private const string Endpoint = "api/settings/ai/permissions";
+    private AgentToolPermissionsSettings? _settings;
+    private bool _loading;
+    private bool _saving;
+    private string? _error;
+
+    protected override Task OnInitializedAsync()
+    {
+        return LoadAsync();
+    }
+
+    private bool Enabled(string key)
+    {
+        return _settings?.DisabledScopes.Contains(key, StringComparer.Ordinal) == false;
+    }
+
+    private bool OperationEnabled(AgentToolPermissionOperation operation)
+    {
+        return Enabled(operation.Key) && (operation.Kind == "read" ||
+            _settings?.EnabledWriteOperations.Contains(operation.Key, StringComparer.Ordinal) == true);
+    }
+
+    private async Task LoadAsync()
+    {
+        if (_loading || _saving)
+        {
+            return;
+        }
+
+        _loading = true;
+        _error = null;
+        try
+        {
+            _settings = await Client.GetAsync<AgentToolPermissionsSettings>(Endpoint);
+        }
+        catch
+        {
+            _error = "Tool permissions couldn’t be loaded.";
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private async Task SaveAsync(string key, bool enabled, bool isWrite = false)
+    {
+        if (_loading || _saving || _settings is null)
+        {
+            return;
+        }
+
+        _saving = true;
+        _error = null;
+        try
+        {
+            var denied = _settings.DisabledScopes.ToHashSet(StringComparer.Ordinal);
+            var writes = _settings.EnabledWriteOperations.ToHashSet(StringComparer.Ordinal);
+            if (enabled)
+            {
+                denied.Remove(key);
+                if (isWrite)
+                {
+                    writes.Add(key);
+                }
+            }
+            else if (isWrite)
+            {
+                writes.Remove(key);
+            }
+            else
+            {
+                denied.Add(key);
+            }
+
+            _settings = await Client.PutAsync<UpdateAgentToolPermissionsRequest, AgentToolPermissionsSettings>(
+                Endpoint, new UpdateAgentToolPermissionsRequest { DisabledScopes = denied.ToArray(), EnabledWriteOperations = writes.ToArray() });
+        }
+        catch
+        {
+            _error = "Tool permissions couldn’t be saved. Refresh and try again.";
+        }
+        finally
+        {
+            _saving = false;
+        }
+    }
+}

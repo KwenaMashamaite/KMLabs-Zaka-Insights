@@ -21,9 +21,9 @@ public sealed class BenefitsToolProvider : IAgentToolProvider
     public string ProviderName => "Benefits";
 
     /// <inheritdoc />
-    public IReadOnlyList<AIFunction> GetTools()
+    public IReadOnlyList<AgentTool> GetTools()
     {
-        return [AIFunctionFactory.Create(GetPetrolCardsAsync)];
+        return [new AgentTool("benefits/petrol-card/read", AgentToolKind.Read, AIFunctionFactory.Create(GetPetrolCardsAsync))];
     }
 
     [Description("Gets all employer petrol-card benefits, company limits, imported statement periods, transactions, litres, and costs for the user.")]

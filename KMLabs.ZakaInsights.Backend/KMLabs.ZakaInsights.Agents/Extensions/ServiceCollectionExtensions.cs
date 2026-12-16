@@ -1,4 +1,5 @@
-﻿using KMLabs.ZakaInsights.Agents.Agents;
+﻿using KMLabs.ZakaInsights.Agents.Permissions;
+using KMLabs.ZakaInsights.Agents.Agents;
 using KMLabs.ZakaInsights.Agents.Context;
 using KMLabs.ZakaInsights.Agents.History;
 using KMLabs.ZakaInsights.Agents.Interfaces;
@@ -111,6 +112,9 @@ namespace KMLabs.ZakaInsights.Agents.Extensions
             services.AddScoped<IFinancialInsightsAgent, AgentRunnerService>();
 
             // Factory is scoped so it receives the scoped providers and history.
+            services.AddSingleton(new AgentCapabilityCatalog());
+            services.AddScoped<AgentPermissionService>();
+            services.AddScoped<AgentToolComposer>();
             services.AddScoped<FinancialDataAgentFactory>();
             services.AddScoped<FinancialAdvisorAgentFactory>();
             services.AddScoped<ExternalResearchAgentFactory>();

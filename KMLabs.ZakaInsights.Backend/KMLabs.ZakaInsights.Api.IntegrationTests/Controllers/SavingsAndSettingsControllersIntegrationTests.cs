@@ -513,6 +513,8 @@ internal sealed class SettingsControllerIntegrationTests : AuthenticatedIntegrat
             .Returns(Task.CompletedTask);
     }
 
+    [TestCase("GET", "/api/settings/ai/permissions")]
+    [TestCase("PUT", "/api/settings/ai/permissions")]
     [TestCase("GET", "/api/settings/ai/context")]
     [TestCase("PUT", "/api/settings/ai/context")]
     [TestCase("GET", "/api/settings/ai/dictation")]
@@ -1072,6 +1074,46 @@ internal sealed class SettingsControllerIntegrationTests : AuthenticatedIntegrat
         {
             Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
             await Factory.UserSettingsService.DidNotReceive().UpdateChatContextStrategyKeyAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
+        }
+    }
+
+    [Test]
+    public async Task AgentPermissions_Get_ReportsExplicitAndInheritedDenials()
+    {
+        Factory.UserSettingsService.GetFinancialToolPermissionPreferencesAsync(Arg.Any<CancellationToken>())
+            .Returns("[\"transactions\"]");
+        using var request = AuthorizedRequest(HttpMethod.Get, "/api/settings/ai/permissions");
+        using var response = await Client.SendAsync(request);
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        var settings = (await ReadAsync<AgentToolPermissionsSettings>(response)).Data!;
+        Assert.Multiple(() =>
+        {
+            Assert.That(settings.DisabledScopes, Is.EqualTo(new[] { "transactions" }));
+            Assert.That(settings.Operations.Single(x => x.Key == "budgets/items/transactions").Allowed, Is.False);
+            Assert.That(settings.Operations.Single(x => x.Key == "budgets/periods/list").Allowed, Is.True);
+        });
+    }
+
+    [TestCase("transactions/activity", true)]
+    [TestCase("transactions/activity/write", false)]
+    public async Task AgentPermissions_Update_ValidatesKeysBeforeSaving(string key, bool supported)
+    {
+        using var request = AuthorizedRequest(HttpMethod.Put, "/api/settings/ai/permissions",
+            new UpdateAgentToolPermissionsRequest { DisabledScopes = [key], EnabledWriteOperations = [] });
+        using var response = await Client.SendAsync(request);
+        if (supported)
+        {
+            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+            Assert.That((await ReadAsync<AgentToolPermissionsSettings>(response)).Data?.DisabledScopes, Is.EqualTo(new[] { key }));
+            await Factory.UserSettingsService.Received(1)
+                .UpdateFinancialToolPermissionPreferencesAsync(System.Text.Json.JsonSerializer.Serialize(new { DisabledScopes = new[] { key }, EnabledWriteOperations = Array.Empty<string>() }), Arg.Any<CancellationToken>());
+        }
+        else
+        {
+            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+            await Factory.UserSettingsService.DidNotReceive()
+                .UpdateFinancialToolPermissionPreferencesAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
         }
     }
 }

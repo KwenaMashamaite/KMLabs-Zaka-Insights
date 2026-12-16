@@ -3,7 +3,7 @@ using KMLabs.ZakaInsights.Application.Security;
 
 namespace KMLabs.ZakaInsights.Api.Auth
 {
-    public sealed class HttpContextCurrentUserContext : ICurrentUserContext, IUserExecutionContext
+    public sealed class HttpContextCurrentUserContext : ICurrentUserContext, IUserExecutionContext, IInteractiveAgentUserContext
     {
         private readonly IHttpContextAccessor _httpContextAccessor;
         private string? _executionUserId;
@@ -11,6 +11,21 @@ namespace KMLabs.ZakaInsights.Api.Auth
         public HttpContextCurrentUserContext(IHttpContextAccessor httpContextAccessor)
         {
             _httpContextAccessor = httpContextAccessor;
+        }
+
+        /// <inheritdoc />
+        public string? AuthenticatedUserId
+        {
+            get
+            {
+                var principal = _httpContextAccessor.HttpContext?.User;
+                if (_executionUserId is not null || principal?.Identity?.IsAuthenticated != true)
+                {
+                    return null;
+                }
+
+                return principal.FindFirstValue(ClaimTypes.NameIdentifier);
+            }
         }
 
         public string UserId
