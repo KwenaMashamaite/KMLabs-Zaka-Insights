@@ -59,7 +59,8 @@ export function SplitLineEditor({
         <FeedbackNotice tone={valid && !fits ? 'warning' : 'info'} title={`Parent transaction · ${formatMoney(parentAmount)}`}
           message={valid && !fits
             ? 'Changing this line would unbalance the split. Open the full split to adjust the other lines.'
-            : direct ? 'All split lines must add up to this amount.'\n              : `Allocated: ${formatMoney((preview?.allocatedCents ?? 0) / 100)}. ${allocation}. Changes apply when you save the full split.`} />
+            : direct ? 'All split lines must add up to this amount.'
+              : `Allocated: ${formatMoney((preview?.allocatedCents ?? 0) / 100)}. ${allocation}. Changes apply when you save the full split.`} />
         {failure ? <FeedbackNotice title="Couldn’t save the split line" message={loadFailureCopy(failure, false)} /> : null}
         {direct ? <ActionButton label="Open full split" variant="secondary" disabled={busy} onPress={() => onOpenFullSplit(draft)} /> : null}
       </View>
