@@ -1,3 +1,4 @@
+import type { ChatAttachment } from '../models/ChatAttachment';
 import type { ApiHttpClient } from '../../../shared/http/ApiHttpClient';
 import { ApiHttpError } from '../../../shared/http/ApiHttpError';
 import type { FinancialChatReply } from '../models/FinancialChatReply';
@@ -5,8 +6,8 @@ import type { FinancialChatReply } from '../models/FinancialChatReply';
 export class FinancialChatClient {
   public constructor(private readonly http: Pick<ApiHttpClient, 'request'>) {}
 
-  public async send(message: string, sessionId: string | null, signal: AbortSignal): Promise<FinancialChatReply> {
-    const result = await this.http.request('/api/agent/chat', 'POST', { message, sessionId, images: [] }, signal);
+  public async send(message: string, sessionId: string | null, signal: AbortSignal, images: ChatAttachment[] = []): Promise<FinancialChatReply> {
+    const result = await this.http.request('/api/agent/chat', 'POST', { message, sessionId, images }, signal);
     if (!result.ok) throw new ApiHttpError('Financial chat could not respond.', result.status);
     const response: FinancialChatReply = JSON.parse(result.body.replace(/^\uFEFF/, ''));
     if (typeof response?.sessionId !== 'string' || !response.sessionId.trim() || typeof response.response?.summary !== 'string'

@@ -1,7 +1,8 @@
+import type { ChatAttachment } from '../models/ChatAttachment';
 import type { FinancialChatReply } from '../models/FinancialChatReply';
 import type { FinancialChatTurn } from '../models/FinancialChatTurn';
 
-type Send = (prompt: string, sessionId: string | null, signal: AbortSignal) => Promise<FinancialChatReply>;
+type Send = (prompt: string, sessionId: string | null, signal: AbortSignal, images?: ChatAttachment[]) => Promise<FinancialChatReply>;
 
 export class FinancialConversation {
   private nextId = 1;
@@ -21,11 +22,11 @@ export class FinancialConversation {
     return () => { this.listeners.delete(listener); };
   };
 
-  public submit = async (value: string) => {
+  public submit = async (value: string, images?: ChatAttachment[]) => {
     const message = value.trim();
     const last = this.turns[this.turns.length - 1];
-    if (!message || this.controller || (last && last.state !== 'answered')) return;
-    const turn: FinancialChatTurn = { id: this.nextId++, message, state: 'waiting' };
+    if ((!message && !images?.length) || this.controller || (last && last.state !== 'answered')) return;
+    const turn: FinancialChatTurn = { id: this.nextId++, message, state: 'waiting', ...(images?.length ? { images: [...images] } : {}) };
     await this.run(turn, [...this.turns, turn]);
   };
 
@@ -33,7 +34,7 @@ export class FinancialConversation {
   public retry = async () => {
     const last = this.turns[this.turns.length - 1];
     if (!last || this.controller || (last.state !== 'failed' && last.state !== 'stopped')) return;
-    const turn: FinancialChatTurn = { id: last.id, message: last.message, state: 'waiting' };
+    const turn: FinancialChatTurn = { ...last, state: 'waiting' };
     await this.run(turn, [...this.turns.slice(0, -1), turn]);
   };
 
@@ -63,10 +64,10 @@ export class FinancialConversation {
     this.controller = controller;
     this.publish(turns);
     try {
-      const reply = await this.send(turn.message, this.sessionId, controller.signal);
+      const reply = await this.send(turn.message, this.sessionId, controller.signal, turn.images);
       if (this.controller !== controller || controller.signal.aborted) return;
       this.sessionId = reply.sessionId;
-      this.publish([...this.turns.slice(0, -1), { ...turn, state: 'answered', response: reply.response }]);
+      this.publish([...this.turns.slice(0, -1), { ...turn, state: 'answered', response: reply.response, ...(turn.images?.length ? { images: undefined, imageNames: turn.images.map(({ fileName }) => fileName) } : {}) }]);
     } catch (error) {
       if (this.controller !== controller || controller.signal.aborted) return;
       const statusCode = error && typeof error === 'object' && 'statusCode' in error && typeof error.statusCode === 'number'
