@@ -76,8 +76,9 @@ export function SettingsSection({ client, id, featureNames, onBack, onEdit }: {
               {detail ? <Text style={[typography.body, { color: colors.muted }]}>{detail}</Text> : null}
             </Panel>;
           })}
+          {id === 'notifications' ? <SheetAction icon="mail" label="Email preferences" onPress={() => onEdit('email')} /> : null}
           {id === 'financial' ? <SheetAction icon="edit" label="Transaction preferences" onPress={() => onEdit('transactions')} /> : null}
-          {(id !== 'appearance') ? <Text style={[typography.caption, { color: colors.muted }]}>This screen shows settings without changing them.</Text> : null}
+          {(id !== 'appearance' && id !== 'notifications' && id !== 'financial') ? <Text style={[typography.caption, { color: colors.muted }]}>This screen shows settings without changing them.</Text> : null}
           <ActionButton label="Back to Settings" variant="secondary" onPress={onBack} />
         </View>
       </LoadBoundary>
