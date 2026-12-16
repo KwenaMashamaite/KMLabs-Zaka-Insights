@@ -1,3 +1,4 @@
+import { useFocusEffect } from '@react-navigation/native';
 import { LegacyAssistantText } from './LegacyAssistantText';
 import { ChatIconButton } from './ChatIconButton';
 import { ControlIcon } from '../../../shared/components/ControlIcon';
@@ -11,7 +12,7 @@ import { maximumChatImages } from '../viewmodels/chatAttachments';
 import { StructuredChatAnswer } from './StructuredChatAnswer';
 import type { FinancialDestination } from '../models/FinancialChatAnswer';
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { ActivityIndicator, Image, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, AppState, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { ActionButton } from '../../../shared/components/ActionButton';
 import { ConfirmationSheet } from '../../../shared/components/ConfirmationSheet';
 import { Panel } from '../../../shared/components/Panel';
@@ -54,6 +55,12 @@ export function FinancialChatView({ client, onBack, onRelated }: { client: Finan
   const refresh = () => { void settings.refresh(); };
   const refreshControl = useLoadRefreshControl(settings.activity, refresh);
   useEffect(() => () => { conversation.stop(); }, [conversation]);
+  const clearPreviews = useCallback(() => { conversation.clearSentPreviews(); setPreview(undefined); }, [conversation]);
+  useFocusEffect(useCallback(() => clearPreviews, [clearPreviews]));
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (state) => { if (state !== 'active') clearPreviews(); });
+    return () => sub.remove();
+  }, [clearPreviews]);
 
   function send() {
     if ((!draft.trim() && !images.length) || waiting || needsAction || pickerFlight.current) return;
@@ -101,7 +108,7 @@ export function FinancialChatView({ client, onBack, onRelated }: { client: Finan
       subtitle={turns.length ? undefined : 'Ask about your ZakaInsights data'} showBrand={!turns.length} onBack={onBack}
       titleAction={<View style={styles.actions}>
         <ChatIconButton label="New chat" icon="plus" disabled={picking} onPress={() => setNewChat(true)} />
-        {settings.data === true ? <ChatIconButton label="Saved chats" icon="history" disabled={waiting || picking} onPress={() => setHistoryOpen(true)} /> : null}
+        {settings.data === true ? <ChatIconButton label="Saved chats" icon="history" disabled={waiting || picking} onPress={() => { clearPreviews(); setHistoryOpen(true); }} /> : null}
       </View>} />}
       footer={<View style={{ gap: spacing.xs }}>
         {attachError ? <FeedbackNotice title={attachError} compact /> : null}
@@ -136,8 +143,14 @@ export function FinancialChatView({ client, onBack, onRelated }: { client: Finan
         {turns.map((turn) => <View key={turn.id} style={styles.stack}>
           {!turn.assistantOnly ? <Panel style={styles.user}><Text style={[typography.caption, { color: colors.muted }]}>You</Text>
             {turn.message ? <Text selectable style={[typography.body, { color: colors.text }]}>{turn.message}</Text> : null}
-            {(turn.imageNames ?? turn.images?.map(({ fileName }) => fileName))?.map((name, i) =>
-              <Text key={i} style={[typography.caption, { color: colors.muted }]}>{name}</Text>)}</Panel> : null}
+            {(turn.imageNames ?? turn.images?.map(({ fileName }) => fileName))?.map((name, i) => {
+              const current = (turn.previewImages ?? turn.images)?.[i];
+              return current ? <Pressable key={i} accessibilityRole="button" accessibilityLabel={'Preview ' + name}
+                onPress={() => { setPreviewFailed(false); setPreview(current); }}>
+                <Image source={{ uri: 'data:' + current.mediaType + ';base64,' + current.data }} resizeMode="cover"
+                  accessibilityIgnoresInvertColors style={styles.thumbnail} />
+              </Pressable> : <Text key={i} style={[typography.caption, { color: colors.muted }]}>{name} · Preview unavailable</Text>;
+            })}</Panel> : null}
           {turn.state === 'answered' && turn.response ? <StructuredChatAnswer answer={turn.response} onOpen={onRelated} /> : null}
           {turn.legacyAssistantText ? <LegacyAssistantText value={turn.legacyAssistantText} /> : null}
           {turn.state === 'waiting' ? <Panel style={styles.stack}>
@@ -178,5 +191,6 @@ export function FinancialChatView({ client, onBack, onRelated }: { client: Finan
 const styles = StyleSheet.create({
   stack: { gap: spacing.md, paddingBottom: spacing.sm }, composer: { flexDirection: 'row', gap: spacing.xs, alignItems: 'flex-end', borderWidth: 1, borderRadius: 14, padding: spacing.xs },
   input: { flexGrow: 1, flexShrink: 1, minWidth: 0 }, textInput: { minHeight: 40, maxHeight: 96 },
+  thumbnail: { width: 94, height: 76, borderRadius: 8 },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }, user: { alignSelf: 'flex-end', gap: spacing.xs, maxWidth: '92%' },
 });

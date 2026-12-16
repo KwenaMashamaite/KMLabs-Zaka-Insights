@@ -27,3 +27,14 @@ test('images-only turns retry the same attachment, then retain only its name on 
   assert.equal(chat.snapshot()[0].images, undefined);
   assert.deepEqual(chat.snapshot()[0].imageNames, ['test.png']);
 });
+
+test('sent images can be previewed temporarily without retaining upload state', async () => {
+  const chat = new FinancialConversation(async () => ({ sessionId: 'demo', response: { summary: 'Reply' } }));
+  const photo = { fileName: 'test.png', mediaType: 'image/png', data: 'test' };
+  await chat.submit('see image', [photo]);
+  assert.deepEqual(chat.snapshot()[0].previewImages, [photo]);
+  assert.equal(chat.snapshot()[0].images, undefined);
+  chat.clearSentPreviews();
+  assert.equal(chat.snapshot()[0].previewImages, undefined);
+  assert.deepEqual(chat.snapshot()[0].imageNames, ['test.png']);
+});

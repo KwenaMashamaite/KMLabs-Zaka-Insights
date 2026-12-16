@@ -8,6 +8,7 @@ export interface FinancialChatTurn {
   legacyAssistantText?: string;
   images?: ChatAttachment[];
   imageNames?: string[];
+  previewImages?: ChatAttachment[];
   state: 'waiting' | 'answered' | 'failed' | 'stopped';
   response?: FinancialChatReply['response'];
   statusCode?: number;

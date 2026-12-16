@@ -61,6 +61,12 @@ export class FinancialConversation {
     return true;
   };
 
+  public clearSentPreviews = () => {
+    if (this.turns.some((turn) => turn.previewImages?.length)) {
+      this.publish(this.turns.map((turn) => turn.previewImages ? { ...turn, previewImages: undefined } : turn));
+    }
+  };
+
   public newChat = () => {
     this.stop();
     this.sessionId = null;
@@ -75,7 +81,16 @@ export class FinancialConversation {
       const reply = await this.send(turn.message, this.sessionId, controller.signal, turn.images);
       if (this.controller !== controller || controller.signal.aborted) return;
       this.sessionId = reply.sessionId;
-      this.publish([...this.turns.slice(0, -1), { ...turn, state: 'answered', response: reply.response, ...(turn.images?.length ? { images: undefined, imageNames: turn.images.map(({ fileName }) => fileName) } : {}) }]);
+      const previous = this.turns.slice(0, -1);
+      let remaining = 12 - (turn.images?.length ?? 0);
+      for (let index = previous.length - 1; index >= 0; index--) {
+        const images = previous[index].previewImages;
+        if (!images) continue;
+        if (images.length > remaining) previous[index] = { ...previous[index], previewImages: undefined };
+        else remaining -= images.length;
+      }
+      this.publish([...previous, { ...turn, state: 'answered', response: reply.response, ...(turn.images?.length
+        ? { images: undefined, previewImages: turn.images, imageNames: turn.images.map(({ fileName }) => fileName) } : {}) }]);
     } catch (error) {
       if (this.controller !== controller || controller.signal.aborted) return;
       const statusCode = error && typeof error === 'object' && 'statusCode' in error && typeof error.statusCode === 'number'
