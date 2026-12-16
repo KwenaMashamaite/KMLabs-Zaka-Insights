@@ -1,3 +1,4 @@
+import { FeatureGuideView, FeatureGuidesView } from '../../about/presentation/FeatureGuidesView';
 import { LoansView } from '../../loans/presentation/LoansView';
 import { LoansClient } from '../../loans/services/LoansClient';
 import { reportSectionPreferences } from '../../settings/viewmodels/reportPreferences';
@@ -65,7 +66,29 @@ export function MoreNavigator({ session, onProfileSaved }: MoreNavigatorProps) {
       </Stack.Screen>
       <Stack.Screen name="Profile">{({ navigation }) => <ProfileView client={profileClient} onBack={navigation.goBack} onProfileSaved={onProfileSaved} />}</Stack.Screen>
       <Stack.Screen name="About">{({ navigation }) => <AboutView onBack={navigation.goBack}
-        onHowItWorks={() => navigation.navigate('HowItWorks')} />}</Stack.Screen>
+        onHowItWorks={() => navigation.navigate('HowItWorks')} onFeatureGuides={() => navigation.navigate('FeatureGuides')} />}</Stack.Screen>
+      <Stack.Screen name="FeatureGuides">{({ navigation }) => <FeatureGuidesView onBack={navigation.goBack}
+        onOpenGuide={(id) => navigation.navigate('FeatureGuide', { id })} />}</Stack.Screen>
+      <Stack.Screen name="FeatureGuide">{({ navigation, route }) => {
+        const tabs = navigation.getParent() as BottomTabNavigationProp<MainTabParamList> | undefined;
+        const id = route.params.id;
+        return <FeatureGuideView id={id} onBack={navigation.goBack} onOpen={() => {
+          switch (id) {
+            case 'transactions': tabs?.navigate('Transactions', { screen: 'Ledger' }); break;
+            case 'budgets': tabs?.navigate('Budgets'); break;
+            case 'savings': tabs?.navigate('Savings'); break;
+            case 'chat': navigation.navigate('Chat'); break;
+            case 'insights': navigation.navigate('Insights'); break;
+            case 'salary': navigation.navigate('Salary'); break;
+            case 'reports': navigation.navigate('Reports'); break;
+            case 'accounts': navigation.navigate('Accounts'); break;
+            case 'documents': navigation.navigate('Documents'); break;
+            case 'uploads': navigation.navigate('Uploads'); break;
+            case 'settings': navigation.navigate('Settings'); break;
+            case 'loans': navigation.navigate('Loans'); break;
+          }
+        }} />;
+      }}</Stack.Screen>
       <Stack.Screen name="HowItWorks">{({ navigation }) => <HowItWorksView onBack={navigation.goBack} />}</Stack.Screen>
       <Stack.Screen name="Chat">{({ navigation }) => <FinancialChatView client={chatClient} onBack={navigation.goBack} />}</Stack.Screen>
       <Stack.Screen name="Documents">{({ navigation }) => <DocumentLibraryView client={documentClient} passwordClient={passwordClient} onBack={navigation.goBack} />}</Stack.Screen>
