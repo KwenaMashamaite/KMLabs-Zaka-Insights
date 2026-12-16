@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { FinancialConversation } from '../src/features/chat/viewmodels/FinancialConversation.ts';
+import { FinancialConversation } from './support/financialConversation.mjs';
 
 test('retry updates the original prompt in place and preserves the last confirmed session', async () => {
   const calls = [];

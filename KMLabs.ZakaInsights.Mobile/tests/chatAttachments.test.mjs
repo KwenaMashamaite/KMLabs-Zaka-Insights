@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { chatAttachmentType, maximumChatImageBytes } from '../src/features/chat/viewmodels/chatAttachments.ts';
-import { FinancialConversation } from '../src/features/chat/viewmodels/FinancialConversation.ts';
+import { FinancialConversation } from './support/financialConversation.mjs';
 
 test('image signature, declared MIME and the size limit must all match', () => {
   const png = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]);

@@ -28,7 +28,7 @@ public sealed class HeadlessAgentRunnerTests
                 return Task.FromResult(new ChatResponse(new ChatMessage(ChatRole.Assistant, " analysis ")));
             });
         var registry = new AgentProviderRegistry([adapter]);
-        var catalog = new FinancialChatProviderCatalog(Options.Create(new AgentOptions
+        var catalog = new FinancialChatProviderCatalog(Microsoft.Extensions.Options.Options.Create(new AgentOptions
         {
             Provider = "IndependentProvider",
             Model = "configured-model"

@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
-import { featureGuides, guideGroups, searchFeatureGuides } from '../src/features/about/viewmodels/featureGuides.ts';
+import './support/typescript.mjs';
+
+const { featureGuides, guideGroups, searchFeatureGuides } = await import('../src/features/about/viewmodels/featureGuides.ts');
 import { uploadProviders, uploadTypeDetails } from '../src/features/uploads/models/uploadOptions.ts';
 import { morePreferencesOptions, moreWorkspaceOptions } from '../src/features/more/models/moreMenuOptions.ts';
 

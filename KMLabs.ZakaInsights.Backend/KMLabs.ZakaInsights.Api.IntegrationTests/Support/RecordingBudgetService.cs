@@ -6,6 +6,12 @@ namespace KMLabs.ZakaInsights.Api.IntegrationTests.Support;
 
 internal sealed class RecordingBudgetService : IBudgetService
 {
+    public Task<T> InWriteTransactionAsync<T>(Func<CancellationToken, Task<T>> write, Func<T, bool> isApplied, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        return write(ct);
+    }
+
     private readonly Dictionary<string, string> _failures = new(StringComparer.Ordinal);
 
     internal IReadOnlyList<Budget> Budgets { get; private set; } = [];

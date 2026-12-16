@@ -74,7 +74,7 @@ public sealed class OpenAiUsageProviderTests
     }
 
     private static OpenAiUsageProvider Provider(HttpClient client, string? project) =>
-        new(client, Options.Create(new OpenAiUsageOptions { ProjectId = project, AdminApiKey = "synthetic-test-only" }),
+        new(client, Microsoft.Extensions.Options.Options.Create(new OpenAiUsageOptions { ProjectId = project, AdminApiKey = "synthetic-test-only" }),
             NullLogger<OpenAiUsageProvider>.Instance);
 
     private static HttpResponseMessage Response(string json) =>

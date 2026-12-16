@@ -1,4 +1,5 @@
 using KMLabs.ZakaInsights.Agents.Interfaces;
+using KMLabs.ZakaInsights.Application.Interfaces;
 using KMLabs.ZakaInsights.Agents.Options;
 using KMLabs.ZakaInsights.DataAccess.Settings.Context;
 using KMLabs.ZakaInsights.DTOs.Settings;
@@ -9,7 +10,7 @@ using Microsoft.Extensions.Options;
 namespace KMLabs.ZakaInsights.Agents.Services;
 
 /// <summary>Separates providers' billed project activity from this application's content-free workload counts.</summary>
-public sealed class AiUsageDashboardService(SettingsDbContext database, FinancialChatProviderSettingsService settings,
+public sealed class AiUsageDashboardService(SettingsDbContext database, IUserSettingsService settings, FinancialChatProviderCatalog catalog,
     IEnumerable<IAiUsageProvider> providers, IOptions<OpenAiUsageOptions> options, TimeProvider clock,
     ILogger<AiUsageDashboardService> logger)
 {
@@ -20,7 +21,7 @@ public sealed class AiUsageDashboardService(SettingsDbContext database, Financia
         var until = today.AddDays(1);
         var from = until.AddDays(-Math.Clamp(days, 1, 31));
         var month = new DateOnly(today.Year, today.Month, 1);
-        var active = (await settings.GetAsync(ct)).Effective;
+        var active = catalog.Describe(await settings.GetFinancialChatProviderOverrideAsync(ct)).Effective;
         var key = active.Provider ?? "Unknown";
         var adapter = providers.SingleOrDefault(provider => provider.Key.Equals(key, StringComparison.OrdinalIgnoreCase));
         var providerReport = adapter is null ? new AiUsageProviderReport(key, "Unavailable", null, "unsupported", null, null, []) :

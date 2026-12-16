@@ -45,7 +45,7 @@ public sealed class AgentProviderRegistrationTests
             }
         };
         var factory = Build(options, registry);
-        var catalog = new FinancialChatProviderCatalog(Options.Create(options), registry);
+        var catalog = new FinancialChatProviderCatalog(Microsoft.Extensions.Options.Options.Create(options), registry);
 
         Assert.That(factory.SupportsPublicWebSearch(), Is.True);
         Assert.That(factory.CreateHostedToolsClient(), Is.SameAs(third.Client));
@@ -70,7 +70,7 @@ public sealed class AgentProviderRegistrationTests
         var settings = Substitute.For<IUserSettingsService>();
         var provider = new TestProvider("OpenAI");
         var registry = new AgentProviderRegistry([provider]);
-        var catalog = new FinancialChatProviderCatalog(Options.Create(new AgentOptions { ProviderCatalog = Defaults() }), registry);
+        var catalog = new FinancialChatProviderCatalog(Microsoft.Extensions.Options.Options.Create(new AgentOptions { ProviderCatalog = Defaults() }), registry);
         var stored = new FinancialChatProviderChoice("OpenAI", "configured-default-id", "medium");
         settings.GetFinancialChatProviderOverrideAsync(default).Returns(
             Task.FromResult<FinancialChatProviderChoice?>(stored),
@@ -86,7 +86,7 @@ public sealed class AgentProviderRegistrationTests
     }
 
     private static AgentChatClientFactory Build(AgentOptions options, AgentProviderRegistry registry) =>
-        new(new FinancialChatProviderCatalog(Options.Create(options), registry), registry, NullLogger<AgentChatClientFactory>.Instance);
+        new(new FinancialChatProviderCatalog(Microsoft.Extensions.Options.Options.Create(options), registry), registry, NullLogger<AgentChatClientFactory>.Instance);
 
     private static AgentProviderCatalogOptions Defaults() => new()
     {
