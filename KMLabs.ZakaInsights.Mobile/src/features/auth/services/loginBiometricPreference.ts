@@ -1,4 +1,4 @@
-import type { AuthTokenResponse } from '../models/AuthApiTypes';
+import type { AuthSessionActivator, AuthTokenResponse } from '../models/AuthApiTypes';
 import type { BiometricCredential } from '../models/BiometricCredential';
 import type { BiometricSignInPreference } from '../models/BiometricSignInPreference';
 
@@ -21,22 +21,22 @@ export function resolveBiometricPreference(
 
 interface CompleteAuthenticatedSignInDependencies {
   rememberAccount: () => Promise<void>;
-  authenticate: (token: AuthTokenResponse) => Promise<void>;
+  authenticate: AuthSessionActivator;
   applyPreference: () => Promise<void>;
   onPreferenceError: () => void;
 }
 
-/** Applies the preference only after the local session has been established. */
+/** Finishes optional biometric setup after saving the verified session, but before activating Home. */
 export async function completeAuthenticatedSignIn(
   token: AuthTokenResponse,
   dependencies: CompleteAuthenticatedSignInDependencies,
 ): Promise<void> {
   await dependencies.rememberAccount();
-  await dependencies.authenticate(token);
-
-  try {
-    await dependencies.applyPreference();
-  } catch {
-    dependencies.onPreferenceError();
-  }
+  await dependencies.authenticate(token, async () => {
+    try {
+      await dependencies.applyPreference();
+    } catch {
+      dependencies.onPreferenceError();
+    }
+  });
 }

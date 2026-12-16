@@ -1,7 +1,8 @@
 import { useCallback, useState } from 'react';
-import { AuthTokenResponse } from '../models/AuthApiTypes';
+import type { AuthSessionActivator, AuthTokenResponse } from '../models/AuthApiTypes';
 import { AuthSession } from '../models/AuthSession';
 import { biometricAuthService } from '../services/BiometricAuthService';
+import { activateAuthenticatedSession } from '../services/activateAuthenticatedSession';
 import { authTokenStore } from '../services/AuthTokenStore';
 import { restoreSavedSession } from '../services/AuthSessionRestorer';
 import { AuthApiError } from '../services/AuthApiClient';
@@ -12,7 +13,7 @@ export interface AuthSessionViewModel {
   isAuthenticated: boolean;
   showWelcomeAfterSignOut: boolean;
   completeSplash: () => Promise<boolean>;
-  authenticate: (token: AuthTokenResponse) => Promise<void>;
+  authenticate: AuthSessionActivator;
   signOut: () => Promise<void>;
   finishAccountDeletion: () => Promise<void>;
   deletionNotice: { cleanupComplete: boolean } | null;
@@ -44,17 +45,20 @@ export function useAuthSessionViewModel(): AuthSessionViewModel {
     return false;
   }, []);
 
-  const authenticate = useCallback(async (token: AuthTokenResponse) => {
-    const nextSession = toSession(token);
-
-    try {
-      await authTokenStore.write(nextSession);
-    } catch {
-      throw new AuthApiError('Your session could not be saved on this phone. Please try signing in again.', 0);
-    }
-
-    setShowWelcomeAfterSignOut(false);
-    setSession(nextSession);
+  const authenticate = useCallback<AuthSessionActivator>(async (token, beforeActivation) => {
+    await activateAuthenticatedSession(toSession(token), {
+      save: async (nextSession) => {
+        try {
+          await authTokenStore.write(nextSession);
+        } catch {
+          throw new AuthApiError('Your session could not be saved on this phone. Please try signing in again.', 0);
+        }
+      },
+      activate: (nextSession) => {
+        setShowWelcomeAfterSignOut(false);
+        setSession(nextSession);
+      },
+    }, beforeActivation);
   }, []);
 
   const signOut = useCallback(async () => {
