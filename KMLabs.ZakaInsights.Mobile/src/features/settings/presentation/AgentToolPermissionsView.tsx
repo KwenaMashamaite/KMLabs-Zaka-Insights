@@ -58,7 +58,9 @@ export function AgentToolPermissionsView({ client, onBack }: { client: SettingsR
   return <Screen backdrop="home" header={<ScreenHeader eyebrow="AI preferences" title="Chat tool permissions" onBack={onBack} />}>
     <FeedbackNotice title="Choose what Financial Chat can read" message="These permissions don’t let Chat change your financial data." tone="info" />
     {error ? <FeedbackNotice title="Couldn’t save tool permissions" actionLabel="Refresh" onAction={refresh} /> : null}
-    <LoadBoundary state={state} loadingLabel="Loading chat tool permissions" failureTitle="Tool permissions unavailable" onRetry={refresh}>
+    <LoadBoundary state={state} loadingLabel="Loading chat tool permissions" failureTitle="Tool permissions unavailable"
+      empty={capabilities.size === 0} emptyTitle="No tool permissions"
+      emptyMessage="No financial tool controls are available." onRetry={refresh}>
       {[...capabilities].map(([capability, operations]) => {
         const capabilityName = operations[0].capabilityLabel;
         const blocked = disabled.has(capability);
