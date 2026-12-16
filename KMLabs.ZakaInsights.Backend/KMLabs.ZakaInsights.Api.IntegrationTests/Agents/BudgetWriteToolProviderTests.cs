@@ -21,8 +21,8 @@ public sealed class BudgetWriteToolProviderTests
     public void GetTools_ExposesFiveIndependentlyPermissionedManualWriteOperations()
     {
         using var db = CreateContext();
-        var provider = new BudgetWriteToolProvider(Substitute.For<IBudgetService>(), Substitute.For<IBudgetWriteSnapshotReader>(), db);
-        var tools = provider.GetTools();
+        var provider = new BudgetToolProvider(Substitute.For<IBudgetService>(), Substitute.For<IBudgetWriteSnapshotReader>(), db);
+        var tools = provider.GetTools().Where(tool => tool.Kind == AgentPermissionKind.Write).ToArray();
         Assert.Multiple(() =>
         {
             Assert.That(tools.Select(tool => tool.OperationKey), Is.EquivalentTo(new[] {
@@ -58,7 +58,7 @@ public sealed class BudgetWriteToolProviderTests
             .Returns(new BudgetPeriodProposal(BudgetMonth, 3000m));
         budgets.CreateBudgetAsync(Arg.Any<CreateBudgetRequest>(), Arg.Any<CancellationToken>())
             .Returns(new[] { Period(7) });
-        var tool = new BudgetWriteToolProvider(budgets, snapshots, db).GetTools().Single(item => item.OperationKey == "createBudget");
+        var tool = new BudgetToolProvider(budgets, snapshots, db).GetTools().Single(item => item.OperationKey == "createBudget");
         var args = Request(new BudgetChatPeriodRequest(BudgetMonth, 1234.50m, 25));
         var proposal = await tool.WriteContract!.PrepareAsync(args, CancellationToken.None);
 
@@ -76,7 +76,7 @@ public sealed class BudgetWriteToolProviderTests
         var budgets = Substitute.For<IBudgetService>();
         var snapshots = Substitute.For<IBudgetWriteSnapshotReader>();
         snapshots.ReadBudgetsForApprovalAsync(Arg.Any<CancellationToken>()).Returns(new[] { Period(7) with { IsFinalized = true } });
-        var tools = new BudgetWriteToolProvider(budgets, snapshots, db).GetTools();
+        var tools = new BudgetToolProvider(budgets, snapshots, db).GetTools();
         var create = tools.Single(item => item.OperationKey == "createBudget").WriteContract!;
         var update = tools.Single(item => item.OperationKey == "updateBudget").WriteContract!;
         Assert.That(await create.PrepareAsync(Request(new BudgetChatPeriodRequest(BudgetMonth, 50m, 20)), CancellationToken.None), Is.Null);
@@ -92,7 +92,7 @@ public sealed class BudgetWriteToolProviderTests
         var snapshots = Substitute.For<IBudgetWriteSnapshotReader>();
         snapshots.ReadBudgetsForApprovalAsync(Arg.Any<CancellationToken>()).Returns(Array.Empty<Budget>());
         budgets.GetBudgetPeriodProposalAsync(BudgetMonth, Arg.Any<CancellationToken>()).Returns(new BudgetPeriodProposal(BudgetMonth, 3000m));
-        var tool = new BudgetWriteToolProvider(budgets, snapshots, db).GetTools().Single(item => item.OperationKey == "createBudget").WriteContract!;
+        var tool = new BudgetToolProvider(budgets, snapshots, db).GetTools().Single(item => item.OperationKey == "createBudget").WriteContract!;
         var args = Request(new BudgetChatPeriodRequest(BudgetMonth, 333m, 25));
         var proposal = await tool.PrepareAsync(args, CancellationToken.None);
         snapshots.ReadBudgetsForApprovalAsync(Arg.Any<CancellationToken>()).Returns(new[] { Period(7) });
