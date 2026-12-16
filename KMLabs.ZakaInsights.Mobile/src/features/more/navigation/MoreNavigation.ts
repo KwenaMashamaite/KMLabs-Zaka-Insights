@@ -1,3 +1,4 @@
+import type { FeatureGuideId } from '../../about/viewmodels/featureGuides';
 import type { AccountIdentity } from '../../accounts/models/AccountIdentity';
 import type { SettingsSectionId } from '../../settings/models/SettingsSectionId';
 
@@ -27,5 +28,7 @@ export type MoreStackParamList = {
   Chat: undefined;
   About: undefined;
   HowItWorks: undefined;
+  FeatureGuides: undefined;
+  FeatureGuide: { id: FeatureGuideId };
   SettingsSection: { id: SettingsSectionId; featureNames: string[] };
 };

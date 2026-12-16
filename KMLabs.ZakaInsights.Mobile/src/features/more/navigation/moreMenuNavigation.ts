@@ -1,7 +1,7 @@
 import type { MoreDestinationId } from '../models/MoreMenuOption';
 import type { MoreStackParamList } from './MoreNavigation';
 
-const destinationRoutes: Record<MoreDestinationId, Exclude<keyof MoreStackParamList, 'SettingsSection' | 'HowItWorks' | 'BudgetReportHistory' | 'InsightsScope' | 'CreditUtilization' | 'SettingsEditor' | 'AccountDetail' | 'CombinedCredit' | 'PersonalAccessTokens'>> = {
+const destinationRoutes: Record<MoreDestinationId, Exclude<keyof MoreStackParamList, 'SettingsSection' | 'HowItWorks' | 'FeatureGuides' | 'FeatureGuide' | 'BudgetReportHistory' | 'InsightsScope' | 'CreditUtilization' | 'SettingsEditor' | 'AccountDetail' | 'CombinedCredit' | 'PersonalAccessTokens'>> = {
   salary: 'Salary',
   uploads: 'Uploads',
   insights: 'Insights',
@@ -44,7 +44,7 @@ export function getActiveMoreDestination(state: { index: number; routes: readonl
   if (name === 'Documents') return 'documents';
   if (name === 'Profile') return 'profile';
   if (name === 'Chat') return 'chat';
-  if (name === 'About' || name === 'HowItWorks') return 'about';
+  if (name === 'About' || name === 'HowItWorks' || name === 'FeatureGuides' || name === 'FeatureGuide') return 'about';
 
   if (name === 'Uploads') {
     return 'uploads';
@@ -53,6 +53,6 @@ export function getActiveMoreDestination(state: { index: number; routes: readonl
   return undefined;
 }
 
-export function getMoreDestinationRoute(destination: MoreDestinationId): Exclude<keyof MoreStackParamList, 'SettingsSection' | 'HowItWorks' | 'BudgetReportHistory' | 'InsightsScope' | 'CreditUtilization' | 'SettingsEditor' | 'AccountDetail' | 'CombinedCredit' | 'PersonalAccessTokens'> {
+export function getMoreDestinationRoute(destination: MoreDestinationId): Exclude<keyof MoreStackParamList, 'SettingsSection' | 'HowItWorks' | 'FeatureGuides' | 'FeatureGuide' | 'BudgetReportHistory' | 'InsightsScope' | 'CreditUtilization' | 'SettingsEditor' | 'AccountDetail' | 'CombinedCredit' | 'PersonalAccessTokens'> {
   return destinationRoutes[destination];
 }

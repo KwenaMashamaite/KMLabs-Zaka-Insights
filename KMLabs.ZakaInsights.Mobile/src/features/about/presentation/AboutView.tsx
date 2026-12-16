@@ -16,7 +16,7 @@ const steps = [
   ['Understand', 'Review budget reports and use Financial chat to ask questions about your available financial data.'],
 ];
 
-export function AboutView({ onBack, onHowItWorks }: { onBack: () => void; onHowItWorks: () => void }) {
+export function AboutView({ onBack, onHowItWorks, onFeatureGuides }: { onBack: () => void; onHowItWorks: () => void; onFeatureGuides: () => void }) {
   const { colors } = useAppTheme();
   const details = installedAppDetails(Application, { name: appConfig.expo.name,
     id: Platform.OS === 'android' ? appConfig.expo.android.package : undefined });
@@ -40,6 +40,7 @@ export function AboutView({ onBack, onHowItWorks }: { onBack: () => void; onHowI
             <Text style={[typography.body, { color: colors.text }]}>{details.build ?? 'Unavailable'}</Text>
           </View>
         </Panel>
+        <SheetAction icon="info" label="Feature guides" hint="Explore your ZakaInsights workspace" onPress={onFeatureGuides} />
         <SheetAction icon="info" label="How it works" hint="From importing records to making a plan" onPress={onHowItWorks} />
       </View>
     </Screen>
