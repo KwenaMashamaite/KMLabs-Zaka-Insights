@@ -1,9 +1,9 @@
+import { BackLink } from 'kmlabs.components.reactnative';
 import { StyleSheet, View } from 'react-native';
 import { ControlIcon } from '../../../../shared/components/ControlIcon';
 import { AppColors } from '../../../../theme/appTheme';
 import { radius, spacing } from '../../../../theme/layoutTokens';
 import { ScreenHeading } from '../../../../shared/components/ScreenHeading';
-import { LoginHeader } from './LoginHeader';
 
 interface VerificationHeaderProps {
   colors: AppColors;
@@ -16,11 +16,11 @@ interface VerificationHeaderProps {
 export function VerificationHeader({ colors, title, description, onBack, busy }: VerificationHeaderProps) {
   return (
     <>
-      <LoginHeader colors={colors} onBack={onBack} disabled={busy} />
       <View style={[local.icon, { backgroundColor: colors.informationSurface }]}>
         <ControlIcon name="mail" color={colors.informationText} />
       </View>
       <ScreenHeading title={title} description={description} />
+      {!busy ? <BackLink label="Back" onPress={onBack} /> : null}
     </>
   );
 }

@@ -45,7 +45,7 @@ export function FutureOverridesView({ client, navigation, cancelledRule }: Futur
 
   return (
     <Screen backdrop="home" edges={['top', 'left', 'right']} refreshControl={refreshControl}
-      header={<ScreenHeader showBrand title="Future overrides" description="See which category rules apply to future imports." />}>
+      header={<ScreenHeader title="Future overrides" description="See which category rules apply to future imports." />}>
       <View style={styles.stack}>
         <PanelTabs label="Transaction views" options={[...workspace]} value="overrides" onChange={(value) => {
           if (value === 'ledger') navigation.replace('Ledger');

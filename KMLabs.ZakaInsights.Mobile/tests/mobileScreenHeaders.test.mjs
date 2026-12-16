@@ -3,6 +3,7 @@ import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { readdirSync, readFileSync } from 'node:fs';
 import test from 'node:test';
+import { runInNewContext } from 'node:vm';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
 
@@ -41,6 +42,7 @@ test('full-screen wrappers identify a header and ordinary headers provide exactl
         continue;
       }
       if (tag !== 'ScreenHeader' && tag !== 'SettingsPanelFrame') continue;
+      assert.ok(!props.has('showBrand') && !props.has('brand'), path + ':' + line);
       calls.push(path);
       assert.ok(props.get('title'), path + ':' + line);
       assert.ok(props.get('description'), path + ':' + line);
@@ -59,7 +61,7 @@ test('full-screen wrappers identify a header and ordinary headers provide exactl
   }
 });
 
-test('Home and authentication use the same heading typography, preserving the signed-in profile and auth brand', () => {
+test('Home and authentication use the same heading typography, without duplicating the brand name or losing the profile action', () => {
   const require = createRequire(import.meta.url);
   const packageRoot = dirname(require.resolve('kmlabs.components.reactnative'));
   const heading = readFileSync(join(packageRoot, 'shared/components/ScreenHeading.js'), 'utf8');
@@ -68,15 +70,15 @@ test('Home and authentication use the same heading typography, preserving the si
   assert.match(heading, /accessibilityRole: "header"[^\n]*children: title/);
   assert.match(heading, /typography\.bodyLarge, \{ color: colors\.muted \}[^\n]*children: description/);
   assert.doesNotMatch(heading, /numberOfLines|ellipsizeMode/);
-  assert.match(home, /<BrandLockup/);
+  assert.doesNotMatch(home, /<BrandLockup/);
   assert.match(home, /onPress=\{onProfile\}/);
   assert.match(home, /<ScreenHeading title="Home"/);
   assert.doesNotMatch(home, /good morning|hello,|welcome back/i);
   const auth = 'features/auth/presentation/';
   for (const file of ['screens/LoginView.tsx', 'screens/RegisterView.tsx', 'components/PasswordRecoveryHeader.tsx', 'components/VerificationHeader.tsx']) {
     const value = read(auth + file);
-    assert.match(value, /<LoginHeader/);
-    assert.match(value, /<ScreenHeading title=[\s\S]+description=/);
+    assert.doesNotMatch(value, /<LoginHeader|<BrandLockup/);
+    assert.match(value, /<ScreenHeading title=[\s\S]+description=[\s\S]+<BackLink label="Back"/);
   }
 });
 
@@ -97,4 +99,40 @@ test('nested forms describe create, edit and read-only modes without replacing b
   assert.match(budget, /: budgetItem \? 'Update the name, planned amount or dates/);
   assert.match(budget, /: 'Name the item and set a planned amount/);
   assert.match(budget, /onBack=\{isSaving \? undefined : goBack\}/);
+});
+
+
+test('shared screen header renders the accessible Back link after the description and retains actions', () => {
+  const module = { exports: {} };
+  const element = (type, props) => ({ type, props });
+  const mocks = {
+    'react/jsx-runtime': { jsx: element, jsxs: element },
+    'react-native': { View: 'View', StyleSheet: { create: (style) => style } },
+    'kmlabs.components.reactnative': { ScreenHeader: 'SharedHeader', BackLink: 'BackLink' },
+    '../../theme/AppThemeProvider': { useAppTheme: () => ({ colors: { informationText: '#eee' } }) },
+    '../../theme/layoutTokens': { spacing: { screen: 20, md: 12, sm: 8 } },
+  };
+  const source = ts.transpileModule(read('shared/components/ScreenHeader.tsx'), {
+    compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS },
+  }).outputText;
+  runInNewContext(source, { module, exports: module.exports, require: (id) => mocks[id] });
+  let backCalls = 0;
+  const props = { title: 'About ZakaInsights', description: 'Find out what each part does.', subtitle: 'More details' };
+  const action = element('Action', {});
+  const titleAction = element('TitleAction', {});
+  const [heading, navigation] = module.exports.ScreenHeader({ ...props, titleAction, action, onBack: () => backCalls++ }).props.children;
+  assert.equal(heading.type, 'SharedHeader');
+  assert.equal(heading.props.title, props.title);
+  assert.equal(heading.props.description, props.description);
+  assert.equal(heading.props.subtitle, props.subtitle);
+  assert.equal(heading.props.titleAction, titleAction);
+  assert.equal(heading.props.brand, undefined);
+  assert.equal(heading.props.onBack, undefined);
+  const [back, trailing] = navigation.props.children;
+  assert.equal(back.type, 'BackLink');
+  assert.equal(back.props.label, 'Back');
+  back.props.onPress();
+  assert.equal(backCalls, 1);
+  assert.equal(trailing.props.children, action);
+  assert.equal(module.exports.ScreenHeader(props).props.children[1], null);
 });

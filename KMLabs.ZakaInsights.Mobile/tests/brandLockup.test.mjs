@@ -13,7 +13,7 @@ test('the brand pairs the unchanged icon and name with aligned horizontal and st
   assert.match(lockup, /name: \{ .*flexShrink: 1/);
 });
 
-test('Welcome and startup share the lockup without changing auth actions or Home branding', async () => {
+test('Welcome, onboarding and startup retain the branded lockup', async () => {
   const brand = await load('features/auth/presentation/components/StartupBrand.tsx');
   assert.match(brand, /if \(compact\) \{\s*return <BrandLockup markSize=\{44\}/);
   assert.match(brand, /<BrandLockup markSize=\{108\} stacked/);
@@ -21,8 +21,5 @@ test('Welcome and startup share the lockup without changing auth actions or Home
   assert.match(welcome, /<StartupBrand colors=\{colors\} compact/);
   assert.match(welcome, /onPress=\{viewModel.goToRegister\}/);
   assert.match(welcome, /onPress=\{viewModel.goToLogin\}/);
-  for (const file of ['features/auth/presentation/components/IntroHeader.tsx',
-    'features/auth/presentation/components/LoginHeader.tsx', 'features/home/presentation/HomeDashboardHeader.tsx']) {
-    assert.match(await load(file), /<BrandLockup/, file);
-  }
+  assert.match(await load('features/auth/presentation/components/IntroHeader.tsx'), /<BrandLockup/);
 });

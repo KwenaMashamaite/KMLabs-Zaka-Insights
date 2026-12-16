@@ -1,3 +1,4 @@
+import { BackLink } from 'kmlabs.components.reactnative';
 import { PrivacyPolicyLink } from '../../../../shared/privacy/PrivacyPolicyLink';
 import { ScreenHeading } from '../../../../shared/components/ScreenHeading';
 import { AuthLinkPrompt } from '../components/AuthLinkPrompt';
@@ -9,7 +10,6 @@ import { TextField } from '../../../../shared/components/TextField';
 import { spacing } from '../../../../theme/layoutTokens';
 import { AuthMessage } from '../components/AuthMessage';
 import { AuthScreenLayout } from '../components/AuthScreenLayout';
-import { LoginHeader } from '../components/LoginHeader';
 import { PasswordVisibilityButton } from '../components/PasswordVisibilityButton';
 import { AuthenticatedScreenProps } from './AuthScreenProps';
 import { AuthStackNavigation } from '../../models/AuthNavigation';
@@ -89,9 +89,9 @@ export function RegisterView({ colors, styles, themeMode, onAuthenticated }: Aut
   }
 
   return (
-    <AuthScreenLayout colors={colors} styles={styles} themeMode={themeMode} showHeader={false}>
-      <LoginHeader colors={colors} onBack={viewModel.goBack} disabled={busy} />
+    <AuthScreenLayout colors={colors} styles={styles} themeMode={themeMode}>
       <ScreenHeading title="Create an account" description="Enter your name and email address to get started." />
+      {!busy ? <BackLink label="Back" onPress={viewModel.goBack} /> : null}
       <View style={local.form}>
         <View style={[local.names, stackNames && local.stacked]}>
           <View style={[local.column, stackNames && local.fullWidth]}>

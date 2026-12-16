@@ -70,7 +70,7 @@ export function InsightsOverviewView({ session, onBack, onOpenBudgets, onOpenSav
   const period = snapshot?.scope ? formatTransactionPeriod(snapshot.scope, true) : '';
 
   return (
-    <Screen edges={['top', 'left', 'right']} header={<ScreenHeader showBrand title="Insights" description="See your net position and cash flow in one place." onBack={onBack}
+    <Screen edges={['top', 'left', 'right']} header={<ScreenHeader title="Insights" description="See your net position and cash flow in one place." onBack={onBack}
       action={<ActionButton label="Overview" icon="chart" variant="secondary" onPress={() => setSheet('mode')} />} />} refreshControl={refreshControl}>
       <LoadBoundary state={state} loadingLabel="Loading financial overview" failureTitle="Couldn’t load financial insights"
         empty={empty} emptyTitle="No financial data yet" emptyMessage="Import statements to build your financial overview."

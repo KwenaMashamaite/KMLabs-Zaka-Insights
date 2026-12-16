@@ -61,7 +61,7 @@ export function TransactionsLedgerView({ client, navigation, filter, routeKey }:
   return (
     <Screen edges={['top', 'right', 'left']} backdrop="home" scroll={false} contentStyle={local.listFrame}
       header={
-        <ScreenHeader showBrand title="Transactions" description="Review and manage your imported transactions."
+        <ScreenHeader title="Transactions" description="Review and manage your imported transactions."
           subtitle={viewModel.state.data ? viewModel.visibleTransactions.length + ' entries · ' + formatTransactionPeriod(viewModel.filter) : formatTransactionPeriod(viewModel.filter)}
         />
       }>

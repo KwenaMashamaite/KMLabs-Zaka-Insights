@@ -40,7 +40,7 @@ export function DerivedCategoriesView({ client, navigation }: DerivedCategoriesV
 
   return (
     <Screen backdrop="home" edges={['top', 'left', 'right']} refreshControl={refreshControl}
-      header={<ScreenHeader showBrand title="Categories" description="Explore the categories in your imported transactions." subtitle={month ? formatMonth(month) : undefined} />}
+      header={<ScreenHeader title="Categories" description="Explore the categories in your imported transactions." subtitle={month ? formatMonth(month) : undefined} />}
     >
       <View style={styles.stack}>
         <PanelTabs label="Transaction views" options={[...workspaces]} value="categories" onChange={(value) => {
