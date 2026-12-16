@@ -1,3 +1,4 @@
+import { AccountDeletedView } from '../../features/auth/presentation/screens/AccountDeletedView';
 import { useReducedMotion } from '../../shared/motion/useReducedMotion';
 import { DarkTheme, DefaultTheme, NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
@@ -32,11 +33,12 @@ export function RootNavigator() {
       <Stack.Navigator key={authSessionViewModel.isAuthenticated ? 'signed-in' : 'signed-out'} screenOptions={{ headerShown: false, animation: reducedMotion ? 'none' : 'default' }}>
         {authSessionViewModel.isAuthenticated && authSessionViewModel.session ? (
           <Stack.Screen name="Main">
-            {() => <MainTabNavigator onSignOut={authSessionViewModel.signOut} onProfileSaved={authSessionViewModel.updateProfile} session={authSessionViewModel.session!} />}
+            {() => <MainTabNavigator onSignOut={authSessionViewModel.signOut} onAccountDeleted={authSessionViewModel.finishAccountDeletion} onProfileSaved={authSessionViewModel.updateProfile} session={authSessionViewModel.session!} />}
           </Stack.Screen>
         ) : (
           <Stack.Screen name="Auth">
-            {() => (
+            {() => authSessionViewModel.deletionNotice ? <AccountDeletedView cleanupComplete={authSessionViewModel.deletionNotice.cleanupComplete}
+              onContinue={authSessionViewModel.dismissDeletionNotice} /> : (
               <AuthNavigator
                 onAuthenticated={authSessionViewModel.authenticate}
                 onSplashComplete={authSessionViewModel.completeSplash}

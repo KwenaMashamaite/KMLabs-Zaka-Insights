@@ -1,3 +1,4 @@
+import { confirmedAccountDeletion } from './accountDeletion';
 import type { ApiHttpClient } from '../../../shared/http/ApiHttpClient';
 import { ApiHttpError } from '../../../shared/http/ApiHttpError';
 import type { AuthProfile } from '../models/AuthApiTypes';
@@ -13,6 +14,12 @@ export class ProfileApiClient {
 
   public updateProfile(input: UpdateProfileRequest, signal: AbortSignal): Promise<AuthProfile> {
     return this.request('PUT', { name: input.name, surname: input.surname }, signal);
+  }
+
+  public async deleteAccount(signal: AbortSignal): Promise<void> {
+    const response = await this.http.request('/api/auth/account', 'DELETE', undefined, signal);
+    if (!response.ok) throw new ApiHttpError('Could not confirm account deletion.', response.status);
+    if (!confirmedAccountDeletion(response.body)) throw new Error('Account deletion was not confirmed.');
   }
 
   private async request(method: 'GET' | 'PUT', body: UpdateProfileRequest | undefined, signal: AbortSignal): Promise<AuthProfile> {

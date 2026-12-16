@@ -11,3 +11,11 @@ export async function completeSignOut(clearSession: () => Promise<void>, clearBi
   await runAuthCleanup([clearSession, clearBiometrics]);
   onSignedOut();
 }
+export async function finishDeletedAccount(clearSession: () => Promise<void>, clearBiometrics: () => Promise<void>): Promise<boolean> {
+  try {
+    await runAuthCleanup([clearSession, clearBiometrics]);
+    return true;
+  } catch {
+    return false;
+  }
+}

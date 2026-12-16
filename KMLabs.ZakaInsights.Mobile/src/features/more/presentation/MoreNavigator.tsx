@@ -46,10 +46,11 @@ const Stack = createNativeStackNavigator<MoreStackParamList>();
 
 interface MoreNavigatorProps {
   session: AuthSession;
+  onAccountDeleted: () => Promise<void>;
   onProfileSaved: (profile: AuthProfile) => void;
 }
 
-export function MoreNavigator({ session, onProfileSaved }: MoreNavigatorProps) {
+export function MoreNavigator({ session, onProfileSaved, onAccountDeleted }: MoreNavigatorProps) {
   const [insightsScope, setInsightsScope] = useState<TransactionFilterState>();
   const { settingsClient, reportsClient, budgetClient, accountsClient, profileClient, passwordClient, chatClient, documentClient, creditClient, accountDetailsClient, tokenClient, loansClient } = useMemo(() => {
     const http = createAuthenticatedApiHttpClient(session.accessToken);
@@ -64,7 +65,7 @@ export function MoreNavigator({ session, onProfileSaved }: MoreNavigatorProps) {
       <Stack.Screen name="Salary">
         {() => <SalaryNavigator session={session} />}
       </Stack.Screen>
-      <Stack.Screen name="Profile">{({ navigation }) => <ProfileView client={profileClient} onBack={navigation.goBack} onProfileSaved={onProfileSaved} />}</Stack.Screen>
+      <Stack.Screen name="Profile">{({ navigation }) => <ProfileView client={profileClient} onBack={navigation.goBack} onProfileSaved={onProfileSaved} onAccountDeleted={onAccountDeleted} />}</Stack.Screen>
       <Stack.Screen name="About">{({ navigation }) => <AboutView onBack={navigation.goBack}
         onHowItWorks={() => navigation.navigate('HowItWorks')} onFeatureGuides={() => navigation.navigate('FeatureGuides')} />}</Stack.Screen>
       <Stack.Screen name="FeatureGuides">{({ navigation }) => <FeatureGuidesView onBack={navigation.goBack}
