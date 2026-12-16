@@ -1,5 +1,5 @@
 import type { ImageSourcePropType } from 'react-native';
-import type { FeatureGuideId } from '../viewmodels/featureGuides';
+import type { FeatureGuideId, GuideDetailArtwork } from '../viewmodels/featureGuides';
 
 export const guideArtwork: Record<FeatureGuideId, ImageSourcePropType> = {
   uploads: require('../../../../assets/about/uploads.webp'),
@@ -17,4 +17,33 @@ export const guideArtwork: Record<FeatureGuideId, ImageSourcePropType> = {
   documents: require('../../../../assets/about/documents.webp'),
   settings: require('../../../../assets/about/settings.webp'),
   profile: require('../../../../assets/about/profile.webp'),
+};
+
+export const detailArtwork: Record<GuideDetailArtwork, ImageSourcePropType> = {
+  upload: guideArtwork.uploads,
+  statement: guideArtwork.documents,
+  ledger: guideArtwork.transactions,
+  payslip: guideArtwork.salary,
+  petrol: guideArtwork.benefits,
+  bank: guideArtwork.accounts,
+  transfer: require('../../../../assets/about/transfer.webp'),
+  search: require('../../../../assets/about/search.webp'),
+  tag: require('../../../../assets/about/tag.webp'),
+  history: require('../../../../assets/about/history.webp'),
+  creditCard: require('../../../../assets/about/credit-card.webp'),
+  calendar: require('../../../../assets/about/calendar.webp'),
+  gear: guideArtwork.settings,
+  analysis: guideArtwork.insights,
+  shield: require('../../../../assets/about/shield.webp'),
+  savings: guideArtwork.savings,
+  goal: require('../../../../assets/about/goal.webp'),
+  loan: guideArtwork.loans,
+  chat: guideArtwork.chat,
+  approval: require('../../../../assets/about/approval.webp'),
+  globe: require('../../../../assets/about/globe.webp'),
+  email: require('../../../../assets/about/email.webp'),
+  appearance: require('../../../../assets/about/appearance.webp'),
+  profile: guideArtwork.profile,
+  key: require('../../../../assets/about/key.webp'),
+  delete: require('../../../../assets/about/delete.webp'),
 };
