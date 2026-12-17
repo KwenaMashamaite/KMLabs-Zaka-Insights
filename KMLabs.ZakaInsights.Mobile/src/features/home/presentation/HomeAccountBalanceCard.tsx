@@ -1,5 +1,6 @@
 import { HorizontalCardPager } from 'kmlabs.components.reactnative';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { AppArtwork } from '../../../shared/components/AppArtwork';
 import { BankProviderIcon } from '../../../shared/components/BankProviderIcon';
 import { bankProviderPresentation } from '../../../shared/components/bankProviderPresentation';
 import { ControlIcon } from '../../../shared/components/ControlIcon';
@@ -18,6 +19,9 @@ const dateFormatter = new Intl.DateTimeFormat('en-ZA', {
 
 function AccountBalancePage({ account }: { account: HomeAccountBalance }) {
   const { colors } = useAppTheme();
+  const { width, fontScale } = useWindowDimensions();
+  const stacked = width < 370 || fontScale > 1.2;
+  const artwork = account.kind === 'credit' ? 'creditCard' : account.kind === 'savings' ? 'savings' : 'wallet';
   const name = account.name.trim() || account.accountType.trim() || 'Bank account';
   return (
     <View style={styles.content}>
@@ -31,12 +35,25 @@ function AccountBalancePage({ account }: { account: HomeAccountBalance }) {
           </Text>
         </View>
       </View>
-      <Text style={[styles.balanceValue, { color: colors.text }]}>
-        {account.amount === null ? 'Balance unavailable' : formatMoney(account.amount)}
-      </Text>
-      <Text style={[typography.body, { color: colors.muted }]}>
-        {account.date ? 'Statement: ' + dateFormatter.format(new Date(account.date + 'T12:00:00Z')) : 'Statement date unavailable.'}
-      </Text>
+      <View style={[styles.balanceHero, stacked && styles.stackedHero]}>
+        <View style={styles.balanceCopy}>
+          <Text accessibilityRole="header" style={[typography.compactLabel, { color: colors.muted }]}>Latest reported balance</Text>
+          <Text style={[styles.heroValue, { color: colors.text }]}>
+            {account.amount === null ? 'Balance unavailable' : formatMoney(account.amount)}
+          </Text>
+          <View style={styles.statementRow}>
+            <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+              <ControlIcon name="calendar" color={colors.muted} size={16} />
+            </View>
+            <Text style={[typography.body, styles.statementDate, { color: colors.muted }]}>
+              {account.date ? 'Statement: ' + dateFormatter.format(new Date(account.date + 'T12:00:00Z')) : 'Statement date unavailable.'}
+            </Text>
+          </View>
+        </View>
+        <View style={stacked ? styles.stackedArtwork : undefined}>
+          <AppArtwork name={artwork} size={stacked ? 72 : 112} />
+        </View>
+      </View>
     </View>
   );
 }
@@ -46,9 +63,9 @@ export function HomeAccountBalanceCard({ balance }: { balance: HomeBalance }) {
   const { accounts } = balance;
   return (
     <Panel style={styles.panel}>
-      <Text accessibilityRole="header" style={[typography.compactLabel, { color: colors.muted }]}>Latest reported balance</Text>
       {accounts.length === 0 ? (
         <View style={styles.content}>
+          <Text accessibilityRole="header" style={[typography.compactLabel, { color: colors.muted }]}>Latest reported balance</Text>
           <Text style={[styles.balanceValue, { color: colors.text }]}>{homeEmptyPanels.balance.title}</Text>
           <Text style={[typography.body, { color: colors.muted }]}>{homeEmptyPanels.balance.description}</Text>
         </View>
@@ -76,6 +93,13 @@ const styles = StyleSheet.create({
   content: { gap: spacing.sm },
   providerRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   accountName: { flex: 1, minWidth: 0 },
+  balanceHero: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingTop: spacing.sm },
+  stackedHero: { flexDirection: 'column', alignItems: 'stretch' },
+  balanceCopy: { flex: 1, minWidth: 0, gap: spacing.xs },
+  stackedArtwork: { alignSelf: 'flex-end' },
+  statementRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
+  statementDate: { flexShrink: 1 },
+  heroValue: { ...typography.display, fontVariant: ['tabular-nums'] },
   balanceValue: { ...typography.screenTitle, fontVariant: ['tabular-nums'] },
   reverseChevron: { transform: [{ rotate: '180deg' }] },
 });
