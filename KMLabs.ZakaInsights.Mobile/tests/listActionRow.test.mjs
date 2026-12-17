@@ -20,9 +20,9 @@ async function readActions(file) {
   return groups;
 }
 
-test('the ledger groups Filters, Summary and Transaction names in one toolbar', async () => {
+test('the ledger groups Filters, Sort, Summary and Transaction names in one toolbar', async () => {
   assert.deepEqual(await readActions('../src/features/transactions/presentation/screens/TransactionsLedgerView.tsx'),
-    [['Filters', 'Summary', 'Transaction names']]);
+    [['Filters', 'Sort', 'Summary', 'Transaction names']]);
 });
 
 test('account filters and combined credit utilisation share the list toolbar', async () => {
